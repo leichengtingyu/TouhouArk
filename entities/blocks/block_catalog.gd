@@ -10,7 +10,13 @@ const MAX_SIZE: int = 16
 
 
 ## 读取全部方块定义，返回 { StringName id: BlockDefinition }。
-static func load_all(path: String = DEFAULT_PATH) -> Dictionary:
+## overrides 是 M2 的覆盖配置（显示名 / 槽位层 / 原子词条），不改 M1 的 blocks_data.json。
+## extras 是 M2 追加的全新方块条目（同样不写进 M1 的 blocks_data.json）。
+static func load_all(
+	path: String = DEFAULT_PATH,
+	overrides: Dictionary = {},
+	extras: Array = []
+) -> Dictionary:
 	var data: Dictionary = ConfigLoader.load_dict(path)
 	var result: Dictionary = {}
 
@@ -27,7 +33,27 @@ static func load_all(path: String = DEFAULT_PATH) -> Dictionary:
 		var definition: BlockDefinition = _parse(entry as Dictionary)
 		if definition == null:
 			continue
+		if overrides.has(definition.id):
+			_apply_override(definition, overrides[definition.id] as Dictionary)
 		result[definition.id] = definition
+
+	# M2 追加的方块（不污染 M1 的 blocks_data.json）。
+	for entry: Variant in extras:
+		if typeof(entry) != TYPE_DICTIONARY:
+			push_warning("BlockCatalog: 跳过非对象 extras 条目")
+			continue
+		var extra_source: Dictionary = entry as Dictionary
+		var extra_definition: BlockDefinition = _parse(extra_source)
+		if extra_definition == null:
+			continue
+		if extra_source.has("slot_layer"):
+			extra_definition.slot_layer = StringName(str(extra_source["slot_layer"]))
+		if extra_source.has("traits"):
+			var extra_traits: Array[String] = []
+			for value: Variant in extra_source["traits"] as Array:
+				extra_traits.append(str(value))
+			extra_definition.traits = extra_traits
+		result[extra_definition.id] = extra_definition
 
 	if result.is_empty():
 		push_error("BlockCatalog: %s 没有解析出任何方块定义" % path)
@@ -39,6 +65,19 @@ static func get_definition(catalog: Dictionary, block_id: StringName) -> BlockDe
 	if not catalog.has(block_id):
 		return null
 	return catalog[block_id] as BlockDefinition
+
+
+## 套用 M2 覆盖：显示名、槽位层、原子词条。
+static func _apply_override(definition: BlockDefinition, override: Dictionary) -> void:
+	if override.has("display_name"):
+		definition.display_name = str(override["display_name"])
+	if override.has("slot_layer"):
+		definition.slot_layer = StringName(str(override["slot_layer"]))
+	if override.has("traits"):
+		var traits: Array[String] = []
+		for value: Variant in override["traits"] as Array:
+			traits.append(str(value))
+		definition.traits = traits
 
 
 static func _parse(entry: Dictionary) -> BlockDefinition:

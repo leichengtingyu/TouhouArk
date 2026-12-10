@@ -24,6 +24,9 @@ signal placement_rejected(reason: StringName, origin: Vector2i, size: Vector2i)
 ## 当前选中的建造方块发生变化（白昼建造交互）。
 signal block_selection_changed(block_id: StringName)
 
+## 请求切换当前选中的建造方块（HUD 工具栏 → 建造交互）。
+signal block_selection_requested(block_id: StringName)
+
 ## —— 昼夜循环 ——
 
 ## 阶段切换。首次 start() 时 previous_phase 与 new_phase 相同。
@@ -53,3 +56,46 @@ signal hull_changed(hull: int, hull_max: int)
 
 ## 一夜结束的战报：修复数量与是否存活。
 signal night_report(repairs: int, survived: bool)
+
+## —— M2 废料经济与建造模式 ——
+
+## 废料余额变化。delta 为本次增减量，reason 说明来源。
+signal scrap_changed(current_scrap: int, delta: int, reason: StringName)
+
+## 建造工具模式切换（白昼工具栏）。取值见 BuildController.BuildMode。
+signal build_mode_changed(mode: int)
+
+## 建造悬停预览状态变化（白昼）。state 取值见 BuildController.PreviewState；
+## reason 为拦截原因（合法时为 &"ok"），detail 为更具体的提示码（没有时为 &""）。
+signal build_preview_changed(state: int, cell: Vector2i, reason: StringName, detail: StringName)
+
+## 建造 / 拆除被拒时的补充提示码（没有补充信息时不发）。
+## detail 取值见 M2DeckOps.DETAIL_*。
+signal placement_rejected_detail(reason: StringName, origin: Vector2i, detail: StringName)
+
+## 船体扩建完成（M2）。cells 为新增的甲板格，kind 见 M2DeckOps 的 KIND_*。
+signal hull_expanded(cells: Array[Vector2i], kind: StringName)
+
+## 主角所在格变化（M2）。建造系统据此禁止把地面实体盖在角色脚下。
+signal player_cell_changed(cell: Vector2i)
+
+## 低级家具被危机挤毁（M2）。视觉层据此销毁对应节点。
+signal furniture_crushed(occupant_id: int, cell: Vector2i)
+
+## —— M2 Step 2 水电（积水 / 分舱 / 总电闸）——
+
+## 积水数据发生变化（涨水 / 排水 / 瞬时灌水 / 黎明结算）。
+## max_level 为全船最高分舱水位（%），tripped 为当前是否跳闸。
+signal flood_updated(max_level: float, tripped: bool)
+
+## 水密分舱拓扑重新划分完成。compartment_count 为当前分舱数量。
+signal compartment_topology_changed(compartment_count: int)
+
+## 全船总电闸跳闸：抽水泵断电、室内照明变暗。
+signal breaker_tripped
+
+## 塞钱箱长按 E 合闸成功：全船恢复供电并进入过载保护缓冲。
+signal breaker_reset
+
+## 过载保护缓冲剩余秒数变化（整秒变化或归零时触发）。
+signal overload_buffer_updated(seconds_left: float)

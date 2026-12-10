@@ -1,0 +1,118 @@
+{
+	"grid": {
+		"width": 12,
+		"height": 9,
+		"cell_size": 64,
+		"top_extent": 6
+	},
+	"initial": {
+		"initial_scrap": 20,
+		"core_platform": { "x_from": 4, "x_to": 7, "y_from": 7, "y_to": 8 },
+		"windows": [
+			{ "x": 3, "y": 7 },
+			{ "x": 8, "y": 7 }
+		],
+		"breaker_box": { "x": 7, "y": 8 }
+	},
+	"decks": {
+		"base_floor_row": 8,
+		"row_period": 3,
+		"max_decks": 5
+	},
+	"day_timer_enabled": false,
+	"build": {
+		"expand_deck_horizontal": 10,
+		"build_ladder": 8,
+		"build_upper_deck": 12,
+		"build_hull_wall": 5,
+		"build_platform": 3,
+		"furniture": {
+			"crate_1x1": 2,
+			"mat_2x1": 3,
+			"bulkhead_2x2": 5,
+			"wall_gear_1x1": 2,
+			"pump_1x1": 8
+		}
+	},
+	"refund": {
+		"furniture": 1.0,
+		"deck": 0.8,
+		"ladder": 0.8,
+		"hull_wall": 0.8,
+		"platform": 0.8
+	},
+	"night_reward": {
+		"per_repair": 5,
+		"survive_night": 15
+	},
+	"boundary": {
+		"reserve_edge_columns": 2
+	},
+	"hull": {
+		"base_hull_hp": 3,
+		"hull_hp_per_2_columns": 1,
+		"max_hull_hp_cap": 20,
+		"hull_repair_cost": 10
+	},
+	"blocks": {
+		"crate_1x1": {
+			"display_name": "防撞箱",
+			"slot_layer": "floor_solid",
+			"traits": ["solid_body", "window_buffer"]
+		},
+		"mat_2x1": {
+			"display_name": "吸水垫",
+			"slot_layer": "floor_mat",
+			"traits": ["flood_walkway", "passive_sponge"]
+		},
+		"bulkhead_2x2": {
+			"display_name": "水密壁",
+			"slot_layer": "floor_solid",
+			"traits": ["solid_body", "water_barrier"]
+		}
+	},
+	"blocks_extra": [
+		{
+			"id": "wall_gear_1x1",
+			"display_name": "墙挂件",
+			"size": { "x": 1, "y": 1 },
+			"blocking": false,
+			"speed_multiplier": 1.0,
+			"color": "#4E8FB5",
+			"note": "背景墙挂件：与地面铺设同格共存，不挡路。",
+			"slot_layer": "wall_mount",
+			"traits": ["wall_mounted"]
+		},
+		{
+			"id": "pump_1x1",
+			"display_name": "抽水泵",
+			"size": { "x": 1, "y": 1 },
+			"blocking": true,
+			"speed_multiplier": 0.0,
+			"color": "#3E8E7E",
+			"note": "塞钱箱供电的电动抽水泵：通电时自动排水分舱，跳闸后立刻停摆。",
+			"slot_layer": "floor_solid",
+			"traits": ["powered_pump"]
+		},
+		{
+			"id": "donation_box_1x1",
+			"display_name": "塞钱箱",
+			"size": { "x": 1, "y": 1 },
+			"blocking": false,
+			"speed_multiplier": 1.0,
+			"color": "#B04A4A",
+			"note": "全船总电闸：跳闸后回到这里按住 E 合闸。开局固定设施，不可拆除。",
+			"slot_layer": "floor_solid",
+			"traits": ["main_breaker"]
+		}
+	],
+	"crisis": {
+		"spawn_interval_seconds": 6.0,
+		"max_active": 4,
+		"repair_seconds": 3.0,
+		"breach_seconds": 25.0,
+		"hull_max": 3,
+		"leak_deck_index": 0,
+		"crush_furniture_when_full": true
+	}
+}

@@ -28,18 +28,33 @@ var _hull_max: int = 3
 var _active: Array[Interactable] = []
 var _ages: Dictionary = {}
 var _spawn_timer: float = 0.0
+## 泄漏 / 撞窗的轮换计数（只由 spawn_once() 推进）。
 var _spawn_index: int = 0
+## 危机节点命名用的流水号（与轮换计数分开，避免互相打乱奇偶）。
+var _hazard_serial: int = 0
 var _running: bool = false
 var _repairs: int = 0
 var _hull: int = 3
 var _survived: bool = true
 var _ground_rows: Array[int] = []
 var _window_cells: Array[Vector2i] = []
+## 破洞漏水可刷新楼层（M2 严格限定底层甲板）。
+var _leak_rows: Array[int] = []
+## 底层全被家具占满时，是否挤毁一个 1×1 阻挡家具再漏。
+var _crush_furniture_when_full: bool = true
+## 当前阶段（修船只允许在白昼）。
+var _phase: int = GameCycle.Phase.DAY
+
+## —— M2 动态船体上限 ——
+var _ops: M2DeckOps = null
+var _dynamic_hull: bool = false
+var _repair_cost: int = 0
 
 
 ## 读取危机配置并绑定网格。
 ## auto_phase = false 时不订阅 EventBus.phase_changed，由调用方手动驱动阶段（自检用）。
-func setup(config: Dictionary, grid: GridModel, auto_phase: bool = true) -> void:
+## window_cells 为空时沿用 M1 的甲板布局（M2 的舷窗随扩建变动，由外部用 set_window_cells 更新）。
+func setup(config: Dictionary, grid: GridModel, auto_phase: bool = true, window_cells: Array[Vector2i] = [], leak_rows: Array[int] = []) -> void:
 	_grid = grid
 	var crisis: Dictionary = ConfigLoader.get_dict(config, "crisis")
 	_spawn_interval = maxf(ConfigLoader.get_float(crisis, "spawn_interval_seconds", 6.0), 0.5)
@@ -50,21 +65,105 @@ func setup(config: Dictionary, grid: GridModel, auto_phase: bool = true) -> void
 	_hull = _hull_max
 
 	_ground_rows = DeckLayout.get_ground_rows(grid)
-	_window_cells = DeckLayout.get_window_cells(grid)
+	if window_cells.is_empty():
+		_window_cells = DeckLayout.get_window_cells(grid)
+	else:
+		_window_cells = window_cells.duplicate()
+	if leak_rows.is_empty():
+		_leak_rows = _ground_rows.duplicate()
+	else:
+		_leak_rows = leak_rows.duplicate()
+	_crush_furniture_when_full = bool(crisis.get("crush_furniture_when_full", true))
+	_phase = GameCycle.Phase.DAY
 	_validate_window_cells()
 	if auto_phase:
 		EventBus.phase_changed.connect(_on_phase_changed)
 
 
-## 切换阶段：NIGHT 开始生成，离开 NIGHT 出战报，进入 DAY 清场。
+## 接入 M2 的动态船体上限（甲板列数 → 船体上限）。
+## ops 为 null 时保持 M1 的固定上限与每夜复位行为。
+func bind_hull_ops(ops: M2DeckOps) -> void:
+	_ops = ops
+	_dynamic_hull = ops != null
+	if not _dynamic_hull:
+		return
+	_repair_cost = ops.get_hull_repair_cost()
+	_hull_max = ops.compute_max_hull_hp()
+	_hull = _hull_max
+	EventBus.hull_changed.emit(_hull, _hull_max)
+	if not EventBus.grid_changed.is_connected(_on_grid_changed_for_hull):
+		EventBus.grid_changed.connect(_on_grid_changed_for_hull)
+
+
+## 船体上限是否随扩建动态增长。
+func is_dynamic_hull() -> bool:
+	return _dynamic_hull
+
+
+## 白昼主动修船一次的废料成本。
+func get_hull_repair_cost() -> int:
+	return _repair_cost
+
+
+## 白昼能否主动修船：必须在白昼、船体未满、且废料够。
+func can_repair_hull(economy: ScrapEconomy) -> bool:
+	if not _dynamic_hull or economy == null:
+		return false
+	if _phase != GameCycle.Phase.DAY:
+		return false
+	if _hull >= _hull_max:
+		return false
+	return economy.can_afford(_repair_cost)
+
+
+## 白昼主动修船：花废料恢复 1 点船体血量（不超过上限）。
+func repair_hull(economy: ScrapEconomy) -> bool:
+	if not can_repair_hull(economy):
+		return false
+	if not economy.spend_scrap(_repair_cost, ScrapEconomy.REASON_HULL_REPAIR):
+		return false
+	_hull = mini(_hull + 1, _hull_max)
+	EventBus.hull_changed.emit(_hull, _hull_max)
+	return true
+
+
+## 泡水损伤（M2 Step 2）：黎明结算时仍有分舱高水位，额外扣减船体耐久。
+## 保留最低存活钳制：血量不会被打到 0，不触发突然死局。
+func apply_flood_damage(amount: int) -> void:
+	if amount <= 0:
+		return
+	_hull = maxi(_hull - amount, 1)
+	EventBus.hull_changed.emit(_hull, _hull_max)
+
+
+## 扩建 / 拆除甲板后重算船体上限：
+## 上限 +1 时当前血量同步 +1；上限下降时当前血量向下钳制到新上限（最低保留 1），
+## 反复建拆因此刷不出额外血量。
+func _on_grid_changed_for_hull() -> void:
+	if not _dynamic_hull or _ops == null:
+		return
+	var new_max: int = _ops.compute_max_hull_hp()
+	if new_max == _hull_max:
+		return
+	if new_max > _hull_max:
+		_hull += new_max - _hull_max
+	else:
+		_hull = mini(_hull, new_max)
+	_hull = clampi(_hull, 1, new_max)
+	_hull_max = new_max
+	EventBus.hull_changed.emit(_hull, _hull_max)
+
+
+## 切换阶段：NIGHT 开始生成；进入结算与新白昼都必须立即清场。
 func set_phase(new_phase: int) -> void:
+	_phase = new_phase
 	if new_phase == GameCycle.Phase.NIGHT:
 		_begin_night()
-	else:
-		if _running:
-			_end_night()
-		if new_phase == GameCycle.Phase.DAY:
-			_clear_all()
+		return
+	if _running:
+		_end_night()
+	# 结算与白昼一律立即清场：严禁黑夜漏水点 / 撞窗危机残留到结算与白昼甲板上。
+	clear_all_hazards()
 
 
 func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
@@ -89,6 +188,9 @@ func advance(delta: float) -> void:
 
 
 ## 立刻生成一个危机。返回是否成功生成。
+##
+## 破洞漏水与撞窗威胁按 1:1 轮换；某一类当轮没有候选格时退到另一类，
+## 保证二、三层外缘舷窗的撞窗威胁不会被底层漏水挤掉。
 func spawn_once() -> bool:
 	if _grid == null or _active.size() >= _max_active:
 		return false
@@ -96,10 +198,14 @@ func spawn_once() -> bool:
 	var want_leak: bool = _spawn_index % 2 == 0
 	_spawn_index += 1
 
+	var kind: StringName = &"leak" if want_leak else &"window_threat"
 	var cell: Vector2i = _pick_leak_cell() if want_leak else _pick_window_cell()
 	if cell.x < 0:
+		kind = &"window_threat" if want_leak else &"leak"
+		cell = _pick_window_cell() if want_leak else _pick_leak_cell()
+	if cell.x < 0:
 		return false
-	return spawn_at(&"leak" if want_leak else &"window_threat", cell)
+	return spawn_at(kind, cell)
 
 
 ## 在指定格生成指定类型的危机（调试与自检用）。返回是否成功生成。
@@ -112,6 +218,18 @@ func spawn_at(kind: StringName, cell: Vector2i) -> bool:
 	if _has_hazard_at(cell):
 		return false
 
+	# 撞窗威胁只能落在真正的舷窗格上：舱内隔墙 PARTITION 绝不是舷窗。
+	if kind == &"window_threat" and _grid.get_cell_type(cell) != GridModel.CellType.WINDOW:
+		push_warning("HazardManager: %s 不是舷窗格，拒绝刷撞窗威胁" % cell)
+		return false
+	# 而且必须是船体最外缘的舷窗：内侧凹陷处的残余舷窗一律不刷。
+	if kind == &"window_threat" and not _is_outermost_window(cell):
+		push_warning("HazardManager: %s 不是船体最外缘舷窗，拒绝刷撞窗威胁" % cell)
+		return false
+	if kind == &"leak" and _grid.get_cell_type(cell) != GridModel.CellType.FLOOR:
+		push_warning("HazardManager: %s 不是地板格，拒绝刷破洞漏水" % cell)
+		return false
+
 	var hazard: Interactable = null
 	if kind == &"leak":
 		hazard = HazardLeak.new()
@@ -121,8 +239,8 @@ func spawn_at(kind: StringName, cell: Vector2i) -> bool:
 		push_warning("HazardManager: 未知危机类型 %s" % kind)
 		return false
 
-	hazard.name = "Hazard%d" % _spawn_index
-	_spawn_index += 1
+	hazard.name = "Hazard%d" % _hazard_serial
+	_hazard_serial += 1
 	add_child(hazard)
 	hazard.setup(cell, _grid.cell_size)
 
@@ -199,9 +317,18 @@ func get_window_cells() -> Array[Vector2i]:
 	return _window_cells
 
 
+## 更新当前可布设舷窗危机的格子（M2 的舷窗会随扩建外推/内缩）。
+func set_window_cells(cells: Array[Vector2i]) -> void:
+	_window_cells = cells.duplicate()
+
+
 func _begin_night() -> void:
 	_repairs = 0
-	_hull = _hull_max
+	if _dynamic_hull:
+		# 动态船体：血量跨昼夜延续，只做上下限保护。
+		_hull = clampi(_hull, 1, _hull_max)
+	else:
+		_hull = _hull_max
 	_survived = true
 	_spawn_timer = _spawn_interval * 0.5
 	_running = true
@@ -211,13 +338,25 @@ func _begin_night() -> void:
 func _end_night() -> void:
 	_running = false
 	EventBus.night_report.emit(_repairs, _survived)
+	# 过夜自动回血：熬过一整夜进入结算时，船体未满则自动 +1。
+	if _dynamic_hull and _hull < _hull_max:
+		_hull = mini(_hull + 1, _hull_max)
+		EventBus.hull_changed.emit(_hull, _hull_max)
 
 
-func _clear_all() -> void:
+## 立即清空并销毁所有残余危机及其视觉节点（结算 / 白昼清场用）。
+## 节点会立刻从场景树摘掉，残影不会拖到下一帧。
+func clear_all_hazards() -> void:
 	for item in _active:
 		var hazard: Interactable = item
-		if is_instance_valid(hazard):
-			hazard.queue_free()
+		if not is_instance_valid(hazard):
+			continue
+		hazard.mark_resolved()
+		hazard.visible = false
+		var parent: Node = hazard.get_parent()
+		if parent != null:
+			parent.remove_child(hazard)
+		hazard.queue_free()
 	_active.clear()
 	_ages.clear()
 
@@ -263,26 +402,86 @@ func _resolve(hazard: Interactable, outcome: StringName) -> void:
 	EventBus.hazard_resolved.emit(kind, cell, outcome)
 
 
-## 破洞漏水的候选格：可行走地面格、未被阻挡、且玩家有相邻格可站。
+## 破洞漏水的候选格：优先没有地面实体家具的地板格；全满时挤毁一个 1×1 阻挡家具。
+##
+## 避让判定只看地面实体层（floor_solid）：防滑吸水垫（floor_mat）不是实体家具，
+## 铺了垫子的地板格依然可以刷破洞漏水，垫子挡不住漏水。
 func _pick_leak_cell() -> Vector2i:
-	var candidates: Array[Vector2i] = []
-	for row: int in _ground_rows:
+	var free_cells: Array[Vector2i] = []
+	var crushable: Array[Vector2i] = []
+	for row: int in _leak_rows:
 		for x: int in range(1, _grid.width - 1):
 			var cell: Vector2i = Vector2i(x, row)
-			if not _is_cell_free(cell):
+			if _grid.get_cell_type(cell) != GridModel.CellType.FLOOR:
 				continue
-			if not _has_reachable_neighbor(cell):
+			if _has_hazard_at(cell):
 				continue
-			candidates.append(cell)
-	if candidates.is_empty():
-		return Vector2i(-1, -1)
-	return candidates[randi() % candidates.size()]
+			var solid_id: int = _grid.get_occupant_id_in_slot(cell, GridModel.SLOT_FLOOR_SOLID)
+			if solid_id == GridModel.NO_OCCUPANT:
+				if _has_reachable_neighbor(cell):
+					free_cells.append(cell)
+				continue
+			var occupant: GridModel.Occupant = _grid.get_occupant(solid_id)
+			if occupant == null:
+				continue
+			if occupant.size == Vector2i(1, 1) and occupant.blocking:
+				crushable.append(cell)
+	if not free_cells.is_empty():
+		return free_cells[randi() % free_cells.size()]
+	if _crush_furniture_when_full and not crushable.is_empty():
+		var target: Vector2i = crushable[randi() % crushable.size()]
+		if _crush_furniture_at(target):
+			return target
+	return Vector2i(-1, -1)
 
 
-## 撞窗威胁的候选格：左右最外圈的舷窗格。
+## 挤毁一个低级家具，并广播给视觉层销毁对应节点。
+func _crush_furniture_at(cell: Vector2i) -> bool:
+	var occupant_id: int = _grid.get_occupant_id_in_slot(cell, GridModel.SLOT_FLOOR_SOLID)
+	if occupant_id == GridModel.NO_OCCUPANT:
+		return false
+	_grid.remove_occupant(occupant_id)
+	EventBus.furniture_crushed.emit(occupant_id, cell)
+	return true
+
+
+## 这一格算不算船体结构（舷窗是外缘装饰，不算船体）。
+func _is_hull_cell(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return false
+	var cell_type: int = _grid.get_cell_type(cell)
+	return cell_type == GridModel.CellType.FLOOR \
+		or cell_type == GridModel.CellType.PARTITION \
+		or cell_type == GridModel.CellType.LADDER \
+		or cell_type == GridModel.CellType.DECK_SLAB \
+		or cell_type == GridModel.CellType.HULL_WALL \
+		or cell_type == GridModel.CellType.ATRIUM_OPEN
+
+
+## 这一扇舷窗是不是船体最外缘：必须正好落在该行船体的最左外侧（row_min_x - 1）
+## 或最右外侧（row_max_x + 1）。上下层宽度不一致时内收阶梯处的残余舷窗一律不算。
+func _is_outermost_window(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return false
+	if _grid.get_cell_type(cell) != GridModel.CellType.WINDOW:
+		return false
+	var min_x: int = _grid.width
+	var max_x: int = -1
+	for x: int in range(_grid.width):
+		if _is_hull_cell(Vector2i(x, cell.y)):
+			min_x = mini(min_x, x)
+			max_x = maxi(max_x, x)
+	if max_x < 0:
+		return false
+	return cell.x == min_x - 1 or cell.x == max_x + 1
+
+
+## 撞窗威胁的候选格：船体最外缘的舷窗格（舱内隔墙与内侧残余舷窗永远不在候选里）。
 func _pick_window_cell() -> Vector2i:
 	var candidates: Array[Vector2i] = []
 	for cell: Vector2i in _window_cells:
+		if not _is_outermost_window(cell):
+			continue
 		if not _has_hazard_at(cell):
 			candidates.append(cell)
 	if candidates.is_empty():

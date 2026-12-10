@@ -9,9 +9,22 @@ extends RefCounted
 ## - FLOOR  ：地板，可站立、可占格。
 ## - LADDER ：梯子，可攀爬、可占格。
 ## - WINDOW ：舷窗边界，只允许出现在网格最外圈，不可进入、不可占格。
+## - PARTITION：舱内隔墙（M2 起）。两段独立甲板合拢时在接缝处生成，
+##              阻挡角色水平通行与后续水位扩散，但不是舷窗，危机系统不会在它上面刷撞窗。
+## - DECK_SLAB：层间过渡行的默认楼板（M2 Step 1.7）。承重、阻挡上下通行、垂直水密。
+## - HULL_WALL：层间过渡行的承重舱壁（M2 Step 1.7）。承重、不可攀爬、垂直水密。
+## - ATRIUM_OPEN：拆掉 DECK_SLAB 后的挑高开口（M2 Step 1.7）。不承重、上下打通。
+##
+## 高架平台（PLATFORM）不是格子类型，而是一层“表面覆盖”：
+## 它可以盖在空气格（VOID / ATRIUM_OPEN）或甲板格上，不改变底下那一格的结构语义，
+## 因此不会把甲板列从承重图里抹掉，也不承担任何垂直承重。
+##
+## 存储约定（M2 Step 1.7 起）：
+## - 稀疏 Dictionary（Vector2i → 值），因此支持 y < 0 的向上加盖（Deck 3 / Deck 4）。
+## - 画布范围仍是 width × height；top_extent 表示画布上方额外允许的负行数。
 ##
 ## 设计约束：
-## - 只存“格子类型 + 占格记录”，不持有任何节点，也不发信号；
+## - 只存“格子类型 + 占格记录 + 平台覆盖”，不持有任何节点，也不发信号；
 ##   视觉层只读这里的数据，换贴图不影响判定逻辑。
 ## - 越界保护：查询越界一律按“不可通行”处理，修改越界一律返回 false。
 
@@ -20,6 +33,10 @@ enum CellType {
 	FLOOR = 1,
 	LADDER = 2,
 	WINDOW = 3,
+	PARTITION = 4,
+	DECK_SLAB = 5,
+	HULL_WALL = 6,
+	ATRIUM_OPEN = 7,
 }
 
 ## 空占位标记。占格 id 从 1 开始递增，0 表示“这一格没有方块”。
@@ -29,6 +46,7 @@ const MIN_DIMENSION: int = 1
 const MAX_DIMENSION: int = 256
 const MIN_CELL_SIZE: int = 1
 const MAX_CELL_SIZE: int = 512
+const MAX_TOP_EXTENT: int = 64
 
 ## check_placement() 的返回值。
 const REASON_OK: StringName = &"ok"
@@ -36,6 +54,21 @@ const REASON_INVALID_SIZE: StringName = &"invalid_size"
 const REASON_OUT_OF_BOUNDS: StringName = &"out_of_bounds"
 const REASON_OCCUPIED: StringName = &"occupied"
 const REASON_BLOCKED_CELL: StringName = &"blocked_cell"
+
+## 同格正交槽位层（M2 起）。同一格可以同时存在不同槽位的实体。
+## - floor_solid ：地面实体层，阻挡通行，同格互斥。
+## - floor_mat   ：地面铺设层，不阻挡通行，可与 wall_mount 共存。
+## - wall_mount  ：墙面背景挂件层，不阻挡通行也不与地面物体互斥。
+const SLOT_FLOOR_SOLID: StringName = &"floor_solid"
+const SLOT_FLOOR_MAT: StringName = &"floor_mat"
+const SLOT_WALL_MOUNT: StringName = &"wall_mount"
+
+## 槽位互斥表：同格哪些槽位不能共存。
+const SLOT_CONFLICTS: Dictionary = {
+	&"floor_solid": [&"floor_solid", &"floor_mat"],
+	&"floor_mat": [&"floor_solid", &"floor_mat"],
+	&"wall_mount": [&"wall_mount"],
+}
 
 
 ## 一条占格记录：一个方块实例占住哪几格、挡不挡路、走多快。
@@ -48,20 +81,39 @@ class Occupant:
 	var size: Vector2i = Vector2i(1, 1)
 	var blocking: bool = false
 	var speed_multiplier: float = 1.0
+	## 占格槽位层（M2 起支持同格正交槽位）。
+	var slot_layer: StringName = &"floor_solid"
+	## 原子词条（M2 起），如 "solid_body" / "flood_walkway" / "water_barrier"。
+	var traits: Array[String] = []
+
+	## 是否带有某个词条。
+	func has_trait(trait_name: String) -> bool:
+		return traits.has(trait_name)
 
 
 var width: int = 0
 var height: int = 0
 var cell_size: int = 0
+## 画布上方额外允许的负行数（向上加盖用）。0 表示只有 y >= 0 的画布行。
+var top_extent: int = 0
 
-var _cell_types: PackedInt32Array = PackedInt32Array()
-var _cell_occupants: PackedInt32Array = PackedInt32Array()
+## 是否允许把 WINDOW 放在网格内部。
+## M1 默认 false（舷窗只能开在最外圈）；M2 的甲板舷窗在画布内部，由外部显式开启。
+var allow_interior_windows: bool = false
+
+var _cell_types: Dictionary = {}
+var _cell_occupants: Dictionary = {}
+## 每格的槽位占用：Vector2i -> {slot_layer: occupant_id}
+var _slot_occupants: Dictionary = {}
+## 高架平台覆盖层：Vector2i -> true
+var _platforms: Dictionary = {}
 var _occupants: Dictionary = {}
 var _next_occupant_id: int = 1
 
 
 ## 建一张 width × height 的空网格（全部 VOID）。非法尺寸会被钳制并报错。
-func _init(p_width: int, p_height: int, p_cell_size: int) -> void:
+## 不传参数时保持 M1 默认（12×6、64 像素），确保 M1 回归行为不变。
+func _init(p_width: int = 12, p_height: int = 6, p_cell_size: int = 64) -> void:
 	width = clampi(p_width, MIN_DIMENSION, MAX_DIMENSION)
 	height = clampi(p_height, MIN_DIMENSION, MAX_DIMENSION)
 	cell_size = clampi(p_cell_size, MIN_CELL_SIZE, MAX_CELL_SIZE)
@@ -72,41 +124,57 @@ func _init(p_width: int, p_height: int, p_cell_size: int) -> void:
 	if cell_size != p_cell_size:
 		push_error("GridModel: 格子像素 %d 超出允许范围，已钳制为 %d" % [p_cell_size, cell_size])
 
-	_cell_types.resize(width * height)
-	_cell_types.fill(CellType.VOID)
-	_cell_occupants.resize(width * height)
-	_cell_occupants.fill(NO_OCCUPANT)
-
 
 ## 按 m1_config.json 的 "grid" 段建网格。
+## 可选的 grid.top_extent（M2 起）声明画布上方允许的负行数。
 static func from_config(config: Dictionary) -> GridModel:
 	var grid: Dictionary = ConfigLoader.get_dict(config, "grid")
 	var config_width: int = ConfigLoader.get_int(grid, "width", 0)
 	var config_height: int = ConfigLoader.get_int(grid, "height", 0)
 	var config_cell_size: int = ConfigLoader.get_int(grid, "cell_size", 0)
-	return GridModel.new(config_width, config_height, config_cell_size)
+	var model: GridModel = GridModel.new(config_width, config_height, config_cell_size)
+	# top_extent 是 M2 的可选字段：M1 配置里没有它，不能用 get_int（会报缺字段）。
+	if grid.has("top_extent"):
+		model.top_extent = clampi(int(grid["top_extent"]), 0, MAX_TOP_EXTENT)
+	return model
+
+
+## 调整上方负行数。缩小后落在范围外的数据会被丢弃。
+func set_top_extent(value: int) -> void:
+	top_extent = clampi(value, 0, MAX_TOP_EXTENT)
+	for key: Variant in _cell_types.keys():
+		if not is_in_bounds(key as Vector2i):
+			_cell_types.erase(key)
+	for key: Variant in _platforms.keys():
+		if not is_in_bounds(key as Vector2i):
+			_platforms.erase(key)
 
 
 ## —— 范围查询 ——
 
-## 坐标是否落在网格内。
+## 坐标是否落在网格内（含上方负行）。
 func is_in_bounds(pos: Vector2i) -> bool:
-	return pos.x >= 0 and pos.y >= 0 and pos.x < width and pos.y < height
+	return pos.x >= 0 and pos.x < width and pos.y >= -top_extent and pos.y < height
 
 
 ## 是否位于网格最外圈（舷窗只能开在这里）。
 func is_boundary(pos: Vector2i) -> bool:
 	if not is_in_bounds(pos):
 		return false
-	return pos.x == 0 or pos.y == 0 or pos.x == width - 1 or pos.y == height - 1
+	return pos.x == 0 or pos.y == -top_extent or pos.x == width - 1 or pos.y == height - 1
 
 
-## 网格范围（单位：格）。
+## 画布范围（单位：格），不含上方负行。
 func get_bounds() -> Rect2i:
 	return Rect2i(0, 0, width, height)
 
 
-## 整张网格的像素尺寸。
+## 含上方负行的完整范围（单位：格）。
+func get_full_bounds() -> Rect2i:
+	return Rect2i(0, -top_extent, width, height + top_extent)
+
+
+## 画布的像素尺寸（M1 语义，不含上方负行）。
 func get_pixel_size() -> Vector2i:
 	return Vector2i(width * cell_size, height * cell_size)
 
@@ -117,7 +185,7 @@ func get_pixel_size() -> Vector2i:
 func get_cell_type(pos: Vector2i) -> CellType:
 	if not is_in_bounds(pos):
 		return CellType.VOID
-	return _cell_types[_index(pos)] as CellType
+	return int(_cell_types.get(pos, CellType.VOID)) as CellType
 
 
 ## 改格子类型。越界、或把舷窗放到非最外圈时返回 false。
@@ -125,10 +193,13 @@ func set_cell_type(pos: Vector2i, type: CellType) -> bool:
 	if not is_in_bounds(pos):
 		push_warning("GridModel: set_cell_type 越界 %s" % [pos])
 		return false
-	if type == CellType.WINDOW and not is_boundary(pos):
+	if type == CellType.WINDOW and not allow_interior_windows and not is_boundary(pos):
 		push_warning("GridModel: 舷窗只能开在网格最外圈，拒绝 %s" % [pos])
 		return false
-	_cell_types[_index(pos)] = type
+	if type == CellType.VOID:
+		_cell_types.erase(pos)
+	else:
+		_cell_types[pos] = type
 	return true
 
 
@@ -137,21 +208,84 @@ func fill(type: CellType) -> void:
 	if type == CellType.WINDOW:
 		push_error("GridModel: fill() 不接受 WINDOW，舷窗请用 set_cell_type() 逐格放置")
 		return
-	_cell_types.fill(type)
+	_platforms.clear()
+	if type == CellType.VOID:
+		_cell_types.clear()
+		return
+	for y: int in range(-top_extent, height):
+		for x: int in range(width):
+			_cell_types[Vector2i(x, y)] = type
 
 
 func is_ladder(pos: Vector2i) -> bool:
 	return get_cell_type(pos) == CellType.LADDER
 
 
+## 这一格是不是舱内隔墙（PARTITION）。
+func is_partition(pos: Vector2i) -> bool:
+	return get_cell_type(pos) == CellType.PARTITION
+
+
+## 这一格是不是空气格（VOID 或挑高开口）。
+func is_air_cell(pos: Vector2i) -> bool:
+	var cell_type: int = get_cell_type(pos)
+	return cell_type == CellType.VOID or cell_type == CellType.ATRIUM_OPEN
+
+
+## 统计整张网格里某种格子类型的数量（给动态船体上限等纯数据查询用）。
+func count_cells_of_type(type: CellType) -> int:
+	var total: int = 0
+	for value: Variant in _cell_types.values():
+		if int(value) == type:
+			total += 1
+	return total
+
+
+## —— 高架平台覆盖层（M2 Step 1.7）——
+
+## 这一格上是否盖着高架平台。
+func is_platform(pos: Vector2i) -> bool:
+	return _platforms.has(pos)
+
+
+## 盖上 / 撤掉高架平台。越界返回 false。
+func set_platform(pos: Vector2i, enabled: bool) -> bool:
+	if not is_in_bounds(pos):
+		push_warning("GridModel: set_platform 越界 %s" % [pos])
+		return false
+	if enabled:
+		_platforms[pos] = true
+	else:
+		_platforms.erase(pos)
+	return true
+
+
+## 当前所有高架平台格（按 y、x 排序，保证序列化往返稳定）。
+func get_platform_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for key: Variant in _platforms.keys():
+		cells.append(key as Vector2i)
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x
+	)
+	return cells
+
+
 ## —— 占格校验与增删 ——
 
+## 这一格能不能放方块：只有地板与梯子可以。
+func _is_placeable_type(type: int) -> bool:
+	return type == CellType.FLOOR or type == CellType.LADDER
+
+
 ## 校验一块 size 大小的占位能否放在 origin，返回 REASON_* 常量。
-func check_placement(origin: Vector2i, size: Vector2i) -> StringName:
+func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID) -> StringName:
 	if size.x < 1 or size.y < 1:
 		return REASON_INVALID_SIZE
 	# 先整体判越界，避免异常大的 size 把循环拖成长跑。
-	if origin.x < 0 or origin.y < 0:
+	if origin.x < 0 or origin.y < -top_extent:
 		return REASON_OUT_OF_BOUNDS
 	if origin.x + size.x > width or origin.y + size.y > height:
 		return REASON_OUT_OF_BOUNDS
@@ -159,16 +293,30 @@ func check_placement(origin: Vector2i, size: Vector2i) -> StringName:
 	for dy: int in range(size.y):
 		for dx: int in range(size.x):
 			var pos: Vector2i = origin + Vector2i(dx, dy)
-			if _cell_occupants[_index(pos)] != NO_OCCUPANT:
+			# 高架平台只允许人员通行：平台上不能压任何家具。
+			if _platforms.has(pos):
+				return REASON_BLOCKED_CELL
+			if _has_conflicting_slot(pos, slot_layer):
 				return REASON_OCCUPIED
-			var cell_type: CellType = get_cell_type(pos)
-			if cell_type == CellType.VOID or cell_type == CellType.WINDOW:
+			if not _is_placeable_type(get_cell_type(pos)):
 				return REASON_BLOCKED_CELL
 	return REASON_OK
 
 
-func can_place(origin: Vector2i, size: Vector2i) -> bool:
-	return check_placement(origin, size) == REASON_OK
+func can_place(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID) -> bool:
+	return check_placement(origin, size, slot_layer) == REASON_OK
+
+
+## 这一格上是否已经有与 slot_layer 互斥的占位。
+func _has_conflicting_slot(pos: Vector2i, slot_layer: StringName) -> bool:
+	if not is_in_bounds(pos):
+		return true
+	var conflicts: Array = SLOT_CONFLICTS.get(slot_layer, [slot_layer])
+	var slots: Dictionary = _slot_occupants.get(pos, {})
+	for key: Variant in slots:
+		if conflicts.has(StringName(key)):
+			return true
+	return false
 
 
 ## 占格。成功返回占格 id（> 0），失败返回 NO_OCCUPANT。
@@ -177,9 +325,11 @@ func place_occupant(
 	size: Vector2i,
 	blocking: bool,
 	speed_multiplier: float,
-	block_type: StringName = &""
+	block_type: StringName = &"",
+	slot_layer: StringName = SLOT_FLOOR_SOLID,
+	traits: Array[String] = []
 ) -> int:
-	if check_placement(origin, size) != REASON_OK:
+	if check_placement(origin, size, slot_layer) != REASON_OK:
 		return NO_OCCUPANT
 
 	var occupant: Occupant = Occupant.new()
@@ -190,11 +340,18 @@ func place_occupant(
 	occupant.size = size
 	occupant.blocking = blocking
 	occupant.speed_multiplier = maxf(speed_multiplier, 0.0)
+	occupant.slot_layer = slot_layer
+	occupant.traits = traits.duplicate()
 	_occupants[occupant.id] = occupant
 
 	for dy: int in range(size.y):
 		for dx: int in range(size.x):
-			_cell_occupants[_index(origin + Vector2i(dx, dy))] = occupant.id
+			var pos: Vector2i = origin + Vector2i(dx, dy)
+			var slots: Dictionary = _slot_occupants.get(pos, {})
+			slots[slot_layer] = occupant.id
+			_slot_occupants[pos] = slots
+			if not _cell_occupants.has(pos):
+				_cell_occupants[pos] = occupant.id
 	return occupant.id
 
 
@@ -207,8 +364,24 @@ func remove_occupant(occupant_id: int) -> bool:
 	for dy: int in range(occupant.size.y):
 		for dx: int in range(occupant.size.x):
 			var pos: Vector2i = occupant.origin + Vector2i(dx, dy)
-			if is_in_bounds(pos) and _cell_occupants[_index(pos)] == occupant_id:
-				_cell_occupants[_index(pos)] = NO_OCCUPANT
+			if not is_in_bounds(pos):
+				continue
+			var slots: Dictionary = _slot_occupants.get(pos, {})
+			if int(slots.get(occupant.slot_layer, NO_OCCUPANT)) == occupant_id:
+				slots.erase(occupant.slot_layer)
+			# 重建这一格的主占位（任意槽位的第一个）。
+			var primary: int = NO_OCCUPANT
+			for key: Variant in slots:
+				primary = int(slots[key])
+				break
+			if primary == NO_OCCUPANT:
+				_cell_occupants.erase(pos)
+			else:
+				_cell_occupants[pos] = primary
+			if slots.is_empty():
+				_slot_occupants.erase(pos)
+			else:
+				_slot_occupants[pos] = slots
 	_occupants.erase(occupant_id)
 	return true
 
@@ -217,7 +390,7 @@ func remove_occupant(occupant_id: int) -> bool:
 func get_occupant_id_at(pos: Vector2i) -> int:
 	if not is_in_bounds(pos):
 		return NO_OCCUPANT
-	return _cell_occupants[_index(pos)]
+	return int(_cell_occupants.get(pos, NO_OCCUPANT))
 
 
 ## 按 id 取占格记录；不存在返回 null。
@@ -231,27 +404,71 @@ func is_occupied(pos: Vector2i) -> bool:
 	return get_occupant_id_at(pos) != NO_OCCUPANT
 
 
+## 这一格上所有槽位的占格记录。
+func get_occupants_at(pos: Vector2i) -> Array[Occupant]:
+	var result: Array[Occupant] = []
+	if not is_in_bounds(pos):
+		return result
+	var slots: Dictionary = _slot_occupants.get(pos, {})
+	for key: Variant in slots:
+		var occupant: Occupant = get_occupant(int(slots[key]))
+		if occupant != null:
+			result.append(occupant)
+	return result
+
+
+## 这一格上的占格记录（任意槽位取第一个）。
+func get_occupant_at(pos: Vector2i) -> Occupant:
+	var occupants: Array[Occupant] = get_occupants_at(pos)
+	if occupants.is_empty():
+		return null
+	return occupants[0]
+
+
+## 这一格上是否有带指定词条的占位。
+func has_trait_at(cell: Vector2i, trait_name: String) -> bool:
+	for occupant: Occupant in get_occupants_at(cell):
+		if occupant.has_trait(trait_name):
+			return true
+	return false
+
+
+## 这一格指定槽位上的占格 id；没有返回 NO_OCCUPANT。
+func get_occupant_id_in_slot(pos: Vector2i, slot_layer: StringName) -> int:
+	if not is_in_bounds(pos):
+		return NO_OCCUPANT
+	var slots: Dictionary = _slot_occupants.get(pos, {})
+	return int(slots.get(slot_layer, NO_OCCUPANT))
+
+
 ## —— 阻挡与通行速度 ——
 
-## 这一格能不能进：越界、VOID、舷窗、被阻挡型方块占住，都算阻挡。
+## 这一格能不能进：越界、VOID、舷窗、隔墙、楼板、舱壁、挑高开口、
+## 或被阻挡型方块占住，都算阻挡。
 func is_blocked(pos: Vector2i) -> bool:
 	if not is_in_bounds(pos):
 		return true
-	var cell_type: CellType = get_cell_type(pos)
-	if cell_type == CellType.VOID or cell_type == CellType.WINDOW:
+	if not _is_placeable_type(get_cell_type(pos)):
 		return true
-	var occupant: Occupant = get_occupant(get_occupant_id_at(pos))
-	return occupant != null and occupant.blocking
+	return has_blocking_occupant(pos)
+
+
+## 这一格上是否有阻挡型方块（不看格子类型）。
+func has_blocking_occupant(pos: Vector2i) -> bool:
+	for occupant: Occupant in get_occupants_at(pos):
+		if occupant.blocking:
+			return true
+	return false
 
 
 ## 通行速度倍率：可通行为 1.0（减速方块给各自倍率），不可通行为 0.0。
 func get_speed_multiplier(pos: Vector2i) -> float:
 	if is_blocked(pos):
 		return 0.0
-	var occupant: Occupant = get_occupant(get_occupant_id_at(pos))
-	if occupant == null:
-		return 1.0
-	return occupant.speed_multiplier
+	var multiplier: float = 1.0
+	for occupant: Occupant in get_occupants_at(pos):
+		multiplier = minf(multiplier, occupant.speed_multiplier)
+	return multiplier
 
 
 ## —— 坐标换算（给视觉层用）——
@@ -277,6 +494,142 @@ func world_to_cell(world: Vector2) -> Vector2i:
 	)
 
 
-## 一维下标。只在已确认 is_in_bounds() 之后调用。
-func _index(pos: Vector2i) -> int:
-	return pos.y * width + pos.x
+## —— 纯数据序列化（为长局巨舰存档预留，视图层零状态）——
+
+## 把整张网格（尺寸 + 格子类型 + 平台覆盖 + 占格记录）导出成纯数据。
+## cell_types 是按 y 从 -top_extent 到 height-1 逐行展开的扁平数组。
+func serialize() -> Dictionary:
+	var types: Array[int] = []
+	for y: int in range(-top_extent, height):
+		for x: int in range(width):
+			types.append(get_cell_type(Vector2i(x, y)))
+
+	var platform_list: Array = []
+	for cell: Vector2i in get_platform_cells():
+		platform_list.append([cell.x, cell.y])
+
+	var occupant_list: Array[Dictionary] = []
+	for key: Variant in _occupants:
+		var occupant: Occupant = _occupants[key] as Occupant
+		occupant_list.append({
+			"id": occupant.id,
+			"block_type": str(occupant.block_type),
+			"origin": [occupant.origin.x, occupant.origin.y],
+			"size": [occupant.size.x, occupant.size.y],
+			"blocking": occupant.blocking,
+			"speed_multiplier": occupant.speed_multiplier,
+			"slot_layer": str(occupant.slot_layer),
+			"traits": occupant.traits.duplicate(),
+		})
+
+	return {
+		"width": width,
+		"height": height,
+		"cell_size": cell_size,
+		"top_extent": top_extent,
+		"allow_interior_windows": allow_interior_windows,
+		"cell_types": types,
+		"platforms": platform_list,
+		"occupants": occupant_list,
+		"next_occupant_id": _next_occupant_id,
+	}
+
+
+## 从 serialize() 的数据还原整张网格。数据非法时返回 false 且不改动当前状态。
+func deserialize(data: Dictionary) -> bool:
+	var new_width: int = int(data.get("width", 0))
+	var new_height: int = int(data.get("height", 0))
+	var new_cell_size: int = int(data.get("cell_size", 0))
+	var new_top_extent: int = clampi(int(data.get("top_extent", 0)), 0, MAX_TOP_EXTENT)
+	if new_width < MIN_DIMENSION or new_width > MAX_DIMENSION:
+		push_error("GridModel: deserialize 宽度 %d 非法" % new_width)
+		return false
+	if new_height < MIN_DIMENSION or new_height > MAX_DIMENSION:
+		push_error("GridModel: deserialize 高度 %d 非法" % new_height)
+		return false
+	if new_cell_size < MIN_CELL_SIZE or new_cell_size > MAX_CELL_SIZE:
+		push_error("GridModel: deserialize 格子像素 %d 非法" % new_cell_size)
+		return false
+
+	var raw_types: Variant = data.get("cell_types", null)
+	var expected: int = new_width * (new_height + new_top_extent)
+	if typeof(raw_types) != TYPE_ARRAY or (raw_types as Array).size() != expected:
+		push_error("GridModel: deserialize 的 cell_types 长度与尺寸不符")
+		return false
+
+	width = new_width
+	height = new_height
+	cell_size = new_cell_size
+	top_extent = new_top_extent
+	allow_interior_windows = bool(data.get("allow_interior_windows", false))
+
+	_cell_types.clear()
+	_cell_occupants.clear()
+	_slot_occupants.clear()
+	_platforms.clear()
+	_occupants.clear()
+
+	var type_list: Array = raw_types as Array
+	var index: int = 0
+	for y: int in range(-top_extent, height):
+		for x: int in range(width):
+			var value: int = int(type_list[index])
+			index += 1
+			if value != CellType.VOID:
+				_cell_types[Vector2i(x, y)] = value
+
+	var raw_platforms: Variant = data.get("platforms", [])
+	if typeof(raw_platforms) == TYPE_ARRAY:
+		for value: Variant in raw_platforms as Array:
+			if typeof(value) == TYPE_ARRAY and (value as Array).size() >= 2:
+				var pair: Array = value as Array
+				var platform_cell: Vector2i = Vector2i(int(pair[0]), int(pair[1]))
+				if is_in_bounds(platform_cell):
+					_platforms[platform_cell] = true
+
+	var raw_occupants: Variant = data.get("occupants", [])
+	if typeof(raw_occupants) == TYPE_ARRAY:
+		var occupant_list: Array = raw_occupants as Array
+		for entry: Variant in occupant_list:
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			_restore_occupant(entry as Dictionary)
+
+	_next_occupant_id = maxi(int(data.get("next_occupant_id", 1)), 1)
+	return true
+
+
+## 还原一条占格记录并重建它的槽位索引。
+func _restore_occupant(entry: Dictionary) -> void:
+	var occupant: Occupant = Occupant.new()
+	occupant.id = int(entry.get("id", 0))
+	if occupant.id <= 0:
+		return
+	occupant.block_type = StringName(str(entry.get("block_type", "")))
+	var raw_origin: Variant = entry.get("origin", [0, 0])
+	var raw_size: Variant = entry.get("size", [1, 1])
+	if typeof(raw_origin) == TYPE_ARRAY and (raw_origin as Array).size() >= 2:
+		occupant.origin = Vector2i(int((raw_origin as Array)[0]), int((raw_origin as Array)[1]))
+	if typeof(raw_size) == TYPE_ARRAY and (raw_size as Array).size() >= 2:
+		occupant.size = Vector2i(int((raw_size as Array)[0]), int((raw_size as Array)[1]))
+	occupant.blocking = bool(entry.get("blocking", false))
+	occupant.speed_multiplier = maxf(float(entry.get("speed_multiplier", 1.0)), 0.0)
+	occupant.slot_layer = StringName(str(entry.get("slot_layer", str(SLOT_FLOOR_SOLID))))
+	var restored_traits: Array[String] = []
+	var raw_traits: Variant = entry.get("traits", [])
+	if typeof(raw_traits) == TYPE_ARRAY:
+		for value: Variant in raw_traits as Array:
+			restored_traits.append(str(value))
+	occupant.traits = restored_traits
+	_occupants[occupant.id] = occupant
+
+	for dy: int in range(occupant.size.y):
+		for dx: int in range(occupant.size.x):
+			var pos: Vector2i = occupant.origin + Vector2i(dx, dy)
+			if not is_in_bounds(pos):
+				continue
+			var slots: Dictionary = _slot_occupants.get(pos, {})
+			slots[occupant.slot_layer] = occupant.id
+			_slot_occupants[pos] = slots
+			if not _cell_occupants.has(pos):
+				_cell_occupants[pos] = occupant.id

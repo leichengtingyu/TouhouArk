@@ -38,6 +38,9 @@ var is_running: bool = false
 
 var _last_tick_second: int = -1
 
+## 白昼是否自动倒计时推进。M1 默认开启；M2 可关闭为“手动规划”。
+var _day_timer_enabled: bool = true
+
 
 func _ready() -> void:
 	set_process(false)
@@ -49,6 +52,16 @@ func setup(config: Dictionary) -> void:
 	day_duration = _sanitize_duration(ConfigLoader.get_float(cycle, "day_seconds", 0.0), "day_seconds")
 	night_duration = _sanitize_duration(ConfigLoader.get_float(cycle, "night_seconds", 0.0), "night_seconds")
 	summary_duration = _sanitize_duration(ConfigLoader.get_float(cycle, "summary_seconds", 0.0), "summary_seconds")
+
+
+## 设置白昼是否自动倒计时推进。关闭后白昼不会自动进入黑夜（由外部手动切换）。
+func set_day_timer_enabled(enabled: bool) -> void:
+	_day_timer_enabled = enabled
+
+
+## 白昼是否自动倒计时推进。
+func is_day_timer_enabled() -> bool:
+	return _day_timer_enabled
 
 
 ## 从第 1 天白昼开始计时。
@@ -72,6 +85,9 @@ func _process(delta: float) -> void:
 ## 推进倒计时。测试可直接调用它手动驱动时间。
 func advance(delta: float) -> void:
 	if not is_running or delta <= 0.0:
+		return
+	# 手动模式：白昼不自动推进，等玩家点“进入黑夜”。
+	if phase == Phase.DAY and not _day_timer_enabled:
 		return
 
 	time_left -= delta
@@ -153,6 +169,40 @@ func _get_duration(target_phase: Phase) -> float:
 		Phase.SUMMARY:
 			return summary_duration
 	return MIN_DURATION
+
+
+## —— 纯数据序列化（为长局巨舰存档预留）——
+
+## 导出当前阶段、天数与各阶段时长。
+func serialize() -> Dictionary:
+	return {
+		"day_duration": day_duration,
+		"night_duration": night_duration,
+		"summary_duration": summary_duration,
+		"phase": int(phase),
+		"day_index": day_index,
+		"time_left": time_left,
+		"is_running": is_running,
+		"day_timer_enabled": _day_timer_enabled,
+	}
+
+
+## 从 serialize() 的数据还原阶段机状态。返回是否还原成功。
+func deserialize(data: Dictionary) -> bool:
+	if not data.has("phase") or not data.has("day_index"):
+		push_error("GameCycle: deserialize 缺少 phase / day_index")
+		return false
+	day_duration = _sanitize_duration(float(data.get("day_duration", day_duration)), "day_seconds")
+	night_duration = _sanitize_duration(float(data.get("night_duration", night_duration)), "night_seconds")
+	summary_duration = _sanitize_duration(float(data.get("summary_duration", summary_duration)), "summary_seconds")
+	phase = clampi(int(data.get("phase", Phase.DAY)), Phase.DAY, Phase.SUMMARY) as Phase
+	day_index = maxi(int(data.get("day_index", 1)), 1)
+	time_left = maxf(float(data.get("time_left", 0.0)), 0.0)
+	_day_timer_enabled = bool(data.get("day_timer_enabled", _day_timer_enabled))
+	is_running = bool(data.get("is_running", false))
+	_last_tick_second = -1
+	set_process(is_running)
+	return true
 
 
 func _sanitize_duration(value: float, key: String) -> float:

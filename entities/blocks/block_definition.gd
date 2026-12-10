@@ -15,6 +15,10 @@ var blocking: bool = false
 var speed_multiplier: float = 1.0
 ## 白盒占位色（后续换贴图时只改表现层）。
 var color: Color = Color.WHITE
+## 占格槽位层（M2 起）：floor_solid / floor_mat / wall_mount。
+var slot_layer: StringName = &"floor_solid"
+## 原子词条（M2 起），如 "solid_body" / "flood_walkway" / "water_barrier"。
+var traits: Array[String] = []
 ## 荒诞备注，纯风味文本。
 var note: String = ""
 
