@@ -10,6 +10,10 @@
 		"summary_seconds": 8.0
 	},
 	"crisis": {
-		"spawn_interval_seconds": 6.0
+		"spawn_interval_seconds": 6.0,
+		"max_active": 4,
+		"repair_seconds": 3.0,
+		"breach_seconds": 25.0,
+		"hull_max": 3
 	}
 }

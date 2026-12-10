@@ -36,3 +36,20 @@ signal summary_started(day_index: int)
 
 ## 倒计时整秒变化时触发（不是每帧触发）。
 signal countdown_tick(phase: int, seconds_left: int)
+
+## —— 黑夜危机 ——
+
+## 一个危机生成。hazard_kind 见 Interactable.get_kind()。
+signal hazard_spawned(hazard_kind: StringName, cell: Vector2i)
+
+## 危机修复进度变化（0.0 ~ 1.0）。
+signal hazard_repair_progress(hazard_kind: StringName, cell: Vector2i, progress: float)
+
+## 一个危机结束。outcome：&"repaired"（修好）或 &"breached"（爆发）。
+signal hazard_resolved(hazard_kind: StringName, cell: Vector2i, outcome: StringName)
+
+## 船体完整度变化。
+signal hull_changed(hull: int, hull_max: int)
+
+## 一夜结束的战报：修复数量与是否存活。
+signal night_report(repairs: int, survived: bool)

@@ -1,7 +1,7 @@
 
 class_name SandboxHud
 extends CanvasLayer
-## 极简顶部 HUD：天数 / 阶段 / 倒计时 / 当前选中方块 / 阶段切换调试按钮。
+## 极简顶部 HUD：天数 / 阶段 / 倒计时 / 当前选中方块 / 船体 / 夜间战报 / 阶段切换按钮。
 ##
 ## 只读展示 + 一个调试按钮，不直接改网格数据；阶段切换走 GameCycle.force_next_phase()。
 
@@ -15,6 +15,7 @@ var _day_label: Label = null
 var _phase_label: Label = null
 var _timer_label: Label = null
 var _selection_label: Label = null
+var _hull_label: Label = null
 var _hint_label: Label = null
 
 
@@ -44,11 +45,13 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_phase_label = _make_label("白昼")
 	_timer_label = _make_label("倒计时 -- s")
 	_selection_label = _make_label("选中：无")
+	_hull_label = _make_label("船体 --")
 	_hint_label = _make_label("")
 	row.add_child(_day_label)
 	row.add_child(_phase_label)
 	row.add_child(_timer_label)
 	row.add_child(_selection_label)
+	row.add_child(_hull_label)
 	row.add_child(_hint_label)
 
 	var spacer: Control = Control.new()
@@ -68,6 +71,8 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	EventBus.summary_started.connect(_on_day_started)
 	EventBus.block_selection_changed.connect(_on_selection_changed)
 	EventBus.placement_rejected.connect(_on_placement_rejected)
+	EventBus.hull_changed.connect(_on_hull_changed)
+	EventBus.night_report.connect(_on_night_report)
 
 	if _cycle != null:
 		_day_label.text = "第 %d 天" % _cycle.day_index
@@ -99,11 +104,25 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 
 
 func _on_selection_changed(block_id: StringName) -> void:
+	set_selected_block(block_id)
+
+
+## 直接设置当前选中方块的显示（用于 HUD 晚于建造交互创建时的初始化补偿）。
+func set_selected_block(block_id: StringName) -> void:
 	var definition: BlockDefinition = BlockCatalog.get_definition(_catalog, block_id)
 	if definition == null:
 		_selection_label.text = "选中：无"
 		return
 	_selection_label.text = "选中：%s" % definition.describe()
+
+
+func _on_hull_changed(hull: int, hull_max: int) -> void:
+	_hull_label.text = "船体 %d/%d" % [hull, hull_max]
+
+
+func _on_night_report(repairs: int, survived: bool) -> void:
+	var life_text: String = "存活" if survived else "沉没"
+	_hint_label.text = "本夜修复 %d 处 · %s" % [repairs, life_text]
 
 
 func _on_placement_rejected(reason: StringName, _origin: Vector2i, _size: Vector2i) -> void:
