@@ -1,0 +1,15 @@
+{
+	"grid": {
+		"width": 12,
+		"height": 6,
+		"cell_size": 64
+	},
+	"cycle": {
+		"day_seconds": 45.0,
+		"night_seconds": 60.0,
+		"summary_seconds": 8.0
+	},
+	"crisis": {
+		"spawn_interval_seconds": 6.0
+	}
+}

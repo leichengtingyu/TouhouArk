@@ -1,0 +1,31 @@
+{
+	"blocks": [
+		{
+			"id": "crate_1x1",
+			"display_name": "1×1 阻挡箱",
+			"size": { "x": 1, "y": 1 },
+			"blocking": true,
+			"speed_multiplier": 0.0,
+			"color": "#8C6D53",
+			"note": "祖传腌菜桶：占一格，谁也别想从这儿过去。"
+		},
+		{
+			"id": "mat_2x1",
+			"display_name": "2×1 减速垫",
+			"size": { "x": 2, "y": 1 },
+			"blocking": false,
+			"speed_multiplier": 0.5,
+			"color": "#C9A227",
+			"note": "黏糊糊的甲板垫：能走，就是走得慢。"
+		},
+		{
+			"id": "bulkhead_2x2",
+			"display_name": "2×2 大型阻挡墙",
+			"size": { "x": 2, "y": 2 },
+			"blocking": true,
+			"speed_multiplier": 0.0,
+			"color": "#5B6B7A",
+			"note": "临时舱壁：占四格，专治各种乱放。"
+		}
+	]
+}
