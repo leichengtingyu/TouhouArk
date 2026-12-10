@@ -8,6 +8,10 @@ extends Node2D
 ## - 生成位置必须合法：破洞漏水刷在可行走地面格（且玩家够得着），
 ##   撞窗威胁刷在左右最外圈的舷窗格；场上数量有上限，不与已有危机重叠。
 ## - 玩家只通过 repair_near() 参与救火，不直接接触危机节点内部。
+## - 爆发判定对所有危机类型一视同仁：超时未修 → 扣 1 点船体 → 危机结算；
+##   左右上下 4 扇舷窗与地面漏水走的是同一条超时分支。
+## - 爆发判定对所有危机类型一视同仁：超时未修 → 扣 1 点船体 → 危机结算。
+##   左右上下 4 扇舷窗与地面漏水走的是同一条超时分支。
 
 const OUTCOME_REPAIRED: StringName = &"repaired"
 const OUTCOME_BREACHED: StringName = &"breached"
@@ -34,7 +38,8 @@ var _window_cells: Array[Vector2i] = []
 
 
 ## 读取危机配置并绑定网格。
-func setup(config: Dictionary, grid: GridModel) -> void:
+## auto_phase = false 时不订阅 EventBus.phase_changed，由调用方手动驱动阶段（自检用）。
+func setup(config: Dictionary, grid: GridModel, auto_phase: bool = true) -> void:
 	_grid = grid
 	var crisis: Dictionary = ConfigLoader.get_dict(config, "crisis")
 	_spawn_interval = maxf(ConfigLoader.get_float(crisis, "spawn_interval_seconds", 6.0), 0.5)
@@ -46,7 +51,9 @@ func setup(config: Dictionary, grid: GridModel) -> void:
 
 	_ground_rows = DeckLayout.get_ground_rows(grid)
 	_window_cells = DeckLayout.get_window_cells(grid)
-	EventBus.phase_changed.connect(_on_phase_changed)
+	_validate_window_cells()
+	if auto_phase:
+		EventBus.phase_changed.connect(_on_phase_changed)
 
 
 ## 切换阶段：NIGHT 开始生成，离开 NIGHT 出战报，进入 DAY 清场。
@@ -92,9 +99,30 @@ func spawn_once() -> bool:
 	var cell: Vector2i = _pick_leak_cell() if want_leak else _pick_window_cell()
 	if cell.x < 0:
 		return false
+	return spawn_at(&"leak" if want_leak else &"window_threat", cell)
 
-	var hazard: Interactable = HazardLeak.new() if want_leak else HazardWindow.new()
+
+## 在指定格生成指定类型的危机（调试与自检用）。返回是否成功生成。
+func spawn_at(kind: StringName, cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		push_warning("HazardManager: spawn_at 目标格非法 %s" % cell)
+		return false
+	if _active.size() >= _max_active:
+		return false
+	if _has_hazard_at(cell):
+		return false
+
+	var hazard: Interactable = null
+	if kind == &"leak":
+		hazard = HazardLeak.new()
+	elif kind == &"window_threat":
+		hazard = HazardWindow.new()
+	else:
+		push_warning("HazardManager: 未知危机类型 %s" % kind)
+		return false
+
 	hazard.name = "Hazard%d" % _spawn_index
+	_spawn_index += 1
 	add_child(hazard)
 	hazard.setup(cell, _grid.cell_size)
 
@@ -156,6 +184,21 @@ func is_alive() -> bool:
 	return _survived
 
 
+## 超时爆发阈值（秒）。
+func get_breach_seconds() -> float:
+	return _breach_seconds
+
+
+## 修满一个危机需要的秒数。
+func get_repair_seconds() -> float:
+	return _repair_seconds
+
+
+## 舷窗格列表（自检与调试用）。
+func get_window_cells() -> Array[Vector2i]:
+	return _window_cells
+
+
 func _begin_night() -> void:
 	_repairs = 0
 	_hull = _hull_max
@@ -180,7 +223,9 @@ func _clear_all() -> void:
 
 
 func _tick_hazards(delta: float) -> void:
-	for item in _active:
+	# 结算会把危机从 _active 里移除，这里遍历副本，避免同帧漏计后续危机的超时。
+	var snapshot: Array = _active.duplicate()
+	for item in snapshot:
 		var hazard: Interactable = item
 		if not is_instance_valid(hazard) or hazard.is_resolved():
 			continue
@@ -280,3 +325,10 @@ func _has_reachable_neighbor(cell: Vector2i) -> bool:
 
 func _chebyshev(a: Vector2i, b: Vector2i) -> int:
 	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+## 确认 4 扇舷窗在网格里确实是 WINDOW 类型，否则撞窗威胁的判定会走偏。
+func _validate_window_cells() -> void:
+	for cell: Vector2i in _window_cells:
+		if _grid.get_cell_type(cell) != GridModel.CellType.WINDOW:
+			push_warning("HazardManager: 舷窗格 %s 不是 WINDOW 类型" % cell)

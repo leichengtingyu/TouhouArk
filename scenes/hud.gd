@@ -4,9 +4,16 @@ extends CanvasLayer
 ## 极简顶部 HUD：天数 / 阶段 / 倒计时 / 当前选中方块 / 船体 / 夜间战报 / 阶段切换按钮。
 ##
 ## 只读展示 + 一个调试按钮，不直接改网格数据；阶段切换走 GameCycle.force_next_phase()。
+##
+## 状态栏优先级：结算阶段的夜间战报 > 建造提示。
+## 战报一旦送达就锁存到当天结束（进入 DAY 才清除），
+## 因此阶段切换、其它提示都不会把它清空或遮挡。
 
 const HUD_HEIGHT: float = 30.0
 const FONT_SIZE: int = 12
+const COLOR_NORMAL: Color = Color(0.92, 0.94, 0.98)
+const COLOR_ALIVE: Color = Color(0.45, 0.95, 0.55)
+const COLOR_SUNK: Color = Color(0.98, 0.45, 0.45)
 
 var _catalog: Dictionary = {}
 var _cycle: GameCycle = null
@@ -16,7 +23,13 @@ var _phase_label: Label = null
 var _timer_label: Label = null
 var _selection_label: Label = null
 var _hull_label: Label = null
-var _hint_label: Label = null
+var _status_label: Label = null
+
+## 锁存的夜间战报文本与是否有效。
+var _report_text: String = ""
+var _report_active: bool = false
+## 建造提示文本（只在白昼有意义）。
+var _hint_text: String = ""
 
 
 func setup(catalog: Dictionary, cycle: GameCycle) -> void:
@@ -46,13 +59,13 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_timer_label = _make_label("倒计时 -- s")
 	_selection_label = _make_label("选中：无")
 	_hull_label = _make_label("船体 --")
-	_hint_label = _make_label("")
+	_status_label = _make_label("")
 	row.add_child(_day_label)
 	row.add_child(_phase_label)
 	row.add_child(_timer_label)
 	row.add_child(_selection_label)
 	row.add_child(_hull_label)
-	row.add_child(_hint_label)
+	row.add_child(_status_label)
 
 	var spacer: Control = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -85,12 +98,24 @@ func _process(_delta: float) -> void:
 	_timer_label.text = "倒计时 %d s" % ceili(_cycle.time_left)
 
 
+## 状态栏当前显示的文本（自检与调试用）。
+func get_status_text() -> String:
+	if _status_label == null:
+		return ""
+	return _status_label.text
+
+
+## 当前锁存的夜间战报文本（自检与调试用）。
+func get_report_text() -> String:
+	return _report_text
+
+
 func _make_label(text: String) -> Label:
 	var label: Label = Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", FONT_SIZE)
-	label.add_theme_color_override("font_color", Color(0.92, 0.94, 0.98))
+	label.add_theme_color_override("font_color", COLOR_NORMAL)
 	return label
 
 
@@ -100,7 +125,12 @@ func _on_day_started(day_index: int) -> void:
 
 func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 	_phase_label.text = _phase_text(new_phase)
-	_hint_label.text = ""
+	if new_phase == GameCycle.Phase.DAY:
+		# 新的一天开始：清掉昨天的战报与提示。
+		_report_text = ""
+		_report_active = false
+		_hint_text = ""
+	_refresh_status()
 
 
 func _on_selection_changed(block_id: StringName) -> void:
@@ -122,11 +152,27 @@ func _on_hull_changed(hull: int, hull_max: int) -> void:
 
 func _on_night_report(repairs: int, survived: bool) -> void:
 	var life_text: String = "存活" if survived else "沉没"
-	_hint_label.text = "本夜修复 %d 处 · %s" % [repairs, life_text]
+	_report_text = "本夜修复 %d 处 · %s" % [repairs, life_text]
+	_report_active = true
+	_status_label.add_theme_color_override("font_color", COLOR_ALIVE if survived else COLOR_SUNK)
+	_refresh_status()
 
 
 func _on_placement_rejected(reason: StringName, _origin: Vector2i, _size: Vector2i) -> void:
-	_hint_label.text = "无法放置：%s" % _reason_text(reason)
+	_hint_text = "无法放置：%s" % _reason_text(reason)
+	if not _report_active:
+		_status_label.add_theme_color_override("font_color", COLOR_NORMAL)
+	_refresh_status()
+
+
+## 状态栏按优先级渲染：战报优先于建造提示。
+func _refresh_status() -> void:
+	if _status_label == null:
+		return
+	if _report_active:
+		_status_label.text = _report_text
+		return
+	_status_label.text = _hint_text
 
 
 func _on_force_phase() -> void:

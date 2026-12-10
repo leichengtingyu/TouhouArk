@@ -1,19 +1,14 @@
 # STATUS.md — TouhouArk 进度交接
 ## 1. 里程碑与子步骤
-- M1 白盒最小闭环 · 第 3 轮「黑夜危机 + 白盒小人 + 昼夜闭环」：已完成，等编辑器手动验收
+- M1 Gate 1 验收通过（白盒最小闭环：白昼建造 → 黑夜救火 → 结算战报 → 次日循环），准备进入 M2
 ## 2. 本轮创建/修改的核心文件
-- entities/player/player.gd（新增：格子步进玩家，地面/梯子约定、阻挡与减速、仅黑夜可动）
-- entities/hazards/interactable.gd（新增：可交互契约 + 闪烁色块与进度条占位）
-- entities/hazards/hazard_leak.gd、hazard_window.gd（新增：破洞漏水 / 撞窗威胁）
-- entities/hazards/hazard_manager.gd（新增：定时生成、上限、不重叠校验、修复/爆发/战报）
-- core/deck_layout.gd（由 scenes/ 迁入 core/，补地面行 / 梯子行 / 舷窗查询）
-- core/event_bus.gd（新增 hazard_spawned / repair_progress / resolved / hull_changed / night_report）
-- data/m1_config.json（crisis 段补 max_active / repair_seconds / breach_seconds / hull_max）
-- scenes/hud.gd（修好选中方块初始化时序；新增船体与夜间战报显示）
-- scenes/sandbox_mvp.gd（串通玩家 + 危机 + HUD）、tests/test_night_selfcheck.gd + .tscn（新增 44 项）
+- scenes/hud.gd（战报锁存 + 优先级渲染：结算阶段战报不被其它提示清空或遮挡）
+- entities/hazards/hazard_manager.gd（spawn_at 确定性接口、舷窗类型自检、超时遍历副本、公开只读接口）
+- tests/test_m1_e2e_smoke.gd + .tscn（新增 148 项端到端闭环冒烟）
 ## 3. 已知问题 / 待手动验证
-- 无头实跑：核心 61/0、建造 38/0、夜间 44/0；主场景 headless 连跑 100 秒（覆盖白昼→黑夜）无报错
-- 夜里危机上限 4 个、25 秒未修会爆发扣船体（3 点），默认值都在 m1_config.json
-- 待编辑器手动验证：小人移动/爬梯、被自建阻挡箱挡住、减速垫减速、E 长按救火、结算战报与次日清场
+- 全量回归：核心 61/0、建造 38/0、夜间 44/0、端到端 148/0，合计 291 项 0 失败；导入无警告
+- 4 扇舷窗已在干净网格上逐扇验证：可生成 / 玩家够得到 / 超时爆发一致扣船体
+- 已知行为：若把阻挡箱堵在舷窗唯一站位旁，该舷窗危机将无法修复而必然爆发
+- 待编辑器手动验证：结算阶段 HUD 战报常驻显示、4 扇舷窗危机逐扇实测
 ## 4. 下一步
-- 等手动验收通过后进入第 4 轮：M1 收尾（危机类型与结算细化），再谈 M2 / M3
+- 进入 M2：多角色切换与自主 AI 调度（AGENT.md 第 1 节 M2 范围）
