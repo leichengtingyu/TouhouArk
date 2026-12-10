@@ -1,19 +1,19 @@
 # STATUS.md — TouhouArk 进度交接
 ## 1. 里程碑与子步骤
-- M1 白盒最小闭环 · 第 1 轮「核心底座与配置数据」：代码与自检均已完成，暂停等确认
+- M1 白盒最小闭环 · 第 2 轮「白盒网格可视化与白昼方块摆放」：已完成，等编辑器手动验收
 ## 2. 本轮创建/修改的核心文件
-- project.godot（新建：仅注册 Autoload EventBus，未设主场景，渲染器保持默认）
-- core/event_bus.gd（Autoload，全局信号总线）
-- core/config_loader.gd（JSON 读取 + 类型化取值，失败必报错）
-- core/grid_model.gd（二维网格单一真源：格子类型 / 占格校验 / 阻挡 / 速度倍率）
-- core/game_cycle.gd（DAY / NIGHT / SUMMARY 状态机与倒计时，含 TIME_EPSILON 浮点容差）
-- data/m1_config.json（网格 12×6、格 64px、白昼/黑夜/结算时长、危机刷新间隔）
-- data/blocks_data.json（1×1 阻挡、2×1 减速、2×2 大型阻挡）
-- tests/test_core_selfcheck.gd + .tscn（61 项自检，headless 可跑）
-- 空目录：entities/player、entities/blocks、entities/hazards、scenes
+- core/grid_view.gd（新增：网格可视化 + 预览框 + occupant_id→视觉实例映射）
+- core/event_bus.gd（新增信号 block_selection_changed）
+- entities/blocks/block_definition.gd、block_catalog.gd（blocks_data.json 的强类型定义）
+- entities/blocks/block_visual.gd（ColorRect + Label 纯色占位表现）
+- scenes/build_controller.gd（鼠标预览 / 1-2-3 选型 / 左键放置 / 右键拆除 / 阶段门禁）
+- scenes/deck_layout.gd（两层船舱：甲板各 2 行 + 中间梯子 + 左右舷窗）
+- scenes/hud.gd（天数/阶段/倒计时/选型 + 跳过阶段按钮）
+- scenes/sandbox_mvp.tscn + .gd（主场景，已设为 run/main_scene）
+- tests/test_build_selfcheck.gd + .tscn（新增 38 项建造自检）
 ## 3. 已知问题 / 待手动验证
-- 已在 Godot 4.7.2 无头实跑：61 passed / 0 failed；修复了“45.0-44.9-0.1 残差 +1.42e-15 导致阶段卡死”的 bug
-- 自检须以运行场景方式启动（--script 模式不注册 Autoload 标识符，EventBus 会解析失败）
-- .godot/ 为引擎导入缓存；编辑器打开工程后需再确认一次可视化与交互（本轮未做）
+- 无头实跑：核心自检 61 passed / 0 failed，建造自检 38 passed / 0 failed，主场景 headless 冒烟无报错
+- 甲板做成 2 行厚，否则 2×2 方块无处可放（已修正）
+- 待编辑器手动验证：F5 可视化、预览框绿/红、数字键切换、左键放置、右键拆除、非白昼阶段禁用交互
 ## 4. 下一步
-- 等确认后进入第 2 轮：sandbox_mvp.tscn 白盒场景 + 网格可视化 + 方块放置/移除
+- 等手动验收通过后进入第 3 轮：玩家控制器（移动/爬梯/绕障）+ 黑夜危机生成与修复交互

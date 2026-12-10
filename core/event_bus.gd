@@ -21,6 +21,9 @@ signal block_removed(block_id: StringName, origin: Vector2i, occupant_id: int)
 ## 放置被拒绝。reason 取值见 GridModel.REASON_* 常量。
 signal placement_rejected(reason: StringName, origin: Vector2i, size: Vector2i)
 
+## 当前选中的建造方块发生变化（白昼建造交互）。
+signal block_selection_changed(block_id: StringName)
+
 ## —— 昼夜循环 ——
 
 ## 阶段切换。首次 start() 时 previous_phase 与 new_phase 相同。

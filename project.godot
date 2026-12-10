@@ -11,8 +11,15 @@ config_version=5
 [application]
 
 config/name="TouhouArk"
+run/main_scene="res://scenes/sandbox_mvp.tscn"
 config/features=PackedStringArray("4.7")
 
 [autoload]
 
 EventBus="*res://core/event_bus.gd"
+
+[display]
+
+window/size/viewport_width=768
+window/size/viewport_height=384
+window/stretch/mode="canvas_items"

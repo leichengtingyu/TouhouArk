@@ -1,0 +1,24 @@
+
+class_name BlockDefinition
+extends RefCounted
+## 单种测试方块的定义（来自 data/blocks_data.json）。
+##
+## 只存数据，不含任何节点或表现逻辑；渲染见 entities/blocks/block_visual.gd。
+
+var id: StringName = &""
+var display_name: String = ""
+## 占地尺寸（格）。1×1 / 2×1 / 2×2 等。
+var size: Vector2i = Vector2i(1, 1)
+## 是否阻挡通行。
+var blocking: bool = false
+## 通行速度倍率（1.0 = 原速，0.5 = 减速）。
+var speed_multiplier: float = 1.0
+## 白盒占位色（后续换贴图时只改表现层）。
+var color: Color = Color.WHITE
+## 荒诞备注，纯风味文本。
+var note: String = ""
+
+
+## 一行摘要，用于 HUD 与方块表面文字。
+func describe() -> String:
+	return "%s（%d×%d）" % [display_name, size.x, size.y]
