@@ -1,63 +1,82 @@
-# AGENT.md — 《TouhouArk》 M1 阶段协作规范
+# AGENT.md — 《TouhouArk》 M2 阶段协作规范（核心机制扩展与东方雏形）
 
-## 1. 当前任务目标（仅限 M1：白盒最小闭环）
-在**不引入正式美术立绘、复杂剧情、多角色 AI 协同、复杂流体 Shader**的前提下，搭出一个可运行的纯色块白盒测试场景（`res://scenes/sandbox_mvp.tscn`），验证核心循环：
-1. **二维离散网格（Grid）**作为唯一空间真源，区分地板、梯子、舷窗/墙体，以及家具占据/阻挡/减速状态。
-2. **白昼模式（DayPhase）**：支持鼠标放置/移除基础测试方块（如 1×1、2×1、2×2 尺寸与不同通行/邻接属性），并校验合法性。
-3. **黑夜模式（NightPhase）**：倒计时推进，动态生成基础危机（如破损/漏水点、撞窗威胁），玩家操控单个角色方块左右移动、爬梯子、绕开阻挡方块、靠近危机长按交互完成修复。
-4. **昼夜切换与结算闭环**：白天 -> 黑夜 -> 结算 -> 下一天可稳定循环，无空引用或状态卡死。
+## 1. 当前任务目标（仅限 M2：破板扩建、积水跳闸、多角色协同）
+在**继承 M1 封板底座（`m1-gate1`）且不破坏现有 291 项自动化自检**的前提下，在白盒阶段完成三大核心玩法扩展，跑通“开局一块破板 → 白天打捞扩建 → 黑夜多角色协作抗灾”的完整玩法骨架：
 
-**严格范围边界（M1 不做）**：
-- 不要提前实现完整多角色切换与自主 AI 调度（M2 再做）。
-- 不要提前写复杂水面波纹 Shader 或全套光影氛围（M3 再做）。
-- 不要过度设计存档系统、成就、长篇对话或无关系统。
+1. **“开局一块破板”动态船体扩建与废料经济**：
+   - 将固定两层满配沙盒演进为可成长船体：第 1 天仅激活画布底部中央的一小块破旧初始平台（如 `4×2` 破纸箱/木板，其余区域为 `VOID` 海面）。
+   - 引入基础资源 **废料（Scrap）**：黑夜修复危机与度过夜晚可获得废料；白昼建造模式支持消耗废料将相邻 `VOID` 扩建为新甲板（`FLOOR`）、架设跨层梯子（`LADDER`），并支持拆除回收部分废料。
+   - **舷窗动态外推**：随着船体向外/向上扩建，船体左右外侧边缘的舷窗（`WINDOW`）自动同步外推或允许在当前船体左右外缘布设（同时保留 `GridModel` 默认接口向后兼容，确保 M1 核心自检不挂）。
+2. **舱室积水与水电连锁跳闸（`FloodSystem`）**：
+   - 未及时修补的破洞漏水（`hazard_leak`）会持续向所在楼层/舱室注入积水，按格或按舱室累积水位（`0.0 ~ 1.0`）。
+   - **涉水惩罚**：积水达到阈值后，角色经过积水格触发额外移动减速；玩家可通过手动舀水或建造抽水设施排水。
+   - **水电连锁跳闸**：新增带电功能方块（如应急灯、自动抽水泵），当积水漫过带电方块或电路危机爆发时，触发全局或局部**跳闸断电（Power Outage）**——带电设施停摆、画面进入断电暗化提示，需修复电箱/排除积水后方可恢复供电。
+3. **东方多角色切换与轻量自动救火 AI**：
+   - 接入 3 名东方白盒角色（参数配置于 `data/characters_data.json`，视觉仍用不同颜色与名称标签的纯色占位块）：
+     - **博丽灵梦**：贴符封洞专精（修复破洞/撞窗速度显著提升）。
+     - **雾雨魔理沙**：高机动与电路专精（基础移速更快，修复电路/跳闸更快）。
+     - **河城荷取**：工程与水战专精（免疫积水减速，扩建甲板/修复设施消耗降低或效率提升）。
+   - **自由切换与轻量协同**：黑夜阶段按 `Tab` 键（或点击角色头像/快捷键）无缝切换当前主控角色；未被玩家直接操控的其余角色运行轻量状态机 AI——自动寻路前往可达的最近危机并执行修复（受 `GridModel` 阻挡与梯子连通性约束，不穿墙、不瞬移）。
+
+**严格范围边界（M2 不做）**：
+- 不要提前替换正式美术立绘、AI 拼贴贴图或复杂动画帧（M3 再做）。
+- 不要提前写复杂水面波纹 Shader、实时光照投影或全套音效/BGM（M3 再做）。
+- 不要引入复杂剧情对话树、多周目存档系统、局外天赋树或数值膨胀系统。
 
 ---
 
 ## 2. 风格与设计原则（《Head First》+ 荒诞拼贴）
-1. **封装变化点**：将网格尺寸、方块/危机参数、昼夜时长等易变数值抽离到配置数据（`data/*.json`）中，避免硬编码散落在各个节点脚本里。
-2. **多用组合，少用深层继承**：实体能力（如“占格”、“阻挡移动”、“可交互修复”）优先通过组件/接口组合表达，避免深层且脆弱的继承链。
-3. **针对接口编程 & 信号解耦**：模块间优先通过信号（Signal / `EventBus`）或明确方法契约通信，禁止跨层直接修改内部私有状态或强耦合 `get_node("../..")` 路径。
-4. **视觉与逻辑分离（为“不遮丑的 AI 拼贴”留口子）**：网格坐标 `(x, y)` 和碰撞/阻挡状态是单一真源；视觉节点（M1 用 `ColorRect` / `Label`，后续换拼贴图）只负责反映状态，换图不应改动核心判定逻辑。
-5. **保持荒诞恶搞的弹性**：命名与测试数据可保留轻松恶搞的味儿，但代码结构必须克制、清晰、可维护。
+1. **封装变化点**：将扩建费用、废料产出、积水上涨速率、跳闸阈值、角色移动/修复倍率等参数全部抽离到 `data/*.json`（如 `m2_config.json`、`characters_data.json`、`blocks_data.json`），严禁硬编码散落。
+2. **多用组合，少用深层继承**：设备能力（如“耗电工作 `PoweredComponent`”、“自动排水 `DrainComponent`”、“阻挡/减速”）与角色行为（“玩家输入驱动” vs “轻量 AI 决策驱动”）必须通过组件/策略组合实现，禁止写深层角色继承树。
+3. **针对接口编程 & 信号解耦**：所有跨模块状态同步一律走 `EventBus` 信号（如 `scrap_changed`、`hull_expanded`、`water_level_changed`、`power_state_changed`、`active_character_changed`），禁止跨层硬编码节点路径。
+4. **视觉与逻辑严格分离（为 M3 荒诞拼贴留接口）**：水位高度、断电状态、角色朝向/动作状态均由数据层维护；视觉层只做纯色块/遮罩/标签渲染，保证 M3 替换“不遮丑的 AI 拼贴图”时零逻辑改动。
+5. **保持荒诞恶搞的弹性**：方块命名、状态提示与测试数据可保留东方恶搞幽默感（如“野生鱼奶破纸箱”“塞钱箱发电机”“阴阳玉堵漏符”），但代码结构必须克制、清晰、可单测。
 
 ---
 
-## 3. 技术栈与工程约定
+## 3. 技术栈与工程约定（继承 M1 底座，严禁破坏兼容性）
 - **引擎**：Godot 4.7.2.stable（2D 节点体系，GDScript）。
-- **已落地核心底座（必须复用，禁止重复造轮子）**：
-  - `EventBus`（`core/event_bus.gd`）：已注册为 Autoload，脚本内不声明 `class_name`。
-  - `ConfigLoader`（`core/config_loader.gd`）：统一读取与校验 JSON 配置。
-  - `GridModel`（`core/grid_model.gd`）：纯数据空间真源，坐标原点在左上、y 轴向下，`WINDOW` 仅允许放在最外圈。
-  - `GameCycle`（`core/game_cycle.gd`）：`DAY` / `NIGHT` / `SUMMARY` 状态机与倒计时驱动。
+- **已封板 M1 核心底座（必须复用，修改需保持向后兼容）**：
+  - `EventBus`（`core/event_bus.gd`）：Autoload 全局信号总线，脚本内**禁止**声明 `class_name`。
+  - `ConfigLoader`（`core/config_loader.gd`）：统一加载与校验 JSON 配置。
+  - `GridModel`（`core/grid_model.gd`）：唯一空间真源（原点左上、y 轴向下）。**兼容性红线**：M1 核心自检包含“禁止在非最外圈设置 `WINDOW`”的负向用例，扩展动态船体边缘舷窗时，必须通过新增开关或独立方法实现，不得破坏现有默认 `set_cell_type` 校验逻辑。
+  - `GameCycle`（`core/game_cycle.gd`）：`DAY` / `NIGHT` / `SUMMARY` 状态机。
+  - `GridView`（`core/grid_view.gd`）& `DeckLayout`（`core/deck_layout.gd`）：纯只读网格渲染与船体结构辅助查询。
+  - `HazardManager`（`entities/hazards/hazard_manager.gd`）& `Interactable`（`entities/hazards/interactable.gd`）：危机生成、修复契约与夜间战报。
 - **脚本与场景规范**：
-  - 优先使用强类型注解（如 `var grid_pos: Vector2i`），关键状态流转与越界坐标需有保护，避免静默失败。
-  - 修改前先读现有相关脚本，保持信号与接口一致；新建 `.tscn` 场景时**禁止手写伪造 `uid://` 字符串**，交由 Godot 自动生成。
-- **目录结构约定**：
+  - 强类型注解（`Vector2i`、`float`、`Array[...]`），所有寻路与扩展操作必须做越界与可达性保护。
+  - 新建 `.tscn` 场景时**严禁手写伪造 `uid://` 字符串**，交由 Godot 导入时自动生成。
+- **推荐目录结构**：
 
     res://
-    ├── core/       # 网格管理器、昼夜状态机、信号总线、配置读取
-    ├── entities/   # 玩家控制器、方块/设施、危机节点
-    ├── data/       # 配置数据（JSON）
-    ├── scenes/     # 测试与主场景（优先跑通 sandbox_mvp.tscn）
-    └── tests/      # 自动化测试或自检脚本
+    ├── core/       # GridModel, GridView, DeckLayout, GameCycle, EventBus, ConfigLoader, FloodSystem
+    ├── entities/
+    │   ├── blocks/     # BlockDefinition, BlockCatalog, BlockVisual, 功能组件(供电/排水)
+    │   ├── player/     # 角色实体、角色目录、主控输入策略与轻量救火 AI 策略
+    │   └── hazards/    # Interactable, 漏水/撞窗/电路危机, HazardManager
+    ├── data/       # m1_config.json, m2_config.json, blocks_data.json, characters_data.json
+    ├── scenes/     # sandbox_mvp.tscn, build_controller.gd, hud.gd
+    └── tests/      # M1 回归自检(4套) + M2 增量自检
 
 ---
 
 ## 4. 状态交接规范（STATUS.md）
-- **开工前**：先读取根目录的 `STATUS.md`（若存在），确认当前进度与已知问题，避免重复修改已跑通的模块。
+- **开工前**：先读取根目录的 `STATUS.md`，确认当前所处的 M2 子步骤与已知事项，避免重复修改已跑通的模块。
 - **收工前**：每次完成本轮编码后，主动更新根目录的 `STATUS.md`（严格控制在 20 行以内，防止膨胀），只保留四项：
-  1. 当前所处里程碑与子步骤
+  1. 当前所处里程碑与子步骤（如 `M2 Step 1`）
   2. 已创建/修改的核心文件清单
   3. 当前已知报错或待在 Godot 编辑器手动验证的事项
   4. 下一步明确动作
 
 ---
 
-## 5. 回归自检约定
+## 5. 回归自检约定（291 项 M1 基线 + M2 增量自检）
 - **本地 Godot 控制台路径**：`D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe`
-- **运行约束**：自检必须通过加载 `.tscn` 场景运行，**禁止使用 `--script` 模式**（该模式不会加载 Autoload `EventBus`，会导致编译失败）。
-- **改完必跑自检**：每次新增或修改脚本后，先执行无头导入检查刷新类缓存，再复跑核心自检场景：
+- **运行约束**：所有自检必须通过加载 `.tscn` 场景运行，**禁止使用 `--script` 模式**（该模式不会加载 Autoload `EventBus`，会导致编译失败）。
+- **改完必跑全量回归**：每次新增或修改脚本后，必须按顺序执行无头导入检查与全部回归自检场景：
   1. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk --import`
-  2. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk res://tests/test_core_selfcheck.tscn`
-- 确认无解析报错/警告风暴且输出 `61 passed, 0 failed` 后，再更新 `STATUS.md` 并交付。
+  2. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk res://tests/test_core_selfcheck.tscn`（期望 `61 passed, 0 failed`）
+  3. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk res://tests/test_build_selfcheck.tscn`（期望 `38 passed, 0 failed`）
+  4. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk res://tests/test_night_selfcheck.tscn`（期望 `44 passed, 0 failed`）
+  5. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk res://tests/test_m1_e2e_smoke.tscn`（期望 `148 passed, 0 failed`）
+  6. 运行本轮新增的 M2 自检场景（如 `res://tests/test_m2_*.tscn`），确认全部 `0 failed` 且无解析报错后，再更新 `STATUS.md` 并交付。
