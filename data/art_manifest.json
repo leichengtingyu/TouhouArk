@@ -8,7 +8,7 @@
       "grid_span": [1, 1],
       "scale": [0.5, 0.5],
       "anchor": "center",
-      "z_index": 8
+      "z_index": 10
     },
     "hull_wall": {
       "texture": "res://assets/sprites/batch1/hull_wall.png",
@@ -28,7 +28,7 @@
       "texture": "res://assets/sprites/batch1/deck_roof.png",
       "grid_span": [1, 1],
       "scale": [0.5, 0.5],
-      "anchor": "top_center",
+      "anchor": "bottom_center",
       "z_index": 10
     },
     "porthole_window": {
@@ -57,7 +57,7 @@
       "grid_span": [1, 1],
       "scale": [0.5, 0.5],
       "anchor": "bottom_center",
-      "z_index": 11
+      "z_index": 10
     },
     "saisen_box": {
       "texture": "res://assets/sprites/batch1/saisen_box.png",
@@ -159,6 +159,76 @@
     },
     "reimu_bail": {
       "texture": "res://assets/sprites/batch1/reimu_bail.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "nitori_idle": {
+      "texture": "res://assets/sprites/batch2/nitori_idle.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "nitori_walk": {
+      "texture": "res://assets/sprites/batch2/nitori_walk.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "nitori_work": {
+      "texture": "res://assets/sprites/batch2/nitori_work.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "nitori_panic": {
+      "texture": "res://assets/sprites/batch2/nitori_panic.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "nitori_bail": {
+      "texture": "res://assets/sprites/batch2/nitori_bail.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "marisa_idle": {
+      "texture": "res://assets/sprites/batch2/marisa_idle.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "marisa_walk": {
+      "texture": "res://assets/sprites/batch2/marisa_walk.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "marisa_work": {
+      "texture": "res://assets/sprites/batch2/marisa_work.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "marisa_slip": {
+      "texture": "res://assets/sprites/batch2/marisa_slip.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "marisa_bail": {
+      "texture": "res://assets/sprites/batch2/marisa_bail.png",
       "grid_span": [1, 1],
       "scale": [0.5, 0.5],
       "anchor": "bottom_center",

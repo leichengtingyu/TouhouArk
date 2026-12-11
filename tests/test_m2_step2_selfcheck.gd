@@ -71,6 +71,8 @@ func _ready() -> void:
 	_test_p0_power_water_atrium_hotfix()
 	_test_n1_spatial_arbitration_trend_and_buffer()
 	_test_n2_dawn_settlement_hud()
+	_test_n3_pump_rebalance_and_compartment_limit()
+	_test_build_partition_flood_and_pump_recovery()
 
 	print("")
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
@@ -257,7 +259,7 @@ func _test_config() -> void:
 		"hole_leak_rate": 2.5,
 		"window_surge_amount": 20.0,
 		"manual_bail_rate": 4.0,
-		"pump_drain_rate": 5.0,
+		"pump_drain_rate": 2.0,
 		"wading_threshold": 30.0,
 		"wading_speed_mult": 0.65,
 		"deep_water_threshold": 85.0,
@@ -285,7 +287,7 @@ func _test_config() -> void:
 	_check("塞钱箱不可拆除", StringName(_ops.get_removal_info(Vector2i(7, 8))["reason"]) == M2DeckOps.ERR_BREAKER_BOX)
 	_check("抽水泵已进方块目录", BlockCatalog.get_definition(_catalog, &"pump_1x1") != null)
 	_check("塞钱箱已进方块目录", BlockCatalog.get_definition(_catalog, &"donation_box_1x1") != null)
-	_check("抽水泵成本来自配置", _ops.get_furniture_cost(&"pump_1x1") == 8)
+	_check("抽水泵成本来自配置", _ops.get_furniture_cost(&"pump_1x1") == 15)
 
 
 # —— 水密分舱与容量归一化 ——
@@ -526,9 +528,9 @@ func _test_drain() -> void:
 	_check("分舱识别到 1 台抽水泵", compartment.pump_count == 1)
 	_flood.set_level_at(Vector2i(5, 8), 50.0)
 	_flood.advance(1.0)
-	_check("通电抽水泵 1 秒排水 5.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 45.0))
+	_check("通电抽水泵 1 秒排水 2.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 48.0))
 	_flood.advance(2.0)
-	_check("通电抽水泵 3 秒累计排水 15.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 35.0))
+	_check("通电抽水泵 3 秒累计排水 6.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 44.0))
 
 	# 跳闸后所有抽水泵立即停摆。
 	_flood.set_level_at(Vector2i(5, 8), 70.0)
@@ -545,7 +547,7 @@ func _test_drain() -> void:
 	_flood.set_level_at(Vector2i(5, 8), 50.0)
 	_flood.set_phase(GameCycle.Phase.DAY)
 	_flood.advance(1.0)
-	_check("白昼抽水泵继续排水", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 45.0))
+	_check("白昼抽水泵继续排水", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 48.0))
 
 	# 主角按住 E 手动舀水。
 	_rebuild_world()
@@ -763,7 +765,7 @@ func _test_dawn_settlement() -> void:
 	_check("结算后保留 40% 带入白昼", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 20.0))
 	_flood.set_phase(GameCycle.Phase.DAY)
 	_flood.advance(1.0)
-	_check("白昼抽水泵继续排干", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 15.0))
+	_check("白昼抽水泵继续排干", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 18.0))
 
 
 # —— 视图层 ——
@@ -1413,13 +1415,23 @@ func _test_n1_spatial_arbitration_trend_and_buffer() -> void:
 	_view.refresh_water()
 	_check("纯进水时视图显示 ▲", _view.get_water_trend_text(comp.id) == "▲")
 
-	_check("放置 1 台抽水泵压过进水", _place_block(&"pump_1x1", Vector2i(6, 8)))
+	_check("放置 1 台抽水泵对抗进水", _place_block(&"pump_1x1", Vector2i(6, 8)))
 	comp = _flood.get_compartment_at(Vector2i(5, 8))
 	_flood.set_level_at(Vector2i(5, 8), 40.0)
-	_check("1 台泵(5.0)压过 1 个洞(2.5)：净速率 -2.5%/s 且趋势为下降 ▼ (-1)",
-		is_equal_approx(_flood.get_compartment_net_rate(comp.id), -2.5) and _flood.get_compartment_trend(comp.id) == -1)
+	_check("1 破洞(2.5) + 1 台泵(2.0)：净速率 +0.5%/s 且趋势仍为上升 ▲ (1)",
+		is_equal_approx(_flood.get_compartment_net_rate(comp.id), 0.5) and _flood.get_compartment_trend(comp.id) == 1)
 	_view.refresh_water()
-	_check("水泵压过进水时视图显示 ▼", _view.get_water_trend_text(comp.id) == "▼")
+	_check("1 破洞 + 1 台泵时视图显示 ▲", _view.get_water_trend_text(comp.id) == "▲")
+
+	_flood.manual_bail(Vector2i(5, 8), 0.1)
+	_check("1 台泵(2.0) + 手动舀水(4.0) 对抗 1 破洞(2.5)：净速率 -3.5%/s 且趋势为下降 ▼ (-1)",
+		is_equal_approx(_flood.get_compartment_net_rate(comp.id), -3.5) and _flood.get_compartment_trend(comp.id) == -1)
+	_view.refresh_water()
+	_check("1 泵 + 手动舀水压过进水时视图显示 ▼", _view.get_water_trend_text(comp.id) == "▼")
+	_flood.clear_manual_bail()
+	_hazards.clear_all_hazards()
+	_check("0 破洞 + 1 台泵：净速率 -2.0%/s 且趋势为下降 ▼ (-1)",
+		is_equal_approx(_flood.get_compartment_net_rate(comp.id), -2.0) and _flood.get_compartment_trend(comp.id) == -1)
 
 	# 15s 过载缓冲倒计时读数随 dt 精确递减（HUD + 塞钱箱上方胶囊）。
 	_flood.set_level_at(Vector2i(5, 8), 72.0)
@@ -1540,6 +1552,205 @@ func _test_n2_dawn_settlement_hud() -> void:
 	_view.refresh_breaker_progress()
 	_check("N2-fix 无 repair_held 调用帧时 FloodSystem 下一帧自动清零防僵死",
 		is_equal_approx(_flood.get_breaker_reset_progress(), 0.0) and not _view.is_breaker_progress_visible())
+
+
+## N3 抽水泵数值重定位与单分舱限装 1 台约束（含多独立分舱与拆墙合并兼容）。
+func _test_n3_pump_rebalance_and_compartment_limit() -> void:
+	print("[n3 抽水泵重定位 / 单分舱限装]")
+	_rebuild_world()
+	_set_scrap(400)
+
+	# 1. 新数值数学账：造价 15；1 洞+1 泵 = +0.5%/s；0 洞+1 泵 = -2.0%/s；1 泵+手动舀水 = -6.0%/s。
+	_check("N3 抽水泵造价上调为 15 废料", _ops.get_furniture_cost(&"pump_1x1") == 15)
+	var scrap_before_pump: int = _economy.get_scrap()
+	_check("N3 核心分舱放置第 1 台抽水泵 (6,8) 成功", _place_block(&"pump_1x1", Vector2i(6, 8)))
+	_check("N3 放置抽水泵准确扣除 15 废料", _economy.get_scrap() == scrap_before_pump - 15)
+
+	var core_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_flood.set_level_at(Vector2i(5, 8), 40.0)
+	_check("N3 在 (4,8) 刷出 1 个破洞", _hazards.spawn_at(&"leak", Vector2i(4, 8)))
+	_check("N3 1 破洞(+2.5) + 1 泵(-2.0) 净速率 = +0.5%/s",
+		is_equal_approx(_flood.get_compartment_net_rate(core_comp.id), 0.5))
+	_flood.advance(2.0)
+	_check("N3 推进 2.0s 水位按 +0.5%/s 上涨至 41.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 41.0))
+
+	_hazards.clear_all_hazards()
+	_check("N3 0 破洞 + 1 泵净速率 = -2.0%/s",
+		is_equal_approx(_flood.get_compartment_net_rate(core_comp.id), -2.0))
+	_flood.advance(2.0)
+	_check("N3 推进 2.0s 水位按 -2.0%/s 下降至 37.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 37.0))
+
+	_flood.manual_bail(Vector2i(5, 8), 0.5)
+	_check("N3 1 泵(-2.0) + 手动舀水(-4.0) 合力净速率 = -6.0%/s",
+		is_equal_approx(_flood.get_compartment_net_rate(core_comp.id), -6.0))
+	_flood.clear_manual_bail()
+
+	# 2. 同一分舱放置第 2 台抽水泵被拦截并返回中文提示（白昼模式）。
+	_controller.set_phase(GameCycle.Phase.DAY)
+	_hazards.set_phase(GameCycle.Phase.DAY)
+	EventBus.phase_changed.emit(GameCycle.Phase.DAY, GameCycle.Phase.SUMMARY)
+	_controller.set_mode(BuildController.BuildMode.FURNITURE)
+	_controller.select_block(&"pump_1x1")
+	var preview_dup: Dictionary = _controller.get_preview_state(Vector2i(4, 8))
+	_check("N3 同分舱预览第 2 台抽水泵标红拦截",
+		int(preview_dup["state"]) == BuildController.PreviewState.BAD \
+		and StringName(preview_dup["reason"]) == BuildController.REASON_COMPARTMENT_HAS_PUMP)
+	var scrap_before_reject: int = _economy.get_scrap()
+	_check("N3 同分舱放置第 2 台抽水泵被拒绝", not _controller.place_at(Vector2i(4, 8)))
+	_check("N3 被拒后不扣废料且 HUD 显示单舱限装文案",
+		_economy.get_scrap() == scrap_before_reject and _hud.get_status_text().contains("该分舱已安装抽水泵"))
+
+	# 3. 独立分舱互不影响，各自可装 1 台；合并含双泵的分舱不崩不删泵，但禁止再新增泵。
+	_set_scrap(4000)
+	_check("N3 架梯子 (4,6)", _controller._try_build_ladder(Vector2i(4, 6)))
+	_check("N3 建二层左舱 (4,5)(5,5)",
+		_controller._try_build_upper_deck(Vector2i(4, 5)) and _controller._try_build_upper_deck(Vector2i(5, 5)))
+	_check("N3 架右侧梯子 (7,6)", _controller._try_build_ladder(Vector2i(7, 6)))
+	_check("N3 建二层右舱 (7,5) 并由 (6,5) 合拢生成隔墙",
+		_controller._try_build_upper_deck(Vector2i(7, 5)) and _controller._try_build_upper_deck(Vector2i(6, 5)))
+	_check("N3 二层合拢列 (6,5) 为隔墙 PARTITION", _grid.get_cell_type(Vector2i(6, 5)) == GridModel.CellType.PARTITION)
+
+	_check("N3 独立二层左舱 (5,5) 可安装 1 台抽水泵", _place_block(&"pump_1x1", Vector2i(5, 5)))
+	_check("N3 独立二层左舱禁止再装第 2 台 (4,5)", not _place_block(&"pump_1x1", Vector2i(4, 5)))
+	_check("N3 隔墙另一侧独立二层右舱 (7,5) 可各自安装 1 台抽水泵", _place_block(&"pump_1x1", Vector2i(7, 5)))
+
+	_flood.set_level_at(Vector2i(5, 5), 30.0)
+	_flood.set_level_at(Vector2i(7, 5), 30.0)
+	var left_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 5))
+	var right_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(7, 5))
+	var raw_total_before: float = left_comp.level * left_comp.capacity_factor + right_comp.level * right_comp.capacity_factor
+
+	# 打通隔墙 (6,5) 合并两个含泵分舱：不崩溃、不强拆已建泵，水位守恒，且合并后禁止新增泵。
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_check("N3-fix 合并前左右独立分舱各自 1 台泵均生效",
+		_flood.is_pump_cell_effective(Vector2i(5, 5)) \
+		and _flood.is_pump_cell_effective(Vector2i(7, 5)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(5, 5)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(7, 5)))
+	var left_rate_before: float = _flood.get_compartment_net_rate(left_comp.id)
+	var right_rate_before: float = _flood.get_compartment_net_rate(right_comp.id)
+	_check("N3-fix 合并前左右两舱均按各自单泵 -2.0/capacity 独立抽水",
+		is_equal_approx(left_rate_before, -2.0 / left_comp.capacity_factor) \
+		and is_equal_approx(right_rate_before, -2.0 / right_comp.capacity_factor))
+
+	_controller.set_phase(GameCycle.Phase.DAY)
+	_hazards.set_phase(GameCycle.Phase.DAY)
+	_check("N3 拆除隔墙 (6,5) 合并两分舱", _controller._try_remove_m2(Vector2i(6, 5)))
+	var merged: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(6, 5))
+	_check("N3 合并含双泵分舱保留全部 2 台已建泵且不崩溃", merged != null and merged.pump_count == 2)
+	_check("N3 合并后水量守恒", is_equal_approx(merged.level * merged.capacity_factor, raw_total_before))
+	_check("N3 合并后的双泵分舱禁止继续新增抽水泵 (6,5)", not _place_block(&"pump_1x1", Vector2i(6, 5)))
+
+	# N3-fix：合并后生效泵数严格封顶 1 台（同层 x 较小者 (5,5) 生效，(7,5) 冗余待机）。
+	_check("N3-fix 合并后生效泵数严格封顶为 1 台", _flood.get_compartment_effective_pump_count(merged.id) == 1)
+	_check("N3-fix 合并后恰好只有 1 台生效（同层 x 较小者 (5,5) 生效，(7,5) 冗余待机）",
+		_flood.is_pump_cell_effective(Vector2i(5, 5)) \
+		and not _flood.is_pump_cell_effective(Vector2i(7, 5)) \
+		and _flood.is_pump_cell_redundant(Vector2i(7, 5)) \
+		and _flood.get_compartment_effective_pump_cell(merged.id) == Vector2i(5, 5))
+
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_flood.set_level_at(Vector2i(5, 5), 40.0)
+	var expected_cap_drain: float = -2.0 / merged.capacity_factor
+	_check("N3-fix 合并舱净排水速率封顶为单泵 -2.0/capacity（而非双泵 -4.0）",
+		is_equal_approx(_flood.get_compartment_net_rate(merged.id), expected_cap_drain))
+	_flood.advance(2.0)
+	_check("N3-fix 合并舱推进 2.0s 仅按单泵速率排水",
+		is_equal_approx(_flood.get_level_at(Vector2i(5, 5)), 40.0 + expected_cap_drain * 2.0))
+
+	_check("N3-fix 合并舱刷出 1 个破洞 (4,5)", _hazards.spawn_at(&"leak", Vector2i(4, 5)))
+	var expected_net_with_leak: float = 0.5 / merged.capacity_factor
+	_check("N3-fix 合并双泵舱遇 1 破洞仍按 +0.5/capacity 净上涨（不会被双泵压死在 0%）",
+		is_equal_approx(_flood.get_compartment_net_rate(merged.id), expected_net_with_leak))
+	var lv_before_leak_step: float = _flood.get_level_at(Vector2i(5, 5))
+	_flood.advance(2.0)
+	_check("N3-fix 推进 2.0s 水位按 +0.5/capacity 真实上涨",
+		is_equal_approx(_flood.get_level_at(Vector2i(5, 5)), lv_before_leak_step + expected_net_with_leak * 2.0))
+
+	# 补建隔墙重新隔回两分舱后，两台泵全部自动恢复生效。
+	_hazards.clear_all_hazards()
+	_grid.set_cell_type(Vector2i(6, 4), GridModel.CellType.PARTITION)
+	_grid.set_cell_type(Vector2i(6, 5), GridModel.CellType.PARTITION)
+	EventBus.grid_changed.emit()
+	_check("N3-fix 重新补建隔墙后两台泵全部自动恢复生效",
+		_flood.is_pump_cell_effective(Vector2i(5, 5)) \
+		and _flood.is_pump_cell_effective(Vector2i(7, 5)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(5, 5)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(7, 5)))
+
+	# 跨层挑高合并确定性优先级验证：底层 y=8 既有泵 (6,8) 优先于二层 y=5 泵 (5,5) 成为唯一生效泵。
+	_controller.set_phase(GameCycle.Phase.DAY)
+	_hazards.set_phase(GameCycle.Phase.DAY)
+	_check("N3-fix 拆楼板 (5,6) 合并底层与二层左舱", _controller._try_remove_m2(Vector2i(5, 6)))
+	var atrium_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(6, 8))
+	_check("N3-fix 跨层挑高合并优先选择更深楼层 y=8 的泵 (6,8) 生效，二层 (5,5) 待机",
+		atrium_comp != null \
+		and atrium_comp.pump_count == 2 \
+		and atrium_comp.effective_pump_count == 1 \
+		and _flood.is_pump_cell_effective(Vector2i(6, 8)) \
+		and not _flood.is_pump_cell_effective(Vector2i(5, 5)))
+
+
+## BUILD_PARTITION 分舱水位守恒与双泵分舱自动复工回归。
+func _test_build_partition_flood_and_pump_recovery() -> void:
+	print("[step2 build_partition 分舱水位守恒与冗余泵复工]")
+	_rebuild_world()
+	_set_scrap(4000)
+
+	# 1. 含水大通舱（8 列 40% 水位）中间砌一堵 BUILD_PARTITION：切分为 2 个独立分舱，总水量守恒，左舱灌水不渗右舱。
+	for x: int in [3, 2, 8, 9]:
+		_controller._try_expand_deck(Vector2i(x, 8))
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_flood.set_level_at(Vector2i(4, 8), 40.0)
+	var wide_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 8))
+	var raw_before: float = wide_comp.level * wide_comp.capacity_factor
+	_check("含水大通舱分舱前为 1 个分舱且水位 40%", _flood.get_compartment_count() == 1 and is_equal_approx(wide_comp.level, 40.0))
+
+	_controller.set_phase(GameCycle.Phase.DAY)
+	_check("白昼在大通舱中间 (5,8) 砌入 BUILD_PARTITION", _controller._try_build_partition(Vector2i(5, 8)))
+	_check("隔墙落成后自动重算为 2 个水密分舱", _flood.get_compartment_count() == 2)
+	var left_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 8))
+	var right_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(6, 8))
+	_check("左右分舱各自独立且 id 不同", left_comp != null and right_comp != null and left_comp.id != right_comp.id)
+	var raw_after: float = left_comp.level * left_comp.capacity_factor + right_comp.level * right_comp.capacity_factor
+	_check("分舱后两侧保有原舱积水且总水量严格守恒（无清零无暴涨）",
+		left_comp.level > 0.0 and left_comp.level < 100.0 \
+		and right_comp.level > 0.0 and right_comp.level < 100.0 \
+		and is_equal_approx(raw_after, raw_before))
+
+	var right_level_before: float = right_comp.level
+	var left_level_before: float = left_comp.level
+	_flood.add_raw_water(Vector2i(4, 8), 10.0)
+	_check("向左侧分舱灌水后仅左侧上涨，不渗入右侧分舱",
+		left_comp.level > left_level_before and is_equal_approx(right_comp.level, right_level_before))
+
+	# 2. 大通舱含 2 台泵（1 生效 + 1 超限待机），用 BUILD_PARTITION 隔开后两泵立刻全部复工。
+	_rebuild_world()
+	_set_scrap(4000)
+	_controller._try_build_ladder(Vector2i(4, 6))
+	_controller._try_build_upper_deck(Vector2i(4, 5))
+	_controller._try_build_upper_deck(Vector2i(5, 5))
+	_controller._try_build_ladder(Vector2i(7, 6))
+	_controller._try_build_upper_deck(Vector2i(7, 5))
+	_controller._try_build_upper_deck(Vector2i(6, 5))
+	_check("二层左泵 (5,5) 与右泵 (7,5) 放置成功",
+		_place_block(&"pump_1x1", Vector2i(5, 5)) and _place_block(&"pump_1x1", Vector2i(7, 5)))
+	_check("打通 (6,5) 合并为含 2 台泵的大通舱", _controller._try_remove_m2(Vector2i(6, 5)))
+	_check("合并后左泵 (5,5) 生效、右泵 (7,5) 超限待机",
+		_flood.is_pump_cell_effective(Vector2i(5, 5)) \
+		and not _flood.is_pump_cell_effective(Vector2i(7, 5)) \
+		and _flood.is_pump_cell_redundant(Vector2i(7, 5)))
+
+	_check("在两泵之间 (6,5) 用 BUILD_PARTITION 砌墙隔开", _controller._try_build_partition(Vector2i(6, 5)))
+	_check("砌墙隔开后两台泵立刻全部变为 is_pump_cell_effective() == true",
+		_flood.is_pump_cell_effective(Vector2i(5, 5)) \
+		and _flood.is_pump_cell_effective(Vector2i(7, 5)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(5, 5)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(7, 5)))
 
 
 func _check(label: String, condition: bool) -> void:

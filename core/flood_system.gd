@@ -25,7 +25,7 @@ const FLOOD_CONFIG: Dictionary = {
 	"hole_leak_rate": 2.5,
 	"window_surge_amount": 20.0,
 	"manual_bail_rate": 4.0,
-	"pump_drain_rate": 5.0,
+	"pump_drain_rate": 2.0,
 	"wading_threshold": 30.0,
 	"wading_speed_mult": 0.65,
 	"deep_water_threshold": 85.0,
@@ -81,8 +81,13 @@ class Compartment:
 	var capacity_factor: float = 1.0
 	## 当前水位百分比（0.0 ~ 100.0）。
 	var level: float = 0.0
-	## 舱内通电抽水泵数量。
+	## 舱内抽水泵总数（合并后可能 >= 2，不强拆；仅封顶生效数量为 1）。
 	var pump_count: int = 0
+	## 舱内按确定性顺序（更深楼层 y 更大优先，同层 x 较小优先）排列的所有抽水泵占格起点。
+	var pump_cells: Array[Vector2i] = []
+	## 当前生效的抽水泵数量（强制上限 1 台）与唯一生效泵格。
+	var effective_pump_count: int = 0
+	var effective_pump_cell: Vector2i = Vector2i(-1, -1)
 	## 梯井下溢目标分舱 id。
 	var lower_ids: Array[int] = []
 	var min_row: int = 0
@@ -99,11 +104,18 @@ var _cell_index: Dictionary = {}
 var _leak_cells: Dictionary = {}
 ## 塞钱箱（总电闸）所在格。
 var _breaker_cells: Array[Vector2i] = []
+## 分舱生效抽水泵与超限冗余抽水泵索引（pump_origin -> true）。
+var _effective_pump_cells: Dictionary = {}
+var _redundant_pump_cells: Dictionary = {}
+## 每分舱生效抽水泵效率修饰器栈（严格仅作用于唯一生效泵，不激活同舱超限冗余待机泵）。
+var _pump_modifiers: ModifierStack = ModifierStack.new()
 var _is_power_tripped: bool = false
 var _overload_buffer_timer: float = 0.0
 var _last_buffer_second: int = -1
 var _breaker_progress: float = 0.0
 var _breaker_held_since_advance: bool = false
+var _crew_breaker_progress: float = 0.0
+var _crew_breaker_held_since_advance: bool = false
 var _power_restored_at_dawn: bool = false
 ## 当前正在被手动舀水的分舱 id 与宽限计时（仅供只读净速率查询，不改任何排水逻辑）。
 var _manual_bail_compartment_id: int = -1
@@ -187,6 +199,9 @@ func rebuild_topology() -> void:
 func _build_compartments() -> void:
 	_compartments.clear()
 	_cell_index.clear()
+	_effective_pump_cells.clear()
+	_redundant_pump_cells.clear()
+	_pump_modifiers.clear()
 	if _grid == null or _ops == null:
 		return
 
@@ -271,7 +286,15 @@ func _build_compartments() -> void:
 			span.x = mini(span.x, cell.y)
 			span.y = maxi(span.y, cell.y)
 			compartment.column_spans[cell.x] = span
-		compartment.pump_count = _count_pumps(compartment)
+		var pump_cells: Array[Vector2i] = _collect_sorted_pump_cells(compartment)
+		compartment.pump_cells = pump_cells
+		compartment.pump_count = pump_cells.size()
+		compartment.effective_pump_count = mini(pump_cells.size(), 1)
+		compartment.effective_pump_cell = pump_cells[0] if not pump_cells.is_empty() else Vector2i(-1, -1)
+		if not pump_cells.is_empty():
+			_effective_pump_cells[pump_cells[0]] = true
+			for pump_idx: int in range(1, pump_cells.size()):
+				_redundant_pump_cells[pump_cells[pump_idx]] = true
 
 	# 5) 梯井下溢链接（上层分舱 -> 正下方相邻分舱）。
 	for link: Variant in ladder_links:
@@ -344,13 +367,25 @@ func _deck_index_at_row(row: int) -> int:
 	return deck.index
 
 
-func _count_pumps(compartment: Compartment) -> int:
-	var total: int = 0
+## 收集分舱内全部抽水泵占格起点并按确定性规则排序：
+## 网格纵坐标 y 向下增大，故优先最底层/更深楼层（y 更大），同层按 x 较小者优先。
+func _collect_sorted_pump_cells(compartment: Compartment) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
 	for cell: Vector2i in compartment.cells:
 		for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
 			if occupant.block_type == PUMP_BLOCK_ID or occupant.has_trait(PUMP_TRAIT):
-				total += 1
-	return total
+				if not cells.has(occupant.origin):
+					cells.append(occupant.origin)
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y > b.y
+		return a.x < b.x
+	)
+	return cells
+
+
+func _count_pumps(compartment: Compartment) -> int:
+	return _collect_sorted_pump_cells(compartment).size()
 
 
 func _refresh_breaker_cells() -> void:
@@ -450,7 +485,7 @@ func get_overload_buffer_timer() -> float:
 
 
 func get_breaker_reset_progress() -> float:
-	return _breaker_progress
+	return maxf(_breaker_progress, _crew_breaker_progress)
 
 
 func was_power_restored_at_dawn() -> bool:
@@ -459,6 +494,121 @@ func was_power_restored_at_dawn() -> bool:
 
 func get_breaker_cells() -> Array[Vector2i]:
 	return _breaker_cells
+
+
+## 查询目标格所在水密分舱当前已安装的抽水泵数量（实时扫描网格占格）。
+func get_compartment_pump_count_at(cell: Vector2i) -> int:
+	var compartment: Compartment = get_compartment_at(cell)
+	if compartment == null or _grid == null:
+		return 0
+	return _count_pumps(compartment)
+
+
+## 目标格所在水密分舱是否已安装抽水泵（单分舱限装 1 台校验用）。
+func has_pump_in_compartment_at(cell: Vector2i) -> bool:
+	return get_compartment_pump_count_at(cell) >= 1
+
+
+## 只读查询：某分舱当前实际生效的抽水泵数量（强制封顶 0 或 1）。
+func get_compartment_effective_pump_count(compartment_id: int) -> int:
+	var compartment: Compartment = get_compartment_by_id(compartment_id)
+	if compartment == null:
+		return 0
+	return compartment.effective_pump_count
+
+
+## 只读查询：某分舱当前唯一生效的抽水泵格；无泵返回 Vector2i(-1, -1)。
+func get_compartment_effective_pump_cell(compartment_id: int) -> Vector2i:
+	var compartment: Compartment = get_compartment_by_id(compartment_id)
+	if compartment == null:
+		return Vector2i(-1, -1)
+	return compartment.effective_pump_cell
+
+
+## 只读查询：指定抽水泵格是否为其所在分舱当前生效的那 1 台泵。
+func is_pump_cell_effective(cell: Vector2i) -> bool:
+	return _effective_pump_cells.has(cell)
+
+
+## 只读查询：指定抽水泵格是否因同分舱超出 1 台上限而处于冗余待机态。
+func is_pump_cell_redundant(cell: Vector2i) -> bool:
+	return _redundant_pump_cells.has(cell)
+
+
+## 生成指定分舱的生效泵效率修饰属性键。
+static func pump_efficiency_stat_key(compartment_id: int) -> StringName:
+	return StringName("comp_pump_eff_%d" % compartment_id)
+
+
+## 只读查询：获取抽水泵效率修饰器栈（单测与调试用）。
+func get_pump_modifier_stack() -> ModifierStack:
+	return _pump_modifiers
+
+
+## 向指定分舱注册/刷新生效抽水泵效率乘区修饰（如 bonus = 0.25 表示 +25% 抽速）。
+## 严格仅作用于该舱唯一生效泵（is_pump_cell_effective == true），绝不激活同舱超限待机泵。
+func set_compartment_pump_modifier(
+	compartment_id: int,
+	source_id: StringName,
+	bonus: float,
+	duration_sec: float = -1.0
+) -> void:
+	if compartment_id < 0 or source_id == &"":
+		return
+	var stat_key: StringName = pump_efficiency_stat_key(compartment_id)
+	var changed: bool = false
+	if is_zero_approx(bonus):
+		changed = _pump_modifiers.remove_modifier(source_id, stat_key)
+	else:
+		changed = _pump_modifiers.set_modifier(source_id, stat_key, ModifierStack.Op.MULT, bonus, duration_sec)
+	if changed and _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
+## 便捷单源钩子：设置或清除某分舱生效抽水泵效率加成。
+func set_compartment_pump_efficiency_bonus(
+	compartment_id: int,
+	bonus: float,
+	source_id: StringName = &"external_pump_bonus"
+) -> void:
+	set_compartment_pump_modifier(compartment_id, source_id, bonus, -1.0)
+
+
+## 移除指定分舱上来自某个 source_id 的抽水泵效率修饰。
+func remove_compartment_pump_modifier(compartment_id: int, source_id: StringName) -> void:
+	if compartment_id < 0 or source_id == &"":
+		return
+	if _pump_modifiers.remove_modifier(source_id, pump_efficiency_stat_key(compartment_id)) and _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
+## 移除某个 source_id 在所有分舱注册的全部抽水泵效率修饰。
+func remove_pump_modifiers_by_source(source_id: StringName) -> void:
+	if source_id == &"":
+		return
+	if _pump_modifiers.remove_source(source_id) > 0 and _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
+## 只读查询：指定分舱当前生效泵的效率倍率（基础 1.0，经 ModifierStack 确定性重算）。
+func get_compartment_pump_efficiency_multiplier(compartment_id: int) -> float:
+	if compartment_id < 0:
+		return 1.0
+	return maxf(_pump_modifiers.evaluate(1.0, pump_efficiency_stat_key(compartment_id)), 0.0)
+
+
+## 只读查询：指定分舱当前生效泵的实际原始排水速率（未除以 capacity_factor）。
+## 停电、无生效泵、或唯一候选泵不满足 is_pump_cell_effective() 时严格返回 0.0，绝不激活超限待机泵。
+func get_compartment_effective_pump_drain_rate(compartment_id: int) -> float:
+	if _is_power_tripped:
+		return 0.0
+	var compartment: Compartment = get_compartment_by_id(compartment_id)
+	if compartment == null or compartment.effective_pump_count <= 0:
+		return 0.0
+	if compartment.effective_pump_cell.x < 0 or not is_pump_cell_effective(compartment.effective_pump_cell):
+		return 0.0
+	var eff_mult: float = get_compartment_pump_efficiency_multiplier(compartment_id)
+	return get_value("pump_drain_rate") * float(compartment.effective_pump_count) * eff_mult
 
 
 func get_leak_cells() -> Array[Vector2i]:
@@ -676,6 +826,20 @@ func clear_manual_bail() -> void:
 		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
 
 
+## 通用船员协同舀水：按 manual_bail_rate * rate_mult * delta / capacity_factor 排水，
+## 不干扰主角原有 manual_bail 交互状态。返回是否真的舀到了水（分舱水位 > 0）。
+func crew_bail(cell: Vector2i, delta: float, rate_mult: float = 1.0) -> bool:
+	if delta <= 0.0 or rate_mult <= 0.0:
+		return false
+	var compartment: Compartment = get_compartment_at(cell)
+	if compartment == null or compartment.level <= 0.0:
+		return false
+	var raw: float = get_value("manual_bail_rate") * rate_mult * delta
+	compartment.level = maxf(compartment.level - raw / compartment.capacity_factor, 0.0)
+	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	return true
+
+
 ## 只读查询：计算某个分舱当前的净水位变化速率（%/秒，正 = 净上涨，负 = 净下降）。
 func get_compartment_net_rate(compartment_id: int) -> float:
 	var compartment: Compartment = get_compartment_by_id(compartment_id)
@@ -683,9 +847,7 @@ func get_compartment_net_rate(compartment_id: int) -> float:
 		return 0.0
 	var inflows: Dictionary = _compute_compartment_inflow_raw_rates()
 	var raw_in: float = float(inflows.get(compartment.id, 0.0))
-	var raw_out: float = 0.0
-	if not _is_power_tripped and compartment.pump_count > 0:
-		raw_out += get_value("pump_drain_rate") * float(compartment.pump_count)
+	var raw_out: float = get_compartment_effective_pump_drain_rate(compartment.id)
 	if _manual_bail_compartment_id == compartment.id and _manual_bail_timer > 0.0:
 		raw_out += get_value("manual_bail_rate")
 	var net_raw: float = raw_in - raw_out
@@ -778,9 +940,39 @@ func release_breaker_reset() -> void:
 	_breaker_held_since_advance = false
 
 
+## 通用船员协同合闸：按角色卡 breaker_reset_sec 推进独立合闸进度，避免与主角未按 E 冲突。
+func advance_crew_breaker_reset(cell: Vector2i, delta: float, reset_duration_sec: float) -> bool:
+	if not _is_power_tripped or _phase == GameCycle.Phase.SUMMARY:
+		_crew_breaker_progress = 0.0
+		_crew_breaker_held_since_advance = false
+		return false
+	if not is_at_breaker(cell):
+		return false
+	_crew_breaker_held_since_advance = true
+	if delta <= 0.0:
+		return true
+	var hold_sec: float = maxf(reset_duration_sec, 0.01)
+	_crew_breaker_progress = clampf(_crew_breaker_progress + delta / hold_sec, 0.0, 1.0)
+	if _crew_breaker_progress >= 1.0 - 0.0001:
+		_reset_breaker()
+	return true
+
+
+## 通用船员中断合闸时清零独立合闸进度。
+func release_crew_breaker_reset() -> void:
+	_crew_breaker_progress = 0.0
+	_crew_breaker_held_since_advance = false
+
+
+func get_crew_breaker_reset_progress() -> float:
+	return _crew_breaker_progress
+
+
 func _reset_breaker() -> void:
 	_breaker_progress = 0.0
 	_breaker_held_since_advance = false
+	_crew_breaker_progress = 0.0
+	_crew_breaker_held_since_advance = false
 	_is_power_tripped = false
 	_overload_buffer_timer = maxf(get_value("overload_buffer_sec"), 0.0)
 	_last_buffer_second = ceili(_overload_buffer_timer * 10.0)
@@ -793,6 +985,8 @@ func _trip_breaker() -> void:
 	_is_power_tripped = true
 	_breaker_progress = 0.0
 	_breaker_held_since_advance = false
+	_crew_breaker_progress = 0.0
+	_crew_breaker_held_since_advance = false
 	EventBus.breaker_tripped.emit()
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
 
@@ -808,11 +1002,16 @@ func _check_breaker_trip() -> bool:
 
 # —— 逐帧推进 ——
 
+## advance(delta) 的语义别名。
+func step(delta: float) -> void:
+	advance(delta)
+
+
 ## 推进破洞漏水、抽水泵排水、过载缓冲倒计时与跳闸判定。
 func advance(delta: float) -> void:
 	if _grid == null or delta <= 0.0:
 		return
-	var changed: bool = false
+	var changed: bool = _pump_modifiers.tick(delta) > 0
 
 	if _phase == GameCycle.Phase.NIGHT:
 		var leak_rate: float = get_value("hole_leak_rate")
@@ -824,11 +1023,13 @@ func advance(delta: float) -> void:
 			changed = true
 
 	if not _is_power_tripped:
-		var pump_rate: float = get_value("pump_drain_rate")
 		for compartment: Compartment in _compartments:
-			if compartment.pump_count <= 0 or compartment.level <= 0.0:
+			if compartment.effective_pump_count <= 0 or compartment.level <= 0.0:
 				continue
-			var raw: float = pump_rate * delta * float(compartment.pump_count)
+			var drain_rate: float = get_compartment_effective_pump_drain_rate(compartment.id)
+			if drain_rate <= 0.0:
+				continue
+			var raw: float = drain_rate * delta
 			compartment.level = maxf(compartment.level - raw / compartment.capacity_factor, 0.0)
 			changed = true
 
@@ -849,11 +1050,18 @@ func advance(delta: float) -> void:
 
 	if not _is_power_tripped:
 		release_breaker_reset()
-	elif _breaker_progress > 0.0:
-		if _breaker_held_since_advance:
-			_breaker_held_since_advance = false
-		else:
-			release_breaker_reset()
+		release_crew_breaker_reset()
+	else:
+		if _breaker_progress > 0.0:
+			if _breaker_held_since_advance:
+				_breaker_held_since_advance = false
+			else:
+				release_breaker_reset()
+		if _crew_breaker_progress > 0.0:
+			if _crew_breaker_held_since_advance:
+				_crew_breaker_held_since_advance = false
+			else:
+				release_crew_breaker_reset()
 
 	if changed:
 		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
@@ -868,6 +1076,7 @@ func set_phase(new_phase: int) -> void:
 	clear_manual_bail()
 	if new_phase != GameCycle.Phase.NIGHT:
 		release_breaker_reset()
+		release_crew_breaker_reset()
 	if new_phase == GameCycle.Phase.NIGHT:
 		_power_restored_at_dawn = false
 		rebuild_topology()
@@ -957,3 +1166,68 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 
 func _on_grid_changed() -> void:
 	rebuild_topology()
+
+
+# —— 3a-undo 状态快照导出与恢复（零数值改动）——
+
+## 导出当前分舱水位、待归并残水与跳闸/缓冲状态快照。
+func export_snapshot() -> Dictionary:
+	var comp_list: Array[Dictionary] = []
+	for compartment: Compartment in _compartments:
+		var cells_data: Array = []
+		for cell: Vector2i in compartment.cells:
+			cells_data.append([cell.x, cell.y])
+		comp_list.append({
+			"level": compartment.level,
+			"capacity_factor": compartment.capacity_factor,
+			"cells": cells_data,
+		})
+	return {
+		"compartments": comp_list,
+		"pending_raw": _pending_raw,
+		"is_power_tripped": _is_power_tripped,
+		"overload_buffer_timer": _overload_buffer_timer,
+		"last_buffer_second": _last_buffer_second,
+		"breaker_progress": _breaker_progress,
+		"power_restored_at_dawn": _power_restored_at_dawn,
+	}
+
+
+## 从快照原子恢复水密分舱拓扑、残余水位与抽水泵生效/超限状态。
+func restore_snapshot(data: Dictionary) -> void:
+	if data.is_empty():
+		return
+	_pending_raw = float(data.get("pending_raw", 0.0))
+	_is_power_tripped = bool(data.get("is_power_tripped", false))
+	_overload_buffer_timer = float(data.get("overload_buffer_timer", 0.0))
+	_last_buffer_second = int(data.get("last_buffer_second", -1))
+	_breaker_progress = float(data.get("breaker_progress", 0.0))
+	_power_restored_at_dawn = bool(data.get("power_restored_at_dawn", false))
+
+	_build_compartments()
+	_refresh_breaker_cells()
+
+	var raw_comps: Variant = data.get("compartments", [])
+	if raw_comps is Array:
+		var level_by_id: Dictionary = {}
+		for entry_var: Variant in raw_comps as Array:
+			if not (entry_var is Dictionary):
+				continue
+			var entry: Dictionary = entry_var as Dictionary
+			var saved_level: float = clampf(float(entry.get("level", 0.0)), 0.0, 100.0)
+			var raw_cells: Variant = entry.get("cells", [])
+			if not (raw_cells is Array):
+				continue
+			for pair_var: Variant in raw_cells as Array:
+				if pair_var is Array and (pair_var as Array).size() >= 2:
+					var pair: Array = pair_var as Array
+					var cell: Vector2i = Vector2i(int(pair[0]), int(pair[1]))
+					if _cell_index.has(cell):
+						var comp_id: int = int(_cell_index[cell])
+						level_by_id[comp_id] = saved_level
+						break
+		for compartment: Compartment in _compartments:
+			compartment.level = float(level_by_id.get(compartment.id, 0.0))
+
+	EventBus.compartment_topology_changed.emit(_compartments.size())
+	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)

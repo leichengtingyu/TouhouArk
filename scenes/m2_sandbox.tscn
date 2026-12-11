@@ -1,6 +1,10 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://scenes/m2_sandbox.gd" id="1_m2"]
+[ext_resource type="Script" path="res://core/camera_rig.gd" id="2_cam"]
 
 [node name="M2Sandbox" type="Node2D"]
 script = ExtResource("1_m2")
+
+[node name="CameraRig" type="Camera2D" parent="."]
+script = ExtResource("2_cam")

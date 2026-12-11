@@ -101,3 +101,13 @@ func deserialize(data: Dictionary) -> bool:
 	_survive_night = maxi(int(data.get("survive_night", _survive_night)), 0)
 	EventBus.scrap_changed.emit(_scrap, 0, REASON_INITIAL)
 	return true
+
+
+## 导出废料余额快照。
+func export_snapshot() -> Dictionary:
+	return serialize()
+
+
+## 从快照原子还原废料余额。
+func restore_snapshot(data: Dictionary) -> bool:
+	return deserialize(data)

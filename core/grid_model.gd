@@ -633,3 +633,23 @@ func _restore_occupant(entry: Dictionary) -> void:
 			_slot_occupants[pos] = slots
 			if not _cell_occupants.has(pos):
 				_cell_occupants[pos] = occupant.id
+
+
+## 返回当前所有占格实例的只读列表（供撤销还原后同步视觉实例）。
+func get_all_occupants() -> Array[Occupant]:
+	var result: Array[Occupant] = []
+	for key: Variant in _occupants.keys():
+		var occupant: Occupant = _occupants[key] as Occupant
+		if occupant != null:
+			result.append(occupant)
+	return result
+
+
+## 导出完整网格快照（格型、平台与全部占格元数据）。
+func export_snapshot() -> Dictionary:
+	return serialize()
+
+
+## 从快照原子还原网格状态。
+func restore_snapshot(data: Dictionary) -> bool:
+	return deserialize(data)

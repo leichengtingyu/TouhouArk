@@ -21,8 +21,16 @@ var _controller: BuildController = null
 var _player: Player = null
 var _hazards: HazardManager = null
 var _hud: SandboxHud = null
+var _camera: CameraRig = null
+var _undo_stack: BuildUndoStack = null
 ## M2 Step 2 水电核心（纯逻辑，不进场景树）。
 var _flood: FloodSystem = null
+## M2 Step 3b 数据驱动船员协同核心与渲染层（CrewLayer 位于 Player 之前，重叠时自机居前）。
+var _crew: CrewSystem = null
+var _crew_layer: Node2D = null
+var _companion_actors: Dictionary = {}
+## 同伴立绘解析器（纯表现层；清单缺条目时 CompanionActor 自动回退白盒）。
+var _crew_art: CrewArtLibrary = null
 var _dawn_flood_damaged: bool = false
 var _dawn_flood_damage_amount: int = 0
 var _pre_dawn_hull: int = -1
@@ -84,6 +92,13 @@ func _ready() -> void:
 	# 船体上限随甲板列数动态增长（为后期巨舰扩容留足上限）。
 	_hazards.bind_hull_ops(_ops)
 
+	_crew_layer = Node2D.new()
+	_crew_layer.name = "CrewLayer"
+	add_child(_crew_layer)
+
+	_crew_art = CrewArtLibrary.new()
+	_crew_art.load_from_manifest()
+
 	_player = Player.new()
 	_player.name = "Player"
 	add_child(_player)
@@ -102,6 +117,10 @@ func _ready() -> void:
 	_view.bind_deck_ops(_ops)
 	_view.bind_player(_player)
 	_view.bind_hazard_manager(_hazards)
+	_view.bind_crew_layer(_crew_layer)
+
+	_crew = CrewSystem.new()
+	_crew.setup(_grid, _ops, _flood, _hazards, _player)
 
 	_controller = BuildController.new()
 	_controller.name = "BuildController"
@@ -116,16 +135,35 @@ func _ready() -> void:
 	_hud.setup(catalog, _cycle)
 	_hud.enable_m2(config)
 	_hud.set_selected_block(_controller.get_selected_id())
+	_hud.bind_crew_system(_crew)
+
+	_camera = get_node_or_null("CameraRig") as CameraRig
+	if _camera == null:
+		_camera = CameraRig.new()
+		_camera.name = "CameraRig"
+		add_child(_camera)
+	# 确保 CameraRig 在子节点末位，优先于 BuildController 处理右键拖拽与缩放阈值。
+	move_child(_camera, get_child_count() - 1)
+	_camera.setup(_grid, _player)
+
+	_undo_stack = BuildUndoStack.new()
+	_undo_stack.setup(_grid, _ops, _economy, _flood, _view, catalog, _controller, _camera, _cycle.phase)
+	_controller.bind_undo_stack(_undo_stack)
+	_hud.bind_undo_stack(_undo_stack)
 
 	_player.repair_held.connect(_on_player_repair_held)
 	_hud.repair_requested.connect(_on_repair_requested)
+	_hud.undo_requested.connect(_on_undo_requested)
 	_flood.dawn_damage_requested.connect(_on_flood_dawn_damage)
 	EventBus.phase_changed.connect(_on_phase_changed)
 	EventBus.build_mode_changed.connect(_on_build_mode_changed)
 	EventBus.grid_changed.connect(_on_grid_changed)
+	EventBus.companion_recruited.connect(_on_companion_recruited)
 
 	_refresh_highlight()
 	_fit_view()
+	_camera.snap_to_target()
+	_view.refresh_backdrop_fit()
 	_cycle.start()
 	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20”，
 	# 不再停在 “--” 空值占位上。
@@ -140,15 +178,17 @@ func _load_config() -> Dictionary:
 	return config
 
 
-## 按当前活跃楼层包络框让视图自适应：向上加盖到 5 层也不会被裁出屏幕顶端。
-## 同步对齐危机层坐标与缩放，防止破窗/破洞维修条随视口适配发生偏移或越界。
+## 主沙盒运行态由 CameraRig 统一接管视口适配与缩放，GridView 与 HazardManager 保持 1:1 世界坐标。
 func _fit_view() -> void:
 	if _view == null or not is_inside_tree():
 		return
-	_view.fit_to_viewport(SandboxHud.get_total_height(), get_viewport_rect().size)
+	_view.position = Vector2.ZERO
+	_view.scale = Vector2.ONE
 	if _hazards != null:
-		_hazards.position = _view.position
-		_hazards.scale = _view.scale
+		_hazards.position = Vector2.ZERO
+		_hazards.scale = Vector2.ONE
+	if _camera != null:
+		_camera.on_hull_changed()
 
 
 func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
@@ -175,11 +215,13 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 			if excess > 0:
 				_hazards.apply_flood_damage(excess)
 		if _hud != null and _flood != null:
+			var crew_report: String = _crew.build_dawn_contribution_summary() if _crew != null else ""
 			_hud.set_dawn_flood_summary(
 				_dawn_flood_damaged,
 				_flood.get_max_level(),
 				_flood.is_power_tripped(),
-				_flood.was_power_restored_at_dawn()
+				_flood.was_power_restored_at_dawn(),
+				crew_report
 			)
 	# 主角只在首次开局出生；日常从黑夜 / 结算切入白昼时保持原地不动，
 	# 只有极端异常掉进虚空格时才兜底复位。
@@ -197,8 +239,57 @@ func _on_flood_dawn_damage(amount: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if _crew != null:
+		_crew.advance(delta)
 	if _flood != null:
 		_flood.advance(delta)
+	if _crew != null:
+		_sync_companion_actors()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _crew == null or not (event is InputEventKey):
+		return
+	var key_event: InputEventKey = event as InputEventKey
+	if not key_event.pressed or key_event.echo:
+		return
+	if key_event.ctrl_pressed or key_event.meta_pressed or key_event.alt_pressed:
+		return
+	if key_event.keycode == CrewSystem.STANCE_CYCLE_KEY:
+		_crew.cycle_stance()
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+
+
+func _on_companion_recruited(card_id: StringName, _display_name: String) -> void:
+	if _crew == null or _crew_layer == null or _grid == null:
+		return
+	if _companion_actors.has(card_id):
+		return
+	var state: CrewSystem.CompanionState = _crew.get_companion(card_id)
+	if state == null:
+		return
+	var actor: CompanionActor = CompanionActor.new()
+	actor.name = "Companion_%s" % str(card_id)
+	_crew_layer.add_child(actor)
+	actor.setup(state, _grid.cell_size)
+	if _crew_art != null:
+		actor.bind_art_library(_crew_art)
+	if _view != null:
+		actor.set_whitebox_mode(_view.is_art_whitebox_mode())
+	_companion_actors[card_id] = actor
+
+
+func _sync_companion_actors() -> void:
+	for card_id: Variant in _companion_actors.keys():
+		var actor: CompanionActor = _companion_actors[card_id] as CompanionActor
+		if actor != null and is_instance_valid(actor):
+			actor.set_panic(_flood != null and _flood.is_power_tripped())
+			actor.sync_from_state()
+
+
+func get_companion_actor(card_id: StringName) -> CompanionActor:
+	return _companion_actors.get(card_id, null) as CompanionActor
 
 
 func _exit_tree() -> void:
@@ -210,6 +301,16 @@ func _exit_tree() -> void:
 		EventBus.build_mode_changed.disconnect(_on_build_mode_changed)
 	if EventBus.grid_changed.is_connected(_on_grid_changed):
 		EventBus.grid_changed.disconnect(_on_grid_changed)
+	if EventBus.companion_recruited.is_connected(_on_companion_recruited):
+		EventBus.companion_recruited.disconnect(_on_companion_recruited)
+	if _hud != null and _hud.undo_requested.is_connected(_on_undo_requested):
+		_hud.undo_requested.disconnect(_on_undo_requested)
+	if _undo_stack != null:
+		_undo_stack.dispose()
+		_undo_stack = null
+	if _crew != null:
+		_crew.dispose()
+		_crew = null
 	if _flood != null:
 		_flood.dispose()
 		_flood = null
@@ -220,6 +321,12 @@ func _on_repair_requested() -> void:
 	if _hazards == null or _economy == null:
 		return
 	_hazards.repair_hull(_economy)
+
+
+## HUD「撤销」按钮：与 Ctrl+Z 调用完全相同的撤销执行函数。
+func _on_undo_requested() -> void:
+	if _controller != null:
+		_controller.request_undo()
 
 
 ## 长按 E 的空间意图优先仲裁：距离/同格优先，等距停电优先合闸 > 修补危机 > 手动舀水。
@@ -256,6 +363,8 @@ func _refresh_highlight() -> void:
 			cells = _ops.get_buildable_upper_cells()
 		BuildController.BuildMode.BUILD_PLATFORM:
 			cells = _ops.get_buildable_platform_cells()
+		BuildController.BuildMode.BUILD_PARTITION:
+			cells = _ops.get_buildable_partition_cells()
 		_:
 			cells = []
 	_view.set_highlight_cells(cells)

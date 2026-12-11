@@ -99,3 +99,36 @@ signal breaker_reset
 
 ## 过载保护缓冲剩余秒数变化（整秒变化或归零时触发）。
 signal overload_buffer_updated(seconds_left: float)
+
+## —— M2 Step 3a 视角控制（CameraRig）——
+
+## 视角模式切换（&"overview" / &"follow"）。
+signal camera_mode_changed(mode_name: StringName)
+
+## 镜头当前缩放倍率变化（用于 HUD 倍率展示同步）。
+signal camera_zoom_changed(zoom_value: float)
+
+## HUD 点击视角胶囊请求切换模式。
+signal camera_mode_toggle_requested
+
+## 右键原地轻点（< 拖拽阈值）请求取消当前建造/删除工具，切回无工具态。
+signal build_tool_cancel_requested
+
+## —— M2 Step 3b 多角色协同（数据驱动船员系统）——
+
+## 新同伴通过里程碑/规则招募入队。card_id 对应 crew_cards.json 的 id。
+signal companion_recruited(card_id: StringName, display_name: String)
+
+## 全局船员协同指令切换（&"auto" / &"repair" / &"bail"）。
+signal crew_stance_changed(stance_name: StringName)
+
+## HUD 点击指令胶囊请求循环切换船员协同指令。
+signal crew_stance_cycle_requested
+
+## —— M2 Step 3c 词条芯片与黎明协作战报 ——
+
+## 船员触发确定性深水打滑硬直。
+signal crew_slip_triggered(card_id: StringName, cell: Vector2i, slip_count: int)
+
+## 黎明结算时生成同伴当夜协作贡献战报文本（空串表示当夜无同伴战绩）。
+signal dawn_crew_report_ready(summary_text: String)

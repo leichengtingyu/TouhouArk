@@ -1,6 +1,6 @@
 {
 	"grid": {
-		"width": 12,
+		"width": 16,
 		"height": 9,
 		"cell_size": 64,
 		"top_extent": 6
@@ -26,13 +26,17 @@
 		"build_upper_deck": 12,
 		"build_hull_wall": 5,
 		"build_platform": 3,
+		"build_partition": 3,
 		"furniture": {
 			"crate_1x1": 2,
 			"mat_2x1": 3,
 			"bulkhead_2x2": 5,
 			"wall_gear_1x1": 2,
-			"pump_1x1": 8
+			"pump_1x1": 15
 		}
+	},
+	"flood": {
+		"pump_drain_rate": 2.0
 	},
 	"refund": {
 		"furniture": 1.0,
@@ -46,7 +50,7 @@
 		"survive_night": 15
 	},
 	"boundary": {
-		"reserve_edge_columns": 2
+		"reserve_edge_columns": 1
 	},
 	"hull": {
 		"base_hull_hp": 3,

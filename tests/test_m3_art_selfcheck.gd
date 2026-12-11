@@ -66,6 +66,7 @@ func _ready() -> void:
 	_test_pump_power_states()
 	_test_dynamic_states()
 	_test_player_art()
+	_test_companion_art()
 	_test_debug_toggle()
 	_test_logic_untouched()
 	_test_multideck_slab_platform_ladder()
@@ -75,6 +76,8 @@ func _ready() -> void:
 	_test_p0_blackout_water_and_atrium_badge()
 	_test_n1_water_tiers_broken_window_and_prompt()
 	_test_n2_tristate_lighting_and_feedback()
+	_test_n3_fix_redundant_pump_standby()
+	_test_build_partition_art_and_pump_visual_recovery()
 
 	print("")
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
@@ -148,7 +151,7 @@ func _test_manifest() -> void:
 	var manifest: Dictionary = ConfigLoader.load_dict(ART_MANIFEST_PATH)
 	_check("美术清单可读", not manifest.is_empty())
 	var sprites: Dictionary = manifest.get("sprites", {}) as Dictionary
-	_check("清单里有 23 条 Batch 1+2 贴图", sprites.size() == 23)
+	_check("清单里有 33 条 Batch 1+2 贴图", sprites.size() == 33)
 	var loaded: int = 0
 	for key: Variant in sprites.keys():
 		var entry: Dictionary = sprites[key] as Dictionary
@@ -156,7 +159,7 @@ func _test_manifest() -> void:
 		if not texture_path.is_empty() and ResourceLoader.exists(texture_path):
 			if ResourceLoader.load(texture_path) is Texture2D:
 				loaded += 1
-	_check("23 张贴图全部加载成功", loaded == 23)
+	_check("33 张贴图全部加载成功", loaded == 33)
 	_check("清单允许缺图回退白盒", bool(manifest.get("fallback_to_whitebox", false)))
 	_check("清单指定 F3 调试切换", str(manifest.get("debug_toggle_action", "")) == "F3")
 	# 灵梦五态统一 1×1 等高、底边对齐。
@@ -168,6 +171,18 @@ func _test_manifest() -> void:
 			if str(entry.get("anchor", "")) == "bottom_center":
 				poses += 1
 	_check("灵梦五态统一 1×1 底边对齐", poses == 5)
+	# 荷取 / 魔理沙各五态统一 1×1 等高、底边对齐（Batch 2 同伴立绘）。
+	var crew_poses: int = 0
+	for key: String in [
+		"nitori_idle", "nitori_walk", "nitori_work", "nitori_panic", "nitori_bail",
+		"marisa_idle", "marisa_walk", "marisa_work", "marisa_slip", "marisa_bail",
+	]:
+		var entry: Dictionary = sprites.get(key, {}) as Dictionary
+		var span: Array = entry.get("grid_span", []) as Array
+		if span.size() >= 2 and int(span[0]) == 1 and int(span[1]) == 1:
+			if str(entry.get("anchor", "")) == "bottom_center":
+				crew_poses += 1
+	_check("荷取与魔理沙共十态统一 1×1 底边对齐", crew_poses == 10)
 
 
 ## 导入预设：全部开启 Fix Alpha Border（防白边）。
@@ -191,7 +206,7 @@ func _test_import_preset() -> void:
 			checked += 1
 			if not content.contains("process/fix_alpha_border=true"):
 				all_fixed = false
-	_check("25 个导入预设全部存在", checked == 25)
+	_check("35 个导入预设全部存在", checked == 35)
 	_check("导入预设全部开启 Fix Alpha Border", all_fixed)
 
 
@@ -293,7 +308,7 @@ func _test_dynamic_states() -> void:
 	EventBus.hazard_spawned.emit(&"leak", LEAK_CELL)
 	_check("破洞漏水叠加 hull_leak_hole", _view.has_leak_art(LEAK_CELL))
 	var leak_sprite: Sprite2D = _view._art_leak_sprites.get(LEAK_CELL, null) as Sprite2D
-	_check("破洞贴图 Z = 30", leak_sprite != null and leak_sprite.z_index == 30)
+	_check("破洞贴图 Z = 19", leak_sprite != null and leak_sprite.z_index == 19)
 	_check("破洞贴图用的是 hull_leak_hole", leak_sprite != null and leak_sprite.texture.resource_path.ends_with("hull_leak_hole.png"))
 
 	EventBus.hazard_spawned.emit(&"window_threat", CELL_WINDOW)
@@ -741,7 +756,7 @@ func _test_p0_blackout_water_and_atrium_badge() -> void:
 	_check("P0 美术态跳闸遮罩开启", view.is_power_outage_shown())
 	_check("P0 美术态积水层高于 deck_floor(8) 与停电遮罩(16)", view.get_water_layer_z() > view.get_outage_layer_z() and view.get_water_layer_z() > 15)
 	_check("P0 美术态 >=65% 积水矩形与水面线可见", comp != null and view.has_visible_water_rect(comp.id) and view.has_visible_water_surface_line(comp.id))
-	_check("P0 水位标签层置顶于破洞贴图(30)之上", view.get_water_label_layer_z() > 30)
+	_check("P0 水位标签层置顶于破洞贴图(19)之上", view.get_water_label_layer_z() > GridView.ART_LEAK_HOLE_Z)
 	_check("P0 塞钱箱警示与合闸条置顶于所有水电与角色层之上", view.get_breaker_layer_z() > view.get_water_label_layer_z())
 	_check("P0 被三层覆盖的挑高分舱 (4,4) 仍显示 72% 标签", comp != null and view.get_water_label_text(comp.id) == "72%")
 
@@ -1018,9 +1033,20 @@ func _test_n2_tristate_lighting_and_feedback() -> void:
 	_check("N2 按 E 舀水时显示 -4%/s 舀水反馈", view.is_bail_feedback_shown())
 
 	_check("N2 刷出外缘撞窗危机 (3,7)", hazards.spawn_at(&"window_threat", Vector2i(3, 7)))
+	_check("N3 刷出底层破洞危机 (5,8)", hazards.spawn_at(&"leak", Vector2i(5, 8)))
 	view._process(0.016)
-	_check("N2 活跃危机聚焦脉冲框计数为 1 且 Z-index 高于遮罩",
-		view.get_active_hazard_focus_count() == 1 and view.get_hazard_focus_layer_z() > view.get_outage_layer_z())
+	_check("N2 活跃危机聚焦脉冲框计数为 2 且 Z-index 高于遮罩",
+		view.get_active_hazard_focus_count() == 2 and view.get_hazard_focus_layer_z() > view.get_outage_layer_z())
+	var leak_sprite_n3: Sprite2D = view._art_leak_sprites.get(Vector2i(5, 8), null) as Sprite2D
+	_check("N3 hull_leak_hole 精灵 Z-index == 19（高于积水/遮罩且严格低于主角 20、进度条 31 与聚焦框 33）",
+		leak_sprite_n3 != null \
+		and leak_sprite_n3.z_index == 19 \
+		and leak_sprite_n3.z_index > view.get_outage_layer_z() \
+		and leak_sprite_n3.z_index > view.get_water_layer_z() \
+		and leak_sprite_n3.z_index > GridView.EMERGENCY_GLOW_LAYER_Z \
+		and leak_sprite_n3.z_index < player.z_index \
+		and leak_sprite_n3.z_index < hazards.z_index \
+		and leak_sprite_n3.z_index < view.get_hazard_focus_layer_z())
 
 	# 7. 过载缓冲胶囊与 [E] 意图胶囊同格重叠避让 + 进入 SUMMARY 后全屏冷暗遮罩立即隐藏。
 	player.position = player._cell_to_position(Vector2i(7, 8))
@@ -1044,6 +1070,349 @@ func _test_n2_tristate_lighting_and_feedback() -> void:
 
 	flood.dispose()
 	root.free()
+
+
+## N3-fix 合并双泵舱冗余待机表现：生效泵保持运转/暖光，冗余泵切 water_pump_off + 无暖光无喷水 + 待机微标 + 白盒兼容。
+func _test_n3_fix_redundant_pump_standby() -> void:
+	var config: Dictionary = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
+	config.merge(ConfigLoader.load_dict(M2_CONFIG_PATH), true)
+
+	var grid: GridModel = GridModel.from_config(config)
+	grid.allow_interior_windows = true
+	var ops: M2DeckOps = M2DeckOps.new()
+	ops.setup(grid, config)
+	ops.build_initial_world(config)
+	ops.place_initial_breaker_box(config)
+
+	# 搭建二层左舱 (4..5, 5) 与右舱 (7, 5)，由 (6, 4..5) 隔墙分隔。
+	ops.apply_build_ladder(Vector2i(4, 6))
+	ops.apply_build_upper_deck(1, 4)
+	ops.apply_build_upper_deck(1, 5)
+	ops.apply_build_ladder(Vector2i(7, 6))
+	ops.apply_build_upper_deck(1, 7)
+	ops.apply_build_upper_deck(1, 6)
+
+	var root: Node2D = Node2D.new()
+	add_child(root)
+	var view: GridView = GridView.new()
+	root.add_child(view)
+	view.setup(grid)
+	view.bind_deck_ops(ops)
+
+	var overrides: Dictionary = config.get("blocks", {}) as Dictionary
+	var extras: Array = config.get("blocks_extra", []) as Array
+	var catalog: Dictionary = BlockCatalog.load_all(ConfigLoader.BLOCKS_DATA_PATH, overrides, extras)
+
+	var pump_left_id: int = grid.place_occupant(Vector2i(5, 5), Vector2i(1, 1), true, 0.0, &"pump_1x1", GridModel.SLOT_FLOOR_SOLID, ["powered_pump"])
+	var pump_right_id: int = grid.place_occupant(Vector2i(7, 5), Vector2i(1, 1), true, 0.0, &"pump_1x1", GridModel.SLOT_FLOOR_SOLID, ["powered_pump"])
+	for occ_id: int in [pump_left_id, pump_right_id]:
+		var occ: GridModel.Occupant = grid.get_occupant(occ_id)
+		var def: BlockDefinition = BlockCatalog.get_definition(catalog, occ.block_type)
+		if occ != null and def != null:
+			view.add_block_visual(occ, def)
+
+	var flood: FloodSystem = FloodSystem.new()
+	flood.setup(grid, ops, config.get("flood", {}) as Dictionary)
+	view.bind_flood_system(flood)
+
+	flood.set_phase(GameCycle.Phase.NIGHT)
+	view.set_phase(GameCycle.Phase.NIGHT)
+	flood.set_level_at(Vector2i(5, 5), 40.0)
+	flood.set_level_at(Vector2i(7, 5), 40.0)
+	view._process(0.016)
+	_check("N3-fix 合并前两独立分舱泵均渲染 water_pump_on 且发光运转",
+		view.get_occupant_art_key(pump_left_id) == "water_pump_on" \
+		and view.get_occupant_art_key(pump_right_id) == "water_pump_on" \
+		and view.is_pump_glowing_visual(pump_left_id) \
+		and view.is_pump_glowing_visual(pump_right_id) \
+		and view.is_pump_working_visual(pump_left_id) \
+		and view.is_pump_working_visual(pump_right_id) \
+		and view.get_redundant_pump_badge_count() == 0)
+
+	# 拆除隔墙 (6,5) 合并为大通舱：左泵 (5,5) 保持生效，右泵 (7,5) 自动切为冗余待机表现。
+	var remove_res: Dictionary = ops.apply_remove_at(Vector2i(6, 5))
+	_check("N3-fix 拆隔墙 (6,5) 合并两分舱", StringName(remove_res.get("reason", &"")) == M2DeckOps.OK)
+	EventBus.grid_changed.emit()
+	view._process(0.016)
+
+	var left_sprite: Sprite2D = view._art_block_sprites.get(pump_left_id, null) as Sprite2D
+	var right_sprite: Sprite2D = view._art_block_sprites.get(pump_right_id, null) as Sprite2D
+	_check("N3-fix 合并后生效泵 (5,5) 保持 water_pump_on 且贴图正确",
+		view.get_occupant_art_key(pump_left_id) == "water_pump_on" \
+		and left_sprite != null and left_sprite.texture.resource_path.ends_with("water_pump_on.png"))
+	_check("N3-fix 合并后生效泵 (5,5) 保持暖光与运转喷水资格",
+		view.is_pump_glowing_visual(pump_left_id) \
+		and view.is_pump_working_visual(pump_left_id) \
+		and not view.is_pump_redundant_badge_shown(pump_left_id))
+
+	_check("N3-fix 合并后冗余泵 (7,5) 强制切换 water_pump_off",
+		view.get_occupant_art_key(pump_right_id) == "water_pump_off" \
+		and right_sprite != null and right_sprite.texture.resource_path.ends_with("water_pump_off.png"))
+	_check("N3-fix 合并后冗余泵 (7,5) 关闭暖光与运转喷水动效",
+		not view.is_pump_glowing_visual(pump_right_id) \
+		and not view.is_pump_working_visual(pump_right_id))
+	_check("N3-fix 合并后冗余泵 (7,5) 显示超限待机微标",
+		view.is_pump_redundant_badge_shown(pump_right_id) \
+		and view.get_pump_redundant_badge_text(pump_right_id) == "超限待机")
+
+	# F3 白盒模式兼容：仍区分生效泵与超限待机泵，且恢复美术后一致。
+	view.set_art_whitebox_mode(true)
+	view._process(0.016)
+	var left_visual: BlockVisual = view._visuals.get(pump_left_id, null) as BlockVisual
+	var right_visual: BlockVisual = view._visuals.get(pump_right_id, null) as BlockVisual
+	_check("N3-fix F3 白盒模式下生效泵保持通电态、冗余泵呈待机态且微标仍可见",
+		left_visual != null and left_visual.is_powered() \
+		and right_visual != null and not right_visual.is_powered() \
+		and view.is_pump_redundant_badge_shown(pump_right_id))
+	view.set_art_whitebox_mode(false)
+	view._process(0.016)
+
+	# 补建隔墙拆回两独立分舱后，两台泵均恢复正常运转且待机微标自动撤除。
+	grid.set_cell_type(Vector2i(6, 4), GridModel.CellType.PARTITION)
+	grid.set_cell_type(Vector2i(6, 5), GridModel.CellType.PARTITION)
+	EventBus.grid_changed.emit()
+	flood.set_level_at(Vector2i(7, 5), 40.0)
+	view._process(0.016)
+	_check("N3-fix 补建隔墙恢复分舱后右泵 (7,5) 自动复工并撤除待机微标",
+		view.get_occupant_art_key(pump_right_id) == "water_pump_on" \
+		and view.is_pump_glowing_visual(pump_right_id) \
+		and view.is_pump_working_visual(pump_right_id) \
+		and view.get_redundant_pump_badge_count() == 0)
+
+	flood.dispose()
+	root.free()
+
+
+## BUILD_PARTITION 新建隔墙在美术模式下渲染 2b-3 水密木框+铁合页+隔门贴图、白盒兼容与泵复工联动。
+func _test_build_partition_art_and_pump_visual_recovery() -> void:
+	var config: Dictionary = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
+	config.merge(ConfigLoader.load_dict(M2_CONFIG_PATH), true)
+
+	var grid: GridModel = GridModel.from_config(config)
+	grid.allow_interior_windows = true
+	var ops: M2DeckOps = M2DeckOps.new()
+	ops.setup(grid, config)
+	ops.build_initial_world(config)
+	ops.place_initial_breaker_box(config)
+
+	ops.apply_build_ladder(Vector2i(4, 6))
+	ops.apply_build_upper_deck(1, 4)
+	ops.apply_build_upper_deck(1, 5)
+	ops.apply_build_ladder(Vector2i(7, 6))
+	ops.apply_build_upper_deck(1, 7)
+	ops.apply_build_upper_deck(1, 6)
+
+	var root: Node2D = Node2D.new()
+	add_child(root)
+	var view: GridView = GridView.new()
+	root.add_child(view)
+	view.setup(grid)
+	view.bind_deck_ops(ops)
+
+	var overrides: Dictionary = config.get("blocks", {}) as Dictionary
+	var extras: Array = config.get("blocks_extra", []) as Array
+	var catalog: Dictionary = BlockCatalog.load_all(ConfigLoader.BLOCKS_DATA_PATH, overrides, extras)
+
+	var pump_left_id: int = grid.place_occupant(Vector2i(5, 5), Vector2i(1, 1), true, 0.0, &"pump_1x1", GridModel.SLOT_FLOOR_SOLID, ["powered_pump"])
+	var pump_right_id: int = grid.place_occupant(Vector2i(7, 5), Vector2i(1, 1), true, 0.0, &"pump_1x1", GridModel.SLOT_FLOOR_SOLID, ["powered_pump"])
+	for occ_id: int in [pump_left_id, pump_right_id]:
+		var occ: GridModel.Occupant = grid.get_occupant(occ_id)
+		var def: BlockDefinition = BlockCatalog.get_definition(catalog, occ.block_type)
+		if occ != null and def != null:
+			view.add_block_visual(occ, def)
+
+	var flood: FloodSystem = FloodSystem.new()
+	flood.setup(grid, ops, config.get("flood", {}) as Dictionary)
+	view.bind_flood_system(flood)
+
+	var economy: ScrapEconomy = ScrapEconomy.new()
+	root.add_child(economy)
+	economy.setup(config, true)
+	economy.add_scrap(500, ScrapEconomy.REASON_NIGHT_SURVIVE)
+
+	var controller: BuildController = BuildController.new()
+	root.add_child(controller)
+	controller.setup(grid, view, catalog)
+	controller.setup_m2(ops, economy)
+	controller.set_phase(GameCycle.Phase.DAY)
+
+	# 1. 先打通 (6,5) 让右泵 (7,5) 进入超限待机态。
+	_check("BUILD_PARTITION 美术测试：打通隔墙 (6,5) 成功", controller._try_remove_m2(Vector2i(6, 5)))
+	flood.set_phase(GameCycle.Phase.NIGHT)
+	view.set_phase(GameCycle.Phase.NIGHT)
+	flood.set_level_at(Vector2i(5, 5), 40.0)
+	view._process(0.016)
+	_check("打通后右泵 (7,5) 处于冗余待机态并显示超限待机微标",
+		view.get_occupant_art_key(pump_right_id) == "water_pump_off" \
+		and view.is_pump_redundant_badge_shown(pump_right_id))
+
+	# 2. 切回白昼并用 BUILD_PARTITION 重新砌回 (6,5) 隔墙。
+	flood.set_phase(GameCycle.Phase.DAY)
+	view.set_phase(GameCycle.Phase.DAY)
+	controller.set_phase(GameCycle.Phase.DAY)
+	controller.set_mode(BuildController.BuildMode.BUILD_PARTITION)
+	var preview: Dictionary = controller.get_preview_state(Vector2i(6, 5))
+	_check("BUILD_PARTITION 预览高亮层级高于美术贴图且尺寸为 1×2",
+		int(preview["state"]) == BuildController.PreviewState.OK \
+		and preview["origin"] == Vector2i(6, 4) \
+		and preview["size"] == Vector2i(1, 2) \
+		and view._highlight_layer.z_index > 15)
+
+	_check("通过 BuildController._try_build_partition(6,5) 砌回隔墙成功", controller._try_build_partition(Vector2i(6, 5)))
+	_check("新建隔墙 (6,4..5) 渲染 wall_partition 隔门贴图",
+		view.has_cell_art(Vector2i(6, 4)) \
+		and view.has_cell_art(Vector2i(6, 5)) \
+		and view.get_cell_art_key(Vector2i(6, 4)) == "wall_partition" \
+		and view.get_cell_art_key(Vector2i(6, 5)) == "wall_partition")
+	_check("新建隔墙 (6,4..5) 同步渲染 2b-3 双侧水密木框与铁合页条目",
+		view.has_wall_pillar_at(Vector2i(6, 4), "partition") \
+		and view.has_wall_pillar_at(Vector2i(6, 4), "partition_right") \
+		and view.has_wall_pillar_at(Vector2i(6, 5), "partition") \
+		and view.has_wall_pillar_at(Vector2i(6, 5), "partition_right"))
+
+	# 入夜后两台泵均恢复亮灯/运转并撤除超限待机微标。
+	flood.set_phase(GameCycle.Phase.NIGHT)
+	view.set_phase(GameCycle.Phase.NIGHT)
+	flood.set_level_at(Vector2i(7, 5), 40.0)
+	view._process(0.016)
+	_check("BUILD_PARTITION 砌回隔墙后右泵 (7,5) 恢复 water_pump_on、暖光与运转并移除超限待机微标",
+		view.get_occupant_art_key(pump_right_id) == "water_pump_on" \
+		and view.is_pump_glowing_visual(pump_right_id) \
+		and view.is_pump_working_visual(pump_right_id) \
+		and view.get_redundant_pump_badge_count() == 0)
+
+	# 3. F3 白盒模式兼容。
+	view.set_art_whitebox_mode(true)
+	var idx_top: int = view._cell_positions.find(Vector2i(6, 4))
+	var idx_bot: int = view._cell_positions.find(Vector2i(6, 5))
+	_check("F3 白盒模式下新建隔墙隐藏 2b-3 叠层并显示白盒隔墙色块与「隔」短标签",
+		not view.is_readability_overlay_visible() \
+		and idx_top >= 0 and idx_bot >= 0 \
+		and view._cell_rects[idx_bot].visible \
+		and view._cell_rects[idx_bot].color.is_equal_approx(GridView.COLOR_PARTITION) \
+		and view._cell_labels[idx_bot].visible \
+		and view._cell_labels[idx_bot].text == "隔")
+	view.set_art_whitebox_mode(false)
+	_check("退出 F3 后新建隔墙恢复美术贴图与 2b-3 水密木框",
+		view.is_readability_overlay_visible() \
+		and view.has_cell_art(Vector2i(6, 5)) \
+		and view.has_wall_pillar_at(Vector2i(6, 5), "partition"))
+
+	flood.dispose()
+	root.free()
+
+
+## 同伴立绘接入：清单条目可解析、姿势随状态切换、几何对齐、F3 白盒兼容与虚拟卡缺图回退。
+func _test_companion_art() -> void:
+	var library: CrewArtLibrary = CrewArtLibrary.new()
+	var cached: int = library.load_from_manifest()
+	_check("同伴立绘解析器缓存全部清单条目", cached == 33)
+
+	var registry: CrewCardRegistry = CrewCardRegistry.new()
+	registry.load_from_file()
+	var nitori_card: Dictionary = registry.get_card(&"nitori")
+	var marisa_card: Dictionary = registry.get_card(&"marisa")
+	_check("角色卡 art_key 与清单文件名前缀对齐",
+		str(nitori_card.get("art_key", "")) == "nitori" and str(marisa_card.get("art_key", "")) == "marisa")
+
+	# 1) 荷取：待命 / 赶路 / 抢修 / 合闸 / 舀水 / 停电惊慌逐态切换。
+	var nitori_state: CrewSystem.CompanionState = _make_companion_state(nitori_card)
+	var nitori_actor: CompanionActor = CompanionActor.new()
+	add_child(nitori_actor)
+	nitori_actor.setup(nitori_state, 64)
+	nitori_actor.bind_art_library(library)
+	_check("荷取待命显示 idle 立绘并隐藏纯色方块与短标签",
+		nitori_actor.get_art_pose_key() == "nitori_idle" and nitori_actor.is_art_shown()
+		and not nitori_actor._body_panel.visible and not nitori_actor._tag_label.visible)
+
+	nitori_state.action = CrewSystem.ACTION_MOVING
+	nitori_actor.sync_from_state()
+	_check("荷取赶路切换 walk 立绘", nitori_actor.get_art_pose_key() == "nitori_walk")
+	nitori_state.action = CrewSystem.ACTION_REPAIR
+	nitori_actor.sync_from_state()
+	_check("荷取抢修切换 work 立绘", nitori_actor.get_art_pose_key() == "nitori_work")
+	nitori_state.action = CrewSystem.ACTION_BREAKER
+	nitori_actor.sync_from_state()
+	_check("荷取合闸复用 work 立绘", nitori_actor.get_art_pose_key() == "nitori_work")
+	nitori_state.action = CrewSystem.ACTION_BAIL
+	nitori_actor.sync_from_state()
+	_check("荷取舀水切换 bail 立绘", nitori_actor.get_art_pose_key() == "nitori_bail")
+	nitori_state.action = CrewSystem.ACTION_IDLE
+	nitori_actor.set_panic(true)
+	_check("荷取停电惊慌切换 panic 立绘", nitori_actor.get_art_pose_key() == "nitori_panic")
+	nitori_actor.set_panic(false)
+	nitori_actor.sync_from_state()
+	_check("荷取恢复供电后回到 idle 立绘", nitori_actor.get_art_pose_key() == "nitori_idle")
+
+	# 2) 几何：按清单 0.5 缩放、贴齐白盒身体底边中心；向左移动镜像。
+	var sprite: Sprite2D = nitori_actor._art_sprite
+	var art_size: Vector2 = sprite.texture.get_size() * sprite.scale
+	_check("同伴立绘按清单 0.5 缩放并贴齐身体底边中心",
+		sprite.scale.is_equal_approx(Vector2(0.5, 0.5))
+		and sprite.texture.get_size() == Vector2(128, 128)
+		and is_equal_approx(sprite.position.x + art_size.x * 0.5, 0.0)
+		and is_equal_approx(sprite.position.y + art_size.y, nitori_actor._body_size.y * 0.5))
+	nitori_state.world_pos = Vector2(40.0, 100.0)
+	nitori_actor.sync_from_state()
+	_check("同伴向左移动时水平镜像立绘", sprite.flip_h)
+	nitori_state.world_pos = Vector2(200.0, 100.0)
+	nitori_actor.sync_from_state()
+	_check("同伴向右移动时恢复朝右", not sprite.flip_h)
+
+	# 3) F3 白盒兼容。
+	nitori_actor.set_whitebox_mode(true)
+	_check("F3 白盒态隐藏同伴立绘并恢复纯色方块与短标签",
+		not nitori_actor.is_art_shown() and nitori_actor._body_panel.visible and nitori_actor._tag_label.visible)
+	nitori_actor.set_whitebox_mode(false)
+	_check("退出 F3 后同伴恢复立绘", nitori_actor.is_art_shown())
+
+	# 4) 魔理沙：打滑硬直切 slip 立绘。
+	var marisa_state: CrewSystem.CompanionState = _make_companion_state(marisa_card)
+	var marisa_actor: CompanionActor = CompanionActor.new()
+	add_child(marisa_actor)
+	marisa_actor.setup(marisa_state, 64)
+	marisa_actor.bind_art_library(library)
+	marisa_state.action = CrewSystem.ACTION_MOVING
+	marisa_actor.sync_from_state()
+	_check("魔理沙赶路切换 walk 立绘", marisa_actor.get_art_pose_key() == "marisa_walk")
+	for chip: Dictionary in marisa_state.trait_runtime.slip_chips:
+		chip["stun_remaining"] = 0.6
+	marisa_actor.sync_from_state()
+	_check("魔理沙深水打滑硬直切换 slip 立绘", marisa_actor.get_art_pose_key() == "marisa_slip")
+
+	# 5) 虚拟测试卡零代码改动验收：清单里没有对应立绘时自动回退白盒。
+	var ghost_card: Dictionary = CrewCardRegistry.validate_and_normalize_card({
+		"id": "test_art_ghost",
+		"name": "测试幽灵",
+		"short_tag": "幽",
+		"role_tags": ["companion"],
+		"palette": {"primary": "#C064E8", "accent": "#FFE680"},
+		"art_key": "crew_test_ghost",
+		"recruit_rule": {"type": "deck_milestone", "min_net_expanded_cols": 1},
+	})
+	var ghost_state: CrewSystem.CompanionState = _make_companion_state(ghost_card)
+	var ghost_actor: CompanionActor = CompanionActor.new()
+	add_child(ghost_actor)
+	ghost_actor.setup(ghost_state, 64)
+	ghost_actor.bind_art_library(library)
+	ghost_actor.sync_from_state()
+	_check("虚拟卡缺立绘时自动回退白盒方块与短标签",
+		ghost_actor.get_art_pose_key() == "" and not ghost_actor.is_art_shown()
+		and ghost_actor._body_panel.visible and ghost_actor._tag_label.visible
+		and ghost_actor.get_short_tag() == "幽")
+
+
+## 按角色卡构造一个纯逻辑同伴运行态（仅用于立绘表现层自检）。
+func _make_companion_state(card: Dictionary) -> CrewSystem.CompanionState:
+	var state: CrewSystem.CompanionState = CrewSystem.CompanionState.new()
+	state.card = card
+	state.card_id = card.get("id", &"") as StringName
+	state.display_name = str(card.get("name", ""))
+	state.short_tag = str(card.get("short_tag", "?"))
+	state.world_pos = Vector2(100.0, 100.0)
+	state.action = CrewSystem.ACTION_IDLE
+	state.trait_runtime = CrewTraits.create_runtime(state.card_id, card.get("traits", []) as Array)
+	return state
 
 
 # —— 辅助 ——

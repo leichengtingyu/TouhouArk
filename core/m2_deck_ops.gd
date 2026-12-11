@@ -22,6 +22,7 @@ extends RefCounted
 const KIND_CORE: StringName = &"core_platform"
 const KIND_HORIZONTAL: StringName = &"expand_deck_horizontal"
 const KIND_UPPER: StringName = &"build_upper_deck"
+const KIND_PARTITION: StringName = &"build_partition"
 
 ## 校验结果码。
 const OK: StringName = &"ok"
@@ -38,6 +39,12 @@ const ERR_NO_TARGET: StringName = &"no_target"
 const ERR_DISCONNECT: StringName = &"disconnect"
 ## 塞钱箱（总电闸）不可拆除。
 const ERR_BREAKER_BOX: StringName = &"breaker_box"
+## 目标列不在已建成舱室内部。
+const ERR_NOT_INTERIOR: StringName = &"not_interior"
+## 目标列位于船体最外侧边界，不可砌隔墙。
+const ERR_OUTER_BOUNDARY: StringName = &"outer_boundary"
+## 目标列属于梯井列，禁止封堵。
+const ERR_LADDER_WELL: StringName = &"ladder_well"
 
 ## 塞钱箱（总电闸）方块 id：固定放在初始 Deck 0 平台上。
 const BREAKER_BOX_BLOCK_ID: StringName = &"donation_box_1x1"
@@ -87,6 +94,7 @@ var _cost_ladder: int = 8
 var _cost_upper: int = 12
 var _cost_hull_wall: int = 5
 var _cost_platform: int = 3
+var _cost_partition: int = 3
 var _refund_deck_rate: float = 0.8
 var _refund_ladder_rate: float = 0.8
 var _refund_hull_wall_rate: float = 0.8
@@ -141,6 +149,7 @@ func setup(grid: GridModel, config: Dictionary) -> bool:
 	_cost_upper = ConfigLoader.get_int(build, "build_upper_deck", 12)
 	_cost_hull_wall = ConfigLoader.get_int(build, "build_hull_wall", 5)
 	_cost_platform = ConfigLoader.get_int(build, "build_platform", 3)
+	_cost_partition = ConfigLoader.get_int(build, "build_partition", 3)
 
 	var furniture_costs: Dictionary = ConfigLoader.get_dict(build, "furniture")
 	set_furniture_costs(furniture_costs)
@@ -222,6 +231,10 @@ func get_cost_hull_wall() -> int:
 
 func get_cost_platform() -> int:
 	return _cost_platform
+
+
+func get_cost_partition() -> int:
+	return _cost_partition
 
 
 func get_refund_deck_rate() -> float:
@@ -915,6 +928,70 @@ func apply_build_platform(cell: Vector2i) -> bool:
 	return true
 
 
+# —— 舱内水密隔墙（BUILD_PARTITION）——
+
+## 建造舱内水密隔墙（整层垂直双格落位）的校验。
+func check_build_partition(cell: Vector2i) -> StringName:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return ERR_OUT_OF_BOUNDS
+	var deck: DeckInfo = get_deck_at_row(cell.y)
+	if deck == null:
+		return ERR_WRONG_ROW
+	if not _column_in_range(cell.x):
+		return ERR_OUT_OF_BOUNDS
+	if not has_built_column(deck.index, cell.x) or not _is_deck_column(deck, cell.x):
+		return ERR_NOT_INTERIOR
+	if not _is_bridge_column(deck, cell.x):
+		return ERR_OUTER_BOUNDARY
+
+	var top_cell: Vector2i = Vector2i(cell.x, deck.window_row)
+	var bottom_cell: Vector2i = Vector2i(cell.x, deck.floor_row)
+	var top_type: int = _grid.get_cell_type(top_cell)
+	var bottom_type: int = _grid.get_cell_type(bottom_cell)
+
+	if top_type == GridModel.CellType.LADDER or bottom_type == GridModel.CellType.LADDER:
+		return ERR_LADDER_WELL
+	if _grid.is_platform(top_cell) or _grid.is_platform(bottom_cell):
+		return ERR_OCCUPIED
+	if _grid.is_occupied(top_cell) or _grid.is_occupied(bottom_cell):
+		return ERR_OCCUPIED
+	if top_type != GridModel.CellType.FLOOR or bottom_type != GridModel.CellType.FLOOR:
+		return ERR_OCCUPIED
+
+	if _slab_rows.has(deck.slab_row):
+		var above_slab: Vector2i = Vector2i(cell.x, deck.slab_row)
+		if _grid.is_in_bounds(above_slab):
+			var above_type: int = _grid.get_cell_type(above_slab)
+			if above_type == GridModel.CellType.LADDER:
+				return ERR_LADDER_WELL
+			if above_type == GridModel.CellType.ATRIUM_OPEN:
+				return ERR_OCCUPIED
+	if deck.index > 0:
+		var below_slab: Vector2i = Vector2i(cell.x, deck.floor_row + 1)
+		if _grid.is_in_bounds(below_slab):
+			var below_type: int = _grid.get_cell_type(below_slab)
+			if below_type == GridModel.CellType.LADDER:
+				return ERR_LADDER_WELL
+			if not has_floor_below(bottom_cell):
+				return ERR_NO_SUPPORT
+	return OK
+
+
+## 执行建造舱内水密隔墙：同步写入 window_row 与 floor_row 为 PARTITION，
+## 并同步清理“永久贯通”标记（不破坏自动合并规则，后续仍可被 REMOVE_PARTITION 拆除）。
+func apply_build_partition(cell: Vector2i) -> bool:
+	if check_build_partition(cell) != OK:
+		return false
+	var deck: DeckInfo = get_deck_at_row(cell.y)
+	if deck == null:
+		return false
+	for row: int in [deck.window_row, deck.floor_row]:
+		_grid.set_cell_type(Vector2i(cell.x, row), GridModel.CellType.PARTITION)
+	_removed_partitions.erase(_partition_key(deck.index, cell.x))
+	_refresh_windows()
+	return true
+
+
 # —— 拆除 ——
 
 ## 查询某格的拆除信息：{type, reason, refund, cost, removed, occupant_ids, column_key, segment_id}。
@@ -1206,6 +1283,17 @@ func get_buildable_platform_cells() -> Array[Vector2i]:
 	return cells
 
 
+## 当前可砌舱内水密隔墙的格子（用于视图高亮，每列包含 window_row 与 floor_row 双格）。
+func get_buildable_partition_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for deck: DeckInfo in _decks:
+		for x: int in range(_reserved_edge_columns, _grid.width - _reserved_edge_columns):
+			if check_build_partition(Vector2i(x, deck.floor_row)) == OK:
+				cells.append(Vector2i(x, deck.window_row))
+				cells.append(Vector2i(x, deck.floor_row))
+	return cells
+
+
 # —— 家具成本 ——
 
 ## 家具建造成本。
@@ -1436,3 +1524,26 @@ func get_leak_rows() -> Array[int]:
 ## 甲板列允许的范围（最外侧几列永久留给外缘舷窗）。
 func get_deck_column_range() -> Vector2i:
 	return Vector2i(_reserved_edge_columns, _grid.width - 1 - _reserved_edge_columns)
+
+
+## 导出甲板算法规快照（DeckRegistry 段/已建列 + 永久贯通隔墙记录）。
+func export_snapshot() -> Dictionary:
+	return {
+		"registry": _registry.serialize() if _registry != null else {},
+		"removed_partitions": _removed_partitions.duplicate(true),
+	}
+
+
+## 从快照原子还原甲板登记与永久贯通隔墙记录。
+func restore_snapshot(data: Dictionary) -> bool:
+	if _registry != null and data.has("registry"):
+		var reg_data: Variant = data.get("registry")
+		if reg_data is Dictionary:
+			if not _registry.deserialize(reg_data as Dictionary):
+				return false
+	_removed_partitions.clear()
+	var raw_removed: Variant = data.get("removed_partitions", {})
+	if raw_removed is Dictionary:
+		for key: Variant in (raw_removed as Dictionary).keys():
+			_removed_partitions[key] = true
+	return true

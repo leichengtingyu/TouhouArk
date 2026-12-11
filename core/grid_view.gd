@@ -150,6 +150,7 @@ const ART_PUMP_ON_KEY: String = "water_pump_on"
 const ART_PUMP_OFF_KEY: String = "water_pump_off"
 const ART_BROKEN_WINDOW_KEY: String = "porthole_window_broken"
 const ART_LEAK_HOLE_KEY: String = "hull_leak_hole"
+const ART_LEAK_HOLE_Z: int = 19
 ## 灵梦立绘五态（全部 1×1 等高，底边对齐）。
 const ART_PLAYER_IDLE: String = "reimu_idle"
 const ART_PLAYER_RUN: String = "reimu_run"
@@ -203,6 +204,7 @@ var _grid: GridModel = null
 var _ops: M2DeckOps = null
 var _cell_layer: Node2D = null
 var _frame_layer: Node2D = null
+var _whitebox_ladder_layer: Node2D = null
 var _platform_layer: Node2D = null
 var _label_layer: Node2D = null
 var _block_layer: Node2D = null
@@ -244,6 +246,7 @@ var _power_flash_timer: float = 0.0
 var _wading_active: bool = false
 var _bailing_active: bool = false
 var _working_pump_ids: Dictionary = {}
+var _redundant_pump_badges: Dictionary = {}
 var _active_hazard_focus_entries: Array[Dictionary] = []
 ## 分舱 id -> 水体矩形 / 水面高光线 / 水位百分比标签 / 涨跌趋势标签。
 var _water_rects: Dictionary = {}
@@ -284,6 +287,7 @@ var _art_background_rect: ColorRect = null
 var _art_column_bounds: Dictionary = {}
 ## 梯子垂直投影表：格子 -> {"key": String, "flat_top": bool}
 var _art_ladder_layout: Dictionary = {}
+var _art_ladder_runs: Array = []
 var _art_ladder_flat_top_cells: Array[Vector2i] = []
 ## 破洞漏水的叠加贴图：格子 -> Sprite2D。
 var _art_leak_sprites: Dictionary = {}
@@ -291,6 +295,7 @@ var _art_leak_sprites: Dictionary = {}
 var _art_broken_windows: Dictionary = {}
 ## 场景里的危机系统（表现层只读它的活跃危机列表）。
 var _art_hazard_manager: HazardManager = null
+var _crew_layer: Node2D = null
 ## Step 2b-2 通行结构视觉强化层（仅美术模式显示，F3 切回白盒立即隐藏）。
 var _art_seam_layer: Node2D = null
 var _art_beam_layer: Node2D = null
@@ -340,6 +345,7 @@ func setup(grid: GridModel) -> void:
 
 	_highlight_layer = Node2D.new()
 	_highlight_layer.name = "HighlightLayer"
+	_highlight_layer.z_index = 25
 	add_child(_highlight_layer)
 
 	_outage_layer = Node2D.new()
@@ -433,6 +439,20 @@ func bind_hazard_manager(hazards: HazardManager) -> void:
 	_art_hazard_manager = hazards
 
 
+## 显式绑定船员层（用于 F3 白盒切换时同步 CompanionActor 外观）。
+func bind_crew_layer(layer: Node2D) -> void:
+	_crew_layer = layer
+	_sync_crew_whitebox()
+
+
+func _sync_crew_whitebox() -> void:
+	if _crew_layer == null or not is_instance_valid(_crew_layer):
+		return
+	for child: Node in _crew_layer.get_children():
+		if child is CompanionActor:
+			(child as CompanionActor).set_whitebox_mode(_art_whitebox)
+
+
 ## 按当前格子类型与占格情况刷新底色、舱壁分层与短标签。
 func refresh_cells() -> void:
 	if _grid == null:
@@ -484,6 +504,12 @@ func refresh_cells() -> void:
 		# 美术：有贴图就画 Sprite2D 并隐藏白盒色块与短标签；没贴图保持白盒。
 		_refresh_cell_art(cell, index, interior)
 	_refresh_projected_ladder_art()
+	if _frame_layer != null and is_instance_valid(_frame_layer):
+		_frame_layer.visible = _art_whitebox
+	if _whitebox_ladder_layer != null and is_instance_valid(_whitebox_ladder_layer):
+		_whitebox_ladder_layer.visible = _art_whitebox
+		if _art_whitebox:
+			_whitebox_ladder_layer.queue_redraw()
 	_refresh_platforms()
 	_refresh_platform_art()
 	# 平台可能覆盖在 VOID / DECK_SLAB 等任意格上：平台贴图启用时同步藏掉 "台" 字短标签。
@@ -618,6 +644,11 @@ func remove_block_visual(occupant_id: int) -> bool:
 		_art_block_sprites.erase(occupant_id)
 		if is_instance_valid(sprite):
 			sprite.queue_free()
+	if _redundant_pump_badges.has(occupant_id):
+		var badge: Label = _redundant_pump_badges[occupant_id] as Label
+		_redundant_pump_badges.erase(occupant_id)
+		if is_instance_valid(badge):
+			badge.queue_free()
 	if is_instance_valid(visual):
 		visual.queue_free()
 	return true
@@ -681,13 +712,34 @@ func has_block_visual(occupant_id: int) -> bool:
 
 ## —— 屏幕坐标 → 网格坐标（唯一入口）——
 ##
-## 所有鼠标点击与悬停的网格换算都收口在这里，内部基于 get_global_mouse_position()，
-## 因此后续挂载 Camera2D 平移 / 滚轮缩放时，交互层不需要改任何像素偏移。
+## 所有鼠标点击与悬停的网格换算都收口在这里，内部经由 Camera2D 逆变换与节点局部坐标
+## 换算为网格坐标，确保缩放与中键平移下依然 1:1 精准拾取。
 func screen_to_grid() -> Vector2i:
-	return point_to_grid(get_global_mouse_position())
+	if _grid == null:
+		return Vector2i(-1, -1)
+	if is_inside_tree():
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			return viewport_point_to_grid(vp.get_mouse_position())
+	return _grid.world_to_cell(get_local_mouse_position())
 
 
-## 把一个全局坐标点换算成网格坐标（screen_to_grid 的可测试版本）。
+## 把视口屏幕坐标（经 Camera2D 逆变换）换算成网格坐标（screen_to_grid 的可测试版本）。
+func viewport_point_to_grid(viewport_point: Vector2) -> Vector2i:
+	if _grid == null:
+		return Vector2i(-1, -1)
+	if is_inside_tree():
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			var cam: Camera2D = vp.get_camera_2d()
+			if cam != null and cam.has_method("screen_to_world"):
+				var world_pt: Vector2 = cam.call("screen_to_world", viewport_point, vp.get_visible_rect().size)
+				return _grid.world_to_cell(to_local(world_pt))
+		return _grid.world_to_cell(get_global_transform_with_canvas().affine_inverse() * viewport_point)
+	return _grid.world_to_cell(to_local(viewport_point))
+
+
+## 把一个全局（世界）坐标点换算成网格坐标（兼容旧接口与测试）。
 func point_to_grid(global_point: Vector2) -> Vector2i:
 	if _grid == null:
 		return Vector2i(-1, -1)
@@ -824,6 +876,13 @@ func _build_cells() -> void:
 			_cell_rects.append(rect)
 			_cell_labels.append(_make_cell_label(Vector2i(x, y)))
 
+	_whitebox_ladder_layer = Node2D.new()
+	_whitebox_ladder_layer.name = "WhiteboxLadderLayer"
+	_whitebox_ladder_layer.z_index = 2
+	_whitebox_ladder_layer.visible = _art_whitebox
+	_whitebox_ladder_layer.draw.connect(_on_draw_whitebox_ladder_layer)
+	_cell_layer.add_child(_whitebox_ladder_layer)
+
 
 ## 结构块中心的短标签：默认隐藏，refresh_cells 按格子类型点亮。
 func _make_cell_label(cell: Vector2i) -> Label:
@@ -850,6 +909,7 @@ func _build_preview() -> void:
 	_preview = ColorRect.new()
 	_preview.color = PREVIEW_OK
 	_preview.visible = false
+	_preview.z_index = 1
 	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_highlight_layer.add_child(_preview)
 
@@ -867,6 +927,8 @@ func _build_preview() -> void:
 func bind_flood_system(flood: FloodSystem) -> void:
 	_flood = flood
 	refresh_water()
+	_refresh_block_art()
+	_refresh_redundant_pump_badges()
 	_refresh_breaker_buffer_badge()
 	_refresh_atmosphere()
 
@@ -1144,11 +1206,13 @@ func set_power_tripped(tripped: bool) -> void:
 	for key: Variant in _visuals.keys():
 		var visual: BlockVisual = _visuals[key]
 		if is_instance_valid(visual):
-			visual.set_powered(not tripped)
+			var occ: GridModel.Occupant = _grid.get_occupant(int(key)) if _grid != null else null
+			visual.set_powered(not tripped and not _is_pump_redundant(occ))
 	_rebuild_breaker_alert()
 	_refresh_breaker_buffer_badge()
-	# 抽水泵等带电方块的贴图随通电状态切换。
+	# 抽水泵等带电方块的贴图随通电与超限冗余状态切换。
 	_refresh_block_art()
+	_refresh_redundant_pump_badges()
 	_refresh_atmosphere()
 
 
@@ -1298,6 +1362,10 @@ func _on_topology_changed(_count: int) -> void:
 	refresh_water()
 	_rebuild_breaker_alert()
 	_refresh_breaker_buffer_badge()
+	_refresh_block_art()
+	_refresh_redundant_pump_badges()
+	_refresh_atmosphere()
+	_update_feedback_visuals()
 
 
 func _on_breaker_tripped() -> void:
@@ -1460,6 +1528,19 @@ func _clamp_local_label_to_viewport(label: Label, local_pos: Vector2) -> Vector2
 	var viewport_size: Vector2 = get_viewport_rect().size
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return local_pos
+	var vp: Viewport = get_viewport()
+	var cam: Camera2D = vp.get_camera_2d() if vp != null else null
+	if cam != null:
+		var vis_rect: Rect2 = _get_visible_world_rect()
+		var cam_zoom: float = maxf(cam.zoom.x, 0.01)
+		var pad_world: float = 6.0 / cam_zoom
+		var top_world: float = vis_rect.position.y + (SandboxHud.get_total_height() + 4.0) / cam_zoom
+		var world_pos: Vector2 = to_global(local_pos)
+		var max_wx: float = maxf(vis_rect.position.x + pad_world, vis_rect.end.x - label.size.x - pad_world)
+		var max_wy: float = maxf(top_world, vis_rect.end.y - label.size.y - pad_world)
+		world_pos.x = clampf(world_pos.x, vis_rect.position.x + pad_world, max_wx)
+		world_pos.y = clampf(world_pos.y, top_world, max_wy)
+		return to_local(world_pos)
 	var sx: float = scale.x if absf(scale.x) > 0.001 else 1.0
 	var sy: float = scale.y if absf(scale.y) > 0.001 else 1.0
 	var screen_w: float = label.size.x * absf(sx)
@@ -1816,7 +1897,8 @@ func _is_ladder_landing_floor(cell: Vector2i) -> bool:
 		return deck != null and cell.y == deck.floor_row and _ops.has_stand_surface_below(cell)
 	if not _grid.is_in_bounds(below):
 		return true
-	return _grid.get_cell_type(below) != GridModel.CellType.FLOOR
+	var below_type: int = _grid.get_cell_type(below)
+	return below_type != GridModel.CellType.FLOOR and below_type != GridModel.CellType.ATRIUM_OPEN
 
 
 ## 某格正下方同一列是否还有梯子或可落脚实心楼板（防止露天单列梯子向海底 VOID 无限延伸）。
@@ -1837,6 +1919,7 @@ func _has_ladder_landing_below(cell: Vector2i) -> bool:
 ## 直至触及下方实心落脚地板（或遇下一段梯子自然衔接），并分配 bottom/mid/top 与空天平顶收口。
 func _compute_ladder_visual_layout() -> Dictionary:
 	var layout: Dictionary = {}
+	_art_ladder_runs.clear()
 	if _grid == null:
 		return layout
 	for x: int in range(_grid.width):
@@ -1893,6 +1976,7 @@ func _compute_ladder_visual_layout() -> Dictionary:
 		for raw_run: Variant in runs:
 			var run: Array[Vector2i] = raw_run as Array[Vector2i]
 			var count: int = run.size()
+			var run_flat_top: bool = false
 			for idx: int in range(count):
 				var cell: Vector2i = run[idx]
 				var key: String = ART_LADDER_MID_KEY
@@ -1903,13 +1987,54 @@ func _compute_ladder_visual_layout() -> Dictionary:
 					else:
 						key = ART_LADDER_MID_KEY
 						flat_top = true
+						run_flat_top = true
 				elif idx == count - 1:
 					key = ART_LADDER_BOTTOM_KEY
 				layout[cell] = {
 					"key": key,
 					"flat_top": flat_top,
 				}
+			if count > 0:
+				_art_ladder_runs.append({
+					"column": x,
+					"top": run[0],
+					"bottom": run[count - 1],
+					"flat_top": run_flat_top,
+					"cells": run,
+				})
 	return layout
+
+
+## F3 白盒模式下按合并后的整段通高矩形连续绘制梯子竖井（仅最顶层保留弯钩，中段/底段贯通）。
+func _on_draw_whitebox_ladder_layer() -> void:
+	if _whitebox_ladder_layer == null or _grid == null or not _art_whitebox:
+		return
+	var cs: float = float(_grid.cell_size)
+	var rail_col: Color = Color(0.76, 0.54, 0.24, 0.94)
+	var rung_col: Color = Color(0.86, 0.68, 0.36, 0.90)
+	var rail_w: float = 4.0
+	var rail_inset: float = cs * 0.22
+	for raw_run: Variant in _art_ladder_runs:
+		var run: Dictionary = raw_run as Dictionary
+		var top_cell: Vector2i = run["top"] as Vector2i
+		var bottom_cell: Vector2i = run["bottom"] as Vector2i
+		var flat_top: bool = bool(run.get("flat_top", false))
+		var left_x: float = float(top_cell.x) * cs + rail_inset
+		var right_x: float = float(top_cell.x + 1) * cs - rail_inset - rail_w
+		var y_top: float = float(top_cell.y) * cs + (4.0 if not flat_top else 1.0)
+		var y_bot: float = float(bottom_cell.y + 1) * cs - 2.0
+		var span_h: float = maxf(y_bot - y_top, 4.0)
+		_whitebox_ladder_layer.draw_rect(Rect2(left_x, y_top, rail_w, span_h), rail_col, true)
+		_whitebox_ladder_layer.draw_rect(Rect2(right_x, y_top, rail_w, span_h), rail_col, true)
+		if not flat_top:
+			_whitebox_ladder_layer.draw_rect(Rect2(left_x, y_top, 9.0, 3.0), rail_col, true)
+			_whitebox_ladder_layer.draw_rect(Rect2(right_x, y_top, 9.0, 3.0), rail_col, true)
+		var rung_x: float = left_x + rail_w
+		var rung_w: float = maxf(right_x - rung_x, 2.0)
+		var y_rung: float = y_top + 9.0
+		while y_rung <= y_bot - 6.0:
+			_whitebox_ladder_layer.draw_rect(Rect2(rung_x, y_rung, rung_w, 2.5), rung_col, true)
+			y_rung += 14.0
 
 
 ## 每列船体地板（甲板格）的最上行与最下行：列号 -> {"top": 行, "bottom": 行}。
@@ -1932,10 +2057,20 @@ func _compute_column_floor_bounds() -> Dictionary:
 
 ## 方块该用哪张贴图（没有对应贴图返回空串 → 白盒回退）。
 ## 带电方块按当前供电状态返回通电 / 断电两态贴图。
-func _block_art_key(block_id: StringName) -> String:
+func _is_pump_occupant(occupant: GridModel.Occupant) -> bool:
+	return occupant != null and (occupant.block_type == FloodSystem.PUMP_BLOCK_ID or occupant.has_trait(FloodSystem.PUMP_TRAIT))
+
+
+func _is_pump_redundant(occupant: GridModel.Occupant) -> bool:
+	if _flood == null or not _is_pump_occupant(occupant):
+		return false
+	return _flood.is_pump_cell_redundant(occupant.origin)
+
+
+func _block_art_key(block_id: StringName, redundant: bool = false) -> String:
 	if ART_BLOCK_STATE_KEYS.has(block_id):
 		var states: Dictionary = ART_BLOCK_STATE_KEYS[block_id]
-		return str(states["off"]) if _power_tripped else str(states["on"])
+		return str(states["off"]) if (_power_tripped or redundant) else str(states["on"])
 	if not ART_BLOCK_KEYS.has(block_id):
 		return ""
 	return str(ART_BLOCK_KEYS[block_id])
@@ -1978,19 +2113,76 @@ func _setup_backdrop() -> void:
 	_update_backdrop_visibility()
 
 
-## 背景铺满视口：等比放大后居中裁切，窗口尺寸变化时自动跟随。
+## 计算当前相机（或无相机时视口）在世界坐标系下可见的矩形区域。
+func _get_visible_world_rect() -> Rect2:
+	var viewport_size: Vector2 = get_viewport_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return Rect2()
+	if is_inside_tree():
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			var cam: Camera2D = vp.get_camera_2d()
+			if cam != null:
+				if cam.has_method("get_visible_world_rect"):
+					return cam.call("get_visible_world_rect", viewport_size)
+				var z: float = maxf(cam.zoom.x, 0.01)
+				var vis_size: Vector2 = viewport_size / z
+				var center: Vector2 = cam.get_screen_center_position()
+				return Rect2(center - vis_size * 0.5, vis_size)
+	return Rect2(Vector2.ZERO, viewport_size)
+
+
+## 背景铺满视口（兼容无相机直出与 Camera2D 缩放/平移下的全覆盖防露边）。
 func _update_backdrop_fit() -> void:
 	if _art_backdrop == null or _art_backdrop.texture == null:
 		return
-	var viewport_size: Vector2 = get_viewport_rect().size
+	var target_rect: Rect2 = _get_visible_world_rect()
 	var texture_size: Vector2 = _art_backdrop.texture.get_size()
-	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+	if target_rect.size.x <= 0.0 or target_rect.size.y <= 0.0:
 		return
 	if texture_size.x <= 0.0 or texture_size.y <= 0.0:
 		return
-	var factor: float = maxf(viewport_size.x / texture_size.x, viewport_size.y / texture_size.y)
+	var has_camera: bool = is_inside_tree() and get_viewport() != null and get_viewport().get_camera_2d() != null
+	if has_camera:
+		target_rect = target_rect.grow(2.0)
+	var factor: float = maxf(target_rect.size.x / texture_size.x, target_rect.size.y / texture_size.y)
 	_art_backdrop.scale = Vector2(factor, factor)
-	_art_backdrop.position = (viewport_size - texture_size * factor) * 0.5
+	_art_backdrop.position = target_rect.position + (target_rect.size - texture_size * factor) * 0.5
+	_sync_fullscreen_overlays(target_rect, has_camera)
+
+
+## 当存在 Camera2D 时同步扩展白盒夜空背景与停电全屏遮罩，防止拉远或平移时露出灰底边缘。
+func _sync_fullscreen_overlays(target_rect: Rect2, has_camera: bool) -> void:
+	if not has_camera or _grid == null:
+		return
+	var full: Rect2i = _grid.get_full_bounds()
+	var cs: float = float(_grid.cell_size)
+	var full_rect: Rect2 = Rect2(
+		Vector2(float(full.position.x) * cs, float(full.position.y) * cs),
+		Vector2(float(full.size.x) * cs, float(full.size.y) * cs)
+	)
+	var cover_rect: Rect2 = full_rect.merge(target_rect)
+	var local_pos: Vector2 = to_local(cover_rect.position)
+	var local_end: Vector2 = to_local(cover_rect.end)
+	var local_size: Vector2 = local_end - local_pos
+	if _art_background_rect != null and is_instance_valid(_art_background_rect):
+		_art_background_rect.position = local_pos
+		_art_background_rect.size = local_size
+	if _outage_rect != null and is_instance_valid(_outage_rect):
+		_outage_rect.position = local_pos
+		_outage_rect.size = local_size
+
+
+## 立即刷新背景铺满矩形（供无头自检同步校验）。
+func refresh_backdrop_fit() -> void:
+	_update_backdrop_fit()
+
+
+## 返回当前背景精灵在世界坐标系下覆盖的矩形（自检用）。
+func get_backdrop_world_rect() -> Rect2:
+	if _art_backdrop == null or not is_instance_valid(_art_backdrop) or _art_backdrop.texture == null:
+		return Rect2()
+	return Rect2(_art_backdrop.position, _art_backdrop.texture.get_size() * _art_backdrop.scale)
 
 
 ## 和纸背景当前是否正在显示（贴图可用且不在白盒调试视图）。
@@ -2331,7 +2523,7 @@ func _refresh_platform_art() -> void:
 			stale.queue_free()
 
 
-## 刷新所有方块的贴图 / 白盒显隐：贴图键随供电状态切换（抽水泵通电 / 断电两态）。
+## 刷新所有方块的贴图 / 白盒显隐：贴图键随供电与冗余待机状态切换（抽水泵通电 / 断电两态）。
 func _refresh_block_art() -> void:
 	if _art_layer == null or _grid == null:
 		return
@@ -2339,7 +2531,11 @@ func _refresh_block_art() -> void:
 		var visual: BlockVisual = _visuals[key]
 		if not is_instance_valid(visual):
 			continue
-		var art_key: String = _block_art_key(visual.block_id)
+		var occupant: GridModel.Occupant = _grid.get_occupant(int(key))
+		var redundant: bool = _is_pump_redundant(occupant)
+		if _is_pump_occupant(occupant):
+			visual.set_powered(not _power_tripped and not redundant)
+		var art_key: String = _block_art_key(visual.block_id, redundant)
 		var sprite: Sprite2D = _art_block_sprites.get(key, null) as Sprite2D
 		var has_art: bool = art_key != "" and _art_entries.has(art_key)
 		if has_art:
@@ -2351,7 +2547,6 @@ func _refresh_block_art() -> void:
 					_art_layer.add_child(sprite)
 					_art_block_sprites[key] = sprite
 			if has_art:
-				var occupant: GridModel.Occupant = _grid.get_occupant(int(key))
 				if occupant != null:
 					_place_block_sprite(sprite, art_key, occupant)
 				sprite.visible = not _art_whitebox
@@ -2463,7 +2658,7 @@ func _clear_all_hazard_art() -> void:
 			_remove_leak_overlay(value as Vector2i)
 
 
-## 破洞漏水的叠加贴图（Z = 30）：危机结束即撤掉。
+## 破洞漏水的叠加贴图（Z = 19，置于积水与应急光之上、主角之下）：危机结束即撤掉。
 func _add_leak_overlay(cell: Vector2i) -> void:
 	if _art_layer == null or not _art_entries.has(ART_LEAK_HOLE_KEY):
 		return
@@ -2475,6 +2670,7 @@ func _add_leak_overlay(cell: Vector2i) -> void:
 		_art_layer.add_child(sprite)
 		_art_leak_sprites[cell] = sprite
 	_place_cell_sprite(sprite, ART_LEAK_HOLE_KEY, cell)
+	sprite.z_index = ART_LEAK_HOLE_Z
 	sprite.visible = not _art_whitebox
 
 
@@ -2620,6 +2816,7 @@ func set_art_whitebox_mode(whitebox: bool) -> void:
 	_update_backdrop_visibility()
 	_update_readability_visibility()
 	_update_player_art()
+	_sync_crew_whitebox()
 	_refresh_atmosphere()
 
 
@@ -2701,6 +2898,16 @@ func get_block_art_key(block_id: StringName) -> String:
 	return _block_art_key(block_id)
 
 
+## 指定占格实例当前使用的贴图键（含单分舱抽水泵超限待机降级，自检用）。
+func get_occupant_art_key(occupant_id: int) -> String:
+	if _grid == null:
+		return ""
+	var occupant: GridModel.Occupant = _grid.get_occupant(occupant_id)
+	if occupant == null:
+		return ""
+	return _block_art_key(occupant.block_type, _is_pump_redundant(occupant))
+
+
 ## 某一格是否正在叠加破洞贴图（自检与调试用）。
 func has_leak_art(cell: Vector2i) -> bool:
 	var sprite: Sprite2D = _art_leak_sprites.get(cell, null) as Sprite2D
@@ -2740,6 +2947,16 @@ func is_ladder_flat_top(cell: Vector2i) -> bool:
 	if not _art_ladder_layout.has(cell):
 		return false
 	return bool((_art_ladder_layout[cell] as Dictionary).get("flat_top", false))
+
+
+## 当前合并后的纵向梯井段列表（自检用）。
+func get_merged_ladder_runs() -> Array:
+	return _art_ladder_runs.duplicate(true)
+
+
+## 白盒舱内格线层当前是否可见（美术模式下应隐藏，F3 白盒模式下显示；自检用）。
+func is_frame_layer_visible() -> bool:
+	return _frame_layer != null and is_instance_valid(_frame_layer) and _frame_layer.visible
 
 
 ## 某一格结构精灵的 self_modulate（自检用）。
@@ -2838,7 +3055,9 @@ func _refresh_readability_overlays() -> void:
 					cell_size,
 					ART_FLOOR_BEAM_HEIGHT
 				)
-				var ladder_gap: bool = _is_ladder_cell(cell + Vector2i(0, 1))
+				var below_cell: Vector2i = cell + Vector2i(0, 1)
+				var ladder_gap: bool = _is_ladder_cell(below_cell) \
+					or (_art_ladder_layout.has(cell) and _art_ladder_layout.has(below_cell))
 				var entry: Dictionary = {
 					"cell": cell,
 					"rect": beam_rect,
@@ -2988,7 +3207,7 @@ func _on_draw_beam_layer() -> void:
 		if not ladder_gap:
 			_draw_timber_beam(_art_beam_layer, rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
 		else:
-			var side_w: float = maxf(rect.size.x * 0.28, 10.0)
+			var side_w: float = minf(rect.size.x * 0.18, 12.0)
 			var left_rect: Rect2 = Rect2(rect.position, Vector2(side_w, rect.size.y))
 			var right_rect: Rect2 = Rect2(Vector2(rect.end.x - side_w, rect.position.y), Vector2(side_w, rect.size.y))
 			_draw_timber_beam(_art_beam_layer, left_rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
@@ -3222,7 +3441,7 @@ func _on_draw_atmosphere_layer() -> void:
 		var occupant: GridModel.Occupant = _grid.get_occupant(int(occ_key))
 		if occupant == null:
 			continue
-		if occupant.block_type == FloodSystem.PUMP_BLOCK_ID or occupant.has_trait(FloodSystem.PUMP_TRAIT):
+		if _is_pump_occupant(occupant) and not _is_pump_redundant(occupant):
 			var p_center: Vector2 = Vector2(
 				(float(occupant.origin.x) + float(occupant.size.x) * 0.5) * cell_size,
 				(float(occupant.origin.y) + float(occupant.size.y) * 0.5) * cell_size
@@ -3317,22 +3536,24 @@ func _update_feedback_visuals() -> void:
 		else:
 			_bail_rate_badge.visible = false
 
-	# 2. 抽水泵运转态脉动（通电且所在分舱水位 > 0% 时脉动并喷水，停电或干舱静止）。
+	# 2. 抽水泵运转态脉动（通电、非超限冗余且所在分舱水位 > 0% 时脉动并喷水，停电/冗余待机/干舱静止）。
 	_working_pump_ids.clear()
 	for occ_key: Variant in _visuals.keys():
 		var occ_id: int = int(occ_key)
 		var occupant: GridModel.Occupant = _grid.get_occupant(occ_id)
-		if occupant == null:
+		if not _is_pump_occupant(occupant):
 			continue
-		if occupant.block_type != FloodSystem.PUMP_BLOCK_ID and not occupant.has_trait(FloodSystem.PUMP_TRAIT):
-			continue
+		var redundant: bool = _is_pump_redundant(occupant)
 		var comp: FloodSystem.Compartment = _flood.get_compartment_at(occupant.origin) if _flood != null else null
-		var working: bool = (not _power_tripped) and comp != null and comp.level > 0.0
+		var working: bool = (not _power_tripped) and (not redundant) and comp != null and comp.level > 0.0
 		if working:
 			_working_pump_ids[occ_id] = occupant.origin
+		var visual: BlockVisual = _visuals[occ_key] as BlockVisual
+		if is_instance_valid(visual):
+			visual.set_powered(not _power_tripped and not redundant)
 		var sprite: Sprite2D = _art_block_sprites.get(occ_key, null) as Sprite2D
 		if sprite != null and is_instance_valid(sprite) and not _art_whitebox:
-			var art_key: String = _block_art_key(occupant.block_type)
+			var art_key: String = _block_art_key(occupant.block_type, redundant)
 			if _art_entries.has(art_key):
 				var entry: Dictionary = _art_entries[art_key]
 				var base_scale: Vector2 = entry["scale"]
@@ -3349,6 +3570,7 @@ func _update_feedback_visuals() -> void:
 					sprite.position = pivot - _anchor_offset(anchor, art_size)
 				else:
 					_place_art_sprite(sprite, art_key, pivot)
+	_refresh_redundant_pump_badges()
 
 	# 3. 夜间活跃危机跨层聚焦提示列表。
 	_active_hazard_focus_entries.clear()
@@ -3501,6 +3723,90 @@ func is_bail_feedback_shown() -> bool:
 
 func is_pump_working_visual(occupant_id: int) -> bool:
 	return _working_pump_ids.has(occupant_id)
+
+
+func is_pump_glowing_visual(occupant_id: int) -> bool:
+	if _art_whitebox or _current_phase != GameCycle.Phase.NIGHT or _power_tripped or _grid == null:
+		return false
+	var occupant: GridModel.Occupant = _grid.get_occupant(occupant_id)
+	return _is_pump_occupant(occupant) and not _is_pump_redundant(occupant)
+
+
+func is_pump_redundant_badge_shown(occupant_id: int) -> bool:
+	var badge: Label = _redundant_pump_badges.get(occupant_id, null) as Label
+	return badge != null and is_instance_valid(badge) and badge.visible
+
+
+func get_pump_redundant_badge_text(occupant_id: int) -> String:
+	var badge: Label = _redundant_pump_badges.get(occupant_id, null) as Label
+	if badge == null or not is_instance_valid(badge) or not badge.visible:
+		return ""
+	return badge.text
+
+
+func get_redundant_pump_badge_count() -> int:
+	var count: int = 0
+	for key: Variant in _redundant_pump_badges.keys():
+		var badge: Label = _redundant_pump_badges[key] as Label
+		if badge != null and is_instance_valid(badge) and badge.visible:
+			count += 1
+	return count
+
+
+func _refresh_redundant_pump_badges() -> void:
+	if _feedback_layer == null or _grid == null:
+		return
+	var cell_size: float = float(_grid.cell_size)
+	var active_ids: Dictionary = {}
+	for occ_key: Variant in _visuals.keys():
+		var occ_id: int = int(occ_key)
+		var occupant: GridModel.Occupant = _grid.get_occupant(occ_id)
+		if not _is_pump_redundant(occupant):
+			continue
+		active_ids[occ_id] = true
+		var badge: Label = _redundant_pump_badges.get(occ_id, null) as Label
+		if badge == null or not is_instance_valid(badge):
+			badge = _make_redundant_pump_badge(occ_id)
+			_feedback_layer.add_child(badge)
+			_redundant_pump_badges[occ_id] = badge
+		badge.size = Vector2.ZERO
+		badge.size = badge.get_minimum_size()
+		var target: Vector2 = Vector2(
+			(float(occupant.origin.x) + float(occupant.size.x) * 0.5) * cell_size - badge.size.x * 0.5,
+			float(occupant.origin.y) * cell_size - badge.size.y - 2.0
+		)
+		badge.position = _clamp_local_label_to_viewport(badge, target)
+		badge.visible = true
+	for key: Variant in _redundant_pump_badges.keys():
+		if active_ids.has(key):
+			continue
+		var stale: Label = _redundant_pump_badges[key] as Label
+		_redundant_pump_badges.erase(key)
+		if is_instance_valid(stale):
+			stale.queue_free()
+
+
+func _make_redundant_pump_badge(occupant_id: int) -> Label:
+	var label: Label = Label.new()
+	label.name = "RedundantPumpBadge_%d" % occupant_id
+	label.text = "超限待机"
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_color_override("font_color", Color(1.0, 0.88, 0.62, 1.0))
+	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.92))
+	label.add_theme_constant_override("outline_size", 2)
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.18, 0.14, 0.10, 0.90)
+	style.border_color = Color(0.86, 0.66, 0.34, 0.88)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 4.0
+	style.content_margin_right = 4.0
+	style.content_margin_top = 1.0
+	style.content_margin_bottom = 1.0
+	label.add_theme_stylebox_override("normal", style)
+	label.visible = false
+	return label
 
 
 func get_active_hazard_focus_count() -> int:

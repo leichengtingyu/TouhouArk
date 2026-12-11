@@ -265,6 +265,20 @@ func repair_near(cell: Vector2i, delta: float) -> bool:
 	return true
 
 
+## 通用船员协同修补指定危机（按角色卡 repair_rate_mult 推进进度），不干扰主角原有 repair_near。
+func repair_target(hazard: Interactable, delta: float, rate_mult: float = 1.0) -> bool:
+	if hazard == null or not is_instance_valid(hazard) or hazard.is_resolved():
+		return false
+	if not _active.has(hazard) or delta <= 0.0 or rate_mult <= 0.0:
+		return false
+	var finished: bool = hazard.repair((delta * rate_mult) / _repair_seconds)
+	_sync_hazard_bar_visibility(hazard)
+	EventBus.hazard_repair_progress.emit(hazard.get_kind(), hazard.get_cell(), hazard.get_progress())
+	if finished:
+		_resolve(hazard, OUTCOME_REPAIRED)
+	return true
+
+
 ## 找离 cell 最近且够得着的危机（同格或相邻格）。
 func find_near(cell: Vector2i) -> Interactable:
 	var best: Interactable = null

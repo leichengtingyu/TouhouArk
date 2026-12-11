@@ -120,6 +120,9 @@ func _ready() -> void:
 	# —— M2 Step 2b-2 ——
 	_test_upper_over_existing_ladder_and_partition()
 
+	# —— M2 Build Partition ——
+	_test_build_partition()
+
 	print("")
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
@@ -266,7 +269,7 @@ func _test_config() -> void:
 	print("[config]")
 	_check("m2_config 加载成功", not _config.is_empty())
 	var grid_cfg: Dictionary = ConfigLoader.get_dict(_config, "grid")
-	_check("画布 12×9", ConfigLoader.get_int(grid_cfg, "width", 0) == 12 and ConfigLoader.get_int(grid_cfg, "height", 0) == 9)
+	_check("画布 16×9", ConfigLoader.get_int(grid_cfg, "width", 0) == 16 and ConfigLoader.get_int(grid_cfg, "height", 0) == 9)
 	var initial: Dictionary = ConfigLoader.get_dict(_config, "initial")
 	_check("初始废料 20", ConfigLoader.get_int(initial, "initial_scrap", 0) == 20)
 	var build: Dictionary = ConfigLoader.get_dict(_config, "build")
@@ -290,7 +293,7 @@ func _test_config() -> void:
 	_check("平台 80% 返还", ConfigLoader.get_float(refund, "platform", 0.0) == 0.8)
 	_check("画布上方留白 6 行", ConfigLoader.get_int(grid_cfg, "top_extent", 0) == 6)
 	var boundary: Dictionary = ConfigLoader.get_dict(_config, "boundary")
-	_check("外缘保留 2 列", ConfigLoader.get_int(boundary, "reserve_edge_columns", 0) == 2)
+	_check("外缘保留 1 列", ConfigLoader.get_int(boundary, "reserve_edge_columns", 0) == 1)
 	_check("已移除单梯悬挑上限", not boundary.has("max_ladder_cantilever"))
 	var hull: Dictionary = ConfigLoader.get_dict(_config, "hull")
 	_check("基础船体 3", ConfigLoader.get_int(hull, "base_hull_hp", 0) == 3)
@@ -304,7 +307,7 @@ func _test_config() -> void:
 func _test_initial_world() -> void:
 	print("[initial]")
 	_rebuild_world()
-	_check("画布 12×9", _grid.width == 12 and _grid.height == 9)
+	_check("画布 16×9", _grid.width == 16 and _grid.height == 9)
 	var core_ok: bool = true
 	for y: int in range(7, 9):
 		for x: int in range(4, 8):
@@ -314,8 +317,8 @@ func _test_initial_world() -> void:
 	_check("核心破板标记为不可拆", _ops.get_registry().is_core_cell(Vector2i(4, 8)) and _ops.get_registry().is_core_cell(Vector2i(7, 7)))
 	_check("初始舷窗 (3,7)", _grid.get_cell_type(Vector2i(3, 7)) == GridModel.CellType.WINDOW)
 	_check("初始舷窗 (8,7)", _grid.get_cell_type(Vector2i(8, 7)) == GridModel.CellType.WINDOW)
-	_check("其余是虚空", _grid.get_cell_type(Vector2i(1, 1)) == GridModel.CellType.VOID and _grid.get_cell_type(Vector2i(10, 8)) == GridModel.CellType.VOID)
-	_check("甲板列范围锁定 x = 2..9", _ops.get_deck_column_range() == Vector2i(2, 9))
+	_check("其余是虚空", _grid.get_cell_type(Vector2i(1, 1)) == GridModel.CellType.VOID and _grid.get_cell_type(Vector2i(14, 8)) == GridModel.CellType.VOID)
+	_check("甲板列范围放宽为 x = 1..14", _ops.get_deck_column_range() == Vector2i(1, 14))
 	_check("初始甲板列数 4", _ops.get_total_deck_columns() == 4)
 	_check("开局 HUD 首帧显示船体 3/3", _hud.get_hull_text() == "船体 3/3")
 	_check("开局 HUD 首帧显示废料 20", _hud.get_scrap_text() == "废料 20")
@@ -349,9 +352,9 @@ func _test_expansion() -> void:
 	_check("右侧扩建 (8,8) 合法", _ops.check_expand_deck(0, 8) == M2DeckOps.OK)
 	_check("左侧扩建 (3,8) 合法", _ops.check_expand_deck(0, 3) == M2DeckOps.OK)
 	_check("越界列 0 被拒", _ops.check_expand_deck(0, 0) == M2DeckOps.ERR_OUT_OF_BOUNDS)
-	_check("保留列 1 被拒", _ops.check_expand_deck(0, 1) == M2DeckOps.ERR_OUT_OF_BOUNDS)
-	_check("保留列 10 被拒", _ops.check_expand_deck(0, 10) == M2DeckOps.ERR_OUT_OF_BOUNDS)
-	_check("越界列 11 被拒", _ops.check_expand_deck(0, 11) == M2DeckOps.ERR_OUT_OF_BOUNDS)
+	_check("放宽后列 1 脱离越界限制（仅未相邻）", _ops.check_expand_deck(0, 1) == M2DeckOps.ERR_NOT_ADJACENT)
+	_check("放宽后列 14 脱离越界限制（仅未相邻）", _ops.check_expand_deck(0, 14) == M2DeckOps.ERR_NOT_ADJACENT)
+	_check("越界列 15 被拒", _ops.check_expand_deck(0, 15) == M2DeckOps.ERR_OUT_OF_BOUNDS)
 	_check("远离甲板被拒", _ops.check_expand_deck(0, 9) == M2DeckOps.ERR_NOT_ADJACENT)
 
 	_check("右侧扩建成功", _controller._try_expand_deck(Vector2i(8, 8)))
@@ -380,7 +383,7 @@ func _test_ladder_and_upper() -> void:
 	_rebuild_world()
 	_set_scrap(60)
 	_check("梯子行 (4,6) 合法", _ops.check_build_ladder(Vector2i(4, 6)) == M2DeckOps.OK)
-	_check("保留列的梯子 (1,6) 被拒", _ops.check_build_ladder(Vector2i(1, 6)) == M2DeckOps.ERR_OUT_OF_BOUNDS)
+	_check("保留列的梯子 (0,6) 被拒", _ops.check_build_ladder(Vector2i(0, 6)) == M2DeckOps.ERR_OUT_OF_BOUNDS)
 	_check("无支撑的梯子 (2,6) 被拒", _ops.check_build_ladder(Vector2i(2, 6)) == M2DeckOps.ERR_NO_SUPPORT)
 	_check("非梯子行 (4,5) 被拒", _ops.check_build_ladder(Vector2i(4, 5)) == M2DeckOps.ERR_WRONG_ROW)
 
@@ -788,34 +791,34 @@ func _test_no_teleport_on_new_day() -> void:
 func _test_column_lock_and_windows() -> void:
 	print("[step1.6 列边界]")
 	_rebuild_world()
-	_set_scrap(4000)
+	_set_scrap(8000)
 	var range: Vector2i = _ops.get_deck_column_range()
-	_check("甲板列锁定在 x = 2..9", range == Vector2i(2, 9))
-	_check("x=1 被拒", _ops.check_expand_deck(0, 1) == M2DeckOps.ERR_OUT_OF_BOUNDS)
-	_check("x=10 被拒", _ops.check_expand_deck(0, 10) == M2DeckOps.ERR_OUT_OF_BOUNDS)
+	_check("甲板列放宽在 x = 1..14", range == Vector2i(1, 14))
+	_check("x=0 被拒", _ops.check_expand_deck(0, 0) == M2DeckOps.ERR_OUT_OF_BOUNDS)
+	_check("x=15 被拒", _ops.check_expand_deck(0, 15) == M2DeckOps.ERR_OUT_OF_BOUNDS)
 
-	for x: int in [3, 2, 8, 9]:
+	for x: int in [3, 2, 1, 8, 9, 10, 11, 12, 13, 14]:
 		_check("底层扩建 x=%d" % x, _controller._try_expand_deck(Vector2i(x, 8)))
 	var deck0_columns: Array[int] = _floor_columns(8)
-	_check("底层铺满 x=2..9", deck0_columns == [2, 3, 4, 5, 6, 7, 8, 9])
-	_check("铺满后 x=1 仍不可扩建", _ops.check_expand_deck(0, 1) == M2DeckOps.ERR_OUT_OF_BOUNDS)
-	_check("铺满后 x=10 仍不可扩建", _ops.check_expand_deck(0, 10) == M2DeckOps.ERR_OUT_OF_BOUNDS)
-	_check("底层左外缘舷窗在 (1,7)", _grid.get_cell_type(Vector2i(1, 7)) == GridModel.CellType.WINDOW)
-	_check("底层右外缘舷窗在 (10,7)", _grid.get_cell_type(Vector2i(10, 7)) == GridModel.CellType.WINDOW)
+	_check("底层铺满 x=1..14", deck0_columns == [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+	_check("铺满后 x=0 仍不可扩建", _ops.check_expand_deck(0, 0) == M2DeckOps.ERR_OUT_OF_BOUNDS)
+	_check("铺满后 x=15 仍不可扩建", _ops.check_expand_deck(0, 15) == M2DeckOps.ERR_OUT_OF_BOUNDS)
+	_check("底层左外缘舷窗在 (0,7)", _grid.get_cell_type(Vector2i(0, 7)) == GridModel.CellType.WINDOW)
+	_check("底层右外缘舷窗在 (15,7)", _grid.get_cell_type(Vector2i(15, 7)) == GridModel.CellType.WINDOW)
 
-	for x: int in [2, 4, 6, 9]:
+	for x: int in [1, 4, 9, 14]:
 		_check("Deck1 支撑梯 x=%d" % x, _controller._try_build_ladder(Vector2i(x, 6)))
-	for x: int in [2, 3, 4, 5, 6, 7, 8, 9]:
+	for x: int in range(1, 15):
 		_check("Deck1 加盖 x=%d" % x, _controller._try_build_upper_deck(Vector2i(x, 5)))
-	_check("Deck1 左外缘舷窗在 (1,4)", _grid.get_cell_type(Vector2i(1, 4)) == GridModel.CellType.WINDOW)
-	_check("Deck1 右外缘舷窗在 (10,4)", _grid.get_cell_type(Vector2i(10, 4)) == GridModel.CellType.WINDOW)
+	_check("Deck1 左外缘舷窗在 (0,4)", _grid.get_cell_type(Vector2i(0, 4)) == GridModel.CellType.WINDOW)
+	_check("Deck1 右外缘舷窗在 (15,4)", _grid.get_cell_type(Vector2i(15, 4)) == GridModel.CellType.WINDOW)
 
-	for x: int in [2, 4, 6, 9]:
+	for x: int in [1, 4, 9, 14]:
 		_check("Deck2 支撑梯 x=%d" % x, _controller._try_build_ladder(Vector2i(x, 3)))
-	for x: int in [2, 3, 4, 5, 6, 7, 8, 9]:
+	for x: int in range(1, 15):
 		_check("Deck2 加盖 x=%d" % x, _controller._try_build_upper_deck(Vector2i(x, 2)))
-	_check("Deck2 左外缘舷窗在 (1,1)", _grid.get_cell_type(Vector2i(1, 1)) == GridModel.CellType.WINDOW)
-	_check("Deck2 右外缘舷窗在 (10,1)", _grid.get_cell_type(Vector2i(10, 1)) == GridModel.CellType.WINDOW)
+	_check("Deck2 左外缘舷窗在 (0,1)", _grid.get_cell_type(Vector2i(0, 1)) == GridModel.CellType.WINDOW)
+	_check("Deck2 右外缘舷窗在 (15,1)", _grid.get_cell_type(Vector2i(15, 1)) == GridModel.CellType.WINDOW)
 
 	var windows: Array[Vector2i] = _ops.get_window_cells()
 	_check("三层左右外缘舷窗共 6 扇", windows.size() == 6)
@@ -2203,6 +2206,141 @@ func _test_upper_over_existing_ladder_and_partition() -> void:
 	_player.advance(2.0)
 	_check("顺利到达另一侧二层舱室 (7,5)", _player.get_grid_cell() == Vector2i(7, 5))
 	_player.set_active(false)
+
+
+## 可建造水密隔墙（BUILD_PARTITION）校验、防误埋拦截、扣费与可逆闭环。
+func _test_build_partition() -> void:
+	print("[step1 build_partition 隔墙建造与防误埋]")
+	_rebuild_world()
+	_set_scrap(500)
+
+	# 1. 建造栏入口、快捷键 Y 与 1×2 预览状态。
+	_check("建造工具栏已挂上「隔墙」按钮", _hud.has_partition_button())
+	_check("隔墙造价读取为 3 废料", _ops.get_cost_partition() == 3)
+	_controller.set_mode(BuildController.BuildMode.FURNITURE)
+	_controller._handle_key(KEY_Y)
+	_check("按 Y 键切到 BUILD_PARTITION 模式", _controller.get_mode() == BuildController.BuildMode.BUILD_PARTITION)
+
+	var ok_preview_floor: Dictionary = _controller.get_preview_state(Vector2i(5, 8))
+	var ok_preview_win: Dictionary = _controller.get_preview_state(Vector2i(5, 7))
+	_check("悬停合法室内空列底行预览为绿色且覆盖 1×2 双格",
+		int(ok_preview_floor["state"]) == BuildController.PreviewState.OK \
+		and ok_preview_floor["origin"] == Vector2i(5, 7) \
+		and ok_preview_floor["size"] == Vector2i(1, 2) \
+		and int(ok_preview_floor["cost"]) == 3)
+	_check("悬停合法室内空列顶行同样覆盖 1×2 双格",
+		int(ok_preview_win["state"]) == BuildController.PreviewState.OK \
+		and ok_preview_win["origin"] == Vector2i(5, 7) \
+		and ok_preview_win["size"] == Vector2i(1, 2))
+
+	# 缺废料与黑夜权限拦截。
+	_set_scrap(2)
+	var poor_preview: Dictionary = _controller.get_preview_state(Vector2i(5, 8))
+	_check("废料不足时预览切为琥珀黄", int(poor_preview["state"]) == BuildController.PreviewState.NO_SCRAP)
+	_check("废料不足时执行建造隔墙被拒且不扣费", not _controller._try_build_partition(Vector2i(5, 8)) and _economy.get_scrap() == 2)
+	_set_scrap(500)
+	_controller.set_phase(GameCycle.Phase.NIGHT)
+	_check("黑夜阶段禁止使用 BUILD_PARTITION", not _controller._try_build_partition(Vector2i(5, 8)) and _economy.get_scrap() == 500)
+	_controller.set_phase(GameCycle.Phase.DAY)
+
+	# 2. 合法空室内 FLOOR 列建造成功、扣费准确、双行变 PARTITION、玩家不可横向穿越。
+	var scrap_before: int = _economy.get_scrap()
+	_check("在合法室内空列 (5,8) 建造隔墙成功", _controller._try_build_partition(Vector2i(5, 8)))
+	_check("建造隔墙准确扣除 3 废料", _economy.get_scrap() == scrap_before - 3)
+	_check("window_row (5,7) 写入 PARTITION", _grid.get_cell_type(Vector2i(5, 7)) == GridModel.CellType.PARTITION)
+	_check("floor_row (5,8) 写入 PARTITION", _grid.get_cell_type(Vector2i(5, 8)) == GridModel.CellType.PARTITION)
+	_check("隔墙双格均阻挡通行", _grid.is_blocked(Vector2i(5, 7)) and _grid.is_blocked(Vector2i(5, 8)))
+
+	_player.set_active(true)
+	_player.position = _player._cell_to_position(Vector2i(4, 8))
+	_player._cell = Vector2i(4, 8)
+	_check("玩家不可横向穿越新建隔墙", not _player.try_move(Vector2i(1, 0)))
+	_player.advance(0.5)
+	_check("玩家仍停在隔墙左侧 (4,8)", _player.get_grid_cell() == Vector2i(4, 8))
+	_player.set_active(false)
+
+	# 3. 已有隔墙再次建造被拒；可逆闭环：建 -> 拆 -> 再建 -> 再拆。
+	var before_dup: int = _economy.get_scrap()
+	_check("已有隔墙列 (5,8) 禁止重复覆盖且不扣费",
+		not _controller._try_build_partition(Vector2i(5, 8)) \
+		and _ops.check_build_partition(Vector2i(5, 8)) == M2DeckOps.ERR_OCCUPIED \
+		and _economy.get_scrap() == before_dup)
+
+	_check("REMOVE_PARTITION 拆除新建隔墙 (5,8) 成功", _controller._try_remove_m2(Vector2i(5, 8)))
+	_check("拆除后双行恢复 FLOOR",
+		_grid.get_cell_type(Vector2i(5, 7)) == GridModel.CellType.FLOOR \
+		and _grid.get_cell_type(Vector2i(5, 8)) == GridModel.CellType.FLOOR)
+	_check("拆除后已登记永久贯通标记", _ops.is_partition_seam_removed(0, 5))
+
+	var scrap_rebuilt: int = _economy.get_scrap()
+	_check("曾打通列 (5,7) 允许再次手动砌回隔墙", _controller._try_build_partition(Vector2i(5, 7)))
+	_check("再次砌回正确扣费 3 并重置贯通标记",
+		_economy.get_scrap() == scrap_rebuilt - 3 \
+		and _grid.get_cell_type(Vector2i(5, 7)) == GridModel.CellType.PARTITION \
+		and _grid.get_cell_type(Vector2i(5, 8)) == GridModel.CellType.PARTITION \
+		and not _ops.is_partition_seam_removed(0, 5))
+	_check("再次砌回的隔墙依然可被 REMOVE_PARTITION 再次拆除", _controller._try_remove_m2(Vector2i(5, 7)))
+	_check("二次拆除后双行恢复 FLOOR 且无残留",
+		_grid.get_cell_type(Vector2i(5, 7)) == GridModel.CellType.FLOOR \
+		and _grid.get_cell_type(Vector2i(5, 8)) == GridModel.CellType.FLOOR \
+		and _ops.is_partition_seam_removed(0, 5))
+
+	# 4. 拦截用例全覆盖（塞钱箱、抽水泵、梯井列、高架平台、mat_2x1、ATRIUM_OPEN、外舷窗/边界/VOID）。
+	_set_scrap(2000)
+	_check("放置初始塞钱箱 (7,8)", _ops.place_initial_breaker_box(_config) != GridModel.NO_OCCUPANT)
+	for x: int in [3, 2, 8, 9]:
+		_controller._try_expand_deck(Vector2i(x, 8))
+	_controller._try_build_ladder(Vector2i(4, 6))
+	for x: int in [4, 3, 5, 6, 7]:
+		_controller._try_build_upper_deck(Vector2i(x, 5))
+	_controller._try_build_hull_wall(Vector2i(6, 6))
+	_controller._try_remove_m2(Vector2i(5, 6)) # (5,6) 变为 ATRIUM_OPEN
+	_controller._try_build_platform(Vector2i(5, 5)) # (5,5) 铺高架平台
+
+	# 在底层摆好各类家具：塞钱箱在 (7,8)、抽水泵在 (8,8)、防撞箱在 (3,8)、mat_2x1 在 (5,8)-(6,8)。
+	_controller.set_mode(BuildController.BuildMode.FURNITURE)
+	_controller.select_block(&"pump_1x1")
+	_check("在 (8,8) 放置抽水泵", _controller.place_at(Vector2i(8, 8)))
+	_controller.select_block(&"crate_1x1")
+	_check("在 (3,8) 放置防撞箱", _controller.place_at(Vector2i(3, 8)))
+	_controller.select_block(&"mat_2x1")
+	_check("在 (5,8) 放置 mat_2x1 防滑垫（占 (5,8) 与 (6,8)）", _controller.place_at(Vector2i(5, 8)))
+
+	_controller.set_mode(BuildController.BuildMode.BUILD_PARTITION)
+	var reject_cases: Array[Array] = [
+		["船外保留外舷窗列 (0,8)", Vector2i(0, 8), M2DeckOps.ERR_OUT_OF_BOUNDS],
+		["未建二层外舷窗列 (1,7)", Vector2i(1, 7), M2DeckOps.ERR_NOT_INTERIOR],
+		["未建二层外舷窗列 (2,4)", Vector2i(2, 4), M2DeckOps.ERR_NOT_INTERIOR],
+		["船体最外侧边界列 (2,8)", Vector2i(2, 8), M2DeckOps.ERR_OUTER_BOUNDARY],
+		["船体最外侧边界列 (9,8)", Vector2i(9, 8), M2DeckOps.ERR_OUTER_BOUNDARY],
+		["夹层承重舱壁 HULL_WALL (6,6)", Vector2i(6, 6), M2DeckOps.ERR_WRONG_ROW],
+		["塞钱箱所在列 (7,8)", Vector2i(7, 8), M2DeckOps.ERR_OCCUPIED],
+		["抽水泵所在列 (8,8)", Vector2i(8, 8), M2DeckOps.ERR_OCCUPIED],
+		["防撞箱所在列 (3,8)", Vector2i(3, 8), M2DeckOps.ERR_OCCUPIED],
+		["mat_2x1 首格所在列 (5,8)", Vector2i(5, 8), M2DeckOps.ERR_OCCUPIED],
+		["mat_2x1 次格所在列 (6,8)", Vector2i(6, 8), M2DeckOps.ERR_OCCUPIED],
+		["梯井下方列 (4,8)", Vector2i(4, 8), M2DeckOps.ERR_LADDER_WELL],
+		["梯井上方列 (4,5)", Vector2i(4, 5), M2DeckOps.ERR_LADDER_WELL],
+		["高架平台所在列 (5,5)", Vector2i(5, 5), M2DeckOps.ERR_OCCUPIED],
+		["ATRIUM_OPEN 挑高格自身 (5,6)", Vector2i(5, 6), M2DeckOps.ERR_WRONG_ROW],
+		["ATRIUM_OPEN 正下方列 (5,8)", Vector2i(5, 8), M2DeckOps.ERR_OCCUPIED],
+	]
+	for entry: Array in reject_cases:
+		var desc: String = str(entry[0])
+		var pos: Vector2i = entry[1] as Vector2i
+		var expected_err: StringName = entry[2] as StringName
+		var s_before: int = _economy.get_scrap()
+		var check_code: StringName = _ops.check_build_partition(pos)
+		var built: bool = _controller._try_build_partition(pos)
+		_check("拦截 %s（不扣费）" % desc, not built and check_code == expected_err and _economy.get_scrap() == s_before)
+
+	# 单独测一列下方是 ATRIUM_OPEN 但无高架平台覆盖的二层列 (6,5)（先拆掉 (6,6) 舱壁变为 ATRIUM_OPEN）。
+	_check("拆 (6,6) 变为 ATRIUM_OPEN", _controller._try_remove_m2(Vector2i(6, 6)))
+	var s_atrium: int = _economy.get_scrap()
+	_check("拦截悬空在 ATRIUM_OPEN 上方的列 (6,5)（无实体底板支撑且不扣费）",
+		not _controller._try_build_partition(Vector2i(6, 5)) \
+		and _ops.check_build_partition(Vector2i(6, 5)) == M2DeckOps.ERR_NO_SUPPORT \
+		and _economy.get_scrap() == s_atrium)
 
 
 func _check(label: String, condition: bool) -> void:

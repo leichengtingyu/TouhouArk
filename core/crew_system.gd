@@ -1,0 +1,1091 @@
+class_name CrewSystem
+extends RefCounted
+## 完全数据驱动的角色招募、三档协同指令、词条芯片调度与黎明战报核心（零视图依赖、零角色硬编码）。
+##
+## 职责边界：
+## - 读取 CrewCardRegistry 提供的标准角色卡（默认自机 + 可招募同伴池），严禁硬编码具体角色 ID；
+## - 黎明/白昼结算时按卡片 recruit_rule 确定性评估招募条件，入队后永久保留（不受白昼撤销影响）；
+## - 黑夜阶段按三档全局指令（AUTO / REPAIR / BAIL）调度所有同伴：
+##   使用 CrewNavigator 过滤封闭密室、防扎堆避让自机与其他同伴、读取角色卡 stats 与 CrewTraits 芯片执行协同；
+## - 按 card_id 实时记录当夜协作贡献（修补、舀水、合闸、打滑），在 SUMMARY 黎明结算输出中文战报，入夜/次日清零；
+## - 白昼建造/砌隔墙覆盖同伴格时自动将同伴迁移至最近可达合法站立格。
+
+enum CrewStance {
+	AUTO = 0,
+	REPAIR = 1,
+	BAIL = 2,
+}
+
+const STANCE_AUTO: StringName = &"auto"
+const STANCE_REPAIR: StringName = &"repair"
+const STANCE_BAIL: StringName = &"bail"
+
+const STANCE_NAMES: Dictionary = {
+	CrewStance.AUTO: STANCE_AUTO,
+	CrewStance.REPAIR: STANCE_REPAIR,
+	CrewStance.BAIL: STANCE_BAIL,
+}
+
+const STANCE_LABELS: Dictionary = {
+	CrewStance.AUTO: "自主协防",
+	CrewStance.REPAIR: "全力抢修",
+	CrewStance.BAIL: "专职排水",
+}
+
+## 全局三档指令循环快捷键：因 KEY_Q 已被 BuildController 占用为白昼「扩建甲板」，
+## 选用全阶段无冲突的 KEY_C（Crew / Command）。
+const STANCE_CYCLE_KEY: Key = KEY_C
+const STANCE_CYCLE_KEY_LABEL: String = "C"
+
+const ACTION_IDLE: StringName = &"idle"
+const ACTION_MOVING: StringName = &"moving"
+const ACTION_REPAIR: StringName = &"repair"
+const ACTION_BAIL: StringName = &"bail"
+const ACTION_BREAKER: StringName = &"breaker"
+
+## 定时重评目标间隔（秒）。
+const RETARGET_INTERVAL_SEC: float = 0.25
+## AUTO 模式下触发舀水的最低水位阈值（%）。
+const AUTO_BAIL_THRESHOLD: float = 20.0
+## 基准移动速度（与 Player.BASE_SPEED 保持一致）。
+const BASE_MOVE_SPEED: float = 220.0
+const SNAPSHOT_VERSION: int = 1
+
+
+## 单个在编同伴的纯逻辑运行态。
+class CompanionState:
+	extends RefCounted
+
+	var card: Dictionary = {}
+	var card_id: StringName = &""
+	var display_name: String = ""
+	var short_tag: String = ""
+	var cell: Vector2i = Vector2i.ZERO
+	var world_pos: Vector2 = Vector2.ZERO
+	var path: Array[Vector2i] = []
+	var action: StringName = &"idle"
+	var action_progress: float = 0.0
+	var task_kind: StringName = &"idle"
+	var target_cell: Vector2i = Vector2i(-1, -1)
+	var target_stand_cell: Vector2i = Vector2i(-1, -1)
+	var target_hazard: Interactable = null
+	var target_compartment_id: int = -1
+	var last_move_speed: float = 0.0
+	var trait_runtime: CrewTraits.RuntimeState = null
+
+	func get_stat(key: String, fallback: float) -> float:
+		var stats: Dictionary = card.get("stats", {}) as Dictionary
+		return float(stats.get(key, fallback))
+
+	func get_move_speed_mult() -> float:
+		return get_stat("move_speed_mult", float(CrewCardRegistry.CREW_DEFAULT_STATS["move_speed_mult"]))
+
+	func get_repair_rate_mult() -> float:
+		return get_stat("repair_rate_mult", float(CrewCardRegistry.CREW_DEFAULT_STATS["repair_rate_mult"]))
+
+	func get_bail_rate_mult() -> float:
+		return get_stat("bail_rate_mult", float(CrewCardRegistry.CREW_DEFAULT_STATS["bail_rate_mult"]))
+
+	func get_breaker_reset_sec() -> float:
+		return get_stat("breaker_reset_sec", float(CrewCardRegistry.CREW_DEFAULT_STATS["breaker_reset_sec"]))
+
+	func is_pump_aura_active() -> bool:
+		return trait_runtime != null and trait_runtime.is_pump_aura_active()
+
+	func get_active_pump_aura_bonus() -> float:
+		return trait_runtime.active_pump_aura_bonus if trait_runtime != null else 0.0
+
+	func is_slip_stunned() -> bool:
+		return trait_runtime != null and trait_runtime.is_slip_stunned()
+
+	func get_slip_stun_remaining() -> float:
+		return trait_runtime.get_slip_stun_remaining() if trait_runtime != null else 0.0
+
+	func get_slip_cooldown_remaining() -> float:
+		return trait_runtime.get_slip_cooldown_remaining() if trait_runtime != null else 0.0
+
+	func get_wet_run_timer() -> float:
+		return trait_runtime.get_wet_run_timer() if trait_runtime != null else 0.0
+
+	func get_night_slip_count() -> int:
+		return trait_runtime.night_slip_count if trait_runtime != null else 0
+
+
+var _grid: GridModel = null
+var _ops: M2DeckOps = null
+var _flood: FloodSystem = null
+var _hazards: HazardManager = null
+var _player: Player = null
+var _registry: CrewCardRegistry = null
+
+var _captain_card: Dictionary = {}
+var _captain_id: StringName = &""
+var _initial_deck_columns: int = 0
+var _stance: int = CrewStance.AUTO
+var _phase: int = GameCycle.Phase.DAY
+var _retarget_timer: float = 0.0
+
+var _companions: Array[CompanionState] = []
+var _recruited_ids: Dictionary = {}
+## 当夜同伴协作贡献统计：card_id (StringName) -> Dictionary
+var _night_contributions: Dictionary = {}
+
+
+## 初始化船员协同核心。若不传 registry，默认从 res://data/crew_cards.json 加载。
+func setup(
+	grid: GridModel,
+	ops: M2DeckOps,
+	flood: FloodSystem,
+	hazards: HazardManager,
+	player: Player = null,
+	registry: CrewCardRegistry = null
+) -> bool:
+	if grid == null or ops == null:
+		push_error("CrewSystem: setup 需要有效的 GridModel 与 M2DeckOps")
+		return false
+	_grid = grid
+	_ops = ops
+	_flood = flood
+	_hazards = hazards
+	_player = player
+	if registry != null:
+		_registry = registry
+	else:
+		_registry = CrewCardRegistry.new()
+		_registry.load_from_file()
+
+	_captain_card = _registry.get_default_captain_card()
+	_captain_id = _captain_card.get("id", &"") as StringName
+	_initial_deck_columns = _ops.get_total_deck_columns()
+	_stance = CrewStance.AUTO
+	_phase = GameCycle.Phase.DAY
+	_retarget_timer = 0.0
+	_companions.clear()
+	_recruited_ids.clear()
+	_night_contributions.clear()
+
+	_connect_bus()
+	return true
+
+
+## 断开所有 EventBus 订阅并清理光环修饰器（RefCounted 销毁前必须调用）。
+func dispose() -> void:
+	for comp: CompanionState in _companions:
+		CrewTraits.clear_pump_aura(comp.trait_runtime, _flood)
+	if EventBus.phase_changed.is_connected(_on_phase_changed):
+		EventBus.phase_changed.disconnect(_on_phase_changed)
+	if EventBus.grid_changed.is_connected(_on_grid_changed):
+		EventBus.grid_changed.disconnect(_on_grid_changed)
+	if EventBus.crew_stance_cycle_requested.is_connected(_on_stance_cycle_requested):
+		EventBus.crew_stance_cycle_requested.disconnect(_on_stance_cycle_requested)
+	if EventBus.breaker_tripped.is_connected(_on_power_or_topology_changed):
+		EventBus.breaker_tripped.disconnect(_on_power_or_topology_changed)
+	if EventBus.breaker_reset.is_connected(_on_power_or_topology_changed):
+		EventBus.breaker_reset.disconnect(_on_power_or_topology_changed)
+	if EventBus.compartment_topology_changed.is_connected(_on_compartment_topology_changed):
+		EventBus.compartment_topology_changed.disconnect(_on_compartment_topology_changed)
+
+
+func _connect_bus() -> void:
+	if not EventBus.phase_changed.is_connected(_on_phase_changed):
+		EventBus.phase_changed.connect(_on_phase_changed)
+	if not EventBus.grid_changed.is_connected(_on_grid_changed):
+		EventBus.grid_changed.connect(_on_grid_changed)
+	if not EventBus.crew_stance_cycle_requested.is_connected(_on_stance_cycle_requested):
+		EventBus.crew_stance_cycle_requested.connect(_on_stance_cycle_requested)
+	if not EventBus.breaker_tripped.is_connected(_on_power_or_topology_changed):
+		EventBus.breaker_tripped.connect(_on_power_or_topology_changed)
+	if not EventBus.breaker_reset.is_connected(_on_power_or_topology_changed):
+		EventBus.breaker_reset.connect(_on_power_or_topology_changed)
+	if not EventBus.compartment_topology_changed.is_connected(_on_compartment_topology_changed):
+		EventBus.compartment_topology_changed.connect(_on_compartment_topology_changed)
+
+
+# —— 只读查询与配置 ——
+
+func get_registry() -> CrewCardRegistry:
+	return _registry
+
+
+func get_captain_card() -> Dictionary:
+	return _captain_card.duplicate(true)
+
+
+func get_captain_id() -> StringName:
+	return _captain_id
+
+
+func get_initial_deck_columns() -> int:
+	return _initial_deck_columns
+
+
+## 当前相对初始船体的净扩建甲板列数（所有楼层累计，不低于 0）。
+func get_net_expanded_columns() -> int:
+	if _ops == null:
+		return 0
+	return maxi(_ops.get_total_deck_columns() - _initial_deck_columns, 0)
+
+
+## 是否已建成任意二层及以上甲板（deck_index >= 1）。
+func has_upper_deck() -> bool:
+	if _ops == null:
+		return false
+	for deck: M2DeckOps.DeckInfo in _ops.get_decks():
+		if deck.index >= 1 and not _ops.get_built_columns(deck.index).is_empty():
+			return true
+	return false
+
+
+func get_companions() -> Array[CompanionState]:
+	return _companions
+
+
+func get_companion_count() -> int:
+	return _companions.size()
+
+
+func get_companion(card_id: StringName) -> CompanionState:
+	for comp: CompanionState in _companions:
+		if comp.card_id == card_id:
+			return comp
+	return null
+
+
+func has_recruited(card_id: StringName) -> bool:
+	return _recruited_ids.has(card_id)
+
+
+func get_stance() -> int:
+	return _stance
+
+
+func get_stance_name() -> StringName:
+	return STANCE_NAMES.get(_stance, STANCE_AUTO) as StringName
+
+
+func get_stance_label() -> String:
+	return str(STANCE_LABELS.get(_stance, "自主协防"))
+
+
+static func stance_label_for_name(stance_name: StringName) -> String:
+	match stance_name:
+		STANCE_REPAIR:
+			return str(STANCE_LABELS[CrewStance.REPAIR])
+		STANCE_BAIL:
+			return str(STANCE_LABELS[CrewStance.BAIL])
+		_:
+			return str(STANCE_LABELS[CrewStance.AUTO])
+
+
+## 切换全局三档协同指令并广播 EventBus.crew_stance_changed。
+func set_stance(new_stance: int) -> void:
+	var clamped: int = posmod(new_stance, 3)
+	if clamped == _stance:
+		return
+	_stance = clamped
+	_retarget_timer = 0.0
+	EventBus.crew_stance_changed.emit(get_stance_name())
+
+
+## 循环切换三档协同指令（AUTO -> REPAIR -> BAIL -> AUTO）。
+func cycle_stance() -> void:
+	set_stance((_stance + 1) % 3)
+
+
+## 显式设置阶段（测试或外部驱动用）。
+func set_phase(new_phase: int) -> void:
+	_phase = new_phase
+	if new_phase == GameCycle.Phase.NIGHT:
+		_retarget_timer = 0.0
+		_reset_night_contributions()
+		relocate_displaced_companions()
+		_sync_all_pump_auras()
+	else:
+		for comp: CompanionState in _companions:
+			comp.path.clear()
+			comp.action = ACTION_IDLE
+			comp.action_progress = 0.0
+			comp.task_kind = ACTION_IDLE
+			comp.target_hazard = null
+			comp.target_compartment_id = -1
+			CrewTraits.clear_transient_slip_state(comp.trait_runtime)
+		if _flood != null:
+			_flood.release_crew_breaker_reset()
+		if new_phase == GameCycle.Phase.DAY:
+			_reset_night_contributions()
+		_sync_all_pump_auras()
+		if new_phase == GameCycle.Phase.SUMMARY:
+			EventBus.dawn_crew_report_ready.emit(build_dawn_contribution_summary())
+
+
+# —— 夜间协作贡献统计与黎明战报（零角色硬编码）——
+
+func _reset_night_contributions() -> void:
+	_night_contributions.clear()
+	for comp: CompanionState in _companions:
+		CrewTraits.reset_for_new_night(comp.trait_runtime)
+		_ensure_contribution_entry(comp.card_id)
+
+
+func _ensure_contribution_entry(card_id: StringName) -> Dictionary:
+	if not _night_contributions.has(card_id):
+		_night_contributions[card_id] = {
+			"repairs_completed": 0,
+			"water_bailed_pct": 0.0,
+			"breakers_reset": 0,
+			"slip_count": 0,
+		}
+	return _night_contributions[card_id] as Dictionary
+
+
+func _record_repair_completed(card_id: StringName, amount: int = 1) -> void:
+	if card_id == &"" or amount <= 0:
+		return
+	var entry: Dictionary = _ensure_contribution_entry(card_id)
+	entry["repairs_completed"] = int(entry["repairs_completed"]) + amount
+
+
+func _record_water_bailed(card_id: StringName, bailed_pct: float) -> void:
+	if card_id == &"" or bailed_pct <= 0.0:
+		return
+	var entry: Dictionary = _ensure_contribution_entry(card_id)
+	entry["water_bailed_pct"] = float(entry["water_bailed_pct"]) + bailed_pct
+
+
+func _record_breaker_reset(card_id: StringName, amount: int = 1) -> void:
+	if card_id == &"" or amount <= 0:
+		return
+	var entry: Dictionary = _ensure_contribution_entry(card_id)
+	entry["breakers_reset"] = int(entry["breakers_reset"]) + amount
+
+
+func _record_slip(card_id: StringName, amount: int = 1) -> void:
+	if card_id == &"" or amount <= 0:
+		return
+	var entry: Dictionary = _ensure_contribution_entry(card_id)
+	entry["slip_count"] = int(entry["slip_count"]) + amount
+
+
+## 只读查询：获取指定 card_id 当夜协作贡献副本。
+func get_night_contribution(card_id: StringName) -> Dictionary:
+	if not _night_contributions.has(card_id):
+		return {
+			"repairs_completed": 0,
+			"water_bailed_pct": 0.0,
+			"breakers_reset": 0,
+			"slip_count": 0,
+		}
+	return (_night_contributions[card_id] as Dictionary).duplicate(true)
+
+
+## 只读查询：获取全部当夜贡献统计副本。
+func get_all_night_contributions() -> Dictionary:
+	return _night_contributions.duplicate(true)
+
+
+## 生成紧凑中文黎明协作战报行（自动读取卡片 name，零角色名硬编码）。
+## 若尚无同伴登船或当夜全员无战绩/无打滑，返回空串（不渲染多余空行）。
+func build_dawn_contribution_summary() -> String:
+	if _companions.is_empty():
+		return ""
+	var member_reports: PackedStringArray = PackedStringArray()
+	for comp: CompanionState in _companions:
+		var stats: Dictionary = get_night_contribution(comp.card_id)
+		var repairs: int = int(stats.get("repairs_completed", 0))
+		var bailed_raw: float = float(stats.get("water_bailed_pct", 0.0))
+		var bailed_pct: int = maxi(roundi(bailed_raw), 1) if bailed_raw > 0.05 else 0
+		var breakers: int = int(stats.get("breakers_reset", 0))
+		var slips: int = int(stats.get("slip_count", 0))
+
+		var actions: PackedStringArray = PackedStringArray()
+		if repairs > 0:
+			actions.append("修补 %d 处" % repairs)
+		if bailed_pct > 0:
+			actions.append("舀水 %d%%" % bailed_pct)
+		if breakers > 0:
+			actions.append("合闸 %d 次" % breakers)
+
+		if actions.is_empty() and slips <= 0:
+			continue
+
+		var name_str: String = comp.display_name if comp.display_name != "" else String(comp.card_id)
+		if not actions.is_empty():
+			var body: String = "%s %s" % [name_str, " ".join(actions)]
+			if slips > 0:
+				body = "%s（打滑 %d 次）" % [body, slips]
+			member_reports.append(body)
+		else:
+			member_reports.append("%s（打滑 %d 次）" % [name_str, slips])
+
+	if member_reports.is_empty():
+		return ""
+	return "同伴战报：%s" % " · ".join(member_reports)
+
+
+# —— 数据驱动招募判定 ——
+
+## 扫描可招募角色卡池：按确定性顺序评估 recruit_rule，满足条件者永久入队并广播信号。
+## 返回本轮新招募的角色 ID 列表。
+func evaluate_recruitment() -> Array[StringName]:
+	var recruited_now: Array[StringName] = []
+	if _registry == null or _ops == null:
+		return recruited_now
+	var candidates: Array[Dictionary] = _registry.get_recruitable_companion_cards()
+	for card: Dictionary in candidates:
+		var card_id: StringName = card.get("id", &"") as StringName
+		if card_id == &"" or card_id == _captain_id or _recruited_ids.has(card_id):
+			continue
+		var rule: Dictionary = card.get("recruit_rule", {}) as Dictionary
+		if _matches_recruit_rule(rule):
+			if _spawn_companion(card):
+				recruited_now.append(card_id)
+	return recruited_now
+
+
+func _matches_recruit_rule(rule: Dictionary) -> bool:
+	var rule_type: String = str(rule.get("type", CrewCardRegistry.RECRUIT_TYPE_STARTER))
+	match rule_type:
+		CrewCardRegistry.RECRUIT_TYPE_DECK_MILESTONE:
+			var min_cols: int = int(rule.get("min_net_expanded_cols", 0))
+			var need_upper: bool = bool(rule.get("require_upper_deck", false))
+			if get_net_expanded_columns() < min_cols:
+				return false
+			if need_upper and not has_upper_deck():
+				return false
+			return true
+		_:
+			return false
+
+
+func _spawn_companion(card: Dictionary) -> bool:
+	var card_id: StringName = card.get("id", &"") as StringName
+	if card_id == &"" or _recruited_ids.has(card_id):
+		return false
+	var spawn_cell: Vector2i = _pick_spawn_cell()
+	if spawn_cell.x < 0:
+		return false
+
+	var state: CompanionState = CompanionState.new()
+	state.card = card.duplicate(true)
+	state.card_id = card_id
+	state.display_name = str(card.get("name", str(card_id)))
+	state.short_tag = str(card.get("short_tag", state.display_name.substr(0, 1)))
+	state.cell = spawn_cell
+	state.world_pos = _cell_center(spawn_cell)
+	state.action = ACTION_IDLE
+	state.task_kind = ACTION_IDLE
+	state.trait_runtime = CrewTraits.create_runtime(card_id, card.get("traits", []) as Array)
+	_companions.append(state)
+	_recruited_ids[card_id] = true
+	_ensure_contribution_entry(card_id)
+	_sync_companion_pump_aura(state)
+	EventBus.companion_recruited.emit(state.card_id, state.display_name)
+	return true
+
+
+## 直接迁移某同伴到指定合法格（单测定位用）。
+func place_companion_at(card_id: StringName, cell: Vector2i) -> bool:
+	var comp: CompanionState = get_companion(card_id)
+	if comp == null or not CrewNavigator.can_stand(_grid, _ops, cell):
+		return false
+	comp.cell = cell
+	comp.world_pos = _cell_center(cell)
+	comp.path.clear()
+	comp.action = ACTION_IDLE
+	comp.action_progress = 0.0
+	comp.task_kind = ACTION_IDLE
+	comp.target_hazard = null
+	comp.target_compartment_id = -1
+	CrewTraits.step_stationary_time(comp.trait_runtime, 0.0)
+	_sync_companion_pump_aura(comp)
+	_retarget_timer = 0.0
+	return true
+
+
+## 白昼防卡死：当隔墙/拆改覆盖同伴站立格时，自动迁移至最近可达合法站立格。
+func relocate_displaced_companions() -> int:
+	if _grid == null or _ops == null:
+		return 0
+	var moved: int = 0
+	var anchor: Vector2i = _get_anchor_cell()
+	for comp: CompanionState in _companions:
+		if CrewNavigator.can_stand(_grid, _ops, comp.cell):
+			continue
+		var safe: Vector2i = CrewNavigator.find_nearest_standable_cell(_grid, _ops, comp.cell, anchor)
+		if safe.x >= 0:
+			comp.cell = safe
+			comp.world_pos = _cell_center(safe)
+			comp.path.clear()
+			comp.action = ACTION_IDLE
+			comp.action_progress = 0.0
+			comp.task_kind = ACTION_IDLE
+			comp.target_hazard = null
+			comp.target_compartment_id = -1
+			CrewTraits.step_stationary_time(comp.trait_runtime, 0.0)
+			_sync_companion_pump_aura(comp)
+			moved += 1
+	return moved
+
+
+func _sync_companion_pump_aura(comp: CompanionState) -> void:
+	if comp == null:
+		return
+	CrewTraits.sync_pump_aura(comp.trait_runtime, comp.cell, _flood)
+
+
+func _sync_all_pump_auras() -> void:
+	for comp: CompanionState in _companions:
+		_sync_companion_pump_aura(comp)
+
+
+# —— 夜间调度与逐帧执行 ——
+
+## 推进所有同伴的决策重评、网格插值移动、词条芯片与协同作业。测试可直接调用驱动时间。
+func advance(delta: float) -> void:
+	if _grid == null or _ops == null or delta <= 0.0:
+		return
+	if _phase != GameCycle.Phase.NIGHT or _companions.is_empty():
+		_sync_all_pump_auras()
+		return
+
+	_retarget_timer -= delta
+	var need_retarget: bool = _retarget_timer <= 0.0
+	if not need_retarget:
+		for comp: CompanionState in _companions:
+			if not comp.is_slip_stunned() and _is_task_invalid(comp):
+				need_retarget = true
+				break
+
+	if need_retarget:
+		_retarget_timer = RETARGET_INTERVAL_SEC
+		_assign_tasks()
+
+	var any_resetting_breaker: bool = false
+	for comp: CompanionState in _companions:
+		if _execute_companion(comp, delta):
+			if comp.action == ACTION_BREAKER and not comp.is_slip_stunned():
+				any_resetting_breaker = true
+
+	if not any_resetting_breaker and _flood != null:
+		_flood.release_crew_breaker_reset()
+
+	_sync_all_pump_auras()
+
+
+func _is_task_invalid(comp: CompanionState) -> bool:
+	if comp.task_kind == ACTION_IDLE:
+		return true
+	if comp.task_kind == ACTION_REPAIR:
+		return comp.target_hazard == null or not is_instance_valid(comp.target_hazard) or comp.target_hazard.is_resolved()
+	if comp.task_kind == ACTION_BREAKER:
+		return _flood == null or not _flood.is_power_tripped()
+	if comp.task_kind == ACTION_BAIL:
+		if _flood == null:
+			return true
+		var target_comp: FloodSystem.Compartment = _flood.get_compartment_by_id(comp.target_compartment_id)
+		return target_comp == null or target_comp.level <= 0.0
+	return false
+
+
+func _assign_tasks() -> void:
+	var player_hazard_cell: Vector2i = Vector2i(-1, -1)
+	var player_at_breaker: bool = false
+	if _player != null:
+		var intent: Dictionary = _player.resolve_interact_intent(_hazards)
+		var kind: StringName = intent.get("kind", &"none") as StringName
+		if kind == &"hazard":
+			player_hazard_cell = intent.get("cell", Vector2i(-1, -1)) as Vector2i
+		elif kind == &"breaker":
+			player_at_breaker = true
+
+	var claimed_hazards: Dictionary = {}
+	var claimed_compartments: Dictionary = {}
+	var claimed_standby: Dictionary = {}
+	var breaker_assigned: bool = false
+
+	# 硬直中的同伴保持原任务锁定，避免 0.6s 硬直期间目标抖动或半格路径重置。
+	for comp: CompanionState in _companions:
+		if not comp.is_slip_stunned():
+			continue
+		if comp.task_kind == ACTION_REPAIR and comp.target_cell.x >= 0:
+			claimed_hazards[comp.target_cell] = true
+		elif comp.task_kind == ACTION_BREAKER:
+			breaker_assigned = true
+		elif comp.task_kind == ACTION_BAIL and comp.target_compartment_id >= 0:
+			claimed_compartments[comp.target_compartment_id] = true
+
+	for comp: CompanionState in _companions:
+		if comp.is_slip_stunned():
+			continue
+		var assigned: bool = false
+		match _stance:
+			CrewStance.AUTO:
+				assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
+				if not assigned and not breaker_assigned and not player_at_breaker:
+					assigned = _try_assign_breaker(comp)
+					if assigned:
+						breaker_assigned = true
+				if not assigned:
+					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
+				if not assigned:
+					assigned = _try_assign_bail(comp, AUTO_BAIL_THRESHOLD, claimed_compartments)
+			CrewStance.REPAIR:
+				assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
+				if not assigned and not breaker_assigned and not player_at_breaker:
+					assigned = _try_assign_breaker(comp)
+					if assigned:
+						breaker_assigned = true
+				if not assigned:
+					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
+				if not assigned and not breaker_assigned:
+					assigned = _try_assign_breaker(comp)
+					if assigned:
+						breaker_assigned = true
+				if not assigned:
+					assigned = _try_assign_bail(comp, 0.001, claimed_compartments)
+			CrewStance.BAIL:
+				assigned = _try_assign_bail(comp, 0.001, claimed_compartments)
+				if not assigned:
+					assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
+				if not assigned and not breaker_assigned and not player_at_breaker:
+					assigned = _try_assign_breaker(comp)
+					if assigned:
+						breaker_assigned = true
+				if not assigned:
+					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
+
+		if not assigned:
+			_assign_standby(comp, claimed_standby)
+
+
+func _try_assign_hazard(
+	comp: CompanionState,
+	avoid_player_cell: Vector2i,
+	claimed_hazards: Dictionary,
+	allow_coop: bool
+) -> bool:
+	if _hazards == null:
+		return false
+	var best_hazard: Interactable = null
+	var best_path: Array[Vector2i] = []
+	var best_len: int = 999999
+
+	for hazard: Interactable in _hazards.get_active_hazards():
+		if not is_instance_valid(hazard) or hazard.is_resolved():
+			continue
+		var h_cell: Vector2i = hazard.get_cell()
+		if not allow_coop:
+			if h_cell == avoid_player_cell or claimed_hazards.has(h_cell):
+				continue
+		var stand_cells: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(
+			_grid, _ops, h_cell, HazardManager.REACH_RADIUS
+		)
+		if stand_cells.is_empty():
+			continue
+		var path: Array[Vector2i] = CrewNavigator.find_path_to_any(_grid, _ops, comp.cell, stand_cells)
+		if path.is_empty():
+			continue
+		if path.size() < best_len:
+			best_len = path.size()
+			best_hazard = hazard
+			best_path = path
+
+	if best_hazard == null:
+		return false
+	var target_h_cell: Vector2i = best_hazard.get_cell()
+	claimed_hazards[target_h_cell] = true
+	comp.task_kind = ACTION_REPAIR
+	comp.target_hazard = best_hazard
+	comp.target_cell = target_h_cell
+	comp.target_stand_cell = best_path[best_path.size() - 1]
+	comp.target_compartment_id = -1
+	_set_companion_path(comp, best_path)
+	return true
+
+
+func _try_assign_breaker(comp: CompanionState) -> bool:
+	if _flood == null or not _flood.is_power_tripped():
+		return false
+	var breakers: Array[Vector2i] = _flood.get_breaker_cells()
+	if breakers.is_empty():
+		return false
+	var best_breaker: Vector2i = Vector2i(-1, -1)
+	var best_path: Array[Vector2i] = []
+	var best_len: int = 999999
+	for breaker_cell: Vector2i in breakers:
+		var stand_cells: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(
+			_grid, _ops, breaker_cell, FloodSystem.REACH_RADIUS
+		)
+		var path: Array[Vector2i] = CrewNavigator.find_path_to_any(_grid, _ops, comp.cell, stand_cells)
+		if path.is_empty():
+			continue
+		if path.size() < best_len:
+			best_len = path.size()
+			best_breaker = breaker_cell
+			best_path = path
+	if best_breaker.x < 0:
+		return false
+	comp.task_kind = ACTION_BREAKER
+	comp.target_hazard = null
+	comp.target_cell = best_breaker
+	comp.target_stand_cell = best_path[best_path.size() - 1]
+	comp.target_compartment_id = -1
+	_set_companion_path(comp, best_path)
+	return true
+
+
+func _try_assign_bail(
+	comp: CompanionState,
+	min_level: float,
+	claimed_compartments: Dictionary
+) -> bool:
+	if _flood == null:
+		return false
+	var best_comp: FloodSystem.Compartment = null
+	var best_path: Array[Vector2i] = []
+	var best_unclaimed: bool = false
+	var best_level: float = -1.0
+	var best_net_rate: float = -INF
+	var best_len: int = 999999
+
+	for compartment: FloodSystem.Compartment in _flood.get_compartments():
+		if compartment.level < min_level or compartment.level <= 0.0:
+			continue
+		var stand_cells: Array[Vector2i] = _collect_compartment_stand_cells(compartment)
+		if stand_cells.is_empty():
+			continue
+		var path: Array[Vector2i] = CrewNavigator.find_path_to_any(_grid, _ops, comp.cell, stand_cells)
+		if path.is_empty():
+			continue
+		var is_unclaimed: bool = not claimed_compartments.has(compartment.id)
+		var net_rate: float = _flood.get_compartment_net_rate(compartment.id)
+		var better: bool = false
+		if best_comp == null:
+			better = true
+		elif is_unclaimed != best_unclaimed:
+			better = is_unclaimed
+		elif compartment.level > best_level + 0.01:
+			better = true
+		elif absf(compartment.level - best_level) <= 0.01:
+			if net_rate > best_net_rate + 0.01:
+				better = true
+			elif absf(net_rate - best_net_rate) <= 0.01 and path.size() < best_len:
+				better = true
+		if better:
+			best_comp = compartment
+			best_path = path
+			best_unclaimed = is_unclaimed
+			best_level = compartment.level
+			best_net_rate = net_rate
+			best_len = path.size()
+
+	if best_comp == null:
+		return false
+	claimed_compartments[best_comp.id] = true
+	comp.task_kind = ACTION_BAIL
+	comp.target_hazard = null
+	comp.target_compartment_id = best_comp.id
+	comp.target_stand_cell = best_path[best_path.size() - 1]
+	comp.target_cell = comp.target_stand_cell
+	_set_companion_path(comp, best_path)
+	return true
+
+
+func _assign_standby(comp: CompanionState, claimed_standby: Dictionary) -> void:
+	var standby_cell: Vector2i = _pick_standby_cell(comp.cell, claimed_standby)
+	comp.task_kind = ACTION_IDLE
+	comp.target_hazard = null
+	comp.target_compartment_id = -1
+	if standby_cell.x >= 0:
+		claimed_standby[standby_cell] = true
+		comp.target_stand_cell = standby_cell
+		comp.target_cell = standby_cell
+		var path: Array[Vector2i] = CrewNavigator.find_path(_grid, _ops, comp.cell, standby_cell)
+		_set_companion_path(comp, path)
+	else:
+		comp.target_stand_cell = comp.cell
+		comp.target_cell = comp.cell
+		comp.path.clear()
+
+
+func _set_companion_path(comp: CompanionState, full_path: Array[Vector2i]) -> void:
+	comp.path.clear()
+	if full_path.size() <= 1:
+		return
+	for i: int in range(1, full_path.size()):
+		comp.path.append(full_path[i])
+
+
+func _execute_companion(comp: CompanionState, delta: float) -> bool:
+	# 0. 先处理打滑硬直（硬直期间冻结移动与一切交互推进）。
+	var avail_dt: float = CrewTraits.consume_stun_time(comp.trait_runtime, delta)
+	if comp.is_slip_stunned() or avail_dt <= CrewTraits.TIME_EPSILON:
+		_sync_companion_pump_aura(comp)
+		return true
+
+	# 1. 尚在寻路途中：沿网格路径插值移动（应用移速倍率 + 地块减速 + 涉水减速/免疫 + 深水打滑芯片）。
+	if not comp.path.is_empty():
+		comp.action = ACTION_MOVING
+		comp.action_progress = 0.0
+		_advance_companion_move(comp, avail_dt)
+		_sync_companion_pump_aura(comp)
+		if comp.is_slip_stunned() or not comp.path.is_empty():
+			return true
+
+	# 2. 已抵达站位格或停下工作：深水奔跑计时器安全归零，免疫冷却继续流逝。
+	CrewTraits.step_stationary_time(comp.trait_runtime, avail_dt)
+	_sync_companion_pump_aura(comp)
+
+	match comp.task_kind:
+		ACTION_REPAIR:
+			var target_h: Interactable = comp.target_hazard
+			if _hazards != null and target_h != null and is_instance_valid(target_h) and not target_h.is_resolved():
+				var h_cell: Vector2i = target_h.get_cell()
+				var dist: int = maxi(absi(h_cell.x - comp.cell.x), absi(h_cell.y - comp.cell.y))
+				if dist <= HazardManager.REACH_RADIUS:
+					comp.action = ACTION_REPAIR
+					var was_unresolved: bool = not target_h.is_resolved()
+					_hazards.repair_target(target_h, avail_dt, comp.get_repair_rate_mult())
+					var now_resolved: bool = not is_instance_valid(target_h) or target_h.is_resolved()
+					if was_unresolved and now_resolved:
+						_record_repair_completed(comp.card_id, 1)
+					comp.action_progress = 1.0 if now_resolved else target_h.get_progress()
+					return true
+		ACTION_BREAKER:
+			if _flood != null and _flood.is_power_tripped() and _flood.is_at_breaker(comp.cell):
+				comp.action = ACTION_BREAKER
+				var was_tripped: bool = _flood.is_power_tripped()
+				_flood.advance_crew_breaker_reset(comp.cell, avail_dt, comp.get_breaker_reset_sec())
+				var now_restored: bool = was_tripped and not _flood.is_power_tripped()
+				if now_restored:
+					_record_breaker_reset(comp.card_id, 1)
+				comp.action_progress = 1.0 if now_restored else _flood.get_crew_breaker_reset_progress()
+				return true
+		ACTION_BAIL:
+			if _flood != null and _flood.get_level_at(comp.cell) > 0.0:
+				comp.action = ACTION_BAIL
+				var lv_before: float = _flood.get_level_at(comp.cell)
+				if _flood.crew_bail(comp.cell, avail_dt, comp.get_bail_rate_mult()):
+					var lv_after: float = _flood.get_level_at(comp.cell)
+					var dropped: float = maxf(lv_before - lv_after, 0.0)
+					if dropped > 0.0:
+						_record_water_bailed(comp.card_id, dropped)
+				comp.action_progress = clampf(_flood.get_level_at(comp.cell) / 100.0, 0.0, 1.0)
+				return true
+
+	comp.action = ACTION_IDLE
+	comp.action_progress = 0.0
+	return false
+
+
+func _advance_companion_move(comp: CompanionState, delta: float) -> void:
+	var remaining: float = maxf(delta, 0.0)
+	var max_steps: int = maxi(comp.path.size() + 4, 10)
+	for _i: int in range(max_steps):
+		if comp.path.is_empty() or remaining <= CrewTraits.TIME_EPSILON:
+			break
+		var next_cell: Vector2i = comp.path[0]
+		var target_pos: Vector2 = _cell_center(next_cell)
+		var speed: float = _compute_move_speed(comp, next_cell)
+		comp.last_move_speed = speed
+		var dist: float = comp.world_pos.distance_to(target_pos)
+		if dist <= 0.0001:
+			comp.world_pos = target_pos
+			comp.cell = next_cell
+			comp.path.remove_at(0)
+			CrewTraits.reset_wet_run_if_safe(comp.trait_runtime, comp.cell, _flood)
+			_sync_companion_pump_aura(comp)
+			continue
+
+		var time_to_reach: float = dist / maxf(speed, 1.0)
+		var seg_dt: float = minf(remaining, time_to_reach)
+		var slip_res: Dictionary = CrewTraits.step_moving_segment(
+			comp.trait_runtime, seg_dt, comp.cell, _flood
+		)
+		var move_dt: float = float(slip_res.get("move_dt", seg_dt))
+		var slipped: bool = bool(slip_res.get("slipped", false))
+		var slips_added: int = int(slip_res.get("slips_added", 0))
+
+		if move_dt > 0.0:
+			var step_dist: float = speed * move_dt
+			if not slipped and seg_dt >= time_to_reach - 0.000001:
+				comp.world_pos = target_pos
+				comp.cell = next_cell
+				comp.path.remove_at(0)
+				CrewTraits.reset_wet_run_if_safe(comp.trait_runtime, comp.cell, _flood)
+				_sync_companion_pump_aura(comp)
+			else:
+				comp.world_pos = comp.world_pos.move_toward(target_pos, step_dist)
+				if comp.world_pos.distance_to(target_pos) <= 0.0001:
+					comp.world_pos = target_pos
+					comp.cell = next_cell
+					comp.path.remove_at(0)
+					CrewTraits.reset_wet_run_if_safe(comp.trait_runtime, comp.cell, _flood)
+					_sync_companion_pump_aura(comp)
+
+		remaining = maxf(remaining - move_dt, 0.0)
+		if slipped:
+			if slips_added > 0:
+				_record_slip(comp.card_id, slips_added)
+				EventBus.crew_slip_triggered.emit(comp.card_id, comp.cell, comp.get_night_slip_count())
+			if remaining > CrewTraits.TIME_EPSILON:
+				remaining = CrewTraits.consume_stun_time(comp.trait_runtime, remaining)
+			if comp.is_slip_stunned():
+				break
+
+
+func _compute_move_speed(comp: CompanionState, next_cell: Vector2i) -> float:
+	var tile_mult: float = 1.0
+	if _grid != null and not _grid.is_platform(next_cell):
+		tile_mult = _grid.get_speed_multiplier(next_cell)
+	var wading_mult: float = 1.0
+	if _flood != null:
+		wading_mult = _flood.get_wading_speed_multiplier(comp.cell)
+	return maxf(BASE_MOVE_SPEED * comp.get_move_speed_mult() * tile_mult * wading_mult, 1.0)
+
+
+func _collect_compartment_stand_cells(compartment: FloodSystem.Compartment) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell: Vector2i in compartment.cells:
+		if CrewNavigator.can_stand(_grid, _ops, cell):
+			cells.append(cell)
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y > b.y
+		return a.x < b.x
+	)
+	return cells
+
+
+func _get_anchor_cell() -> Vector2i:
+	if _flood != null:
+		var breakers: Array[Vector2i] = _flood.get_breaker_cells()
+		for b: Vector2i in breakers:
+			if CrewNavigator.can_stand(_grid, _ops, b):
+				return b
+	if _player != null and CrewNavigator.can_stand(_grid, _ops, _player.get_grid_cell()):
+		return _player.get_grid_cell()
+	return Vector2i(-1, -1)
+
+
+func _pick_spawn_cell() -> Vector2i:
+	var used: Dictionary = {}
+	for comp: CompanionState in _companions:
+		used[comp.cell] = true
+	var anchor: Vector2i = _get_anchor_cell()
+	if anchor.x >= 0:
+		var candidates: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(_grid, _ops, anchor, 2)
+		for cell: Vector2i in candidates:
+			if not used.has(cell) and CrewNavigator.is_reachable(_grid, _ops, anchor, cell):
+				return cell
+		return anchor
+	return CrewNavigator.find_nearest_standable_cell(_grid, _ops, Vector2i(5, 8))
+
+
+func _pick_standby_cell(from_cell: Vector2i, claimed_standby: Dictionary) -> Vector2i:
+	var anchor: Vector2i = _get_anchor_cell()
+	if anchor.x < 0:
+		return from_cell if CrewNavigator.can_stand(_grid, _ops, from_cell) else Vector2i(-1, -1)
+	var candidates: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(_grid, _ops, anchor, 2)
+	var best_unclaimed: Vector2i = Vector2i(-1, -1)
+	var best_any: Vector2i = Vector2i(-1, -1)
+	var best_unclaimed_dist: int = 999999
+	var best_any_dist: int = 999999
+	for cell: Vector2i in candidates:
+		if not CrewNavigator.is_reachable(_grid, _ops, from_cell, cell):
+			continue
+		var dist: int = absi(cell.x - anchor.x) + absi(cell.y - anchor.y)
+		if dist < best_any_dist:
+			best_any_dist = dist
+			best_any = cell
+		if not claimed_standby.has(cell) and dist < best_unclaimed_dist:
+			best_unclaimed_dist = dist
+			best_unclaimed = cell
+	if best_unclaimed.x >= 0:
+		return best_unclaimed
+	if best_any.x >= 0:
+		return best_any
+	return from_cell
+
+
+func _cell_center(cell: Vector2i) -> Vector2:
+	if _grid == null:
+		return Vector2.ZERO
+	var cs: float = float(_grid.cell_size)
+	return Vector2((float(cell.x) + 0.5) * cs, (float(cell.y) + 0.5) * cs)
+
+
+# —— 版本化纯数据快照契约 ——
+
+func export_state() -> Dictionary:
+	var roster: Array[Dictionary] = []
+	for comp: CompanionState in _companions:
+		roster.append({
+			"card_id": String(comp.card_id),
+			"cell": [comp.cell.x, comp.cell.y],
+		})
+	return {
+		"version": SNAPSHOT_VERSION,
+		"captain_id": String(_captain_id),
+		"stance": _stance,
+		"roster": roster,
+	}
+
+
+func import_state(data: Dictionary) -> void:
+	if data.is_empty() or _registry == null:
+		return
+	for comp: CompanionState in _companions:
+		CrewTraits.clear_pump_aura(comp.trait_runtime, _flood)
+	_companions.clear()
+	_recruited_ids.clear()
+	_night_contributions.clear()
+
+	var saved_captain: String = str(data.get("captain_id", "")).strip_edges()
+	if saved_captain != "" and _registry.has_card(StringName(saved_captain)):
+		_captain_card = _registry.get_card(StringName(saved_captain))
+		_captain_id = StringName(saved_captain)
+
+	set_stance(int(data.get("stance", CrewStance.AUTO)))
+	var raw_roster: Variant = data.get("roster", [])
+	if raw_roster is Array:
+		for entry_var: Variant in raw_roster as Array:
+			if not (entry_var is Dictionary):
+				continue
+			var entry: Dictionary = entry_var as Dictionary
+			var cid_str: String = str(entry.get("card_id", "")).strip_edges()
+			if cid_str == "" or not _registry.has_card(StringName(cid_str)):
+				continue
+			var card: Dictionary = _registry.get_card(StringName(cid_str))
+			if _spawn_companion(card):
+				var raw_cell: Variant = entry.get("cell", [])
+				if raw_cell is Array and (raw_cell as Array).size() >= 2:
+					var c_arr: Array = raw_cell as Array
+					place_companion_at(StringName(cid_str), Vector2i(int(c_arr[0]), int(c_arr[1])))
+	_sync_all_pump_auras()
+
+
+# —— EventBus 订阅 ——
+
+func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
+	set_phase(new_phase)
+	if new_phase == GameCycle.Phase.SUMMARY \
+		or (new_phase == GameCycle.Phase.DAY and previous_phase != GameCycle.Phase.DAY):
+		evaluate_recruitment()
+
+
+func _on_grid_changed() -> void:
+	relocate_displaced_companions()
+	_sync_all_pump_auras()
+
+
+func _on_power_or_topology_changed() -> void:
+	_sync_all_pump_auras()
+
+
+func _on_compartment_topology_changed(_count: int) -> void:
+	_sync_all_pump_auras()
+
+
+func _on_stance_cycle_requested() -> void:
+	cycle_stance()

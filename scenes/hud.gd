@@ -13,13 +13,13 @@ extends CanvasLayer
 const HUD_HEIGHT: float = 30.0
 const TOOLBAR_HEIGHT: float = 26.0
 const STATUS_FONT_SIZE: int = 11
-const TOOLBAR_FONT_SIZE: int = 10
+const TOOLBAR_FONT_SIZE: int = 9
 const ROW_SEPARATION: int = 6
-const TOOLBAR_SEPARATION: int = 2
+const TOOLBAR_SEPARATION: int = 1
 ## 顶栏左右两侧的内边距（视口只有 768px，能省则省）。
 const ROW_SIDE_MARGIN: float = 4.0
 ## 按钮样式盒的内容内边距：默认主题的左右边距太宽，会把最右侧按钮挤出视口。
-const BUTTON_MARGIN_X: float = 4.0
+const BUTTON_MARGIN_X: float = 1.0
 const BUTTON_MARGIN_Y: float = 1.0
 const COLOR_NORMAL: Color = Color(0.92, 0.94, 0.98)
 const COLOR_ALIVE: Color = Color(0.45, 0.95, 0.55)
@@ -39,6 +39,8 @@ const ALERT_BUFFER_TEXT: String = "过载保护缓冲 %.1fs（归零前需将水
 
 ## HUD 请求修船（由场景接到 HazardManager.repair_hull）。
 signal repair_requested
+## HUD 请求撤销白昼建造/拆除（由场景接到 BuildController.request_undo）。
+signal undo_requested
 
 var _catalog: Dictionary = {}
 var _cycle: GameCycle = null
@@ -57,6 +59,7 @@ var _toolbar_row: HBoxContainer = null
 var _main_button: Button = null
 var _timer_toggle_button: Button = null
 var _repair_button: Button = null
+var _undo_button: Button = null
 
 ## HUD 自己缓存一份状态，用于修船按钮的可用性判定与首帧主动刷新。
 var _hull: int = 0
@@ -74,9 +77,28 @@ var _alert_tripped: bool = false
 var _alert_buffer_seconds: float = 0.0
 var _dawn_summary_active: bool = false
 var _dawn_summary_text: String = ""
+var _dawn_crew_summary_text: String = ""
 var _dawn_flood_damaged: bool = false
 ## 建造提示文本（只在白昼有意义）。
 var _hint_text: String = ""
+## 视角模式胶囊（M2 Step 3a）：放在右下角安全区外侧，不挤占顶栏与水电告警横幅。
+var _camera_capsule_button: Button = null
+var _camera_mode_name: StringName = CameraRig.MODE_OVERVIEW
+var _camera_zoom: float = 1.0
+## 3a-fix 工具栏双向同步高亮状态。
+var _tool_buttons: Dictionary = {}
+var _furniture_buttons: Dictionary = {}
+var _current_build_mode: int = BuildController.BuildMode.FURNITURE
+var _current_selected_block: StringName = &""
+## 3a-undo 可视化撤销按钮状态。
+var _undo_stack: BuildUndoStack = null
+var _undo_count: int = 0
+var _undo_latest_label: String = ""
+## 3b 多角色协同：指令胶囊与新同伴入队提示。
+var _crew_system: CrewSystem = null
+var _crew_stance_button: Button = null
+var _crew_stance_name: StringName = CrewSystem.STANCE_AUTO
+var _recruit_notice_text: String = ""
 
 
 ## HUD 占掉的总高度（状态栏 + 工具栏），给 GridView 留顶部留白用。
@@ -123,6 +145,15 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_status_label.clip_text = true
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_row.add_child(_status_label)
+
+	_crew_stance_button = _make_button("指令[%s]: 自主协防" % CrewSystem.STANCE_CYCLE_KEY_LABEL)
+	_crew_stance_button.name = "CrewStanceCapsule"
+	_crew_stance_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	_crew_stance_button.tooltip_text = "点击或按 %s 键循环切换船员协同指令（自主协防 / 全力抢修 / 专职排水）" % CrewSystem.STANCE_CYCLE_KEY_LABEL
+	_crew_stance_button.pressed.connect(func() -> void: EventBus.crew_stance_cycle_requested.emit())
+	_row.add_child(_crew_stance_button)
+	_refresh_crew_stance_capsule()
+
 	_row.add_child(_scrap_label)
 
 	_timer_toggle_button = _make_button(_day_timer_text())
@@ -148,8 +179,14 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	EventBus.breaker_tripped.connect(_on_breaker_tripped)
 	EventBus.breaker_reset.connect(_on_breaker_reset)
 	EventBus.overload_buffer_updated.connect(_on_overload_buffer_updated)
+	EventBus.build_mode_changed.connect(_on_build_mode_changed)
+	EventBus.camera_mode_changed.connect(_on_camera_mode_changed)
+	EventBus.camera_zoom_changed.connect(_on_camera_zoom_changed)
+	EventBus.crew_stance_changed.connect(_on_crew_stance_changed)
+	EventBus.companion_recruited.connect(_on_companion_recruited)
 
 	_build_alert_banner()
+	_build_camera_capsule()
 
 	if _cycle != null:
 		_phase = _cycle.phase
@@ -186,6 +223,7 @@ func enable_m2(config: Dictionary) -> void:
 	var cost_upper: int = ConfigLoader.get_int(build, "build_upper_deck", 12)
 	var cost_hull_wall: int = ConfigLoader.get_int(build, "build_hull_wall", 5)
 	var cost_platform: int = ConfigLoader.get_int(build, "build_platform", 3)
+	var cost_partition: int = ConfigLoader.get_int(build, "build_partition", 3)
 
 	_panel.offset_bottom = HUD_HEIGHT + TOOLBAR_HEIGHT
 
@@ -219,23 +257,42 @@ func enable_m2(config: Dictionary) -> void:
 	_add_tool_button("上层 %d[%s]" % [cost_upper, key_labels[2]], BuildController.BuildMode.BUILD_UPPER)
 	_add_tool_button("承重舱壁 %d[%s]" % [cost_hull_wall, key_labels[3]], BuildController.BuildMode.BUILD_HULL_WALL)
 	_add_tool_button("高架平台 %d[%s]" % [cost_platform, key_labels[4]], BuildController.BuildMode.BUILD_PLATFORM)
-	_add_tool_button("拆除[%s]" % key_labels[5], BuildController.BuildMode.REMOVE)
+	_add_tool_button("隔墙 %d[%s]" % [cost_partition, key_labels[5]], BuildController.BuildMode.BUILD_PARTITION)
+	_add_tool_button("拆除[%s]" % key_labels[6], BuildController.BuildMode.REMOVE)
+
+	_undo_button = _make_button("撤销 [Ctrl+Z]")
+	_undo_button.name = "UndoButton"
+	_undo_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	_undo_button.pressed.connect(func() -> void: undo_requested.emit())
+	_toolbar_row.add_child(_undo_button)
 
 	_repair_button = _make_button("修补船体 (%d)" % _repair_cost)
 	_repair_button.pressed.connect(func() -> void: repair_requested.emit())
 	_toolbar_row.add_child(_repair_button)
 	_refresh_repair_button()
+	_refresh_undo_button()
+	_refresh_toolbar_highlights()
 
 
 func _add_tool_button(text: String, mode: int) -> void:
 	var button: Button = _make_button(text)
-	button.pressed.connect(func() -> void: EventBus.build_mode_changed.emit(mode))
+	_tool_buttons[mode] = button
+	if mode == BuildController.BuildMode.REMOVE:
+		button.pressed.connect(func() -> void:
+			var next_mode: int = BuildController.BuildMode.NONE \
+				if _current_build_mode == BuildController.BuildMode.REMOVE \
+				else BuildController.BuildMode.REMOVE
+			EventBus.build_mode_changed.emit(next_mode)
+		)
+	else:
+		button.pressed.connect(func() -> void: EventBus.build_mode_changed.emit(mode))
 	_toolbar_row.add_child(button)
 
 
 ## 家具选择按钮：只发请求信号，由建造交互层决定能不能选。
 func _add_furniture_button(text: String, block_id: StringName) -> void:
 	var button: Button = _make_button(text)
+	_furniture_buttons[block_id] = button
 	button.pressed.connect(func() -> void: EventBus.block_selection_requested.emit(block_id))
 	_toolbar_row.add_child(button)
 
@@ -250,13 +307,19 @@ func _make_button(text: String) -> Button:
 
 
 ## 收紧按钮的内容内边距：五个状态全部覆盖，否则最小尺寸仍按默认样式算。
-func _apply_compact_style(button: Button) -> void:
+func _apply_compact_style(
+	button: Button,
+	highlighted: bool = false,
+	highlight_bg: Color = Color(0.20, 0.38, 0.58, 1.0)
+) -> void:
+	var normal_bg: Color = highlight_bg if highlighted else Color(0.16, 0.18, 0.24, 1.0)
+	var hover_bg: Color = highlight_bg.lightened(0.12) if highlighted else Color(0.22, 0.26, 0.34, 1.0)
 	var colors: Dictionary = {
-		"normal": Color(0.16, 0.18, 0.24, 1.0),
-		"hover": Color(0.22, 0.26, 0.34, 1.0),
+		"normal": normal_bg,
+		"hover": hover_bg,
 		"pressed": Color(0.12, 0.14, 0.18, 1.0),
 		"disabled": Color(0.10, 0.11, 0.14, 0.85),
-		"focus": Color(0.16, 0.18, 0.24, 1.0),
+		"focus": normal_bg,
 	}
 	for state: String in colors:
 		var box: StyleBoxFlat = StyleBoxFlat.new()
@@ -267,6 +330,10 @@ func _apply_compact_style(button: Button) -> void:
 		box.content_margin_top = BUTTON_MARGIN_Y
 		box.content_margin_bottom = BUTTON_MARGIN_Y
 		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override(
+		"font_color",
+		Color(1.0, 0.96, 0.78, 1.0) if highlighted else COLOR_NORMAL
+	)
 
 
 ## 顶部状态栏当前需要的最小宽度（自检用：必须小于视口宽度）。
@@ -326,6 +393,17 @@ func has_structure_buttons() -> bool:
 		if button.text.contains("高架平台"):
 			found_platform = true
 	return found_wall and found_platform
+
+
+## 工具栏是否已经挂上「隔墙」按钮（自检用）。
+func has_partition_button() -> bool:
+	if _toolbar_row == null:
+		return false
+	for child: Node in _toolbar_row.get_children():
+		var button: Button = child as Button
+		if button != null and button.text.contains("隔墙"):
+			return true
+	return false
 
 
 ## 修船按钮可用性：只有白昼、船体未满、废料够时才亮。
@@ -408,6 +486,7 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 	if new_phase != GameCycle.Phase.SUMMARY:
 		_dawn_summary_active = false
 		_dawn_summary_text = ""
+		_dawn_crew_summary_text = ""
 		_dawn_flood_damaged = false
 	if new_phase == GameCycle.Phase.DAY:
 		# 新的一天开始：清掉昨天的战报与提示。
@@ -416,6 +495,7 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 		_hint_text = ""
 	_refresh_status()
 	_refresh_repair_button()
+	_refresh_undo_button()
 	_refresh_alert()
 
 
@@ -425,11 +505,124 @@ func _on_selection_changed(block_id: StringName) -> void:
 
 ## 直接设置当前选中方块的显示（用于 HUD 晚于建造交互创建时的初始化补偿）。
 func set_selected_block(block_id: StringName) -> void:
+	_current_selected_block = block_id
 	var definition: BlockDefinition = BlockCatalog.get_definition(_catalog, block_id)
 	if definition == null:
 		_selection_label.text = "选中：无"
+		_refresh_toolbar_highlights()
 		return
 	_selection_label.text = "选中：%s" % definition.describe()
+	_refresh_toolbar_highlights()
+
+
+func _on_build_mode_changed(mode: int) -> void:
+	_current_build_mode = mode
+	_refresh_toolbar_highlights()
+
+
+func _refresh_toolbar_highlights() -> void:
+	for mode_key: Variant in _tool_buttons.keys():
+		var m: int = int(mode_key)
+		var btn: Button = _tool_buttons[mode_key] as Button
+		if btn == null or not is_instance_valid(btn):
+			continue
+		var active: bool = (_current_build_mode == m)
+		var bg: Color = Color(0.58, 0.16, 0.16, 1.0) if m == BuildController.BuildMode.REMOVE else Color(0.20, 0.38, 0.58, 1.0)
+		_apply_compact_style(btn, active, bg)
+	for id_key: Variant in _furniture_buttons.keys():
+		var bid: StringName = id_key as StringName
+		var fbtn: Button = _furniture_buttons[id_key] as Button
+		if fbtn == null or not is_instance_valid(fbtn):
+			continue
+		var factive: bool = (_current_build_mode == BuildController.BuildMode.FURNITURE and _current_selected_block == bid)
+		_apply_compact_style(fbtn, factive, Color(0.20, 0.38, 0.58, 1.0))
+
+
+func is_tool_button_highlighted(mode: int) -> bool:
+	return _tool_buttons.has(mode) and _current_build_mode == mode
+
+
+func is_remove_button_highlighted() -> bool:
+	return is_tool_button_highlighted(BuildController.BuildMode.REMOVE)
+
+
+func get_remove_button() -> Button:
+	return _tool_buttons.get(BuildController.BuildMode.REMOVE, null) as Button
+
+
+## 绑定白昼建造撤销栈（同步可撤销步数、按钮可用态与已撤销轻提示）。
+func bind_undo_stack(stack: BuildUndoStack) -> void:
+	_unbind_undo_stack()
+	_undo_stack = stack
+	if _undo_stack != null:
+		_undo_stack.stack_changed.connect(_on_undo_stack_changed)
+		_undo_stack.undo_executed.connect(_on_undo_executed)
+		_undo_count = _undo_stack.get_count()
+		_undo_latest_label = _undo_stack.get_latest_label()
+	else:
+		_undo_count = 0
+		_undo_latest_label = ""
+	_refresh_undo_button()
+
+
+func _unbind_undo_stack() -> void:
+	if _undo_stack == null:
+		return
+	if _undo_stack.stack_changed.is_connected(_on_undo_stack_changed):
+		_undo_stack.stack_changed.disconnect(_on_undo_stack_changed)
+	if _undo_stack.undo_executed.is_connected(_on_undo_executed):
+		_undo_stack.undo_executed.disconnect(_on_undo_executed)
+	_undo_stack = null
+
+
+func _on_undo_stack_changed(count: int, latest_label: String) -> void:
+	_undo_count = count
+	_undo_latest_label = latest_label
+	_refresh_undo_button()
+
+
+func _on_undo_executed(label: String) -> void:
+	if _report_active:
+		return
+	_hint_text = "已撤销：%s" % label if label != "" else "已撤销上一步"
+	if _status_label != null:
+		_status_label.add_theme_color_override("font_color", Color(0.55, 0.90, 1.0))
+	_refresh_status()
+
+
+func _refresh_undo_button() -> void:
+	var is_day: bool = (_phase == GameCycle.Phase.DAY)
+	if _toolbar_row != null:
+		_toolbar_row.visible = is_day
+	if _undo_button == null:
+		return
+	_undo_button.visible = is_day
+	var enabled: bool = is_day and _undo_count > 0
+	_undo_button.disabled = not enabled
+	if _undo_count > 0:
+		_undo_button.text = "撤销 (%d) [Ctrl+Z]" % _undo_count
+		var op_name: String = _undo_latest_label if _undo_latest_label != "" else "建造操作"
+		_undo_button.tooltip_text = "撤销上一步：%s (Ctrl+Z)" % op_name
+	else:
+		_undo_button.text = "撤销 [Ctrl+Z]"
+		_undo_button.tooltip_text = "暂无可撤销的白昼建造/拆除操作 (Ctrl+Z)"
+	_apply_compact_style(_undo_button, enabled, Color(0.22, 0.34, 0.50, 1.0))
+	_undo_button.add_theme_color_override(
+		"font_color",
+		Color(0.96, 0.98, 1.0, 1.0) if enabled else Color(0.52, 0.56, 0.62, 0.85)
+	)
+
+
+func get_undo_button() -> Button:
+	return _undo_button
+
+
+func get_undo_button_text() -> String:
+	return _undo_button.text if _undo_button != null else ""
+
+
+func is_undo_button_enabled() -> bool:
+	return _undo_button != null and _undo_button.visible and not _undo_button.disabled
 
 
 func _on_hull_changed(hull: int, hull_max: int) -> void:
@@ -585,6 +778,16 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 			return "无可拆除目标"
 		M2DeckOps.ERR_BREAKER_BOX:
 			return "塞钱箱（总电闸）不可拆"
+		M2DeckOps.ERR_NOT_INTERIOR:
+			return "只能建在已建成舱室内"
+		M2DeckOps.ERR_OUTER_BOUNDARY:
+			return "不能建在船体最外侧边界上"
+		M2DeckOps.ERR_LADDER_WELL:
+			return "不能建在梯井列上"
+		BuildController.REASON_ACTOR_STANDING:
+			return "角色正站在此处"
+		BuildController.REASON_COMPARTMENT_HAS_PUMP:
+			return "该分舱已安装抽水泵"
 		BuildController.REASON_NO_SCRAP:
 			return "废料不足"
 		_:
@@ -609,22 +812,35 @@ func _build_alert_banner() -> void:
 	add_child(_alert_label)
 
 
-## 黎明水电结算展示（N2）：明确提示是否触发 >=80% 扣耐久与排去 60% 后的残余水位及供电态。
+## 黎明水电结算与同伴协作贡献展示（N2 + Step 3c）：
+## 保留原有水电结算文案 100% 兼容，当夜存在同伴贡献时在附加行清晰展示同伴战报。
 func set_dawn_flood_summary(
 	flood_damaged: bool,
 	residual_max_level: float,
 	power_tripped: bool,
-	power_restored: bool = false
+	power_restored: bool = false,
+	crew_contribution_summary: String = ""
 ) -> void:
 	_dawn_flood_damaged = flood_damaged
 	var pct: int = roundi(residual_max_level)
 	var power_text: String = "仍处跳闸停电"
 	if not power_tripped:
 		power_text = "供电已随黎明恢复" if power_restored else "供电正常"
+	var base_flood_text: String = ""
 	if flood_damaged:
-		_dawn_summary_text = "黎明水电结算：高水位 >=80%% 触发泡水扣 1 船体耐久！已排去 60%% 积水，残余最高 %d%%（%s）" % [pct, power_text]
+		base_flood_text = "黎明水电结算：高水位 >=80%% 触发泡水扣 1 船体耐久！已排去 60%% 积水，残余最高 %d%%（%s）" % [pct, power_text]
 	else:
-		_dawn_summary_text = "黎明水电结算：未达 80%% 泡水红线（安全）· 已自动排去 60%% 积水，残余最高 %d%%（%s）" % [pct, power_text]
+		base_flood_text = "黎明水电结算：未达 80%% 泡水红线（安全）· 已自动排去 60%% 积水，残余最高 %d%%（%s）" % [pct, power_text]
+
+	var resolved_crew_text: String = crew_contribution_summary.strip_edges()
+	if resolved_crew_text == "" and _crew_system != null:
+		resolved_crew_text = _crew_system.build_dawn_contribution_summary().strip_edges()
+	_dawn_crew_summary_text = resolved_crew_text
+	if _dawn_crew_summary_text != "":
+		_dawn_summary_text = "%s\n%s" % [base_flood_text, _dawn_crew_summary_text]
+	else:
+		_dawn_summary_text = base_flood_text
+
 	_dawn_summary_active = true
 	if _report_active and _report_text != "":
 		var short_flood: String = "泡水-1耐久" if flood_damaged else ("余水%d%%" % pct)
@@ -638,13 +854,20 @@ func get_dawn_summary_text() -> String:
 	return _dawn_summary_text
 
 
+func get_dawn_crew_summary_text() -> String:
+	return _dawn_crew_summary_text
+
+
 func _refresh_alert() -> void:
 	if _alert_label == null:
 		return
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.set_corner_radius_all(0)
+	_alert_label.offset_bottom = get_total_height() + ALERT_HEIGHT
 	if _dawn_summary_active and _phase == GameCycle.Phase.SUMMARY:
 		_alert_label.text = _dawn_summary_text
+		if _dawn_crew_summary_text != "":
+			_alert_label.offset_bottom = get_total_height() + ALERT_HEIGHT * 2.0
 		box.bg_color = COLOR_ALERT_DAWN_DAMAGE_BG if _dawn_flood_damaged else COLOR_ALERT_DAWN_SAFE_BG
 	elif _alert_tripped:
 		_alert_label.text = ALERT_TRIPPED_TEXT
@@ -685,3 +908,187 @@ func get_alert_text() -> String:
 ## 警示横幅当前是否显示（自检与调试用）。
 func is_alert_visible() -> bool:
 	return _alert_label != null and _alert_label.visible
+
+
+# —— M2 Step 3a 视角模式胶囊 ——
+
+func _build_camera_capsule() -> void:
+	_camera_capsule_button = Button.new()
+	_camera_capsule_button.name = "CameraModeCapsule"
+	_camera_capsule_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_camera_capsule_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_camera_capsule_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_camera_capsule_button.offset_right = -8.0
+	_camera_capsule_button.offset_bottom = -4.0
+	_camera_capsule_button.offset_top = -26.0
+	_camera_capsule_button.custom_minimum_size = Vector2(0.0, 22.0)
+	_camera_capsule_button.focus_mode = Control.FOCUS_NONE
+	_camera_capsule_button.tooltip_text = "点击或按 Tab 切换视角（总览 / 跟随灵梦）· 滚轮光标缩放 · 右键/中键拖拽 · Home 复位"
+	_camera_capsule_button.add_theme_font_size_override("font_size", 11)
+	_camera_capsule_button.add_theme_color_override("font_color", COLOR_NORMAL)
+	_apply_capsule_style(_camera_capsule_button)
+	_camera_capsule_button.pressed.connect(func() -> void: EventBus.camera_mode_toggle_requested.emit())
+	add_child(_camera_capsule_button)
+	_refresh_camera_capsule()
+
+
+func _apply_capsule_style(button: Button) -> void:
+	var states: Dictionary = {
+		"normal": Color(0.08, 0.11, 0.16, 0.88),
+		"hover": Color(0.14, 0.19, 0.28, 0.94),
+		"pressed": Color(0.06, 0.08, 0.12, 0.96),
+		"focus": Color(0.08, 0.11, 0.16, 0.88),
+	}
+	for state: String in states:
+		var box: StyleBoxFlat = StyleBoxFlat.new()
+		box.bg_color = states[state]
+		box.border_color = Color(0.42, 0.56, 0.74, 0.78)
+		box.set_border_width_all(1)
+		box.set_corner_radius_all(10)
+		box.content_margin_left = 8.0
+		box.content_margin_right = 8.0
+		box.content_margin_top = 2.0
+		box.content_margin_bottom = 2.0
+		button.add_theme_stylebox_override(state, box)
+
+
+func _on_camera_mode_changed(mode_name: StringName) -> void:
+	_camera_mode_name = mode_name
+	_refresh_camera_capsule()
+
+
+func _on_camera_zoom_changed(zoom_value: float) -> void:
+	_camera_zoom = zoom_value
+	_refresh_camera_capsule()
+
+
+func _refresh_camera_capsule() -> void:
+	if _camera_capsule_button == null:
+		return
+	var mode_label: String = "跟随" if _camera_mode_name == CameraRig.MODE_FOLLOW else "总览"
+	var pct: int = roundi(_camera_zoom * 100.0)
+	_camera_capsule_button.text = "视角: %s [Tab] · %d%%" % [mode_label, pct]
+
+
+func get_camera_capsule_text() -> String:
+	if _camera_capsule_button == null:
+		return ""
+	return _camera_capsule_button.text
+
+
+func get_camera_capsule_button() -> Button:
+	return _camera_capsule_button
+
+
+func get_camera_capsule_rect() -> Rect2:
+	if _camera_capsule_button == null:
+		return Rect2()
+	return _camera_capsule_button.get_global_rect()
+
+
+# —— M2 Step 3b 船员协同指令胶囊与入队提示 ——
+
+func bind_crew_system(crew: CrewSystem) -> void:
+	_crew_system = crew
+	if _crew_system != null:
+		_crew_stance_name = _crew_system.get_stance_name()
+	_refresh_crew_stance_capsule()
+
+
+func _on_crew_stance_changed(stance_name: StringName) -> void:
+	_crew_stance_name = stance_name
+	_refresh_crew_stance_capsule()
+
+
+func _on_companion_recruited(_card_id: StringName, display_name: String) -> void:
+	_recruit_notice_text = "新同伴登船：%s" % display_name
+	if _report_active and _report_text != "":
+		if not _report_text.contains(_recruit_notice_text):
+			_report_text = "%s · %s" % [_report_text, _recruit_notice_text]
+	else:
+		_hint_text = _recruit_notice_text
+		if _status_label != null:
+			_status_label.add_theme_color_override("font_color", COLOR_ALIVE)
+	_refresh_status()
+	_refresh_crew_stance_capsule()
+
+
+func _refresh_crew_stance_capsule() -> void:
+	if _crew_stance_button == null:
+		return
+	var label: String = CrewSystem.stance_label_for_name(_crew_stance_name)
+	var roster_tags: String = _build_crew_roster_tags()
+	if roster_tags != "":
+		_crew_stance_button.text = "指令[%s]: %s [%s]" % [CrewSystem.STANCE_CYCLE_KEY_LABEL, label, roster_tags]
+	else:
+		_crew_stance_button.text = "指令[%s]: %s" % [CrewSystem.STANCE_CYCLE_KEY_LABEL, label]
+	var bg: Color = Color(0.18, 0.34, 0.48, 1.0)
+	match _crew_stance_name:
+		CrewSystem.STANCE_REPAIR:
+			bg = Color(0.48, 0.30, 0.14, 1.0)
+		CrewSystem.STANCE_BAIL:
+			bg = Color(0.14, 0.36, 0.46, 1.0)
+	_apply_compact_style(_crew_stance_button, true, bg)
+
+
+func _build_crew_roster_tags() -> String:
+	if _crew_system == null:
+		return ""
+	var tags: PackedStringArray = PackedStringArray()
+	for comp: CrewSystem.CompanionState in _crew_system.get_companions():
+		tags.append(comp.short_tag)
+	return "/".join(tags)
+
+
+func get_crew_stance_button() -> Button:
+	return _crew_stance_button
+
+
+func get_crew_stance_text() -> String:
+	return _crew_stance_button.text if _crew_stance_button != null else ""
+
+
+func get_recruit_notice_text() -> String:
+	return _recruit_notice_text
+
+
+func _exit_tree() -> void:
+	_unbind_undo_stack()
+	if EventBus.phase_changed.is_connected(_on_phase_changed):
+		EventBus.phase_changed.disconnect(_on_phase_changed)
+	if EventBus.day_started.is_connected(_on_day_started):
+		EventBus.day_started.disconnect(_on_day_started)
+	if EventBus.night_started.is_connected(_on_day_started):
+		EventBus.night_started.disconnect(_on_day_started)
+	if EventBus.summary_started.is_connected(_on_day_started):
+		EventBus.summary_started.disconnect(_on_day_started)
+	if EventBus.block_selection_changed.is_connected(_on_selection_changed):
+		EventBus.block_selection_changed.disconnect(_on_selection_changed)
+	if EventBus.placement_rejected.is_connected(_on_placement_rejected):
+		EventBus.placement_rejected.disconnect(_on_placement_rejected)
+	if EventBus.hull_changed.is_connected(_on_hull_changed):
+		EventBus.hull_changed.disconnect(_on_hull_changed)
+	if EventBus.night_report.is_connected(_on_night_report):
+		EventBus.night_report.disconnect(_on_night_report)
+	if EventBus.scrap_changed.is_connected(_on_scrap_changed):
+		EventBus.scrap_changed.disconnect(_on_scrap_changed)
+	if EventBus.build_preview_changed.is_connected(_on_build_preview_changed):
+		EventBus.build_preview_changed.disconnect(_on_build_preview_changed)
+	if EventBus.placement_rejected_detail.is_connected(_on_placement_rejected_detail):
+		EventBus.placement_rejected_detail.disconnect(_on_placement_rejected_detail)
+	if EventBus.breaker_tripped.is_connected(_on_breaker_tripped):
+		EventBus.breaker_tripped.disconnect(_on_breaker_tripped)
+	if EventBus.breaker_reset.is_connected(_on_breaker_reset):
+		EventBus.breaker_reset.disconnect(_on_breaker_reset)
+	if EventBus.overload_buffer_updated.is_connected(_on_overload_buffer_updated):
+		EventBus.overload_buffer_updated.disconnect(_on_overload_buffer_updated)
+	if EventBus.build_mode_changed.is_connected(_on_build_mode_changed):
+		EventBus.build_mode_changed.disconnect(_on_build_mode_changed)
+	if EventBus.camera_mode_changed.is_connected(_on_camera_mode_changed):
+		EventBus.camera_mode_changed.disconnect(_on_camera_mode_changed)
+	if EventBus.camera_zoom_changed.is_connected(_on_camera_zoom_changed):
+		EventBus.camera_zoom_changed.disconnect(_on_camera_zoom_changed)
+	if EventBus.crew_stance_changed.is_connected(_on_crew_stance_changed):
+		EventBus.crew_stance_changed.disconnect(_on_crew_stance_changed)
+	if EventBus.companion_recruited.is_connected(_on_companion_recruited):
+		EventBus.companion_recruited.disconnect(_on_companion_recruited)

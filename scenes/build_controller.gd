@@ -24,6 +24,10 @@ enum BuildMode {
 	BUILD_HULL_WALL = 5,
 	## M2 Step 1.7：铺设高架平台 1×1。
 	BUILD_PLATFORM = 6,
+	## M2：建造舱内水密隔墙 1×2。
+	BUILD_PARTITION = 7,
+	## 3a-fix：默认无工具态（右键轻点或再次按 X 退出工具）。
+	NONE = 8,
 }
 
 ## 悬停预览框的三种语义状态。
@@ -39,19 +43,21 @@ enum PreviewState {
 const SELECTION_KEYS: Array = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]
 const SELECTION_IDS: Array = [&"crate_1x1", &"mat_2x1", &"bulkhead_2x2", &"wall_gear_1x1", &"pump_1x1"]
 ## 建造工具的快捷键（白昼专用；主角移动键只在黑夜生效，互不冲突）。
-const TOOL_KEYS: Array = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_X]
+const TOOL_KEYS: Array = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_X]
 const TOOL_MODES: Array = [
 	BuildMode.EXPAND_DECK,
 	BuildMode.BUILD_LADDER,
 	BuildMode.BUILD_UPPER,
 	BuildMode.BUILD_HULL_WALL,
 	BuildMode.BUILD_PLATFORM,
+	BuildMode.BUILD_PARTITION,
 	BuildMode.REMOVE,
 ]
-const TOOL_KEY_LABELS: Array = ["Q", "W", "E", "R", "T", "X"]
+const TOOL_KEY_LABELS: Array = ["Q", "W", "E", "R", "T", "Y", "X"]
 const OK: StringName = &"ok"
 const REASON_NO_SCRAP: StringName = &"not_enough_scrap"
 const REASON_ACTOR_STANDING: StringName = &"actor_standing_here"
+const REASON_COMPARTMENT_HAS_PUMP: StringName = &"compartment_has_pump"
 
 var _grid: GridModel = null
 var _view: GridView = null
@@ -62,6 +68,7 @@ var _enabled: bool = false
 ## M2 扩展（未接入时保持纯 M1 行为）。
 var _ops: M2DeckOps = null
 var _economy: ScrapEconomy = null
+var _flood: FloodSystem = null
 var _mode: int = BuildMode.FURNITURE
 ## 主角当前所在格（M2：禁止把地面实体盖在角色脚下）。
 var _actor_cell: Vector2i = Vector2i(-1, -1)
@@ -69,6 +76,14 @@ var _actor_cell: Vector2i = Vector2i(-1, -1)
 var _refunded_segment_ids: Dictionary = {}
 ## 上一次广播出去的预览状态键：状态没变就不重复广播。
 var _last_preview_key: String = ""
+## 是否已收到过鼠标移动（避免无头自检无鼠标悬停时因镜头信号触发多余预览广播）。
+var _has_mouse_hover: bool = false
+## 无 CameraRig 独立单测时的右键轻点回退判定状态。
+var _fallback_right_pressed: bool = false
+var _fallback_right_dragged: bool = false
+var _fallback_right_press_pos: Vector2 = Vector2.ZERO
+## 3a-undo 白昼原子撤销栈（未绑定时不启用撤销入栈，保持旧单测零干扰）。
+var _undo_stack: BuildUndoStack = null
 
 
 ## 绑定网格、视图与方块目录。
@@ -83,6 +98,9 @@ func setup(grid: GridModel, view: GridView, catalog: Dictionary) -> void:
 	EventBus.block_selection_requested.connect(_on_selection_requested)
 	EventBus.player_cell_changed.connect(_on_player_cell_changed)
 	EventBus.furniture_crushed.connect(_on_furniture_crushed)
+	EventBus.camera_mode_changed.connect(_on_camera_changed)
+	EventBus.camera_zoom_changed.connect(_on_camera_changed)
+	EventBus.build_tool_cancel_requested.connect(_on_build_tool_cancel_requested)
 
 	if _catalog.is_empty():
 		push_error("BuildController: 方块目录为空，无法建造")
@@ -99,9 +117,77 @@ func setup_m2(ops: M2DeckOps, economy: ScrapEconomy) -> void:
 		_view.bind_deck_ops(ops)
 
 
+## 显式绑定水电核心（可选；未调用时从视图或父节点自动解析）。
+func bind_flood_system(flood: FloodSystem) -> void:
+	_flood = flood
+
+
+## 绑定白昼建造原子撤销栈。
+func bind_undo_stack(stack: BuildUndoStack) -> void:
+	_undo_stack = stack
+
+
+func get_undo_stack() -> BuildUndoStack:
+	return _undo_stack
+
+
+## 统一撤销入口（HUD 可视化按钮与 Ctrl+Z 共用）。
+func request_undo() -> bool:
+	if not _enabled or _undo_stack == null:
+		return false
+	return _undo_stack.undo()
+
+
+func export_refunded_segment_ids() -> Dictionary:
+	return _refunded_segment_ids.duplicate(true)
+
+
+func restore_refunded_segment_ids(data: Dictionary) -> void:
+	_refunded_segment_ids.clear()
+	for key: Variant in data.keys():
+		_refunded_segment_ids[key] = true
+
+
+## 撤销恢复后仅更新视图预览位置（不覆盖 HUD 轻提示）。
+func refresh_preview_after_undo() -> void:
+	if _view == null or _grid == null:
+		return
+	if _mode == BuildMode.NONE or not _has_mouse_hover:
+		_view.hide_preview()
+		return
+	var cell: Vector2i = _mouse_cell()
+	if not _grid.is_in_bounds(cell):
+		_view.hide_preview()
+		return
+	if _mode == BuildMode.FURNITURE and _current_definition() == null:
+		_view.hide_preview()
+		return
+	var preview: Dictionary = get_preview_state(cell)
+	_view.set_preview(preview["origin"], preview["size"], int(preview["state"]))
+
+
+func _resolve_flood_system() -> FloodSystem:
+	if _flood != null:
+		return _flood
+	if _view != null:
+		var view_flood: Variant = _view.get("_flood")
+		if view_flood is FloodSystem:
+			_flood = view_flood as FloodSystem
+			return _flood
+	var parent: Node = get_parent()
+	if parent != null:
+		var parent_flood: Variant = parent.get("_flood")
+		if parent_flood is FloodSystem:
+			_flood = parent_flood as FloodSystem
+			return _flood
+	return null
+
+
 ## 由场景在启动时告知当前阶段；阶段切换时也会自动调用。
 func set_phase(new_phase: int) -> void:
 	_enabled = new_phase == GameCycle.Phase.DAY
+	if _undo_stack != null:
+		_undo_stack.set_phase(new_phase)
 	if not _enabled and _view != null:
 		_view.hide_preview()
 
@@ -109,7 +195,18 @@ func set_phase(new_phase: int) -> void:
 ## 切换建造模式。工具栏通过 EventBus.build_mode_changed 也能触发。
 func set_mode(mode: int) -> void:
 	_mode = mode
+	if mode == BuildMode.NONE:
+		_selected_id = &""
+		EventBus.block_selection_changed.emit(&"")
+		if _view != null:
+			_view.hide_preview()
 	EventBus.build_mode_changed.emit(mode)
+
+
+## 取消当前选中的建造/删除工具，切回无工具态。
+func cancel_tool() -> void:
+	set_mode(BuildMode.NONE)
+	_emit_preview(PreviewState.OK, Vector2i(-1, -1), OK, M2DeckOps.DETAIL_NONE)
 
 
 func get_mode() -> int:
@@ -128,27 +225,58 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var key_event: InputEventKey = event
 		if key_event.pressed and not key_event.echo:
-			_handle_key(key_event.keycode)
+			if key_event.keycode == KEY_Z and (key_event.ctrl_pressed or key_event.meta_pressed) and not key_event.alt_pressed:
+				request_undo()
+				if is_inside_tree() and get_viewport() != null:
+					get_viewport().set_input_as_handled()
+				return
+			if not key_event.ctrl_pressed and not key_event.meta_pressed and not key_event.alt_pressed:
+				_handle_key(key_event.keycode)
 		return
 
 	if event is InputEventMouseMotion:
-		_update_preview()
+		var motion_event: InputEventMouseMotion = event
+		_has_mouse_hover = true
+		if _fallback_right_pressed:
+			if motion_event.position.distance_to(_fallback_right_press_pos) >= CameraRig.RIGHT_DRAG_THRESHOLD_PX:
+				_fallback_right_dragged = true
+		_update_preview_at_cell(_view.viewport_point_to_grid(motion_event.position))
 		return
 
 	if event is InputEventMouseButton:
 		var mouse_event: InputEventMouseButton = event
-		if not mouse_event.pressed:
-			return
-		var cell: Vector2i = _mouse_cell()
-		if mouse_event.button_index == MOUSE_BUTTON_LEFT:
+		if mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed:
+			var cell: Vector2i = _view.viewport_point_to_grid(mouse_event.position)
 			_build_at(cell)
-		elif mouse_event.button_index == MOUSE_BUTTON_RIGHT:
-			remove_at(cell)
+			return
+		# 鼠标右键彻底不再承担删除操作；无 CameraRig 时回退处理轻点取消工具。
+		if mouse_event.button_index == MOUSE_BUTTON_RIGHT and not _has_active_camera_rig():
+			if mouse_event.pressed:
+				_fallback_right_pressed = true
+				_fallback_right_dragged = false
+				_fallback_right_press_pos = mouse_event.position
+			elif _fallback_right_pressed:
+				var was_dragged: bool = _fallback_right_dragged
+				_fallback_right_pressed = false
+				_fallback_right_dragged = false
+				if not was_dragged:
+					cancel_tool()
 
 
-## 按当前模式在目标格执行建造。
+func _has_active_camera_rig() -> bool:
+	if not is_inside_tree():
+		return false
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return false
+	return vp.get_camera_2d() is CameraRig
+
+
+## 按当前模式在目标格执行建造（NONE 无工具态不执行任何放置或拆除）。
 func _build_at(cell: Vector2i) -> void:
 	match _mode:
+		BuildMode.NONE:
+			return
 		BuildMode.EXPAND_DECK:
 			_try_expand_deck(cell)
 		BuildMode.BUILD_LADDER:
@@ -159,8 +287,13 @@ func _build_at(cell: Vector2i) -> void:
 			_try_build_hull_wall(cell)
 		BuildMode.BUILD_PLATFORM:
 			_try_build_platform(cell)
+		BuildMode.BUILD_PARTITION:
+			_try_build_partition(cell)
 		BuildMode.REMOVE:
-			_try_remove_m2(cell)
+			if _ops != null:
+				_try_remove_m2(cell)
+			else:
+				remove_at(cell)
 		_:
 			place_at(cell)
 
@@ -170,6 +303,12 @@ func _handle_key(keycode: Key) -> void:
 	if index >= 0:
 		set_mode(BuildMode.FURNITURE)
 		select_block(SELECTION_IDS[index])
+		return
+	if keycode == KEY_X:
+		if _mode == BuildMode.REMOVE:
+			cancel_tool()
+		else:
+			set_mode(BuildMode.REMOVE)
 		return
 	var tool_index: int = TOOL_KEYS.find(keycode)
 	if tool_index >= 0:
@@ -235,7 +374,16 @@ func _check_ground_row(cell: Vector2i, definition: BlockDefinition) -> StringNam
 func _update_preview() -> void:
 	if _grid == null or _view == null:
 		return
-	var cell: Vector2i = _mouse_cell()
+	_update_preview_at_cell(_mouse_cell())
+
+
+func _update_preview_at_cell(cell: Vector2i) -> void:
+	if _grid == null or _view == null:
+		return
+	if _mode == BuildMode.NONE:
+		_view.hide_preview()
+		_emit_preview(PreviewState.OK, cell, OK, M2DeckOps.DETAIL_NONE)
+		return
 	if not _grid.is_in_bounds(cell):
 		_view.hide_preview()
 		_emit_preview(PreviewState.BAD, cell, GridModel.REASON_OUT_OF_BOUNDS, M2DeckOps.DETAIL_NONE)
@@ -305,7 +453,7 @@ func _preview_shape(cell: Vector2i) -> Dictionary:
 			var definition: BlockDefinition = _current_definition()
 			if definition != null:
 				size = definition.size
-		BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER:
+		BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER, BuildMode.BUILD_PARTITION:
 			if _ops != null:
 				var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
 				if deck != null:
@@ -327,9 +475,11 @@ func _mode_cost() -> int:
 			return _ops.get_cost_hull_wall()
 		BuildMode.BUILD_PLATFORM:
 			return _ops.get_cost_platform()
+		BuildMode.BUILD_PARTITION:
+			return _ops.get_cost_partition()
 		BuildMode.BUILD_UPPER:
 			return _ops.get_cost_upper()
-		BuildMode.REMOVE:
+		BuildMode.REMOVE, BuildMode.NONE:
 			return 0
 		_:
 			var definition: BlockDefinition = _current_definition()
@@ -369,6 +519,10 @@ func _check_current_mode(cell: Vector2i) -> StringName:
 			if _ops == null:
 				return M2DeckOps.ERR_WRONG_ROW
 			return _ops.check_build_platform(cell)
+		BuildMode.BUILD_PARTITION:
+			if _ops == null:
+				return M2DeckOps.ERR_WRONG_ROW
+			return _ops.check_build_partition(cell)
 		BuildMode.BUILD_UPPER:
 			if _ops == null:
 				return M2DeckOps.ERR_WRONG_ROW
@@ -386,7 +540,20 @@ func _check_current_mode(cell: Vector2i) -> StringName:
 			var row_reason: StringName = _check_ground_row(cell, definition)
 			if row_reason != OK:
 				return row_reason
-			return _grid.check_placement(cell, definition.size, definition.slot_layer)
+			var grid_reason: StringName = _grid.check_placement(cell, definition.size, definition.slot_layer)
+			if grid_reason != GridModel.REASON_OK:
+				return grid_reason
+			return _check_furniture_constraints(cell, definition)
+
+
+func _check_furniture_constraints(cell: Vector2i, definition: BlockDefinition) -> StringName:
+	if definition == null:
+		return OK
+	if definition.id == FloodSystem.PUMP_BLOCK_ID or definition.traits.has(FloodSystem.PUMP_TRAIT):
+		var flood: FloodSystem = _resolve_flood_system()
+		if flood != null and flood.has_pump_in_compartment_at(cell):
+			return REASON_COMPARTMENT_HAS_PUMP
+	return OK
 
 
 ## —— M1：家具放置 ——
@@ -410,6 +577,11 @@ func place_at(cell: Vector2i) -> bool:
 		EventBus.placement_rejected.emit(reason, cell, definition.size)
 		return false
 
+	var constraint_reason: StringName = _check_furniture_constraints(cell, definition)
+	if constraint_reason != OK:
+		EventBus.placement_rejected.emit(constraint_reason, cell, definition.size)
+		return false
+
 	# 拆除模式下只走拆除管线，绝不触发家具放置扣费。
 	if _mode == BuildMode.REMOVE:
 		return false
@@ -421,6 +593,11 @@ func place_at(cell: Vector2i) -> bool:
 			return false
 
 	var cost: int = _furniture_cost(definition.id)
+	if _economy != null and cost > 0 and not _economy.can_afford(cost):
+		EventBus.placement_rejected.emit(REASON_NO_SCRAP, cell, definition.size)
+		return false
+
+	var undo_snap: Dictionary = _capture_undo_snapshot("放置%s" % definition.display_name)
 	var spent: bool = false
 	if _economy != null and cost > 0:
 		if not _economy.spend_scrap(cost, ScrapEconomy.REASON_BUILD):
@@ -444,6 +621,7 @@ func place_at(cell: Vector2i) -> bool:
 		EventBus.placement_rejected.emit(GridModel.REASON_OCCUPIED, cell, definition.size)
 		return false
 
+	_push_undo_snapshot(undo_snap)
 	var occupant: GridModel.Occupant = _grid.get_occupant(occupant_id)
 	if occupant != null:
 		_view.add_block_visual(occupant, definition)
@@ -477,6 +655,7 @@ func remove_at(cell: Vector2i) -> bool:
 		origin = occupant.origin
 		block_id = occupant.block_type
 
+	var undo_snap: Dictionary = _capture_undo_snapshot("拆除家具")
 	_grid.remove_occupant(occupant_id)
 	_view.remove_block_visual(occupant_id)
 
@@ -485,6 +664,7 @@ func remove_at(cell: Vector2i) -> bool:
 		if refund > 0:
 			_economy.add_scrap(refund, ScrapEconomy.REASON_REFUND)
 
+	_push_undo_snapshot(undo_snap)
 	EventBus.block_removed.emit(block_id, origin, occupant_id)
 	EventBus.grid_changed.emit()
 	return true
@@ -492,8 +672,18 @@ func remove_at(cell: Vector2i) -> bool:
 
 ## —— M2：动态扩建 ——
 
-## 统一的“扣费 → 应用 → 失败回滚”管线。
-func _pay_and_apply(cost: int, apply: Callable, cell: Vector2i, size: Vector2i) -> bool:
+## 统一的“校验余款 → 采集快照 → 扣费 → 应用 → 失败回滚”管线。
+func _pay_and_apply(
+	cost: int,
+	apply: Callable,
+	cell: Vector2i,
+	size: Vector2i,
+	action_label: String = "建造结构"
+) -> bool:
+	if cost > 0 and not _economy.can_afford(cost):
+		EventBus.placement_rejected.emit(REASON_NO_SCRAP, cell, size)
+		return false
+	var undo_snap: Dictionary = _capture_undo_snapshot(action_label)
 	var spent: bool = false
 	if cost > 0:
 		if not _economy.spend_scrap(cost, ScrapEconomy.REASON_BUILD):
@@ -505,6 +695,7 @@ func _pay_and_apply(cost: int, apply: Callable, cell: Vector2i, size: Vector2i) 
 		if spent:
 			_economy.add_scrap(cost, ScrapEconomy.REASON_REFUND)
 		return false
+	_push_undo_snapshot(undo_snap)
 	EventBus.grid_changed.emit()
 	return true
 
@@ -527,7 +718,8 @@ func _try_expand_deck(cell: Vector2i) -> bool:
 		_ops.get_cost_expand(),
 		func() -> bool: return _ops.apply_expand_deck(deck_index, column),
 		cell,
-		Vector2i(1, 2)
+		Vector2i(1, 2),
+		"扩建甲板"
 	)
 
 
@@ -543,7 +735,8 @@ func _try_build_ladder(cell: Vector2i) -> bool:
 		_ops.get_cost_ladder(),
 		func() -> bool: return _ops.apply_build_ladder(target),
 		cell,
-		Vector2i(1, 1)
+		Vector2i(1, 1),
+		"架设梯子"
 	)
 
 
@@ -559,7 +752,8 @@ func _try_build_hull_wall(cell: Vector2i) -> bool:
 		_ops.get_cost_hull_wall(),
 		func() -> bool: return _ops.apply_build_hull_wall(target),
 		cell,
-		Vector2i(1, 1)
+		Vector2i(1, 1),
+		"建造舱壁"
 	)
 
 
@@ -575,7 +769,25 @@ func _try_build_platform(cell: Vector2i) -> bool:
 		_ops.get_cost_platform(),
 		func() -> bool: return _ops.apply_build_platform(target),
 		cell,
-		Vector2i(1, 1)
+		Vector2i(1, 1),
+		"铺设平台"
+	)
+
+
+func _try_build_partition(cell: Vector2i) -> bool:
+	if not _enabled or _ops == null or _economy == null:
+		return false
+	var reason: StringName = _ops.check_build_partition(cell)
+	if reason != M2DeckOps.OK:
+		EventBus.placement_rejected.emit(reason, cell, Vector2i(1, 2))
+		return false
+	var target: Vector2i = cell
+	return _pay_and_apply(
+		_ops.get_cost_partition(),
+		func() -> bool: return _ops.apply_build_partition(target),
+		cell,
+		Vector2i(1, 2),
+		"建造隔墙"
 	)
 
 
@@ -597,7 +809,8 @@ func _try_build_upper_deck(cell: Vector2i) -> bool:
 		_ops.get_cost_upper(),
 		func() -> bool: return _ops.apply_build_upper_deck(deck_index, column),
 		cell,
-		Vector2i(1, 2)
+		Vector2i(1, 2),
+		"加盖上层"
 	)
 
 
@@ -637,6 +850,7 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 				block_id = first.block_type
 				origin = first.origin
 
+	var undo_snap: Dictionary = _capture_undo_snapshot(_removal_action_label(removal_type))
 	var applied: Dictionary = _ops.apply_remove_at(cell)
 	if StringName(applied["reason"]) != M2DeckOps.OK:
 		return false
@@ -644,6 +858,7 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 	# 悬停 / 点击外缘舷窗 / 点空格一律不产生任何废料。
 	if not bool(applied.get("removed", false)):
 		return false
+	_push_undo_snapshot(undo_snap)
 
 	if removal_type == M2DeckOps.REMOVE_FURNITURE:
 		for occupant_id: int in occupant_ids:
@@ -717,5 +932,73 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 
 func _on_build_mode_changed(mode: int) -> void:
 	_mode = mode
+	if mode == BuildMode.NONE:
+		_selected_id = &""
+		EventBus.block_selection_changed.emit(&"")
+		if _view != null:
+			_view.hide_preview()
+		_emit_preview(PreviewState.OK, Vector2i(-1, -1), OK, M2DeckOps.DETAIL_NONE)
+		return
 	# 换工具后立刻刷新悬停预览：不必等鼠标移动。
 	_update_preview()
+
+
+func _on_build_tool_cancel_requested() -> void:
+	if _enabled:
+		cancel_tool()
+
+
+func _on_camera_changed(_arg: Variant = null) -> void:
+	if _enabled and _has_mouse_hover:
+		_update_preview()
+
+
+func _capture_undo_snapshot(label: String) -> Dictionary:
+	if _undo_stack == null or not _enabled:
+		return {}
+	return _undo_stack.capture_snapshot(label)
+
+
+func _push_undo_snapshot(snap: Dictionary) -> void:
+	if _undo_stack != null and not snap.is_empty():
+		_undo_stack.push_snapshot(snap)
+
+
+func _removal_action_label(removal_type: StringName) -> String:
+	match removal_type:
+		M2DeckOps.REMOVE_FURNITURE:
+			return "拆除家具"
+		M2DeckOps.REMOVE_DECK:
+			return "拆除甲板"
+		M2DeckOps.REMOVE_LADDER:
+			return "拆除梯子"
+		M2DeckOps.REMOVE_HULL_WALL:
+			return "拆除舱壁"
+		M2DeckOps.REMOVE_SLAB:
+			return "打通楼板"
+		M2DeckOps.REMOVE_PLATFORM:
+			return "拆除平台"
+		M2DeckOps.REMOVE_PARTITION:
+			return "拆除隔墙"
+	return "拆除结构"
+
+
+func _exit_tree() -> void:
+	if EventBus.phase_changed.is_connected(_on_phase_changed):
+		EventBus.phase_changed.disconnect(_on_phase_changed)
+	if EventBus.grid_changed.is_connected(_on_grid_changed):
+		EventBus.grid_changed.disconnect(_on_grid_changed)
+	if EventBus.build_mode_changed.is_connected(_on_build_mode_changed):
+		EventBus.build_mode_changed.disconnect(_on_build_mode_changed)
+	if EventBus.block_selection_requested.is_connected(_on_selection_requested):
+		EventBus.block_selection_requested.disconnect(_on_selection_requested)
+	if EventBus.player_cell_changed.is_connected(_on_player_cell_changed):
+		EventBus.player_cell_changed.disconnect(_on_player_cell_changed)
+	if EventBus.furniture_crushed.is_connected(_on_furniture_crushed):
+		EventBus.furniture_crushed.disconnect(_on_furniture_crushed)
+	if EventBus.camera_mode_changed.is_connected(_on_camera_changed):
+		EventBus.camera_mode_changed.disconnect(_on_camera_changed)
+	if EventBus.camera_zoom_changed.is_connected(_on_camera_changed):
+		EventBus.camera_zoom_changed.disconnect(_on_camera_changed)
+	if EventBus.build_tool_cancel_requested.is_connected(_on_build_tool_cancel_requested):
+		EventBus.build_tool_cancel_requested.disconnect(_on_build_tool_cancel_requested)
