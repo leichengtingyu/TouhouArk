@@ -65,6 +65,12 @@ func _ready() -> void:
 	_test_dawn_settlement()
 	_test_view_layer()
 	_test_ladder_feel()
+	_test_ladder_2b1_feel()
+	_test_upper_over_ladder_flood_merge()
+	_test_broken_window_sync_and_exterior_adjacency()
+	_test_p0_power_water_atrium_hotfix()
+	_test_n1_spatial_arbitration_trend_and_buffer()
+	_test_n2_dawn_settlement_hud()
 
 	print("")
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
@@ -160,6 +166,7 @@ func _build_world() -> void:
 	_flood = FloodSystem.new()
 	_flood.setup(_grid, _ops, _config.get("flood", {}) as Dictionary)
 	_player.bind_flood_system(_flood)
+	_player.bind_hazard_manager(_hazards)
 	_view.bind_flood_system(_flood)
 
 	_hud = SandboxHud.new()
@@ -172,14 +179,9 @@ func _build_world() -> void:
 	_flood.dawn_damage_requested.connect(_on_dawn_damage)
 
 
-## 与 m2_sandbox 保持一致的长按 E 优先级：修补危机 > 塞钱箱合闸 > 手动舀水。
+## 与 m2_sandbox 保持一致的长按 E 空间意图仲裁：离谁更近先响应谁；同格/等距停电优先合闸 > 修补危机 > 舀水。
 func _on_player_repair_held(delta: float) -> void:
-	var cell: Vector2i = _player.get_grid_cell()
-	if _hazards.repair_near(cell, delta):
-		_player.set_interaction_consumed(true)
-		return
-	if _flood.hold_breaker_reset(cell, delta):
-		_player.set_interaction_consumed(true)
+	_player.execute_prioritized_interact(delta, _hazards)
 
 
 func _on_dawn_damage(amount: int) -> void:
@@ -953,6 +955,591 @@ func _test_ladder_feel() -> void:
 	_player.set_active(false)
 	_player.advance(1.0)
 	_check("冻结状态下按住上键不移动", _player.get_grid_cell() == Vector2i(4, 8))
+
+
+# —— M2 Step 2b-1：y_slab 连爬无卡顿、梯口楼层吸附、半空离梯自然下落 ——
+
+func _test_ladder_2b1_feel() -> void:
+	print("[step2b-1 y_slab 跨层与梯口吸附/离梯闭环]")
+
+	# 1. 经过 y_slab 夹层 + 旁侧挑高开口/承重舱壁时，W/S 连续跨越多层匀速无卡顿。
+	_rebuild_world()
+	_set_scrap(4000)
+	_check("架设一层梯子 (4,6)", _controller._try_build_ladder(Vector2i(4, 6)))
+	_check("加盖二层 (4,5)", _controller._try_build_upper_deck(Vector2i(4, 5)))
+	_check("加盖二层 (5,5)", _controller._try_build_upper_deck(Vector2i(5, 5)))
+	_check("加盖二层 (6,5)", _controller._try_build_upper_deck(Vector2i(6, 5)))
+	_check("拆 (5,6) 打通挑高开口", _controller._try_remove_m2(Vector2i(5, 6)))
+	_check("架设二层梯子 (4,3)", _controller._try_build_ladder(Vector2i(4, 3)))
+	_check("加盖三层 (4,2)", _controller._try_build_upper_deck(Vector2i(4, 2)))
+	_check("加盖三层 (5,2)", _controller._try_build_upper_deck(Vector2i(5, 2)))
+	_check("加盖三层 (6,2)", _controller._try_build_upper_deck(Vector2i(6, 2)))
+	_check("(6,3) 改建为承重舱壁 HULL_WALL", _controller._try_build_hull_wall(Vector2i(6, 3)))
+	_check("(5,6) 确认为 ATRIUM_OPEN", _grid.get_cell_type(Vector2i(5, 6)) == GridModel.CellType.ATRIUM_OPEN)
+	_check("(6,3) 确认为 HULL_WALL", _grid.get_cell_type(Vector2i(6, 3)) == GridModel.CellType.HULL_WALL)
+
+	_player.set_active(true)
+	_player.try_move(Vector2i(-1, 0))
+	_player.advance(2.0)
+	_check("位于底层梯列 (4,8)", _player.get_grid_cell() == Vector2i(4, 8))
+
+	_player.set_climb_hold(-1)
+	var up_stalls: int = 0
+	for _frame: int in range(200):
+		var prev_y: float = _player.position.y
+		_player.advance(0.016)
+		if _player.get_grid_cell() == Vector2i(4, 2) and not _player.is_moving():
+			break
+		if _player.position.y >= prev_y - 0.01:
+			up_stalls += 1
+	_check("旁侧有挑高与舱壁时 W 连续跨层直达三层 (4,2)", _player.get_grid_cell() == Vector2i(4, 2))
+	_check("连续上爬经过 y_slab 无任何卡顿帧", up_stalls == 0)
+
+	_player.set_climb_hold(1)
+	var down_stalls: int = 0
+	for _frame: int in range(200):
+		var prev_y: float = _player.position.y
+		_player.advance(0.016)
+		if _player.get_grid_cell() == Vector2i(4, 8) and not _player.is_moving():
+			break
+		if _player.position.y <= prev_y + 0.01:
+			down_stalls += 1
+	_player.set_climb_hold(0)
+	_check("按住 S 连续跨层下梯直达一层 (4,8)", _player.get_grid_cell() == Vector2i(4, 8))
+	_check("连续下爬经过 y_slab 无任何卡顿帧", down_stalls == 0)
+
+	# 2. 梯口楼层吸附容错（偏移约 0.3–0.4 格时按 A/D 自动吸附到目标地板平面并横向迈出）。
+	_rebuild_world()
+	_set_scrap(4000)
+	_controller._try_build_ladder(Vector2i(4, 6))
+	_controller._try_build_upper_deck(Vector2i(4, 5))
+	_controller._try_build_upper_deck(Vector2i(5, 5))
+	_controller._try_build_upper_deck(Vector2i(6, 5))
+	_player.set_active(true)
+	_player.try_move(Vector2i(-1, 0))
+	_player.advance(2.0)
+	_player.try_move(Vector2i(0, -1))
+	_player.advance(2.0)
+	_player.try_move(Vector2i(0, -1))
+	_player.advance(2.0)
+	_check("停在过渡行梯子 (4,6)", _player.get_grid_cell() == Vector2i(4, 6))
+
+	# 2a. 向二层上爬中途距 (4,5) 约 0.35 格时按右键（D）：触发楼层吸附并走到 (5,5)。
+	_check("开始向上爬往二层 (4,5)", _player.try_move(Vector2i(0, -1)))
+	_player.advance(0.19)
+	var offset_to_deck1: float = (_player.position.y - _player._cell_to_position(Vector2i(4, 5)).y) / float(_grid.cell_size)
+	_check("偏移处于 0.3~0.4 格容差区间", offset_to_deck1 >= 0.30 and offset_to_deck1 <= 0.40)
+	_check("偏移 0.35 格时按右键触发楼层吸附", _player.try_move(Vector2i(1, 0)))
+	_player.advance(2.0)
+	_check("吸附并走出到达二层地板 (5,5)", _player.get_grid_cell() == Vector2i(5, 5) and not _player.is_moving())
+	_check("吸附后脚部准确对齐二层地板平面", is_equal_approx(_player.position.y, _player._cell_to_position(Vector2i(5, 5)).y))
+	_check("切回行走状态后可继续右行到 (6,5)", _player.try_move(Vector2i(1, 0)))
+	_player.advance(2.0)
+	_check("顺利走到 (6,5)", _player.get_grid_cell() == Vector2i(6, 5))
+
+	# 2b. 向一层下爬中途距 (4,8) 约 0.35 格时按右键：吸附落回一层地板 (5,8)。
+	_player.try_move(Vector2i(-1, 0))
+	_player.advance(2.0)
+	_player.try_move(Vector2i(-1, 0))
+	_player.advance(2.0)
+	_player.try_move(Vector2i(0, 1))
+	_player.advance(2.0)
+	_player.try_move(Vector2i(0, 1))
+	_player.advance(2.0)
+	_check("位于一层梯井 (4,7)", _player.get_grid_cell() == Vector2i(4, 7))
+	_check("开始向下爬往一层 (4,8)", _player.try_move(Vector2i(0, 1)))
+	_player.advance(0.19)
+	var offset_to_deck0: float = (_player._cell_to_position(Vector2i(4, 8)).y - _player.position.y) / float(_grid.cell_size)
+	_check("距一层地板偏移处于 0.3~0.4 格区间", offset_to_deck0 >= 0.30 and offset_to_deck0 <= 0.40)
+	_check("距一层 0.35 格时按右键触发楼层吸附", _player.try_move(Vector2i(1, 0)))
+	_player.advance(2.0)
+	_check("吸附并走出到达一层地板 (5,8)", _player.get_grid_cell() == Vector2i(5, 8) and not _player.is_moving())
+	_check("吸附后脚部准确对齐一层地板平面", is_equal_approx(_player.position.y, _player._cell_to_position(Vector2i(5, 8)).y))
+
+	# 2c. 吸附方向正对隔墙 PARTITION 时拒绝穿墙且保持继续爬梯响应。
+	_controller.set_phase(GameCycle.Phase.DAY)
+	_grid.set_cell_type(Vector2i(5, 5), GridModel.CellType.PARTITION)
+	_player.try_move(Vector2i(-1, 0))
+	_player.advance(2.0)
+	_player.try_move(Vector2i(0, -1))
+	_player.advance(2.0)
+	_player.try_move(Vector2i(0, -1))
+	_player.advance(2.0)
+	_check("开始上爬靠近隔墙行", _player.try_move(Vector2i(0, -1)))
+	_player.advance(0.19)
+	_check("吸附方向正对隔墙 PARTITION 时拒绝穿墙", not _player.try_move(Vector2i(1, 0)))
+	_player.advance(2.0)
+	_check("被隔墙拒绝后仍继续爬达 (4,5)", _player.get_grid_cell() == Vector2i(4, 5))
+
+	# 3. 半空/非楼层格（挑高梯井格与 y_slab 旁邻挑高开口）按 A/D 脱离下落，不再僵死。
+	_rebuild_world()
+	_set_scrap(4000)
+	_controller._try_build_ladder(Vector2i(4, 6))
+	_controller._try_build_upper_deck(Vector2i(4, 5))
+	_controller._try_build_upper_deck(Vector2i(5, 5))
+	_controller._try_remove_m2(Vector2i(5, 6))
+	_player.set_active(true)
+	_player.try_move(Vector2i(-1, 0))
+	_player.advance(2.0)
+	_player.try_move(Vector2i(0, -1))
+	_player.advance(2.0)
+	_check("停在挑高梯井半空 (4,7)", _player.get_grid_cell() == Vector2i(4, 7))
+
+	# 3a. 左侧 (3,7) 是船体最外缘舷窗 WINDOW 且 (3,8) 是 VOID：拒绝穿窗且不掉进海里，仍可继续爬梯。
+	_check("半空左侧正对实心舷窗 WINDOW 时拒绝穿墙", not _player.try_move(Vector2i(-1, 0)))
+	_check("被舷窗阻挡后仍停在梯井 (4,7)", _player.get_grid_cell() == Vector2i(4, 7))
+	_check("被阻挡后仍可即时向上爬到 (4,6)", _player.try_move(Vector2i(0, -1)))
+	_player.advance(2.0)
+	_check("到达 y_slab 梯格 (4,6)", _player.get_grid_cell() == Vector2i(4, 6))
+
+	# 3b. 在 y_slab 梯格 (4,6) 旁邻挑高开口 (5,6) 按右键：主动松梯脱离并自然落回底层地板 (5,8)。
+	_check("y_slab 旁邻挑高开口按右键主动松梯脱离", _player.try_move(Vector2i(1, 0)))
+	_check("进入离梯重力下落状态", _player.is_falling() and _player.is_moving())
+	var fall_frames: int = 0
+	var moved_right_while_falling: bool = false
+	var moved_down_while_falling: bool = false
+	var init_pos: Vector2 = _player.position
+	for _frame: int in range(180):
+		_player.advance(0.016)
+		fall_frames += 1
+		if _player.position.x > init_pos.x + 1.0:
+			moved_right_while_falling = true
+		if _player.position.y > init_pos.y + 1.0:
+			moved_down_while_falling = true
+		if not _player.is_falling() and not _player.is_moving():
+			break
+	_check("下落过程中先产生轻度横向位移并受重力下坠", moved_right_while_falling and moved_down_while_falling)
+	_check("从 y_slab 脱离后自然落回底层地板 (5,8)", _player.get_grid_cell() == Vector2i(5, 8) and fall_frames < 180)
+	_check("落地后站稳且位置精确对齐地板", _player.is_on_solid_cell() and is_equal_approx(_player.position.y, _player._cell_to_position(Vector2i(5, 8)).y))
+	_check("落地后可立即向左走回梯底 (4,8)", _player.try_move(Vector2i(-1, 0)))
+	_player.advance(2.0)
+	_check("回到梯底 (4,8) 并可重新起爬", _player.get_grid_cell() == Vector2i(4, 8) and _player.try_move(Vector2i(0, -1)))
+	_player.advance(2.0)
+	_check("重新爬回梯井 (4,7)", _player.get_grid_cell() == Vector2i(4, 7))
+
+	# 3c. 在挑高半空梯井 (4,7) 按右键：直接松梯落回下方地板 (5,8)，绝不僵停在半空。
+	_check("在挑高半空梯井 (4,7) 按右键脱离梯子", _player.try_move(Vector2i(1, 0)))
+	_check("进入重力下落状态", _player.is_falling())
+	_player.advance(2.0)
+	_check("半空梯井脱离后顺利落回地板 (5,8)", _player.get_grid_cell() == Vector2i(5, 8) and not _player.is_falling())
+
+	# 3d. y_slab 旁邻为承重舱壁 HULL_WALL 时拒绝横穿，但上下爬梯保持即时响应。
+	_rebuild_world()
+	_set_scrap(4000)
+	_controller._try_build_ladder(Vector2i(4, 6))
+	_controller._try_build_upper_deck(Vector2i(4, 5))
+	_controller._try_build_upper_deck(Vector2i(5, 5))
+	_check("在 (5,6) 改建承重舱壁 HULL_WALL", _controller._try_build_hull_wall(Vector2i(5, 6)))
+	_player.set_active(true)
+	_player.try_move(Vector2i(-1, 0))
+	_player.advance(2.0)
+	_player.try_move(Vector2i(0, -1))
+	_player.advance(2.0)
+	_player.try_move(Vector2i(0, -1))
+	_player.advance(2.0)
+	_check("停在 y_slab 梯格 (4,6)", _player.get_grid_cell() == Vector2i(4, 6))
+	_check("旁邻为承重舱壁 HULL_WALL 时拒绝穿墙", not _player.try_move(Vector2i(1, 0)))
+	_check("被 HULL_WALL 拒绝后仍可即时上爬二层 (4,5)", _player.try_move(Vector2i(0, -1)))
+	_player.advance(2.0)
+	_check("顺利上达二层 (4,5)", _player.get_grid_cell() == Vector2i(4, 5))
+	_player.set_active(false)
+
+
+## M2 Step 2b-2 —— 覆盖室外梯子建上层后的分舱合并与水位守恒验证。
+func _test_upper_over_ladder_flood_merge() -> void:
+	print("[step2b-2 覆盖梯子建上层后的分舱合并与水位迁移]")
+	_rebuild_world()
+	_set_scrap(4000)
+	_controller._try_build_ladder(Vector2i(4, 6))
+	_controller._try_build_upper_deck(Vector2i(4, 5))
+	_controller._try_build_ladder(Vector2i(6, 6))
+	_controller._try_build_upper_deck(Vector2i(6, 5))
+	_flood.set_level_at(Vector2i(4, 5), 40.0)
+	var before_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 5))
+	var before_raw: float = before_comp.level * before_comp.capacity_factor
+	_check("扩建前 (4,5) 与 (6,5) 属于不同分舱", before_comp.id != _flood.get_compartment_at(Vector2i(6, 5)).id)
+
+	# 在中间列 (5,6) 先有梯子（并模拟室外梯占位 (5,4..5)），再扩建上层 (5,5)。
+	_controller._try_build_ladder(Vector2i(5, 6))
+	_grid.set_cell_type(Vector2i(5, 4), GridModel.CellType.LADDER)
+	_grid.set_cell_type(Vector2i(5, 5), GridModel.CellType.LADDER)
+	_check("中间列允许上层扩建覆盖已有梯子", _controller._try_build_upper_deck(Vector2i(5, 5)))
+	_check("新建列仍保留过渡梯 (5,6)", _grid.is_ladder(Vector2i(5, 6)))
+	# 因为 (5,4..5) 原本有梯子，未生成隔墙，三列直接合拢为同一二层分舱且总水量守恒。
+	var comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 5))
+	_check("覆盖梯子后 (4,5)(5,5)(6,5) 合并进同一分舱", comp != null and comp.total_columns == 3)
+	_check("合并后各列水位一致且总水量守恒",
+		is_equal_approx(_flood.get_level_at(Vector2i(4, 5)), _flood.get_level_at(Vector2i(6, 5))) \
+		and is_equal_approx(comp.level * comp.capacity_factor, before_raw))
+
+
+## M2 Step 2b-3 —— 破窗贴图修复/黎明复原同步 + 凹字形外舷窗与内化墙逻辑一致校验。
+func _test_broken_window_sync_and_exterior_adjacency() -> void:
+	print("[step2b-3 破窗复原与外舷窗邻接判定]")
+	_rebuild_world()
+	_set_scrap(4000)
+
+	# 1. 修好撞窗危机瞬间，GridView 破窗贴图立即复原为 porthole_window。
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_check("外缘舷窗 (3,7) 刷出撞窗危机", _hazards.spawn_at(&"window_threat", Vector2i(3, 7)))
+	_check("危机触发后视图进入破损态", _view.is_cell_broken_window(Vector2i(3, 7)) and _view.get_cell_art_key(Vector2i(3, 7)) == "porthole_window_broken")
+	_check("玩家修好破窗危机", _hazards.repair_near(Vector2i(4, 7), 10.0))
+	_check("修好瞬间破窗标记清零", not _view.is_cell_broken_window(Vector2i(3, 7)))
+	_check("修好瞬间贴图恢复 porthole_window", _view.get_cell_art_key(Vector2i(3, 7)) == "porthole_window")
+
+	# 2. 夜间结束进入黎明结算/白昼时，残留破窗与漏水一律同步清理，绝不在白昼留假破窗。
+	_check("右外缘舷窗 (8,7) 刷出撞窗危机", _hazards.spawn_at(&"window_threat", Vector2i(8, 7)))
+	_check("底层甲板 (5,8) 刷出漏水危机", _hazards.spawn_at(&"leak", Vector2i(5, 8)))
+	_check("夜间破窗态与漏水贴图已激活", _view.is_cell_broken_window(Vector2i(8, 7)) and _view.has_leak_art(Vector2i(5, 8)))
+	_hazards.set_phase(GameCycle.Phase.SUMMARY)
+	EventBus.phase_changed.emit(GameCycle.Phase.SUMMARY, GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.DAY)
+	EventBus.phase_changed.emit(GameCycle.Phase.DAY, GameCycle.Phase.SUMMARY)
+	_check("黎明后危机队列清空", _hazards.get_active_count() == 0)
+	_check("黎明后破窗标记同步清零", not _view.is_cell_broken_window(Vector2i(8, 7)))
+	_check("黎明后贴图恢复完好 porthole_window", _view.get_cell_art_key(Vector2i(8, 7)) == "porthole_window")
+	_check("黎明后破洞漏水贴图同步撤除", not _view.has_leak_art(Vector2i(5, 8)))
+
+	# 3. 凹字形双翼甲板与扩建包夹内化：视觉有窗 = 逻辑可破窗，包夹后禁止爆破窗。
+	_controller.set_phase(GameCycle.Phase.DAY)
+	for x: int in [3, 2, 8, 9]:
+		_controller._try_expand_deck(Vector2i(x, 8))
+	_controller._try_build_ladder(Vector2i(4, 6))
+	_controller._try_build_upper_deck(Vector2i(3, 5))
+	_controller._try_build_upper_deck(Vector2i(4, 5))
+	_controller._try_build_ladder(Vector2i(8, 6))
+	_controller._try_build_upper_deck(Vector2i(7, 5))
+	_controller._try_build_upper_deck(Vector2i(8, 5))
+	# 模拟凹字形内侧临海墙窗口 (5,4)：左邻实体 (4,4)，右邻空天 VOID (6,4)。
+	_grid.set_cell_type(Vector2i(5, 4), GridModel.CellType.WINDOW)
+	_view.refresh_cells()
+	_check("凹字形内侧临海墙 (5,4) 保持 porthole_window", _view.get_cell_art_key(Vector2i(5, 4)) == "porthole_window")
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_check("凹字形内侧临海窗 (5,4) 逻辑可刷撞窗", _hazards.spawn_at(&"window_threat", Vector2i(5, 4)))
+	_hazards.clear_all_hazards()
+	_check("clear_all_hazards 后 (5,4) 立即复原完好窗", not _view.is_cell_broken_window(Vector2i(5, 4)))
+
+	# 右翼合拢包夹 (6,4..5) 后，原本的 (5,4) 若仍是 WINDOW 标记，视觉退化为 hull_wall 且逻辑拒绝破窗。
+	_grid.set_cell_type(Vector2i(6, 4), GridModel.CellType.FLOOR)
+	_grid.set_cell_type(Vector2i(6, 5), GridModel.CellType.FLOOR)
+	_view.refresh_cells()
+	_check("左右被实体船舱包夹后 (5,4) 视觉转为 hull_wall", _view.get_cell_art_key(Vector2i(5, 4)) == "hull_wall")
+	_check("左右被包夹的内化窗 (5,4) 逻辑拒绝刷撞窗", not _hazards.spawn_at(&"window_threat", Vector2i(5, 4)))
+
+	# 正式扩建吞并旧外窗 (3,7)：旧窗变 FLOOR，不再允许刷撞窗。
+	_rebuild_world()
+	_set_scrap(4000)
+	_check("初始左外缘舷窗为 (3,7)", _grid.get_cell_type(Vector2i(3, 7)) == GridModel.CellType.WINDOW)
+	_check("横向扩建 (3,8)", _controller._try_expand_deck(Vector2i(3, 8)))
+	_check("扩建包入后 (3,7) 转为 FLOOR", _grid.get_cell_type(Vector2i(3, 7)) == GridModel.CellType.FLOOR)
+	_check("外缘舷窗外推到 (2,7)", _grid.get_cell_type(Vector2i(2, 7)) == GridModel.CellType.WINDOW)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_check("扩建包入的旧外窗 (3,7) 不再允许刷撞窗", not _hazards.spawn_at(&"window_threat", Vector2i(3, 7)))
+
+
+## P0 热修 —— 跳闸按住 E 连续合闸（修后不松手/边界容错/防舀水抢占）+ >=65% 积水可见 + ATRIUM_OPEN 左上角标签定位。
+func _test_p0_power_water_atrium_hotfix() -> void:
+	print("[p0 水电闭环热修]")
+	_rebuild_world()
+	_set_scrap(4000)
+
+	# 1. 修完塞钱箱旁破洞后不松手，无缝切入 1.2s 合闸（不被高水位舀水抢占 E）。
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_player.set_active(true)
+	_check("走到塞钱箱左侧 (6,8)", _player.try_move(Vector2i(1, 0)))
+	_player.advance(2.0)
+	_check("主角停在 (6,8)", _player.get_grid_cell() == Vector2i(6, 8))
+	_check("在 (6,8) 刷出破洞漏水", _hazards.spawn_at(&"leak", Vector2i(6, 8)))
+	_flood.set_level_at(Vector2i(6, 8), 70.0)
+	_flood.advance(0.1)
+	_check("水位 >= 65% 触发跳闸", _flood.is_power_tripped())
+
+	# 先按住 E 修好破洞（3.0s），期间合闸不得抢跑，且不得触发舀水。
+	_player.hold_interact(1.5)
+	_check("修破洞期间合闸进度保持 0", is_equal_approx(_flood.get_breaker_reset_progress(), 0.0))
+	_check("修破洞期间不触发舀水", not _player.is_bailing())
+	_player.hold_interact(1.6)
+	_check("破洞修好清除", _hazards.get_active_count() == 0)
+
+	# 模拟全程未松开 E：直接继续 hold_interact，应当立即切入合闸而非舀水。
+	var level_before_reset: float = _flood.get_level_at(Vector2i(6, 8))
+	_player.hold_interact(0.6)
+	_check("修完不松 E 立刻启动合闸读条（50%）", is_equal_approx(_flood.get_breaker_reset_progress(), 0.5))
+	_check("合闸优先于高水位手动舀水（不抢 E）", not _player.is_bailing() and is_equal_approx(_flood.get_level_at(Vector2i(6, 8)), level_before_reset))
+	_view.refresh_breaker_progress()
+	_check("合闸读条 UI 比例同步为 50%", is_equal_approx(_view.get_breaker_progress_ratio(), 0.5))
+	_player.hold_interact(0.6)
+	_check("按满 1.2s 成功合闸恢复供电", not _flood.is_power_tripped())
+
+	# 2. 涉水缓步边界容错：从 (5,8) 涉水向 (6,8) 移动且身体中心刚进入 (6,8) 边缘时即可合闸；离远 (4,8) 不触发。
+	_flood.advance(16.0)
+	_check("缓冲耗尽再次跳闸", _flood.is_power_tripped())
+	_player.try_move(Vector2i(-1, 0))
+	_player.advance(2.0)
+	_check("回到 (5,8)", _player.get_grid_cell() == Vector2i(5, 8))
+	_player.position.x = float(6 * _grid.cell_size) - float(_player._body_size.x) * 0.25
+	_check("涉水跨格边缘触发贴近合闸容错", _flood.hold_breaker_reset_near(_player.get_grid_cell(), _player.get_body_center(), 0.6))
+	_check("边缘位置累计合闸进度 50%", is_equal_approx(_flood.get_breaker_reset_progress(), 0.5))
+	_player.position = _player._cell_to_position(Vector2i(4, 8))
+	_player._cell = Vector2i(4, 8)
+	_check("退回远处 (4,8) 中断合闸并归零", not _flood.hold_breaker_reset_near(_player.get_grid_cell(), _player.get_body_center(), 0.2))
+	_check("离开范围后合闸进度清零不卡死", is_equal_approx(_flood.get_breaker_reset_progress(), 0.0))
+
+	# 3. 停电期间（>=65% ~ 80%）底层蓝色积水与水面线清晰可见且层级高于停电遮罩。
+	var comp_id: int = _flood.get_compartment_at(Vector2i(5, 8)).id
+	_check("停电遮罩已激活", _view.is_power_outage_shown())
+	_check("停电瞬间积水层 Z-index 高于停电遮罩", _view.get_water_layer_z() > _view.get_outage_layer_z())
+	_check("合闸警示与读条层 Z-index 高于水位与遮罩", _view.get_breaker_layer_z() > _view.get_water_layer_z() and _view.get_breaker_layer_z() > _view.get_outage_layer_z())
+	_check("白盒玩家 Z-index 高于水位与停电遮罩", _player.z_index > _view.get_water_layer_z())
+	_check("停电瞬间底层积水矩形依然可见", _view.has_visible_water_rect(comp_id))
+	_check("停电瞬间水面高光线依然可见", _view.has_visible_water_surface_line(comp_id))
+	var h_70: float = (_view._water_rects[comp_id][0] as ColorRect).size.y
+	_flood.set_level_at(Vector2i(5, 8), 80.0)
+	var h_80: float = (_view._water_rects[comp_id][0] as ColorRect).size.y
+	_check("水位从 70% 涨向 80% 时水面高度持续上升", h_80 > h_70)
+
+	# 4. 左上角改建为 ATRIUM_OPEN 挑高合并后（含上层遮盖），水位 % 标签仍可见且锚定在真实舱室左上角。
+	_controller.set_phase(GameCycle.Phase.DAY)
+	_hazards.set_phase(GameCycle.Phase.DAY)
+	for x: int in [3, 2, 8, 9]:
+		_controller._try_expand_deck(Vector2i(x, 8))
+	_controller._try_build_ladder(Vector2i(7, 6))
+	for x: int in [4, 5, 6, 7]:
+		_controller._try_build_upper_deck(Vector2i(x, 5))
+	_controller._try_build_ladder(Vector2i(7, 3))
+	for x: int in [4, 5, 6, 7]:
+		_controller._try_build_upper_deck(Vector2i(x, 2))
+	_check("把分舱左上角 (4,6) 改建为 ATRIUM_OPEN 挑高", _controller._try_remove_m2(Vector2i(4, 6)))
+	_check("(4,6) 确认为 ATRIUM_OPEN", _grid.get_cell_type(Vector2i(4, 6)) == GridModel.CellType.ATRIUM_OPEN)
+
+	var merged_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 6))
+	_check("挑高合并后分舱包含 (4,6)", merged_comp != null)
+	_flood.set_level_at(Vector2i(4, 6), 45.0)
+	var badge: Label = _view._water_labels.get(merged_comp.id, null) as Label
+	_check("挑高合并后水位百分比标签仍然存在且可见", badge != null and is_instance_valid(badge) and badge.visible)
+	_check("水位百分比文案准确显示 45%", _view.get_water_label_text(merged_comp.id) == "45%")
+	_check("水位标签层 Z-index 高于结构贴图与水体", _view.get_water_label_layer_z() > 20 and _view.get_water_label_layer_z() > _view.get_water_layer_z())
+	var label_pos: Vector2 = _view.get_water_label_position(merged_comp.id)
+	var expected_min_x: float = float(4 * _grid.cell_size)
+	_check("异形挑高分舱百分比标签锚定在二层真实左上列 x=4（不漂到外侧 VOID x=2）",
+		label_pos.x >= expected_min_x and label_pos.x < expected_min_x + float(_grid.cell_size))
+
+
+## N1 夜间水电决策信息与交互意图打磨：空间距离优先 E 键仲裁 + 同格等距合闸破平 + 净速率趋势 + 15s 缓冲读数。
+func _test_n1_spatial_arbitration_trend_and_buffer() -> void:
+	print("[n1 空间意图仲裁 / 净趋势 / 过载缓冲]")
+
+	# 1. 停电时塞钱箱 (7,8) 与破洞 (6,8) 分处相邻格：离谁更近先响应谁。
+	_rebuild_world()
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_player.set_active(true)
+	_check("在 (6,8) 刷出破洞", _hazards.spawn_at(&"leak", Vector2i(6, 8)))
+	_flood.set_level_at(Vector2i(6, 8), 72.0)
+	_flood.advance(0.1)
+	_check("触发跳闸停电", _flood.is_power_tripped())
+
+	# 1a. 灵梦站在塞钱箱同格 (7,8)：离塞钱箱更近 -> 优先合闸，破洞进度保持 0。
+	_player.position = _player._cell_to_position(Vector2i(7, 8))
+	_player._cell = Vector2i(7, 8)
+	var intent_near_breaker: Dictionary = _player.resolve_interact_intent(_hazards)
+	_check("靠近塞钱箱时意图为合闸", StringName(intent_near_breaker.get("kind", &"")) == &"breaker" and str(intent_near_breaker.get("label", "")) == "[E] 合闸")
+	_player.hold_interact(0.6)
+	_check("靠近塞钱箱时优先累计合闸进度 50%", is_equal_approx(_flood.get_breaker_reset_progress(), 0.5))
+	_check("优先合闸期间破洞进度仍为 0", is_equal_approx((_hazards.get_active_hazards()[0] as Interactable).get_progress(), 0.0))
+
+	# 1b. 灵梦移动到破洞同格 (6,8)：离破洞更近 -> 优先补洞，合闸进度清零不抢占。
+	_player.position = _player._cell_to_position(Vector2i(6, 8))
+	_player._cell = Vector2i(6, 8)
+	var intent_near_leak: Dictionary = _player.resolve_interact_intent(_hazards)
+	_check("靠近破洞时意图为堵漏", StringName(intent_near_leak.get("kind", &"")) == &"hazard" and str(intent_near_leak.get("label", "")) == "[E] 堵漏")
+	_player.hold_interact(1.5)
+	_check("靠近破洞时优先修洞（50%）", is_equal_approx((_hazards.get_active_hazards()[0] as Interactable).get_progress(), 0.5))
+	_check("优先修洞期间合闸进度保持 0 且不舀水", is_equal_approx(_flood.get_breaker_reset_progress(), 0.0) and not _player.is_bailing())
+
+	# 2. 同格/等距重叠：塞钱箱 (7,8) 与破洞同格 (7,8) 重叠且停电时严格优先合闸，合闸完成不松 E 自动衔接补洞。
+	_rebuild_world()
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_player.set_active(true)
+	_check("在塞钱箱同格 (7,8) 刷出破洞", _hazards.spawn_at(&"leak", Vector2i(7, 8)))
+	_flood.set_level_at(Vector2i(7, 8), 72.0)
+	_flood.advance(0.1)
+	_player.position = _player._cell_to_position(Vector2i(7, 8))
+	_player._cell = Vector2i(7, 8)
+	_check("同格重叠停电时优先意图为合闸", StringName(_player.resolve_interact_intent(_hazards).get("kind", &"")) == &"breaker")
+
+	var leak_same: Interactable = _hazards.get_active_hazards()[0]
+	_player.hold_interact(0.6)
+	_check("同格重叠先推进合闸（50%），破洞保持 0", is_equal_approx(_flood.get_breaker_reset_progress(), 0.5) and is_equal_approx(leak_same.get_progress(), 0.0))
+	_player.hold_interact(0.6)
+	_check("按满 1.2s 先完成合闸恢复供电", not _flood.is_power_tripped())
+	_check("合闸阶段未修完破洞且未被舀水抢占", _hazards.get_active_count() == 1 and not _player.is_bailing())
+
+	# 不松 E 继续按住：立刻自动衔接补洞，同样不被高水位舀水抢占。
+	var level_before_chain: float = _flood.get_level_at(Vector2i(7, 8))
+	_player.hold_interact(1.5)
+	_check("合闸后不松 E 自动衔接修洞（50%）", is_equal_approx(leak_same.get_progress(), 0.5))
+	_check("衔接修洞期间不被高水位舀水抢占", not _player.is_bailing() and is_equal_approx(_flood.get_level_at(Vector2i(7, 8)), level_before_chain))
+	_player.hold_interact(1.6)
+	_check("继续按住 E 修好同格破洞", _hazards.get_active_count() == 0)
+
+	# 3. 相邻格等距（差值 <= 0.15 * cell_size）且停电时优先合闸。
+	_rebuild_world()
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_player.set_active(true)
+	_check("在 (5,8) 刷出破洞", _hazards.spawn_at(&"leak", Vector2i(5, 8)))
+	_flood.set_level_at(Vector2i(6, 8), 72.0)
+	_flood.advance(0.1)
+	# 灵梦站在 (6,8) 正中心，到 (5,8) 中心与 (7,8) 中心水平距离均为 64px（差值为 0 <= 0.15 * 64）。
+	_player.position = _player._cell_to_position(Vector2i(6, 8))
+	_player._cell = Vector2i(6, 8)
+	_check("等距位置且停电时优先合闸", StringName(_player.resolve_interact_intent(_hazards).get("kind", &"")) == &"breaker")
+
+	# 4. 分舱净水位趋势查询 + 15s 过载缓冲倒计时随 dt 准确递减与显示。
+	_rebuild_world()
+	_set_scrap(500)
+	var comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_check("无进水无排水时净速率为 0 且趋势持平", is_equal_approx(_flood.get_compartment_net_rate(comp.id), 0.0) and _flood.get_compartment_trend(comp.id) == 0)
+
+	_check("刷出 1 个破洞", _hazards.spawn_at(&"leak", Vector2i(5, 8)))
+	_check("纯进水时净速率为 +2.5%/s 且趋势为上升 ▲ (1)",
+		is_equal_approx(_flood.get_compartment_net_rate(comp.id), 2.5) and _flood.get_compartment_trend(comp.id) == 1)
+	_view.refresh_water()
+	_check("纯进水时视图显示 ▲", _view.get_water_trend_text(comp.id) == "▲")
+
+	_check("放置 1 台抽水泵压过进水", _place_block(&"pump_1x1", Vector2i(6, 8)))
+	comp = _flood.get_compartment_at(Vector2i(5, 8))
+	_flood.set_level_at(Vector2i(5, 8), 40.0)
+	_check("1 台泵(5.0)压过 1 个洞(2.5)：净速率 -2.5%/s 且趋势为下降 ▼ (-1)",
+		is_equal_approx(_flood.get_compartment_net_rate(comp.id), -2.5) and _flood.get_compartment_trend(comp.id) == -1)
+	_view.refresh_water()
+	_check("水泵压过进水时视图显示 ▼", _view.get_water_trend_text(comp.id) == "▼")
+
+	# 15s 过载缓冲倒计时读数随 dt 精确递减（HUD + 塞钱箱上方胶囊）。
+	_flood.set_level_at(Vector2i(5, 8), 72.0)
+	_flood.advance(0.1)
+	_check("高水位跳闸", _flood.is_power_tripped())
+	_player.set_active(true)
+	_player.position = _player._cell_to_position(Vector2i(7, 8))
+	_player._cell = Vector2i(7, 8)
+	_player.hold_interact(1.2)
+	_check("合闸后激活 15.0s 过载缓冲", not _flood.is_power_tripped() and is_equal_approx(_flood.get_overload_buffer_timer(), 15.0))
+	_flood.advance(2.6)
+	_check("推进 2.6s 后缓冲精确剩 12.4s", is_equal_approx(_flood.get_overload_buffer_timer(), 12.4))
+	_check("HUD 清晰显示 12.4s 过载缓冲倒计时", _hud.get_alert_text().contains("12.4s"))
+	_check("塞钱箱上方同步显示过载缓冲 12.4s", _view.is_breaker_buffer_visible() and _view.get_breaker_buffer_text().contains("12.4s"))
+
+
+## N2 黎明水电结算明确化：无高危 vs 触发 >=80% 扣船体耐久的结算横幅与残余水位展示。
+func _test_n2_dawn_settlement_hud() -> void:
+	print("[n2 黎明水电结算反馈]")
+	var packed: PackedScene = load("res://scenes/m2_sandbox.tscn") as PackedScene
+	_check("N2 m2_sandbox 场景可加载", packed != null)
+	if packed == null:
+		return
+
+	# 1. 安全过夜（水位 50% < 80%）：进入结算排去 60% 剩 20%，不扣耐久，HUD 明确提示。
+	var sandbox_safe: Node = packed.instantiate()
+	add_child(sandbox_safe)
+	var cycle1: GameCycle = sandbox_safe.get_node("GameCycle") as GameCycle
+	var flood1: FloodSystem = sandbox_safe.get("_flood") as FloodSystem
+	var hud1: SandboxHud = sandbox_safe.get_node("Hud") as SandboxHud
+	var hazards1: HazardManager = sandbox_safe.get_node("HazardManager") as HazardManager
+	cycle1.force_next_phase()
+	flood1.set_level_at(Vector2i(5, 8), 50.0)
+	var hull_before1: int = hazards1.get_hull()
+	cycle1.force_next_phase()
+	_check("N2 安全水位进入 SUMMARY 阶段", cycle1.phase == GameCycle.Phase.SUMMARY)
+	_check("N2 安全水位不触发泡水扣耐久", hazards1.get_hull() == hull_before1)
+	_check("N2 HUD 黎明结算显示未达 80% 红线且排 60% 后余 20%",
+		hud1.is_alert_visible() \
+		and hud1.get_dawn_summary_text().contains("未达 80% 泡水红线") \
+		and hud1.get_dawn_summary_text().contains("20%") \
+		and hud1.get_dawn_summary_text().contains("供电正常"))
+	sandbox_safe.free()
+
+	# 2. 高危水位（85% >= 80%，残血 2/3）：进入结算真实扣 1 耐久（2 -> 1，HUD 同步显示 1/3），排 60% 剩 34% 且供电随黎明恢复。
+	var sandbox_danger: Node = packed.instantiate()
+	add_child(sandbox_danger)
+	var cycle2: GameCycle = sandbox_danger.get_node("GameCycle") as GameCycle
+	var flood2: FloodSystem = sandbox_danger.get("_flood") as FloodSystem
+	var hud2: SandboxHud = sandbox_danger.get_node("Hud") as SandboxHud
+	var hazards2: HazardManager = sandbox_danger.get_node("HazardManager") as HazardManager
+	var view2: GridView = sandbox_danger.get_node("GridView") as GridView
+	cycle2.force_next_phase()
+	hazards2._hull = 2
+	EventBus.hull_changed.emit(hazards2.get_hull(), hazards2.get_hull_max())
+	flood2.set_level_at(Vector2i(5, 8), 85.0)
+	flood2.advance(0.1)
+	_check("N2-fix 夜间高水位已触发跳闸且停电遮罩激活", flood2.is_power_tripped() and view2.is_power_outage_shown())
+	cycle2.force_next_phase()
+	_check("N2-fix 残血 2/3 遇 >=80% 黎明真实扣 1 船体耐久至 1/3",
+		bool(sandbox_danger.get("_dawn_flood_damaged")) and hazards2.get_hull() == 1)
+	_check("N2-fix HUD 船体数字实时同步为 船体 1/3", hud2.get_hull_text() == "船体 1/3")
+	_check("N2-fix 黎明排至 34% (<65%) 自动恢复供电且撤除停电遮罩",
+		not flood2.is_power_tripped() and not view2.is_power_outage_shown())
+	_check("N2 HUD 黎明结算明确警告 >=80% 扣 1 耐久、残余 34% 与供电已随黎明恢复",
+		hud2.is_alert_visible() \
+		and hud2.get_dawn_summary_text().contains("高水位 >=80% 触发泡水扣 1 船体耐久") \
+		and hud2.get_dawn_summary_text().contains("34%") \
+		and hud2.get_dawn_summary_text().contains("供电已随黎明恢复"))
+	# 进入新白昼后清空黎明结算横幅。
+	cycle2.force_next_phase()
+	_check("N2 切入新白昼后清除黎明结算横幅", hud2.get_dawn_summary_text() == "")
+	sandbox_danger.free()
+
+	# 3. 满血 3/3 遇 >=80% 高水位进入黎明结算：同样真实扣 1 耐久至 2/3，不被过夜回血抵消。
+	var sandbox_full: Node = packed.instantiate()
+	add_child(sandbox_full)
+	var cycle3: GameCycle = sandbox_full.get_node("GameCycle") as GameCycle
+	var flood3: FloodSystem = sandbox_full.get("_flood") as FloodSystem
+	var hud3: SandboxHud = sandbox_full.get_node("Hud") as SandboxHud
+	var hazards3: HazardManager = sandbox_full.get_node("HazardManager") as HazardManager
+	cycle3.force_next_phase()
+	flood3.set_level_at(Vector2i(5, 8), 85.0)
+	flood3.advance(0.1)
+	cycle3.force_next_phase()
+	_check("N2-fix 满血 3/3 遇 >=80% 黎明真实扣 1 耐久至 2/3",
+		hazards3.get_hull() == 2 and hud3.get_hull_text() == "船体 2/3")
+	sandbox_full.free()
+
+	# 4. 二次跳闸后按住 E 推进 0.4s（未满 1.2s）随后松开：进度条与底层进度立即归零不僵死。
+	_rebuild_world()
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	_player.set_active(true)
+	_player.position = _player._cell_to_position(Vector2i(7, 8))
+	_player._cell = Vector2i(7, 8)
+	_flood.set_level_at(Vector2i(5, 8), 72.0)
+	_flood.advance(0.1)
+	_player.hold_interact(1.2)
+	_flood.advance(15.1)
+	_check("N2-fix 15s 缓冲耗尽后触发二次跳闸", _flood.is_power_tripped())
+	_player.hold_interact(0.4)
+	_view.refresh_breaker_progress()
+	_check("N2-fix 二次跳闸后按住 E 0.4s 进度条正常推进且可见",
+		_flood.get_breaker_reset_progress() > 0.30 and _flood.get_breaker_reset_progress() < 0.40 and _view.is_breaker_progress_visible())
+	# 松开 E 后（不再触发 hold_interact），推进 1-2 帧立即清零并隐藏进度条。
+	_player.advance(0.016)
+	_flood.advance(0.016)
+	_view.refresh_breaker_progress()
+	_check("N2-fix 松开 E 后合闸进度立即归零且隐藏读条",
+		is_equal_approx(_flood.get_breaker_reset_progress(), 0.0) \
+		and is_equal_approx(_view.get_breaker_progress_ratio(), 0.0) \
+		and not _view.is_breaker_progress_visible())
+	# 即使未调用 player.advance（无 repair_held 帧），仅推进 FloodSystem 2 帧也自动清零防僵死。
+	_player.hold_interact(0.4)
+	_flood.advance(0.016)
+	_flood.advance(0.016)
+	_view.refresh_breaker_progress()
+	_check("N2-fix 无 repair_held 调用帧时 FloodSystem 下一帧自动清零防僵死",
+		is_equal_approx(_flood.get_breaker_reset_progress(), 0.0) and not _view.is_breaker_progress_visible())
 
 
 func _check(label: String, condition: bool) -> void:

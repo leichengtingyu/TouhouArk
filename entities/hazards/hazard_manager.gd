@@ -243,6 +243,7 @@ func spawn_at(kind: StringName, cell: Vector2i) -> bool:
 	_hazard_serial += 1
 	add_child(hazard)
 	hazard.setup(cell, _grid.cell_size)
+	_configure_hazard_bar(hazard)
 
 	_active.append(hazard)
 	_ages[hazard.get_instance_id()] = 0.0
@@ -257,6 +258,7 @@ func repair_near(cell: Vector2i, delta: float) -> bool:
 		return false
 
 	var finished: bool = hazard.repair(delta / _repair_seconds)
+	_sync_hazard_bar_visibility(hazard)
 	EventBus.hazard_repair_progress.emit(hazard.get_kind(), hazard.get_cell(), hazard.get_progress())
 	if finished:
 		_resolve(hazard, OUTCOME_REPAIRED)
@@ -345,12 +347,18 @@ func _end_night() -> void:
 
 
 ## 立即清空并销毁所有残余危机及其视觉节点（结算 / 白昼清场用）。
-## 节点会立刻从场景树摘掉，残影不会拖到下一帧。
+## 节点会立刻从场景树摘掉，残影不会拖到下一帧，并广播 &"cleared" 通知视图同步复原贴图。
 func clear_all_hazards() -> void:
+	var cleared_entries: Array[Dictionary] = []
 	for item in _active:
 		var hazard: Interactable = item
 		if not is_instance_valid(hazard):
 			continue
+		if not hazard.is_resolved():
+			cleared_entries.append({
+				"kind": hazard.get_kind(),
+				"cell": hazard.get_cell(),
+			})
 		hazard.mark_resolved()
 		hazard.visible = false
 		var parent: Node = hazard.get_parent()
@@ -359,6 +367,12 @@ func clear_all_hazards() -> void:
 		hazard.queue_free()
 	_active.clear()
 	_ages.clear()
+	for entry: Dictionary in cleared_entries:
+		EventBus.hazard_resolved.emit(
+			entry["kind"] as StringName,
+			entry["cell"] as Vector2i,
+			&"cleared"
+		)
 
 
 func _tick_hazards(delta: float) -> void:
@@ -369,6 +383,7 @@ func _tick_hazards(delta: float) -> void:
 		if not is_instance_valid(hazard) or hazard.is_resolved():
 			continue
 		hazard.tick(delta)
+		_sync_hazard_bar_visibility(hazard)
 		var key: int = hazard.get_instance_id()
 		var age: float = float(_ages.get(key, 0.0)) + delta
 		_ages[key] = age
@@ -458,22 +473,21 @@ func _is_hull_cell(cell: Vector2i) -> bool:
 		or cell_type == GridModel.CellType.ATRIUM_OPEN
 
 
-## 这一扇舷窗是不是船体最外缘：必须正好落在该行船体的最左外侧（row_min_x - 1）
-## 或最右外侧（row_max_x + 1）。上下层宽度不一致时内收阶梯处的残余舷窗一律不算。
+## 这一扇舷窗是不是有效外缘舷窗（左右邻接判定）：
+## 必须一侧紧邻室外开放空天（VOID 或网格越界）、另一侧紧邻实体船舱/室内结构；
+## 被左右包夹成内部墙体或孤立漂浮在虚空中的伪窗口一律不算。
 func _is_outermost_window(cell: Vector2i) -> bool:
 	if _grid == null or not _grid.is_in_bounds(cell):
 		return false
 	if _grid.get_cell_type(cell) != GridModel.CellType.WINDOW:
 		return false
-	var min_x: int = _grid.width
-	var max_x: int = -1
-	for x: int in range(_grid.width):
-		if _is_hull_cell(Vector2i(x, cell.y)):
-			min_x = mini(min_x, x)
-			max_x = maxi(max_x, x)
-	if max_x < 0:
-		return false
-	return cell.x == min_x - 1 or cell.x == max_x + 1
+	var left: Vector2i = cell + Vector2i(-1, 0)
+	var right: Vector2i = cell + Vector2i(1, 0)
+	var left_open: bool = not _grid.is_in_bounds(left) or _grid.get_cell_type(left) == GridModel.CellType.VOID
+	var right_open: bool = not _grid.is_in_bounds(right) or _grid.get_cell_type(right) == GridModel.CellType.VOID
+	var left_hull: bool = _is_hull_cell(left)
+	var right_hull: bool = _is_hull_cell(right)
+	return (left_open and right_hull) or (right_open and left_hull)
 
 
 ## 撞窗威胁的候选格：船体最外缘的舷窗格（舱内隔墙与内侧残余舷窗永远不在候选里）。
@@ -524,6 +538,34 @@ func _has_reachable_neighbor(cell: Vector2i) -> bool:
 
 func _chebyshev(a: Vector2i, b: Vector2i) -> int:
 	return maxi(absi(a.x - b.x), absi(a.y - b.y))
+
+
+## 配置危机维修进度条：未开始维修（progress <= 0）时隐藏底框，破窗条收拢并居中对齐窗口内部不探出窗外。
+func _configure_hazard_bar(hazard: Interactable) -> void:
+	if hazard == null or _grid == null:
+		return
+	var bar_bg: ColorRect = hazard.get("_bar_bg") as ColorRect
+	var bar_fill: ColorRect = hazard.get("_bar_fill") as ColorRect
+	if bar_bg == null:
+		return
+	var cell_size: float = float(_grid.cell_size)
+	if hazard.get_kind() == &"window_threat":
+		var bar_width: float = clampf(cell_size * 0.625, 24.0, maxf(cell_size - 16.0, 24.0))
+		var bar_height: float = Interactable.BAR_HEIGHT
+		bar_bg.position = Vector2((cell_size - bar_width) * 0.5, cell_size - bar_height - 4.0)
+		bar_bg.size = Vector2(bar_width, bar_height)
+		hazard.set("_bar_width", bar_width)
+		if bar_fill != null:
+			bar_fill.size = Vector2(bar_width * hazard.get_progress(), bar_height)
+	_sync_hazard_bar_visibility(hazard)
+
+
+func _sync_hazard_bar_visibility(hazard: Interactable) -> void:
+	if hazard == null or not is_instance_valid(hazard):
+		return
+	var bar_bg: ColorRect = hazard.get("_bar_bg") as ColorRect
+	if bar_bg != null:
+		bar_bg.visible = hazard.get_progress() > 0.0 and not hazard.is_resolved()
 
 
 ## 确认 4 扇舷窗在网格里确实是 WINDOW 类型，否则撞窗威胁的判定会走偏。

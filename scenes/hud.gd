@@ -31,8 +31,11 @@ const ALERT_HEIGHT: float = 20.0
 const ALERT_FONT_SIZE: int = 12
 const COLOR_ALERT_BG: Color = Color(0.62, 0.12, 0.10, 0.94)
 const COLOR_ALERT_BUFFER_BG: Color = Color(0.10, 0.32, 0.52, 0.94)
+const COLOR_ALERT_BUFFER_URGENT_BG: Color = Color(0.56, 0.28, 0.06, 0.94)
+const COLOR_ALERT_DAWN_SAFE_BG: Color = Color(0.10, 0.34, 0.38, 0.94)
+const COLOR_ALERT_DAWN_DAMAGE_BG: Color = Color(0.58, 0.16, 0.10, 0.94)
 const ALERT_TRIPPED_TEXT: String = "总电闸跳闸！返回初始平台塞钱箱按住 E 合闸"
-const ALERT_BUFFER_TEXT: String = "过载保护缓冲 %d s（期间不会二次跳闸）"
+const ALERT_BUFFER_TEXT: String = "过载保护缓冲 %.1fs（归零前需将水位压回 65%% 以下，否则将再次跳闸）"
 
 ## HUD 请求修船（由场景接到 HazardManager.repair_hull）。
 signal repair_requested
@@ -69,6 +72,9 @@ var _report_active: bool = false
 var _alert_label: Label = null
 var _alert_tripped: bool = false
 var _alert_buffer_seconds: float = 0.0
+var _dawn_summary_active: bool = false
+var _dawn_summary_text: String = ""
+var _dawn_flood_damaged: bool = false
 ## 建造提示文本（只在白昼有意义）。
 var _hint_text: String = ""
 
@@ -399,6 +405,10 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 	_phase = new_phase
 	_phase_label.text = _phase_text(new_phase)
 	_update_main_button_text()
+	if new_phase != GameCycle.Phase.SUMMARY:
+		_dawn_summary_active = false
+		_dawn_summary_text = ""
+		_dawn_flood_damaged = false
 	if new_phase == GameCycle.Phase.DAY:
 		# 新的一天开始：清掉昨天的战报与提示。
 		_report_text = ""
@@ -406,6 +416,7 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 		_hint_text = ""
 	_refresh_status()
 	_refresh_repair_button()
+	_refresh_alert()
 
 
 func _on_selection_changed(block_id: StringName) -> void:
@@ -598,17 +609,49 @@ func _build_alert_banner() -> void:
 	add_child(_alert_label)
 
 
+## 黎明水电结算展示（N2）：明确提示是否触发 >=80% 扣耐久与排去 60% 后的残余水位及供电态。
+func set_dawn_flood_summary(
+	flood_damaged: bool,
+	residual_max_level: float,
+	power_tripped: bool,
+	power_restored: bool = false
+) -> void:
+	_dawn_flood_damaged = flood_damaged
+	var pct: int = roundi(residual_max_level)
+	var power_text: String = "仍处跳闸停电"
+	if not power_tripped:
+		power_text = "供电已随黎明恢复" if power_restored else "供电正常"
+	if flood_damaged:
+		_dawn_summary_text = "黎明水电结算：高水位 >=80%% 触发泡水扣 1 船体耐久！已排去 60%% 积水，残余最高 %d%%（%s）" % [pct, power_text]
+	else:
+		_dawn_summary_text = "黎明水电结算：未达 80%% 泡水红线（安全）· 已自动排去 60%% 积水，残余最高 %d%%（%s）" % [pct, power_text]
+	_dawn_summary_active = true
+	if _report_active and _report_text != "":
+		var short_flood: String = "泡水-1耐久" if flood_damaged else ("余水%d%%" % pct)
+		if not _report_text.contains("泡水") and not _report_text.contains("余水"):
+			_report_text = "%s · %s" % [_report_text, short_flood]
+		_refresh_status()
+	_refresh_alert()
+
+
+func get_dawn_summary_text() -> String:
+	return _dawn_summary_text
+
+
 func _refresh_alert() -> void:
 	if _alert_label == null:
 		return
 	var box: StyleBoxFlat = StyleBoxFlat.new()
 	box.set_corner_radius_all(0)
-	if _alert_tripped:
+	if _dawn_summary_active and _phase == GameCycle.Phase.SUMMARY:
+		_alert_label.text = _dawn_summary_text
+		box.bg_color = COLOR_ALERT_DAWN_DAMAGE_BG if _dawn_flood_damaged else COLOR_ALERT_DAWN_SAFE_BG
+	elif _alert_tripped:
 		_alert_label.text = ALERT_TRIPPED_TEXT
 		box.bg_color = COLOR_ALERT_BG
 	elif _alert_buffer_seconds > 0.0:
-		_alert_label.text = ALERT_BUFFER_TEXT % ceili(_alert_buffer_seconds)
-		box.bg_color = COLOR_ALERT_BUFFER_BG
+		_alert_label.text = ALERT_BUFFER_TEXT % _alert_buffer_seconds
+		box.bg_color = COLOR_ALERT_BUFFER_URGENT_BG if _alert_buffer_seconds <= 5.0 else COLOR_ALERT_BUFFER_BG
 	else:
 		_alert_label.text = ""
 		_alert_label.visible = false

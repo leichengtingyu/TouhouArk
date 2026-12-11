@@ -103,6 +103,11 @@ var _is_power_tripped: bool = false
 var _overload_buffer_timer: float = 0.0
 var _last_buffer_second: int = -1
 var _breaker_progress: float = 0.0
+var _breaker_held_since_advance: bool = false
+var _power_restored_at_dawn: bool = false
+## 当前正在被手动舀水的分舱 id 与宽限计时（仅供只读净速率查询，不改任何排水逻辑）。
+var _manual_bail_compartment_id: int = -1
+var _manual_bail_timer: float = 0.0
 ## 重新分舱时失去归属的残水（原始水量），下次分舱时并回最大的分舱。
 var _pending_raw: float = 0.0
 var _phase: int = GameCycle.Phase.DAY
@@ -448,6 +453,10 @@ func get_breaker_reset_progress() -> float:
 	return _breaker_progress
 
 
+func was_power_restored_at_dawn() -> bool:
+	return _power_restored_at_dawn
+
+
 func get_breaker_cells() -> Array[Vector2i]:
 	return _breaker_cells
 
@@ -465,6 +474,56 @@ func is_at_breaker(cell: Vector2i) -> bool:
 		if maxi(absi(breaker.x - cell.x), absi(breaker.y - cell.y)) <= REACH_RADIUS:
 			return true
 	return false
+
+
+## 贴近容差判定：覆盖塞钱箱所在格、左右 ±1 格及涉水缓步跨格边界（同一层可触达）。
+func is_near_breaker_position(cell: Vector2i, body_center: Vector2) -> bool:
+	if is_at_breaker(cell):
+		return true
+	if _grid == null:
+		return false
+	var cell_size: float = float(_grid.cell_size)
+	var max_dist: float = cell_size * 1.5 + 0.5
+	for breaker: Vector2i in _breaker_cells:
+		var breaker_center: Vector2 = Vector2(
+			(float(breaker.x) + 0.5) * cell_size,
+			(float(breaker.y) + 0.5) * cell_size
+		)
+		if absf(body_center.x - breaker_center.x) <= max_dist and absf(body_center.y - breaker_center.y) <= max_dist:
+			return true
+	return false
+
+
+## 只读查询：跳闸期间返回离主角最近且可达的塞钱箱格；未跳闸或够不着返回 Vector2i(-1, -1)。
+func get_reachable_breaker_cell(cell: Vector2i, body_center: Vector2) -> Vector2i:
+	if not _is_power_tripped or _grid == null:
+		return Vector2i(-1, -1)
+	var cell_size: float = float(_grid.cell_size)
+	var max_dist: float = cell_size * 1.5 + 0.5
+	var best_cell: Vector2i = Vector2i(-1, -1)
+	var best_dx: float = INF
+	var best_dist2: float = INF
+	for breaker: Vector2i in _breaker_cells:
+		var in_grid_reach: bool = maxi(absi(breaker.x - cell.x), absi(breaker.y - cell.y)) <= REACH_RADIUS
+		var breaker_center: Vector2 = get_cell_center(breaker)
+		var in_pixel_reach: bool = absf(body_center.x - breaker_center.x) <= max_dist and absf(body_center.y - breaker_center.y) <= max_dist
+		if not in_grid_reach and not in_pixel_reach:
+			continue
+		var dx: float = absf(body_center.x - breaker_center.x)
+		var dist2: float = body_center.distance_squared_to(breaker_center)
+		if best_cell.x < 0 or dx < best_dx - 0.01 or (absf(dx - best_dx) <= 0.01 and dist2 < best_dist2):
+			best_cell = breaker
+			best_dx = dx
+			best_dist2 = dist2
+	return best_cell
+
+
+## 只读查询：格子中心世界像素坐标。
+func get_cell_center(cell: Vector2i) -> Vector2:
+	if _grid == null:
+		return Vector2.ZERO
+	var cell_size: float = float(_grid.cell_size)
+	return Vector2((float(cell.x) + 0.5) * cell_size, (float(cell.y) + 0.5) * cell_size)
 
 
 ## 涉水移动速度倍率：>= 30% 乘 0.65，>= 85% 乘 0.50；平台与防滑垫完全免疫。
@@ -602,20 +661,107 @@ func manual_bail(cell: Vector2i, delta: float) -> bool:
 		return false
 	var raw: float = get_value("manual_bail_rate") * delta
 	compartment.level = maxf(compartment.level - raw / compartment.capacity_factor, 0.0)
+	_manual_bail_compartment_id = compartment.id
+	_manual_bail_timer = 0.15
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
 	return true
+
+
+## 停止手动舀水时清除当前手动舀水分舱标记（供净变化速率查询）。
+func clear_manual_bail() -> void:
+	var was_bailing: bool = _manual_bail_compartment_id != -1
+	_manual_bail_compartment_id = -1
+	_manual_bail_timer = 0.0
+	if was_bailing and _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
+## 只读查询：计算某个分舱当前的净水位变化速率（%/秒，正 = 净上涨，负 = 净下降）。
+func get_compartment_net_rate(compartment_id: int) -> float:
+	var compartment: Compartment = get_compartment_by_id(compartment_id)
+	if compartment == null:
+		return 0.0
+	var inflows: Dictionary = _compute_compartment_inflow_raw_rates()
+	var raw_in: float = float(inflows.get(compartment.id, 0.0))
+	var raw_out: float = 0.0
+	if not _is_power_tripped and compartment.pump_count > 0:
+		raw_out += get_value("pump_drain_rate") * float(compartment.pump_count)
+	if _manual_bail_compartment_id == compartment.id and _manual_bail_timer > 0.0:
+		raw_out += get_value("manual_bail_rate")
+	var net_raw: float = raw_in - raw_out
+	if compartment.level <= 0.0 and net_raw < 0.0:
+		return 0.0
+	if compartment.level >= 100.0 and net_raw > 0.0:
+		return 0.0
+	return net_raw / compartment.capacity_factor
+
+
+## 只读查询：某一格所在分舱的净水位变化速率（%/秒）。
+func get_level_net_rate_at(cell: Vector2i) -> float:
+	var compartment: Compartment = get_compartment_at(cell)
+	if compartment == null:
+		return 0.0
+	return get_compartment_net_rate(compartment.id)
+
+
+## 只读查询：分舱水位趋势（1 = 上涨 > +0.05%/s，-1 = 下降 < -0.05%/s，0 = 持平）。
+func get_compartment_trend(compartment_id: int) -> int:
+	var rate: float = get_compartment_net_rate(compartment_id)
+	if rate > 0.05:
+		return 1
+	if rate < -0.05:
+		return -1
+	return 0
+
+
+func _compute_compartment_inflow_raw_rates() -> Dictionary:
+	var raw_inflows: Dictionary = {}
+	if _phase != GameCycle.Phase.NIGHT:
+		return raw_inflows
+	var leak_rate: float = get_value("hole_leak_rate")
+	for key: Variant in _leak_cells.keys():
+		var compartment: Compartment = get_compartment_at(key as Vector2i)
+		if compartment == null:
+			continue
+		raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + leak_rate
+	# 考虑上层分舱 >= deep_water_threshold 时经梯井向正下方分舱溢流的原始进水速率。
+	var deep_threshold: float = get_value("deep_water_threshold")
+	var sorted_comps: Array[Compartment] = _compartments.duplicate()
+	sorted_comps.sort_custom(func(a: Compartment, b: Compartment) -> bool: return a.min_row < b.min_row)
+	for compartment: Compartment in sorted_comps:
+		var incoming: float = float(raw_inflows.get(compartment.id, 0.0))
+		if incoming <= 0.0:
+			continue
+		if compartment.level >= deep_threshold and not compartment.lower_ids.is_empty():
+			raw_inflows[compartment.id] = 0.0
+			var share: float = incoming / float(compartment.lower_ids.size())
+			for lower_id: int in compartment.lower_ids:
+				raw_inflows[lower_id] = float(raw_inflows.get(lower_id, 0.0)) + share
+	return raw_inflows
 
 
 # —— 总电闸 ——
 
 ## 塞钱箱长按 E 合闸。返回 true 表示这次长按被合闸交互接管（优先于舀水）。
 func hold_breaker_reset(cell: Vector2i, delta: float) -> bool:
-	if not _is_power_tripped:
+	return _advance_breaker_reset(is_at_breaker(cell), delta)
+
+
+## 带贴近像素容差的塞钱箱合闸：涉水缓步接近边界时同样顺滑响应。
+func hold_breaker_reset_near(cell: Vector2i, body_center: Vector2, delta: float) -> bool:
+	return _advance_breaker_reset(is_near_breaker_position(cell, body_center), delta)
+
+
+func _advance_breaker_reset(in_reach: bool, delta: float) -> bool:
+	if not _is_power_tripped or _phase == GameCycle.Phase.SUMMARY:
 		_breaker_progress = 0.0
+		_breaker_held_since_advance = false
 		return false
-	if not is_at_breaker(cell):
+	if not in_reach:
 		_breaker_progress = 0.0
+		_breaker_held_since_advance = false
 		return false
+	_breaker_held_since_advance = true
 	if delta <= 0.0:
 		return true
 
@@ -629,13 +775,15 @@ func hold_breaker_reset(cell: Vector2i, delta: float) -> bool:
 ## 松开 E：合闸进度清零。
 func release_breaker_reset() -> void:
 	_breaker_progress = 0.0
+	_breaker_held_since_advance = false
 
 
 func _reset_breaker() -> void:
 	_breaker_progress = 0.0
+	_breaker_held_since_advance = false
 	_is_power_tripped = false
 	_overload_buffer_timer = maxf(get_value("overload_buffer_sec"), 0.0)
-	_last_buffer_second = ceili(_overload_buffer_timer)
+	_last_buffer_second = ceili(_overload_buffer_timer * 10.0)
 	EventBus.breaker_reset.emit()
 	EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
@@ -644,6 +792,7 @@ func _reset_breaker() -> void:
 func _trip_breaker() -> void:
 	_is_power_tripped = true
 	_breaker_progress = 0.0
+	_breaker_held_since_advance = false
 	EventBus.breaker_tripped.emit()
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
 
@@ -683,15 +832,28 @@ func advance(delta: float) -> void:
 			compartment.level = maxf(compartment.level - raw / compartment.capacity_factor, 0.0)
 			changed = true
 
+	if _manual_bail_timer > 0.0:
+		_manual_bail_timer = maxf(_manual_bail_timer - delta, 0.0)
+		if _manual_bail_timer <= 0.0:
+			_manual_bail_compartment_id = -1
+
 	if _overload_buffer_timer > 0.0:
 		_overload_buffer_timer = maxf(_overload_buffer_timer - delta, 0.0)
-		var second: int = ceili(_overload_buffer_timer)
-		if second != _last_buffer_second:
-			_last_buffer_second = second
+		var tenth: int = ceili(_overload_buffer_timer * 10.0)
+		if tenth != _last_buffer_second:
+			_last_buffer_second = tenth
 			EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
 
 	if _check_breaker_trip():
 		changed = true
+
+	if not _is_power_tripped:
+		release_breaker_reset()
+	elif _breaker_progress > 0.0:
+		if _breaker_held_since_advance:
+			_breaker_held_since_advance = false
+		else:
+			release_breaker_reset()
 
 	if changed:
 		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
@@ -703,7 +865,11 @@ func advance(delta: float) -> void:
 func set_phase(new_phase: int) -> void:
 	_phase = new_phase
 	_leak_cells.clear()
+	clear_manual_bail()
+	if new_phase != GameCycle.Phase.NIGHT:
+		release_breaker_reset()
 	if new_phase == GameCycle.Phase.NIGHT:
+		_power_restored_at_dawn = false
 		rebuild_topology()
 	elif new_phase == GameCycle.Phase.SUMMARY:
 		apply_dawn_settlement()
@@ -714,7 +880,8 @@ func get_phase() -> int:
 
 
 ## 黎明结算：每个分舱排走 dawn_drain_ratio 比例的积水；
-## 结算瞬间若仍有分舱水位 >= dawn_damage_threshold，额外扣 1 点船体耐久。
+## 结算瞬间若仍有分舱水位 >= dawn_damage_threshold，额外扣 1 点船体耐久；
+## 排水后若全船最高水位已降回 < 65%（总闸跳闸线以下），自动复位供电避免次日白昼死锁。
 func apply_dawn_settlement() -> Dictionary:
 	var threshold: float = get_value("dawn_damage_threshold")
 	var damaged: bool = false
@@ -731,8 +898,24 @@ func apply_dawn_settlement() -> Dictionary:
 		compartment.level = clampf(before * (1.0 - ratio), 0.0, 100.0)
 		drained += before - compartment.level
 
+	_power_restored_at_dawn = false
+	var trip_threshold: float = get_value("breaker_trip_threshold")
+	if get_max_level() < trip_threshold:
+		var had_buffer: bool = _overload_buffer_timer > 0.0
+		_overload_buffer_timer = 0.0
+		_last_buffer_second = -1
+		if _is_power_tripped:
+			_is_power_tripped = false
+			_breaker_progress = 0.0
+			_breaker_held_since_advance = false
+			_power_restored_at_dawn = true
+			EventBus.breaker_reset.emit()
+			EventBus.overload_buffer_updated.emit(0.0)
+		elif had_buffer:
+			EventBus.overload_buffer_updated.emit(0.0)
+
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
-	return {"damaged": damaged, "drained": drained}
+	return {"damaged": damaged, "drained": drained, "power_restored": _power_restored_at_dawn}
 
 
 # —— 自检与调试 ——

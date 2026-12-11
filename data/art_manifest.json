@@ -8,7 +8,7 @@
       "grid_span": [1, 1],
       "scale": [0.5, 0.5],
       "anchor": "center",
-      "z_index": 10
+      "z_index": 8
     },
     "hull_wall": {
       "texture": "res://assets/sprites/batch1/hull_wall.png",
@@ -57,7 +57,7 @@
       "grid_span": [1, 1],
       "scale": [0.5, 0.5],
       "anchor": "bottom_center",
-      "z_index": 10
+      "z_index": 11
     },
     "saisen_box": {
       "texture": "res://assets/sprites/batch1/saisen_box.png",

@@ -802,11 +802,14 @@ func check_build_upper_deck(deck_index: int, column: int) -> StringName:
 
 	var top_cell: Vector2i = Vector2i(column, deck.window_row)
 	var bottom_cell: Vector2i = Vector2i(column, deck.floor_row)
-	# 顶格允许是该层的外缘舷窗：建甲板时把它吸收掉，舷窗顺移到新的外端。
+	# 顶格允许是该层的外缘舷窗或已有室外梯子；底格允许是空的或已有室外梯子。
 	var top_type: int = _grid.get_cell_type(top_cell)
-	if top_type != GridModel.CellType.VOID and top_type != GridModel.CellType.WINDOW:
+	var bottom_type: int = _grid.get_cell_type(bottom_cell)
+	if top_type != GridModel.CellType.VOID \
+			and top_type != GridModel.CellType.WINDOW \
+			and top_type != GridModel.CellType.LADDER:
 		return ERR_OCCUPIED
-	if _grid.get_cell_type(bottom_cell) != GridModel.CellType.VOID:
+	if bottom_type != GridModel.CellType.VOID and bottom_type != GridModel.CellType.LADDER:
 		return ERR_OCCUPIED
 	if _grid.is_occupied(top_cell) or _grid.is_occupied(bottom_cell):
 		return ERR_OCCUPIED
@@ -816,17 +819,18 @@ func check_build_upper_deck(deck_index: int, column: int) -> StringName:
 	var slab_cell: Vector2i = Vector2i(column, deck.floor_row + 1)
 	var slab_type: int = _grid.get_cell_type(slab_cell)
 	if slab_type == GridModel.CellType.ATRIUM_OPEN \
-			or slab_type == GridModel.CellType.WINDOW \
 			or slab_type == GridModel.CellType.PARTITION:
 		return ERR_OCCUPIED
 	if _grid.is_platform(slab_cell):
 		return ERR_OCCUPIED
 
+	var had_column_ladder: bool = top_type == GridModel.CellType.LADDER or bottom_type == GridModel.CellType.LADDER
 	# 这一层必须已经通过至少一处 LADDER / HULL_WALL 与下层连通；
 	# 否则这一列本身必须直接建在梯子或承重舱壁上。
 	if not _layer_has_vertical_support(deck_index) \
 			and slab_type != GridModel.CellType.LADDER \
-			and slab_type != GridModel.CellType.HULL_WALL:
+			and slab_type != GridModel.CellType.HULL_WALL \
+			and not had_column_ladder:
 		return ERR_NO_SUPPORT
 
 	# 假想建好之后，整张结构图不能出现与 Deck 0 断开的孤岛。
@@ -834,8 +838,10 @@ func check_build_upper_deck(deck_index: int, column: int) -> StringName:
 		top_cell: GridModel.CellType.FLOOR,
 		bottom_cell: GridModel.CellType.FLOOR,
 	}
-	if slab_type == GridModel.CellType.VOID:
-		overrides[slab_cell] = GridModel.CellType.DECK_SLAB
+	if slab_type == GridModel.CellType.VOID or slab_type == GridModel.CellType.WINDOW:
+		overrides[slab_cell] = GridModel.CellType.LADDER if had_column_ladder else GridModel.CellType.DECK_SLAB
+	elif had_column_ladder and slab_type == GridModel.CellType.DECK_SLAB:
+		overrides[slab_cell] = GridModel.CellType.LADDER
 	if not _find_disconnected(_make_context({}, overrides)).is_empty():
 		return ERR_NO_SUPPORT
 	return OK
@@ -848,16 +854,20 @@ func apply_build_upper_deck(deck_index: int, column: int) -> bool:
 	var deck: DeckInfo = _deck_at(deck_index)
 	# 接缝判定必须在写入 GridModel / DeckRegistry 之前完成：
 	# 判定只看左右两列，与目标列自身状态无关，先后顺序都不会改变结论。
-	var should_make_partition: bool = _is_single_column_seam(deck, column)
-	var cells: Array[Vector2i] = [
-		Vector2i(column, deck.window_row),
-		Vector2i(column, deck.floor_row)
-	]
+	var top_cell: Vector2i = Vector2i(column, deck.window_row)
+	var bottom_cell: Vector2i = Vector2i(column, deck.floor_row)
+	var had_column_ladder: bool = _grid.get_cell_type(top_cell) == GridModel.CellType.LADDER \
+		or _grid.get_cell_type(bottom_cell) == GridModel.CellType.LADDER
+	var should_make_partition: bool = _is_single_column_seam(deck, column) and not had_column_ladder
+	var cells: Array[Vector2i] = [top_cell, bottom_cell]
 	for cell: Vector2i in cells:
 		_grid.set_cell_type(cell, GridModel.CellType.FLOOR)
-	# 默认楼板：上层甲板落成时自动补上，承重并阻断上下通行。
+	# 默认楼板：上层甲板落成时自动补上；若原本是室外梯子或过渡行梯子则完整保留为室内梯井。
 	var slab_cell: Vector2i = Vector2i(column, deck.floor_row + 1)
-	if _grid.get_cell_type(slab_cell) == GridModel.CellType.VOID:
+	var slab_type: int = _grid.get_cell_type(slab_cell)
+	if had_column_ladder and (slab_type == GridModel.CellType.VOID or slab_type == GridModel.CellType.DECK_SLAB or slab_type == GridModel.CellType.WINDOW):
+		_grid.set_cell_type(slab_cell, GridModel.CellType.LADDER)
+	elif slab_type == GridModel.CellType.VOID or slab_type == GridModel.CellType.WINDOW:
 		_grid.set_cell_type(slab_cell, GridModel.CellType.DECK_SLAB)
 	_registry.add_segment(KIND_UPPER, cells, _cost_upper, deck_index, column)
 	_registry.add_built_column(deck.index, column)

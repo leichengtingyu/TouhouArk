@@ -21,7 +21,7 @@ const FLOOR_BOTTOM: Vector2i = Vector2i(6, 3)
 const LADDER_TOP: Vector2i = Vector2i(3, 2)
 const LADDER_MID: Vector2i = Vector2i(3, 3)
 const LADDER_BOTTOM: Vector2i = Vector2i(3, 4)
-const CELL_WINDOW: Vector2i = Vector2i(4, 3)
+const CELL_WINDOW: Vector2i = Vector2i(10, 3)
 const CELL_PARTITION: Vector2i = Vector2i(5, 3)
 const CELL_HULL_WALL: Vector2i = Vector2i(7, 3)
 ## 清单里没配贴图的结构类型：必须回退白盒色块 + 短标签。
@@ -68,6 +68,13 @@ func _ready() -> void:
 	_test_player_art()
 	_test_debug_toggle()
 	_test_logic_untouched()
+	_test_multideck_slab_platform_ladder()
+	_test_multideck_roof_neighbor_and_badge()
+	_test_readability_overlays()
+	_test_step_2b3_polish()
+	_test_p0_blackout_water_and_atrium_badge()
+	_test_n1_water_tiers_broken_window_and_prompt()
+	_test_n2_tristate_lighting_and_feedback()
 
 	print("")
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
@@ -85,6 +92,7 @@ func _build_world() -> void:
 	_grid.set_cell_type(FLOOR_TOP, GridModel.CellType.FLOOR)
 	_grid.set_cell_type(FLOOR_MID, GridModel.CellType.FLOOR)
 	_grid.set_cell_type(FLOOR_BOTTOM, GridModel.CellType.FLOOR)
+	_grid.set_cell_type(Vector2i(3, 1), GridModel.CellType.DECK_SLAB)
 	_grid.set_cell_type(LADDER_TOP, GridModel.CellType.LADDER)
 	_grid.set_cell_type(LADDER_MID, GridModel.CellType.LADDER)
 	_grid.set_cell_type(LADDER_BOTTOM, GridModel.CellType.LADDER)
@@ -226,19 +234,32 @@ func _test_ladder_tiling() -> void:
 	_check("三段梯子都换成贴图", _view.has_cell_art(LADDER_TOP) and _view.has_cell_art(LADDER_MID) and _view.has_cell_art(LADDER_BOTTOM))
 
 
-## 没配贴图的类型：自动回退白盒色块 + 短标签。
+## 夹层板复用木梁贴图 + 缺贴图条目时自动回退白盒色块与短标签。
 func _test_fallback() -> void:
-	_check("无贴图类型不生成贴图", not _view.has_cell_art(CELL_SLAB))
-	_check("无贴图类型保留白盒色块", _cell_rect_visible(CELL_SLAB))
-	_check("无贴图类型保留短标签", _cell_label_visible(CELL_SLAB))
-	_check("无贴图类型短标签文本正确", _cell_label_text(CELL_SLAB) == "板")
+	_check("夹层板已接入贴图", _view.has_cell_art(CELL_SLAB))
+	_check("夹层板在美术模式下隐藏白盒色块", not _cell_rect_visible(CELL_SLAB))
+	_check("夹层板在美术模式下隐藏“板”字标签", not _cell_label_visible(CELL_SLAB))
+	_check("夹层板短标签文本仍然保留", _cell_label_text(CELL_SLAB) == "板")
 	_check("清单开启白盒回退开关", _view.is_art_fallback_enabled())
 
+	# 模拟缺失该条目时的白盒回退行为，测完后立即恢复。
+	var saved: Dictionary = _view._art_entries[GridView.ART_DECK_SLAB_KEY] as Dictionary
+	_view._art_entries.erase(GridView.ART_DECK_SLAB_KEY)
+	_view.refresh_cells()
+	_check("缺贴图条目时不生成贴图", not _view.has_cell_art(CELL_SLAB))
+	_check("缺贴图条目时保留白盒色块", _cell_rect_visible(CELL_SLAB))
+	_check("缺贴图条目时保留短标签", _cell_label_visible(CELL_SLAB))
+	_check("缺贴图条目时短标签文本正确", _cell_label_text(CELL_SLAB) == "板")
+	_view._art_entries[GridView.ART_DECK_SLAB_KEY] = saved
+	_view.refresh_cells()
+	_check("恢复清单条目后夹层板切回贴图", _view.has_cell_art(CELL_SLAB) and not _cell_label_visible(CELL_SLAB))
 
-## 高架平台：换成 catwalk_platform 贴图并隐藏白盒踏板条。
+
+## 高架平台：换成 catwalk_platform 贴图并隐藏白盒踏板条与“台”字。
 func _test_platform_art() -> void:
-	_check("平台已换成贴图", _view.has_cell_art(CELL_PLATFORM))
+	_check("平台已换成贴图", _view.has_platform_art(CELL_PLATFORM))
 	_check("平台白盒踏板条已隐藏", not _platform_bar_visible(CELL_PLATFORM))
+	_check("平台“台”字短标签已隐藏", not _cell_label_visible(CELL_PLATFORM))
 
 
 ## 方块：防撞箱换贴图，2×1 吸水垫按占格矩形对齐。
@@ -346,6 +367,683 @@ func _test_logic_untouched() -> void:
 	_check("梯子类型没被改写", _grid.get_cell_type(LADDER_MID) == GridModel.CellType.LADDER)
 	_check("占格数据没被改写", _grid.get_occupant_id_at(CRATE_CELL) == _crate_id)
 	_check("白盒标签文案没被改写", _view._cell_tag(CELL_WINDOW) == "窗")
+
+
+## M3 表现层补丁：多楼层夹层板 + 高架平台 + 跨层梯子内壁与层级校验，及 F3 白盒回退。
+func _test_multideck_slab_platform_ladder() -> void:
+	var config: Dictionary = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
+	config.merge(ConfigLoader.load_dict(M2_CONFIG_PATH), true)
+
+	var grid: GridModel = GridModel.from_config(config)
+	grid.allow_interior_windows = true
+	# 底层 Deck 0（x=4..7, y=7..8）与外缘舷窗
+	for x: int in range(4, 8):
+		grid.set_cell_type(Vector2i(x, 7), GridModel.CellType.FLOOR)
+		grid.set_cell_type(Vector2i(x, 8), GridModel.CellType.FLOOR)
+	grid.set_cell_type(Vector2i(3, 7), GridModel.CellType.WINDOW)
+	grid.set_cell_type(Vector2i(8, 7), GridModel.CellType.WINDOW)
+	# 夹层 y=6：夹层板(4,6)/(6,6)/(7,6) + 跨层梯子(5,6)
+	grid.set_cell_type(Vector2i(4, 6), GridModel.CellType.DECK_SLAB)
+	grid.set_cell_type(Vector2i(5, 6), GridModel.CellType.LADDER)
+	grid.set_cell_type(Vector2i(6, 6), GridModel.CellType.DECK_SLAB)
+	grid.set_cell_type(Vector2i(7, 6), GridModel.CellType.DECK_SLAB)
+	# 二层 Deck 1（x=4..7, y=4..5）与外缘舷窗
+	for x: int in range(4, 8):
+		grid.set_cell_type(Vector2i(x, 4), GridModel.CellType.FLOOR)
+		grid.set_cell_type(Vector2i(x, 5), GridModel.CellType.FLOOR)
+	grid.set_cell_type(Vector2i(3, 4), GridModel.CellType.WINDOW)
+	grid.set_cell_type(Vector2i(8, 4), GridModel.CellType.WINDOW)
+	# 高架平台：一格落在甲板上(6,7)，一格落在夹层旁虚空(8,6)（专测 VOID 底下的“台”字屏蔽）
+	var plat_floor: Vector2i = Vector2i(6, 7)
+	var plat_void: Vector2i = Vector2i(8, 6)
+	grid.set_platform(plat_floor, true)
+	grid.set_platform(plat_void, true)
+
+	var view: GridView = GridView.new()
+	add_child(view)
+	view.setup(grid)
+
+	var slab_cell: Vector2i = Vector2i(4, 6)
+	var ladder_cell: Vector2i = Vector2i(5, 6)
+	var slab_idx: int = view._cell_positions.find(slab_cell)
+	var ladder_idx: int = view._cell_positions.find(ladder_cell)
+	var plat_floor_idx: int = view._cell_positions.find(plat_floor)
+	var plat_void_idx: int = view._cell_positions.find(plat_void)
+
+	var slab_sprite: Sprite2D = view._art_cell_sprites.get(slab_cell, null) as Sprite2D
+	var ladder_sprite: Sprite2D = view._art_cell_sprites.get(ladder_cell, null) as Sprite2D
+	var cabin_wall_sprite: Sprite2D = view._art_cabin_sprites.get(ladder_cell, null) as Sprite2D
+	var plat_floor_sprite: Sprite2D = view._art_platform_sprites.get(plat_floor, null) as Sprite2D
+	var plat_void_sprite: Sprite2D = view._art_platform_sprites.get(plat_void, null) as Sprite2D
+
+	# 1. 美术模式校验
+	_check("夹层板生成有效艺术精灵", slab_sprite != null and is_instance_valid(slab_sprite) and slab_sprite.visible)
+	_check("夹层板隐藏白盒底块", slab_idx >= 0 and not view._cell_rects[slab_idx].visible)
+	_check("夹层板隐藏“板”字短标签", slab_idx >= 0 and not view._cell_labels[slab_idx].visible)
+
+	_check("甲板高架平台生成有效精灵", plat_floor_sprite != null and is_instance_valid(plat_floor_sprite) and plat_floor_sprite.visible)
+	_check("虚空高架平台生成有效精灵", plat_void_sprite != null and is_instance_valid(plat_void_sprite) and plat_void_sprite.visible)
+	_check("高架平台隐藏白盒踏板条", not view._platform_rects[plat_floor].visible and not view._platform_rects[plat_void].visible)
+	_check("甲板平台隐藏“台”字标签", plat_floor_idx >= 0 and not view._cell_labels[plat_floor_idx].visible)
+	_check("虚空平台也隐藏“台”字标签", plat_void_idx >= 0 and not view._cell_labels[plat_void_idx].visible)
+	var expected_plat_bottom: float = float(plat_void.y + 1) * float(grid.cell_size)
+	_check("高架平台按底边对齐不盖死背景",
+		plat_void_sprite != null and is_equal_approx(plat_void_sprite.position.y + plat_void_sprite.texture.get_size().y * plat_void_sprite.scale.y, expected_plat_bottom))
+
+	_check("跨层梯子生成有效精灵", ladder_sprite != null and is_instance_valid(ladder_sprite) and ladder_sprite.visible)
+	_check("梯子夹层格已铺设 Z=0 内壁背景精灵（不漏深蓝）",
+		cabin_wall_sprite != null and is_instance_valid(cabin_wall_sprite) and cabin_wall_sprite.visible and cabin_wall_sprite.z_index == GridView.ART_CABIN_WALL_Z)
+	_check("梯子 Z-index 高于内壁背景",
+		ladder_sprite != null and cabin_wall_sprite != null and ladder_sprite.z_index > cabin_wall_sprite.z_index)
+	_check("梯子 Z-index 高于夹层楼板接缝",
+		ladder_sprite != null and slab_sprite != null and ladder_sprite.z_index > slab_sprite.z_index)
+	_check("梯子 Z-index 高于高架平台",
+		ladder_sprite != null and plat_floor_sprite != null and ladder_sprite.z_index > plat_floor_sprite.z_index)
+
+	# 2. 切回 F3 白盒模式：相关艺术精灵隐藏并回退白盒与汉字
+	view.set_art_whitebox_mode(true)
+	_check("F3 白盒隐藏夹层板精灵", slab_sprite != null and not slab_sprite.visible)
+	_check("F3 白盒恢复夹层板色块与“板”字", view._cell_rects[slab_idx].visible and view._cell_labels[slab_idx].visible)
+	_check("F3 白盒隐藏高架平台精灵", plat_floor_sprite != null and not plat_floor_sprite.visible and plat_void_sprite != null and not plat_void_sprite.visible)
+	_check("F3 白盒恢复高架平台踏板条与“台”字",
+		view._platform_rects[plat_floor].visible and view._platform_rects[plat_void].visible and view._cell_labels[plat_void_idx].visible)
+	_check("F3 白盒隐藏梯子与内壁精灵",
+		ladder_sprite != null and not ladder_sprite.visible and cabin_wall_sprite != null and not cabin_wall_sprite.visible)
+	_check("F3 白盒恢复梯子色块与“梯”字", view._cell_rects[ladder_idx].visible and view._cell_labels[ladder_idx].visible)
+
+	# 3. 切回美术模式恢复
+	view.set_art_whitebox_mode(false)
+	_check("切回美术模式恢复夹层/平台/梯子/内壁精灵",
+		slab_sprite.visible and plat_void_sprite.visible and ladder_sprite.visible and cabin_wall_sprite.visible)
+	_check("切回美术模式再次屏蔽“板”“台”标签",
+		not view._cell_labels[slab_idx].visible and not view._cell_labels[plat_void_idx].visible)
+
+	view.free()
+
+
+## M3 任务 B：多层叠建屋檐邻格感知（上方无遮挡才挂 deck_roof，拆除可恢复）+ 数值底衬样式校验。
+func _test_multideck_roof_neighbor_and_badge() -> void:
+	var config: Dictionary = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
+	config.merge(ConfigLoader.load_dict(M2_CONFIG_PATH), true)
+
+	var grid: GridModel = GridModel.from_config(config)
+	grid.allow_interior_windows = true
+	var ops: M2DeckOps = M2DeckOps.new()
+	ops.setup(grid, config)
+	ops.build_initial_world(config)
+
+	# 构建两层半不规则扩建：x=4..5 叠建到 Deck 1（y=4..5），x=6..7 保持仅 Deck 0（y=7..8）。
+	ops.apply_build_ladder(Vector2i(5, 6))
+	ops.apply_build_upper_deck(1, 4)
+	ops.apply_build_upper_deck(1, 5)
+
+	var view: GridView = GridView.new()
+	add_child(view)
+	view.setup(grid)
+	view.bind_deck_ops(ops)
+	view.refresh_cells()
+
+	# 1. 上方无覆盖的顶层格生成 deck_roof；上方已有新舱室覆盖的底层格不再生成 deck_roof
+	_check("二层顶格 (4,4) 正上方无覆盖 → 渲染 deck_roof", view.get_cell_art_key(Vector2i(4, 4)) == GridView.ART_ROOF_KEY)
+	_check("二层顶格 (5,4) 正上方无覆盖 → 渲染 deck_roof", view.get_cell_art_key(Vector2i(5, 4)) == GridView.ART_ROOF_KEY)
+	_check("露天一层的 (6,7) 正上方无覆盖 → 渲染 deck_roof", view.get_cell_art_key(Vector2i(6, 7)) == GridView.ART_ROOF_KEY)
+	_check("被二层覆盖的底层 (4,7) 不再生成 deck_roof", view.get_cell_art_key(Vector2i(4, 7)) == "deck_floor")
+	_check("被梯井覆盖的底层 (5,7) 不再生成 deck_roof", view.get_cell_art_key(Vector2i(5, 7)) == "deck_floor")
+	_check("被覆盖的底层 (4,7) 不残留屋檐内壁精灵", not view.has_cabin_wall_art(Vector2i(4, 7)))
+
+	# 即使只建夹层板 + 隔墙（该列上方非 FLOOR 而是 PARTITION），下方仍不能挂室外屋檐
+	grid.set_cell_type(Vector2i(6, 6), GridModel.CellType.DECK_SLAB)
+	grid.set_cell_type(Vector2i(6, 5), GridModel.CellType.PARTITION)
+	grid.set_cell_type(Vector2i(6, 4), GridModel.CellType.PARTITION)
+	view.refresh_cells()
+	_check("正上方有 DECK_SLAB+隔墙覆盖时 (6,7) 不生成 deck_roof", view.get_cell_art_key(Vector2i(6, 7)) == "deck_floor")
+
+	# 拆除上方覆盖并刷新：底层恢复 deck_roof 与内壁
+	grid.set_cell_type(Vector2i(6, 4), GridModel.CellType.VOID)
+	grid.set_cell_type(Vector2i(6, 5), GridModel.CellType.VOID)
+	grid.set_cell_type(Vector2i(6, 6), GridModel.CellType.VOID)
+	view.refresh_cells()
+	_check("拆除上方结构后 (6,7) 恢复 deck_roof", view.get_cell_art_key(Vector2i(6, 7)) == GridView.ART_ROOF_KEY)
+	_check("拆除上方结构后 (6,7) 恢复屋檐内壁精灵", view.has_cabin_wall_art(Vector2i(6, 7)))
+
+	# 拆除正规二层 x=4 并刷新：x=4 底层恢复 deck_roof
+	ops.apply_remove_at(Vector2i(4, 5))
+	view.refresh_cells()
+	_check("拆除二层 x=4 后 (4,7) 恢复 deck_roof", view.get_cell_art_key(Vector2i(4, 7)) == GridView.ART_ROOF_KEY)
+
+	# 2. 水位数值底衬样式校验
+	var flood: FloodSystem = FloodSystem.new()
+	flood.setup(grid, ops, config.get("flood", {}) as Dictionary)
+	view.bind_flood_system(flood)
+	flood.set_level_at(Vector2i(5, 8), 8.0)
+	var badge_label: Label = view._water_labels.values()[0] as Label
+	var badge_style: StyleBoxFlat = badge_label.get_theme_stylebox("normal") as StyleBoxFlat
+	_check("水位数值标签带有深色半透明底衬",
+		badge_style != null and badge_style.bg_color.a >= 0.65 and badge_style.bg_color.a <= 0.78)
+	var width_short: float = badge_label.size.x
+	flood.set_level_at(Vector2i(5, 8), 100.0)
+	var width_long: float = badge_label.size.x
+	_check("底衬宽度随两位/三位数字自适应扩展", width_long > width_short and badge_label.text == "100%")
+
+	flood.dispose()
+	view.free()
+
+
+## M2 Step 2b-2 —— 通行结构视觉辨识强化（可站地板横梁 / 挑高柔化 / 实心墙与未打通隔墙立柱 / F3 白盒隔离）。
+func _test_readability_overlays() -> void:
+	var config: Dictionary = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
+	config.merge(ConfigLoader.load_dict(M2_CONFIG_PATH), true)
+
+	var grid: GridModel = GridModel.from_config(config)
+	grid.allow_interior_windows = true
+	var ops: M2DeckOps = M2DeckOps.new()
+	ops.setup(grid, config)
+	ops.build_initial_world(config)
+
+	# 搭建两座上层结构合拢出未打通隔墙 (6,4..5)，并在 x=5 打通挑高开口 (5,6)，x=7 建承重舱壁 (7,3)。
+	ops.apply_build_ladder(Vector2i(4, 6))
+	ops.apply_build_upper_deck(1, 4)
+	ops.apply_build_upper_deck(1, 5)
+	ops.apply_build_ladder(Vector2i(7, 6))
+	ops.apply_build_upper_deck(1, 7)
+	ops.apply_build_upper_deck(1, 6)
+	ops.apply_remove_at(Vector2i(5, 6))
+	ops.apply_build_platform(Vector2i(6, 7))
+	ops.apply_build_ladder(Vector2i(4, 3))
+	ops.apply_build_upper_deck(2, 4)
+	ops.apply_build_upper_deck(2, 7)
+	ops.apply_build_hull_wall(Vector2i(7, 3))
+
+	var view: GridView = GridView.new()
+	add_child(view)
+	view.setup(grid)
+	view.bind_deck_ops(ops)
+	view.refresh_cells()
+
+	# 1. 美术模式下可站地板横梁、高架平台横梁与挑高暗缝柔化校验。
+	_check("美术模式下结构可读性强化层可见", view.is_readability_overlay_visible())
+	_check("真实可站地板 (4,8) 绘制承重横梁", view.has_floor_beam_at(Vector2i(4, 8)))
+	_check("真实可站地板 (4,5) 绘制承重横梁", view.has_floor_beam_at(Vector2i(4, 5)))
+	_check("头顶净空行 (4,7) 不误绘地板横梁", not view.has_floor_beam_at(Vector2i(4, 7)))
+	_check("头顶净空行 (5,4) 柔化室内假楼层暗缝", view.has_seam_softener_at(Vector2i(5, 4)))
+	_check("挑高缺口上方悬空楼格 (5,5) 不绘制可站地板横梁", not view.has_floor_beam_at(Vector2i(5, 5)))
+	_check("挑高开口 (5,6) 柔化垂直贯通暗缝", view.has_seam_softener_at(Vector2i(5, 6)))
+	_check("高架平台 (6,7) 绘制平台踏面横梁", view.has_platform_beam_at(Vector2i(6, 7)))
+
+	# 2. 实心外墙 / 未打通隔墙 / 承重舱壁厚木立柱 vs 已打通通道无立柱校验。
+	_check("船体最左实心外墙 (4,5) 绘制外墙立柱", view.has_wall_pillar_at(Vector2i(4, 5), "exterior_left"))
+	_check("船体最右实心外墙 (7,5) 绘制外墙立柱", view.has_wall_pillar_at(Vector2i(7, 5), "exterior_right"))
+	_check("未打通隔墙 (6,5) 绘制厚木隔墙立柱", view.has_wall_pillar_at(Vector2i(6, 5), "partition"))
+	_check("未打通隔墙 (6,4) 绘制厚木隔墙立柱", view.has_wall_pillar_at(Vector2i(6, 4), "partition"))
+	_check("承重舱壁 (7,3) 绘制实心舱壁立柱", view.has_wall_pillar_at(Vector2i(7, 3), "hull_wall"))
+	_check("已打通室内通道 (5,5) 与 (4,5) 之间不绘隔墙立柱", not view.has_wall_pillar_at(Vector2i(5, 5)))
+
+	# 打通隔墙 (6,5) 后刷新：隔墙立柱立刻消失，形成可通行通道。
+	ops.apply_remove_at(Vector2i(6, 5))
+	view.refresh_cells()
+	_check("打通隔墙后 (6,5) 移除隔墙立柱", not view.has_wall_pillar_at(Vector2i(6, 5), "partition"))
+	_check("打通隔墙后 (6,5) 补上可站地板横梁", view.has_floor_beam_at(Vector2i(6, 5)))
+
+	# 3. F3 切回白盒模式完全隐藏强化层，切回美术模式恢复。
+	view.set_art_whitebox_mode(true)
+	_check("F3 白盒模式下完全隐藏结构强化层", not view.is_readability_overlay_visible())
+	view.set_art_whitebox_mode(false)
+	_check("切回美术模式恢复结构强化层", view.is_readability_overlay_visible())
+
+	view.free()
+
+
+## M2 Step 2b-3 —— 破窗复原、外舷窗邻接、梯子跨格投影与平顶收口、明度分级与水密木框校验。
+func _test_step_2b3_polish() -> void:
+	var config: Dictionary = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
+	config.merge(ConfigLoader.load_dict(M2_CONFIG_PATH), true)
+
+	var grid: GridModel = GridModel.from_config(config)
+	grid.allow_interior_windows = true
+	var ops: M2DeckOps = M2DeckOps.new()
+	ops.setup(grid, config)
+	ops.build_initial_world(config)
+
+	# 构建：
+	# - 底层 x=2..9；
+	# - 左翼 x=3..4 上到二层（梯子 (4,6)）再上到三层（梯子 (4,3)，Deck 2 在 (4,2)）；
+	# - 右翼 x=7..8 上到二层（梯子 (7,6)），且在 (8,6) 额外架一列正上方为空天 (8,5)=VOID 的露天梯子；
+	# - 在二层 x=6 合拢出未打通隔墙 (6,4..5)，并在 (5,6) 打通挑高开口，在 (7,3) 建 HULL_WALL。
+	for x: int in [3, 2, 8, 9]:
+		ops.apply_expand_deck(0, x)
+	ops.apply_build_ladder(Vector2i(4, 6))
+	ops.apply_build_upper_deck(1, 4)
+	ops.apply_build_upper_deck(1, 5)
+	ops.apply_build_ladder(Vector2i(7, 6))
+	ops.apply_build_upper_deck(1, 7)
+	ops.apply_build_upper_deck(1, 6)
+	ops.apply_remove_at(Vector2i(5, 6))
+	ops.apply_build_ladder(Vector2i(4, 3))
+	ops.apply_build_upper_deck(2, 4)
+	ops.apply_build_upper_deck(2, 7)
+	ops.apply_build_hull_wall(Vector2i(7, 3))
+	# 露天梯子 (8,6)：上方 (8,5) 为 VOID 空天。
+	ops.apply_build_ladder(Vector2i(8, 6))
+
+	var view: GridView = GridView.new()
+	add_child(view)
+	view.setup(grid)
+	view.bind_deck_ops(ops)
+	view.refresh_cells()
+
+	# 1. 破窗触发与黎明/白昼清场恢复
+	var win_cell: Vector2i = Vector2i(1, 7)
+	EventBus.hazard_spawned.emit(&"window_threat", win_cell)
+	_check("2b-3 破窗触发后切为 porthole_window_broken", view.get_cell_art_key(win_cell) == "porthole_window_broken")
+	EventBus.hazard_resolved.emit(&"window_threat", win_cell, &"repaired")
+	_check("2b-3 修好后立即恢复 porthole_window", view.get_cell_art_key(win_cell) == "porthole_window")
+	EventBus.hazard_spawned.emit(&"window_threat", win_cell)
+	EventBus.phase_changed.emit(GameCycle.Phase.SUMMARY, GameCycle.Phase.NIGHT)
+	_check("2b-3 夜间结束进入结算后清零破窗态", not view.is_cell_broken_window(win_cell) and view.get_cell_art_key(win_cell) == "porthole_window")
+
+	# 2. 外舷窗邻接判定：凹字形内侧临海窗保留 porthole_window，左右被包夹后转为 hull_wall
+	var concave_win: Vector2i = Vector2i(5, 1)
+	grid.set_cell_type(concave_win, GridModel.CellType.WINDOW)
+	view.refresh_cells()
+	_check("2b-3 凹字形内侧临海窗 (5,1) 仍渲染 porthole_window", view.get_cell_art_key(concave_win) == "porthole_window")
+	grid.set_cell_type(Vector2i(6, 1), GridModel.CellType.FLOOR)
+	grid.set_cell_type(Vector2i(6, 2), GridModel.CellType.FLOOR)
+	view.refresh_cells()
+	_check("2b-3 左右被实体船舱包夹后 (5,1) 转为 hull_wall", view.get_cell_art_key(concave_win) == "hull_wall")
+
+	# 3. 梯子垂直三格连贯投影 + 多层贯通衔接 + 空天平顶收口（不改 GridModel FLOOR 语义）
+	_check("2b-3 室内投影不改底层格 FLOOR 逻辑类型", grid.get_cell_type(Vector2i(7, 7)) == GridModel.CellType.FLOOR and grid.get_cell_type(Vector2i(7, 8)) == GridModel.CellType.FLOOR)
+	_check("2b-3 单层室内梯顶 (7,6) 用 ladder_top", view.get_ladder_visual_key(Vector2i(7, 6)) == "ladder_top" and not view.is_ladder_flat_top(Vector2i(7, 6)))
+	_check("2b-3 室内投影中段 (7,7) 用 ladder_mid", view.get_ladder_visual_key(Vector2i(7, 7)) == "ladder_mid" and view.has_projected_ladder_art(Vector2i(7, 7)))
+	_check("2b-3 室内投影底段 (7,8) 用 ladder_bottom", view.get_ladder_visual_key(Vector2i(7, 8)) == "ladder_bottom" and view.has_projected_ladder_art(Vector2i(7, 8)))
+	_check("2b-3 多层连续梯列 x=4 顶格 (4,3) 用 ladder_top", view.get_ladder_visual_key(Vector2i(4, 3)) == "ladder_top")
+	_check("2b-3 多层连续梯列 x=4 跨层交界 (4,5)(4,6) 均为 ladder_mid",
+		view.get_ladder_visual_key(Vector2i(4, 5)) == "ladder_mid" and view.get_ladder_visual_key(Vector2i(4, 6)) == "ladder_mid")
+	_check("2b-3 多层连续梯列 x=4 底层落地 (4,8) 用 ladder_bottom", view.get_ladder_visual_key(Vector2i(4, 8)) == "ladder_bottom")
+	_check("2b-3 露天空天梯顶 (8,6) 启用平顶收口（不用弯钩 ladder_top）",
+		view.is_ladder_flat_top(Vector2i(8, 6)) and view.get_ladder_visual_key(Vector2i(8, 6)) == "ladder_mid")
+	var flat_sprite: Sprite2D = view._art_cell_sprites.get(Vector2i(8, 6), null) as Sprite2D
+	_check("2b-3 空天平顶梯裁剪顶部凸出端", flat_sprite != null and flat_sprite.region_enabled)
+	_check("2b-3 露天梯列向下投影 (8,7)=mid / (8,8)=bottom",
+		view.get_ladder_visual_key(Vector2i(8, 7)) == "ladder_mid" and view.get_ladder_visual_key(Vector2i(8, 8)) == "ladder_bottom")
+
+	# 4. 背景明度压暗、承重横梁过滤与未打通隔墙“水密木框 + 铁合页”（移除中央粗柱）
+	var hull_mod: Color = view.get_cell_art_modulate(Vector2i(7, 3))
+	var cabin_mod: Color = view.get_cabin_wall_modulate(Vector2i(4, 1))
+	var atrium_mod: Color = view.get_cell_art_modulate(Vector2i(5, 6))
+	_check("2b-3 hull_wall 背景精灵已压暗退后", hull_mod.r < 0.86 and hull_mod.g < 0.84 and hull_mod.b < 0.82)
+	_check("2b-3 室内障子背板与挑高背景已适度压暗",
+		cabin_mod.r < 0.85 and cabin_mod.g < 0.82 and cabin_mod.b < 0.78 \
+		and atrium_mod.r < 0.85 and atrium_mod.g < 0.82 and atrium_mod.b < 0.78)
+	_check("2b-3 挑高悬空 FLOOR (5,5) 不误绘横梁", not view.has_floor_beam_at(Vector2i(5, 5)))
+	var part_entries: Array[Dictionary] = view.get_wall_pillar_entries_at(Vector2i(6, 5))
+	var part_has_left_right_frames: bool = part_entries.size() == 2 \
+		and (part_entries[0]["rect"] as Rect2).size.x <= GridView.ART_PARTITION_FRAME_WIDTH \
+		and (part_entries[1]["rect"] as Rect2).size.x <= GridView.ART_PARTITION_FRAME_WIDTH
+	_check("2b-3 未打通隔墙 (6,5) 改为两侧水密木框（移除中央 8px 粗柱）",
+		part_has_left_right_frames and view.has_wall_pillar_at(Vector2i(6, 5), "partition") and view.has_wall_pillar_at(Vector2i(6, 5), "partition_right"))
+	var ext_entries: Array[Dictionary] = view.get_wall_pillar_entries_at(Vector2i(7, 5))
+	_check("2b-3 外墙保留 7px 厚实木立柱以区分水密框",
+		not ext_entries.is_empty() and is_equal_approx((ext_entries[0]["rect"] as Rect2).size.x, GridView.ART_WALL_PILLAR_WIDTH))
+
+	# 5. F3 白盒模式完全隐藏新增投影梯与强化层
+	var proj_sprite: Sprite2D = view._art_ladder_sprites.get(Vector2i(7, 7), null) as Sprite2D
+	view.set_art_whitebox_mode(true)
+	_check("2b-3 F3 白盒隐藏跨格投影梯子", proj_sprite != null and not proj_sprite.visible)
+	_check("2b-3 F3 白盒隐藏承重横梁与水密木框强化层", not view.is_readability_overlay_visible())
+	view.set_art_whitebox_mode(false)
+	_check("2b-3 切回美术模式恢复投影梯与强化层", proj_sprite != null and proj_sprite.visible and view.is_readability_overlay_visible())
+
+	view.free()
+
+
+## P0 热修美术层级核验：停电 >=65% 蓝水与水面线不被遮罩/木板吞没、ATRIUM_OPEN 百分比标签置顶、停电按 E 切挥槌。
+func _test_p0_blackout_water_and_atrium_badge() -> void:
+	var config: Dictionary = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
+	config.merge(ConfigLoader.load_dict(M2_CONFIG_PATH), true)
+
+	var grid: GridModel = GridModel.from_config(config)
+	grid.allow_interior_windows = true
+	var ops: M2DeckOps = M2DeckOps.new()
+	ops.setup(grid, config)
+	ops.build_initial_world(config)
+	ops.place_initial_breaker_box(config)
+
+	for x: int in [3, 2, 8, 9]:
+		ops.apply_expand_deck(0, x)
+	ops.apply_build_ladder(Vector2i(7, 6))
+	for x: int in [4, 5, 6, 7]:
+		ops.apply_build_upper_deck(1, x)
+	ops.apply_build_ladder(Vector2i(7, 3))
+	for x: int in [4, 5, 6, 7]:
+		ops.apply_build_upper_deck(2, x)
+	ops.apply_remove_at(Vector2i(4, 6))
+
+	var view: GridView = GridView.new()
+	add_child(view)
+	view.setup(grid)
+	view.bind_deck_ops(ops)
+	var flood: FloodSystem = FloodSystem.new()
+	flood.setup(grid, ops, config.get("flood", {}) as Dictionary)
+	view.bind_flood_system(flood)
+
+	var player: Player = Player.new()
+	add_child(player)
+	player.setup_with_layout(grid, Vector2i(6, 8), ops.get_ground_rows(), ops.get_ladder_rows())
+	player.bind_deck_ops(ops)
+	player.bind_flood_system(flood)
+
+	view.refresh_cells()
+	flood.set_level_at(Vector2i(4, 6), 72.0)
+	flood.advance(0.1)
+	var comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+
+	_check("P0 美术态跳闸遮罩开启", view.is_power_outage_shown())
+	_check("P0 美术态积水层高于 deck_floor(8) 与停电遮罩(16)", view.get_water_layer_z() > view.get_outage_layer_z() and view.get_water_layer_z() > 15)
+	_check("P0 美术态 >=65% 积水矩形与水面线可见", comp != null and view.has_visible_water_rect(comp.id) and view.has_visible_water_surface_line(comp.id))
+	_check("P0 水位标签层置顶于破洞贴图(30)之上", view.get_water_label_layer_z() > 30)
+	_check("P0 塞钱箱警示与合闸条置顶于所有水电与角色层之上", view.get_breaker_layer_z() > view.get_water_label_layer_z())
+	_check("P0 被三层覆盖的挑高分舱 (4,4) 仍显示 72% 标签", comp != null and view.get_water_label_text(comp.id) == "72%")
+
+	# 停电期间按 E 交互时立绘切挥槌，不一直死锁惊慌姿势。
+	view._process(0.016)
+	_check("P0 停电待机时为惊慌姿势", view.get_player_art_key() == "reimu_panic")
+	view._on_player_repair_held(0.016)
+	view._process(0.016)
+	_check("P0 停电按 E 交互时切挥槌反馈", view.get_player_art_key() == "reimu_hammer")
+
+	# F3 切白盒再切回：积水、标签与合闸条层级保持完整。
+	view.set_art_whitebox_mode(true)
+	_check("P0 F3 白盒模式积水与标签仍可见", comp != null and view.has_visible_water_rect(comp.id) and view.get_water_label_text(comp.id) == "72%")
+	view.set_art_whitebox_mode(false)
+	_check("P0 切回美术模式恢复合闸警示框", view.has_breaker_alert_frame())
+
+	flood.dispose()
+	player.free()
+	view.free()
+
+
+## N1 视觉与层级回归：水位五档预警配色 / 趋势符号、破窗无黑条穿帮、[E] 意图提示层 Z-index 与 F3 白盒兼容。
+func _test_n1_water_tiers_broken_window_and_prompt() -> void:
+	var config: Dictionary = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
+	config.merge(ConfigLoader.load_dict(M2_CONFIG_PATH), true)
+
+	var grid: GridModel = GridModel.from_config(config)
+	grid.allow_interior_windows = true
+	var ops: M2DeckOps = M2DeckOps.new()
+	ops.setup(grid, config)
+	ops.build_initial_world(config)
+	ops.place_initial_breaker_box(config)
+
+	var root: Node2D = Node2D.new()
+	add_child(root)
+
+	var view: GridView = GridView.new()
+	root.add_child(view)
+	view.setup(grid)
+	view.bind_deck_ops(ops)
+
+	var flood: FloodSystem = FloodSystem.new()
+	flood.setup(grid, ops, config.get("flood", {}) as Dictionary)
+	view.bind_flood_system(flood)
+
+	var hazards: HazardManager = HazardManager.new()
+	hazards.z_index = 31
+	root.add_child(hazards)
+	hazards.setup(config, grid, false, ops.get_window_cells(), ops.get_leak_rows())
+	hazards.bind_hull_ops(ops)
+
+	var player: Player = Player.new()
+	root.add_child(player)
+	player.setup_with_layout(grid, Vector2i(5, 8), ops.get_ground_rows(), ops.get_ladder_rows())
+	player.bind_deck_ops(ops)
+	player.bind_flood_system(flood)
+	player.bind_hazard_manager(hazards)
+	player.repair_held.connect(func(d: float) -> void: player.execute_prioritized_interact(d, hazards))
+	view.bind_player(player)
+	view.bind_hazard_manager(hazards)
+
+	var comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 8))
+	_check("N1 初始化分舱有效", comp != null)
+
+	# 1. 水位五档预警等级与底衬/文字配色区分（<30% / 35% / 58% / 70% / 85%）。
+	var tier_colors: Array[Color] = []
+	var tier_bgs: Array[Color] = []
+	var test_levels: Array[float] = [20.0, 35.0, 58.0, 70.0, 85.0]
+	for idx: int in range(test_levels.size()):
+		var lv: float = test_levels[idx]
+		flood.set_level_at(Vector2i(5, 8), lv)
+		_check("N1 水位 %.0f%% 预警档位为 %d" % [lv, idx], view.get_water_warning_tier(lv) == idx)
+		var style: StyleBoxFlat = view.get_water_label_style(comp.id)
+		var font_col: Color = view.get_water_label_font_color(comp.id)
+		_check("N1 水位 %.0f%% 标签样式有效" % lv, style != null)
+		if style != null:
+			tier_bgs.append(style.bg_color)
+		tier_colors.append(font_col)
+	_check("N1 五档文字颜色互有区分",
+		not tier_colors[0].is_equal_approx(tier_colors[1]) \
+		and not tier_colors[1].is_equal_approx(tier_colors[2]) \
+		and not tier_colors[2].is_equal_approx(tier_colors[3]) \
+		and not tier_colors[3].is_equal_approx(tier_colors[4]))
+	_check("N1 >=65% 与 >=80% 底衬切入暗红/深红危警色",
+		tier_bgs[3].r > tier_bgs[3].b and tier_bgs[4].r > tier_bgs[3].r)
+	var style_85: StyleBoxFlat = view.get_water_label_style(comp.id)
+	_check("N1 >=80% 红线边框加粗为 2px", style_85 != null and style_85.border_width_left == 2)
+	var border_before_pulse: Color = style_85.border_color if style_85 != null else Color.BLACK
+	view._process(0.25)
+	var border_after_pulse: Color = style_85.border_color if style_85 != null else Color.BLACK
+	_check("N1 >=80% 边框具备轻度呼吸高亮变化", not border_before_pulse.is_equal_approx(border_after_pulse))
+
+	# 2. 底层左右破窗态（(3,7) 与 (8,7)）：未维修时不显示任何黑条底框，开始维修时居中不探出窗外海面。
+	flood.set_phase(GameCycle.Phase.NIGHT)
+	hazards.set_phase(GameCycle.Phase.NIGHT)
+	_check("N1 刷出左破窗 (3,7)", hazards.spawn_at(&"window_threat", Vector2i(3, 7)))
+	_check("N1 刷出右破窗 (8,7)", hazards.spawn_at(&"window_threat", Vector2i(8, 7)))
+	_check("N1 左右破窗均切入 porthole_window_broken",
+		view.get_cell_art_key(Vector2i(3, 7)) == "porthole_window_broken" \
+		and view.get_cell_art_key(Vector2i(8, 7)) == "porthole_window_broken")
+
+	var active_hazards: Array[Interactable] = hazards.get_active_hazards()
+	var bars_hidden_at_zero: bool = active_hazards.size() == 2
+	var bars_centered_inside_cell: bool = true
+	var cell_size: float = float(grid.cell_size)
+	for h: Interactable in active_hazards:
+		var bar_bg: ColorRect = h.get("_bar_bg") as ColorRect
+		if bar_bg == null or bar_bg.visible:
+			bars_hidden_at_zero = false
+		if bar_bg != null:
+			if bar_bg.position.x < 4.0 or bar_bg.position.x + bar_bg.size.x > cell_size - 4.0:
+				bars_centered_inside_cell = false
+	_check("N1 未开始维修破窗时进度条黑框彻底隐藏（无窗顶黑条穿帮）", bars_hidden_at_zero)
+	_check("N1 破窗进度条收拢居中于窗口内部（不越界探出海面）", bars_centered_inside_cell)
+
+	_check("N1 开始维修右破窗 (8,7)", hazards.repair_near(Vector2i(8, 7), 1.0))
+	var right_win_hazard: Interactable = active_hazards[1]
+	var right_bar_bg: ColorRect = right_win_hazard.get("_bar_bg") as ColorRect
+	_check("N1 维修中才显示右破窗进度条", right_bar_bg != null and right_bar_bg.visible)
+
+	# 验证 m2_sandbox 实际加载后 _hazards 坐标与缩放与 _view 完全同步（消除 48px 纵向偏移与缩放偏差）。
+	var sandbox_packed: PackedScene = load("res://scenes/m2_sandbox.tscn") as PackedScene
+	if sandbox_packed != null:
+		var sandbox: Node = sandbox_packed.instantiate()
+		add_child(sandbox)
+		var s_view: GridView = sandbox.get_node_or_null("GridView") as GridView
+		var s_hazards: HazardManager = sandbox.get_node_or_null("HazardManager") as HazardManager
+		_check("N1 m2_sandbox 中 HazardManager 位置与缩放严格对齐 GridView",
+			s_view != null and s_hazards != null \
+			and s_hazards.position.is_equal_approx(s_view.position) \
+			and s_hazards.scale.is_equal_approx(s_view.scale))
+		sandbox.free()
+
+	# 3. [E] 意图提示层 Z-index 高于停电遮罩与水位层，且 F3 切白盒模式正常可见。
+	flood.set_level_at(Vector2i(5, 8), 72.0)
+	flood.advance(0.1)
+	player.set_active(true)
+	player.position = player._cell_to_position(Vector2i(7, 8))
+	player._cell = Vector2i(7, 8)
+	view._process(0.016)
+	_check("N1 [E] 意图提示层 Z-index 高于停电遮罩与水位层",
+		view.get_interact_prompt_layer_z() > view.get_outage_layer_z() \
+		and view.get_interact_prompt_layer_z() > view.get_water_layer_z())
+	_check("N1 停电靠近塞钱箱时显示 [E] 合闸 胶囊",
+		view.is_interact_prompt_visible() and view.get_interact_prompt_text() == "[E] 合闸")
+
+	view.set_art_whitebox_mode(true)
+	view._process(0.016)
+	_check("N1 F3 切白盒模式时 [E] 意图提示仍然可见且无异常",
+		view.is_interact_prompt_visible() and view.get_interact_prompt_text() == "[E] 合闸")
+	view.set_art_whitebox_mode(false)
+
+	flood.dispose()
+	root.free()
+
+
+## N2 昼夜/停电三态氛围光影 + F3 白盒隔离 + 涉水/舀水/水泵/危机聚焦反馈校验。
+func _test_n2_tristate_lighting_and_feedback() -> void:
+	var config: Dictionary = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
+	config.merge(ConfigLoader.load_dict(M2_CONFIG_PATH), true)
+
+	var grid: GridModel = GridModel.from_config(config)
+	grid.allow_interior_windows = true
+	var ops: M2DeckOps = M2DeckOps.new()
+	ops.setup(grid, config)
+	ops.build_initial_world(config)
+	ops.place_initial_breaker_box(config)
+
+	var root: Node2D = Node2D.new()
+	add_child(root)
+
+	var view: GridView = GridView.new()
+	root.add_child(view)
+	view.setup(grid)
+	view.bind_deck_ops(ops)
+
+	var overrides: Dictionary = config.get("blocks", {}) as Dictionary
+	var extras: Array = config.get("blocks_extra", []) as Array
+	var catalog: Dictionary = BlockCatalog.load_all(ConfigLoader.BLOCKS_DATA_PATH, overrides, extras)
+
+	# 在 (4,8) 铺 2×1 吸水垫，在 (6,8) 放 1 台抽水泵（(7,8) 为塞钱箱）。
+	var mat_id: int = grid.place_occupant(Vector2i(4, 8), Vector2i(2, 1), false, 0.5, &"mat_2x1", GridModel.SLOT_FLOOR_MAT, ["flood_walkway"])
+	var pump_id: int = grid.place_occupant(Vector2i(6, 8), Vector2i(1, 1), true, 0.0, &"pump_1x1", GridModel.SLOT_FLOOR_SOLID, ["powered_pump"])
+	for occ_id: int in [mat_id, pump_id]:
+		var occ: GridModel.Occupant = grid.get_occupant(occ_id)
+		var def: BlockDefinition = BlockCatalog.get_definition(catalog, occ.block_type)
+		if occ != null and def != null:
+			view.add_block_visual(occ, def)
+
+	var flood: FloodSystem = FloodSystem.new()
+	flood.setup(grid, ops, config.get("flood", {}) as Dictionary)
+	view.bind_flood_system(flood)
+
+	var hazards: HazardManager = HazardManager.new()
+	hazards.z_index = 31
+	root.add_child(hazards)
+	hazards.setup(config, grid, false, ops.get_window_cells(), ops.get_leak_rows())
+	hazards.bind_hull_ops(ops)
+
+	var player: Player = Player.new()
+	root.add_child(player)
+	player.setup_with_layout(grid, Vector2i(5, 8), ops.get_ground_rows(), ops.get_ladder_rows())
+	player.bind_deck_ops(ops)
+	player.bind_flood_system(flood)
+	player.bind_hazard_manager(hazards)
+	player.repair_held.connect(func(d: float) -> void: player.execute_prioritized_interact(d, hazards))
+	view.bind_player(player)
+	view.bind_hazard_manager(hazards)
+
+	# 1. 白昼态：无夜色压暗、无暖光与应急光晕。
+	view.set_phase(GameCycle.Phase.DAY)
+	_check("N2 白昼态标识为 day", view.get_lighting_state_name() == "day")
+	_check("N2 白昼态背景保持纯白无夜色调制", view.get_backdrop_modulate().is_equal_approx(Color.WHITE))
+	_check("N2 白昼态关闭暖光与应急光层", not view.is_atmosphere_glow_visible() and not view.is_emergency_glow_visible())
+
+	# 2. 黑夜通电态：背景冷靛蓝压暗 + 室内暖黄灯火开启。
+	flood.set_phase(GameCycle.Phase.NIGHT)
+	hazards.set_phase(GameCycle.Phase.NIGHT)
+	view.set_phase(GameCycle.Phase.NIGHT)
+	_check("N2 黑夜通电态标识为 night_powered", view.get_lighting_state_name() == "night_powered")
+	var night_mod: Color = view.get_backdrop_modulate()
+	_check("N2 黑夜通电背景压暗偏冷靛蓝", night_mod.r < 0.72 and night_mod.b > night_mod.r)
+	_check("N2 黑夜通电开启室内暖光层", view.is_atmosphere_glow_visible() and not view.is_emergency_glow_visible())
+
+	# 3. 跳闸停电态：暖光熄灭，应急引导光开启，且水电分层 Z-index 保持高于遮罩。
+	flood.set_level_at(Vector2i(5, 8), 72.0)
+	flood.advance(0.1)
+	_check("N2 跳闸停电态标识为 night_tripped", view.get_lighting_state_name() == "night_tripped")
+	var tripped_mod: Color = view.get_backdrop_modulate()
+	_check("N2 跳闸停电背景进一步加深偏暗蓝", tripped_mod.r < night_mod.r)
+	_check("N2 跳闸后暖光熄灭并开启应急引导光", not view.is_atmosphere_glow_visible() and view.is_emergency_glow_visible())
+	_check("N2 停电态水位/标签/合闸条 Z-index 高于停电遮罩",
+		view.get_water_layer_z() > view.get_outage_layer_z() \
+		and view.get_water_label_layer_z() > view.get_water_layer_z() \
+		and view.get_breaker_layer_z() > view.get_water_label_layer_z())
+	_check("N2-fix 跳闸警示框改为纯空心描边（内部填充 alpha <= 0.06 不遮挡塞钱箱与主角）",
+		view.has_breaker_alert_frame() and view.get_breaker_alert_fill_alpha() <= 0.06)
+
+	# 4. F3 白盒模式安全隔离：关闭夜色压暗与所有光影叠加。
+	view.set_art_whitebox_mode(true)
+	_check("N2 F3 白盒模式标识为 whitebox", view.get_lighting_state_name() == "whitebox")
+	_check("N2 F3 白盒模式还原背景调制并关闭氛围/应急光层",
+		view.get_backdrop_modulate().is_equal_approx(Color.WHITE) \
+		and not view.is_atmosphere_glow_visible() \
+		and not view.is_emergency_glow_visible())
+	view.set_art_whitebox_mode(false)
+	_check("N2 切回美术模式恢复当前停电氛围", view.get_lighting_state_name() == "night_tripped" and view.is_emergency_glow_visible())
+
+	# 5. 合闸瞬间触发短促暖光回闪。
+	player.set_active(true)
+	player.position = player._cell_to_position(Vector2i(7, 8))
+	player._cell = Vector2i(7, 8)
+	player.hold_interact(1.2)
+	_check("N2 合闸恢复供电触发暖光回闪", view.get_lighting_state_name() == "night_powered" and view.get_power_flash_remaining() > 0.1)
+
+	# 6. 涉水减速脚感 vs mat_2x1 免疫开关 + 舀水/水泵运转 + 活跃危机聚焦框。
+	flood.set_level_at(Vector2i(5, 8), 45.0)
+	# (7,8) 无吸水垫且水位 45% >= 30% -> 显示涉水减速提示。
+	view._process(0.016)
+	_check("N2 普通积水格 (>=30%) 开启涉水减速提示", view.is_wading_feedback_shown())
+	_check("N2 通电有水时抽水泵进入运转反馈态", view.is_pump_working_visual(pump_id))
+
+	# 踏上 mat_2x1 ((4,8)..(5,8)) -> 涉水减速提示立即消失。
+	player.position = player._cell_to_position(Vector2i(5, 8))
+	player._cell = Vector2i(5, 8)
+	view._process(0.016)
+	_check("N2 踏上防滑垫 mat_2x1 后涉水提示立刻消失", not view.is_wading_feedback_shown())
+
+	# 在 (5,8) 按住 E 舀水（无相邻危机、未跳闸）-> 显示舀水反馈；刷出危机后显示脉冲聚焦框。
+	player.position = player._cell_to_position(Vector2i(4, 8))
+	player._cell = Vector2i(4, 8)
+	player.hold_interact(0.2)
+	view._process(0.016)
+	_check("N2 按 E 舀水时显示 -4%/s 舀水反馈", view.is_bail_feedback_shown())
+
+	_check("N2 刷出外缘撞窗危机 (3,7)", hazards.spawn_at(&"window_threat", Vector2i(3, 7)))
+	view._process(0.016)
+	_check("N2 活跃危机聚焦脉冲框计数为 1 且 Z-index 高于遮罩",
+		view.get_active_hazard_focus_count() == 1 and view.get_hazard_focus_layer_z() > view.get_outage_layer_z())
+
+	# 7. 过载缓冲胶囊与 [E] 意图胶囊同格重叠避让 + 进入 SUMMARY 后全屏冷暗遮罩立即隐藏。
+	player.position = player._cell_to_position(Vector2i(7, 8))
+	player._cell = Vector2i(7, 8)
+	view._process(0.016)
+	if view.is_breaker_buffer_visible() and view.is_interact_prompt_visible():
+		var buf_label: Label = view.get("_breaker_buffer_label") as Label
+		var prompt_label: Label = view.get("_interact_prompt_label") as Label
+		var buf_rect: Rect2 = Rect2(buf_label.position, buf_label.size)
+		var prompt_rect: Rect2 = Rect2(prompt_label.position, prompt_label.size)
+		_check("N2-fix 过载缓冲标签与 [E] 意图胶囊上下避让无重叠", not buf_rect.intersects(prompt_rect))
+	else:
+		_check("N2-fix 过载缓冲与 [E] 意图胶囊均正常显示", false)
+
+	flood.advance(15.1)
+	flood.set_level_at(Vector2i(5, 8), 72.0)
+	flood.advance(0.1)
+	_check("N2-fix 再次跳闸后夜间停电遮罩激活", flood.is_power_tripped() and view.is_power_outage_shown())
+	view.set_phase(GameCycle.Phase.SUMMARY)
+	_check("N2-fix 进入 SUMMARY 结算后全屏冷暗停电遮罩已隐藏", not view.is_power_outage_shown())
+
+	flood.dispose()
+	root.free()
 
 
 # —— 辅助 ——

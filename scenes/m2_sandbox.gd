@@ -23,6 +23,9 @@ var _hazards: HazardManager = null
 var _hud: SandboxHud = null
 ## M2 Step 2 水电核心（纯逻辑，不进场景树）。
 var _flood: FloodSystem = null
+var _dawn_flood_damaged: bool = false
+var _dawn_flood_damage_amount: int = 0
+var _pre_dawn_hull: int = -1
 
 
 func _ready() -> void:
@@ -54,6 +57,9 @@ func _ready() -> void:
 		if box_definition != null and box_occupant != null:
 			_view.add_block_visual(box_occupant, box_definition)
 
+	# 先于 FloodSystem / HazardManager 捕获入夜结束前的真实船体耐久，防止过夜 +1 回血抵消黎明 >=80% 泡水扣血。
+	EventBus.phase_changed.connect(_on_pre_phase_changed)
+
 	_flood = FloodSystem.new()
 	_flood.setup(_grid, _ops, config.get("flood", {}) as Dictionary)
 	_view.bind_flood_system(_flood)
@@ -72,6 +78,7 @@ func _ready() -> void:
 
 	_hazards = HazardManager.new()
 	_hazards.name = "HazardManager"
+	_hazards.z_index = 31
 	add_child(_hazards)
 	_hazards.setup(config, _grid, true, _ops.get_window_cells(), _ops.get_leak_rows())
 	# 船体上限随甲板列数动态增长（为后期巨舰扩容留足上限）。
@@ -91,6 +98,10 @@ func _ready() -> void:
 	_player.setup_with_layout(_grid, spawn_cell, ground_rows, _ops.get_ladder_rows())
 	_player.bind_deck_ops(_ops)
 	_player.bind_flood_system(_flood)
+	_player.bind_hazard_manager(_hazards)
+	_view.bind_deck_ops(_ops)
+	_view.bind_player(_player)
+	_view.bind_hazard_manager(_hazards)
 
 	_controller = BuildController.new()
 	_controller.name = "BuildController"
@@ -130,19 +141,46 @@ func _load_config() -> Dictionary:
 
 
 ## 按当前活跃楼层包络框让视图自适应：向上加盖到 5 层也不会被裁出屏幕顶端。
+## 同步对齐危机层坐标与缩放，防止破窗/破洞维修条随视口适配发生偏移或越界。
 func _fit_view() -> void:
 	if _view == null or not is_inside_tree():
 		return
 	_view.fit_to_viewport(SandboxHud.get_total_height(), get_viewport_rect().size)
+	if _hazards != null:
+		_hazards.position = _view.position
+		_hazards.scale = _view.scale
 
 
-func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
+func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
+	if new_phase == GameCycle.Phase.SUMMARY and previous_phase == GameCycle.Phase.NIGHT and _hazards != null:
+		_pre_dawn_hull = _hazards.get_hull()
+		_dawn_flood_damage_amount = 0
+
+
+func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if _player == null:
 		return
 	_player.set_active(new_phase == GameCycle.Phase.NIGHT)
+	if new_phase == GameCycle.Phase.NIGHT:
+		_dawn_flood_damaged = false
+		_dawn_flood_damage_amount = 0
+		_pre_dawn_hull = -1
 	# 结算与白昼立即清场：严禁黑夜漏水点 / 撞窗危机残留到结算与白昼甲板上。
 	if _hazards != null and new_phase != GameCycle.Phase.NIGHT:
 		_hazards.clear_all_hazards()
+	if new_phase == GameCycle.Phase.SUMMARY:
+		if previous_phase == GameCycle.Phase.NIGHT and _hazards != null and _dawn_flood_damaged and _pre_dawn_hull > 0:
+			var target_hull: int = maxi(_pre_dawn_hull - _dawn_flood_damage_amount, 1)
+			var excess: int = _hazards.get_hull() - target_hull
+			if excess > 0:
+				_hazards.apply_flood_damage(excess)
+		if _hud != null and _flood != null:
+			_hud.set_dawn_flood_summary(
+				_dawn_flood_damaged,
+				_flood.get_max_level(),
+				_flood.is_power_tripped(),
+				_flood.was_power_restored_at_dawn()
+			)
 	# 主角只在首次开局出生；日常从黑夜 / 结算切入白昼时保持原地不动，
 	# 只有极端异常掉进虚空格时才兜底复位。
 	if new_phase == GameCycle.Phase.DAY:
@@ -151,6 +189,9 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 
 ## 黎明泡水损伤：交给危机系统扣减船体耐久（保留最低存活钳制）。
 func _on_flood_dawn_damage(amount: int) -> void:
+	if amount > 0:
+		_dawn_flood_damaged = true
+		_dawn_flood_damage_amount += amount
 	if _hazards != null:
 		_hazards.apply_flood_damage(amount)
 
@@ -161,6 +202,14 @@ func _process(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	if EventBus.phase_changed.is_connected(_on_pre_phase_changed):
+		EventBus.phase_changed.disconnect(_on_pre_phase_changed)
+	if EventBus.phase_changed.is_connected(_on_phase_changed):
+		EventBus.phase_changed.disconnect(_on_phase_changed)
+	if EventBus.build_mode_changed.is_connected(_on_build_mode_changed):
+		EventBus.build_mode_changed.disconnect(_on_build_mode_changed)
+	if EventBus.grid_changed.is_connected(_on_grid_changed):
+		EventBus.grid_changed.disconnect(_on_grid_changed)
 	if _flood != null:
 		_flood.dispose()
 		_flood = null
@@ -173,16 +222,11 @@ func _on_repair_requested() -> void:
 	_hazards.repair_hull(_economy)
 
 
-## 长按 E 的优先级：修补危机 > 塞钱箱合闸 > 手动舀水。
+## 长按 E 的空间意图优先仲裁：距离/同格优先，等距停电优先合闸 > 修补危机 > 手动舀水。
 func _on_player_repair_held(delta: float) -> void:
 	if _hazards == null or _player == null:
 		return
-	var cell: Vector2i = _player.get_grid_cell()
-	if _hazards.repair_near(cell, delta):
-		_player.set_interaction_consumed(true)
-		return
-	if _flood != null and _flood.hold_breaker_reset(cell, delta):
-		_player.set_interaction_consumed(true)
+	_player.execute_prioritized_interact(delta, _hazards)
 
 
 func _on_build_mode_changed(_mode: int) -> void:

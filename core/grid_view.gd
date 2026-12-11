@@ -42,14 +42,17 @@ const COLOR_PLATFORM: Color = Color(0.88, 0.70, 0.30, 0.92)
 const PREVIEW_STATE_OK: int = 0
 const PREVIEW_STATE_NO_SCRAP: int = 1
 const PREVIEW_STATE_BAD: int = 2
-const PREVIEW_OK: Color = Color(0.25, 0.90, 0.35, 0.35)
-const PREVIEW_NO_SCRAP: Color = Color(0.95, 0.72, 0.15, 0.55)
-const PREVIEW_BAD: Color = Color(0.95, 0.25, 0.25, 0.35)
+const PREVIEW_OK: Color = Color(0.25, 0.90, 0.35, 0.18)
+const PREVIEW_NO_SCRAP: Color = Color(0.95, 0.72, 0.15, 0.24)
+const PREVIEW_BAD: Color = Color(0.95, 0.25, 0.25, 0.18)
+const PREVIEW_BORDER_OK: Color = Color(0.35, 0.95, 0.45, 0.85)
+const PREVIEW_BORDER_NO_SCRAP: Color = Color(0.98, 0.78, 0.22, 0.90)
+const PREVIEW_BORDER_BAD: Color = Color(0.98, 0.32, 0.32, 0.85)
 const CELL_INSET: int = 1
 ## 高架平台踏板占格子高度的比例（贴底）。
 const PLATFORM_HEIGHT_RATIO: float = 0.28
-## 可建位置的高亮色（半透明黄）。
-const COLOR_HIGHLIGHT: Color = Color(0.95, 0.85, 0.25, 0.22)
+## 可建位置的高亮色（克制的半透明黄）。
+const COLOR_HIGHLIGHT: Color = Color(0.95, 0.85, 0.25, 0.14)
 ## 结构块短标签的字号与颜色。
 const TAG_FONT_SIZE: int = 18
 const TAG_COLOR: Color = Color(0.96, 0.97, 1.0, 0.92)
@@ -58,14 +61,59 @@ const TAG_COLOR: Color = Color(0.96, 0.97, 1.0, 0.92)
 ## 水位三档：< 30% 浅蓝，30% ~ 64% 警示蓝，>= 65% 危险深青蓝。
 const COLOR_WATER_LIGHT: Color = Color(0.42, 0.74, 0.96, 0.34)
 const COLOR_WATER_WARN: Color = Color(0.20, 0.50, 0.92, 0.46)
-const COLOR_WATER_DANGER: Color = Color(0.04, 0.28, 0.46, 0.62)
+const COLOR_WATER_DANGER: Color = Color(0.06, 0.42, 0.74, 0.66)
+const COLOR_WATER_SURFACE: Color = Color(0.56, 0.90, 1.0, 0.88)
 ## 停电警示色调：室内照明变暗并叠加冷蓝。
-const COLOR_OUTAGE: Color = Color(0.03, 0.08, 0.24, 0.58)
-## 塞钱箱跳闸闪烁警示框。
-const COLOR_BREAKER_ALERT: Color = Color(1.0, 0.28, 0.22, 0.85)
+const COLOR_OUTAGE: Color = Color(0.03, 0.08, 0.24, 0.54)
+## 塞钱箱跳闸闪烁警示框（纯空心脉冲亮橙红描边框，不遮挡底层贴图与主角）。
+const COLOR_BREAKER_ALERT: Color = Color(1.0, 0.38, 0.14, 0.96)
+const COLOR_BREAKER_CORNER: Color = Color(1.0, 0.68, 0.24, 0.98)
+const BREAKER_FRAME_BORDER_WIDTH: float = 2.5
 const WATER_LABEL_FONT_SIZE: int = 12
-const BREAKER_BAR_HEIGHT: float = 6.0
+const WATER_BADGE_BG: Color = Color(0.06, 0.09, 0.16, 0.72)
+const WATER_BADGE_BORDER: Color = Color(0.75, 0.80, 0.88, 0.35)
+const WATER_TEXT_COLOR: Color = Color(0.98, 0.96, 0.88, 0.98)
+## 水位预警五档（对应 <30% / 30~54% / 55~64% / 65~79% / >=80%）。
+const WATER_APPROACH_TRIP_THRESHOLD: float = 55.0
+const WATER_TIER1_BG: Color = Color(0.11, 0.10, 0.05, 0.82)
+const WATER_TIER1_BORDER: Color = Color(0.96, 0.78, 0.24, 0.82)
+const WATER_TIER1_TEXT: Color = Color(1.0, 0.88, 0.38, 1.0)
+const WATER_TIER2_BG: Color = Color(0.16, 0.09, 0.04, 0.86)
+const WATER_TIER2_BORDER: Color = Color(1.0, 0.56, 0.16, 0.92)
+const WATER_TIER2_TEXT: Color = Color(1.0, 0.68, 0.24, 1.0)
+const WATER_TIER3_BG: Color = Color(0.38, 0.06, 0.07, 0.90)
+const WATER_TIER3_BORDER: Color = Color(0.98, 0.30, 0.26, 0.92)
+const WATER_TIER3_TEXT: Color = Color(1.0, 0.90, 0.86, 1.0)
+const WATER_TIER4_BG: Color = Color(0.56, 0.05, 0.07, 0.95)
+const WATER_TIER4_BORDER: Color = Color(1.0, 0.45, 0.36, 0.95)
+const WATER_TIER4_BORDER_BRIGHT: Color = Color(1.0, 0.86, 0.66, 1.0)
+const WATER_TIER4_TEXT: Color = Color(1.0, 0.96, 0.92, 1.0)
+const WATER_TREND_UP_COLOR: Color = Color(1.0, 0.36, 0.22, 1.0)
+const WATER_TREND_DOWN_COLOR: Color = Color(0.28, 0.96, 0.78, 1.0)
+const BREAKER_BAR_HEIGHT: float = 8.0
 const BREAKER_FLASH_SPEED: float = 8.0
+## 水电表现层级顺序：氛围暖光(15) < 停电遮罩(16) < 积水层(17) < 应急引导光(18) < 玩家(20) < 反馈特效(21) < 破洞(30) < 水位标签(32) < 危机脉冲框(33) < 塞钱箱警示/合闸条(35) < [E] 意图提示(40)。
+const ATMOSPHERE_LAYER_Z: int = 15
+const OUTAGE_LAYER_Z: int = 16
+const WATER_LAYER_Z: int = 17
+const EMERGENCY_GLOW_LAYER_Z: int = 18
+const FEEDBACK_LAYER_Z: int = 21
+const WATER_LABEL_LAYER_Z: int = 32
+const HAZARD_FOCUS_LAYER_Z: int = 33
+const BREAKER_LAYER_Z: int = 35
+const INTERACT_PROMPT_LAYER_Z: int = 40
+## 昼夜/停电三态背景调制与氛围光影色值。
+const ART_DAY_BACKDROP_MODULATE: Color = Color(1.0, 1.0, 1.0, 1.0)
+const ART_NIGHT_BACKDROP_MODULATE: Color = Color(0.64, 0.70, 0.88, 1.0)
+const ART_TRIPPED_BACKDROP_MODULATE: Color = Color(0.46, 0.52, 0.74, 1.0)
+const ART_NIGHT_CABIN_GLOW_OUTER: Color = Color(1.0, 0.76, 0.38, 0.08)
+const ART_NIGHT_LANTERN_OUTER: Color = Color(1.0, 0.78, 0.36, 0.14)
+const ART_NIGHT_LANTERN_INNER: Color = Color(1.0, 0.88, 0.55, 0.18)
+const ART_TRIPPED_PLAYER_GLOW_OUTER: Color = Color(0.95, 0.88, 0.68, 0.14)
+const ART_TRIPPED_PLAYER_GLOW_INNER: Color = Color(1.0, 0.94, 0.78, 0.18)
+const ART_TRIPPED_BREAKER_GLOW: Color = Color(1.0, 0.44, 0.24, 0.18)
+const ART_POWER_FLASH_COLOR: Color = Color(1.0, 0.88, 0.52, 0.34)
+const POWER_RECOVERY_FLASH_SEC: float = 0.30
 
 ## —— M3 Batch 1 美术接入（纯表现层）——
 ##
@@ -88,10 +136,11 @@ const ART_PLATFORM_KEY: String = "catwalk_platform"
 const ART_LADDER_TOP_KEY: String = "ladder_top"
 const ART_LADDER_MID_KEY: String = "ladder_mid"
 const ART_LADDER_BOTTOM_KEY: String = "ladder_bottom"
-## 船体封边：船底最下行渲染龙骨，顶层封边渲染屋顶。
+## 船体封边：船底最下行渲染龙骨，顶层封边渲染屋顶；夹层楼板复用普通甲板木梁贴图。
 const ART_KEEL_KEY: String = "hull_keel"
 const ART_ROOF_KEY: String = "deck_roof"
-## 舱内上排背板：铺在顶层封边背后的障子内壁（Z = 0，位于 _cell_layer 之后、deck_roof Z=10 之下）。
+const ART_DECK_SLAB_KEY: String = "deck_floor"
+## 舱内上排与梯子夹层背板：铺在顶层封边 / 梯子 / 舱内空隙背后的障子内壁（Z = 0，位于 _cell_layer 之后、结构贴图之下）。
 const ART_CABIN_WALL_KEY: String = "hull_wall"
 const ART_CABIN_WALL_Z: int = 0
 ## 视口底边留白（让船底龙骨略浮于海面上，不紧贴屏幕最底边）。
@@ -124,6 +173,30 @@ const ART_DEBUG_KEYS: Array[int] = [
 ]
 ## 立绘切姿势的宽限时间（毫秒）：按住 E 的那几帧要立刻切到挥槌姿势。
 const ART_POSE_GRACE_MS: int = 200
+## —— Step 2b-2 / 2b-3 通行结构视觉辨识强化与明度分级（纯程序化叠加，沿用和风暖木深棕/炭墨色调）——
+const ART_SEAM_SOFTENER_Z: int = 9
+const ART_FLOOR_BEAM_Z: int = 11
+const ART_PLATFORM_BEAM_Z: int = 12
+const ART_WALL_PILLAR_Z: int = 13
+const ART_WALL_PILLAR_WIDTH: float = 7.0
+const ART_PARTITION_FRAME_WIDTH: float = 5.0
+const ART_FLOOR_BEAM_HEIGHT: float = 5.0
+const ART_BEAM_FILL_COLOR: Color = Color(0.231, 0.149, 0.086, 0.96)
+const ART_BEAM_HIGHLIGHT_COLOR: Color = Color(0.74, 0.57, 0.36, 0.92)
+const ART_BEAM_SHADOW_TOP_COLOR: Color = Color(0.06, 0.04, 0.02, 0.50)
+const ART_BEAM_SHADOW_BOTTOM_COLOR: Color = Color(0.06, 0.04, 0.02, 0.22)
+const ART_PLATFORM_BEAM_FILL: Color = Color(0.231, 0.149, 0.086, 0.95)
+const ART_PLATFORM_BEAM_HIGHLIGHT: Color = Color(0.78, 0.60, 0.36, 0.94)
+const ART_SEAM_VEIL_COLOR: Color = Color(0.55, 0.42, 0.29, 0.64)
+const ART_PILLAR_INK_COLOR: Color = Color(0.09, 0.06, 0.04, 0.92)
+const ART_PILLAR_WOOD_COLOR: Color = Color(0.21, 0.13, 0.08, 0.96)
+const ART_PILLAR_HIGHLIGHT_COLOR: Color = Color(0.46, 0.33, 0.21, 0.85)
+const ART_PARTITION_WOOD_COLOR: Color = Color(0.19, 0.12, 0.08, 0.96)
+const ART_PARTITION_IRON_COLOR: Color = Color(0.18, 0.20, 0.23, 0.96)
+const ART_PARTITION_IRON_HIGHLIGHT: Color = Color(0.38, 0.42, 0.48, 0.90)
+const ART_HULL_WALL_MODULATE: Color = Color(0.82, 0.80, 0.78, 1.0)
+const ART_CABIN_BG_MODULATE: Color = Color(0.80, 0.78, 0.74, 1.0)
+const ART_LADDER_FLAT_TOP_TRIM_PX: float = 6.0
 
 var _grid: GridModel = null
 ## M2 甲板算算法（可选）：按列独立判定船体内部。未接入时退回行包络判定，M1 行为不变。
@@ -136,6 +209,7 @@ var _block_layer: Node2D = null
 var _highlight_layer: Node2D = null
 var _highlight_rects: Array[ColorRect] = []
 var _preview: ColorRect = null
+var _preview_border: ReferenceRect = null
 var _preview_state: int = PREVIEW_STATE_OK
 var _cell_positions: Array[Vector2i] = []
 var _cell_rects: Array[ColorRect] = []
@@ -147,15 +221,35 @@ var _visuals: Dictionary = {}
 ## —— M2 Step 2 水电表现（视图零状态：只读 FloodSystem）——
 var _flood: FloodSystem = null
 var _water_layer: Node2D = null
+var _water_label_layer: Node2D = null
 var _outage_layer: Node2D = null
 var _outage_rect: ColorRect = null
 var _breaker_layer: Node2D = null
 var _breaker_frames: Array[ColorRect] = []
 var _breaker_bar_bg: ColorRect = null
 var _breaker_bar_fill: ColorRect = null
-## 分舱 id -> 水体矩形 / 水位百分比标签。
+var _breaker_buffer_label: Label = null
+var _interact_prompt_layer: Node2D = null
+var _interact_prompt_label: Label = null
+## N2 昼夜/停电三态氛围光影、涉水/舀水/水泵即时反馈与活跃危机脉冲框。
+var _current_phase: int = GameCycle.Phase.DAY
+var _phase_synced: bool = false
+var _atmosphere_layer: Node2D = null
+var _emergency_glow_layer: Node2D = null
+var _feedback_layer: Node2D = null
+var _hazard_focus_layer: Node2D = null
+var _wading_badge: Label = null
+var _bail_rate_badge: Label = null
+var _power_flash_timer: float = 0.0
+var _wading_active: bool = false
+var _bailing_active: bool = false
+var _working_pump_ids: Dictionary = {}
+var _active_hazard_focus_entries: Array[Dictionary] = []
+## 分舱 id -> 水体矩形 / 水面高光线 / 水位百分比标签 / 涨跌趋势标签。
 var _water_rects: Dictionary = {}
+var _water_surface_lines: Dictionary = {}
 var _water_labels: Dictionary = {}
+var _water_trend_labels: Dictionary = {}
 var _power_tripped: bool = false
 var _flash_time: float = 0.0
 
@@ -166,6 +260,7 @@ var _art_layer: Node2D = null
 ## 格子 -> Sprite2D / 平台 -> Sprite2D / occupant_id -> Sprite2D
 var _art_cell_sprites: Dictionary = {}
 var _art_cabin_sprites: Dictionary = {}
+var _art_ladder_sprites: Dictionary = {}
 var _art_platform_sprites: Dictionary = {}
 var _art_block_sprites: Dictionary = {}
 var _art_player_sprite: Sprite2D = null
@@ -187,12 +282,28 @@ var _art_backdrop: Sprite2D = null
 var _art_background_rect: ColorRect = null
 ## 每列船体地板的最上行 / 最下行（龙骨与顶层封边用）。
 var _art_column_bounds: Dictionary = {}
+## 梯子垂直投影表：格子 -> {"key": String, "flat_top": bool}
+var _art_ladder_layout: Dictionary = {}
+var _art_ladder_flat_top_cells: Array[Vector2i] = []
 ## 破洞漏水的叠加贴图：格子 -> Sprite2D。
 var _art_leak_sprites: Dictionary = {}
 ## 正在被撞窗危机威胁的外缘舷窗：格子 -> true。
 var _art_broken_windows: Dictionary = {}
 ## 场景里的危机系统（表现层只读它的活跃危机列表）。
 var _art_hazard_manager: HazardManager = null
+## Step 2b-2 通行结构视觉强化层（仅美术模式显示，F3 切回白盒立即隐藏）。
+var _art_seam_layer: Node2D = null
+var _art_beam_layer: Node2D = null
+var _art_platform_beam_layer: Node2D = null
+var _art_pillar_layer: Node2D = null
+var _art_seam_rects: Array[Rect2] = []
+var _art_seam_cells: Dictionary = {}
+var _art_floor_beam_entries: Array[Dictionary] = []
+var _art_floor_beam_cells: Dictionary = {}
+var _art_platform_beam_entries: Array[Rect2] = []
+var _art_platform_beam_cells: Dictionary = {}
+var _art_wall_pillar_entries: Array[Dictionary] = []
+var _art_wall_pillar_cells: Dictionary = {}
 
 
 ## 绑定网格并搭出格子底板。
@@ -213,6 +324,7 @@ func setup(grid: GridModel) -> void:
 	add_child(_art_layer)
 	_load_art_manifest()
 	_setup_backdrop()
+	_setup_readability_layers()
 
 	_platform_layer = Node2D.new()
 	_platform_layer.name = "PlatformLayer"
@@ -230,17 +342,59 @@ func setup(grid: GridModel) -> void:
 	_highlight_layer.name = "HighlightLayer"
 	add_child(_highlight_layer)
 
-	_water_layer = Node2D.new()
-	_water_layer.name = "WaterLayer"
-	add_child(_water_layer)
-
 	_outage_layer = Node2D.new()
 	_outage_layer.name = "OutageLayer"
+	_outage_layer.z_index = OUTAGE_LAYER_Z
 	add_child(_outage_layer)
+
+	_atmosphere_layer = Node2D.new()
+	_atmosphere_layer.name = "AtmosphereLayer"
+	_atmosphere_layer.z_index = ATMOSPHERE_LAYER_Z
+	_atmosphere_layer.visible = false
+	_atmosphere_layer.draw.connect(_on_draw_atmosphere_layer)
+	add_child(_atmosphere_layer)
+
+	_water_layer = Node2D.new()
+	_water_layer.name = "WaterLayer"
+	_water_layer.z_index = WATER_LAYER_Z
+	add_child(_water_layer)
+
+	_emergency_glow_layer = Node2D.new()
+	_emergency_glow_layer.name = "EmergencyGlowLayer"
+	_emergency_glow_layer.z_index = EMERGENCY_GLOW_LAYER_Z
+	_emergency_glow_layer.visible = false
+	_emergency_glow_layer.draw.connect(_on_draw_emergency_glow_layer)
+	add_child(_emergency_glow_layer)
+
+	_feedback_layer = Node2D.new()
+	_feedback_layer.name = "FeedbackLayer"
+	_feedback_layer.z_index = FEEDBACK_LAYER_Z
+	_feedback_layer.draw.connect(_on_draw_feedback_layer)
+	add_child(_feedback_layer)
+
+	_water_label_layer = Node2D.new()
+	_water_label_layer.name = "WaterLabelLayer"
+	_water_label_layer.z_index = WATER_LABEL_LAYER_Z
+	add_child(_water_label_layer)
+
+	_hazard_focus_layer = Node2D.new()
+	_hazard_focus_layer.name = "HazardFocusLayer"
+	_hazard_focus_layer.z_index = HAZARD_FOCUS_LAYER_Z
+	_hazard_focus_layer.draw.connect(_on_draw_hazard_focus_layer)
+	add_child(_hazard_focus_layer)
 
 	_breaker_layer = Node2D.new()
 	_breaker_layer.name = "BreakerLayer"
+	_breaker_layer.z_index = BREAKER_LAYER_Z
 	add_child(_breaker_layer)
+
+	_interact_prompt_layer = Node2D.new()
+	_interact_prompt_layer.name = "InteractPromptLayer"
+	_interact_prompt_layer.z_index = INTERACT_PROMPT_LAYER_Z
+	add_child(_interact_prompt_layer)
+	_build_interact_prompt()
+	_build_feedback_badges()
+	_build_breaker_buffer_label()
 
 	_build_cells()
 	_build_preview()
@@ -252,14 +406,31 @@ func setup(grid: GridModel) -> void:
 	EventBus.compartment_topology_changed.connect(_on_topology_changed)
 	EventBus.breaker_tripped.connect(_on_breaker_tripped)
 	EventBus.breaker_reset.connect(_on_breaker_reset)
-	# 危机信号：破洞漏水的叠加贴图 + 外缘舷窗的破损态。
+	EventBus.overload_buffer_updated.connect(_on_overload_buffer_updated)
+	# 危机信号：破洞漏水的叠加贴图 + 外缘舷窗的破损态 + 昼夜切换清场同步。
 	EventBus.hazard_spawned.connect(_on_hazard_spawned)
 	EventBus.hazard_resolved.connect(_on_hazard_resolved)
+	EventBus.phase_changed.connect(_on_phase_changed)
 
 
 ## 接入 M2 甲板算算法：视图据此按列独立判定船体内部。
 func bind_deck_ops(ops: M2DeckOps) -> void:
 	_ops = ops
+
+
+## 显式绑定玩家节点（可选；未调用时从同父节点自动查找）。
+func bind_player(player: Player) -> void:
+	_art_player_ref = player
+	if player != null:
+		_art_player_body = player.get("_rect") as CanvasItem
+		_art_player_tag = player.get("_label") as CanvasItem
+		if not player.repair_held.is_connected(_on_player_repair_held):
+			player.repair_held.connect(_on_player_repair_held)
+
+
+## 显式绑定危机管理器（可选；未调用时从同父节点自动查找）。
+func bind_hazard_manager(hazards: HazardManager) -> void:
+	_art_hazard_manager = hazards
 
 
 ## 按当前格子类型与占格情况刷新底色、舱壁分层与短标签。
@@ -269,6 +440,13 @@ func refresh_cells() -> void:
 	var hull_ranges: Dictionary = _compute_row_hull_ranges()
 	# 每列地板的最上行 / 最下行：船底龙骨与顶层封边要用。
 	_art_column_bounds = _compute_column_floor_bounds()
+	# 梯子跨格向下投影表：先于格子渲染计算，供 _cell_art_key 与跨格梯段叠加共用。
+	_art_ladder_layout = _compute_ladder_visual_layout()
+	_art_ladder_flat_top_cells.clear()
+	for layout_cell: Variant in _art_ladder_layout.keys():
+		var info: Dictionary = _art_ladder_layout[layout_cell]
+		if bool(info.get("flat_top", false)):
+			_art_ladder_flat_top_cells.append(layout_cell as Vector2i)
 	for index: int in range(_cell_rects.size()):
 		var cell: Vector2i = _cell_positions[index]
 		var rect: ColorRect = _cell_rects[index]
@@ -304,9 +482,15 @@ func refresh_cells() -> void:
 		label.text = tag
 		label.visible = tag != ""
 		# 美术：有贴图就画 Sprite2D 并隐藏白盒色块与短标签；没贴图保持白盒。
-		_refresh_cell_art(cell, index)
+		_refresh_cell_art(cell, index, interior)
+	_refresh_projected_ladder_art()
 	_refresh_platforms()
 	_refresh_platform_art()
+	# 平台可能覆盖在 VOID / DECK_SLAB 等任意格上：平台贴图启用时同步藏掉 "台" 字短标签。
+	_refresh_platform_labels()
+	_refresh_readability_overlays()
+	if _flood != null:
+		refresh_water()
 	if _art_background_rect != null:
 		_art_background_rect.visible = not _backdrop_active()
 
@@ -456,13 +640,20 @@ func set_preview(cell: Vector2i, size: Vector2i, state: int) -> void:
 		float(size.y * _grid.cell_size)
 	)
 	_preview_state = state
+	var border_color: Color = PREVIEW_BORDER_BAD
 	match state:
 		PREVIEW_STATE_OK:
 			_preview.color = PREVIEW_OK
+			border_color = PREVIEW_BORDER_OK
 		PREVIEW_STATE_NO_SCRAP:
 			_preview.color = PREVIEW_NO_SCRAP
+			border_color = PREVIEW_BORDER_NO_SCRAP
 		_:
 			_preview.color = PREVIEW_BAD
+			border_color = PREVIEW_BORDER_BAD
+	if _preview_border != null:
+		_preview_border.size = _preview.size
+		_preview_border.border_color = border_color
 	_preview.visible = true
 
 
@@ -660,7 +851,14 @@ func _build_preview() -> void:
 	_preview.color = PREVIEW_OK
 	_preview.visible = false
 	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_cell_layer.add_child(_preview)
+	_highlight_layer.add_child(_preview)
+
+	_preview_border = ReferenceRect.new()
+	_preview_border.editor_only = false
+	_preview_border.border_width = 2.0
+	_preview_border.border_color = PREVIEW_BORDER_OK
+	_preview_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview.add_child(_preview_border)
 
 
 # —— M2 Step 2：水位渲染层、断电遮罩与塞钱箱警示 ——
@@ -669,6 +867,8 @@ func _build_preview() -> void:
 func bind_flood_system(flood: FloodSystem) -> void:
 	_flood = flood
 	refresh_water()
+	_refresh_breaker_buffer_badge()
+	_refresh_atmosphere()
 
 
 ## 停电遮罩：覆盖整张画布的冷蓝色半透明矩形，跳闸时才显示。
@@ -729,6 +929,19 @@ func _update_compartment_water(compartment: FloodSystem.Compartment) -> void:
 			stale.queue_free()
 	_water_rects[compartment.id] = rects
 
+	var lines: Array = _water_surface_lines.get(compartment.id, [])
+	while lines.size() < columns.size():
+		var created_line: ColorRect = ColorRect.new()
+		created_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		created_line.color = COLOR_WATER_SURFACE
+		_water_layer.add_child(created_line)
+		lines.append(created_line)
+	while lines.size() > columns.size():
+		var stale_line: ColorRect = lines.pop_back()
+		if is_instance_valid(stale_line):
+			stale_line.queue_free()
+	_water_surface_lines[compartment.id] = lines
+
 	var total_rows: float = float(compartment.max_row - compartment.min_row + 1)
 	var bottom: float = float(compartment.max_row + 1)
 	var surface: float = bottom - (compartment.level / 100.0) * total_rows
@@ -737,38 +950,159 @@ func _update_compartment_water(compartment: FloodSystem.Compartment) -> void:
 		var column: int = int(columns[index])
 		var span: Vector2i = compartment.column_spans[column]
 		var rect: ColorRect = rects[index]
+		var line: ColorRect = lines[index]
 		var top: float = maxf(surface, float(span.x))
 		var height: float = float(span.y + 1) - top
 		if height <= 0.0:
 			rect.visible = false
+			line.visible = false
 			continue
 		rect.visible = true
 		rect.color = color
 		rect.position = Vector2(float(column) * cell_size, top * cell_size)
 		rect.size = Vector2(cell_size, height * cell_size)
+		line.visible = compartment.level > 0.0 and absf(top - surface) <= 0.01
+		line.position = Vector2(float(column) * cell_size, top * cell_size)
+		line.size = Vector2(cell_size, minf(2.0, height * cell_size))
 
 	var label: Label = _water_labels.get(compartment.id, null)
 	if label == null or not is_instance_valid(label):
-		label = _make_water_label()
-		_water_layer.add_child(label)
+		label = _make_water_label(compartment.id)
+		var label_parent: Node2D = _water_label_layer if _water_label_layer != null else _water_layer
+		label_parent.add_child(label)
 		_water_labels[compartment.id] = label
+
+	var tier: int = get_water_warning_tier(compartment.level)
+	label.set_meta("water_tier", tier)
+	_apply_water_label_tier_style(label, tier)
+
+	var trend: int = _flood.get_compartment_trend(compartment.id) if _flood != null else 0
+	var trend_label: Label = _water_trend_labels.get(compartment.id, null) as Label
+	var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
+	if trend_label != null and is_instance_valid(trend_label):
+		if trend > 0:
+			trend_label.text = "▲"
+			trend_label.add_theme_color_override("font_color", WATER_TREND_UP_COLOR)
+			trend_label.visible = true
+			if badge != null:
+				badge.content_margin_right = 18.0
+		elif trend < 0:
+			trend_label.text = "▼"
+			trend_label.add_theme_color_override("font_color", WATER_TREND_DOWN_COLOR)
+			trend_label.visible = true
+			if badge != null:
+				badge.content_margin_right = 18.0
+		else:
+			trend_label.text = ""
+			trend_label.visible = false
+			if badge != null:
+				badge.content_margin_right = 5.0
+
 	label.text = "%d%%" % roundi(compartment.level)
+	label.size = Vector2.ZERO
+	label.size = label.get_minimum_size()
+	if trend_label != null and is_instance_valid(trend_label) and trend_label.visible:
+		trend_label.size = trend_label.get_minimum_size()
+		trend_label.position = Vector2(
+			label.size.x - trend_label.size.x - 4.0,
+			(label.size.y - trend_label.size.y) * 0.5
+		)
+	# 寻找真正到达 min_row 的最左有效舱室列作为锚点（防止异形/挑高合并后落到外部 VOID 格）。
+	var anchor_col: int = int(columns[0])
+	for col_val: Variant in columns:
+		var col_idx: int = int(col_val)
+		var col_span: Vector2i = compartment.column_spans[col_idx]
+		if col_span.x == compartment.min_row:
+			anchor_col = col_idx
+			break
+	var top_left_cell: Vector2i = Vector2i(anchor_col, compartment.min_row)
+	var top_offset: float = 21.0 if _cell_art_key(top_left_cell) == ART_ROOF_KEY else 6.0
 	label.position = Vector2(
-		float(int(columns[0])) * cell_size + 6.0,
-		float(compartment.min_row) * cell_size + 18.0
+		float(anchor_col) * cell_size + 6.0,
+		float(compartment.min_row) * cell_size + top_offset
 	)
 	label.visible = true
 
 
-func _make_water_label() -> Label:
+func _make_water_label(compartment_id: int = -1) -> Label:
 	var label: Label = Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", WATER_LABEL_FONT_SIZE)
-	label.add_theme_color_override("font_color", Color(0.92, 0.97, 1.0, 0.95))
-	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.85))
-	label.add_theme_constant_override("outline_size", 3)
-	label.size = Vector2(48.0, 16.0)
+	label.add_theme_color_override("font_color", WATER_TEXT_COLOR)
+	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.90))
+	label.add_theme_constant_override("outline_size", 2)
+	var badge: StyleBoxFlat = StyleBoxFlat.new()
+	badge.bg_color = WATER_BADGE_BG
+	badge.border_color = WATER_BADGE_BORDER
+	badge.set_border_width_all(1)
+	badge.set_corner_radius_all(4)
+	badge.content_margin_left = 5.0
+	badge.content_margin_right = 5.0
+	badge.content_margin_top = 1.0
+	badge.content_margin_bottom = 1.0
+	label.add_theme_stylebox_override("normal", badge)
+
+	var trend_label: Label = Label.new()
+	trend_label.name = "TrendLabel"
+	trend_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	trend_label.add_theme_font_size_override("font_size", WATER_LABEL_FONT_SIZE)
+	trend_label.add_theme_color_override("font_color", WATER_TREND_UP_COLOR)
+	trend_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	trend_label.add_theme_constant_override("outline_size", 2)
+	trend_label.visible = false
+	label.add_child(trend_label)
+	if compartment_id >= 0:
+		_water_trend_labels[compartment_id] = trend_label
 	return label
+
+
+## 按 FLOOD_CONFIG 阈值划分水位预警档位（0=<30%，1=30~54%，2=55~64%，3=65~79%，4=>=80%）。
+func get_water_warning_tier(level: float) -> int:
+	var wading: float = _flood.get_value("wading_threshold") if _flood != null else float(FloodSystem.FLOOD_CONFIG["wading_threshold"])
+	var trip: float = _flood.get_value("breaker_trip_threshold") if _flood != null else float(FloodSystem.FLOOD_CONFIG["breaker_trip_threshold"])
+	var dawn: float = _flood.get_value("dawn_damage_threshold") if _flood != null else float(FloodSystem.FLOOD_CONFIG["dawn_damage_threshold"])
+	if level >= dawn:
+		return 4
+	if level >= trip:
+		return 3
+	if level >= WATER_APPROACH_TRIP_THRESHOLD:
+		return 2
+	if level >= wading:
+		return 1
+	return 0
+
+
+func _apply_water_label_tier_style(label: Label, tier: int) -> void:
+	if label == null:
+		return
+	var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
+	var bg_color: Color = WATER_BADGE_BG
+	var border_color: Color = WATER_BADGE_BORDER
+	var text_color: Color = WATER_TEXT_COLOR
+	var border_width: int = 1
+	match tier:
+		1:
+			bg_color = WATER_TIER1_BG
+			border_color = WATER_TIER1_BORDER
+			text_color = WATER_TIER1_TEXT
+		2:
+			bg_color = WATER_TIER2_BG
+			border_color = WATER_TIER2_BORDER
+			text_color = WATER_TIER2_TEXT
+		3:
+			bg_color = WATER_TIER3_BG
+			border_color = WATER_TIER3_BORDER
+			text_color = WATER_TIER3_TEXT
+		4:
+			bg_color = WATER_TIER4_BG
+			border_color = WATER_TIER4_BORDER
+			text_color = WATER_TIER4_TEXT
+			border_width = 2
+	label.add_theme_color_override("font_color", text_color)
+	if badge != null:
+		badge.bg_color = bg_color
+		badge.border_color = border_color
+		badge.set_border_width_all(border_width)
 
 
 func _free_compartment_water(compartment_id: int) -> void:
@@ -779,11 +1113,19 @@ func _free_compartment_water(compartment_id: int) -> void:
 			if is_instance_valid(rect):
 				rect.queue_free()
 		_water_rects.erase(compartment_id)
+	if _water_surface_lines.has(compartment_id):
+		var lines: Array = _water_surface_lines[compartment_id]
+		for value: Variant in lines:
+			var line: ColorRect = value as ColorRect
+			if is_instance_valid(line):
+				line.queue_free()
+		_water_surface_lines.erase(compartment_id)
 	if _water_labels.has(compartment_id):
 		var label: Label = _water_labels[compartment_id]
 		if is_instance_valid(label):
 			label.queue_free()
 		_water_labels.erase(compartment_id)
+	_water_trend_labels.erase(compartment_id)
 
 
 func _water_color(level: float) -> Color:
@@ -799,15 +1141,15 @@ func _water_color(level: float) -> Color:
 ## 切换全船断电表现：抽水泵换断电样式、室内照明变暗、塞钱箱闪烁警示框。
 func set_power_tripped(tripped: bool) -> void:
 	_power_tripped = tripped
-	if _outage_rect != null:
-		_outage_rect.visible = tripped
 	for key: Variant in _visuals.keys():
 		var visual: BlockVisual = _visuals[key]
 		if is_instance_valid(visual):
 			visual.set_powered(not tripped)
 	_rebuild_breaker_alert()
+	_refresh_breaker_buffer_badge()
 	# 抽水泵等带电方块的贴图随通电状态切换。
 	_refresh_block_art()
+	_refresh_atmosphere()
 
 
 func _rebuild_breaker_alert() -> void:
@@ -825,10 +1167,21 @@ func _rebuild_breaker_alert() -> void:
 	var cell_size: float = float(_grid.cell_size)
 	for cell: Vector2i in _flood.get_breaker_cells():
 		var frame: ColorRect = ColorRect.new()
-		frame.color = COLOR_BREAKER_ALERT
+		# 内部保持完全透明（alpha = 0.0），仅通过外描边与四角 L 形卡角警示，绝不遮挡塞钱箱与主角。
+		frame.color = Color(COLOR_BREAKER_ALERT.r, COLOR_BREAKER_ALERT.g, COLOR_BREAKER_ALERT.b, 0.0)
 		frame.position = Vector2(float(cell.x) * cell_size + 2.0, float(cell.y) * cell_size + 2.0)
 		frame.size = Vector2(cell_size - 4.0, cell_size - 4.0)
 		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var outline: ReferenceRect = ReferenceRect.new()
+		outline.editor_only = false
+		outline.border_color = COLOR_BREAKER_ALERT
+		outline.border_width = BREAKER_FRAME_BORDER_WIDTH
+		outline.size = frame.size
+		outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(outline)
+
+		_add_breaker_corner_accents(frame, frame.size)
 		_breaker_layer.add_child(frame)
 		_breaker_frames.append(frame)
 
@@ -837,43 +1190,102 @@ func _rebuild_breaker_alert() -> void:
 		return
 	var anchor: Vector2i = breaker_cells[0]
 	_breaker_bar_bg = ColorRect.new()
-	_breaker_bar_bg.color = Color(0.0, 0.0, 0.0, 0.75)
-	_breaker_bar_bg.position = Vector2(float(anchor.x) * cell_size + 2.0, float(anchor.y) * cell_size - BREAKER_BAR_HEIGHT - 2.0)
+	_breaker_bar_bg.color = Color(0.05, 0.06, 0.09, 0.88)
+	_breaker_bar_bg.position = Vector2(float(anchor.x) * cell_size + 2.0, float(anchor.y) * cell_size - BREAKER_BAR_HEIGHT - 4.0)
 	_breaker_bar_bg.size = Vector2(cell_size - 4.0, BREAKER_BAR_HEIGHT)
 	_breaker_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_breaker_layer.add_child(_breaker_bar_bg)
 
 	_breaker_bar_fill = ColorRect.new()
-	_breaker_bar_fill.color = Color(0.35, 0.95, 0.45, 1.0)
+	_breaker_bar_fill.color = Color(0.35, 0.98, 0.48, 1.0)
 	_breaker_bar_fill.size = Vector2(0.0, BREAKER_BAR_HEIGHT)
 	_breaker_bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_breaker_bar_bg.add_child(_breaker_bar_fill)
 
+	var bar_border: ReferenceRect = ReferenceRect.new()
+	bar_border.editor_only = false
+	bar_border.border_color = Color(0.95, 0.97, 1.0, 0.85)
+	bar_border.border_width = 1.0
+	bar_border.size = _breaker_bar_bg.size
+	bar_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_breaker_bar_bg.add_child(bar_border)
+	refresh_breaker_progress()
+
 
 func _process(delta: float) -> void:
+	_flash_time += delta
+	if _power_flash_timer > 0.0:
+		_power_flash_timer = maxf(_power_flash_timer - delta, 0.0)
 	# 立绘跟随每帧更新（与断电表现无关）。
 	_update_player_art()
 	# 背景铺满视口：窗口尺寸变化时自动跟随。
 	_update_backdrop_fit()
+	# 轻量 [E] 意图浮动提示每帧同步。
+	_update_interact_prompt()
+	if _breaker_buffer_label != null and is_instance_valid(_breaker_buffer_label) and _breaker_buffer_label.visible and _flood != null and _grid != null:
+		var breakers: Array[Vector2i] = _flood.get_breaker_cells()
+		if not breakers.is_empty():
+			_position_breaker_buffer_badge(breakers[0])
+	_update_water_danger_pulse()
+	_update_feedback_visuals()
+	_update_atmosphere_layers()
 	if not _power_tripped:
 		return
-	_flash_time += delta
-	var pulse: float = 0.45 + 0.45 * sin(_flash_time * BREAKER_FLASH_SPEED)
+	var pulse: float = 0.50 + 0.50 * sin(_flash_time * BREAKER_FLASH_SPEED)
 	for frame: ColorRect in _breaker_frames:
 		if is_instance_valid(frame):
 			frame.modulate.a = pulse
 	refresh_breaker_progress()
 
 
-## 按水电核心的合闸进度刷新塞钱箱读条（视图零状态）。
+func _add_breaker_corner_accents(parent: Control, box_size: Vector2) -> void:
+	var arm: float = 9.0
+	var thick: float = 2.5
+	var segments: Array[Rect2] = [
+		Rect2(Vector2(0.0, 0.0), Vector2(arm, thick)),
+		Rect2(Vector2(0.0, 0.0), Vector2(thick, arm)),
+		Rect2(Vector2(box_size.x - arm, 0.0), Vector2(arm, thick)),
+		Rect2(Vector2(box_size.x - thick, 0.0), Vector2(thick, arm)),
+		Rect2(Vector2(0.0, box_size.y - thick), Vector2(arm, thick)),
+		Rect2(Vector2(0.0, box_size.y - arm), Vector2(thick, arm)),
+		Rect2(Vector2(box_size.x - arm, box_size.y - thick), Vector2(arm, thick)),
+		Rect2(Vector2(box_size.x - thick, box_size.y - arm), Vector2(thick, arm)),
+	]
+	for seg: Rect2 in segments:
+		var corner: ColorRect = ColorRect.new()
+		corner.color = COLOR_BREAKER_CORNER
+		corner.position = seg.position
+		corner.size = seg.size
+		corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		parent.add_child(corner)
+
+
+## >= 80% 黎明扣耐久红线：水位标签边框轻度呼吸高亮。
+func _update_water_danger_pulse() -> void:
+	var wave: float = 0.5 + 0.5 * sin(_flash_time * 5.0)
+	for key: Variant in _water_labels.keys():
+		var label: Label = _water_labels[key] as Label
+		if label == null or not is_instance_valid(label) or not label.visible:
+			continue
+		if int(label.get_meta("water_tier", 0)) < 4:
+			continue
+		var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
+		if badge != null:
+			badge.border_color = WATER_TIER4_BORDER.lerp(WATER_TIER4_BORDER_BRIGHT, wave)
+
+
+## 按水电核心的合闸进度刷新塞钱箱读条（视图零状态，归零时同步隐藏读条）。
 func refresh_breaker_progress() -> void:
 	if _breaker_bar_fill == null or not is_instance_valid(_breaker_bar_fill):
 		return
 	if _breaker_bar_bg == null or not is_instance_valid(_breaker_bar_bg) or _flood == null:
 		return
 	var width: float = _breaker_bar_bg.size.x
+	var progress: float = clampf(_flood.get_breaker_reset_progress(), 0.0, 1.0)
+	var show_bar: bool = _power_tripped and progress > 0.001
+	_breaker_bar_bg.visible = show_bar
 	_breaker_bar_fill.size = Vector2(
-		width * clampf(_flood.get_breaker_reset_progress(), 0.0, 1.0),
+		width * progress if show_bar else 0.0,
 		BREAKER_BAR_HEIGHT
 	)
 
@@ -885,6 +1297,7 @@ func _on_flood_updated(_max_level: float, _tripped: bool) -> void:
 func _on_topology_changed(_count: int) -> void:
 	refresh_water()
 	_rebuild_breaker_alert()
+	_refresh_breaker_buffer_badge()
 
 
 func _on_breaker_tripped() -> void:
@@ -892,7 +1305,172 @@ func _on_breaker_tripped() -> void:
 
 
 func _on_breaker_reset() -> void:
+	if _current_phase == GameCycle.Phase.NIGHT and not _art_whitebox:
+		_power_flash_timer = POWER_RECOVERY_FLASH_SEC
 	set_power_tripped(false)
+
+
+func _on_overload_buffer_updated(_seconds_left: float) -> void:
+	_refresh_breaker_buffer_badge()
+
+
+func _build_breaker_buffer_label() -> void:
+	if _breaker_layer == null:
+		return
+	_breaker_buffer_label = Label.new()
+	_breaker_buffer_label.name = "BreakerBufferBadge"
+	_breaker_buffer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_breaker_buffer_label.add_theme_font_size_override("font_size", 11)
+	_breaker_buffer_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78, 1.0))
+	_breaker_buffer_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	_breaker_buffer_label.add_theme_constant_override("outline_size", 2)
+	var badge: StyleBoxFlat = StyleBoxFlat.new()
+	badge.bg_color = Color(0.10, 0.28, 0.46, 0.92)
+	badge.border_color = Color(0.50, 0.85, 1.0, 0.90)
+	badge.set_border_width_all(1)
+	badge.set_corner_radius_all(4)
+	badge.content_margin_left = 6.0
+	badge.content_margin_right = 6.0
+	badge.content_margin_top = 2.0
+	badge.content_margin_bottom = 2.0
+	_breaker_buffer_label.add_theme_stylebox_override("normal", badge)
+	_breaker_buffer_label.visible = false
+	_breaker_layer.add_child(_breaker_buffer_label)
+
+
+func _refresh_breaker_buffer_badge() -> void:
+	if _breaker_buffer_label == null or not is_instance_valid(_breaker_buffer_label):
+		return
+	if _flood == null or _grid == null or _power_tripped:
+		_breaker_buffer_label.visible = false
+		return
+	var seconds_left: float = _flood.get_overload_buffer_timer()
+	if seconds_left <= 0.0:
+		_breaker_buffer_label.visible = false
+		return
+	var breakers: Array[Vector2i] = _flood.get_breaker_cells()
+	if breakers.is_empty():
+		_breaker_buffer_label.visible = false
+		return
+	var anchor: Vector2i = breakers[0]
+	_breaker_buffer_label.text = "过载缓冲 %.1fs" % seconds_left
+	var badge: StyleBoxFlat = _breaker_buffer_label.get_theme_stylebox("normal") as StyleBoxFlat
+	if badge != null:
+		if seconds_left <= 5.0:
+			badge.bg_color = Color(0.52, 0.24, 0.05, 0.94)
+			badge.border_color = Color(1.0, 0.68, 0.22, 0.96)
+		else:
+			badge.bg_color = Color(0.10, 0.28, 0.46, 0.92)
+			badge.border_color = Color(0.50, 0.85, 1.0, 0.90)
+	_breaker_buffer_label.size = Vector2.ZERO
+	_breaker_buffer_label.size = _breaker_buffer_label.get_minimum_size()
+	_position_breaker_buffer_badge(anchor)
+	_breaker_buffer_label.visible = true
+
+
+func _position_breaker_buffer_badge(anchor: Vector2i) -> void:
+	if _breaker_buffer_label == null or not is_instance_valid(_breaker_buffer_label) or _grid == null:
+		return
+	var cell_size: float = float(_grid.cell_size)
+	var target_pos: Vector2 = Vector2(
+		(float(anchor.x) + 0.5) * cell_size - _breaker_buffer_label.size.x * 0.5,
+		float(anchor.y) * cell_size - _breaker_buffer_label.size.y - 6.0
+	)
+	var clamped_pos: Vector2 = _clamp_local_label_to_viewport(_breaker_buffer_label, target_pos)
+	if _interact_prompt_label != null and is_instance_valid(_interact_prompt_label) and _interact_prompt_label.visible:
+		var buffer_rect: Rect2 = Rect2(clamped_pos, _breaker_buffer_label.size).grow(3.0)
+		var prompt_rect: Rect2 = Rect2(_interact_prompt_label.position, _interact_prompt_label.size)
+		if buffer_rect.intersects(prompt_rect):
+			target_pos.y = _interact_prompt_label.position.y - _breaker_buffer_label.size.y - 4.0
+			clamped_pos = _clamp_local_label_to_viewport(_breaker_buffer_label, target_pos)
+	_breaker_buffer_label.position = clamped_pos
+
+
+func _build_interact_prompt() -> void:
+	if _interact_prompt_layer == null:
+		return
+	_interact_prompt_label = Label.new()
+	_interact_prompt_label.name = "InteractPromptBadge"
+	_interact_prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_interact_prompt_label.add_theme_font_size_override("font_size", 11)
+	_interact_prompt_label.add_theme_color_override("font_color", Color(0.99, 0.98, 0.94, 1.0))
+	_interact_prompt_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	_interact_prompt_label.add_theme_constant_override("outline_size", 3)
+	var badge: StyleBoxFlat = StyleBoxFlat.new()
+	badge.bg_color = Color(0.07, 0.09, 0.14, 0.92)
+	badge.border_color = Color(0.96, 0.84, 0.40, 0.95)
+	badge.set_border_width_all(1)
+	badge.set_corner_radius_all(5)
+	badge.content_margin_left = 6.0
+	badge.content_margin_right = 6.0
+	badge.content_margin_top = 2.0
+	badge.content_margin_bottom = 2.0
+	_interact_prompt_label.add_theme_stylebox_override("normal", badge)
+	_interact_prompt_label.visible = false
+	_interact_prompt_layer.add_child(_interact_prompt_label)
+
+
+## 实时刷新顶层 [E] 交互意图胶囊提示：白盒与美术模式均清晰可读，并做视口边界裁切。
+func _update_interact_prompt() -> void:
+	if _interact_prompt_label == null or not is_instance_valid(_interact_prompt_label):
+		return
+	var player: Player = _resolve_player()
+	if player == null or not player.is_active() or _grid == null:
+		_interact_prompt_label.visible = false
+		return
+	var intent: Dictionary = player.resolve_interact_intent(_resolve_hazard_manager())
+	var kind: StringName = intent.get("kind", &"none") as StringName
+	if kind == &"none":
+		_interact_prompt_label.visible = false
+		return
+	var target_cell: Vector2i = intent.get("cell", player.get_interaction_cell()) as Vector2i
+	_interact_prompt_label.text = str(intent.get("label", ""))
+	var badge: StyleBoxFlat = _interact_prompt_label.get_theme_stylebox("normal") as StyleBoxFlat
+	if badge != null:
+		match kind:
+			&"breaker":
+				badge.bg_color = Color(0.16, 0.11, 0.04, 0.94)
+				badge.border_color = Color(1.0, 0.82, 0.28, 0.98)
+			&"hazard":
+				badge.bg_color = Color(0.14, 0.08, 0.06, 0.94)
+				badge.border_color = Color(1.0, 0.56, 0.24, 0.96)
+			&"bail":
+				badge.bg_color = Color(0.06, 0.13, 0.20, 0.92)
+				badge.border_color = Color(0.42, 0.88, 1.0, 0.95)
+	_interact_prompt_label.size = Vector2.ZERO
+	_interact_prompt_label.size = _interact_prompt_label.get_minimum_size()
+
+	var cell_size: float = float(_grid.cell_size)
+	var extra_y: float = 0.0
+	if kind == &"breaker" and _power_tripped:
+		extra_y = BREAKER_BAR_HEIGHT + 8.0
+	elif kind == &"bail" and player.is_bailing():
+		extra_y = 20.0
+	var local_pos: Vector2 = Vector2(
+		(float(target_cell.x) + 0.5) * cell_size - _interact_prompt_label.size.x * 0.5,
+		float(target_cell.y) * cell_size - _interact_prompt_label.size.y - 4.0 - extra_y
+	)
+	_interact_prompt_label.position = _clamp_local_label_to_viewport(_interact_prompt_label, local_pos)
+	_interact_prompt_label.visible = true
+
+
+func _clamp_local_label_to_viewport(label: Label, local_pos: Vector2) -> Vector2:
+	if not is_inside_tree():
+		return local_pos
+	var viewport_size: Vector2 = get_viewport_rect().size
+	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
+		return local_pos
+	var sx: float = scale.x if absf(scale.x) > 0.001 else 1.0
+	var sy: float = scale.y if absf(scale.y) > 0.001 else 1.0
+	var screen_w: float = label.size.x * absf(sx)
+	var screen_h: float = label.size.y * absf(sy)
+	var top_limit: float = SandboxHud.get_total_height() + 4.0
+	var screen_pos: Vector2 = position + Vector2(local_pos.x * sx, local_pos.y * sy)
+	var max_x: float = maxf(6.0, viewport_size.x - screen_w - 6.0)
+	var max_y: float = maxf(top_limit, viewport_size.y - screen_h - 6.0)
+	screen_pos.x = clampf(screen_pos.x, 6.0, max_x)
+	screen_pos.y = clampf(screen_pos.y, top_limit, max_y)
+	return Vector2((screen_pos.x - position.x) / sx, (screen_pos.y - position.y) / sy)
 
 
 ## 停电遮罩当前是否显示（自检与调试用）。
@@ -908,6 +1486,121 @@ func get_water_rect_count() -> int:
 	return total
 
 
+## 某个分舱是否至少有一个可见水体矩形（自检用）。
+func has_visible_water_rect(compartment_id: int) -> bool:
+	if not _water_rects.has(compartment_id):
+		return false
+	for value: Variant in (_water_rects[compartment_id] as Array):
+		var rect: ColorRect = value as ColorRect
+		if is_instance_valid(rect) and rect.visible and rect.size.y > 0.0:
+			return true
+	return false
+
+
+## 某个分舱是否至少有一条可见水面线（自检用）。
+func has_visible_water_surface_line(compartment_id: int) -> bool:
+	if not _water_surface_lines.has(compartment_id):
+		return false
+	for value: Variant in (_water_surface_lines[compartment_id] as Array):
+		var line: ColorRect = value as ColorRect
+		if is_instance_valid(line) and line.visible and line.size.y > 0.0:
+			return true
+	return false
+
+
+## 某个分舱水位百分比标签坐标（自检用）。
+func get_water_label_position(compartment_id: int) -> Vector2:
+	if not _water_labels.has(compartment_id):
+		return Vector2(-9999.0, -9999.0)
+	var label: Label = _water_labels[compartment_id] as Label
+	if not is_instance_valid(label):
+		return Vector2(-9999.0, -9999.0)
+	return label.position
+
+
+## 水位 / 停电 / 水位标签 / 塞钱箱警示层 Z-index（自检用）。
+func get_water_layer_z() -> int:
+	return _water_layer.z_index if _water_layer != null else 0
+
+
+func get_outage_layer_z() -> int:
+	return _outage_layer.z_index if _outage_layer != null else 0
+
+
+func get_water_label_layer_z() -> int:
+	return _water_label_layer.z_index if _water_label_layer != null else 0
+
+
+func get_breaker_layer_z() -> int:
+	return _breaker_layer.z_index if _breaker_layer != null else 0
+
+
+func get_interact_prompt_layer_z() -> int:
+	return _interact_prompt_layer.z_index if _interact_prompt_layer != null else 0
+
+
+func get_interact_prompt_text() -> String:
+	if _interact_prompt_label == null or not is_instance_valid(_interact_prompt_label):
+		return ""
+	return _interact_prompt_label.text
+
+
+func is_interact_prompt_visible() -> bool:
+	return _interact_prompt_label != null and is_instance_valid(_interact_prompt_label) and _interact_prompt_label.visible
+
+
+func get_interact_prompt_global_rect() -> Rect2:
+	if _interact_prompt_label == null or not is_instance_valid(_interact_prompt_label):
+		return Rect2()
+	return _interact_prompt_label.get_global_rect()
+
+
+func get_water_label_style(compartment_id: int) -> StyleBoxFlat:
+	if not _water_labels.has(compartment_id):
+		return null
+	var label: Label = _water_labels[compartment_id] as Label
+	if not is_instance_valid(label):
+		return null
+	return label.get_theme_stylebox("normal") as StyleBoxFlat
+
+
+func get_water_label_font_color(compartment_id: int) -> Color:
+	if not _water_labels.has(compartment_id):
+		return Color.WHITE
+	var label: Label = _water_labels[compartment_id] as Label
+	if not is_instance_valid(label):
+		return Color.WHITE
+	return label.get_theme_color("font_color")
+
+
+func get_water_trend_text(compartment_id: int) -> String:
+	if not _water_trend_labels.has(compartment_id):
+		return ""
+	var trend_label: Label = _water_trend_labels[compartment_id] as Label
+	if not is_instance_valid(trend_label) or not trend_label.visible:
+		return ""
+	return trend_label.text
+
+
+func get_water_trend_color(compartment_id: int) -> Color:
+	if not _water_trend_labels.has(compartment_id):
+		return Color.WHITE
+	var trend_label: Label = _water_trend_labels[compartment_id] as Label
+	if not is_instance_valid(trend_label):
+		return Color.WHITE
+	return trend_label.get_theme_color("font_color")
+
+
+func get_breaker_buffer_text() -> String:
+	if _breaker_buffer_label == null or not is_instance_valid(_breaker_buffer_label):
+		return ""
+	return _breaker_buffer_label.text
+
+
+func is_breaker_buffer_visible() -> bool:
+	return _breaker_buffer_label != null and is_instance_valid(_breaker_buffer_label) and _breaker_buffer_label.visible
+
+
 ## 某个分舱的水位百分比标签文本（自检与调试用）。
 func get_water_label_text(compartment_id: int) -> String:
 	if not _water_labels.has(compartment_id):
@@ -921,6 +1614,20 @@ func get_water_label_text(compartment_id: int) -> String:
 ## 塞钱箱警示框是否已挂上（自检与调试用）。
 func has_breaker_alert_frame() -> bool:
 	return not _breaker_frames.is_empty()
+
+
+## 塞钱箱警示框内部实心填充的最大 alpha（纯空心描边应 <= 0.06）。
+func get_breaker_alert_fill_alpha() -> float:
+	var best: float = 0.0
+	for frame: ColorRect in _breaker_frames:
+		if is_instance_valid(frame):
+			best = maxf(best, frame.color.a)
+	return best
+
+
+## 合闸进度条当前是否可见（归零时应同步隐藏）。
+func is_breaker_progress_visible() -> bool:
+	return _breaker_bar_bg != null and is_instance_valid(_breaker_bar_bg) and _breaker_bar_bg.visible
 
 
 ## 合闸进度条当前填充比例（自检与调试用）。
@@ -1001,11 +1708,15 @@ func _cell_art_key(cell: Vector2i) -> String:
 		GridModel.CellType.LADDER:
 			return _ladder_art_key(cell)
 		GridModel.CellType.WINDOW:
+			if not _is_renderable_exterior_window(cell):
+				return ART_CABIN_WALL_KEY
 			if _art_broken_windows.has(cell):
 				return ART_BROKEN_WINDOW_KEY
 			return "porthole_window"
 		GridModel.CellType.PARTITION:
 			return "wall_partition"
+		GridModel.CellType.DECK_SLAB:
+			return ART_DECK_SLAB_KEY
 		GridModel.CellType.HULL_WALL:
 			return "hull_wall"
 		GridModel.CellType.ATRIUM_OPEN:
@@ -1013,31 +1724,60 @@ func _cell_art_key(cell: Vector2i) -> String:
 	return ""
 
 
-## 地板格贴图：船底最下行渲染龙骨（hull_keel），顶层封边渲染屋顶（deck_roof），
-## 其余是普通甲板。龙骨优先于封边（同格既是顶又是底时按龙骨算）。
+## 这一格是否室外开放空天（VOID 或网格越界）。
+func _is_exterior_open_cell(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return true
+	return _grid.get_cell_type(cell) == GridModel.CellType.VOID
+
+
+## 外舷窗动态外边界判定（左右邻接）：仅当左侧或右侧紧邻室外开放空天时才渲染为外舷窗，
+## 若左右两侧均已被实体船舱/室内结构包夹成为内部墙体，则改为渲染 hull_wall。
+func _is_renderable_exterior_window(cell: Vector2i) -> bool:
+	if _grid == null or _grid.get_cell_type(cell) != GridModel.CellType.WINDOW:
+		return false
+	return _is_exterior_open_cell(cell + Vector2i(-1, 0)) or _is_exterior_open_cell(cell + Vector2i(1, 0))
+
+
+## 地板格贴图：船底最下行渲染龙骨（hull_keel），顶层且正上方（y - 1）为室外开放空间时渲染屋檐（deck_roof），
+## 正上方已被新舱室或夹层结构覆盖时改为室内木板衔接（deck_floor）。龙骨优先于屋檐。
 func _floor_art_key(cell: Vector2i) -> String:
 	var bounds: Dictionary = _art_column_bounds.get(cell.x, {})
 	if bounds.is_empty():
 		return "deck_floor"
 	if cell.y == int(bounds["bottom"]):
 		return ART_KEEL_KEY
-	if cell.y == int(bounds["top"]):
+	if cell.y == int(bounds["top"]) and _is_outdoor_open_above(cell):
 		return ART_ROOF_KEY
 	return "deck_floor"
 
 
-## 梯子三段拼接：连续竖向梯子段的最上格用 ladder_top、中间格用 ladder_mid、
-## 最下格用 ladder_bottom。孤立单格梯子按这段梯子的最上格处理。
+## 判断该格正上方一格（Godot 2D 坐标系 y - 1）是否为无遮挡的室外开放空间。
+func _is_outdoor_open_above(cell: Vector2i) -> bool:
+	if _grid == null:
+		return false
+	var above: Vector2i = cell + Vector2i(0, -1)
+	if not _grid.is_in_bounds(above):
+		return true
+	var above_type: int = _grid.get_cell_type(above)
+	if above_type == GridModel.CellType.VOID:
+		return true
+	if above_type == GridModel.CellType.LADDER:
+		return not _is_enclosed_cabin_ladder(above) and not _has_upper_deck_on_row(above.y - 1)
+	return false
+
+
+## 梯子三段拼接（含跨格投影与空天平顶收口）：优先读取已算好的整列投影表。
 func _ladder_art_key(cell: Vector2i) -> String:
+	if _art_ladder_layout.has(cell):
+		return str((_art_ladder_layout[cell] as Dictionary)["key"])
 	var has_above: bool = _is_ladder_cell(cell + Vector2i(0, -1))
 	var has_below: bool = _is_ladder_cell(cell + Vector2i(0, 1))
 	if has_above and has_below:
 		return ART_LADDER_MID_KEY
-	if has_below:
-		return ART_LADDER_TOP_KEY
-	if has_above:
-		return ART_LADDER_BOTTOM_KEY
-	return ART_LADDER_TOP_KEY
+	if has_below or not has_above:
+		return ART_LADDER_TOP_KEY if _has_ladder_top_support(cell) else ART_LADDER_MID_KEY
+	return ART_LADDER_BOTTOM_KEY
 
 
 ## 这一格是不是梯子格（越界按不是算）。
@@ -1045,6 +1785,131 @@ func _is_ladder_cell(cell: Vector2i) -> bool:
 	if _grid == null or not _grid.is_in_bounds(cell):
 		return false
 	return _grid.get_cell_type(cell) == GridModel.CellType.LADDER
+
+
+## 某列梯子最顶格上方是否存在可出梯的楼板 / 平台 / 结构依托（决定用带钩 ladder_top 还是平顶收口）。
+func _has_ladder_top_support(top_cell: Vector2i) -> bool:
+	if _grid == null:
+		return false
+	var above: Vector2i = top_cell + Vector2i(0, -1)
+	if not _grid.is_in_bounds(above):
+		return false
+	if _grid.is_platform(above):
+		return true
+	var above_type: int = _grid.get_cell_type(above)
+	return above_type == GridModel.CellType.FLOOR \
+		or above_type == GridModel.CellType.DECK_SLAB \
+		or above_type == GridModel.CellType.HULL_WALL \
+		or above_type == GridModel.CellType.PARTITION \
+		or above_type == GridModel.CellType.LADDER
+
+
+## 这一格是否为供梯子收脚的实心落脚地板（其正下方不能再接梯子或挑高开口）。
+func _is_ladder_landing_floor(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return false
+	if _grid.get_cell_type(cell) != GridModel.CellType.FLOOR:
+		return false
+	var below: Vector2i = cell + Vector2i(0, 1)
+	if _ops != null:
+		var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
+		return deck != null and cell.y == deck.floor_row and _ops.has_stand_surface_below(cell)
+	if not _grid.is_in_bounds(below):
+		return true
+	return _grid.get_cell_type(below) != GridModel.CellType.FLOOR
+
+
+## 某格正下方同一列是否还有梯子或可落脚实心楼板（防止露天单列梯子向海底 VOID 无限延伸）。
+func _has_ladder_landing_below(cell: Vector2i) -> bool:
+	if _grid == null:
+		return false
+	for probe_y: int in range(cell.y + 1, _grid.height):
+		var probe: Vector2i = Vector2i(cell.x, probe_y)
+		var probe_type: int = _grid.get_cell_type(probe)
+		if probe_type == GridModel.CellType.LADDER or probe_type == GridModel.CellType.FLOOR:
+			return true
+		if probe_type != GridModel.CellType.VOID and probe_type != GridModel.CellType.ATRIUM_OPEN:
+			return false
+	return false
+
+
+## 扫描每列的连续梯子段：从可攀爬 LADDER 格自动向下投影穿过下层挑高格与底格，
+## 直至触及下方实心落脚地板（或遇下一段梯子自然衔接），并分配 bottom/mid/top 与空天平顶收口。
+func _compute_ladder_visual_layout() -> Dictionary:
+	var layout: Dictionary = {}
+	if _grid == null:
+		return layout
+	for x: int in range(_grid.width):
+		var runs: Array = []
+		var current_run: Array[Vector2i] = []
+		var in_run: bool = false
+		for y: int in range(-_grid.top_extent, _grid.height):
+			var pos: Vector2i = Vector2i(x, y)
+			var cell_type: int = _grid.get_cell_type(pos)
+			if not in_run:
+				if cell_type == GridModel.CellType.LADDER:
+					in_run = true
+					current_run = [pos]
+				else:
+					continue
+			else:
+				if cell_type == GridModel.CellType.LADDER:
+					current_run.append(pos)
+				elif cell_type == GridModel.CellType.FLOOR or cell_type == GridModel.CellType.ATRIUM_OPEN:
+					current_run.append(pos)
+				elif cell_type == GridModel.CellType.VOID and _has_ladder_landing_below(pos):
+					current_run.append(pos)
+				else:
+					runs.append(current_run)
+					current_run = []
+					in_run = false
+					continue
+
+			# 判定 current_run 在当前格 pos 之后是否应终止（遇到下方无续接梯子的实心落脚地板）。
+			var below: Vector2i = Vector2i(x, y + 1)
+			var below_is_ladder: bool = _is_ladder_cell(below)
+			if not below_is_ladder and _is_ladder_landing_floor(pos):
+				runs.append(current_run)
+				current_run = []
+				in_run = false
+			elif cell_type == GridModel.CellType.LADDER and not below_is_ladder:
+				if not _grid.is_in_bounds(below):
+					runs.append(current_run)
+					current_run = []
+					in_run = false
+				else:
+					var below_type: int = _grid.get_cell_type(below)
+					var can_project: bool = below_type == GridModel.CellType.FLOOR \
+						or below_type == GridModel.CellType.ATRIUM_OPEN \
+						or (below_type == GridModel.CellType.VOID and _has_ladder_landing_below(below))
+					if not can_project:
+						runs.append(current_run)
+						current_run = []
+						in_run = false
+
+		if in_run and not current_run.is_empty():
+			runs.append(current_run)
+
+		for raw_run: Variant in runs:
+			var run: Array[Vector2i] = raw_run as Array[Vector2i]
+			var count: int = run.size()
+			for idx: int in range(count):
+				var cell: Vector2i = run[idx]
+				var key: String = ART_LADDER_MID_KEY
+				var flat_top: bool = false
+				if idx == 0:
+					if _has_ladder_top_support(cell):
+						key = ART_LADDER_TOP_KEY
+					else:
+						key = ART_LADDER_MID_KEY
+						flat_top = true
+				elif idx == count - 1:
+					key = ART_LADDER_BOTTOM_KEY
+				layout[cell] = {
+					"key": key,
+					"flat_top": flat_top,
+				}
+	return layout
 
 
 ## 每列船体地板（甲板格）的最上行与最下行：列号 -> {"top": 行, "bottom": 行}。
@@ -1205,9 +2070,11 @@ func _cell_footprint(cell: Vector2i, span: Vector2i) -> Rect2:
 
 
 ## 刷新格子的贴图与白盒显隐：有贴图就画 Sprite2D 并藏掉白盒色块与短标签。
-func _refresh_cell_art(cell: Vector2i, index: int) -> void:
+func _refresh_cell_art(cell: Vector2i, index: int, interior: bool = false) -> void:
 	if _art_layer == null or _grid == null:
 		return
+	if _art_broken_windows.has(cell) and not _is_renderable_exterior_window(cell):
+		_art_broken_windows.erase(cell)
 	var rect: ColorRect = _cell_rects[index]
 	var label: Label = _cell_labels[index]
 	var key: String = _cell_art_key(cell)
@@ -1219,7 +2086,11 @@ func _refresh_cell_art(cell: Vector2i, index: int) -> void:
 				_art_layer.add_child(sprite)
 				_art_cell_sprites[cell] = sprite
 		if sprite != null and is_instance_valid(sprite):
-			_place_cell_sprite(sprite, key, cell)
+			var flat_top: bool = false
+			if _grid.get_cell_type(cell) == GridModel.CellType.LADDER and _art_ladder_layout.has(cell):
+				flat_top = bool((_art_ladder_layout[cell] as Dictionary).get("flat_top", false))
+			_place_cell_sprite(sprite, key, cell, flat_top)
+			sprite.self_modulate = _cell_sprite_modulate(key)
 	else:
 		if sprite != null and is_instance_valid(sprite):
 			_art_cell_sprites.erase(cell)
@@ -1228,16 +2099,19 @@ func _refresh_cell_art(cell: Vector2i, index: int) -> void:
 	var art_shown: bool = sprite != null and is_instance_valid(sprite) and not _art_whitebox
 	if sprite != null and is_instance_valid(sprite):
 		sprite.visible = art_shown
-	_refresh_cabin_wall_art(cell, key == ART_ROOF_KEY)
+	var need_cabin_wall: bool = _needs_cabin_wall_art(cell, key, interior)
+	_refresh_cabin_wall_art(cell, need_cabin_wall)
+	var cabin_wall_shown: bool = need_cabin_wall and _art_entries.has(ART_CABIN_WALL_KEY) and not _art_whitebox
 	# 挑高开口的白盒底色其实是舱内背景（不是结构色块），必须保留，
 	# 否则船舱会被"挖穿"；只有结构类格子才用贴图替换白盒色块。
 	var is_backdrop: bool = _grid.get_cell_type(cell) == GridModel.CellType.ATRIUM_OPEN
 	# 纯黑夜空格在和纸背景开启时让位给背景贴图，露出海浪。
 	var is_sea: bool = rect.color.is_equal_approx(COLOR_VOID)
-	var hidden_by_art: bool = art_shown and not is_backdrop
+	var hidden_by_art: bool = (art_shown or cabin_wall_shown) and not is_backdrop
 	var hidden_by_sea: bool = _backdrop_active() and is_sea
 	rect.visible = not (hidden_by_art or hidden_by_sea)
-	label.visible = not art_shown and _cell_tag(cell) != ""
+	var platform_art_shown: bool = _grid.is_platform(cell) and _art_entries.has(ART_PLATFORM_KEY) and not _art_whitebox
+	label.visible = not art_shown and not platform_art_shown and _cell_tag(cell) != ""
 
 
 ## 只刷新一格的贴图（危机落地 / 结束时用）。
@@ -1245,16 +2119,83 @@ func _refresh_cell_art_at(cell: Vector2i) -> void:
 	var index: int = _cell_positions.find(cell)
 	if index < 0:
 		return
-	_refresh_cell_art(cell, index)
+	var interior: bool = _is_interior_cell(cell, _compute_row_hull_ranges())
+	_refresh_cell_art(cell, index, interior)
 
 
-## 舱内上排背板：在顶层封边（deck_roof）背后铺障子内壁，避免露出白盒深蓝内框线或透出背景海浪。
-func _refresh_cabin_wall_art(cell: Vector2i, is_roof_cell: bool) -> void:
+## 判断这一格在美术模式下是否需要铺一层 Z=0 的障子内壁背景：
+## 1. 顶层封边（deck_roof）背后；
+## 2. 位于船舱内部（interior）或上下被甲板/夹层包裹的梯子格（防止漏出深蓝内框线）；
+## 3. 位于船舱内部（interior）但自身为空的格子（VOID）。
+func _needs_cabin_wall_art(cell: Vector2i, cell_art_key: String, interior: bool) -> bool:
+	if _grid == null:
+		return false
+	if cell_art_key == ART_ROOF_KEY:
+		return true
+	var cell_type: int = _grid.get_cell_type(cell)
+	if cell_type == GridModel.CellType.PARTITION:
+		return true
+	if cell_type == GridModel.CellType.LADDER:
+		if interior:
+			return true
+		return _is_enclosed_cabin_ladder(cell)
+	if cell_type == GridModel.CellType.VOID and interior:
+		return true
+	return false
+
+
+## 梯子虽在船体最左/最右列（interior 为 false），但上下已被船体结构夹住或左右紧邻夹层结构时，仍属于舱内梯井。
+func _is_enclosed_cabin_ladder(cell: Vector2i) -> bool:
+	var has_below_hull: bool = _grid.is_in_bounds(cell + Vector2i(0, 1)) and _is_hull_type(_grid.get_cell_type(cell + Vector2i(0, 1)))
+	if not has_below_hull:
+		return false
+	var above: Vector2i = cell + Vector2i(0, -1)
+	if _grid.is_in_bounds(above):
+		var above_type: int = _grid.get_cell_type(above)
+		if _is_hull_type(above_type) and above_type != GridModel.CellType.LADDER:
+			return true
+		# 上格也是梯子时，只要左右任一侧紧邻实心船体结构（如 2 格高梯井旁紧邻上层甲板），仍属舱内梯井。
+		if above_type == GridModel.CellType.LADDER and _has_side_hull_neighbor(cell):
+			return true
+	return _has_side_slab_neighbor(cell) and _has_upper_deck_on_row(cell.y - 1)
+
+
+func _has_side_hull_neighbor(cell: Vector2i) -> bool:
+	for dx: int in [-1, 1]:
+		var side: Vector2i = cell + Vector2i(dx, 0)
+		if _grid.is_in_bounds(side) and _is_hull_type(_grid.get_cell_type(side)):
+			return true
+	return false
+
+
+func _has_side_slab_neighbor(cell: Vector2i) -> bool:
+	for dx: int in [-1, 1]:
+		var side: Vector2i = cell + Vector2i(dx, 0)
+		if not _grid.is_in_bounds(side):
+			continue
+		var side_type: int = _grid.get_cell_type(side)
+		if side_type == GridModel.CellType.DECK_SLAB or side_type == GridModel.CellType.HULL_WALL or side_type == GridModel.CellType.ATRIUM_OPEN:
+			return true
+	return false
+
+
+func _has_upper_deck_on_row(row: int) -> bool:
+	if row < -_grid.top_extent or row >= _grid.height:
+		return false
+	for x: int in range(_grid.width):
+		var t: int = _grid.get_cell_type(Vector2i(x, row))
+		if t == GridModel.CellType.FLOOR or t == GridModel.CellType.PARTITION:
+			return true
+	return false
+
+
+## 舱内上排与梯子夹层背板：铺障子内壁，避免露出白盒深蓝内框线或透出背景海浪。
+func _refresh_cabin_wall_art(cell: Vector2i, need_wall: bool) -> void:
 	if _art_layer == null:
 		return
-	var need_wall: bool = is_roof_cell and _art_entries.has(ART_CABIN_WALL_KEY)
+	var should_build: bool = need_wall and _art_entries.has(ART_CABIN_WALL_KEY)
 	var wall_sprite: Sprite2D = _art_cabin_sprites.get(cell, null) as Sprite2D
-	if need_wall:
+	if should_build:
 		if wall_sprite == null or not is_instance_valid(wall_sprite):
 			wall_sprite = _make_art_sprite(ART_CABIN_WALL_KEY)
 			if wall_sprite != null:
@@ -1264,19 +2205,89 @@ func _refresh_cabin_wall_art(cell: Vector2i, is_roof_cell: bool) -> void:
 		if wall_sprite != null and is_instance_valid(wall_sprite):
 			_place_cell_sprite(wall_sprite, ART_CABIN_WALL_KEY, cell)
 			wall_sprite.z_index = ART_CABIN_WALL_Z
+			wall_sprite.self_modulate = Color.WHITE if _art_whitebox else ART_CABIN_BG_MODULATE
 			wall_sprite.visible = not _art_whitebox
 	elif wall_sprite != null and is_instance_valid(wall_sprite):
 		_art_cabin_sprites.erase(cell)
 		wall_sprite.queue_free()
 
 
-## 把结构贴图按清单对齐到格子（底边中心贴甲板上表面）。
-func _place_cell_sprite(sprite: Sprite2D, key: String, cell: Vector2i) -> void:
+## 平台层刷新后同步校验所有平台格的 "台" 字短标签：美术模式且平台贴图可用时强制隐藏。
+func _refresh_platform_labels() -> void:
+	if _grid == null:
+		return
+	var platform_art_shown: bool = _art_entries.has(ART_PLATFORM_KEY) and not _art_whitebox
+	for index: int in range(_cell_positions.size()):
+		var cell: Vector2i = _cell_positions[index]
+		if not _grid.is_platform(cell):
+			continue
+		var label: Label = _cell_labels[index]
+		if platform_art_shown:
+			label.visible = false
+		else:
+			label.visible = _cell_tag(cell) != ""
+
+
+## 美术模式背景明度分级：压暗背景木墙与挑高障子背板，使主角、交互设施与蓝色危机跳脱到前景。
+func _cell_sprite_modulate(key: String) -> Color:
+	if _art_whitebox:
+		return Color.WHITE
+	if key == ART_CABIN_WALL_KEY:
+		return ART_HULL_WALL_MODULATE
+	if key == "atrium_wall":
+		return ART_CABIN_BG_MODULATE
+	return Color.WHITE
+
+
+## 把结构贴图按清单对齐到格子（底边中心贴甲板上表面；flat_top 为 true 时裁去 ladder_mid 顶部凸出端）。
+func _place_cell_sprite(sprite: Sprite2D, key: String, cell: Vector2i, flat_top: bool = false) -> void:
 	var entry: Dictionary = _art_entries[key]
 	var span: Vector2i = entry["span"]
 	var anchor: String = entry["anchor"]
 	var rect: Rect2 = _cell_footprint(cell, span)
+	sprite.name = "Art_" + key
 	_place_art_sprite(sprite, key, _rect_anchor_point(anchor, rect))
+	if flat_top and sprite.texture != null:
+		var tex_size: Vector2 = sprite.texture.get_size()
+		var trim: float = minf(ART_LADDER_FLAT_TOP_TRIM_PX, tex_size.y * 0.25)
+		sprite.region_enabled = true
+		sprite.region_rect = Rect2(0.0, trim, tex_size.x, tex_size.y - trim)
+		var clipped_size: Vector2 = Vector2(tex_size.x, tex_size.y - trim) * sprite.scale
+		sprite.position = _rect_anchor_point(anchor, rect) - _anchor_offset(anchor, clipped_size)
+	else:
+		sprite.region_enabled = false
+
+
+## 跨格投影梯子叠加层：为仅保留在夹层 LADDER 格下方、但逻辑类型仍为 FLOOR/ATRIUM_OPEN 的格补充连贯梯段。
+func _refresh_projected_ladder_art() -> void:
+	if _art_layer == null or _grid == null:
+		return
+	var wanted: Dictionary = {}
+	for raw_cell: Variant in _art_ladder_layout.keys():
+		var cell: Vector2i = raw_cell as Vector2i
+		if _grid.get_cell_type(cell) == GridModel.CellType.LADDER:
+			continue
+		var info: Dictionary = _art_ladder_layout[cell]
+		var key: String = str(info["key"])
+		if not _art_entries.has(key):
+			continue
+		wanted[cell] = true
+		var sprite: Sprite2D = _art_ladder_sprites.get(cell, null) as Sprite2D
+		if sprite == null or not is_instance_valid(sprite):
+			sprite = _make_art_sprite(key)
+			if sprite != null:
+				_art_layer.add_child(sprite)
+				_art_ladder_sprites[cell] = sprite
+		if sprite != null and is_instance_valid(sprite):
+			_place_cell_sprite(sprite, key, cell, bool(info.get("flat_top", false)))
+			sprite.visible = not _art_whitebox
+	for key_cell: Variant in _art_ladder_sprites.keys():
+		if wanted.has(key_cell):
+			continue
+		var stale: Sprite2D = _art_ladder_sprites[key_cell]
+		_art_ladder_sprites.erase(key_cell)
+		if is_instance_valid(stale):
+			stale.queue_free()
 
 
 ## 高架平台贴图：有贴图就画并隐藏白盒踏板条；没有则回退白盒。
@@ -1404,6 +2415,8 @@ func _on_hazard_spawned(kind: StringName, cell: Vector2i) -> void:
 			_art_broken_windows[cell] = true
 			_refresh_cell_art_at(cell)
 	_hide_hazard_whitebox(cell)
+	if _flood != null:
+		refresh_water()
 
 
 ## 危机结束：破洞贴图撤掉，破损舷窗复原。
@@ -1414,6 +2427,40 @@ func _on_hazard_resolved(kind: StringName, cell: Vector2i, _outcome: StringName)
 		&"window_threat":
 			_art_broken_windows.erase(cell)
 			_refresh_cell_art_at(cell)
+	if _flood != null:
+		refresh_water()
+
+
+## 昼夜阶段切换：一旦离开黑夜（进入结算或白昼），立即清空残留破窗与漏水表现，绝不在白昼留假破窗。
+func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
+	_current_phase = new_phase
+	_phase_synced = true
+	if new_phase != GameCycle.Phase.NIGHT:
+		_clear_all_hazard_art()
+		_power_flash_timer = 0.0
+	_refresh_atmosphere()
+
+
+## 供测试手动同步昼夜阶段并刷新光影氛围。
+func set_phase(phase: int) -> void:
+	_current_phase = phase
+	_phase_synced = true
+	if phase != GameCycle.Phase.NIGHT:
+		_power_flash_timer = 0.0
+	_refresh_atmosphere()
+
+
+## 强制清空所有动态危机贴图并复原舷窗外观。
+func _clear_all_hazard_art() -> void:
+	if not _art_broken_windows.is_empty():
+		var broken_cells: Array = _art_broken_windows.keys()
+		_art_broken_windows.clear()
+		for value: Variant in broken_cells:
+			_refresh_cell_art_at(value as Vector2i)
+	if not _art_leak_sprites.is_empty():
+		var leak_cells: Array = _art_leak_sprites.keys()
+		for value: Variant in leak_cells:
+			_remove_leak_overlay(value as Vector2i)
 
 
 ## 破洞漏水的叠加贴图（Z = 30）：危机结束即撤掉。
@@ -1527,14 +2574,14 @@ func _update_player_art() -> void:
 		_art_player_tag.visible = not art_shown
 
 
-## 主角当前该用哪张立绘：舀水 > 停电惊慌 > 挥槌 > 奔跑 > 待机。
+## 主角当前该用哪张立绘：舀水 > 挥槌（含停电期间修复/合闸）> 停电惊慌 > 奔跑 > 待机。
 func _player_pose_key(player: Player) -> String:
 	if player.is_bailing():
 		return ART_PLAYER_BAIL
-	if _power_tripped:
-		return ART_PLAYER_PANIC
 	if Time.get_ticks_msec() < _art_player_repair_until:
 		return ART_PLAYER_HAMMER
+	if _power_tripped:
+		return ART_PLAYER_PANIC
 	var delta_x: float = player.position.x - _art_player_last_pos.x
 	if absf(delta_x) > 0.01:
 		_art_player_facing_left = delta_x < 0.0
@@ -1571,7 +2618,9 @@ func set_art_whitebox_mode(whitebox: bool) -> void:
 	_refresh_block_art()
 	_refresh_leak_overlays()
 	_update_backdrop_visibility()
+	_update_readability_visibility()
 	_update_player_art()
+	_refresh_atmosphere()
 
 
 ## 当前是否处于强制白盒调试视图（自检与调试用）。
@@ -1590,6 +2639,12 @@ func get_art_sprite_count() -> int:
 	for key: Variant in _art_cell_sprites.keys():
 		if is_instance_valid(_art_cell_sprites[key]):
 			total += 1
+	for key: Variant in _art_cabin_sprites.keys():
+		if is_instance_valid(_art_cabin_sprites[key]):
+			total += 1
+	for key: Variant in _art_ladder_sprites.keys():
+		if is_instance_valid(_art_ladder_sprites[key]):
+			total += 1
 	for key: Variant in _art_platform_sprites.keys():
 		if is_instance_valid(_art_platform_sprites[key]):
 			total += 1
@@ -1607,6 +2662,21 @@ func get_art_sprite_count() -> int:
 ## 某一格是否已经用上贴图（自检与调试用）。
 func has_cell_art(cell: Vector2i) -> bool:
 	var sprite: Sprite2D = _art_cell_sprites.get(cell, null) as Sprite2D
+	if sprite != null and is_instance_valid(sprite):
+		return true
+	var platform_sprite: Sprite2D = _art_platform_sprites.get(cell, null) as Sprite2D
+	return platform_sprite != null and is_instance_valid(platform_sprite)
+
+
+## 某一格是否存在高架平台贴图精灵（自检与调试用）。
+func has_platform_art(cell: Vector2i) -> bool:
+	var sprite: Sprite2D = _art_platform_sprites.get(cell, null) as Sprite2D
+	return sprite != null and is_instance_valid(sprite)
+
+
+## 某一格是否已铺设舱内 Z=0 障子内壁背景精灵（自检与调试用）。
+func has_cabin_wall_art(cell: Vector2i) -> bool:
+	var sprite: Sprite2D = _art_cabin_sprites.get(cell, null) as Sprite2D
 	return sprite != null and is_instance_valid(sprite)
 
 
@@ -1650,3 +2720,792 @@ func get_player_art_key() -> String:
 ## 主角是否朝左（立绘需要水平翻转，自检与调试用）。
 func is_player_facing_left() -> bool:
 	return _art_player_facing_left
+
+
+## 某一格在梯子跨格投影中使用的贴图键（涵盖原生 LADDER 格与向下投影格，自检用）。
+func get_ladder_visual_key(cell: Vector2i) -> String:
+	if not _art_ladder_layout.has(cell):
+		return ""
+	return str((_art_ladder_layout[cell] as Dictionary).get("key", ""))
+
+
+## 某一格是否存在跨格投影生成的梯子叠加精灵（自检用）。
+func has_projected_ladder_art(cell: Vector2i) -> bool:
+	var sprite: Sprite2D = _art_ladder_sprites.get(cell, null) as Sprite2D
+	return sprite != null and is_instance_valid(sprite)
+
+
+## 某一格的梯子顶格是否启用了空天平顶收口（自检用）。
+func is_ladder_flat_top(cell: Vector2i) -> bool:
+	if not _art_ladder_layout.has(cell):
+		return false
+	return bool((_art_ladder_layout[cell] as Dictionary).get("flat_top", false))
+
+
+## 某一格结构精灵的 self_modulate（自检用）。
+func get_cell_art_modulate(cell: Vector2i) -> Color:
+	var sprite: Sprite2D = _art_cell_sprites.get(cell, null) as Sprite2D
+	if sprite == null or not is_instance_valid(sprite):
+		return Color.WHITE
+	return sprite.self_modulate
+
+
+## 某一格 Z=0 障子内壁背板精灵的 self_modulate（自检用）。
+func get_cabin_wall_modulate(cell: Vector2i) -> Color:
+	var sprite: Sprite2D = _art_cabin_sprites.get(cell, null) as Sprite2D
+	if sprite == null or not is_instance_valid(sprite):
+		return Color.WHITE
+	return sprite.self_modulate
+
+
+# ============================================================
+# Step 2b-2：通行结构视觉辨识强化（纯程序化绘制，不动原有贴图画风）
+# ============================================================
+
+## 初始化三层程序化木构强化节点（全在 _art_layer 下，随 F3 白盒模式同步显隐）。
+func _setup_readability_layers() -> void:
+	if _art_layer == null:
+		return
+	_art_seam_layer = Node2D.new()
+	_art_seam_layer.name = "ArtSeamSoftenerLayer"
+	_art_seam_layer.z_index = ART_SEAM_SOFTENER_Z
+	_art_seam_layer.draw.connect(_on_draw_seam_layer)
+	_art_layer.add_child(_art_seam_layer)
+
+	_art_beam_layer = Node2D.new()
+	_art_beam_layer.name = "ArtFloorBeamLayer"
+	_art_beam_layer.z_index = ART_FLOOR_BEAM_Z
+	_art_beam_layer.draw.connect(_on_draw_beam_layer)
+	_art_layer.add_child(_art_beam_layer)
+
+	_art_platform_beam_layer = Node2D.new()
+	_art_platform_beam_layer.name = "ArtPlatformBeamLayer"
+	_art_platform_beam_layer.z_index = ART_PLATFORM_BEAM_Z
+	_art_platform_beam_layer.draw.connect(_on_draw_platform_beam_layer)
+	_art_layer.add_child(_art_platform_beam_layer)
+
+	_art_pillar_layer = Node2D.new()
+	_art_pillar_layer.name = "ArtWallPillarLayer"
+	_art_pillar_layer.z_index = ART_WALL_PILLAR_Z
+	_art_pillar_layer.draw.connect(_on_draw_pillar_layer)
+	_art_layer.add_child(_art_pillar_layer)
+	_update_readability_visibility()
+
+
+func _update_readability_visibility() -> void:
+	var shown: bool = not _art_whitebox and not _art_entries.is_empty()
+	for layer: Node2D in [_art_seam_layer, _art_beam_layer, _art_platform_beam_layer, _art_pillar_layer]:
+		if layer != null and is_instance_valid(layer):
+			layer.visible = shown
+
+
+## 重算并重绘：真实可站地板横梁 / 室内挑高柔化接缝 / 实心外墙与隔墙厚木立柱。
+func _refresh_readability_overlays() -> void:
+	_art_seam_rects.clear()
+	_art_seam_cells.clear()
+	_art_floor_beam_entries.clear()
+	_art_floor_beam_cells.clear()
+	_art_platform_beam_entries.clear()
+	_art_platform_beam_cells.clear()
+	_art_wall_pillar_entries.clear()
+	_art_wall_pillar_cells.clear()
+
+	if _grid == null:
+		return
+
+	var cell_size: float = float(_grid.cell_size)
+	for y: int in range(-_grid.top_extent, _grid.height):
+		for x: int in range(_grid.width):
+			var cell: Vector2i = Vector2i(x, y)
+			var cell_type: int = _grid.get_cell_type(cell)
+
+			# 1. 弱化非楼板的室内垂直贯通暗缝（消除"假二层"错觉）。
+			if _should_soften_bottom_seam(cell):
+				var seam_rect: Rect2 = Rect2(
+					float(x) * cell_size + 2.0,
+					float(y + 1) * cell_size - 5.0,
+					cell_size - 4.0,
+					10.0
+				)
+				_art_seam_rects.append(seam_rect)
+				_art_seam_cells[cell] = seam_rect
+
+			# 2. 强化真实可站地板底缘承重横梁与高架平台踏面横梁。
+			if _is_walkable_floor_beam_cell(cell):
+				var beam_rect: Rect2 = Rect2(
+					float(x) * cell_size,
+					float(y + 1) * cell_size - ART_FLOOR_BEAM_HEIGHT - 1.0,
+					cell_size,
+					ART_FLOOR_BEAM_HEIGHT
+				)
+				var ladder_gap: bool = _is_ladder_cell(cell + Vector2i(0, 1))
+				var entry: Dictionary = {
+					"cell": cell,
+					"rect": beam_rect,
+					"ladder_gap": ladder_gap,
+				}
+				_art_floor_beam_entries.append(entry)
+				_art_floor_beam_cells[cell] = entry
+
+			if _grid.is_platform(cell):
+				var plat_rect: Rect2 = Rect2(
+					float(x) * cell_size + 2.0,
+					float(y + 1) * cell_size - 12.0,
+					cell_size - 4.0,
+					5.0
+				)
+				_art_platform_beam_entries.append(plat_rect)
+				_art_platform_beam_cells[cell] = plat_rect
+
+			# 3. 强化不可横向通行的实心边界（未打通隔墙水密木框+铁合页 / 承重舱壁 / 船体最外侧厚木立柱）。
+			if cell_type == GridModel.CellType.PARTITION:
+				var p_left: Rect2 = Rect2(
+					float(x) * cell_size,
+					float(y) * cell_size,
+					ART_PARTITION_FRAME_WIDTH,
+					cell_size
+				)
+				var p_right: Rect2 = Rect2(
+					float(x + 1) * cell_size - ART_PARTITION_FRAME_WIDTH,
+					float(y) * cell_size,
+					ART_PARTITION_FRAME_WIDTH,
+					cell_size
+				)
+				_record_wall_pillar(cell, "partition", p_left)
+				_record_wall_pillar(cell, "partition_right", p_right)
+			elif cell_type == GridModel.CellType.HULL_WALL:
+				var left_post: Rect2 = Rect2(
+					float(x) * cell_size,
+					float(y) * cell_size,
+					ART_WALL_PILLAR_WIDTH,
+					cell_size
+				)
+				var right_post: Rect2 = Rect2(
+					float(x + 1) * cell_size - ART_WALL_PILLAR_WIDTH,
+					float(y) * cell_size,
+					ART_WALL_PILLAR_WIDTH,
+					cell_size
+				)
+				var mid_post: Rect2 = Rect2(
+					float(x) * cell_size + (cell_size - ART_WALL_PILLAR_WIDTH) * 0.5,
+					float(y) * cell_size,
+					ART_WALL_PILLAR_WIDTH,
+					cell_size
+				)
+				_record_wall_pillar(cell, "hull_wall", left_post)
+				_record_wall_pillar(cell, "hull_wall_right", right_post)
+				_record_wall_pillar(cell, "hull_wall_center", mid_post)
+			elif cell_type == GridModel.CellType.FLOOR \
+					or cell_type == GridModel.CellType.DECK_SLAB \
+					or cell_type == GridModel.CellType.ATRIUM_OPEN:
+				if _is_exterior_boundary_neighbor(cell, cell + Vector2i(-1, 0)):
+					var ext_left: Rect2 = Rect2(
+						float(x) * cell_size,
+						float(y) * cell_size,
+						ART_WALL_PILLAR_WIDTH,
+						cell_size
+					)
+					_record_wall_pillar(cell, "exterior_left", ext_left)
+				if _is_exterior_boundary_neighbor(cell, cell + Vector2i(1, 0)):
+					var ext_right: Rect2 = Rect2(
+						float(x + 1) * cell_size - ART_WALL_PILLAR_WIDTH,
+						float(y) * cell_size,
+						ART_WALL_PILLAR_WIDTH,
+						cell_size
+					)
+					_record_wall_pillar(cell, "exterior_right", ext_right)
+
+	_update_readability_visibility()
+	for layer: Node2D in [_art_seam_layer, _art_beam_layer, _art_platform_beam_layer, _art_pillar_layer]:
+		if layer != null and is_instance_valid(layer):
+			layer.queue_redraw()
+
+
+func _record_wall_pillar(cell: Vector2i, kind: String, rect: Rect2) -> void:
+	_art_wall_pillar_entries.append({
+		"cell": cell,
+		"kind": kind,
+		"rect": rect,
+	})
+	var kinds: Array = _art_wall_pillar_cells.get(cell, [])
+	if not kinds.has(kind):
+		kinds.append(kind)
+	_art_wall_pillar_cells[cell] = kinds
+
+
+func _is_walkable_floor_beam_cell(cell: Vector2i) -> bool:
+	if _grid.get_cell_type(cell) != GridModel.CellType.FLOOR:
+		return false
+	if _ops != null:
+		var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
+		return deck != null and cell.y == deck.floor_row and _ops.has_stand_surface_below(cell)
+	var below: Vector2i = cell + Vector2i(0, 1)
+	return not _grid.is_in_bounds(below) or _grid.get_cell_type(below) != GridModel.CellType.FLOOR
+
+
+func _should_soften_bottom_seam(cell: Vector2i) -> bool:
+	var below: Vector2i = cell + Vector2i(0, 1)
+	if not _grid.is_in_bounds(below):
+		return false
+	if _grid.is_platform(cell) or _grid.is_platform(below):
+		return false
+	var cell_type: int = _grid.get_cell_type(cell)
+	var below_type: int = _grid.get_cell_type(below)
+	if cell_type == GridModel.CellType.FLOOR and below_type == GridModel.CellType.FLOOR:
+		if _ops != null:
+			var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
+			return deck != null and cell.y == deck.window_row
+		return true
+	if cell_type == GridModel.CellType.FLOOR and below_type == GridModel.CellType.ATRIUM_OPEN:
+		return _ops == null or not _ops.has_stand_surface_below(cell)
+	if cell_type == GridModel.CellType.ATRIUM_OPEN and below_type == GridModel.CellType.FLOOR:
+		return true
+	return false
+
+
+func _is_exterior_boundary_neighbor(cell: Vector2i, neighbor: Vector2i) -> bool:
+	if not _grid.is_in_bounds(neighbor):
+		return true
+	if _grid.is_platform(cell) or _grid.is_platform(neighbor):
+		return false
+	var n_type: int = _grid.get_cell_type(neighbor)
+	return n_type == GridModel.CellType.VOID or n_type == GridModel.CellType.WINDOW
+
+
+func _on_draw_seam_layer() -> void:
+	if _art_seam_layer == null:
+		return
+	for rect: Rect2 in _art_seam_rects:
+		_art_seam_layer.draw_rect(rect, ART_SEAM_VEIL_COLOR, true)
+
+
+func _on_draw_beam_layer() -> void:
+	if _art_beam_layer == null:
+		return
+	for entry: Dictionary in _art_floor_beam_entries:
+		var rect: Rect2 = entry["rect"]
+		var ladder_gap: bool = bool(entry.get("ladder_gap", false))
+		if not ladder_gap:
+			_draw_timber_beam(_art_beam_layer, rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
+		else:
+			var side_w: float = maxf(rect.size.x * 0.28, 10.0)
+			var left_rect: Rect2 = Rect2(rect.position, Vector2(side_w, rect.size.y))
+			var right_rect: Rect2 = Rect2(Vector2(rect.end.x - side_w, rect.position.y), Vector2(side_w, rect.size.y))
+			_draw_timber_beam(_art_beam_layer, left_rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
+			_draw_timber_beam(_art_beam_layer, right_rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
+
+
+func _on_draw_platform_beam_layer() -> void:
+	if _art_platform_beam_layer == null:
+		return
+	for rect: Rect2 in _art_platform_beam_entries:
+		_draw_timber_beam(_art_platform_beam_layer, rect, ART_PLATFORM_BEAM_FILL, ART_PLATFORM_BEAM_HIGHLIGHT)
+
+
+func _draw_timber_beam(layer: Node2D, rect: Rect2, fill_color: Color, highlight_color: Color) -> void:
+	var highlight_rect: Rect2 = Rect2(rect.position.x, rect.position.y - 2.0, rect.size.x, 2.0)
+	var shadow_top: Rect2 = Rect2(rect.position.x, rect.end.y, rect.size.x, 3.0)
+	var shadow_bottom: Rect2 = Rect2(rect.position.x, rect.end.y + 3.0, rect.size.x, 3.0)
+	layer.draw_rect(shadow_bottom, ART_BEAM_SHADOW_BOTTOM_COLOR, true)
+	layer.draw_rect(shadow_top, ART_BEAM_SHADOW_TOP_COLOR, true)
+	layer.draw_rect(rect, fill_color, true)
+	layer.draw_rect(highlight_rect, highlight_color, true)
+
+
+func _on_draw_pillar_layer() -> void:
+	if _art_pillar_layer == null:
+		return
+	for entry: Dictionary in _art_wall_pillar_entries:
+		var rect: Rect2 = entry["rect"]
+		var kind: String = str(entry["kind"])
+		if kind == "partition" or kind == "partition_right":
+			_draw_partition_watertight_frame(rect, kind == "partition")
+			continue
+		_art_pillar_layer.draw_rect(rect, ART_PILLAR_INK_COLOR, true)
+		var core: Rect2 = Rect2(rect.position.x + 1.0, rect.position.y, maxf(rect.size.x - 2.0, 1.0), rect.size.y)
+		_art_pillar_layer.draw_rect(core, ART_PILLAR_WOOD_COLOR, true)
+		var highlight_x: float = core.end.x - 2.0 if kind == "exterior_left" else core.position.x
+		var highlight_rect: Rect2 = Rect2(highlight_x, core.position.y, 1.5, core.size.y)
+		_art_pillar_layer.draw_rect(highlight_rect, ART_PILLAR_HIGHLIGHT_COLOR, true)
+
+	if _grid != null:
+		var cell_size: float = float(_grid.cell_size)
+		for flat_cell: Vector2i in _art_ladder_flat_top_cells:
+			var cap_rect: Rect2 = Rect2(
+				float(flat_cell.x) * cell_size + 12.0,
+				float(flat_cell.y) * cell_size + 1.5,
+				cell_size - 24.0,
+				3.5
+			)
+			_art_pillar_layer.draw_rect(cap_rect, ART_PILLAR_INK_COLOR, true)
+			_art_pillar_layer.draw_rect(
+				Rect2(cap_rect.position.x + 1.0, cap_rect.position.y + 0.5, cap_rect.size.x - 2.0, 1.5),
+				ART_BEAM_HIGHLIGHT_COLOR,
+				true
+			)
+
+
+## 绘制未打通隔墙面向舱室两侧的深色水密木框 + 轻量炭铁合页描边。
+func _draw_partition_watertight_frame(rect: Rect2, is_left_side: bool) -> void:
+	_art_pillar_layer.draw_rect(rect, ART_PARTITION_IRON_COLOR, true)
+	var wood_rect: Rect2 = Rect2(rect.position.x + 1.0, rect.position.y, maxf(rect.size.x - 2.0, 1.0), rect.size.y)
+	_art_pillar_layer.draw_rect(wood_rect, ART_PARTITION_WOOD_COLOR, true)
+	var seam_x: float = rect.end.x - 1.0 if is_left_side else rect.position.x
+	_art_pillar_layer.draw_rect(Rect2(seam_x, rect.position.y, 1.0, rect.size.y), ART_PILLAR_HIGHLIGHT_COLOR, true)
+	for ratio: float in [0.24, 0.72]:
+		var hinge_y: float = rect.position.y + rect.size.y * ratio
+		var hinge_x: float = rect.position.x if is_left_side else rect.end.x - 8.0
+		var hinge_rect: Rect2 = Rect2(hinge_x, hinge_y, 8.0, 3.0)
+		_art_pillar_layer.draw_rect(hinge_rect, ART_PARTITION_IRON_COLOR, true)
+		_art_pillar_layer.draw_rect(
+			Rect2(hinge_rect.position.x + 1.0, hinge_rect.position.y + 1.0, hinge_rect.size.x - 2.0, 1.0),
+			ART_PARTITION_IRON_HIGHLIGHT,
+			true
+		)
+
+
+## 某一格是否绘制了真实可站地板承重横梁（自检用）。
+func has_floor_beam_at(cell: Vector2i) -> bool:
+	return _art_floor_beam_cells.has(cell)
+
+
+## 某一格是否绘制了高架平台踏面横梁（自检用）。
+func has_platform_beam_at(cell: Vector2i) -> bool:
+	return _art_platform_beam_cells.has(cell)
+
+
+## 某一格是否绘制了室内非楼板暗缝柔化层（自检用）。
+func has_seam_softener_at(cell: Vector2i) -> bool:
+	return _art_seam_cells.has(cell)
+
+
+## 某一格是否存在实心外墙 / 未打通隔墙 / 承重舱壁的厚木立柱标记（自检用）。
+## kind 传空串表示任意墙体立柱；传入具体类型（如 "partition" / "exterior_left" / "exterior_right" / "hull_wall"）精确匹配。
+func has_wall_pillar_at(cell: Vector2i, kind: String = "") -> bool:
+	if not _art_wall_pillar_cells.has(cell):
+		return false
+	if kind.is_empty():
+		return true
+	var kinds: Array = _art_wall_pillar_cells[cell]
+	return kinds.has(kind)
+
+
+## 当前绘制的墙体厚木立柱总数（自检用）。
+func get_wall_pillar_count() -> int:
+	return _art_wall_pillar_entries.size()
+
+
+## 某一格绘制的所有墙体立柱 / 水密木框条目（自检用）。
+func get_wall_pillar_entries_at(cell: Vector2i) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for entry: Dictionary in _art_wall_pillar_entries:
+		if entry.get("cell", Vector2i(-999, -999)) == cell:
+			result.append(entry)
+	return result
+
+
+## 通行结构视觉强化层当前是否处于可见状态（美术模式下为 true，F3 切白盒后为 false）。
+func is_readability_overlay_visible() -> bool:
+	return _art_beam_layer != null and is_instance_valid(_art_beam_layer) and _art_beam_layer.visible
+
+
+# ============================================================
+# N2：昼夜/停电三态氛围光影、涉水/舀水/水泵即时反馈与活跃危机脉冲框
+# ============================================================
+
+func _build_feedback_badges() -> void:
+	if _interact_prompt_layer == null:
+		return
+	_wading_badge = _make_micro_badge(
+		"WadingBadge",
+		"涉水减速",
+		Color(0.95, 0.88, 0.56, 1.0),
+		Color(0.14, 0.11, 0.05, 0.88),
+		Color(0.96, 0.74, 0.24, 0.90)
+	)
+	_bail_rate_badge = _make_micro_badge(
+		"BailRateBadge",
+		"-4%/s 舀水",
+		Color(0.70, 0.96, 1.0, 1.0),
+		Color(0.05, 0.14, 0.22, 0.90),
+		Color(0.40, 0.90, 1.0, 0.92)
+	)
+
+
+func _make_micro_badge(
+	node_name: String,
+	text_val: String,
+	font_col: Color,
+	bg_col: Color,
+	border_col: Color
+) -> Label:
+	var label: Label = Label.new()
+	label.name = node_name
+	label.text = text_val
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_color_override("font_color", font_col)
+	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	label.add_theme_constant_override("outline_size", 2)
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = bg_col
+	style.border_color = border_col
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 4.0
+	style.content_margin_right = 4.0
+	style.content_margin_top = 1.0
+	style.content_margin_bottom = 1.0
+	label.add_theme_stylebox_override("normal", style)
+	label.visible = false
+	_interact_prompt_layer.add_child(label)
+	return label
+
+
+func _refresh_atmosphere() -> void:
+	var allow_outage: bool = (not _phase_synced) or (_current_phase == GameCycle.Phase.NIGHT)
+	if _outage_rect != null and is_instance_valid(_outage_rect):
+		_outage_rect.visible = _power_tripped and allow_outage
+
+	if _art_backdrop != null and is_instance_valid(_art_backdrop):
+		if _art_whitebox or _current_phase != GameCycle.Phase.NIGHT:
+			_art_backdrop.modulate = ART_DAY_BACKDROP_MODULATE
+		elif _power_tripped:
+			_art_backdrop.modulate = ART_TRIPPED_BACKDROP_MODULATE
+		else:
+			_art_backdrop.modulate = ART_NIGHT_BACKDROP_MODULATE
+
+	var show_night_warm: bool = (not _art_whitebox) and (_current_phase == GameCycle.Phase.NIGHT) and (not _power_tripped)
+	var show_night_emergency: bool = (not _art_whitebox) and (_current_phase == GameCycle.Phase.NIGHT) and _power_tripped
+	if _atmosphere_layer != null and is_instance_valid(_atmosphere_layer):
+		_atmosphere_layer.visible = show_night_warm
+		if show_night_warm:
+			_atmosphere_layer.queue_redraw()
+	if _emergency_glow_layer != null and is_instance_valid(_emergency_glow_layer):
+		_emergency_glow_layer.visible = show_night_emergency
+		if show_night_emergency:
+			_emergency_glow_layer.queue_redraw()
+
+
+func _update_atmosphere_layers() -> void:
+	if _atmosphere_layer != null and is_instance_valid(_atmosphere_layer) and _atmosphere_layer.visible:
+		_atmosphere_layer.queue_redraw()
+	if _emergency_glow_layer != null and is_instance_valid(_emergency_glow_layer) and _emergency_glow_layer.visible:
+		_emergency_glow_layer.queue_redraw()
+
+
+func _on_draw_atmosphere_layer() -> void:
+	if _atmosphere_layer == null or _grid == null or _art_whitebox:
+		return
+	var cell_size: float = float(_grid.cell_size)
+	var flicker: float = 0.94 + 0.06 * sin(_flash_time * 3.4)
+
+	# 1. 舱室内部微暖灯火洗色，与窗外冷夜海形成庇护所反差。
+	if _flood != null:
+		for compartment: FloodSystem.Compartment in _flood.get_compartments():
+			for cell: Vector2i in compartment.cells:
+				var rect: Rect2 = Rect2(
+					float(cell.x) * cell_size,
+					float(cell.y) * cell_size,
+					cell_size,
+					cell_size
+				)
+				_atmosphere_layer.draw_rect(rect, ART_NIGHT_CABIN_GLOW_OUTER, true)
+
+	# 2. 塞钱箱主灯火与通电抽水泵工作灯晕。
+	if _flood != null:
+		for breaker: Vector2i in _flood.get_breaker_cells():
+			var center: Vector2 = Vector2((float(breaker.x) + 0.5) * cell_size, (float(breaker.y) + 0.5) * cell_size)
+			_draw_soft_halo(_atmosphere_layer, center, cell_size * 1.55 * flicker, ART_NIGHT_LANTERN_OUTER, ART_NIGHT_LANTERN_INNER)
+
+	for occ_key: Variant in _visuals.keys():
+		var occupant: GridModel.Occupant = _grid.get_occupant(int(occ_key))
+		if occupant == null:
+			continue
+		if occupant.block_type == FloodSystem.PUMP_BLOCK_ID or occupant.has_trait(FloodSystem.PUMP_TRAIT):
+			var p_center: Vector2 = Vector2(
+				(float(occupant.origin.x) + float(occupant.size.x) * 0.5) * cell_size,
+				(float(occupant.origin.y) + float(occupant.size.y) * 0.5) * cell_size
+			)
+			_draw_soft_halo(_atmosphere_layer, p_center, cell_size * 1.25 * flicker, ART_NIGHT_LANTERN_OUTER, ART_NIGHT_LANTERN_INNER)
+
+	# 3. 合闸恢复供电瞬间短促暖光回闪（0.30s 衰减）。
+	if _power_flash_timer > 0.0 and _flood != null:
+		var t: float = clampf(_power_flash_timer / POWER_RECOVERY_FLASH_SEC, 0.0, 1.0)
+		var flash_col: Color = Color(ART_POWER_FLASH_COLOR.r, ART_POWER_FLASH_COLOR.g, ART_POWER_FLASH_COLOR.b, ART_POWER_FLASH_COLOR.a * t)
+		for compartment: FloodSystem.Compartment in _flood.get_compartments():
+			for cell: Vector2i in compartment.cells:
+				_atmosphere_layer.draw_rect(
+					Rect2(float(cell.x) * cell_size, float(cell.y) * cell_size, cell_size, cell_size),
+					flash_col,
+					true
+				)
+
+
+func _on_draw_emergency_glow_layer() -> void:
+	if _emergency_glow_layer == null or _grid == null or _art_whitebox:
+		return
+	var cell_size: float = float(_grid.cell_size)
+	var player: Player = _resolve_player()
+	if player != null:
+		var p_center: Vector2 = player.get_body_center()
+		_draw_soft_halo(
+			_emergency_glow_layer,
+			p_center,
+			cell_size * 1.15,
+			ART_TRIPPED_PLAYER_GLOW_OUTER,
+			ART_TRIPPED_PLAYER_GLOW_INNER
+		)
+	if _flood != null:
+		var pulse: float = 0.78 + 0.22 * sin(_flash_time * BREAKER_FLASH_SPEED)
+		for breaker: Vector2i in _flood.get_breaker_cells():
+			var b_center: Vector2 = Vector2((float(breaker.x) + 0.5) * cell_size, (float(breaker.y) + 0.5) * cell_size)
+			var outer: Color = Color(ART_TRIPPED_BREAKER_GLOW.r, ART_TRIPPED_BREAKER_GLOW.g, ART_TRIPPED_BREAKER_GLOW.b, ART_TRIPPED_BREAKER_GLOW.a * pulse)
+			var inner: Color = Color(1.0, 0.68, 0.34, 0.20 * pulse)
+			_draw_soft_halo(_emergency_glow_layer, b_center, cell_size * 1.25, outer, inner)
+
+
+func _draw_soft_halo(layer: Node2D, center: Vector2, radius: float, outer_col: Color, inner_col: Color) -> void:
+	var steps: int = 5
+	for i: int in range(steps):
+		var t: float = float(i) / float(steps - 1)
+		var r: float = radius * lerpf(1.0, 0.28, t)
+		var base_col: Color = outer_col.lerp(inner_col, t)
+		var col: Color = Color(base_col.r, base_col.g, base_col.b, base_col.a * (0.34 + 0.14 * t))
+		layer.draw_circle(center, r, col)
+
+
+func _update_feedback_visuals() -> void:
+	if _grid == null:
+		return
+	var cell_size: float = float(_grid.cell_size)
+	var player: Player = _resolve_player()
+
+	# 1. 涉水减速判定（>=30% 水位且未踩在 mat_2x1 或 PLATFORM 免疫格上）。
+	_wading_active = false
+	_bailing_active = false
+	if player != null and player.is_active() and _flood != null:
+		var p_cell: Vector2i = player.get_interaction_cell()
+		_wading_active = _flood.get_wading_speed_multiplier(p_cell) < 0.999
+		_bailing_active = player.is_bailing()
+
+	if _wading_badge != null and is_instance_valid(_wading_badge):
+		if _wading_active and player != null:
+			_wading_badge.size = Vector2.ZERO
+			_wading_badge.size = _wading_badge.get_minimum_size()
+			var body_size: Vector2 = Vector2(cell_size * Player.BODY_RATIO.x, cell_size * Player.BODY_RATIO.y)
+			var target: Vector2 = Vector2(
+				player.position.x + (body_size.x - _wading_badge.size.x) * 0.5,
+				player.position.y + body_size.y + 2.0
+			)
+			_wading_badge.position = _clamp_local_label_to_viewport(_wading_badge, target)
+			_wading_badge.visible = true
+		else:
+			_wading_badge.visible = false
+
+	if _bail_rate_badge != null and is_instance_valid(_bail_rate_badge):
+		if _bailing_active and player != null and _flood != null:
+			var rate_val: int = roundi(_flood.get_value("manual_bail_rate"))
+			_bail_rate_badge.text = "-%d%%/s 舀水" % rate_val
+			_bail_rate_badge.size = Vector2.ZERO
+			_bail_rate_badge.size = _bail_rate_badge.get_minimum_size()
+			var body_size: Vector2 = Vector2(cell_size * Player.BODY_RATIO.x, cell_size * Player.BODY_RATIO.y)
+			var side_x: float = player.position.x + body_size.x + 4.0
+			var target: Vector2 = Vector2(side_x, player.position.y + 4.0)
+			_bail_rate_badge.position = _clamp_local_label_to_viewport(_bail_rate_badge, target)
+			_bail_rate_badge.visible = true
+		else:
+			_bail_rate_badge.visible = false
+
+	# 2. 抽水泵运转态脉动（通电且所在分舱水位 > 0% 时脉动并喷水，停电或干舱静止）。
+	_working_pump_ids.clear()
+	for occ_key: Variant in _visuals.keys():
+		var occ_id: int = int(occ_key)
+		var occupant: GridModel.Occupant = _grid.get_occupant(occ_id)
+		if occupant == null:
+			continue
+		if occupant.block_type != FloodSystem.PUMP_BLOCK_ID and not occupant.has_trait(FloodSystem.PUMP_TRAIT):
+			continue
+		var comp: FloodSystem.Compartment = _flood.get_compartment_at(occupant.origin) if _flood != null else null
+		var working: bool = (not _power_tripped) and comp != null and comp.level > 0.0
+		if working:
+			_working_pump_ids[occ_id] = occupant.origin
+		var sprite: Sprite2D = _art_block_sprites.get(occ_key, null) as Sprite2D
+		if sprite != null and is_instance_valid(sprite) and not _art_whitebox:
+			var art_key: String = _block_art_key(occupant.block_type)
+			if _art_entries.has(art_key):
+				var entry: Dictionary = _art_entries[art_key]
+				var base_scale: Vector2 = entry["scale"]
+				var anchor: String = entry["anchor"]
+				var occ_rect: Rect2 = Rect2(
+					Vector2(float(occupant.origin.x) * cell_size, float(occupant.origin.y) * cell_size),
+					Vector2(float(occupant.size.x) * cell_size, float(occupant.size.y) * cell_size)
+				)
+				var pivot: Vector2 = _rect_anchor_point(anchor, occ_rect)
+				if working and sprite.texture != null:
+					var wave: float = sin(_flash_time * 9.0 + float(occ_id))
+					sprite.scale = Vector2(base_scale.x * (1.0 + 0.045 * wave), base_scale.y * (1.0 - 0.045 * wave))
+					var art_size: Vector2 = sprite.texture.get_size() * sprite.scale
+					sprite.position = pivot - _anchor_offset(anchor, art_size)
+				else:
+					_place_art_sprite(sprite, art_key, pivot)
+
+	# 3. 夜间活跃危机跨层聚焦提示列表。
+	_active_hazard_focus_entries.clear()
+	var manager: HazardManager = _resolve_hazard_manager()
+	if manager != null and _current_phase == GameCycle.Phase.NIGHT:
+		for item: Interactable in manager.get_active_hazards():
+			if is_instance_valid(item) and not item.is_resolved():
+				_active_hazard_focus_entries.append({
+					"cell": item.get_cell(),
+					"kind": item.get_kind(),
+				})
+
+	if _feedback_layer != null and is_instance_valid(_feedback_layer):
+		_feedback_layer.queue_redraw()
+	if _hazard_focus_layer != null and is_instance_valid(_hazard_focus_layer):
+		_hazard_focus_layer.queue_redraw()
+
+
+func _on_draw_feedback_layer() -> void:
+	if _feedback_layer == null or _grid == null:
+		return
+	var cell_size: float = float(_grid.cell_size)
+	var player: Player = _resolve_player()
+
+	# 1. 涉水脚下水花波纹。
+	if _wading_active and player != null:
+		var body_size: Vector2 = Vector2(cell_size * Player.BODY_RATIO.x, cell_size * Player.BODY_RATIO.y)
+		var foot: Vector2 = player.position + Vector2(body_size.x * 0.5, body_size.y - 2.0)
+		var speed_mul: float = 9.0 if player.is_moving() else 4.0
+		var phase: float = fposmod(_flash_time * speed_mul, TAU)
+		for ring: int in range(2):
+			var t: float = fposmod(phase / TAU + float(ring) * 0.5, 1.0)
+			var rx: float = 8.0 + t * 14.0
+			var alpha: float = (1.0 - t) * 0.78
+			var col: Color = Color(0.66, 0.93, 1.0, alpha)
+			_feedback_layer.draw_line(
+				Vector2(foot.x - rx, foot.y + 1.0),
+				Vector2(foot.x + rx, foot.y + 1.0),
+				col,
+				1.6
+			)
+			_feedback_layer.draw_arc(foot, rx * 0.72, PI + 0.35, TAU - 0.35, 10, col, 1.4)
+		if player.is_moving():
+			var splash_y: float = absf(sin(_flash_time * 12.0)) * 6.0
+			_feedback_layer.draw_circle(foot + Vector2(-10.0, -3.0 - splash_y), 1.8, Color(0.80, 0.96, 1.0, 0.85))
+			_feedback_layer.draw_circle(foot + Vector2(10.0, -4.0 - splash_y * 0.8), 1.8, Color(0.80, 0.96, 1.0, 0.85))
+
+	# 2. 手动按 E 舀水抛洒水花弧线。
+	if _bailing_active and player != null:
+		var body_size: Vector2 = Vector2(cell_size * Player.BODY_RATIO.x, cell_size * Player.BODY_RATIO.y)
+		var origin: Vector2 = player.position + Vector2(body_size.x * 0.5, body_size.y * 0.55)
+		var dir: float = -1.0 if _art_player_facing_left else 1.0
+		for i: int in range(3):
+			var cycle_t: float = fposmod(_flash_time * 2.6 + float(i) * 0.33, 1.0)
+			var drop_x: float = origin.x + dir * (6.0 + cycle_t * 22.0)
+			var drop_y: float = origin.y - sin(cycle_t * PI) * 18.0 + cycle_t * 6.0
+			var col: Color = Color(0.55, 0.94, 1.0, (1.0 - cycle_t * 0.7) * 0.92)
+			_feedback_layer.draw_circle(Vector2(drop_x, drop_y), 2.6 - cycle_t * 1.0, col)
+		_feedback_layer.draw_arc(
+			origin + Vector2(dir * 12.0, -2.0),
+			14.0,
+			-PI * 0.75 if dir > 0.0 else -PI * 0.25,
+			-PI * 0.15 if dir > 0.0 else -PI * 0.85,
+			10,
+			Color(0.75, 0.97, 1.0, 0.78),
+			1.8
+		)
+
+	# 3. 抽水泵实际工作时排水水柱线条。
+	for occ_id: Variant in _working_pump_ids.keys():
+		var cell: Vector2i = _working_pump_ids[occ_id] as Vector2i
+		var spout: Vector2 = Vector2((float(cell.x) + 0.76) * cell_size, (float(cell.y) + 0.36) * cell_size)
+		for k: int in range(3):
+			var jet_t: float = fposmod(_flash_time * 3.2 + float(k) * 0.33, 1.0)
+			var jx: float = spout.x + jet_t * 14.0
+			var jy: float = spout.y - sin(jet_t * PI) * 7.0 + jet_t * 10.0
+			var jet_col: Color = Color(0.45, 0.94, 1.0, (1.0 - jet_t * 0.65) * 0.9)
+			_feedback_layer.draw_circle(Vector2(jx, jy), 2.2, jet_col)
+		_feedback_layer.draw_line(
+			spout,
+			spout + Vector2(8.0, -2.0 + sin(_flash_time * 14.0) * 1.5),
+			Color(0.72, 0.97, 1.0, 0.85),
+			2.0
+		)
+
+
+func _on_draw_hazard_focus_layer() -> void:
+	if _hazard_focus_layer == null or _grid == null or _active_hazard_focus_entries.is_empty():
+		return
+	var cell_size: float = float(_grid.cell_size)
+	var pulse: float = 0.5 + 0.5 * sin(_flash_time * 6.0)
+	var arm: float = 11.0
+	for entry: Dictionary in _active_hazard_focus_entries:
+		var cell: Vector2i = entry["cell"] as Vector2i
+		var kind: StringName = entry["kind"] as StringName
+		var base_col: Color = Color(1.0, 0.62, 0.22) if kind == &"window_threat" else Color(0.38, 0.88, 1.0)
+		var col: Color = Color(base_col.r, base_col.g, base_col.b, 0.48 + 0.44 * pulse)
+		var pad: float = 2.0 - pulse * 1.0
+		var x0: float = float(cell.x) * cell_size + pad
+		var y0: float = float(cell.y) * cell_size + pad
+		var x1: float = float(cell.x + 1) * cell_size - pad
+		var y1: float = float(cell.y + 1) * cell_size - pad
+		# 四角 L 形呼吸聚焦框（不遮挡破洞/破窗贴图中心）。
+		_hazard_focus_layer.draw_line(Vector2(x0, y0), Vector2(x0 + arm, y0), col, 2.2)
+		_hazard_focus_layer.draw_line(Vector2(x0, y0), Vector2(x0, y0 + arm), col, 2.2)
+		_hazard_focus_layer.draw_line(Vector2(x1, y0), Vector2(x1 - arm, y0), col, 2.2)
+		_hazard_focus_layer.draw_line(Vector2(x1, y0), Vector2(x1, y0 + arm), col, 2.2)
+		_hazard_focus_layer.draw_line(Vector2(x0, y1), Vector2(x0 + arm, y1), col, 2.2)
+		_hazard_focus_layer.draw_line(Vector2(x0, y1), Vector2(x0, y1 - arm), col, 2.2)
+		_hazard_focus_layer.draw_line(Vector2(x1, y1), Vector2(x1 - arm, y1), col, 2.2)
+		_hazard_focus_layer.draw_line(Vector2(x1, y1), Vector2(x1, y1 - arm), col, 2.2)
+
+
+## 当前氛围光照状态名（自检用："whitebox" / "day" / "night_powered" / "night_tripped"）。
+func get_lighting_state_name() -> String:
+	if _art_whitebox:
+		return "whitebox"
+	if _current_phase != GameCycle.Phase.NIGHT:
+		return "day"
+	if _power_tripped:
+		return "night_tripped"
+	return "night_powered"
+
+
+func get_backdrop_modulate() -> Color:
+	if _art_backdrop == null or not is_instance_valid(_art_backdrop):
+		return Color.WHITE
+	return _art_backdrop.modulate
+
+
+func is_atmosphere_glow_visible() -> bool:
+	return _atmosphere_layer != null and is_instance_valid(_atmosphere_layer) and _atmosphere_layer.visible
+
+
+func is_emergency_glow_visible() -> bool:
+	return _emergency_glow_layer != null and is_instance_valid(_emergency_glow_layer) and _emergency_glow_layer.visible
+
+
+func get_power_flash_remaining() -> float:
+	return _power_flash_timer
+
+
+func is_wading_feedback_shown() -> bool:
+	return _wading_active and _wading_badge != null and is_instance_valid(_wading_badge) and _wading_badge.visible
+
+
+func is_bail_feedback_shown() -> bool:
+	return _bailing_active and _bail_rate_badge != null and is_instance_valid(_bail_rate_badge) and _bail_rate_badge.visible
+
+
+func is_pump_working_visual(occupant_id: int) -> bool:
+	return _working_pump_ids.has(occupant_id)
+
+
+func get_active_hazard_focus_count() -> int:
+	return _active_hazard_focus_entries.size()
+
+
+func get_hazard_focus_layer_z() -> int:
+	return _hazard_focus_layer.z_index if _hazard_focus_layer != null else 0

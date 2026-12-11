@@ -117,6 +117,9 @@ func _ready() -> void:
 	_test_merge_partition_e2e()
 	_test_platform_stack_e2e()
 
+	# —— M2 Step 2b-2 ——
+	_test_upper_over_existing_ladder_and_partition()
+
 	print("")
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
@@ -1345,9 +1348,15 @@ func _test_platform_walk() -> void:
 	_check("从地面先进梯井", _player.try_move(Vector2i(0, -1)))
 	_player.advance(2.0)
 	_check("到达梯井格 (5,7)", _player.get_grid_cell() == Vector2i(5, 7))
-	_check("梯井格不能横走非平台格", not _player.try_move(Vector2i(-1, 0)))
+	# 2b-1：梯井半空向非平台可落脚列按左右键不再僵死，而是松梯落回下方地板，绝不悬停在半空 (4,7)。
+	_check("梯井格向可落脚列按左键主动松梯脱离", _player.try_move(Vector2i(-1, 0)))
 	_player.advance(2.0)
-	_check("仍停在梯井格 (5,7)", _player.get_grid_cell() == Vector2i(5, 7))
+	_check("松梯后自然落回下方地板 (4,8)", _player.get_grid_cell() == Vector2i(4, 8))
+	_check("落回地板后立即恢复横移", _player.try_move(Vector2i(1, 0)))
+	_player.advance(2.0)
+	_check("回到梯子列 (5,8)", _player.get_grid_cell() == Vector2i(5, 8))
+	_check("重回梯井格 (5,7)", _player.try_move(Vector2i(0, -1)))
+	_player.advance(2.0)
 	_check("从梯井爬上梯子", _player.try_move(Vector2i(0, -1)))
 	_player.advance(2.0)
 	_check("到达梯子格 (5,6)", _player.get_grid_cell() == Vector2i(5, 6))
@@ -1363,7 +1372,9 @@ func _test_platform_walk() -> void:
 	_check("继续走回梯子", _player.try_move(Vector2i(-1, 0)))
 	_player.advance(2.0)
 	_check("回到梯子格 (5,6)", _player.get_grid_cell() == Vector2i(5, 6))
-	_check("梯子上不能走上非平台格", not _player.try_move(Vector2i(-1, 0)))
+	_check("梯子上向非平台可落脚列按左键松梯脱离", _player.try_move(Vector2i(-1, 0)))
+	_player.advance(2.0)
+	_check("不悬停在非平台格，落回下方地板 (4,8)", _player.get_grid_cell() == Vector2i(4, 8))
 	_player.set_active(false)
 
 	# —— 挑高大厅半空通行 ——
@@ -2142,6 +2153,55 @@ func _test_platform_stack_e2e() -> void:
 	_player.advance(2.0)
 	_check("落回底舱地板 (6,8)", _player.get_grid_cell() == Vector2i(6, 8))
 	_check("落回地板后仍站得住", _player.is_on_solid_cell())
+	_player.set_active(false)
+
+
+## M2 Step 2b-2 —— 先搭梯子（含覆盖层格的室外连续梯）后再建上层舱室，与毗邻梯井隔墙打通。
+func _test_upper_over_existing_ladder_and_partition() -> void:
+	print("[step2b-2 上层扩建覆盖已有梯子与隔墙打通]")
+	# 1. 先在 x=4 搭过渡行梯子 (4,6)，再在目标区域放置室外竖梯格 (4,5)/(4,4)，上层扩建不得被 ERR_OCCUPIED 拦截。
+	_rebuild_world()
+	_set_scrap(4000)
+	_check("先在 (4,6) 架设梯子", _controller._try_build_ladder(Vector2i(4, 6)))
+	_grid.set_cell_type(Vector2i(4, 5), GridModel.CellType.LADDER)
+	_grid.set_cell_type(Vector2i(4, 4), GridModel.CellType.LADDER)
+	_check("校验允许上层扩建覆盖已有室外梯子", _ops.check_build_upper_deck(1, 4) == M2DeckOps.OK)
+	var before_scrap: int = _economy.get_scrap()
+	_check("执行上层扩建 (4,5) 成功", _controller._try_build_upper_deck(Vector2i(4, 5)))
+	_check("上层扩建正常扣除 12 废料", _economy.get_scrap() == before_scrap - 12)
+	_check("新建列已登记到 Deck 1", _ops.has_built_column(1, 4))
+	_check("原有过渡梯 (4,6) 完整保留", _grid.is_ladder(Vector2i(4, 6)))
+	_check("新舱室已形成室内梯井 (4,4..5)", _grid.get_cell_type(Vector2i(4, 5)) == GridModel.CellType.FLOOR and _grid.get_cell_type(Vector2i(4, 4)) == GridModel.CellType.FLOOR)
+	_check("无空中孤岛", _ops.find_airborne_cells().is_empty())
+
+	# 2. 继续向右侧扩建 (5,5)，并保留旁侧相邻独立舱室 x=7 合拢形成隔墙 x=6，再验证打通舱壁。
+	_check("向右侧扩建上层 (5,5)", _controller._try_build_upper_deck(Vector2i(5, 5)))
+	_check("另起一侧梯子 (7,6)", _controller._try_build_ladder(Vector2i(7, 6)))
+	_check("另起独立上层舱室 (7,5)", _controller._try_build_upper_deck(Vector2i(7, 5)))
+	_check("在 (6,6) 先架梯子再扩建 (6,5) 合拢", _controller._try_build_ladder(Vector2i(6, 6)) and _controller._try_build_upper_deck(Vector2i(6, 5)))
+	_check("合拢列 (6,4..5) 生成未打通隔墙", _grid.get_cell_type(Vector2i(6, 4)) == GridModel.CellType.PARTITION and _grid.get_cell_type(Vector2i(6, 5)) == GridModel.CellType.PARTITION)
+	_check("毗邻梯井的舱内隔墙允许拆除打通", StringName(_ops.get_removal_info(Vector2i(6, 5))["reason"]) == M2DeckOps.OK)
+	_check("执行打通舱壁 (6,5) 成功", _controller._try_remove_m2(Vector2i(6, 5)))
+	_check("打通后 (6,4..5) 变为可通行 FLOOR", _grid.get_cell_type(Vector2i(6, 4)) == GridModel.CellType.FLOOR and _grid.get_cell_type(Vector2i(6, 5)) == GridModel.CellType.FLOOR)
+	_check("过渡梯 (6,6) 与 (4,6) 均保持连通", _grid.is_ladder(Vector2i(6, 6)) and _grid.is_ladder(Vector2i(4, 6)))
+
+	# 3. 角色从底层沿原有梯子爬上新扩建二层，并横向穿行整个打通后的二层舱室。
+	_player.set_active(true)
+	_player.try_move(Vector2i(-1, 0))
+	_player.advance(2.0)
+	_check("走到梯列 (4,8)", _player.get_grid_cell() == Vector2i(4, 8))
+	_player.set_climb_hold(-1)
+	_player.advance(2.0)
+	_player.set_climb_hold(0)
+	_check("沿原有梯子顺滑爬进新建二层 (4,5)", _player.get_grid_cell() == Vector2i(4, 5))
+	_check("横向走进相邻二层舱室 (5,5)", _player.try_move(Vector2i(1, 0)))
+	_player.advance(2.0)
+	_check("穿过已打通隔墙 (6,5)", _player.try_move(Vector2i(1, 0)))
+	_player.advance(2.0)
+	_check("到达 (6,5)", _player.get_grid_cell() == Vector2i(6, 5))
+	_check("继续走入另一侧二层舱室 (7,5)", _player.try_move(Vector2i(1, 0)))
+	_player.advance(2.0)
+	_check("顺利到达另一侧二层舱室 (7,5)", _player.get_grid_cell() == Vector2i(7, 5))
 	_player.set_active(false)
 
 

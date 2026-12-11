@@ -28,10 +28,22 @@ signal repair_held(delta: float)
 
 ## 基准移动速度（像素 / 秒）。
 const BASE_SPEED: float = 220.0
+## 梯口楼层吸附纵向容差（占格高的比例，0.40–0.50 之间）。
+const LADDER_FLOOR_SNAP_TOLERANCE: float = 0.45
+## 半空主动离梯时的横向初速度（像素 / 秒）。
+const DETACH_HORIZONTAL_SPEED: float = 180.0
+## 半空离梯后下落重力加速度（像素 / 秒²）。
+const FALL_GRAVITY: float = 980.0
+## 下落最大终端速度（像素 / 秒）。
+const MAX_FALL_SPEED: float = 520.0
+## 自由落体积分最大子步长（秒），保证大小 delta 行为一致。
+const FALL_SUBSTEP_SEC: float = 0.016
 ## 身体相对格子的尺寸比例。
 const BODY_RATIO: Vector2 = Vector2(0.72, 0.92)
 ## 长按修复交互键。
 const REPAIR_KEY: Key = KEY_E
+## 塞钱箱与危机的等距破平容差（占格子尺寸的比例）：距离差 <= 0.15 * cell_size 且停电时优先合闸。
+const BREAKER_TIE_TOLERANCE_RATIO: float = 0.15
 
 var _grid: GridModel = null
 ## M2 的甲板算法规：用来判断甲板底行脚下有没有实体地板。未接入时保持纯 M1 行为。
@@ -43,6 +55,10 @@ var _spawn_cell: Vector2i = Vector2i.ZERO
 var _cell: Vector2i = Vector2i.ZERO
 var _target_cell: Vector2i = Vector2i.ZERO
 var _is_moving: bool = false
+var _is_climbing_move: bool = false
+var _is_falling: bool = false
+var _fall_target_cell: Vector2i = Vector2i.ZERO
+var _fall_velocity: Vector2 = Vector2.ZERO
 var _move_speed: float = BASE_SPEED
 var _active: bool = false
 ## 外部/测试注入的持续爬梯方向（-1 向上、1 向下、0 未按住）。
@@ -51,6 +67,8 @@ var _body_size: Vector2 = Vector2.ZERO
 
 ## M2 Step 2 水电核心：涉水减速、手动舀水与塞钱箱合闸。未接入时保持纯 M1 行为。
 var _flood: FloodSystem = null
+## 危机管理器（用于统一仲裁 E 键空间意图）。
+var _hazards: HazardManager = null
 ## 本帧的长按 E 是否已被更高优先级的交互（修补危机 / 塞钱箱合闸）接管。
 var _interaction_consumed: bool = false
 ## 当前是否正在舀水（决定「舀水中」提示的显隐）。
@@ -85,6 +103,8 @@ func setup_with_layout(
 		float(grid.cell_size) * BODY_RATIO.x,
 		float(grid.cell_size) * BODY_RATIO.y
 	)
+	# 确保白盒玩家节点与美术立绘同层级（Z = 20），始终处于积水与停电遮罩之上。
+	z_index = 20
 	_build_visual()
 	position = _cell_to_position(_cell)
 	EventBus.player_cell_changed.emit(_cell)
@@ -100,6 +120,11 @@ func bind_flood_system(flood: FloodSystem) -> void:
 	_flood = flood
 
 
+## 接入危机系统（用于统一仲裁 E 键空间意图与浮动提示）。
+func bind_hazard_manager(hazards: HazardManager) -> void:
+	_hazards = hazards
+
+
 ## 由场景在长按 E 的回调里标记“这次长按已被更高优先级交互接管”。
 func set_interaction_consumed(consumed: bool) -> void:
 	_interaction_consumed = consumed
@@ -110,18 +135,169 @@ func is_bailing() -> bool:
 	return _bailing
 
 
-## 长按 E 的交互链：先交给场景处理更高优先级目标（修补危机 / 塞钱箱合闸），
+## 长按 E 的交互链：先交给场景处理更高优先级目标（空间意图仲裁后的合闸 / 修补危机），
 ## 都没接管时才手动舀水。测试可直接调用它来手动驱动交互。
 func hold_interact(delta: float) -> void:
 	_interaction_consumed = false
 	repair_held.emit(delta)
 	if _interaction_consumed:
 		_bailing = false
+		if _flood != null:
+			_flood.clear_manual_bail()
 	elif _flood != null:
-		_bailing = _flood.manual_bail(_cell, delta)
+		_bailing = _flood.manual_bail(get_interaction_cell(), delta)
+		if not _bailing:
+			_flood.clear_manual_bail()
 	else:
 		_bailing = false
 	_update_bail_label()
+
+
+## 空间意图优先的 E 键目标仲裁（只读）：
+## - 跳闸停电且同时够得着塞钱箱与危机时，比较 body_center 到塞钱箱中心与最近可修危机中心的水平距离：离谁更近先响应谁；
+## - 同格或距离差 <= 0.15 * cell_size 且停电时，严格优先 塞钱箱合闸 > 修补危机 > 手动舀水；
+## - 只要处于合闸或修补范围内，绝不被手动舀水抢占。
+func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
+	if _grid == null:
+		return {}
+	var active_hazards: HazardManager = hazards if hazards != null else _hazards
+	var interact_cell: Vector2i = get_interaction_cell()
+	var body_center: Vector2 = get_body_center()
+	var cell_size: float = float(_grid.cell_size)
+
+	var breaker_cell: Vector2i = Vector2i(-1, -1)
+	if _flood != null:
+		breaker_cell = _flood.get_reachable_breaker_cell(interact_cell, body_center)
+		if breaker_cell.x < 0 and interact_cell != _cell:
+			breaker_cell = _flood.get_reachable_breaker_cell(_cell, body_center)
+
+	var best_hazard: Interactable = _find_closest_reachable_hazard(active_hazards, interact_cell, _cell, body_center)
+
+	if breaker_cell.x >= 0 and best_hazard != null:
+		var breaker_center: Vector2 = _cell_center(breaker_cell)
+		var hazard_center: Vector2 = _cell_center(best_hazard.get_cell())
+		var dist_breaker: float = absf(body_center.x - breaker_center.x)
+		var dist_hazard: float = absf(body_center.x - hazard_center.x)
+		var tie_tolerance: float = BREAKER_TIE_TOLERANCE_RATIO * cell_size
+		if best_hazard.get_cell() == breaker_cell or absf(dist_breaker - dist_hazard) <= tie_tolerance or dist_breaker < dist_hazard:
+			return _make_breaker_intent(breaker_cell)
+		return _make_hazard_intent(best_hazard)
+
+	if breaker_cell.x >= 0:
+		return _make_breaker_intent(breaker_cell)
+	if best_hazard != null:
+		return _make_hazard_intent(best_hazard)
+	if _flood != null and _flood.get_level_at(interact_cell) > 0.0:
+		return {
+			"kind": &"bail",
+			"cell": interact_cell,
+			"label": "[E] 舀水",
+		}
+	return {}
+
+
+## 执行空间意图仲裁选中的优先交互（合闸或修补危机），返回是否已接管本次长按 E。
+func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -> bool:
+	var active_hazards: HazardManager = hazards if hazards != null else _hazards
+	var intent: Dictionary = resolve_interact_intent(active_hazards)
+	var kind: StringName = intent.get("kind", &"none") as StringName
+	match kind:
+		&"breaker":
+			if _flood != null and _flood.hold_breaker_reset_near(get_interaction_cell(), get_body_center(), delta):
+				set_interaction_consumed(true)
+				return true
+			if _flood != null and get_interaction_cell() != _cell and _flood.hold_breaker_reset_near(_cell, get_body_center(), delta):
+				set_interaction_consumed(true)
+				return true
+			if _flood != null:
+				_flood.release_breaker_reset()
+		&"hazard":
+			if _flood != null:
+				_flood.release_breaker_reset()
+			var target_cell: Vector2i = intent.get("cell", get_interaction_cell()) as Vector2i
+			if active_hazards != null and active_hazards.repair_near(target_cell, delta):
+				set_interaction_consumed(true)
+				return true
+		_:
+			if _flood != null:
+				_flood.release_breaker_reset()
+	return false
+
+
+func _find_closest_reachable_hazard(
+	hazards: HazardManager,
+	interact_cell: Vector2i,
+	cell: Vector2i,
+	body_center: Vector2
+) -> Interactable:
+	if hazards == null:
+		return null
+	var best: Interactable = null
+	var best_dx: float = INF
+	var best_cheb: int = 999
+	var best_dist2: float = INF
+	for item: Interactable in hazards.get_active_hazards():
+		if not is_instance_valid(item) or item.is_resolved():
+			continue
+		var h_cell: Vector2i = item.get_cell()
+		var d_interact: int = maxi(absi(h_cell.x - interact_cell.x), absi(h_cell.y - interact_cell.y))
+		var d_cell: int = maxi(absi(h_cell.x - cell.x), absi(h_cell.y - cell.y))
+		if d_interact > HazardManager.REACH_RADIUS and d_cell > HazardManager.REACH_RADIUS:
+			continue
+		var h_center: Vector2 = _cell_center(h_cell)
+		var dx: float = absf(body_center.x - h_center.x)
+		var cheb: int = mini(d_interact, d_cell)
+		var dist2: float = body_center.distance_squared_to(h_center)
+		if best == null \
+			or dx < best_dx - 0.01 \
+			or (absf(dx - best_dx) <= 0.01 and (cheb < best_cheb or (cheb == best_cheb and dist2 < best_dist2))):
+			best = item
+			best_dx = dx
+			best_cheb = cheb
+			best_dist2 = dist2
+	return best
+
+
+func _cell_center(cell: Vector2i) -> Vector2:
+	var cell_size: float = float(_grid.cell_size) if _grid != null else 64.0
+	return Vector2((float(cell.x) + 0.5) * cell_size, (float(cell.y) + 0.5) * cell_size)
+
+
+func _make_breaker_intent(breaker_cell: Vector2i) -> Dictionary:
+	return {
+		"kind": &"breaker",
+		"cell": breaker_cell,
+		"label": "[E] 合闸",
+	}
+
+
+func _make_hazard_intent(hazard: Interactable) -> Dictionary:
+	var prompt: String = "[E] 堵漏" if hazard.get_kind() == &"leak" else "[E] 修窗"
+	return {
+		"kind": &"hazard",
+		"hazard_kind": hazard.get_kind(),
+		"cell": hazard.get_cell(),
+		"label": prompt,
+	}
+
+
+## 玩家当前实际交互判定格：移动/涉水插值途中按身体中心所在格实时判定，静止时等同 get_grid_cell()。
+func get_interaction_cell() -> Vector2i:
+	if _grid == null:
+		return _cell
+	var probe: Vector2i = _grid.world_to_cell(get_body_center())
+	if _grid.is_in_bounds(probe):
+		return probe
+	return _cell
+
+
+## 玩家身体几何中心（世界像素坐标），供贴近交互容差判定。
+func get_body_center() -> Vector2:
+	return position + _body_size * 0.5
+
+
+func _is_repair_key_pressed() -> bool:
+	return Input.is_key_pressed(REPAIR_KEY) or Input.is_physical_key_pressed(REPAIR_KEY)
 
 
 ## 是否处于可操作状态（仅 NIGHT）。
@@ -129,7 +305,16 @@ func set_active(active: bool) -> void:
 	_active = active
 	if not _active:
 		_is_moving = false
+		_is_climbing_move = false
+		_is_falling = false
+		_fall_velocity = Vector2.ZERO
 		_climb_hold_dir = 0
+		_bailing = false
+		_interaction_consumed = false
+		if _flood != null:
+			_flood.release_breaker_reset()
+			_flood.clear_manual_bail()
+		_update_bail_label()
 
 
 func is_active() -> bool:
@@ -142,9 +327,14 @@ func set_climb_hold(direction_y: int) -> void:
 	_climb_hold_dir = clampi(direction_y, -1, 1)
 
 
-## 当前是否正处于格间移动插值中。
+## 当前是否正处于格间移动插值或离梯下落中。
 func is_moving() -> bool:
-	return _is_moving
+	return _is_moving or _is_falling
+
+
+## 当前是否正处于半空松梯后的重力下落过程中。
+func is_falling() -> bool:
+	return _is_falling
 
 
 ## 回到出生点并停下（进入白昼时用）。
@@ -152,6 +342,9 @@ func reset_to_spawn() -> void:
 	_set_cell(_spawn_cell)
 	_target_cell = _spawn_cell
 	_is_moving = false
+	_is_climbing_move = false
+	_is_falling = false
+	_fall_velocity = Vector2.ZERO
 	_climb_hold_dir = 0
 	position = _cell_to_position(_cell)
 
@@ -215,13 +408,17 @@ func _process(delta: float) -> void:
 ## 推进移动插值与交互状态。测试可直接调用它来手动驱动时间。
 func advance(delta: float) -> void:
 	if _grid != null:
-		_advance_movement(delta)
-	if _active and Input.is_key_pressed(REPAIR_KEY):
+		if _is_falling:
+			_advance_falling(delta)
+		else:
+			_advance_movement(delta)
+	if _active and _is_repair_key_pressed():
 		hold_interact(delta)
 	else:
 		_bailing = false
 		if _flood != null:
 			_flood.release_breaker_reset()
+			_flood.clear_manual_bail()
 		_update_bail_label()
 
 
@@ -231,7 +428,9 @@ func _advance_movement(delta: float) -> void:
 	var max_steps: int = maxi((_grid.height + _grid.top_extent + 2) * 2, 16)
 	for _step: int in range(max_steps):
 		if not _is_moving:
-			if remaining <= 0.00001 or not _try_continue_climb():
+			if remaining <= 0.00001:
+				break
+			if not _try_continue_climb() and not _try_continue_horizontal():
 				break
 		var target_position: Vector2 = _cell_to_position(_target_cell)
 		var distance: float = position.distance_to(target_position)
@@ -240,6 +439,7 @@ func _advance_movement(delta: float) -> void:
 			position = target_position
 			_set_cell(_target_cell)
 			_is_moving = false
+			_is_climbing_move = false
 			continue
 		if step_dist >= distance:
 			var used_time: float = distance / maxf(_move_speed, 1.0)
@@ -247,11 +447,44 @@ func _advance_movement(delta: float) -> void:
 			position = target_position
 			_set_cell(_target_cell)
 			_is_moving = false
+			_is_climbing_move = false
 			if remaining <= 0.00001:
 				break
 		else:
 			position = position.move_toward(target_position, step_dist)
 			break
+
+
+## 推进半空松梯后的自由下落与横向初速度过渡，直至稳稳落回最近地板/平台。
+func _advance_falling(delta: float) -> void:
+	var remaining: float = maxf(delta, 0.0)
+	var landing_pos: Vector2 = _cell_to_position(_fall_target_cell)
+	while remaining > 0.00001 and _is_falling:
+		var dt: float = minf(remaining, FALL_SUBSTEP_SEC)
+		remaining -= dt
+		position.x = move_toward(position.x, landing_pos.x, absf(_fall_velocity.x) * dt)
+		if position.y < landing_pos.y:
+			_fall_velocity.y = minf(_fall_velocity.y + FALL_GRAVITY * dt, MAX_FALL_SPEED)
+			position.y = minf(position.y + _fall_velocity.y * dt, landing_pos.y)
+		else:
+			position.y = landing_pos.y
+			_fall_velocity.y = 0.0
+
+		var mid_cell: Vector2i = _grid.world_to_cell(position + _body_size * 0.5)
+		if _grid.is_in_bounds(mid_cell) and mid_cell != _cell:
+			_set_cell(mid_cell)
+
+		if position.y >= landing_pos.y - 0.001:
+			position.y = landing_pos.y
+			_fall_velocity.y = 0.0
+			if absf(position.x - landing_pos.x) <= 0.01:
+				position = landing_pos
+				_set_cell(_fall_target_cell)
+				_target_cell = _fall_target_cell
+				_is_falling = false
+				_fall_velocity = Vector2.ZERO
+			else:
+				_fall_velocity.x = signf(landing_pos.x - position.x) * maxf(absf(_fall_velocity.x), BASE_SPEED)
 
 
 ## 读取当前按住的垂直爬梯方向（-1 上、1 下、0 未按住）。
@@ -267,18 +500,29 @@ func _get_held_climb_direction() -> int:
 	return 0
 
 
-## 这一步垂直移动是否属于爬梯（起点或终点在梯子格 / 梯井格，且不把平台落穿当成连步爬梯）。
+## 读取当前按住的水平移动方向（-1 左、1 右、0 未按住）。
+func _get_held_horizontal_direction() -> int:
+	var left_held: bool = Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A)
+	var right_held: bool = Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D)
+	if left_held and not right_held:
+		return -1
+	if right_held and not left_held:
+		return 1
+	return 0
+
+
+## 这一步垂直移动是否属于爬梯（起点或终点在梯子格 / 梯井格，且不把独立平台落穿当成连步爬梯）。
 func _is_climb_step(from: Vector2i, to: Vector2i) -> bool:
 	if _grid == null or to == from:
 		return false
-	if _grid.is_platform(from):
+	if _grid.is_platform(from) and not _is_ladder_cell(from) and not _is_well_cell(from) and not _is_ladder_cell(to) and not _is_well_cell(to):
 		return false
 	return _is_ladder_cell(from) or _is_well_cell(from) or _is_ladder_cell(to) or _is_well_cell(to)
 
 
 ## 若持续按住上下方向键且下一步仍是有效爬梯步，自动衔接到下一格。
 func _try_continue_climb() -> bool:
-	if not _active or _grid == null or _is_moving:
+	if not _active or _grid == null or _is_moving or _is_falling:
 		return false
 	var dir_y: int = _get_held_climb_direction()
 	if dir_y == 0:
@@ -290,10 +534,32 @@ func _try_continue_climb() -> bool:
 	return try_move(direction)
 
 
-## 尝试朝某个方向走一格。返回是否真的迈步了。
-func try_move(direction: Vector2i) -> bool:
-	if not _active or _grid == null or _is_moving:
+## 若持续按住左右方向键且当前未按住垂直爬梯，顺滑衔接到下一格（仅响应真实按键）。
+func _try_continue_horizontal() -> bool:
+	if not _active or _grid == null or _is_moving or _is_falling:
 		return false
+	if _get_held_climb_direction() != 0:
+		return false
+	var dir_x: int = _get_held_horizontal_direction()
+	if dir_x == 0:
+		return false
+	return try_move(Vector2i(dir_x, 0))
+
+
+## 尝试朝某个方向移动。返回是否真的触发了移动 / 吸附 / 离梯下落。
+func try_move(direction: Vector2i) -> bool:
+	if not _active or _grid == null or _is_falling:
+		return false
+
+	if _is_moving:
+		if direction.x != 0 and direction.y == 0 and _is_climbing_move:
+			return _try_ladder_horizontal_exit(signi(direction.x))
+		if direction.y != 0 and direction.x == 0 and _is_climbing_move:
+			return _try_reverse_climb(signi(direction.y))
+		return false
+
+	if direction.x != 0 and direction.y == 0 and _is_on_ladder_context():
+		return _try_ladder_horizontal_exit(signi(direction.x))
 
 	var target: Vector2i = _cell
 	if direction.x != 0:
@@ -306,14 +572,160 @@ func try_move(direction: Vector2i) -> bool:
 	if target == _cell or not _can_stand(target):
 		return false
 
+	return _begin_step_to(target, direction.y != 0 and _is_climb_step(_cell, target))
+
+
+func _begin_step_to(target: Vector2i, climbing: bool) -> bool:
 	_target_cell = target
 	_is_moving = true
+	_is_climbing_move = climbing
 	# 涉水减速按主角当前所在分舱判定；站在高架平台 / 防滑垫上完全免疫。
 	var wading: float = 1.0
 	if _flood != null:
 		wading = _flood.get_wading_speed_multiplier(_cell)
 	_move_speed = maxf(BASE_SPEED * _speed_multiplier(target) * wading, 1.0)
 	return true
+
+
+## 攀爬中途按下反向垂直键时即时调头，不必等当前整格插值结束。
+func _try_reverse_climb(dir_y: int) -> bool:
+	var current_dir_y: int = signi(_target_cell.y - _cell.y)
+	if dir_y == 0 or current_dir_y == 0 or dir_y == current_dir_y:
+		return false
+	_target_cell = _cell
+	_is_climbing_move = true
+	return true
+
+
+## 当前浮点行坐标（0.0 表示居中在第 0 行，5.35 表示在第 5 行中心下方 0.35 格）。
+func _current_row_float() -> float:
+	var cell_h: float = float(_grid.cell_size)
+	return (position.y + _body_size.y * 0.5) / cell_h - 0.5
+
+
+## 当前所在列号。
+func _current_col_int() -> int:
+	var cell_w: float = float(_grid.cell_size)
+	return clampi(roundi((position.x + _body_size.x * 0.5) / cell_w - 0.5), 0, _grid.width - 1)
+
+
+## 角色当前是否处于梯子 / 梯井 / 攀爬上下文中（包含未完全对齐地板的过渡状态）。
+func _is_on_ladder_context() -> bool:
+	if _is_climbing_move:
+		return true
+	if _is_ladder_cell(_cell) or _is_well_cell(_cell):
+		return true
+	if _is_ladder_column(_cell.x) and absf(_current_row_float() - float(_cell.y)) > 0.01:
+		return true
+	return false
+
+
+## 在梯子 / 梯井 / 攀爬途中按下 A/D：
+## 1. 若目标列存在纵向距离 <= LADDER_FLOOR_SNAP_TOLERANCE 的可站立楼层/平台，平滑吸附并走出；
+## 2. 否则若贴近 y_slab 梯口且邻侧 DECK_SLAB 上方或 ATRIUM_OPEN 上方平台可站立，协助跨上；
+## 3. 否则若横向非实心墙阻挡且下方存在可达地板/平台，松梯脱离并以轻度横向初速度下落；
+## 4. 正对实心外墙/隔墙/阻挡物或船外虚空时拒绝迈出，保持梯上即时攀爬响应。
+func _try_ladder_horizontal_exit(dir_x: int) -> bool:
+	var col: int = _current_col_int()
+	var target_col: int = col + dir_x
+	if target_col < 0 or target_col >= _grid.width:
+		return false
+
+	var row_f: float = _current_row_float()
+
+	# 1. 梯口楼层吸附容错（0.45 格内自动吸附对齐到最近可站立楼层或高架平台）。
+	var best_snap: Vector2i = _find_floor_snap_target(target_col, row_f)
+	if best_snap.x == target_col:
+		return _begin_step_to(best_snap, false)
+
+	# 2. 层间过渡行梯口跨上（允许从 y_slab 梯格顺滑跨上邻侧 DECK_SLAB 上方地板或平台）。
+	var cur_row: int = roundi(row_f)
+	if absf(float(cur_row) - row_f) <= LADDER_FLOOR_SNAP_TOLERANCE:
+		var side: Vector2i = Vector2i(target_col, cur_row)
+		if _grid.is_in_bounds(side) and (_grid.is_platform(side) or _is_ladder_cell(side)) and _can_stand(side):
+			return _begin_step_to(side, false)
+		var step_up: Vector2i = _ladder_step_up_target_from(Vector2i(col, cur_row), dir_x)
+		if step_up != Vector2i(col, cur_row) and _can_stand(step_up):
+			return _begin_step_to(step_up, false)
+
+	# 3. 半空/非楼层格主动离梯：非实心墙阻挡且下方有可达地板/平台时，松梯下落。
+	if _has_horizontal_exit_barrier(target_col, row_f):
+		return false
+
+	var landing: Vector2i = _find_detach_landing_cell(target_col, row_f)
+	if landing.x != target_col:
+		return false
+
+	_is_moving = false
+	_is_climbing_move = false
+	_is_falling = true
+	_fall_target_cell = landing
+	_fall_velocity = Vector2(float(dir_x) * DETACH_HORIZONTAL_SPEED, 0.0)
+	return true
+
+
+## 在目标列查找纵向偏移在容差内的最近可站立楼层或高架平台。
+func _find_floor_snap_target(target_col: int, row_f: float) -> Vector2i:
+	var best_dist: float = LADDER_FLOOR_SNAP_TOLERANCE + 0.001
+	var best_cell: Vector2i = Vector2i(-1, 0)
+	for r: int in range(-_grid.top_extent, _grid.height):
+		var dist: float = absf(float(r) - row_f)
+		if dist > LADDER_FLOOR_SNAP_TOLERANCE:
+			continue
+		var candidate: Vector2i = Vector2i(target_col, r)
+		if not _can_stand(candidate) or _is_horizontal_barrier(candidate):
+			continue
+		if dist < best_dist:
+			best_dist = dist
+			best_cell = candidate
+	return best_cell
+
+
+## 判断这一格是否属于实心墙体/不可横穿障碍（舷窗、隔墙、楼板、舱壁或阻挡型家具）。
+func _is_horizontal_barrier(cell: Vector2i) -> bool:
+	if not _grid.is_in_bounds(cell):
+		return true
+	var cell_type: int = _grid.get_cell_type(cell)
+	if cell_type == GridModel.CellType.WINDOW \
+		or cell_type == GridModel.CellType.PARTITION \
+		or cell_type == GridModel.CellType.HULL_WALL \
+		or cell_type == GridModel.CellType.DECK_SLAB:
+		return true
+	return _grid.has_blocking_occupant(cell)
+
+
+## 角色当前身体纵向覆盖的行范围在目标列是否存在横向阻挡墙体。
+func _has_horizontal_exit_barrier(target_col: int, row_f: float) -> bool:
+	var top_row: int = floori(row_f + 0.04)
+	var bot_row: int = floori(row_f + 0.96)
+	for r: int in range(top_row, bot_row + 1):
+		if _is_horizontal_barrier(Vector2i(target_col, r)):
+			return true
+	return false
+
+
+## 半空松梯后沿目标列向下探测最近的可站立落点（FLOOR 承重底行或 PLATFORM）。
+## 若先撞到实心楼板/舱壁/隔墙/阻挡物，或直达网格底部仍只有虚空，返回 (-1, 0)。
+func _find_detach_landing_cell(target_col: int, row_f: float) -> Vector2i:
+	var start_row: int = maxi(floori(row_f + 0.5), -_grid.top_extent)
+	for r: int in range(start_row, _grid.height):
+		var probe: Vector2i = Vector2i(target_col, r)
+		if _is_landing_surface(probe):
+			return probe
+		if _is_horizontal_barrier(probe):
+			return Vector2i(-1, 0)
+	return Vector2i(-1, 0)
+
+
+## 这一格能否作为自由下落的稳固落脚点（实际地面底行或高架平台，不含半空梯井）。
+func _is_landing_surface(cell: Vector2i) -> bool:
+	if not _grid.is_in_bounds(cell):
+		return false
+	if _grid.is_platform(cell):
+		return not _grid.has_blocking_occupant(cell)
+	if _grid.get_cell_type(cell) == GridModel.CellType.FLOOR and _is_ground_row(cell.y):
+		return _can_stand(cell)
+	return false
 
 
 ## 水平方向的目标格：优先按同高度规则横移，否则在层间过渡行梯子格上尝试协助跨上邻侧上层格。
@@ -327,24 +739,29 @@ func _horizontal_target(direction: Vector2i) -> Vector2i:
 
 
 ## 站在层间过渡行的 LADDER 格上按左右方向键时：
-## 若左右邻格是 DECK_SLAB 且其正上方一格有合法可站立的上层地板（或 PLATFORM），
+## 若左右邻格是 DECK_SLAB（或铺了上层平台的 ATRIUM_OPEN）且其正上方一格可站立，
 ## 自动协助跨上该上层格。
 func _ladder_step_up_target(step_x: int) -> Vector2i:
-	if step_x == 0 or not _ladder_rows.has(_cell.y) or not _is_ladder_cell(_cell):
-		return _cell
-	var side: Vector2i = Vector2i(_cell.x + step_x, _cell.y)
+	return _ladder_step_up_target_from(_cell, step_x)
+
+
+func _ladder_step_up_target_from(origin: Vector2i, step_x: int) -> Vector2i:
+	if step_x == 0 or not _ladder_rows.has(origin.y) or not _is_ladder_cell(origin):
+		return origin
+	var side: Vector2i = Vector2i(origin.x + step_x, origin.y)
 	if not _grid.is_in_bounds(side):
-		return _cell
-	if _grid.get_cell_type(side) != GridModel.CellType.DECK_SLAB:
-		return _cell
+		return origin
+	var side_type: int = _grid.get_cell_type(side)
+	if side_type != GridModel.CellType.DECK_SLAB and side_type != GridModel.CellType.ATRIUM_OPEN:
+		return origin
 	var upper: Vector2i = Vector2i(side.x, side.y - 1)
 	if not _can_stand(upper):
-		return _cell
+		return origin
 	if _grid.is_platform(upper):
 		return upper
-	if _grid.get_cell_type(upper) == GridModel.CellType.FLOOR and _is_ground_row(upper.y):
+	if side_type == GridModel.CellType.DECK_SLAB and _grid.get_cell_type(upper) == GridModel.CellType.FLOOR and _is_ground_row(upper.y):
 		return upper
-	return _cell
+	return origin
 
 
 ## 水平方向能不能迈步。
@@ -382,7 +799,8 @@ func _vertical_target(direction: Vector2i) -> Vector2i:
 			var up: Vector2i = _platform_up_target()
 			if up != _cell:
 				return up
-		return _cell
+		if not _is_ladder_column(_cell.x):
+			return _cell
 
 	if _is_ladder_cell(_cell):
 		if direction.y < 0:
