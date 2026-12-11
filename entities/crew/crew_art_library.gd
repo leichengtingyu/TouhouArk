@@ -45,6 +45,7 @@ func load_from_manifest(path: String = ART_MANIFEST_PATH) -> int:
 			"texture": texture,
 			"scale": art_scale,
 			"anchor": str(entry.get("anchor", "bottom_center")),
+			"z_index": int(entry.get("z_index", 0)),
 		}
 		loaded += 1
 	return loaded
@@ -74,6 +75,13 @@ func get_anchor(key: String) -> String:
 	if not _entries.has(key):
 		return "bottom_center"
 	return str(_entries[key]["anchor"])
+
+
+## 取清单声明的渲染层级；缺条目返回 0。
+func get_z_index(key: String) -> int:
+	if not _entries.has(key):
+		return 0
+	return int(_entries[key].get("z_index", 0))
 
 
 ## 当前成功缓存的条目数（自检与调试用）。

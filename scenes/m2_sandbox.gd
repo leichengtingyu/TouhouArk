@@ -136,6 +136,8 @@ func _ready() -> void:
 	_hud.enable_m2(config)
 	_hud.set_selected_block(_controller.get_selected_id())
 	_hud.bind_crew_system(_crew)
+	_hud.bind_crew_strip_view(_view)
+	_hud.bind_hazard_manager(_hazards)
 
 	_camera = get_node_or_null("CameraRig") as CameraRig
 	if _camera == null:
@@ -164,6 +166,7 @@ func _ready() -> void:
 	_fit_view()
 	_camera.snap_to_target()
 	_view.refresh_backdrop_fit()
+	_sync_night_pressure_context()
 	_cycle.start()
 	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20”，
 	# 不再停在 “--” 空值占位上。
@@ -192,9 +195,26 @@ func _fit_view() -> void:
 
 
 func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
+	if new_phase == GameCycle.Phase.NIGHT:
+		_sync_night_pressure_context()
 	if new_phase == GameCycle.Phase.SUMMARY and previous_phase == GameCycle.Phase.NIGHT and _hazards != null:
 		_pre_dawn_hull = _hazards.get_hull()
 		_dawn_flood_damage_amount = 0
+
+
+func _get_deck_cell_count() -> int:
+	if _ops == null:
+		return 0
+	return _ops.get_total_deck_columns() * 2
+
+
+func _sync_night_pressure_context() -> void:
+	if _hazards == null:
+		return
+	var day: int = _cycle.day_index if _cycle != null else 1
+	var deck_cells: int = _get_deck_cell_count()
+	var companion_count: int = _crew.get_companion_count() if _crew != null else 0
+	_hazards.configure_night_context(day, deck_cells, companion_count)
 
 
 func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
@@ -278,14 +298,22 @@ func _on_companion_recruited(card_id: StringName, _display_name: String) -> void
 	if _view != null:
 		actor.set_whitebox_mode(_view.is_art_whitebox_mode())
 	_companion_actors[card_id] = actor
+	_sync_companion_actors()
 
 
 func _sync_companion_actors() -> void:
+	if _crew != null:
+		_crew.refresh_same_cell_slots()
 	for card_id: Variant in _companion_actors.keys():
 		var actor: CompanionActor = _companion_actors[card_id] as CompanionActor
 		if actor != null and is_instance_valid(actor):
+			var state: CrewSystem.CompanionState = _crew.get_companion(card_id as StringName) if _crew != null else null
+			if state != null:
+				actor.set_same_cell_slot(state.same_cell_slot_index, state.same_cell_slot_count)
 			actor.set_panic(_flood != null and _flood.is_power_tripped())
 			actor.sync_from_state()
+	if _hud != null:
+		_hud.refresh_crew_strip()
 
 
 func get_companion_actor(card_id: StringName) -> CompanionActor:

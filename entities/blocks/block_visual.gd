@@ -20,12 +20,25 @@ const GROUND_HEIGHT_RATIO: float = 0.58
 ## 墙面挂件贴在右上角：只占宽度与高度的一部分。
 const WALL_MOUNT_WIDTH_RATIO: float = 0.58
 const WALL_MOUNT_HEIGHT_RATIO: float = 0.40
+## Batch 3 方块id -> 美术清单键映射（缺图自动回退白盒）。
+const ART_BLOCK_KEYS: Dictionary = {
+	&"wall_gear_1x1": "wall_gear",
+	&"bulkhead_2x2": "bulkhead",
+}
+
+static var _shared_art_library: CrewArtLibrary = null
 
 var occupant_id: int = 0
 var block_id: StringName = &""
 
 var _rect: ColorRect = null
 var _label: Label = null
+var _art_sprite: Sprite2D = null
+var _art_key: String = ""
+var _whitebox_override: bool = false
+var _use_whitebox_override: bool = false
+var _syncing_art: bool = false
+var _bound_grid_view: Node = null
 
 ## 断电表现用的原始色与原始文字（视图零状态：只按外部指令切换）。
 var _base_color: Color = Color.WHITE
@@ -89,6 +102,151 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 	_base_color = definition.color
 	_base_text = _label.text
 	_is_powered_device = definition.traits.has("powered_pump") or definition.id == &"pump_1x1"
+
+	_setup_art_sprite(pixel_size)
+	if _art_sprite != null:
+		_rect.visibility_changed.connect(_on_whitebox_child_visibility_changed)
+		_label.visibility_changed.connect(_on_whitebox_child_visibility_changed)
+		_bind_grid_view_signals()
+		_sync_art_visibility()
+
+
+static func _get_art_library() -> CrewArtLibrary:
+	if _shared_art_library == null:
+		_shared_art_library = CrewArtLibrary.new()
+		_shared_art_library.load_from_manifest()
+	return _shared_art_library
+
+
+func _setup_art_sprite(pixel_size: Vector2) -> void:
+	_art_key = str(ART_BLOCK_KEYS.get(block_id, ""))
+	if _art_key.is_empty():
+		return
+	var lib: CrewArtLibrary = _get_art_library()
+	if not lib.has_entry(_art_key):
+		return
+	var tex: Texture2D = lib.get_texture(_art_key)
+	if tex == null:
+		return
+	_art_sprite = Sprite2D.new()
+	_art_sprite.name = "Art_" + _art_key
+	_art_sprite.texture = tex
+	_art_sprite.centered = false
+	var art_scale: Vector2 = lib.get_scale(_art_key)
+	_art_sprite.scale = art_scale
+	_art_sprite.z_index = lib.get_z_index(_art_key)
+	var art_size: Vector2 = tex.get_size() * art_scale
+	var anchor: String = lib.get_anchor(_art_key)
+	_art_sprite.position = _anchor_pivot(anchor, pixel_size) - _anchor_offset(anchor, art_size)
+	add_child(_art_sprite)
+
+
+func _anchor_pivot(anchor: String, box_size: Vector2) -> Vector2:
+	match anchor:
+		"center":
+			return box_size * 0.5
+		"top_center":
+			return Vector2(box_size.x * 0.5, 0.0)
+		"bottom_left":
+			return Vector2(0.0, box_size.y)
+		"top_left":
+			return Vector2.ZERO
+		_:
+			return Vector2(box_size.x * 0.5, box_size.y)
+
+
+func _anchor_offset(anchor: String, art_size: Vector2) -> Vector2:
+	match anchor:
+		"center":
+			return art_size * 0.5
+		"top_center":
+			return Vector2(art_size.x * 0.5, 0.0)
+		"bottom_left":
+			return Vector2(0.0, art_size.y)
+		"top_left":
+			return Vector2.ZERO
+		_:
+			return Vector2(art_size.x * 0.5, art_size.y)
+
+
+func _enter_tree() -> void:
+	if _art_sprite == null:
+		return
+	_bind_grid_view_signals()
+	if _rect != null:
+		_sync_art_visibility()
+
+
+func _bind_grid_view_signals() -> void:
+	var view: Node = _resolve_grid_view()
+	if view == null or view == _bound_grid_view:
+		return
+	_bound_grid_view = view
+	for prop_name: String in ["_art_beam_layer", "_frame_layer"]:
+		var layer: Variant = view.get(prop_name)
+		if layer is CanvasItem:
+			var item: CanvasItem = layer as CanvasItem
+			if not item.visibility_changed.is_connected(_sync_art_visibility):
+				item.visibility_changed.connect(_sync_art_visibility)
+
+
+func _resolve_grid_view() -> Node:
+	var cur: Node = get_parent()
+	while cur != null:
+		if cur.has_method("is_art_whitebox_mode"):
+			return cur
+		cur = cur.get_parent()
+	return null
+
+
+func _is_whitebox_active() -> bool:
+	if _use_whitebox_override:
+		return _whitebox_override
+	var view: Node = _resolve_grid_view()
+	if view != null:
+		return bool(view.call("is_art_whitebox_mode"))
+	return false
+
+
+func _on_whitebox_child_visibility_changed() -> void:
+	if _syncing_art:
+		return
+	_sync_art_visibility()
+
+
+func _sync_art_visibility() -> void:
+	if _syncing_art:
+		return
+	var has_art: bool = _art_sprite != null and is_instance_valid(_art_sprite) and _art_sprite.texture != null
+	if not has_art:
+		return
+	_syncing_art = true
+	var whitebox: bool = _is_whitebox_active()
+	var show_art: bool = not whitebox
+	_art_sprite.visible = show_art
+	if _rect != null and is_instance_valid(_rect):
+		_rect.visible = not show_art
+	if _label != null and is_instance_valid(_label):
+		_label.visible = not show_art
+	_syncing_art = false
+
+
+func set_whitebox_mode(whitebox: bool) -> void:
+	_use_whitebox_override = true
+	_whitebox_override = whitebox
+	_sync_art_visibility()
+
+
+func get_art_key() -> String:
+	return _art_key
+
+
+func has_art_sprite() -> bool:
+	return _art_sprite != null and is_instance_valid(_art_sprite)
+
+
+func is_art_shown() -> bool:
+	return has_art_sprite() and _art_sprite.visible
 
 
 ## 白盒标签：墙挂件只显示名称；地面物体显示名称与占地尺寸。

@@ -125,6 +125,9 @@ signal crew_stance_changed(stance_name: StringName)
 ## HUD 点击指令胶囊请求循环切换船员协同指令。
 signal crew_stance_cycle_requested
 
+## 单同伴独立职责覆写变更（M2 Step 4b）。
+signal crew_member_override_changed(card_id: StringName, override_stance: String)
+
 ## —— M2 Step 3c 词条芯片与黎明协作战报 ——
 
 ## 船员触发确定性深水打滑硬直。

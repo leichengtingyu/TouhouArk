@@ -21,6 +21,10 @@ const ROW_SIDE_MARGIN: float = 4.0
 ## 按钮样式盒的内容内边距：默认主题的左右边距太宽，会把最右侧按钮挤出视口。
 const BUTTON_MARGIN_X: float = 1.0
 const BUTTON_MARGIN_Y: float = 1.0
+const HUD_PAPER_KEY: String = "hud_panel_paper"
+const HUD_PAPER_MARGIN_PX: float = 22.0
+const HUD_ICON_SIZE: int = 18
+const HUD_TOOLBAR_ICON_SIZE: int = 16
 const COLOR_NORMAL: Color = Color(0.92, 0.94, 0.98)
 const COLOR_ALIVE: Color = Color(0.45, 0.95, 0.55)
 const COLOR_SUNK: Color = Color(0.98, 0.45, 0.45)
@@ -99,6 +103,14 @@ var _crew_system: CrewSystem = null
 var _crew_stance_button: Button = null
 var _crew_stance_name: StringName = CrewSystem.STANCE_AUTO
 var _recruit_notice_text: String = ""
+## 4a 夜间危机概览（只读查询）。
+var _hazard_manager: HazardManager = null
+## 4b 独立外挂同伴头像条（左下角安全区）。
+var _crew_strip: HudCrewStrip = null
+## M3 Batch 3 美术资源库与 HUD 图标映射缓存（缺图自动回退原样式）。
+var _art_lib: CrewArtLibrary = null
+var _hud_icons: Dictionary = {}
+var _alert_icon: TextureRect = null
 
 
 ## HUD 占掉的总高度（状态栏 + 工具栏），给 GridView 留顶部留白用。
@@ -109,13 +121,14 @@ static func get_total_height() -> float:
 func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_catalog = catalog
 	_cycle = cycle
+	_load_hud_art()
 
 	_panel = Panel.new()
 	_panel.name = "HudPanel"
 	_panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_panel.offset_bottom = HUD_HEIGHT
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel.add_theme_color_override("panel_color", Color(0.07, 0.08, 0.11, 0.92))
+	_apply_main_panel_style()
 	add_child(_panel)
 
 	_row = HBoxContainer.new()
@@ -138,7 +151,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_row.add_child(_phase_label)
 	_row.add_child(_timer_label)
 	_row.add_child(_selection_label)
-	_row.add_child(_hull_label)
+	_row.add_child(_wrap_label_with_icon(_hull_label, "hud_icon_hull"))
 
 	# 状态栏吃掉剩余宽度并开启裁剪：再长的提示也不会把右侧按钮挤出屏幕。
 	_status_label = _make_label("")
@@ -146,7 +159,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_row.add_child(_status_label)
 
-	_crew_stance_button = _make_button("指令[%s]: 自主协防" % CrewSystem.STANCE_CYCLE_KEY_LABEL)
+	_crew_stance_button = _make_button("指令[%s]: 自主协防" % CrewSystem.STANCE_CYCLE_KEY_LABEL, "hud_icon_crew_stance", HUD_ICON_SIZE)
 	_crew_stance_button.name = "CrewStanceCapsule"
 	_crew_stance_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_crew_stance_button.tooltip_text = "点击或按 %s 键循环切换船员协同指令（自主协防 / 全力抢修 / 专职排水）" % CrewSystem.STANCE_CYCLE_KEY_LABEL
@@ -154,7 +167,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_row.add_child(_crew_stance_button)
 	_refresh_crew_stance_capsule()
 
-	_row.add_child(_scrap_label)
+	_row.add_child(_wrap_label_with_icon(_scrap_label, "hud_icon_scrap"))
 
 	_timer_toggle_button = _make_button(_day_timer_text())
 	_timer_toggle_button.pressed.connect(_on_toggle_day_timer)
@@ -184,9 +197,12 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	EventBus.camera_zoom_changed.connect(_on_camera_zoom_changed)
 	EventBus.crew_stance_changed.connect(_on_crew_stance_changed)
 	EventBus.companion_recruited.connect(_on_companion_recruited)
+	EventBus.hazard_spawned.connect(_on_hazard_count_changed)
+	EventBus.hazard_resolved.connect(_on_hazard_count_changed)
 
 	_build_alert_banner()
 	_build_camera_capsule()
+	_build_crew_strip()
 
 	if _cycle != null:
 		_phase = _cycle.phase
@@ -210,6 +226,7 @@ func refresh_now(hull: int, hull_max: int, scrap: int) -> void:
 		_day_label.text = "第 %d 天" % _cycle.day_index
 		_phase_label.text = _phase_text(_cycle.phase)
 		_update_main_button_text()
+	_refresh_status()
 	_refresh_repair_button()
 
 
@@ -243,24 +260,25 @@ func enable_m2(config: Dictionary) -> void:
 
 	# 家具测试占位符：1 防撞箱 / 2 吸水垫 / 3 水密壁 / 4 墙挂件 / 5 抽水泵（数字即快捷键）。
 	var furniture_ids: Array = [&"crate_1x1", &"mat_2x1", &"bulkhead_2x2", &"wall_gear_1x1", &"pump_1x1"]
+	var furniture_icons: Dictionary = {&"pump_1x1": "hud_icon_pump"}
 	for index: int in range(furniture_ids.size()):
 		var block_id: StringName = furniture_ids[index]
 		var definition: BlockDefinition = BlockCatalog.get_definition(_catalog, block_id)
 		var name_text: String = definition.display_name if definition != null else str(block_id)
 		var furniture_cost: int = ConfigLoader.get_int(furniture_costs, str(block_id), 0)
-		_add_furniture_button("%d %s %d" % [index + 1, name_text, furniture_cost], block_id)
+		_add_furniture_button("%d %s %d" % [index + 1, name_text, furniture_cost], block_id, str(furniture_icons.get(block_id, "")))
 
 	# 建造工具：按钮上的方括号就是快捷键提示。
 	var key_labels: Array = BuildController.TOOL_KEY_LABELS
-	_add_tool_button("扩建 %d[%s]" % [cost_expand, key_labels[0]], BuildController.BuildMode.EXPAND_DECK)
-	_add_tool_button("梯子 %d[%s]" % [cost_ladder, key_labels[1]], BuildController.BuildMode.BUILD_LADDER)
-	_add_tool_button("上层 %d[%s]" % [cost_upper, key_labels[2]], BuildController.BuildMode.BUILD_UPPER)
+	_add_tool_button("扩建 %d[%s]" % [cost_expand, key_labels[0]], BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
+	_add_tool_button("梯子 %d[%s]" % [cost_ladder, key_labels[1]], BuildController.BuildMode.BUILD_LADDER, "hud_icon_ladder")
+	_add_tool_button("上层 %d[%s]" % [cost_upper, key_labels[2]], BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
 	_add_tool_button("承重舱壁 %d[%s]" % [cost_hull_wall, key_labels[3]], BuildController.BuildMode.BUILD_HULL_WALL)
 	_add_tool_button("高架平台 %d[%s]" % [cost_platform, key_labels[4]], BuildController.BuildMode.BUILD_PLATFORM)
-	_add_tool_button("隔墙 %d[%s]" % [cost_partition, key_labels[5]], BuildController.BuildMode.BUILD_PARTITION)
+	_add_tool_button("隔墙 %d[%s]" % [cost_partition, key_labels[5]], BuildController.BuildMode.BUILD_PARTITION, "hud_icon_partition")
 	_add_tool_button("拆除[%s]" % key_labels[6], BuildController.BuildMode.REMOVE)
 
-	_undo_button = _make_button("撤销 [Ctrl+Z]")
+	_undo_button = _make_button("撤销 [Ctrl+Z]", "hud_icon_undo", HUD_TOOLBAR_ICON_SIZE)
 	_undo_button.name = "UndoButton"
 	_undo_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_undo_button.pressed.connect(func() -> void: undo_requested.emit())
@@ -274,8 +292,8 @@ func enable_m2(config: Dictionary) -> void:
 	_refresh_toolbar_highlights()
 
 
-func _add_tool_button(text: String, mode: int) -> void:
-	var button: Button = _make_button(text)
+func _add_tool_button(text: String, mode: int, icon_key: String = "") -> void:
+	var button: Button = _make_button(text, icon_key, HUD_TOOLBAR_ICON_SIZE)
 	_tool_buttons[mode] = button
 	if mode == BuildController.BuildMode.REMOVE:
 		button.pressed.connect(func() -> void:
@@ -290,18 +308,26 @@ func _add_tool_button(text: String, mode: int) -> void:
 
 
 ## 家具选择按钮：只发请求信号，由建造交互层决定能不能选。
-func _add_furniture_button(text: String, block_id: StringName) -> void:
-	var button: Button = _make_button(text)
+func _add_furniture_button(text: String, block_id: StringName, icon_key: String = "") -> void:
+	var button: Button = _make_button(text, icon_key, HUD_TOOLBAR_ICON_SIZE)
 	_furniture_buttons[block_id] = button
 	button.pressed.connect(func() -> void: EventBus.block_selection_requested.emit(block_id))
 	_toolbar_row.add_child(button)
 
 
-func _make_button(text: String) -> Button:
+func _make_button(text: String, icon_key: String = "", icon_px: int = HUD_TOOLBAR_ICON_SIZE) -> Button:
 	var button: Button = Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", TOOLBAR_FONT_SIZE)
+	if icon_key != "":
+		var icon_tex: Texture2D = _get_hud_icon(icon_key)
+		if icon_tex != null:
+			button.icon = icon_tex
+			button.expand_icon = true
+			button.add_theme_constant_override("icon_max_width", icon_px)
+			button.add_theme_constant_override("h_separation", 1)
+			_hud_icons[icon_key] = icon_tex
 	_apply_compact_style(button)
 	return button
 
@@ -428,9 +454,10 @@ func is_repair_enabled() -> bool:
 
 
 func _process(_delta: float) -> void:
-	if _cycle == null or _timer_label == null:
-		return
-	_timer_label.text = "倒计时 %d s" % ceili(_cycle.time_left)
+	if _cycle != null and _timer_label != null:
+		_timer_label.text = "倒计时 %d s" % ceili(_cycle.time_left)
+	if _crew_strip != null and _crew_strip.visible:
+		_crew_strip.refresh_status_dots()
 
 
 ## 状态栏当前显示的文本（自检与调试用）。
@@ -438,6 +465,22 @@ func get_status_text() -> String:
 	if _status_label == null:
 		return ""
 	return _status_label.text
+
+
+## 白昼选中标签当前是否可见（夜间应隐藏）。
+func is_selection_label_visible() -> bool:
+	return _selection_label != null and _selection_label.visible
+
+
+## 白昼选中标签当前文本。
+func get_selection_text() -> String:
+	return _selection_label.text if _selection_label != null else ""
+
+
+## 绑定危机管理器（用于在黑夜顶栏展示简洁危机与压力概览）。
+func bind_hazard_manager(hazards: HazardManager) -> void:
+	_hazard_manager = hazards
+	_refresh_status()
 
 
 ## 当前锁存的夜间战报文本（自检与调试用）。
@@ -470,9 +513,97 @@ func _make_label(text: String) -> Label:
 	var label: Label = Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", STATUS_FONT_SIZE)
 	label.add_theme_color_override("font_color", COLOR_NORMAL)
+	label.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 0.92))
+	label.add_theme_constant_override("outline_size", 2)
 	return label
+
+
+func _load_hud_art() -> void:
+	if _art_lib != null:
+		return
+	_art_lib = CrewArtLibrary.new()
+	_art_lib.load_from_manifest()
+
+
+func _get_hud_icon(key: String) -> Texture2D:
+	if _art_lib == null:
+		_load_hud_art()
+	return _art_lib.get_texture(key) if _art_lib != null else null
+
+
+func _make_paper_panel_style(
+	modulate_col: Color,
+	margin_x: float = HUD_PAPER_MARGIN_PX,
+	margin_y: float = HUD_PAPER_MARGIN_PX,
+	content_margins: Vector4 = Vector4.ZERO
+) -> StyleBox:
+	var paper_tex: Texture2D = _get_hud_icon(HUD_PAPER_KEY)
+	if paper_tex != null:
+		var sb: StyleBoxTexture = StyleBoxTexture.new()
+		sb.texture = paper_tex
+		sb.texture_margin_left = margin_x
+		sb.texture_margin_top = margin_y
+		sb.texture_margin_right = margin_x
+		sb.texture_margin_bottom = margin_y
+		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		sb.modulate_color = modulate_col
+		sb.content_margin_left = content_margins.x
+		sb.content_margin_top = content_margins.y
+		sb.content_margin_right = content_margins.z
+		sb.content_margin_bottom = content_margins.w
+		return sb
+	var fallback: StyleBoxFlat = StyleBoxFlat.new()
+	fallback.bg_color = modulate_col
+	fallback.set_corner_radius_all(0)
+	fallback.content_margin_left = content_margins.x
+	fallback.content_margin_top = content_margins.y
+	fallback.content_margin_right = content_margins.z
+	fallback.content_margin_bottom = content_margins.w
+	return fallback
+
+
+func _apply_main_panel_style() -> void:
+	if _panel == null:
+		return
+	var sb: StyleBox = _make_paper_panel_style(Color(0.32, 0.27, 0.22, 0.96), HUD_PAPER_MARGIN_PX, HUD_PAPER_MARGIN_PX)
+	_panel.add_theme_stylebox_override("panel", sb)
+
+
+func _wrap_label_with_icon(label: Label, icon_key: String, icon_px: int = HUD_ICON_SIZE) -> Control:
+	var tex: Texture2D = _get_hud_icon(icon_key)
+	if tex == null:
+		return label
+	_hud_icons[icon_key] = tex
+	var box: HBoxContainer = HBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 2)
+	var icon_rect: TextureRect = TextureRect.new()
+	icon_rect.name = "Icon_" + icon_key
+	icon_rect.texture = tex
+	icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon_rect.custom_minimum_size = Vector2(float(icon_px), float(icon_px))
+	icon_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(icon_rect)
+	box.add_child(label)
+	return box
+
+
+func has_paper_panel_style() -> bool:
+	return _panel != null and (_panel.get_theme_stylebox("panel") is StyleBoxTexture)
+
+
+func has_hud_icon(icon_key: String) -> bool:
+	return _hud_icons.has(icon_key) and _hud_icons[icon_key] != null
+
+
+func get_hud_icon_count() -> int:
+	return _hud_icons.size()
 
 
 func _on_day_started(day_index: int) -> void:
@@ -492,6 +623,9 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 		# 新的一天开始：清掉昨天的战报与提示。
 		_report_text = ""
 		_report_active = false
+		_hint_text = ""
+	elif new_phase == GameCycle.Phase.NIGHT:
+		# 入夜清掉白昼残留建造提示，避免“无法放置：xxx”串到黑夜顶栏。
 		_hint_text = ""
 	_refresh_status()
 	_refresh_repair_button()
@@ -647,6 +781,8 @@ func _on_night_report(repairs: int, survived: bool) -> void:
 
 
 func _on_placement_rejected(reason: StringName, _origin: Vector2i, _size: Vector2i) -> void:
+	if _phase == GameCycle.Phase.NIGHT:
+		return
 	_hint_text = "无法放置：%s" % _reason_text(reason)
 	if not _report_active:
 		_status_label.add_theme_color_override("font_color", COLOR_NORMAL)
@@ -655,6 +791,8 @@ func _on_placement_rejected(reason: StringName, _origin: Vector2i, _size: Vector
 
 ## 悬停预览三态提示：绿 = 可立即建造，琥珀黄 = 缺废料，红 = 具体拦截原因。
 func _on_build_preview_changed(state: int, _cell: Vector2i, reason: StringName, detail: StringName) -> void:
+	if _phase == GameCycle.Phase.NIGHT:
+		return
 	if _report_active:
 		return
 	match state:
@@ -670,6 +808,8 @@ func _on_build_preview_changed(state: int, _cell: Vector2i, reason: StringName, 
 
 ## 拆除被拒时的补充提示（例如“需先拆除相连的高架平台”）。
 func _on_placement_rejected_detail(_reason: StringName, _origin: Vector2i, detail: StringName) -> void:
+	if _phase == GameCycle.Phase.NIGHT:
+		return
 	var detail_text: String = _detail_text(detail)
 	if detail_text == "":
 		return
@@ -679,9 +819,27 @@ func _on_placement_rejected_detail(_reason: StringName, _origin: Vector2i, detai
 	_refresh_status()
 
 
-## 状态栏按优先级渲染：战报优先于建造提示。
+func _on_hazard_count_changed(_hazard_kind: StringName, _cell: Vector2i, _outcome: StringName = &"") -> void:
+	if _phase == GameCycle.Phase.NIGHT:
+		_refresh_status()
+
+
+## 状态栏按优先级渲染：战报优先于建造提示；黑夜隐藏白昼建造提示与选中文本，改为危机与压力概览。
 func _refresh_status() -> void:
 	if _status_label == null:
+		return
+	if _selection_label != null:
+		_selection_label.visible = (_phase != GameCycle.Phase.NIGHT)
+	if _phase == GameCycle.Phase.NIGHT:
+		if _hazard_manager != null:
+			var active_count: int = _hazard_manager.get_active_count()
+			var profile: Dictionary = _hazard_manager.get_current_pressure_profile()
+			var max_concurrent: int = int(profile.get("effective_max_concurrent", _hazard_manager.get_max_active()))
+			var rate_mult: float = float(profile.get("rate_multiplier", 1.0))
+			_status_label.text = "危机 %d/%d · 压力 %.2fx" % [active_count, max_concurrent, rate_mult]
+			_status_label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.68))
+		else:
+			_status_label.text = ""
 		return
 	if _report_active:
 		_status_label.text = _report_text
@@ -808,8 +966,24 @@ func _build_alert_banner() -> void:
 	_alert_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alert_label.add_theme_font_size_override("font_size", ALERT_FONT_SIZE)
 	_alert_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
+	_alert_label.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 0.92))
+	_alert_label.add_theme_constant_override("outline_size", 2)
 	_alert_label.visible = false
 	add_child(_alert_label)
+
+	_alert_icon = TextureRect.new()
+	_alert_icon.name = "AlertIcon"
+	_alert_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_alert_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_alert_icon.position = Vector2(6.0, 2.0)
+	_alert_icon.size = Vector2(16.0, 16.0)
+	_alert_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_alert_icon.visible = false
+	_alert_label.add_child(_alert_icon)
+	for key: String in ["hud_icon_power", "hud_icon_water"]:
+		var tex: Texture2D = _get_hud_icon(key)
+		if tex != null:
+			_hud_icons[key] = tex
 
 
 ## 黎明水电结算与同伴协作贡献展示（N2 + Step 3c）：
@@ -861,25 +1035,36 @@ func get_dawn_crew_summary_text() -> String:
 func _refresh_alert() -> void:
 	if _alert_label == null:
 		return
-	var box: StyleBoxFlat = StyleBoxFlat.new()
-	box.set_corner_radius_all(0)
+	var banner_col: Color = COLOR_ALERT_BG
+	var icon_key: String = ""
 	_alert_label.offset_bottom = get_total_height() + ALERT_HEIGHT
 	if _dawn_summary_active and _phase == GameCycle.Phase.SUMMARY:
 		_alert_label.text = _dawn_summary_text
 		if _dawn_crew_summary_text != "":
 			_alert_label.offset_bottom = get_total_height() + ALERT_HEIGHT * 2.0
-		box.bg_color = COLOR_ALERT_DAWN_DAMAGE_BG if _dawn_flood_damaged else COLOR_ALERT_DAWN_SAFE_BG
+		banner_col = COLOR_ALERT_DAWN_DAMAGE_BG if _dawn_flood_damaged else COLOR_ALERT_DAWN_SAFE_BG
+		icon_key = "hud_icon_water"
 	elif _alert_tripped:
 		_alert_label.text = ALERT_TRIPPED_TEXT
-		box.bg_color = COLOR_ALERT_BG
+		banner_col = COLOR_ALERT_BG
+		icon_key = "hud_icon_power"
 	elif _alert_buffer_seconds > 0.0:
 		_alert_label.text = ALERT_BUFFER_TEXT % _alert_buffer_seconds
-		box.bg_color = COLOR_ALERT_BUFFER_URGENT_BG if _alert_buffer_seconds <= 5.0 else COLOR_ALERT_BUFFER_BG
+		banner_col = COLOR_ALERT_BUFFER_URGENT_BG if _alert_buffer_seconds <= 5.0 else COLOR_ALERT_BUFFER_BG
+		icon_key = "hud_icon_water"
 	else:
 		_alert_label.text = ""
 		_alert_label.visible = false
+		if _alert_icon != null:
+			_alert_icon.visible = false
 		return
+	var margin_y: float = HUD_PAPER_MARGIN_PX if (_alert_label.offset_bottom - _alert_label.offset_top) >= 40.0 else 6.0
+	var box: StyleBox = _make_paper_panel_style(banner_col, HUD_PAPER_MARGIN_PX, margin_y, Vector4(24.0, 1.0, 6.0, 1.0))
 	_alert_label.add_theme_stylebox_override("normal", box)
+	if _alert_icon != null:
+		var icon_tex: Texture2D = _get_hud_icon(icon_key) if icon_key != "" else null
+		_alert_icon.texture = icon_tex
+		_alert_icon.visible = icon_tex != null
 	_alert_label.visible = true
 
 
@@ -988,11 +1173,35 @@ func get_camera_capsule_rect() -> Rect2:
 
 # —— M2 Step 3b 船员协同指令胶囊与入队提示 ——
 
+func _build_crew_strip() -> void:
+	if _crew_strip != null:
+		return
+	_crew_strip = HudCrewStrip.new()
+	add_child(_crew_strip)
+	_crew_strip.setup(_art_lib)
+
+
 func bind_crew_system(crew: CrewSystem) -> void:
 	_crew_system = crew
 	if _crew_system != null:
 		_crew_stance_name = _crew_system.get_stance_name()
 	_refresh_crew_stance_capsule()
+	if _crew_strip != null:
+		_crew_strip.bind_crew_system(crew)
+
+
+func bind_crew_strip_view(view: Node) -> void:
+	if _crew_strip != null:
+		_crew_strip.bind_grid_view(view)
+
+
+func refresh_crew_strip() -> void:
+	if _crew_strip != null:
+		_crew_strip.refresh()
+
+
+func get_crew_strip() -> HudCrewStrip:
+	return _crew_strip
 
 
 func _on_crew_stance_changed(stance_name: StringName) -> void:
@@ -1011,6 +1220,8 @@ func _on_companion_recruited(_card_id: StringName, display_name: String) -> void
 			_status_label.add_theme_color_override("font_color", COLOR_ALIVE)
 	_refresh_status()
 	_refresh_crew_stance_capsule()
+	if _crew_strip != null:
+		_crew_strip.refresh()
 
 
 func _refresh_crew_stance_capsule() -> void:
@@ -1092,3 +1303,7 @@ func _exit_tree() -> void:
 		EventBus.crew_stance_changed.disconnect(_on_crew_stance_changed)
 	if EventBus.companion_recruited.is_connected(_on_companion_recruited):
 		EventBus.companion_recruited.disconnect(_on_companion_recruited)
+	if EventBus.hazard_spawned.is_connected(_on_hazard_count_changed):
+		EventBus.hazard_spawned.disconnect(_on_hazard_count_changed)
+	if EventBus.hazard_resolved.is_connected(_on_hazard_count_changed):
+		EventBus.hazard_resolved.disconnect(_on_hazard_count_changed)

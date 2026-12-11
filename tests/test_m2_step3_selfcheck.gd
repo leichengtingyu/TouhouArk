@@ -47,6 +47,8 @@ func _ready() -> void:
 	_test_step3c_wading_slip_and_immunity()
 	_test_step3c_dawn_report_f3_and_zero_hardcode()
 	_test_visual_scale_normalization_and_grid_restore()
+	_test_step4a_dynamic_difficulty_and_ux()
+	await _test_step4b_member_override_and_crew_strip()
 
 	if EventBus.camera_mode_changed.is_connected(_on_camera_mode_changed):
 		EventBus.camera_mode_changed.disconnect(_on_camera_mode_changed)
@@ -2083,5 +2085,543 @@ func _test_visual_scale_normalization_and_grid_restore() -> void:
 	_check("退出 F3 后再次隐藏白盒格线与白盒连续梯井层",
 		not view.is_frame_layer_visible() and view._whitebox_ladder_layer != null and not view._whitebox_ladder_layer.visible)
 	sandbox.free()
+
+
+# —— 21. Step 4a 复合亚线性动态夜间压力、黑夜顶栏降噪与同格同伴视觉错位 ——
+
+func _test_step4a_dynamic_difficulty_and_ux() -> void:
+	print("[step4a 动态夜间压力曲线、黑夜顶栏降噪与同格同伴错位]")
+	var sandbox: Node = _spawn_sandbox()
+	if sandbox == null:
+		return
+
+	var grid: GridModel = sandbox.get("_grid") as GridModel
+	var ops: M2DeckOps = sandbox.get("_ops") as M2DeckOps
+	var hazards: HazardManager = sandbox.get("_hazards") as HazardManager
+	var hud: SandboxHud = sandbox.get("_hud") as SandboxHud
+	var cycle: GameCycle = sandbox.get("_cycle") as GameCycle
+	var controller: BuildController = sandbox.get("_controller") as BuildController
+	var economy: ScrapEconomy = sandbox.get("_economy") as ScrapEconomy
+	var crew: CrewSystem = sandbox.get("_crew") as CrewSystem
+	var view: GridView = sandbox.get("_view") as GridView
+
+	# (a) 基线锚点验证：第 1 天、基准船体 (<= 8 格)、0 同伴 -> 压力倍率严格 == 1.0，并发增量为 0
+	var base_p: Dictionary = hazards.compute_night_pressure_profile(1, 8, 0)
+	_check("基线锚点 (day=1, deck=8, companion=0) rate_multiplier 严格等于 1.0",
+		is_equal_approx(float(base_p.get("rate_multiplier", -1.0)), 1.0))
+	_check("基线锚点并发增量为 0 且 effective_max_concurrent == 4",
+		int(base_p.get("concurrent_bonus", -1)) == 0 and int(base_p.get("effective_max_concurrent", -1)) == 4)
+	_check("基线锚点 effective_spawn_interval_sec == 6.0",
+		is_equal_approx(float(base_p.get("effective_spawn_interval_sec", -1.0)), 6.0))
+	var under_p: Dictionary = hazards.compute_night_pressure_profile(1, 4, 0)
+	_check("船体小于基线 (deck=4 <= 8) 时仍严格等于 1.0x / 0 增量",
+		is_equal_approx(float(under_p.get("rate_multiplier", -1.0)), 1.0) \
+		and int(under_p.get("concurrent_bonus", -1)) == 0)
+
+	# 缺省配置回退校验（空 dynamic_difficulty 字典）
+	var fallback_hm: HazardManager = HazardManager.new()
+	fallback_hm.setup(ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH), grid, false, ops.get_window_cells(), ops.get_leak_rows())
+	var fb_base: Dictionary = fallback_hm.compute_night_pressure_profile(1, 8, 0)
+	var fb_two: Dictionary = fallback_hm.compute_night_pressure_profile(1, 8, 2)
+	_check("缺失 dynamic_difficulty 配置时安全回退内置默认值",
+		is_equal_approx(float(fb_base.get("rate_multiplier", -1.0)), 1.0) \
+		and is_equal_approx(float(fb_two.get("rate_multiplier", -1.0)), 1.45) \
+		and int(fb_two.get("effective_max_concurrent", -1)) == 5)
+	fallback_hm.free()
+
+	# 亚线性查表 + 尾段 +0.15/人 + 天数/船体递增 + 上限 clamp
+	var p_1c: Dictionary = hazards.compute_night_pressure_profile(1, 8, 1)
+	var p_2c: Dictionary = hazards.compute_night_pressure_profile(1, 8, 2)
+	var p_3c: Dictionary = hazards.compute_night_pressure_profile(1, 8, 3)
+	var p_4c: Dictionary = hazards.compute_night_pressure_profile(1, 8, 4)
+	var p_5c: Dictionary = hazards.compute_night_pressure_profile(1, 8, 5)
+	_check("同伴压力亚线性查表精准命中 [0, 0.25, 0.45, 0.65, 0.80] 且 5 人起 +0.15/人",
+		is_equal_approx(float(p_1c["rate_multiplier"]), 1.25) \
+		and is_equal_approx(float(p_2c["rate_multiplier"]), 1.45) \
+		and is_equal_approx(float(p_3c["rate_multiplier"]), 1.65) \
+		and is_equal_approx(float(p_4c["rate_multiplier"]), 1.80) \
+		and is_equal_approx(float(p_5c["rate_multiplier"]), 1.95))
+	_check("同伴并发上限步长每满 2 名 +1（2人=5, 4人=6）",
+		int(p_1c["effective_max_concurrent"]) == 4 \
+		and int(p_2c["effective_max_concurrent"]) == 5 \
+		and int(p_4c["effective_max_concurrent"]) == 6)
+
+	var p_compound: Dictionary = hazards.compute_night_pressure_profile(5, 26, 0)
+	# day=5 -> +4*0.06=0.24, +1 conc; extra_cells=18 -> +18*0.015=0.27, +1 conc -> 1.51x, conc=6
+	_check("天数 (day=5) 与甲板扩容 (+18格) 复合压力与并发步长精准生效",
+		is_equal_approx(float(p_compound["rate_multiplier"]), 1.51) \
+		and int(p_compound["effective_max_concurrent"]) == 6)
+
+	var p_cap: Dictionary = hazards.compute_night_pressure_profile(40, 200, 12)
+	_check("极端大船高天数多同伴下受 max_rate_multiplier=2.6 与 max_concurrent_hazards_cap=6 严格封顶",
+		is_equal_approx(float(p_cap["rate_multiplier"]), 2.6) \
+		and int(p_cap["effective_max_concurrent"]) == 6 \
+		and float(p_cap["effective_spawn_interval_sec"]) >= 1.5)
+
+	# (b) 白昼选块与错误提示保留不变；切入 NIGHT 后顶栏隐藏建造文案并切换为危机与压力概览
+	_check("白昼阶段选中提示可见", hud.is_selection_label_visible() and hud.get_selection_text().contains("选中："))
+	EventBus.placement_rejected.emit(GridModel.REASON_OCCUPIED, Vector2i(1, 1), Vector2i(1, 1))
+	_check("白昼阶段放置被拒仍显示 无法放置 文案", hud.get_status_text().contains("无法放置："))
+
+	cycle.force_next_phase() # DAY 1 -> NIGHT 1（基线无同伴）
+	_check("切入 NIGHT 后隐藏白昼「选中：xxx」标签", not hud.is_selection_label_visible())
+	_check("切入 NIGHT 后清掉「无法放置」并显示危机与压力概览 危机 0/4 · 压力 1.00x",
+		not hud.get_status_text().contains("无法放置") \
+		and hud.get_status_text() == "危机 0/4 · 压力 1.00x")
+	# 在 NIGHT 期间误触发建造失败信号，绝不能污染夜间顶栏
+	EventBus.placement_rejected.emit(GridModel.REASON_OCCUPIED, Vector2i(2, 2), Vector2i(1, 1))
+	_check("NIGHT 期间拦截白昼建造错误提示不污染顶栏",
+		not hud.get_status_text().contains("无法放置") \
+		and hud.get_status_text().contains("危机 0/4"))
+	_check("生成 1 个危机后黑夜顶栏实时更新为 危机 1/4",
+		hazards.spawn_at(&"leak", Vector2i(4, 8)) \
+		and hud.get_status_text() == "危机 1/4 · 压力 1.00x")
+	_check("黑夜顶栏未撑破安全区高度且主按钮仍在 768px 视口内",
+		hud.get_status_row_min_width() <= VIEWPORT_SIZE.x \
+		and hud.get_main_button_right_edge() <= VIEWPORT_SIZE.x \
+		and SandboxHud.get_total_height() <= 56.0)
+
+	# (c) 动态注入 3 张虚构测试同伴卡（零角色 ID 硬编码），验证动态入夜压力提升 + 同格确定性水平错位
+	cycle.force_next_phase() # NIGHT -> SUMMARY
+	cycle.force_next_phase() # SUMMARY -> DAY 2
+	_check("返回 DAY 2 后白昼选中提示恢复可见", hud.is_selection_label_visible())
+
+	var registry: CrewCardRegistry = crew.get_registry()
+	registry.clear()
+	_check("注入虚构测试自机卡与 3 张虚构测试同伴卡",
+		registry.register_card_override({
+			"id": "test_captain",
+			"name": "测试船长",
+			"short_tag": "长",
+			"is_default_captain": true,
+			"role_tags": ["captain_eligible"],
+			"recruit_rule": {"type": "starter"},
+		}) \
+		and registry.register_card_override({
+			"id": "test_zeta",
+			"name": "测试甲",
+			"short_tag": "甲",
+			"role_tags": ["companion"],
+			"recruit_rule": {"type": "deck_milestone", "min_net_expanded_cols": 1, "require_upper_deck": false},
+		}) \
+		and registry.register_card_override({
+			"id": "test_alpha",
+			"name": "测试乙",
+			"short_tag": "乙",
+			"role_tags": ["companion"],
+			"recruit_rule": {"type": "deck_milestone", "min_net_expanded_cols": 1, "require_upper_deck": false},
+		}) \
+		and registry.register_card_override({
+			"id": "test_mid",
+			"name": "测试丙",
+			"short_tag": "丙",
+			"role_tags": ["companion"],
+			"recruit_rule": {"type": "deck_milestone", "min_net_expanded_cols": 99, "require_upper_deck": false},
+		}))
+
+	economy.add_scrap(500, &"test_setup")
+	_check("扩建 +1 列 (3,8) 使甲板格数变为 10", controller._try_expand_deck(Vector2i(3, 8)) and ops.get_total_deck_columns() == 5)
+	var newly: Array[StringName] = crew.evaluate_recruitment()
+	_check("动态招募 2 名虚构同伴入队 (test_zeta + test_alpha)",
+		newly.size() == 2 and crew.get_companion_count() == 2)
+
+	# 切入第 2 夜：day=2 (+0.06), deck_cells=10 (extra=2 -> +0.03), companions=2 (+0.45) => rate=1.54x, conc=5
+	cycle.force_next_phase() # DAY 2 -> NIGHT 2
+	var live_profile: Dictionary = hazards.get_current_pressure_profile()
+	_check("第 2 夜入夜自动应用复合压力：rate=1.54x 且 max_active=5",
+		is_equal_approx(float(live_profile.get("rate_multiplier", -1.0)), 1.54) \
+		and int(live_profile.get("effective_max_concurrent", -1)) == 5 \
+		and hazards.get_max_active() == 5 \
+		and is_equal_approx(hazards.get_spawn_interval(), 6.0 / 1.54))
+	_check("第 2 夜顶栏实时展示 危机 0/5 · 压力 1.54x",
+		hud.get_status_text() == "危机 0/5 · 压力 1.54x")
+
+	# 验证并发上限真能刷出第 5 个并发危机（突破旧基线 4 上限）
+	for sx: int in [3, 4, 5, 6]:
+		hazards.spawn_at(&"leak", Vector2i(sx, 8))
+	_check("5 并发上限允许生成第 5 个同步危机（2,7 舷窗）",
+		hazards.spawn_at(&"window_threat", Vector2i(2, 7)) and hazards.get_active_count() == 5)
+	_check("顶栏实时刷新为 危机 5/5 · 压力 1.54x",
+		hud.get_status_text() == "危机 5/5 · 压力 1.54x")
+
+	# 同格 2 名虚构同伴视觉对称水平错位（card_id 字典序：test_alpha < test_zeta => -7px / +7px）
+	var shared_cell: Vector2i = Vector2i(5, 8)
+	_check("将 2 名虚构同伴置于同一逻辑网格 (5,8)",
+		crew.place_companion_at(&"test_zeta", shared_cell) and crew.place_companion_at(&"test_alpha", shared_cell))
+	sandbox.call("_sync_companion_actors")
+	var st_alpha: CrewSystem.CompanionState = crew.get_companion(&"test_alpha")
+	var st_zeta: CrewSystem.CompanionState = crew.get_companion(&"test_zeta")
+	var act_alpha: CompanionActor = sandbox.call("get_companion_actor", &"test_alpha") as CompanionActor
+	var act_zeta: CompanionActor = sandbox.call("get_companion_actor", &"test_zeta") as CompanionActor
+	_check("同格 2 名同伴逻辑坐标严格保持在 (5,8) 未被篡改",
+		st_alpha.cell == shared_cell and st_zeta.cell == shared_cell \
+		and st_alpha.world_pos.is_equal_approx(st_zeta.world_pos))
+	_check("同格 2 名同伴按 card_id 字典序分配确定性槽位 (0/2, 1/2) 与对称偏移 -7px/+7px",
+		act_alpha != null and act_zeta != null \
+		and act_alpha.get_same_cell_slot_index() == 0 and act_alpha.get_same_cell_slot_count() == 2 \
+		and act_zeta.get_same_cell_slot_index() == 1 and act_zeta.get_same_cell_slot_count() == 2 \
+		and is_equal_approx(act_alpha.get_same_cell_offset_x(), -7.0) \
+		and is_equal_approx(act_zeta.get_same_cell_offset_x(), 7.0) \
+		and is_equal_approx(act_zeta.position.x - act_alpha.position.x, 14.0))
+
+	# 错开到不同格后水平偏移自动归零
+	crew.place_companion_at(&"test_zeta", Vector2i(6, 8))
+	sandbox.call("_sync_companion_actors")
+	_check("离开同格后两名同伴视觉水平偏移自动归零",
+		is_equal_approx(act_alpha.get_same_cell_offset_x(), 0.0) \
+		and is_equal_approx(act_zeta.get_same_cell_offset_x(), 0.0) \
+		and act_alpha.position.is_equal_approx(st_alpha.world_pos))
+
+	# 3 人同格与多人限幅单测（-14 / 0 / +14，6 人不越出单格宽度）
+	var card_stub: Dictionary = CrewCardRegistry.validate_and_normalize_card({"id": "stub", "name": "桩", "role_tags": ["companion"]})
+	var stub_state: CrewSystem.CompanionState = _make_test_companion_state(card_stub, shared_cell, Vector2(352.0, 544.0))
+	var stub_actor: CompanionActor = CompanionActor.new()
+	add_child(stub_actor)
+	stub_actor.setup(stub_state, 64)
+	stub_actor.set_same_cell_slot(0, 3)
+	var off3_0: float = stub_actor.get_same_cell_offset_x()
+	stub_actor.set_same_cell_slot(1, 3)
+	var off3_1: float = stub_actor.get_same_cell_offset_x()
+	stub_actor.set_same_cell_slot(2, 3)
+	var off3_2: float = stub_actor.get_same_cell_offset_x()
+	stub_actor.set_same_cell_slot(5, 6)
+	var off6_max: float = absf(stub_actor.get_same_cell_offset_x())
+	_check("3 人同格对称偏移 (-14 / 0 / +14) 且 6 人偏移限幅在单格宽度内",
+		is_equal_approx(off3_0, -14.0) and is_equal_approx(off3_1, 0.0) and is_equal_approx(off3_2, 14.0) \
+		and off6_max <= 32.0 and off6_max > 0.0)
+	stub_actor.free()
+
+	# F3 白盒模式下同格错位与夜间顶栏保持有效
+	view.set_art_whitebox_mode(true)
+	crew.place_companion_at(&"test_zeta", shared_cell)
+	sandbox.call("_sync_companion_actors")
+	_check("F3 白盒模式下同格水平偏移与夜间顶栏均保持有效",
+		act_alpha.is_whitebox_mode() and is_equal_approx(act_zeta.position.x - act_alpha.position.x, 14.0) \
+		and hud.get_status_text().contains("危机 5/5"))
+	view.set_art_whitebox_mode(false)
+
+	sandbox.free()
+
+	# (d) 扩展源码红线审计：本单触及的业务脚本零具体角色 ID 硬编码
+	var step4a_audited: Array[String] = [
+		"res://entities/hazards/hazard_manager.gd",
+		"res://scenes/hud.gd",
+		"res://scenes/m2_sandbox.gd",
+	]
+	var role_tokens: Array[String] = ["reimu", "nitori", "marisa"]
+	for script_path: String in step4a_audited:
+		var src: String = FileAccess.get_file_as_string(script_path).to_lower()
+		var clean: bool = src != ""
+		for token: String in role_tokens:
+			if src.contains(token):
+				clean = false
+				printerr("Step4a 角色硬编码违规: %s 出现 %s" % [script_path, token])
+		_check("Step4a 业务脚本零角色 ID 硬编码审计通过：%s" % script_path, clean)
+
+
+# —— 22. Step 4b 单同伴职责覆写与动态同伴头像条 ——
+
+func _test_step4b_member_override_and_crew_strip() -> void:
+	print("[step4b 单同伴职责覆写、快照持久化与动态同伴头像条]")
+	var sandbox: Node = _spawn_sandbox()
+	if sandbox == null:
+		return
+
+	var crew: CrewSystem = sandbox.get("_crew") as CrewSystem
+	var hud: SandboxHud = sandbox.get("_hud") as SandboxHud
+	var cycle: GameCycle = sandbox.get("_cycle") as GameCycle
+	var controller: BuildController = sandbox.get("_controller") as BuildController
+	var economy: ScrapEconomy = sandbox.get("_economy") as ScrapEconomy
+	var flood: FloodSystem = sandbox.get("_flood") as FloodSystem
+	var hazards: HazardManager = sandbox.get("_hazards") as HazardManager
+	var view: GridView = sandbox.get("_view") as GridView
+	var strip: HudCrewStrip = hud.get_crew_strip() if hud != null else null
+
+	_check("HudCrewStrip 已挂载且在船同伴数为 0 时自动隐藏",
+		strip != null and not strip.visible and strip.get_card_count() == 0)
+	_check("HudCrewStrip 启用 hud_panel_paper 九宫格底图样式",
+		strip != null and strip.has_paper_style())
+
+	# 注入虚构自机与 2 张虚构测试同伴卡（含深水打滑词条测试状态点）
+	var registry: CrewCardRegistry = crew.get_registry()
+	registry.clear()
+	_check("注入虚构自机与 2 张虚构测试同伴卡 (test_fairy, test_tengu)",
+		registry.register_card_override({
+			"id": "test_lead",
+			"name": "测试领队",
+			"short_tag": "领",
+			"is_default_captain": true,
+			"role_tags": ["captain_eligible"],
+			"recruit_rule": {"type": "starter"},
+		}) \
+		and registry.register_card_override({
+			"id": "test_fairy",
+			"name": "测试妖精",
+			"short_tag": "妖",
+			"role_tags": ["companion"],
+			"palette": {"primary": "#4A90E2", "accent": "#FFE066"},
+			"art_key": "test_fairy_missing_art",
+			"recruit_rule": {"type": "deck_milestone", "min_net_expanded_cols": 1, "require_upper_deck": false},
+		}) \
+		and registry.register_card_override({
+			"id": "test_tengu",
+			"name": "测试天狗",
+			"short_tag": "天",
+			"role_tags": ["companion"],
+			"palette": {"primary": "#E06D53", "accent": "#FFF3D6"},
+			"art_key": "test_tengu_missing_art",
+			"recruit_rule": {"type": "deck_milestone", "min_net_expanded_cols": 2, "require_upper_deck": false},
+			"traits": [{"type": "wading_slip_timer", "min_water_pct": 30.0, "trigger_sec": 0.5, "stun_sec": 0.6, "cooldown_sec": 4.0}],
+		}))
+
+	economy.add_scrap(1000, &"test_setup")
+	_check("扩建 2 列并动态招募 2 名虚构同伴登船",
+		controller._try_expand_deck(Vector2i(3, 8)) \
+		and controller._try_expand_deck(Vector2i(8, 8)) \
+		and crew.evaluate_recruitment().size() == 2 \
+		and crew.get_companion_count() == 2)
+
+	# 验证头像条自动显示并生成对应虚构卡按钮，且处于左下角安全区不与右下角镜头胶囊/顶栏重叠
+	_check("同伴登船后 HudCrewStrip 自动显示并动态生成 2 张虚构卡按钮",
+		strip.visible and strip.get_card_count() == 2 \
+		and strip.has_card_button(&"test_fairy") and strip.has_card_button(&"test_tengu"))
+
+	var strip_rect: Rect2 = strip.get_global_rect()
+	var cam_rect: Rect2 = hud.get_camera_capsule_rect()
+	_check("HudCrewStrip 位于左下角安全区（不越界、不撞顶栏、不撞右下角镜头胶囊）",
+		strip_rect.position.x >= 0.0 \
+		and strip_rect.position.y >= SandboxHud.get_total_height() \
+		and strip_rect.end.y <= VIEWPORT_SIZE.y \
+		and not strip_rect.intersects(cam_rect))
+
+	# 验证点击事件严格吞掉且默认标签为「跟全局」，并等待一帧完成真实 Control 布局
+	await get_tree().process_frame
+	var fairy_btn: Button = strip.get_card_button(&"test_fairy")
+	var tengu_btn: Button = strip.get_card_button(&"test_tengu")
+	_check("同伴卡片按钮启用 MOUSE_FILTER_STOP 且初始标签为「跟全局」",
+		fairy_btn != null and fairy_btn.mouse_filter == Control.MOUSE_FILTER_STOP \
+		and strip.get_card_stance_text(&"test_fairy") == "跟全局" \
+		and not strip.is_card_locked_highlighted(&"test_fairy"))
+
+	# 1) 防假通过：卡片内所有非按钮装饰子节点必须全部为 MOUSE_FILTER_IGNORE
+	var all_children_ignore: bool = true
+	for card_btn: Button in [fairy_btn, tengu_btn]:
+		var stack: Array[Node] = []
+		for child: Node in card_btn.get_children():
+			stack.append(child)
+		while not stack.is_empty():
+			var node: Node = stack.pop_back() as Node
+			if node is Control and not (node is BaseButton):
+				if (node as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
+					all_children_ignore = false
+			for sub: Node in node.get_children():
+				stack.append(sub)
+	_check("卡片内所有非按钮装饰子节点均设置 MOUSE_FILTER_IGNORE", all_children_ignore)
+
+	# 2) 防假通过：连续刷新状态时，卡片 Button 实例保持原地复用不重建
+	var fairy_id_before: int = fairy_btn.get_instance_id()
+	var tengu_id_before: int = tengu_btn.get_instance_id()
+	for _i: int in range(5):
+		strip.refresh()
+		strip.refresh_status_dots()
+		hud._process(0.016)
+	_check("连续刷新状态时同伴卡片 Button 实例保持原地复用不重建",
+		strip.get_card_button(&"test_fairy").get_instance_id() == fairy_id_before \
+		and strip.get_card_button(&"test_tengu").get_instance_id() == tengu_id_before)
+
+	# 3) Tooltip 紧凑字体 (13px) 与 <= 2 行精简文案校验
+	var fairy_tip: String = strip.get_card_tooltip_text(&"test_fairy")
+	_check("悬停 Tooltip 字体紧凑 (13~14px) 且提示文案不超过两行",
+		strip.get_tooltip_font_size() >= 13 and strip.get_tooltip_font_size() <= 14 \
+		and fairy_tip.contains("左键点击切换职责") and fairy_tip.split("\n").size() <= 2)
+
+	# 验证 F3 白盒态回退色块+首字
+	_check("虚构卡缺贴图时安全回退白盒色块+首字",
+		strip.is_card_whitebox_shown(&"test_fairy") and not strip.is_card_art_shown(&"test_fairy"))
+	view.set_art_whitebox_mode(true)
+	_check("F3 白盒切换后 HudCrewStrip 同步进入白盒模式",
+		strip.is_whitebox_mode() and strip.is_card_whitebox_shown(&"test_fairy"))
+	view.set_art_whitebox_mode(false)
+	_check("退出 F3 后 HudCrewStrip 同步退出白盒模式", not strip.is_whitebox_mode())
+
+	# 模拟真实视口左键点击注入（DAY 阶段）与事件吞掉校验
+	var vp: Viewport = sandbox.get_viewport()
+	var click_helper := func(target_btn: Button) -> void:
+		var pos: Vector2 = target_btn.get_global_rect().get_center()
+		var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+		motion.position = pos
+		motion.global_position = pos
+		vp.push_input(motion, true)
+		var press_ev: InputEventMouseButton = InputEventMouseButton.new()
+		press_ev.button_index = MOUSE_BUTTON_LEFT
+		press_ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+		press_ev.pressed = true
+		press_ev.position = pos
+		press_ev.global_position = pos
+		vp.push_input(press_ev, true)
+		var release_ev: InputEventMouseButton = InputEventMouseButton.new()
+		release_ev.button_index = MOUSE_BUTTON_LEFT
+		release_ev.button_mask = 0
+		release_ev.pressed = false
+		release_ev.position = pos
+		release_ev.global_position = pos
+		vp.push_input(release_ev, true)
+
+	var override_events: Array[Dictionary] = []
+	var on_ov := func(cid: StringName, ov_str: String) -> void:
+		override_events.append({"id": cid, "ov": ov_str})
+	EventBus.crew_member_override_changed.connect(on_ov)
+
+	var scrap_before_click: int = economy.get_scrap()
+	# (a) DAY 阶段真实视口左键按下+抬起完成 4 档循环：FOLLOW_GLOBAL -> REPAIR_ONLY -> BAIL_ONLY -> AUTO_DEFEND -> FOLLOW_GLOBAL
+	click_helper.call(fairy_btn)
+	_check("DAY 阶段真实视口左键点击 test_fairy 切至 REPAIR_ONLY（专抢修）并暖色高亮 + 广播信号 + 不扣废料无穿透",
+		crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_REPAIR_ONLY \
+		and crew.get_member_override_stance("test_tengu") == CrewSystem.OVERRIDE_FOLLOW_GLOBAL \
+		and strip.get_card_stance_text(&"test_fairy") == "专抢修" \
+		and strip.is_card_locked_highlighted(&"test_fairy") \
+		and economy.get_scrap() == scrap_before_click \
+		and override_events.size() == 1 and override_events[0]["ov"] == CrewSystem.OVERRIDE_REPAIR_ONLY)
+
+	# 切换全局指令到 BAIL，test_fairy 独立锁定仍保持 REPAIR_ONLY，而 FOLLOW_GLOBAL 的 test_tengu 同步为 BAIL_ONLY
+	crew.set_stance(CrewSystem.CrewStance.BAIL)
+	_check("全局指令切为 BAIL 后，已锁定 REPAIR_ONLY 的 test_fairy 生效职责仍为 REPAIR_ONLY，未锁定的 test_tengu 同步为 BAIL_ONLY",
+		crew.get_member_effective_stance("test_fairy") == CrewSystem.OVERRIDE_REPAIR_ONLY \
+		and crew.get_member_effective_stance("test_tengu") == CrewSystem.OVERRIDE_BAIL_ONLY)
+
+	# 继续真实点击循环验证 BAIL_ONLY -> AUTO_DEFEND -> FOLLOW_GLOBAL（同步恢复为全局 BAIL_ONLY）
+	click_helper.call(fairy_btn)
+	_check("DAY 阶段第 2 次真实点击切至 BAIL_ONLY（专排水）",
+		crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_BAIL_ONLY \
+		and strip.get_card_stance_text(&"test_fairy") == "专排水")
+	click_helper.call(fairy_btn)
+	_check("DAY 阶段第 3 次真实点击切至 AUTO_DEFEND（自主防）",
+		crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_AUTO_DEFEND \
+		and strip.get_card_stance_text(&"test_fairy") == "自主防")
+	click_helper.call(fairy_btn)
+	_check("DAY 阶段第 4 次真实点击切回 FOLLOW_GLOBAL（跟全局）并立即同步为当前全局 BAIL_ONLY",
+		crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_FOLLOW_GLOBAL \
+		and crew.get_member_effective_stance("test_fairy") == CrewSystem.OVERRIDE_BAIL_ONLY \
+		and strip.get_card_stance_text(&"test_fairy") == "跟全局" \
+		and not strip.is_card_locked_highlighted(&"test_fairy") \
+		and crew.get_member_override_stance("test_tengu") == CrewSystem.OVERRIDE_FOLLOW_GLOBAL)
+
+	# 切入 NIGHT 阶段后同样验证真实视口左键点击完整 4 档循环（且不影响另一名同伴）
+	cycle.force_next_phase() # DAY -> NIGHT
+	await get_tree().process_frame
+	click_helper.call(fairy_btn)
+	var night_step1: bool = crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_REPAIR_ONLY \
+		and strip.get_card_stance_text(&"test_fairy") == "专抢修" \
+		and crew.get_member_override_stance("test_tengu") == CrewSystem.OVERRIDE_FOLLOW_GLOBAL
+	click_helper.call(fairy_btn)
+	var night_step2: bool = crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_BAIL_ONLY \
+		and strip.get_card_stance_text(&"test_fairy") == "专排水"
+	click_helper.call(fairy_btn)
+	var night_step3: bool = crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_AUTO_DEFEND \
+		and strip.get_card_stance_text(&"test_fairy") == "自主防"
+	click_helper.call(fairy_btn)
+	var night_step4: bool = crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_FOLLOW_GLOBAL \
+		and strip.get_card_stance_text(&"test_fairy") == "跟全局" \
+		and crew.get_member_override_stance("test_tengu") == CrewSystem.OVERRIDE_FOLLOW_GLOBAL
+	_check("NIGHT 阶段真实视口左键点击完整 4 档循环生效且不改变另一名同伴",
+		night_step1 and night_step2 and night_step3 and night_step4)
+
+	# 返回 DAY 完成混合分工准备
+	cycle.force_next_phase() # NIGHT -> SUMMARY
+	cycle.force_next_phase() # SUMMARY -> DAY
+
+	# (b) 混合分工实测：同船同时存在破洞与深水，test_fairy=REPAIR_ONLY，test_tengu=BAIL_ONLY，各自严格执行且不抢占
+	crew.set_stance(CrewSystem.CrewStance.AUTO)
+	crew.set_member_override_stance("test_fairy", CrewSystem.OVERRIDE_REPAIR_ONLY)
+	click_helper.call(tengu_btn) # FOLLOW_GLOBAL -> REPAIR_ONLY
+	click_helper.call(tengu_btn) # REPAIR_ONLY -> BAIL_ONLY
+	_check("混合分工配置：test_fairy=REPAIR_ONLY，test_tengu=BAIL_ONLY",
+		crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_REPAIR_ONLY \
+		and crew.get_member_override_stance("test_tengu") == CrewSystem.OVERRIDE_BAIL_ONLY)
+
+	cycle.force_next_phase() # DAY -> NIGHT
+	hazards.clear_all_hazards()
+	crew.place_companion_at(&"test_fairy", Vector2i(5, 8))
+	crew.place_companion_at(&"test_tengu", Vector2i(6, 8))
+	flood.set_level_at(Vector2i(6, 8), 50.0) # 50% 深水
+	_check("同船生成破洞 (3,8)", hazards.spawn_at(&"leak", Vector2i(3, 8)))
+
+	# 待命状态点测试前先把两人推进 0.1s 领取职责
+	crew.advance(0.1)
+	strip.refresh_status_dots()
+	var st_fairy: CrewSystem.CompanionState = crew.get_companion(&"test_fairy")
+	var st_tengu: CrewSystem.CompanionState = crew.get_companion(&"test_tengu")
+	_check("混合分工实测：REPAIR_ONLY 的 test_fairy 去修破洞，BAIL_ONLY 的 test_tengu 去舀水，互不抢占",
+		st_fairy != null and st_tengu != null \
+		and st_fairy.task_kind == CrewSystem.ACTION_REPAIR and st_fairy.target_cell == Vector2i(3, 8) \
+		and st_tengu.task_kind == CrewSystem.ACTION_BAIL)
+	_check("HudCrewStrip 右上角状态点在工作中显示为绿点 (working)",
+		strip.get_member_status_key(&"test_fairy") == "working" \
+		and strip.get_member_status_key(&"test_tengu") == "working")
+
+	# 触发 test_tengu 深水打滑 -> 右上角状态点切换为橙点 (blocked)
+	st_tengu.trait_runtime.slip_stun_remaining = 0.5
+	strip.refresh_status_dots()
+	_check("同伴打滑硬直时右上角状态点实时切为橙点 (blocked)",
+		strip.get_member_status_key(&"test_tengu") == "blocked")
+	st_tengu.trait_runtime.slip_stun_remaining = 0.0
+
+	# 清场后切入待命 -> 状态点切为灰点 (idle)
+	hazards.clear_all_hazards()
+	flood.set_level_at(Vector2i(6, 8), 0.0)
+	cycle.force_next_phase() # SUMMARY -> 任务与动作复位
+	strip.refresh_status_dots()
+	_check("同伴待命时右上角状态点切为灰点 (idle)",
+		strip.get_member_status_key(&"test_fairy") == "idle")
+
+	# (c) export_state() / import_state() 快照持久化 + 兼容旧快照（无 stance_overrides）
+	var snapshot: Dictionary = crew.export_state()
+	var saved_overrides: Dictionary = snapshot.get("stance_overrides", {}) as Dictionary
+	_check("export_state() 完整导出单同伴 override_stance",
+		saved_overrides.get("test_fairy", "") == CrewSystem.OVERRIDE_REPAIR_ONLY \
+		and saved_overrides.get("test_tengu", "") == CrewSystem.OVERRIDE_BAIL_ONLY)
+
+	crew.set_member_override_stance("test_fairy", CrewSystem.OVERRIDE_AUTO_DEFEND)
+	crew.set_member_override_stance("test_tengu", CrewSystem.OVERRIDE_FOLLOW_GLOBAL)
+	crew.import_state(snapshot)
+	_check("import_state() 精准还原单同伴 override_stance 与头像条标签",
+		crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_REPAIR_ONLY \
+		and crew.get_member_override_stance("test_tengu") == CrewSystem.OVERRIDE_BAIL_ONLY \
+		and strip.get_card_stance_text(&"test_fairy") == "专抢修" \
+		and strip.get_card_stance_text(&"test_tengu") == "专排水")
+
+	# 旧快照兼容性校验：删除 stance_overrides 与 roster[].override_stance 后导入，默认全体 FOLLOW_GLOBAL
+	var legacy_snapshot: Dictionary = snapshot.duplicate(true)
+	legacy_snapshot.erase("stance_overrides")
+	var legacy_roster: Array = legacy_snapshot.get("roster", []) as Array
+	for item: Variant in legacy_roster:
+		if item is Dictionary:
+			(item as Dictionary).erase("override_stance")
+	crew.import_state(legacy_snapshot)
+	_check("兼容旧版本快照：缺 override 字段时安全默认全体 FOLLOW_GLOBAL",
+		crew.get_member_override_stance("test_fairy") == CrewSystem.OVERRIDE_FOLLOW_GLOBAL \
+		and crew.get_member_override_stance("test_tengu") == CrewSystem.OVERRIDE_FOLLOW_GLOBAL)
+
+	if EventBus.crew_member_override_changed.is_connected(on_ov):
+		EventBus.crew_member_override_changed.disconnect(on_ov)
+	sandbox.free()
+
+	# (d) Step 4b 源码红线审计：零角色 ID 硬编码
+	var step4b_audited: Array[String] = [
+		"res://core/crew_system.gd",
+		"res://scenes/hud_crew_strip.gd",
+		"res://scenes/hud.gd",
+		"res://scenes/m2_sandbox.gd",
+	]
+	var forbidden_roles: Array[String] = ["reimu", "nitori", "marisa"]
+	for script_path: String in step4b_audited:
+		var src: String = FileAccess.get_file_as_string(script_path).to_lower()
+		var clean: bool = src != ""
+		for token: String in forbidden_roles:
+			if src.contains(token):
+				clean = false
+				printerr("Step4b 角色硬编码违规: %s 出现 %s" % [script_path, token])
+		_check("Step4b 源码零角色 ID 硬编码审计通过：%s" % script_path, clean)
+
 
 

@@ -11,6 +11,7 @@ const ART_MANIFEST_PATH: String = "res://data/art_manifest.json"
 const ART_SPRITE_DIRS: Array[String] = [
 	"res://assets/sprites/batch1",
 	"res://assets/sprites/batch2",
+	"res://assets/sprites/batch3",
 ]
 
 ## 甲板列（x = 6）：顶层封边 / 普通甲板 / 船底龙骨各占一格。
@@ -78,6 +79,7 @@ func _ready() -> void:
 	_test_n2_tristate_lighting_and_feedback()
 	_test_n3_fix_redundant_pump_standby()
 	_test_build_partition_art_and_pump_visual_recovery()
+	_test_batch3_blocks_and_hud_art()
 
 	print("")
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
@@ -151,7 +153,7 @@ func _test_manifest() -> void:
 	var manifest: Dictionary = ConfigLoader.load_dict(ART_MANIFEST_PATH)
 	_check("美术清单可读", not manifest.is_empty())
 	var sprites: Dictionary = manifest.get("sprites", {}) as Dictionary
-	_check("清单里有 33 条 Batch 1+2 贴图", sprites.size() == 33)
+	_check("清单里有 51 条 Batch 1+2+3 贴图", sprites.size() == 51)
 	var loaded: int = 0
 	for key: Variant in sprites.keys():
 		var entry: Dictionary = sprites[key] as Dictionary
@@ -159,7 +161,7 @@ func _test_manifest() -> void:
 		if not texture_path.is_empty() and ResourceLoader.exists(texture_path):
 			if ResourceLoader.load(texture_path) is Texture2D:
 				loaded += 1
-	_check("33 张贴图全部加载成功", loaded == 33)
+	_check("51 张贴图全部加载成功", loaded == 51)
 	_check("清单允许缺图回退白盒", bool(manifest.get("fallback_to_whitebox", false)))
 	_check("清单指定 F3 调试切换", str(manifest.get("debug_toggle_action", "")) == "F3")
 	# 灵梦五态统一 1×1 等高、底边对齐。
@@ -206,7 +208,7 @@ func _test_import_preset() -> void:
 			checked += 1
 			if not content.contains("process/fix_alpha_border=true"):
 				all_fixed = false
-	_check("35 个导入预设全部存在", checked == 35)
+	_check("53 个导入预设全部存在", checked == 53)
 	_check("导入预设全部开启 Fix Alpha Border", all_fixed)
 
 
@@ -1306,7 +1308,7 @@ func _test_build_partition_art_and_pump_visual_recovery() -> void:
 func _test_companion_art() -> void:
 	var library: CrewArtLibrary = CrewArtLibrary.new()
 	var cached: int = library.load_from_manifest()
-	_check("同伴立绘解析器缓存全部清单条目", cached == 33)
+	_check("同伴立绘解析器缓存全部清单条目", cached == 51)
 
 	var registry: CrewCardRegistry = CrewCardRegistry.new()
 	registry.load_from_file()
@@ -1413,6 +1415,118 @@ func _make_companion_state(card: Dictionary) -> CrewSystem.CompanionState:
 	state.action = CrewSystem.ACTION_IDLE
 	state.trait_runtime = CrewTraits.create_runtime(state.card_id, card.get("traits", []) as Array)
 	return state
+
+
+## Batch 3 家具贴图（wall_gear_1x1 / bulkhead_2x2）、HUD 九宫格和纸面板与 11 枚图标接入及 F3 白盒兼容。
+func _test_batch3_blocks_and_hud_art() -> void:
+	var library: CrewArtLibrary = CrewArtLibrary.new()
+	library.load_from_manifest()
+
+	var paper_tex: Texture2D = library.get_texture("hud_panel_paper")
+	_check("Batch 3 hud_panel_paper 贴图加载成功且尺寸为 128×128",
+		paper_tex != null and paper_tex.get_size() == Vector2(128, 128))
+	var expected_icons: Array[String] = [
+		"hud_icon_scrap", "hud_icon_hull", "hud_icon_power", "hud_icon_water",
+		"hud_icon_crew_stance", "hud_icon_undo", "hud_icon_floor", "hud_icon_partition",
+		"hud_icon_ladder", "hud_icon_window", "hud_icon_pump",
+	]
+	var icons_ok: bool = true
+	for icon_key: String in expected_icons:
+		var itex: Texture2D = library.get_texture(icon_key)
+		if itex == null or itex.get_size() != Vector2(128, 128):
+			icons_ok = false
+	_check("Batch 3 全部 11 枚 HUD 图标加载成功且尺寸为 128×128", icons_ok)
+
+	var gear_tex: Texture2D = library.get_texture("wall_gear")
+	var bulkhead_tex: Texture2D = library.get_texture("bulkhead")
+	_check("Batch 3 wall_gear (128×128) 与 bulkhead (256×256) 贴图尺寸合法",
+		gear_tex != null and gear_tex.get_size() == Vector2(128, 128) \
+		and bulkhead_tex != null and bulkhead_tex.get_size() == Vector2(256, 256))
+
+	# 1. wall_gear_1x1 与 bulkhead_2x2 美术显示与 F3 白盒回退
+	var config: Dictionary = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
+	config.merge(ConfigLoader.load_dict(M2_CONFIG_PATH), true)
+	var grid: GridModel = GridModel.from_config(config)
+	grid.allow_interior_windows = true
+	var ops: M2DeckOps = M2DeckOps.new()
+	ops.setup(grid, config)
+	ops.build_initial_world(config)
+
+	var view: GridView = GridView.new()
+	add_child(view)
+	view.setup(grid)
+	view.bind_deck_ops(ops)
+
+	var gear_id: int = grid.place_occupant(
+		Vector2i(4, 8), Vector2i(1, 1), false, 1.0, &"wall_gear_1x1",
+		GridModel.SLOT_WALL_MOUNT, ["wall_mounted"]
+	)
+	var bulkhead_id: int = grid.place_occupant(
+		Vector2i(5, 7), Vector2i(2, 2), true, 0.0, &"bulkhead_2x2",
+		GridModel.SLOT_FLOOR_SOLID, ["solid_body", "water_barrier"]
+	)
+	for occ_id: int in [gear_id, bulkhead_id]:
+		var occ: GridModel.Occupant = grid.get_occupant(occ_id)
+		var def: BlockDefinition = BlockCatalog.get_definition(_catalog, occ.block_type)
+		_check("家具 %s 定义与占格有效" % str(occ.block_type), occ != null and def != null)
+		if occ != null and def != null:
+			view.add_block_visual(occ, def)
+
+	var gear_vis: BlockVisual = view._visuals.get(gear_id, null) as BlockVisual
+	var bulkhead_vis: BlockVisual = view._visuals.get(bulkhead_id, null) as BlockVisual
+	_check("wall_gear_1x1 在美术模式显示 wall_gear 贴图并隐藏白盒",
+		gear_vis != null and gear_vis.get_art_key() == "wall_gear" \
+		and gear_vis.is_art_shown() \
+		and not gear_vis._rect.visible and not gear_vis._label.visible)
+	_check("bulkhead_2x2 在美术模式显示 bulkhead 贴图并隐藏白盒",
+		bulkhead_vis != null and bulkhead_vis.get_art_key() == "bulkhead" \
+		and bulkhead_vis.is_art_shown() \
+		and not bulkhead_vis._rect.visible and not bulkhead_vis._label.visible)
+
+	view.set_art_whitebox_mode(true)
+	_check("F3 白盒模式下 wall_gear_1x1 与 bulkhead_2x2 隐藏贴图并恢复白盒与标签",
+		not gear_vis.is_art_shown() and gear_vis._rect.visible and gear_vis._label.visible \
+		and not bulkhead_vis.is_art_shown() and bulkhead_vis._rect.visible and bulkhead_vis._label.visible)
+	view.set_art_whitebox_mode(false)
+	_check("退出 F3 后 wall_gear_1x1 与 bulkhead_2x2 恢复美术贴图",
+		gear_vis.is_art_shown() and not gear_vis._rect.visible \
+		and bulkhead_vis.is_art_shown() and not bulkhead_vis._rect.visible)
+
+	view.free()
+
+	# 2. HUD 九宫格和纸面板 + 11 枚图标接入 + 安全区宽高校验
+	var cycle: GameCycle = GameCycle.new()
+	add_child(cycle)
+	cycle.setup(config)
+	var hud: SandboxHud = SandboxHud.new()
+	add_child(hud)
+	hud.setup(_catalog, cycle)
+	hud.enable_m2(config)
+	hud.refresh_now(3, 3, 120)
+
+	_check("HUD 主面板启用了 hud_panel_paper 九宫格 StyleBoxTexture", hud.has_paper_panel_style())
+	var paper_sb: StyleBoxTexture = hud._panel.get_theme_stylebox("panel") as StyleBoxTexture
+	_check("HUD 九宫格边距保护四角木框（>= 20px）",
+		paper_sb != null and paper_sb.texture_margin_left >= 20.0 and paper_sb.texture_margin_top >= 20.0 \
+		and paper_sb.texture_margin_right >= 20.0 and paper_sb.texture_margin_bottom >= 20.0)
+	var all_hud_icons_wired: bool = hud.get_hud_icon_count() == 11
+	for icon_key: String in expected_icons:
+		if not hud.has_hud_icon(icon_key):
+			all_hud_icons_wired = false
+	_check("HUD 11 枚图标全部成功接入", all_hud_icons_wired)
+	_check("接入图标与和纸面板后 HUD 安全区总高度与宽度不越界",
+		is_equal_approx(SandboxHud.get_total_height(), 56.0) \
+		and hud.get_status_row_min_width() <= 756.0 \
+		and hud.get_toolbar_min_width() <= 756.0)
+
+	hud._on_breaker_tripped()
+	var alert_sb: StyleBox = hud._alert_label.get_theme_stylebox("normal")
+	_check("水电警示横幅同步启用九宫格底图与电源图标",
+		hud.is_alert_visible() and alert_sb is StyleBoxTexture \
+		and hud._alert_icon != null and hud._alert_icon.visible)
+
+	hud.free()
+	cycle.free()
 
 
 # —— 辅助 ——

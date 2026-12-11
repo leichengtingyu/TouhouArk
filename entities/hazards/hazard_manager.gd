@@ -17,13 +17,43 @@ const OUTCOME_REPAIRED: StringName = &"repaired"
 const OUTCOME_BREACHED: StringName = &"breached"
 ## 交互半径（切比雪夫距离）：同格或相邻格。
 const REACH_RADIUS: int = 1
+## 动态压力曲线安全下限与默认参数（缺失 dynamic_difficulty 配置时使用）。
+const MIN_EFFECTIVE_SPAWN_INTERVAL_SEC: float = 1.5
+const DEFAULT_BASELINE_DECK_CELLS: int = 8
+const DEFAULT_DAY_RATE_BONUS_PER_DAY: float = 0.06
+const DEFAULT_DECK_RATE_BONUS_PER_EXTRA_CELL: float = 0.015
+const DEFAULT_COMPANION_RATE_BONUSES: Array[float] = [0.0, 0.25, 0.45, 0.65, 0.80]
+const DEFAULT_COMPANION_EXTRA_TAIL_BONUS: float = 0.15
+const DEFAULT_COMPANION_CONCURRENT_STEP: int = 2
+const DEFAULT_DECK_CONCURRENT_EXTRA_CELLS_STEP: int = 18
+const DEFAULT_DAY_CONCURRENT_STEP: int = 4
+const DEFAULT_MAX_RATE_MULTIPLIER: float = 2.6
+const DEFAULT_MAX_CONCURRENT_CAP: int = 6
 
 var _grid: GridModel = null
+var _base_spawn_interval: float = 6.0
+var _base_max_active: int = 4
 var _spawn_interval: float = 6.0
 var _max_active: int = 4
 var _repair_seconds: float = 3.0
 var _breach_seconds: float = 25.0
 var _hull_max: int = 3
+
+## —— M2 Step 4a 复合亚线性动态夜间压力配置 ——
+var _dd_enabled: bool = true
+var _dd_baseline_deck_cells: int = DEFAULT_BASELINE_DECK_CELLS
+var _dd_day_rate_bonus_per_day: float = DEFAULT_DAY_RATE_BONUS_PER_DAY
+var _dd_deck_rate_bonus_per_extra_cell: float = DEFAULT_DECK_RATE_BONUS_PER_EXTRA_CELL
+var _dd_companion_rate_bonuses: Array[float] = DEFAULT_COMPANION_RATE_BONUSES.duplicate()
+var _dd_companion_concurrent_step: int = DEFAULT_COMPANION_CONCURRENT_STEP
+var _dd_deck_concurrent_extra_cells_step: int = DEFAULT_DECK_CONCURRENT_EXTRA_CELLS_STEP
+var _dd_day_concurrent_step: int = DEFAULT_DAY_CONCURRENT_STEP
+var _dd_max_rate_multiplier: float = DEFAULT_MAX_RATE_MULTIPLIER
+var _dd_max_concurrent_cap: int = DEFAULT_MAX_CONCURRENT_CAP
+var _night_day: int = 1
+var _night_deck_cell_count: int = DEFAULT_BASELINE_DECK_CELLS
+var _night_companion_count: int = 0
+var _current_pressure_profile: Dictionary = {}
 
 var _active: Array[Interactable] = []
 var _ages: Dictionary = {}
@@ -57,12 +87,19 @@ var _repair_cost: int = 0
 func setup(config: Dictionary, grid: GridModel, auto_phase: bool = true, window_cells: Array[Vector2i] = [], leak_rows: Array[int] = []) -> void:
 	_grid = grid
 	var crisis: Dictionary = ConfigLoader.get_dict(config, "crisis")
-	_spawn_interval = maxf(ConfigLoader.get_float(crisis, "spawn_interval_seconds", 6.0), 0.5)
-	_max_active = maxi(ConfigLoader.get_int(crisis, "max_active", 4), 1)
+	_base_spawn_interval = maxf(ConfigLoader.get_float(crisis, "spawn_interval_seconds", 6.0), 0.5)
+	_base_max_active = maxi(ConfigLoader.get_int(crisis, "max_active", 4), 1)
+	_spawn_interval = _base_spawn_interval
+	_max_active = _base_max_active
 	_repair_seconds = maxf(ConfigLoader.get_float(crisis, "repair_seconds", 3.0), 0.1)
 	_breach_seconds = maxf(ConfigLoader.get_float(crisis, "breach_seconds", 25.0), 1.0)
 	_hull_max = maxi(ConfigLoader.get_int(crisis, "hull_max", 3), 1)
 	_hull = _hull_max
+	_load_dynamic_difficulty_config(config)
+	_night_day = 1
+	_night_deck_cell_count = _dd_baseline_deck_cells
+	_night_companion_count = 0
+	_current_pressure_profile = compute_night_pressure_profile(1, _dd_baseline_deck_cells, 0)
 
 	_ground_rows = DeckLayout.get_ground_rows(grid)
 	if window_cells.is_empty():
@@ -338,7 +375,144 @@ func set_window_cells(cells: Array[Vector2i]) -> void:
 	_window_cells = cells.duplicate()
 
 
+## 读取 dynamic_difficulty 配置段；缺失时静默保留内置安全默认值，不污染 M1 报错日志。
+func _load_dynamic_difficulty_config(config: Dictionary) -> void:
+	_dd_enabled = true
+	_dd_baseline_deck_cells = DEFAULT_BASELINE_DECK_CELLS
+	_dd_day_rate_bonus_per_day = DEFAULT_DAY_RATE_BONUS_PER_DAY
+	_dd_deck_rate_bonus_per_extra_cell = DEFAULT_DECK_RATE_BONUS_PER_EXTRA_CELL
+	_dd_companion_rate_bonuses = DEFAULT_COMPANION_RATE_BONUSES.duplicate()
+	_dd_companion_concurrent_step = DEFAULT_COMPANION_CONCURRENT_STEP
+	_dd_deck_concurrent_extra_cells_step = DEFAULT_DECK_CONCURRENT_EXTRA_CELLS_STEP
+	_dd_day_concurrent_step = DEFAULT_DAY_CONCURRENT_STEP
+	_dd_max_rate_multiplier = DEFAULT_MAX_RATE_MULTIPLIER
+	_dd_max_concurrent_cap = maxi(DEFAULT_MAX_CONCURRENT_CAP, _base_max_active)
+
+	var raw_dd: Variant = config.get("dynamic_difficulty", null)
+	if not (raw_dd is Dictionary):
+		return
+	var dd: Dictionary = raw_dd as Dictionary
+	if dd.has("enabled"):
+		_dd_enabled = bool(dd.get("enabled", true))
+	if dd.has("baseline_deck_cells"):
+		_dd_baseline_deck_cells = maxi(ConfigLoader.get_int(dd, "baseline_deck_cells", DEFAULT_BASELINE_DECK_CELLS), 0)
+	if dd.has("day_rate_bonus_per_day"):
+		_dd_day_rate_bonus_per_day = maxf(ConfigLoader.get_float(dd, "day_rate_bonus_per_day", DEFAULT_DAY_RATE_BONUS_PER_DAY), 0.0)
+	if dd.has("deck_rate_bonus_per_extra_cell"):
+		_dd_deck_rate_bonus_per_extra_cell = maxf(ConfigLoader.get_float(dd, "deck_rate_bonus_per_extra_cell", DEFAULT_DECK_RATE_BONUS_PER_EXTRA_CELL), 0.0)
+	var raw_bonuses: Variant = dd.get("companion_rate_bonuses", null)
+	if raw_bonuses is Array and not (raw_bonuses as Array).is_empty():
+		var parsed: Array[float] = []
+		for item: Variant in raw_bonuses as Array:
+			parsed.append(maxf(float(item), 0.0))
+		_dd_companion_rate_bonuses = parsed
+	if dd.has("companion_concurrent_step"):
+		_dd_companion_concurrent_step = maxi(ConfigLoader.get_int(dd, "companion_concurrent_step", DEFAULT_COMPANION_CONCURRENT_STEP), 0)
+	if dd.has("deck_concurrent_extra_cells_step"):
+		_dd_deck_concurrent_extra_cells_step = maxi(ConfigLoader.get_int(dd, "deck_concurrent_extra_cells_step", DEFAULT_DECK_CONCURRENT_EXTRA_CELLS_STEP), 0)
+	if dd.has("day_concurrent_step"):
+		_dd_day_concurrent_step = maxi(ConfigLoader.get_int(dd, "day_concurrent_step", DEFAULT_DAY_CONCURRENT_STEP), 0)
+	if dd.has("max_rate_multiplier"):
+		_dd_max_rate_multiplier = maxf(ConfigLoader.get_float(dd, "max_rate_multiplier", DEFAULT_MAX_RATE_MULTIPLIER), 1.0)
+	if dd.has("max_concurrent_hazards_cap"):
+		_dd_max_concurrent_cap = maxi(ConfigLoader.get_int(dd, "max_concurrent_hazards_cap", DEFAULT_MAX_CONCURRENT_CAP), _base_max_active)
+
+
+## 纯函数：计算「复合亚线性」夜间难度压力曲线参数（不修改内部状态）。
+func compute_night_pressure_profile(day: int, deck_cell_count: int, companion_count: int) -> Dictionary:
+	var safe_day: int = maxi(day, 1)
+	var safe_cells: int = maxi(deck_cell_count, 0)
+	var safe_companions: int = maxi(companion_count, 0)
+	var min_interval: float = minf(_base_spawn_interval, MIN_EFFECTIVE_SPAWN_INTERVAL_SEC)
+
+	if not _dd_enabled:
+		return {
+			"rate_multiplier": 1.0,
+			"effective_spawn_interval_sec": _base_spawn_interval,
+			"effective_max_concurrent": _base_max_active,
+			"concurrent_bonus": 0,
+			"active_companion_count": safe_companions,
+			"deck_cell_count": safe_cells,
+			"day": safe_day,
+		}
+
+	var day_steps: int = maxi(safe_day - 1, 0)
+	var day_bonus: float = float(day_steps) * _dd_day_rate_bonus_per_day
+	var extra_cells: int = maxi(safe_cells - _dd_baseline_deck_cells, 0)
+	var deck_bonus: float = float(extra_cells) * _dd_deck_rate_bonus_per_extra_cell
+	var companion_bonus: float = _lookup_companion_rate_bonus(safe_companions)
+
+	var raw_mult: float = 1.0 + day_bonus + deck_bonus + companion_bonus
+	var rate_multiplier: float = clampf(raw_mult, 1.0, _dd_max_rate_multiplier)
+	var effective_interval: float = maxf(_base_spawn_interval / rate_multiplier, min_interval)
+
+	var comp_conc: int = (safe_companions / _dd_companion_concurrent_step) if _dd_companion_concurrent_step > 0 else 0
+	var deck_conc: int = (extra_cells / _dd_deck_concurrent_extra_cells_step) if _dd_deck_concurrent_extra_cells_step > 0 else 0
+	var day_conc: int = (day_steps / _dd_day_concurrent_step) if _dd_day_concurrent_step > 0 else 0
+	var concurrent_bonus: int = comp_conc + deck_conc + day_conc
+	var cap: int = maxi(_dd_max_concurrent_cap, _base_max_active)
+	var effective_max_concurrent: int = clampi(_base_max_active + concurrent_bonus, _base_max_active, cap)
+	var clamped_bonus: int = effective_max_concurrent - _base_max_active
+
+	return {
+		"rate_multiplier": rate_multiplier,
+		"effective_spawn_interval_sec": effective_interval,
+		"effective_max_concurrent": effective_max_concurrent,
+		"concurrent_bonus": clamped_bonus,
+		"active_companion_count": safe_companions,
+		"deck_cell_count": safe_cells,
+		"day": safe_day,
+	}
+
+
+func _lookup_companion_rate_bonus(companion_count: int) -> float:
+	if companion_count <= 0:
+		return 0.0
+	var table: Array[float] = _dd_companion_rate_bonuses
+	if table.is_empty():
+		table = DEFAULT_COMPANION_RATE_BONUSES
+	if companion_count < table.size():
+		return table[companion_count]
+	var last_idx: int = table.size() - 1
+	return table[last_idx] + float(companion_count - last_idx) * DEFAULT_COMPANION_EXTRA_TAIL_BONUS
+
+
+## 注入入夜上下文（当前天数、船体甲板格数、在船同伴数）并应用有效刷怪间隔与并发上限。
+func configure_night_context(day: int, deck_cell_count: int, companion_count: int) -> Dictionary:
+	_night_day = maxi(day, 1)
+	_night_deck_cell_count = maxi(deck_cell_count, 0)
+	_night_companion_count = maxi(companion_count, 0)
+	_apply_night_pressure_profile()
+	if _running:
+		_spawn_timer = minf(_spawn_timer, _spawn_interval)
+	return get_current_pressure_profile()
+
+
+func _apply_night_pressure_profile() -> void:
+	_current_pressure_profile = compute_night_pressure_profile(
+		_night_day, _night_deck_cell_count, _night_companion_count
+	)
+	_spawn_interval = float(_current_pressure_profile.get("effective_spawn_interval_sec", _base_spawn_interval))
+	_max_active = int(_current_pressure_profile.get("effective_max_concurrent", _base_max_active))
+
+
+## 返回当前已应用压力曲线快照（供 HUD 与自检读取）。
+func get_current_pressure_profile() -> Dictionary:
+	if _current_pressure_profile.is_empty():
+		return compute_night_pressure_profile(_night_day, _night_deck_cell_count, _night_companion_count)
+	return _current_pressure_profile.duplicate(true)
+
+
+func get_max_active() -> int:
+	return _max_active
+
+
+func get_spawn_interval() -> float:
+	return _spawn_interval
+
+
 func _begin_night() -> void:
+	_apply_night_pressure_profile()
 	_repairs = 0
 	if _dynamic_hull:
 		# 动态船体：血量跨昼夜延续，只做上下限保护。

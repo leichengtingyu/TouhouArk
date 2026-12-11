@@ -20,6 +20,8 @@ const AURA_BADGE_OFFSET_Y: float = -30.0
 const PROGRESS_HEIGHT: float = 4.0
 const AURA_RING_PADDING: float = 4.0
 const SLIP_BUBBLE_TEXT: String = "滑倒!"
+const SAME_CELL_OFFSET_STEP_PX: float = 14.0
+const SAME_CELL_MAX_SPAN_RATIO: float = 0.75
 
 const ACTION_TEXTS: Dictionary = {
 	CrewSystem.ACTION_IDLE: "待命",
@@ -53,6 +55,10 @@ var _art_library: CrewArtLibrary = null
 var _art_pose_key: String = ""
 var _art_facing_left: bool = false
 var _art_last_x: float = 0.0
+## 同格同伴对称水平视觉偏移槽位（严禁影响逻辑网格坐标）。
+var _slot_index: int = 0
+var _slot_count: int = 1
+var _manual_slot_override: bool = false
 ## 停电惊慌态标记：由场景按水电核心状态驱动，仅影响立绘姿势选择。
 var _panic: bool = false
 
@@ -85,7 +91,7 @@ func setup(state: CrewSystem.CompanionState, cell_size: int = 64) -> void:
 
 	_build_visual()
 	sync_from_state()
-	_art_last_x = position.x
+	_art_last_x = state.world_pos.x if state != null else position.x
 
 
 func get_card_id() -> StringName:
@@ -204,11 +210,51 @@ func get_status_bubble_rect() -> Rect2:
 	return Rect2(_bubble_bg.position, _bubble_bg.size)
 
 
+## 由 CrewSystem/场景设置同格视觉槽位（仅作用于渲染水平偏移，严禁修改逻辑网格）。
+func set_same_cell_slot(slot_index: int, slot_count: int) -> void:
+	_slot_count = maxi(slot_count, 1)
+	_slot_index = clampi(slot_index, 0, _slot_count - 1)
+	var matches_state: bool = _state != null \
+		and _slot_index == clampi(_state.same_cell_slot_index, 0, maxi(_state.same_cell_slot_count, 1) - 1) \
+		and _slot_count == maxi(_state.same_cell_slot_count, 1)
+	_manual_slot_override = not matches_state
+	if _state != null:
+		position = _state.world_pos + Vector2(_compute_same_cell_offset_x(), 0.0)
+
+
+func get_same_cell_slot_index() -> int:
+	return _slot_index
+
+
+func get_same_cell_slot_count() -> int:
+	return _slot_count
+
+
+func get_same_cell_offset_x() -> float:
+	return _compute_same_cell_offset_x()
+
+
+func _compute_same_cell_offset_x() -> float:
+	if _slot_count <= 1:
+		return 0.0
+	var span_limit: float = maxf(_cell_size * SAME_CELL_MAX_SPAN_RATIO, 0.0)
+	var step: float = SAME_CELL_OFFSET_STEP_PX
+	var raw_span: float = float(_slot_count - 1) * step
+	if raw_span > span_limit and _slot_count > 1:
+		step = span_limit / float(_slot_count - 1)
+	var centered: float = float(_slot_index) - float(_slot_count - 1) * 0.5
+	var max_half: float = span_limit * 0.5
+	return clampf(centered * step, -max_half, max_half)
+
+
 ## 从 CrewSystem.CompanionState 同步位置、词条微环/微标、打滑硬直喜剧表现与头顶状态气泡。
 func sync_from_state() -> void:
 	if _state == null:
 		return
-	position = _state.world_pos
+	if not _manual_slot_override:
+		_slot_count = maxi(_state.same_cell_slot_count, 1)
+		_slot_index = clampi(_state.same_cell_slot_index, 0, _slot_count - 1)
+	position = _state.world_pos + Vector2(_compute_same_cell_offset_x(), 0.0)
 	_update_art_facing()
 	_apply_art_pose()
 
@@ -510,11 +556,12 @@ func _measure_texture_used_height(texture: Texture2D) -> float:
 	return used_h
 
 
-## 按水平位移方向镜像立绘（锚点不变，只镜像贴图本身）。
+## 按水平位移方向镜像立绘（锚点不变，只镜像贴图本身；忽略同格视觉槽位微调）。
 func _update_art_facing() -> void:
-	var delta_x: float = position.x - _art_last_x
+	var logic_x: float = _state.world_pos.x if _state != null else position.x
+	var delta_x: float = logic_x - _art_last_x
 	if absf(delta_x) > 0.01:
 		_art_facing_left = delta_x < 0.0
-	_art_last_x = position.x
+	_art_last_x = logic_x
 	if _art_sprite != null:
 		_art_sprite.flip_h = _art_facing_left

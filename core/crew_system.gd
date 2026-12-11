@@ -32,6 +32,26 @@ const STANCE_LABELS: Dictionary = {
 	CrewStance.BAIL: "专职排水",
 }
 
+## 单同伴职责覆写档位（4 档单态循环：跟全局 -> 专抢修 -> 专排水 -> 自主防 -> 跟全局）。
+const OVERRIDE_FOLLOW_GLOBAL: String = "FOLLOW_GLOBAL"
+const OVERRIDE_REPAIR_ONLY: String = "REPAIR_ONLY"
+const OVERRIDE_BAIL_ONLY: String = "BAIL_ONLY"
+const OVERRIDE_AUTO_DEFEND: String = "AUTO_DEFEND"
+
+const OVERRIDE_CYCLE_ORDER: Array[String] = [
+	OVERRIDE_FOLLOW_GLOBAL,
+	OVERRIDE_REPAIR_ONLY,
+	OVERRIDE_BAIL_ONLY,
+	OVERRIDE_AUTO_DEFEND,
+]
+
+const OVERRIDE_LABELS: Dictionary = {
+	OVERRIDE_FOLLOW_GLOBAL: "跟全局",
+	OVERRIDE_REPAIR_ONLY: "专抢修",
+	OVERRIDE_BAIL_ONLY: "专排水",
+	OVERRIDE_AUTO_DEFEND: "自主防",
+}
+
 ## 全局三档指令循环快捷键：因 KEY_Q 已被 BuildController 占用为白昼「扩建甲板」，
 ## 选用全阶段无冲突的 KEY_C（Crew / Command）。
 const STANCE_CYCLE_KEY: Key = KEY_C
@@ -72,6 +92,8 @@ class CompanionState:
 	var target_compartment_id: int = -1
 	var last_move_speed: float = 0.0
 	var trait_runtime: CrewTraits.RuntimeState = null
+	var same_cell_slot_index: int = 0
+	var same_cell_slot_count: int = 1
 
 	func get_stat(key: String, fallback: float) -> float:
 		var stats: Dictionary = card.get("stats", {}) as Dictionary
@@ -127,6 +149,8 @@ var _retarget_timer: float = 0.0
 
 var _companions: Array[CompanionState] = []
 var _recruited_ids: Dictionary = {}
+## 单同伴独立职责覆写：card_id (String) -> OVERRIDE_*
+var _stance_overrides: Dictionary = {}
 ## 当夜同伴协作贡献统计：card_id (StringName) -> Dictionary
 var _night_contributions: Dictionary = {}
 
@@ -162,6 +186,7 @@ func setup(
 	_retarget_timer = 0.0
 	_companions.clear()
 	_recruited_ids.clear()
+	_stance_overrides.clear()
 	_night_contributions.clear()
 
 	_connect_bus()
@@ -290,6 +315,87 @@ func set_stance(new_stance: int) -> void:
 ## 循环切换三档协同指令（AUTO -> REPAIR -> BAIL -> AUTO）。
 func cycle_stance() -> void:
 	set_stance((_stance + 1) % 3)
+
+
+## 单同伴职责覆写展示文案。
+static func override_stance_label(override_stance: String) -> String:
+	return str(OVERRIDE_LABELS.get(override_stance, "跟全局"))
+
+
+static func _normalize_override_stance(override_stance: String) -> String:
+	var normalized: String = str(override_stance).strip_edges().to_upper()
+	if OVERRIDE_CYCLE_ORDER.has(normalized):
+		return normalized
+	return OVERRIDE_FOLLOW_GLOBAL
+
+
+func _global_stance_as_effective() -> String:
+	match _stance:
+		CrewStance.REPAIR:
+			return OVERRIDE_REPAIR_ONLY
+		CrewStance.BAIL:
+			return OVERRIDE_BAIL_ONLY
+		_:
+			return OVERRIDE_AUTO_DEFEND
+
+
+func _effective_to_crew_stance(effective_stance: String) -> int:
+	match effective_stance:
+		OVERRIDE_REPAIR_ONLY:
+			return CrewStance.REPAIR
+		OVERRIDE_BAIL_ONLY:
+			return CrewStance.BAIL
+		_:
+			return CrewStance.AUTO
+
+
+## 查询指定同伴当前覆写职责（默认 FOLLOW_GLOBAL）。
+func get_member_override_stance(card_id: String) -> String:
+	var key: String = str(card_id).strip_edges()
+	if key == "":
+		return OVERRIDE_FOLLOW_GLOBAL
+	return str(_stance_overrides.get(key, OVERRIDE_FOLLOW_GLOBAL))
+
+
+## 设置指定同伴独立覆写职责，并立即触发重评与信号通知。
+func set_member_override_stance(card_id: String, override_stance: String) -> void:
+	var key: String = str(card_id).strip_edges()
+	if key == "":
+		return
+	var raw_upper: String = str(override_stance).strip_edges().to_upper()
+	if not OVERRIDE_CYCLE_ORDER.has(raw_upper):
+		push_warning("CrewSystem: 无效的单同伴职责覆写 %s" % override_stance)
+		return
+	var prev: String = get_member_override_stance(key)
+	if raw_upper == OVERRIDE_FOLLOW_GLOBAL:
+		_stance_overrides.erase(key)
+	else:
+		_stance_overrides[key] = raw_upper
+	if prev == raw_upper:
+		return
+	_retarget_timer = 0.0
+	EventBus.crew_member_override_changed.emit(StringName(key), raw_upper)
+
+
+## 按 FOLLOW_GLOBAL -> REPAIR_ONLY -> BAIL_ONLY -> AUTO_DEFEND -> FOLLOW_GLOBAL 确定性循环切换单同伴职责。
+func cycle_member_override_stance(card_id: String) -> String:
+	var key: String = str(card_id).strip_edges()
+	if key == "":
+		return OVERRIDE_FOLLOW_GLOBAL
+	var current: String = get_member_override_stance(key)
+	var idx: int = OVERRIDE_CYCLE_ORDER.find(current)
+	var next_idx: int = (idx + 1) % OVERRIDE_CYCLE_ORDER.size() if idx >= 0 else 0
+	var next_stance: String = OVERRIDE_CYCLE_ORDER[next_idx]
+	set_member_override_stance(key, next_stance)
+	return next_stance
+
+
+## 查询指定同伴当前生效职责：FOLLOW_GLOBAL 跟随全局指令，否则返回其独立覆写职责。
+func get_member_effective_stance(card_id: String) -> String:
+	var ov: String = get_member_override_stance(card_id)
+	if ov == OVERRIDE_FOLLOW_GLOBAL:
+		return _global_stance_as_effective()
+	return ov
 
 
 ## 显式设置阶段（测试或外部驱动用）。
@@ -479,6 +585,7 @@ func _spawn_companion(card: Dictionary) -> bool:
 	_recruited_ids[card_id] = true
 	_ensure_contribution_entry(card_id)
 	_sync_companion_pump_aura(state)
+	refresh_same_cell_slots()
 	EventBus.companion_recruited.emit(state.card_id, state.display_name)
 	return true
 
@@ -498,6 +605,7 @@ func place_companion_at(card_id: StringName, cell: Vector2i) -> bool:
 	comp.target_compartment_id = -1
 	CrewTraits.step_stationary_time(comp.trait_runtime, 0.0)
 	_sync_companion_pump_aura(comp)
+	refresh_same_cell_slots()
 	_retarget_timer = 0.0
 	return true
 
@@ -524,7 +632,36 @@ func relocate_displaced_companions() -> int:
 			CrewTraits.step_stationary_time(comp.trait_runtime, 0.0)
 			_sync_companion_pump_aura(comp)
 			moved += 1
+	if moved > 0:
+		refresh_same_cell_slots()
 	return moved
+
+
+## 按逻辑网格分组并依据 card_id 字典序为同格同伴分配确定性槽位（严禁修改逻辑坐标与寻路）。
+func refresh_same_cell_slots() -> void:
+	if _companions.is_empty():
+		return
+	var groups: Dictionary = {}
+	for comp: CompanionState in _companions:
+		var bucket: Array = groups.get(comp.cell, [])
+		bucket.append(comp)
+		groups[comp.cell] = bucket
+
+	for cell_key: Variant in groups.keys():
+		var bucket: Array = groups[cell_key]
+		if bucket.size() <= 1:
+			var single: CompanionState = bucket[0] as CompanionState
+			single.same_cell_slot_index = 0
+			single.same_cell_slot_count = 1
+			continue
+		bucket.sort_custom(func(a: CompanionState, b: CompanionState) -> bool:
+			return String(a.card_id) < String(b.card_id)
+		)
+		var count: int = bucket.size()
+		for i: int in range(count):
+			var member: CompanionState = bucket[i] as CompanionState
+			member.same_cell_slot_index = i
+			member.same_cell_slot_count = count
 
 
 func _sync_companion_pump_aura(comp: CompanionState) -> void:
@@ -570,6 +707,7 @@ func advance(delta: float) -> void:
 		_flood.release_crew_breaker_reset()
 
 	_sync_all_pump_auras()
+	refresh_same_cell_slots()
 
 
 func _is_task_invalid(comp: CompanionState) -> bool:
@@ -618,7 +756,9 @@ func _assign_tasks() -> void:
 		if comp.is_slip_stunned():
 			continue
 		var assigned: bool = false
-		match _stance:
+		var effective_stance: String = get_member_effective_stance(String(comp.card_id))
+		var member_stance: int = _effective_to_crew_stance(effective_stance)
+		match member_stance:
 			CrewStance.AUTO:
 				assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
 				if not assigned and not breaker_assigned and not player_at_breaker:
@@ -1023,11 +1163,18 @@ func export_state() -> Dictionary:
 		roster.append({
 			"card_id": String(comp.card_id),
 			"cell": [comp.cell.x, comp.cell.y],
+			"override_stance": get_member_override_stance(String(comp.card_id)),
 		})
+	var overrides_copy: Dictionary = {}
+	for key_var: Variant in _stance_overrides.keys():
+		var k: String = str(key_var).strip_edges()
+		if k != "":
+			overrides_copy[k] = _normalize_override_stance(str(_stance_overrides[key_var]))
 	return {
 		"version": SNAPSHOT_VERSION,
 		"captain_id": String(_captain_id),
 		"stance": _stance,
+		"stance_overrides": overrides_copy,
 		"roster": roster,
 	}
 
@@ -1039,6 +1186,7 @@ func import_state(data: Dictionary) -> void:
 		CrewTraits.clear_pump_aura(comp.trait_runtime, _flood)
 	_companions.clear()
 	_recruited_ids.clear()
+	_stance_overrides.clear()
 	_night_contributions.clear()
 
 	var saved_captain: String = str(data.get("captain_id", "")).strip_edges()
@@ -1047,6 +1195,13 @@ func import_state(data: Dictionary) -> void:
 		_captain_id = StringName(saved_captain)
 
 	set_stance(int(data.get("stance", CrewStance.AUTO)))
+	var raw_overrides: Variant = data.get("stance_overrides", {})
+	if raw_overrides is Dictionary:
+		for key_var: Variant in (raw_overrides as Dictionary).keys():
+			var k: String = str(key_var).strip_edges()
+			if k != "":
+				set_member_override_stance(k, _normalize_override_stance(str((raw_overrides as Dictionary)[key_var])))
+
 	var raw_roster: Variant = data.get("roster", [])
 	if raw_roster is Array:
 		for entry_var: Variant in raw_roster as Array:
@@ -1062,7 +1217,10 @@ func import_state(data: Dictionary) -> void:
 				if raw_cell is Array and (raw_cell as Array).size() >= 2:
 					var c_arr: Array = raw_cell as Array
 					place_companion_at(StringName(cid_str), Vector2i(int(c_arr[0]), int(c_arr[1])))
+				if entry.has("override_stance"):
+					set_member_override_stance(cid_str, _normalize_override_stance(str(entry.get("override_stance", OVERRIDE_FOLLOW_GLOBAL))))
 	_sync_all_pump_auras()
+	refresh_same_cell_slots()
 
 
 # —— EventBus 订阅 ——

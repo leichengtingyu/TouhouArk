@@ -233,6 +233,132 @@
       "scale": [0.5, 0.5],
       "anchor": "bottom_center",
       "z_index": 20
+    },
+    "hull_side": {
+      "texture": "res://assets/sprites/batch3/hull_side.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 0
+    },
+    "hull_side_porthole": {
+      "texture": "res://assets/sprites/batch3/hull_side_porthole.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 0
+    },
+    "hull_end_cap": {
+      "texture": "res://assets/sprites/batch3/hull_end_cap.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 0
+    },
+    "hull_waterline_foam": {
+      "texture": "res://assets/sprites/batch3/hull_waterline_foam.png",
+      "grid_span": [2, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 18
+    },
+    "wall_gear": {
+      "texture": "res://assets/sprites/batch3/wall_gear.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 5
+    },
+    "bulkhead": {
+      "texture": "res://assets/sprites/batch3/bulkhead.png",
+      "grid_span": [2, 2],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 14
+    },
+    "hud_panel_paper": {
+      "texture": "res://assets/sprites/batch3/hud_panel_paper.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_scrap": {
+      "texture": "res://assets/sprites/batch3/hud_icon_scrap.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_hull": {
+      "texture": "res://assets/sprites/batch3/hud_icon_hull.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_power": {
+      "texture": "res://assets/sprites/batch3/hud_icon_power.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_water": {
+      "texture": "res://assets/sprites/batch3/hud_icon_water.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_crew_stance": {
+      "texture": "res://assets/sprites/batch3/hud_icon_crew_stance.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_undo": {
+      "texture": "res://assets/sprites/batch3/hud_icon_undo.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_floor": {
+      "texture": "res://assets/sprites/batch3/hud_icon_floor.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_partition": {
+      "texture": "res://assets/sprites/batch3/hud_icon_partition.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_ladder": {
+      "texture": "res://assets/sprites/batch3/hud_icon_ladder.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_window": {
+      "texture": "res://assets/sprites/batch3/hud_icon_window.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
+    },
+    "hud_icon_pump": {
+      "texture": "res://assets/sprites/batch3/hud_icon_pump.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "center",
+      "z_index": 50
     }
   }
 }
