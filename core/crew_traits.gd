@@ -12,6 +12,10 @@ extends RefCounted
 
 const TRAIT_COMPARTMENT_PUMP_AURA: String = "compartment_pump_aura"
 const TRAIT_WADING_SLIP_TIMER: String = "wading_slip_timer"
+const TRAIT_COMPARTMENT_STAT_AURA: String = "compartment_stat_aura"
+const TRAIT_FLOOD_WADE_IMMUNITY: String = "flood_wade_immunity"
+const TRAIT_DRY_WORK_BONUS: String = "dry_work_bonus"
+const TRAIT_WATER_PHOBIA_SLOW: String = "water_phobia_slow"
 
 const DEFAULT_PUMP_EFFICIENCY_BONUS: float = 0.25
 const DEFAULT_SLIP_MIN_WATER_PCT: float = 30.0
@@ -29,8 +33,14 @@ class RuntimeState:
 	var owner_id: StringName = &""
 	var pump_aura_chips: Array[Dictionary] = []
 	var slip_chips: Array[Dictionary] = []
+	var stat_aura_chips: Array[Dictionary] = []
+	var dry_work_chips: Array[Dictionary] = []
+	var water_phobia_chips: Array[Dictionary] = []
+	var has_wade_immunity: bool = false
+	var is_water_phobia_active: bool = false
 	var active_pump_aura_compartment_id: int = -1
 	var active_pump_aura_bonus: float = 0.0
+	var active_stat_aura_compartment_id: int = -1
 	var night_slip_count: int = 0
 
 	func is_pump_aura_active() -> bool:
@@ -112,6 +122,34 @@ static func normalize_trait_entry(raw_entry: Variant) -> Dictionary:
 			normalized["cooldown_sec"] = maxf(
 				float(merged_params.get("cooldown_sec", DEFAULT_SLIP_COOLDOWN_SEC)), 0.0
 			)
+		TRAIT_COMPARTMENT_STAT_AURA:
+			var target_str: String = str(merged_params.get("target", "flood")).strip_edges().to_lower()
+			var stat_key_str: String = str(merged_params.get("stat_key", "")).strip_edges()
+			var op_str: String = str(merged_params.get("op", "ADD")).strip_edges().to_upper()
+			var val_v: Variant = merged_params.get("value", null)
+			if target_str != "flood" or stat_key_str == "" or not ["ADD", "MULT", "OVERRIDE"].has(op_str) or not _is_valid_number(val_v):
+				return {}
+			normalized["target"] = target_str
+			normalized["stat_key"] = stat_key_str
+			normalized["op"] = op_str
+			normalized["value"] = float(val_v)
+		TRAIT_FLOOD_WADE_IMMUNITY:
+			pass
+		TRAIT_DRY_WORK_BONUS:
+			var max_w_v: Variant = merged_params.get("max_water_pct", 20.0)
+			var bonus_v: Variant = merged_params.get("repair_speed_bonus", 0.20)
+			if not _is_valid_number(max_w_v) or not _is_valid_number(bonus_v):
+				return {}
+			normalized["max_water_pct"] = clampf(float(max_w_v), 0.0, 100.0)
+			normalized["repair_speed_bonus"] = float(bonus_v)
+		TRAIT_WATER_PHOBIA_SLOW:
+			var min_w_v: Variant = merged_params.get("min_water_pct", 25.0)
+			var mult_v: Variant = merged_params.get("speed_mult", 0.55)
+			if not _is_valid_number(min_w_v) or not _is_valid_number(mult_v):
+				return {}
+			normalized["min_water_pct"] = clampf(float(min_w_v), 0.0, 100.0)
+			normalized["speed_mult"] = clampf(float(mult_v), 0.05, 1.0)
+			normalized["force_panic_pose"] = bool(merged_params.get("force_panic_pose", true))
 
 	return normalized
 
@@ -149,6 +187,28 @@ static func create_runtime(owner_id: StringName, raw_traits: Array) -> RuntimeSt
 					"wet_run_timer": 0.0,
 					"stun_remaining": 0.0,
 					"cooldown_remaining": 0.0,
+				})
+			TRAIT_COMPARTMENT_STAT_AURA:
+				var stat_src_id: StringName = StringName("crew_stat_aura:%s:%d" % [String(owner_id), chip_index])
+				state.stat_aura_chips.append({
+					"source_id": stat_src_id,
+					"target": str(norm.get("target", "flood")),
+					"stat_key": StringName(str(norm.get("stat_key", ""))),
+					"op": str(norm.get("op", "ADD")),
+					"value": float(norm.get("value", 0.0)),
+				})
+			TRAIT_FLOOD_WADE_IMMUNITY:
+				state.has_wade_immunity = true
+			TRAIT_DRY_WORK_BONUS:
+				state.dry_work_chips.append({
+					"max_water_pct": float(norm.get("max_water_pct", 20.0)),
+					"repair_speed_bonus": float(norm.get("repair_speed_bonus", 0.20)),
+				})
+			TRAIT_WATER_PHOBIA_SLOW:
+				state.water_phobia_chips.append({
+					"min_water_pct": float(norm.get("min_water_pct", 25.0)),
+					"speed_mult": float(norm.get("speed_mult", 0.55)),
+					"force_panic_pose": bool(norm.get("force_panic_pose", true)),
 				})
 		chip_index += 1
 	return state
@@ -382,3 +442,75 @@ static func step_moving_segment(
 		"slips_added": slips_added,
 		"leftover_dt": maxf(seg_dt - move_dt, 0.0),
 	}
+
+
+## 同步 `compartment_stat_aura` 通用分舱光环修饰器：随角色所在分舱迁移，离舱或离船立即清理。
+static func sync_stat_aura(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem) -> void:
+	if runtime == null or runtime.stat_aura_chips.is_empty():
+		if runtime != null:
+			runtime.active_stat_aura_compartment_id = -1
+		return
+	if flood == null:
+		clear_stat_aura(runtime, flood)
+		return
+	var comp: FloodSystem.Compartment = flood.get_compartment_at(cell)
+	if comp == null:
+		clear_stat_aura(runtime, flood)
+		return
+	var target_comp_id: int = comp.id
+	if runtime.active_stat_aura_compartment_id >= 0 and runtime.active_stat_aura_compartment_id != target_comp_id:
+		for chip: Dictionary in runtime.stat_aura_chips:
+			flood.remove_compartment_stat_modifiers_by_source(chip["source_id"] as StringName)
+	for chip: Dictionary in runtime.stat_aura_chips:
+		var src_id: StringName = chip["source_id"] as StringName
+		var stat_key: StringName = chip["stat_key"] as StringName
+		var op_str: String = str(chip.get("op", "ADD")).to_upper()
+		var op: int = ModifierStack.Op.MULT if op_str == "MULT" else (ModifierStack.Op.OVERRIDE if op_str == "OVERRIDE" else ModifierStack.Op.ADD)
+		var value: float = float(chip.get("value", 0.0))
+		flood.set_compartment_stat_modifier(target_comp_id, src_id, stat_key, op, value, -1.0)
+	runtime.active_stat_aura_compartment_id = target_comp_id
+
+
+## 立即撤销该角色在 FloodSystem 上注册的所有通用分舱属性光环。
+static func clear_stat_aura(runtime: RuntimeState, flood: FloodSystem) -> void:
+	if runtime == null:
+		return
+	if flood != null:
+		for chip: Dictionary in runtime.stat_aura_chips:
+			flood.remove_compartment_stat_modifiers_by_source(chip["source_id"] as StringName)
+	runtime.active_stat_aura_compartment_id = -1
+
+
+## 求值 `dry_work_bonus`：当所在分舱水位 < max_water_pct 时叠加修补速度加成。
+static func get_dry_work_repair_bonus(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem) -> float:
+	if runtime == null or runtime.dry_work_chips.is_empty() or flood == null:
+		return 0.0
+	var water_pct: float = flood.get_level_at(cell)
+	var bonus: float = 0.0
+	for chip: Dictionary in runtime.dry_work_chips:
+		if water_pct + TIME_EPSILON < float(chip.get("max_water_pct", 20.0)):
+			bonus += float(chip.get("repair_speed_bonus", 0.0))
+	return bonus
+
+
+## 求值 `water_phobia_slow`：水位 >= min_water_pct 且无防滑垫/高架平台时降速并置位惊恐姿势标记。
+static func evaluate_water_phobia(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem) -> float:
+	if runtime == null:
+		return 1.0
+	if runtime.water_phobia_chips.is_empty() or flood == null:
+		runtime.is_water_phobia_active = false
+		return 1.0
+	var immune: bool = flood.is_flood_immune(cell)
+	if immune:
+		runtime.is_water_phobia_active = false
+		return 1.0
+	var water_pct: float = flood.get_level_at(cell)
+	var mult: float = 1.0
+	var panic_pose: bool = false
+	for chip: Dictionary in runtime.water_phobia_chips:
+		if water_pct + TIME_EPSILON >= float(chip.get("min_water_pct", 25.0)):
+			mult *= float(chip.get("speed_mult", 0.55))
+			if bool(chip.get("force_panic_pose", true)):
+				panic_pose = true
+	runtime.is_water_phobia_active = panic_pose
+	return mult

@@ -589,6 +589,11 @@ static func power_trip_threshold_stat_key(compartment_id: int) -> StringName:
 	return StringName("comp_trip_threshold_%d" % compartment_id)
 
 
+## 生成指定分舱的破洞进水速率修饰属性键。
+static func leak_inflow_rate_stat_key(compartment_id: int) -> StringName:
+	return StringName("comp_leak_inflow_%d" % compartment_id)
+
+
 ## 只读查询：获取抽水泵效率修饰器栈（单测与调试用）。
 func get_pump_modifier_stack() -> ModifierStack:
 	return _pump_modifiers
@@ -742,6 +747,9 @@ func _refresh_furniture_passive_modifiers() -> void:
 						if scope == "compartment" and stat_key_str == String(STAT_POWER_TRIP_THRESHOLD_PCT):
 							if comp != null:
 								_stat_modifiers.set_modifier(src_id, power_trip_threshold_stat_key(comp.id), op, value, -1.0)
+						elif scope == "compartment" and stat_key_str == String(STAT_LEAK_INFLOW_RATE):
+							if comp != null:
+								_stat_modifiers.set_modifier(src_id, leak_inflow_rate_stat_key(comp.id), op, value, -1.0)
 						else:
 							_stat_modifiers.set_modifier(src_id, StringName(stat_key_str), op, value, -1.0)
 
@@ -750,6 +758,50 @@ func _refresh_furniture_passive_modifiers() -> void:
 func get_effective_leak_inflow_rate() -> float:
 	var base: float = get_value("hole_leak_rate")
 	return maxf(_stat_modifiers.evaluate(base, STAT_LEAK_INFLOW_RATE), MIN_LEAK_INFLOW_RATE)
+
+
+## 分舱有效破洞漏水进水速率（%/s 原始水量）：先求全船值再叠加分舱级修饰器，夹紧 >= 0.5。
+func get_compartment_effective_leak_inflow_rate(compartment_id: int) -> float:
+	var ship_eff: float = get_effective_leak_inflow_rate()
+	if compartment_id < 0:
+		return ship_eff
+	return maxf(
+		_stat_modifiers.evaluate(ship_eff, leak_inflow_rate_stat_key(compartment_id)),
+		MIN_LEAK_INFLOW_RATE
+	)
+
+
+## 注册或刷新分舱级通用属性修饰器（供同伴 compartment_stat_aura 等芯片复用）。
+func set_compartment_stat_modifier(
+	compartment_id: int,
+	source_id: StringName,
+	stat_key: StringName,
+	op: int,
+	value: float,
+	duration_sec: float = -1.0
+) -> bool:
+	if compartment_id < 0 or source_id == &"" or stat_key == &"":
+		return false
+	var changed: bool = false
+	if stat_key == &"pump_efficiency":
+		changed = _pump_modifiers.set_modifier(source_id, pump_efficiency_stat_key(compartment_id), op, value, duration_sec)
+	elif stat_key == STAT_POWER_TRIP_THRESHOLD_PCT:
+		changed = _stat_modifiers.set_modifier(source_id, power_trip_threshold_stat_key(compartment_id), op, value, duration_sec)
+	elif stat_key == STAT_LEAK_INFLOW_RATE:
+		changed = _stat_modifiers.set_modifier(source_id, leak_inflow_rate_stat_key(compartment_id), op, value, duration_sec)
+	if changed and _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	return changed
+
+
+## 移除指定 source_id 在所有分舱属性与泵修饰器上的条目。
+func remove_compartment_stat_modifiers_by_source(source_id: StringName) -> int:
+	if source_id == &"":
+		return 0
+	var removed: int = _stat_modifiers.remove_source(source_id) + _pump_modifiers.remove_source(source_id)
+	if removed > 0 and _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	return removed
 
 
 ## 只读查询：指定分舱当前是否处于正常供电状态。
@@ -1257,11 +1309,11 @@ func _compute_compartment_inflow_raw_rates() -> Dictionary:
 	var raw_inflows: Dictionary = {}
 	if _phase != GameCycle.Phase.NIGHT:
 		return raw_inflows
-	var leak_rate: float = get_effective_leak_inflow_rate()
 	for key: Variant in _leak_cells.keys():
 		var compartment: Compartment = get_compartment_at(key as Vector2i)
 		if compartment == null:
 			continue
+		var leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id)
 		raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + leak_rate
 	if not _exposed_roof_inflow_sources.is_empty():
 		for compartment: Compartment in _compartments:
@@ -1397,11 +1449,11 @@ func advance(delta: float) -> void:
 	var changed: bool = _pump_modifiers.tick(delta) > 0 or _stat_modifiers.tick(delta) > 0
 
 	if _phase == GameCycle.Phase.NIGHT:
-		var leak_rate: float = get_effective_leak_inflow_rate()
 		for key: Variant in _leak_cells.keys():
 			var compartment: Compartment = get_compartment_at(key as Vector2i)
 			if compartment == null:
 				continue
+			var leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id)
 			_add_raw(compartment, leak_rate * delta)
 			changed = true
 		if not _exposed_roof_inflow_sources.is_empty():

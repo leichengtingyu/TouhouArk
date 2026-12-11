@@ -166,6 +166,7 @@ func _ready() -> void:
 	_hud.bind_crew_system(_crew)
 	_hud.bind_crew_strip_view(_view)
 	_hud.bind_hazard_manager(_hazards)
+	_hud.bind_grid(_grid)
 
 	_weather = WeatherSystem.new()
 	var weather_seed: int = int(config.get("weather_seed", WeatherSystem.DEFAULT_RUN_SEED))
@@ -200,6 +201,7 @@ func _ready() -> void:
 	EventBus.phase_changed.connect(_on_phase_changed)
 	EventBus.build_mode_changed.connect(_on_build_mode_changed)
 	EventBus.grid_changed.connect(_on_grid_changed)
+	EventBus.block_placed.connect(_on_block_placed)
 	EventBus.companion_recruited.connect(_on_companion_recruited)
 	EventBus.event_modal_opened.connect(_on_event_modal_opened)
 	EventBus.event_modal_closed.connect(_on_event_modal_closed)
@@ -658,6 +660,8 @@ func _exit_tree() -> void:
 		EventBus.build_mode_changed.disconnect(_on_build_mode_changed)
 	if EventBus.grid_changed.is_connected(_on_grid_changed):
 		EventBus.grid_changed.disconnect(_on_grid_changed)
+	if EventBus.block_placed.is_connected(_on_block_placed):
+		EventBus.block_placed.disconnect(_on_block_placed)
 	if EventBus.companion_recruited.is_connected(_on_companion_recruited):
 		EventBus.companion_recruited.disconnect(_on_companion_recruited)
 	if _hud != null and _hud.undo_requested.is_connected(_on_undo_requested):
@@ -705,6 +709,15 @@ func _on_grid_changed() -> void:
 	_fit_view()
 	if _hazards != null and _ops != null:
 		_hazards.set_window_cells(_ops.get_window_cells())
+	if _hud != null:
+		_hud.refresh_special_furniture_buttons()
+
+
+func _on_block_placed(_block_id: StringName, _cell: Vector2i, _occupant_id: int) -> void:
+	if _crew != null and (_cycle == null or _cycle.phase == GameCycle.Phase.DAY):
+		_crew.evaluate_recruitment()
+	if _hud != null:
+		_hud.refresh_special_furniture_buttons()
 
 
 ## 按当前建造模式高亮可建位置（仅白昼有效；夜间与结算强制清零预览与高亮槽）。

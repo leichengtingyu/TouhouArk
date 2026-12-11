@@ -8,82 +8,181 @@ extends RefCounted
 ## - 不持有任何游戏运行态，不引用任何具体角色 ID，也不触碰任何逻辑与碰撞判定。
 
 const ART_MANIFEST_PATH: String = "res://data/art_manifest.json"
+const DOMAIN_SPRITE_DIRS: Array[String] = [
+	"res://assets/sprites/blocks",
+	"res://assets/sprites/crew",
+]
+const ALLOWED_IMAGE_EXTS: Array[String] = ["png", "webp", "jpg", "jpeg"]
 
 var _entries: Dictionary = {}
+var _domain_entries: Dictionary = {}
+var _duplicate_warnings: Array[String] = []
 
 
-## 读取美术清单并缓存可用贴图；返回成功缓存的条目数。
+## 读取美术清单并缓存可用贴图（返回清单条目数以保持 51 条基线兼容），同时递归索引域级贴图目录。
 func load_from_manifest(path: String = ART_MANIFEST_PATH) -> int:
 	_entries.clear()
+	_domain_entries.clear()
+	_duplicate_warnings.clear()
 	var manifest: Dictionary = ConfigLoader.load_dict(path)
-	if manifest.is_empty():
-		return 0
-	var sprites: Dictionary = ConfigLoader.get_dict(manifest, "sprites")
 	var loaded: int = 0
-	for raw_key: Variant in sprites.keys():
-		var key: String = str(raw_key)
-		var raw_entry: Variant = sprites[raw_key]
-		if not (raw_entry is Dictionary):
-			continue
-		var entry: Dictionary = raw_entry as Dictionary
-		var texture_path: String = str(entry.get("texture", ""))
-		if texture_path.is_empty():
-			continue
-		if not ResourceLoader.exists(texture_path):
-			push_warning("CrewArtLibrary: 贴图不存在，回退白盒 -> %s" % texture_path)
-			continue
-		var texture: Texture2D = ResourceLoader.load(texture_path) as Texture2D
-		if texture == null:
-			push_warning("CrewArtLibrary: 贴图加载失败，回退白盒 -> %s" % texture_path)
-			continue
-		var art_scale: Vector2 = Vector2.ONE
-		var scale_value: Variant = entry.get("scale", [1.0, 1.0])
-		if scale_value is Array and (scale_value as Array).size() >= 2:
-			var scale_array: Array = scale_value as Array
-			art_scale = Vector2(float(scale_array[0]), float(scale_array[1]))
-		_entries[key] = {
-			"texture": texture,
-			"scale": art_scale,
-			"anchor": str(entry.get("anchor", "bottom_center")),
-			"z_index": int(entry.get("z_index", 0)),
-		}
-		loaded += 1
+	if not manifest.is_empty():
+		var sprites: Dictionary = ConfigLoader.get_dict(manifest, "sprites")
+		for raw_key: Variant in sprites.keys():
+			var key: String = str(raw_key)
+			var raw_entry: Variant = sprites[raw_key]
+			if not (raw_entry is Dictionary):
+				continue
+			var entry: Dictionary = raw_entry as Dictionary
+			var texture_path: String = str(entry.get("texture", ""))
+			if texture_path.is_empty():
+				continue
+			if not ResourceLoader.exists(texture_path):
+				push_warning("CrewArtLibrary: 贴图不存在，回退白盒 -> %s" % texture_path)
+				continue
+			var texture: Texture2D = ResourceLoader.load(texture_path) as Texture2D
+			if texture == null:
+				push_warning("CrewArtLibrary: 贴图加载失败，回退白盒 -> %s" % texture_path)
+				continue
+			var art_scale: Vector2 = Vector2.ONE
+			var scale_value: Variant = entry.get("scale", [1.0, 1.0])
+			if scale_value is Array and (scale_value as Array).size() >= 2:
+				var scale_array: Array = scale_value as Array
+				art_scale = Vector2(float(scale_array[0]), float(scale_array[1]))
+			_entries[key] = {
+				"texture": texture,
+				"scale": art_scale,
+				"anchor": str(entry.get("anchor", "bottom_center")),
+				"z_index": int(entry.get("z_index", 0)),
+				"path": texture_path,
+			}
+			loaded += 1
+
+	load_domain_sprites()
 	return loaded
 
 
-## 清单里是否有这条贴图条目。
+## 确定性递归扫描域级美术目录（blocks/ 与 crew/），以去扩展名文件名注册新键（绝不覆盖既有清单条目）。
+func load_domain_sprites(dirs: Array[String] = DOMAIN_SPRITE_DIRS) -> int:
+	_domain_entries.clear()
+	var added: int = 0
+	for raw_root: String in dirs:
+		var clean_root: String = raw_root.strip_edges().trim_suffix("/")
+		if clean_root == "" or DirAccess.open(clean_root) == null:
+			continue
+		var rel_files: Array[String] = []
+		_collect_image_files_recursive(clean_root, "", rel_files)
+		rel_files.sort_custom(func(a: String, b: String) -> bool:
+			var la: String = a.to_lower()
+			var lb: String = b.to_lower()
+			return (a < b) if la == lb else (la < lb)
+		)
+		for rel: String in rel_files:
+			var full_path: String = "%s/%s" % [clean_root, rel]
+			var key: String = rel.get_file().get_basename().strip_edges()
+			if key == "":
+				continue
+			if _entries.has(key) or _domain_entries.has(key):
+				var warn_msg: String = "CrewArtLibrary: 检测到重名域级贴图 key '%s'（保留既有条目，忽略 %s）" % [key, full_path]
+				_duplicate_warnings.append(warn_msg)
+				push_warning(warn_msg)
+				continue
+			if not ResourceLoader.exists(full_path):
+				continue
+			var tex: Texture2D = ResourceLoader.load(full_path) as Texture2D
+			if tex == null:
+				continue
+			_domain_entries[key] = {
+				"texture": tex,
+				"scale": Vector2.ONE,
+				"anchor": "bottom_center",
+				"z_index": 0,
+				"path": full_path,
+				"is_domain": true,
+			}
+			added += 1
+	return added
+
+
+static func _collect_image_files_recursive(base_dir: String, rel_prefix: String, out_rel_paths: Array[String]) -> void:
+	var full_dir: String = base_dir if rel_prefix == "" else "%s/%s" % [base_dir, rel_prefix]
+	var dir: DirAccess = DirAccess.open(full_dir)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var entry_name: String = dir.get_next()
+	while entry_name != "":
+		if not entry_name.begins_with("."):
+			var next_rel: String = entry_name if rel_prefix == "" else "%s/%s" % [rel_prefix, entry_name]
+			if dir.current_is_dir():
+				_collect_image_files_recursive(base_dir, next_rel, out_rel_paths)
+			elif ALLOWED_IMAGE_EXTS.has(entry_name.get_extension().to_lower()):
+				out_rel_paths.append(next_rel)
+		entry_name = dir.get_next()
+	dir.list_dir_end()
+
+
+func _get_entry_dict(key: String) -> Dictionary:
+	if _entries.has(key):
+		return _entries[key] as Dictionary
+	if _domain_entries.has(key):
+		return _domain_entries[key] as Dictionary
+	return {}
+
+
+## 清单或域级索引里是否有这条贴图条目。
 func has_entry(key: String) -> bool:
-	return _entries.has(key)
+	return _entries.has(key) or _domain_entries.has(key)
 
 
 ## 取贴图；缺条目返回 null（调用方回退白盒）。
 func get_texture(key: String) -> Texture2D:
-	if not _entries.has(key):
+	var entry: Dictionary = _get_entry_dict(key)
+	if entry.is_empty():
 		return null
-	return _entries[key]["texture"] as Texture2D
+	return entry.get("texture", null) as Texture2D
 
 
 ## 取清单声明的显示缩放；缺条目返回 1:1。
 func get_scale(key: String) -> Vector2:
-	if not _entries.has(key):
+	var entry: Dictionary = _get_entry_dict(key)
+	if entry.is_empty():
 		return Vector2.ONE
-	return _entries[key]["scale"] as Vector2
+	return entry.get("scale", Vector2.ONE) as Vector2
 
 
 ## 取清单声明的锚点；缺条目返回底边中心。
 func get_anchor(key: String) -> String:
-	if not _entries.has(key):
+	var entry: Dictionary = _get_entry_dict(key)
+	if entry.is_empty():
 		return "bottom_center"
-	return str(_entries[key]["anchor"])
+	return str(entry.get("anchor", "bottom_center"))
 
 
 ## 取清单声明的渲染层级；缺条目返回 0。
 func get_z_index(key: String) -> int:
-	if not _entries.has(key):
+	var entry: Dictionary = _get_entry_dict(key)
+	if entry.is_empty():
 		return 0
-	return int(_entries[key].get("z_index", 0))
+	return int(entry.get("z_index", 0))
 
 
-## 当前成功缓存的条目数（自检与调试用）。
+## 是否为域级递归索引条目（用于自动按目标矩形适配尺寸）。
+func is_domain_entry(key: String) -> bool:
+	var entry: Dictionary = _get_entry_dict(key)
+	return bool(entry.get("is_domain", false))
+
+
+## 当前成功缓存的清单条目数（自检与调试用）。
 func get_entry_count() -> int:
 	return _entries.size()
+
+
+## 当前域级递归索引条目数。
+func get_domain_entry_count() -> int:
+	return _domain_entries.size()
+
+
+## 最近一次扫描的重名键告警。
+func get_duplicate_warnings() -> Array[String]:
+	return _duplicate_warnings.duplicate()

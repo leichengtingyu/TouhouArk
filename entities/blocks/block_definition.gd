@@ -21,6 +21,14 @@ var slot_layer: StringName = &"floor_solid"
 var traits: Array[String] = []
 ## 荒诞备注，纯风味文本。
 var note: String = ""
+## 域级贴图键（可选，优先于 BlockVisual 旧映射）。
+var art_key: String = ""
+## 建造栏所属页签（"normal" / "special"）。
+var build_tab: String = "normal"
+## 建造栏短名（可选）。
+var short_name: String = ""
+## 建造栏效果说明（可选）。
+var description: String = ""
 
 
 ## 一行摘要，用于 HUD 与方块表面文字。

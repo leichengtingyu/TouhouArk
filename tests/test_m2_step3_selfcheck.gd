@@ -1018,11 +1018,11 @@ func _test_crew_card_registry_and_virtual_card() -> void:
 		sandbox.free()
 		return
 
-	_check("data/crew_cards.json 成功加载 3 张标准角色卡", registry.get_card_count() == 3)
+	_check("data/crew/ 成功加载 6 张标准角色卡", registry.get_card_count() == 6)
 	var default_captain: Dictionary = registry.get_default_captain_card()
 	_check("默认自机卡正确识别为 reimu（非底层硬编码）", default_captain.get("id", &"") == &"reimu")
 	var recruitables: Array[Dictionary] = registry.get_recruitable_companion_cards()
-	_check("可招募同伴池包含 2 张标准同伴卡", recruitables.size() == 2)
+	_check("可招募同伴池包含 5 张标准同伴卡", recruitables.size() == 5)
 	_check("初始甲板列数基线为 4", crew.get_initial_deck_columns() == 4 and crew.get_net_expanded_columns() == 0)
 
 	# 动态注入虚构测试卡 test_fairy（零代码改动）

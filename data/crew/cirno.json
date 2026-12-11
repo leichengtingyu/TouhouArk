@@ -1,0 +1,41 @@
+{
+	"id": "cirno",
+	"name": "琪露诺",
+	"short_tag": "⑨",
+	"role_tags": ["companion"],
+	"is_default_captain": false,
+	"palette": {
+		"primary": "#4EA8DE",
+		"accent": "#E0FBFC"
+	},
+	"art_key": "cirno",
+	"visual_scale": 0.92,
+	"stats": {
+		"move_speed_mult": 1.15,
+		"repair_rate_mult": 0.78,
+		"bail_rate_mult": 0.90,
+		"breaker_reset_sec": 2.4
+	},
+	"recruit_rule": {
+		"type": "milestone_rule",
+		"unlock_deck_cells": 0,
+		"unlock_required_block": "frost_freezer_1x1",
+		"unlock_requires_any_milestone": false
+	},
+	"traits": [
+		{
+			"type": "compartment_stat_aura",
+			"target": "flood",
+			"stat_key": "leak_inflow_rate",
+			"op": "MULT",
+			"value": -0.35
+		},
+		{
+			"type": "compartment_stat_aura",
+			"target": "flood",
+			"stat_key": "pump_efficiency",
+			"op": "MULT",
+			"value": -0.25
+		}
+	]
+}

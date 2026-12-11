@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_m3_domain_content_selfcheck.gd" id="1_m3domain"]
+
+[node name="M3DomainContentSelfCheck" type="Node"]
+script = ExtResource("1_m3domain")

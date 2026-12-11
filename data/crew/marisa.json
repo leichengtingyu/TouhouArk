@@ -1,0 +1,33 @@
+{
+	"id": "marisa",
+	"name": "雾雨魔理沙",
+	"short_tag": "魔",
+	"role_tags": ["captain_eligible", "companion"],
+	"is_default_captain": false,
+	"palette": {
+		"primary": "#E8C43A",
+		"accent": "#2B2620"
+	},
+	"art_key": "marisa",
+	"visual_scale": 1.0,
+	"stats": {
+		"move_speed_mult": 1.25,
+		"repair_rate_mult": 0.65,
+		"bail_rate_mult": 0.85,
+		"breaker_reset_sec": 2.4
+	},
+	"recruit_rule": {
+		"type": "deck_milestone",
+		"min_net_expanded_cols": 6,
+		"require_upper_deck": true
+	},
+	"traits": [
+		{
+			"type": "wading_slip_timer",
+			"min_water_pct": 30.0,
+			"trigger_sec": 3.0,
+			"stun_sec": 0.6,
+			"cooldown_sec": 4.0
+		}
+	]
+}

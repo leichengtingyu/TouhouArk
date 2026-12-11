@@ -1,0 +1,23 @@
+{
+	"id": "reimu",
+	"name": "博丽灵梦",
+	"short_tag": "灵",
+	"role_tags": ["captain_eligible"],
+	"is_default_captain": true,
+	"palette": {
+		"primary": "#D94A4A",
+		"accent": "#FFF2D6"
+	},
+	"art_key": "crew_reimu",
+	"visual_scale": 1.0,
+	"stats": {
+		"move_speed_mult": 1.0,
+		"repair_rate_mult": 1.0,
+		"bail_rate_mult": 1.0,
+		"breaker_reset_sec": 1.2
+	},
+	"recruit_rule": {
+		"type": "starter"
+	},
+	"traits": []
+}

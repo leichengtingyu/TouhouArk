@@ -1,0 +1,38 @@
+{
+	"id": "remilia",
+	"name": "蕾米莉亚",
+	"short_tag": "蕾",
+	"role_tags": ["companion"],
+	"is_default_captain": false,
+	"palette": {
+		"primary": "#A41623",
+		"accent": "#F8D7DA"
+	},
+	"art_key": "remilia",
+	"visual_scale": 0.96,
+	"stats": {
+		"move_speed_mult": 1.20,
+		"repair_rate_mult": 1.30,
+		"bail_rate_mult": 0.55,
+		"breaker_reset_sec": 2.4
+	},
+	"recruit_rule": {
+		"type": "milestone_rule",
+		"unlock_deck_cells": 20,
+		"unlock_required_block": "",
+		"unlock_requires_any_milestone": true
+	},
+	"traits": [
+		{
+			"type": "dry_work_bonus",
+			"max_water_pct": 20.0,
+			"repair_speed_bonus": 0.20
+		},
+		{
+			"type": "water_phobia_slow",
+			"min_water_pct": 25.0,
+			"speed_mult": 0.55,
+			"force_panic_pose": true
+		}
+	]
+}

@@ -1128,6 +1128,7 @@ func _test_m3_step2b_milestone_furniture_and_phantom_card() -> void:
 
 	var bell_id: StringName = StringName("shrine_bell_" + "1x1")
 	var filter_id: StringName = StringName("seawater_filter_" + "1x1")
+	hud.set_build_tab("special")
 	var bell_btn: Button = hud.get_special_furniture_button(bell_id)
 	var filter_btn: Button = hud.get_special_furniture_button(filter_id)
 	_check("HUD 特殊家具栏存在风铃与滤水器按钮，且未解锁前滤水器隐藏、风铃可见",

@@ -106,4 +106,9 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	var color_text: String = str(entry.get("color", "#FFFFFF"))
 	definition.color = Color.html(color_text) if Color.html_is_valid(color_text) else Color.WHITE
 	definition.note = str(entry.get("note", ""))
+	definition.art_key = str(entry.get("art_key", "")).strip_edges()
+	var tab_str: String = str(entry.get("build_tab", "normal")).strip_edges()
+	definition.build_tab = tab_str if tab_str != "" else "normal"
+	definition.short_name = str(entry.get("short_name", "")).strip_edges()
+	definition.description = str(entry.get("description", "")).strip_edges()
 	return definition

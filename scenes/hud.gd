@@ -130,6 +130,15 @@ var _day_actions: HudDayActions = null
 var _special_furniture_row: HBoxContainer = null
 var _special_furniture_meta: Dictionary = {}
 var _dawn_jade_reward_text: String = ""
+## M3 Step 3b 建造栏常规/特殊双页签（零顶栏高度膨胀）。
+var _grid: GridModel = null
+var _active_build_tab: String = "normal"
+var _build_tab_normal_btn: Button = null
+var _build_tab_special_btn: Button = null
+var _special_tab_dot: ColorRect = null
+var _special_tab_has_new_unlock: bool = false
+var _known_unlocked_flags: Dictionary = {}
+var _normal_tab_buttons: Array[Button] = []
 
 
 ## HUD 占掉的总高度（状态栏 + 工具栏），给 GridView 留顶部留白用。
@@ -295,6 +304,29 @@ func enable_m2(config: Dictionary) -> void:
 	_toolbar_row.add_theme_constant_override("separation", TOOLBAR_SEPARATION)
 	_panel.add_child(_toolbar_row)
 
+	_normal_tab_buttons.clear()
+	_build_tab_normal_btn = _make_button("常规")
+	_build_tab_normal_btn.name = "BuildTabNormal"
+	_build_tab_normal_btn.pressed.connect(func() -> void: set_build_tab("normal"))
+	_toolbar_row.add_child(_build_tab_normal_btn)
+
+	_build_tab_special_btn = _make_button("特殊")
+	_build_tab_special_btn.name = "BuildTabSpecial"
+	_build_tab_special_btn.pressed.connect(func() -> void: set_build_tab("special"))
+	_special_tab_dot = ColorRect.new()
+	_special_tab_dot.name = "SpecialTabDot"
+	_special_tab_dot.color = Color(1.0, 0.82, 0.25, 1.0)
+	_special_tab_dot.size = Vector2(6.0, 6.0)
+	_special_tab_dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_special_tab_dot.offset_left = -7.0
+	_special_tab_dot.offset_top = 2.0
+	_special_tab_dot.offset_right = -1.0
+	_special_tab_dot.offset_bottom = 8.0
+	_special_tab_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_special_tab_dot.visible = false
+	_build_tab_special_btn.add_child(_special_tab_dot)
+	_toolbar_row.add_child(_build_tab_special_btn)
+
 	var furniture_costs: Dictionary = ConfigLoader.get_dict(build, "furniture")
 	var hull_config: Dictionary = ConfigLoader.get_dict(config, "hull")
 	_repair_cost = ConfigLoader.get_int(hull_config, "hull_repair_cost", 10)
@@ -324,10 +356,12 @@ func enable_m2(config: Dictionary) -> void:
 	_undo_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_undo_button.pressed.connect(func() -> void: undo_requested.emit())
 	_toolbar_row.add_child(_undo_button)
+	_normal_tab_buttons.append(_undo_button)
 
 	_repair_button = _make_button("修补船体 (%d)" % _repair_cost)
 	_repair_button.pressed.connect(func() -> void: repair_requested.emit())
 	_toolbar_row.add_child(_repair_button)
+	_normal_tab_buttons.append(_repair_button)
 	_refresh_repair_button()
 	_refresh_undo_button()
 	_refresh_toolbar_highlights()
@@ -348,6 +382,7 @@ func _add_tool_button(text: String, mode: int, icon_key: String = "") -> void:
 	else:
 		button.pressed.connect(func() -> void: EventBus.build_mode_changed.emit(mode))
 	_toolbar_row.add_child(button)
+	_normal_tab_buttons.append(button)
 
 
 ## 家具选择按钮：只发请求信号，由建造交互层决定能不能选。
@@ -356,6 +391,7 @@ func _add_furniture_button(text: String, block_id: StringName, icon_key: String 
 	_furniture_buttons[block_id] = button
 	button.pressed.connect(func() -> void: EventBus.block_selection_requested.emit(block_id))
 	_toolbar_row.add_child(button)
+	_normal_tab_buttons.append(button)
 
 
 func _make_button(text: String, icon_key: String = "", icon_px: int = HUD_TOOLBAR_ICON_SIZE) -> Button:
@@ -1340,6 +1376,11 @@ func bind_event_system(event_system: EventSystem) -> void:
 	refresh_special_furniture_buttons()
 
 
+func bind_grid(grid: GridModel) -> void:
+	_grid = grid
+	refresh_special_furniture_buttons()
+
+
 func _build_day_actions() -> void:
 	if _day_actions != null:
 		return
@@ -1376,17 +1417,8 @@ func get_dawn_jade_reward_text() -> String:
 
 
 func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
-	if _special_furniture_row != null:
+	if _toolbar_row == null or not _special_furniture_meta.is_empty():
 		return
-	_special_furniture_row = HBoxContainer.new()
-	_special_furniture_row.name = "SpecialFurnitureRow"
-	_special_furniture_row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_special_furniture_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_special_furniture_row.offset_top = get_total_height() + 2.0
-	_special_furniture_row.offset_right = -ROW_SIDE_MARGIN
-	_special_furniture_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_special_furniture_row.add_theme_constant_override("separation", 3)
-	add_child(_special_furniture_row)
 
 	var blocks_data: Dictionary = ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH)
 	var entries: Array = []
@@ -1404,38 +1436,117 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var bid: StringName = StringName(id_str)
 		if _furniture_buttons.has(bid):
 			continue
+		var build_tab: String = str(entry.get("build_tab", "normal")).strip_edges()
 		var jade_cost: int = maxi(int(entry.get("spirit_jade_cost", 0)), 0)
 		var req_flag: String = str(entry.get("required_flag", "")).strip_edges()
-		if jade_cost <= 0 and req_flag == "":
+		if build_tab != "special" and jade_cost <= 0 and req_flag == "":
 			continue
-		var scrap_cost: int = ConfigLoader.get_int(furniture_costs, id_str, int(entry.get("cost", 0)))
+		var scrap_cost: int = int(furniture_costs.get(id_str, entry.get("cost", 0)))
+		var max_per_ship: int = maxi(int(entry.get("max_per_ship", 0)), 0)
 		var def: BlockDefinition = BlockCatalog.get_definition(_catalog, bid)
-		var title: String = def.display_name if def != null else str(entry.get("display_name", id_str))
-		var label_text: String = ("%s %d+%d玉" % [title, scrap_cost, jade_cost]) if jade_cost > 0 else ("%s %d" % [title, scrap_cost])
-		var btn: Button = _make_button(label_text)
+		var full_title: String = def.display_name if def != null else str(entry.get("display_name", id_str))
+		var short_name: String = def.short_name if (def != null and def.short_name != "") else str(entry.get("short_name", full_title))
+		var art_key: String = def.art_key if (def != null and def.art_key != "") else str(entry.get("art_key", ""))
+		var desc_text: String = def.description if (def != null and def.description != "") else str(entry.get("description", str(entry.get("note", full_title))))
+		var size_vec: Vector2i = def.size if def != null else Vector2i(int((entry.get("size", {}) as Dictionary).get("x", 1)), int((entry.get("size", {}) as Dictionary).get("y", 1)))
+		var base_label: String = ("%s %d+%d玉" % [short_name, scrap_cost, jade_cost]) if jade_cost > 0 else ("%s %d" % [short_name, scrap_cost])
+
+		var btn: Button = _make_button(base_label, "", 22)
 		btn.name = "SpecialFurniture_%s" % id_str
-		btn.tooltip_text = str(entry.get("note", title))
+		btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		if art_key != "" and _art_lib != null and _art_lib.has_entry(art_key):
+			var icon_tex: Texture2D = _art_lib.get_texture(art_key)
+			if icon_tex != null:
+				btn.icon = icon_tex
+				btn.expand_icon = true
+				btn.add_theme_constant_override("icon_max_width", 22)
+				btn.add_theme_constant_override("h_separation", 2)
+		var cap_text: String = ("限 %d 座" % max_per_ship) if max_per_ship > 0 else "不限"
+		var cost_text: String = ("%d 废料 + %d 奉纳玉" % [scrap_cost, jade_cost]) if jade_cost > 0 else ("%d 废料" % scrap_cost)
+		btn.tooltip_text = "%s（%d×%d · %s）\n花费：%s\n%s" % [full_title, size_vec.x, size_vec.y, cap_text, cost_text, desc_text]
+		var tt_theme: Theme = Theme.new()
+		tt_theme.set_font_size("font_size", "TooltipLabel", 14)
+		btn.theme = tt_theme
 		btn.pressed.connect(func() -> void: EventBus.block_selection_requested.emit(bid))
-		_special_furniture_row.add_child(btn)
+		_toolbar_row.add_child(btn)
 		_furniture_buttons[bid] = btn
-		_special_furniture_meta[bid] = req_flag
+		_special_furniture_meta[bid] = {
+			"required_flag": req_flag,
+			"max_per_ship": max_per_ship,
+			"base_label": base_label,
+		}
+
+
+func set_build_tab(tab_name: String) -> void:
+	var clean: String = "special" if tab_name == "special" else "normal"
+	_active_build_tab = clean
+	if clean == "special":
+		_special_tab_has_new_unlock = false
+	refresh_special_furniture_buttons()
+
+
+func get_build_tab() -> String:
+	return _active_build_tab
+
+
+func get_build_tab_button(tab_name: String) -> Button:
+	return _build_tab_special_btn if tab_name == "special" else _build_tab_normal_btn
+
+
+func is_special_tab_dot_visible() -> bool:
+	return _special_tab_dot != null and _special_tab_dot.visible
+
+
+func _count_placed_block_on_grid(block_id: StringName) -> int:
+	if _grid == null or block_id == &"":
+		return 0
+	var count: int = 0
+	var seen: Dictionary = {}
+	var full: Rect2i = _grid.get_full_bounds()
+	for y: int in range(full.position.y, full.position.y + full.size.y):
+		for x: int in range(full.size.x):
+			var cell: Vector2i = Vector2i(full.position.x + x, y)
+			for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
+				if seen.has(occ.id):
+					continue
+				seen[occ.id] = true
+				if occ.block_type == block_id:
+					count += 1
+	return count
 
 
 func refresh_special_furniture_buttons() -> void:
-	if _special_furniture_row == null:
-		return
-	var any_visible: bool = false
+	var is_special_tab: bool = (_active_build_tab == "special")
+	for nbtn: Button in _normal_tab_buttons:
+		if nbtn != null and is_instance_valid(nbtn):
+			nbtn.visible = not is_special_tab
+
 	for bid_var: Variant in _special_furniture_meta.keys():
 		var bid: StringName = bid_var as StringName
 		var btn: Button = _furniture_buttons.get(bid, null) as Button
-		if btn == null:
+		if btn == null or not is_instance_valid(btn):
 			continue
-		var req_flag: String = str(_special_furniture_meta[bid]).strip_edges()
+		var meta: Dictionary = _special_furniture_meta[bid] as Dictionary
+		var req_flag: String = str(meta.get("required_flag", "")).strip_edges()
 		var unlocked: bool = (req_flag == "") or (_event_system != null and _event_system.has_flag(req_flag))
-		btn.visible = unlocked
-		if unlocked:
-			any_visible = true
-	_special_furniture_row.visible = (_live_phase() == GameCycle.Phase.DAY) and any_visible
+		if req_flag != "" and unlocked and not _known_unlocked_flags.has(req_flag):
+			_known_unlocked_flags[req_flag] = true
+			if not is_special_tab:
+				_special_tab_has_new_unlock = true
+		var max_per_ship: int = int(meta.get("max_per_ship", 0))
+		var base_label: String = str(meta.get("base_label", ""))
+		var placed: int = _count_placed_block_on_grid(bid)
+		var at_cap: bool = (max_per_ship > 0 and placed >= max_per_ship)
+		btn.disabled = at_cap
+		btn.text = ("%s(已建)" % base_label) if at_cap else base_label
+		btn.visible = is_special_tab and unlocked
+
+	if _special_tab_dot != null:
+		_special_tab_dot.visible = _special_tab_has_new_unlock and not is_special_tab
+	if _build_tab_normal_btn != null:
+		_apply_compact_style(_build_tab_normal_btn, not is_special_tab, Color(0.20, 0.38, 0.58, 1.0))
+	if _build_tab_special_btn != null:
+		_apply_compact_style(_build_tab_special_btn, is_special_tab, Color(0.55, 0.40, 0.14, 1.0))
 
 
 func get_special_furniture_button(block_id: StringName) -> Button:

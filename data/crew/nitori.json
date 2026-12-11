@@ -1,0 +1,30 @@
+{
+	"id": "nitori",
+	"name": "河城荷取",
+	"short_tag": "荷",
+	"role_tags": ["captain_eligible", "companion"],
+	"is_default_captain": false,
+	"palette": {
+		"primary": "#2FA8B8",
+		"accent": "#8AF0D8"
+	},
+	"art_key": "nitori",
+	"visual_scale": 0.90,
+	"stats": {
+		"move_speed_mult": 1.0,
+		"repair_rate_mult": 0.90,
+		"bail_rate_mult": 0.65,
+		"breaker_reset_sec": 2.4
+	},
+	"recruit_rule": {
+		"type": "deck_milestone",
+		"min_net_expanded_cols": 3,
+		"require_upper_deck": false
+	},
+	"traits": [
+		{
+			"type": "compartment_pump_aura",
+			"pump_efficiency_bonus": 0.25
+		}
+	]
+}

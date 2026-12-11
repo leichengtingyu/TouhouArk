@@ -477,7 +477,7 @@ func _pose_candidates() -> Array[String]:
 		return ["bail", "work", "idle"]
 	if action == CrewSystem.ACTION_REPAIR or action == CrewSystem.ACTION_BREAKER:
 		return ["work", "bail", "idle"]
-	if _panic:
+	if _panic or (_state.trait_runtime != null and _state.trait_runtime.is_water_phobia_active):
 		return ["panic", "walk", "idle"]
 	if action == CrewSystem.ACTION_MOVING:
 		return ["walk", "idle"]

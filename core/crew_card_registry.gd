@@ -3,12 +3,12 @@ extends RefCounted
 ## 角色数据卡读卡器（主板组件，零具体角色硬编码）。
 ##
 ## 职责边界：
-## - 从 data/crew_cards.json 加载并校验标准角色卡 Schema；
+## - 从 res://data/crew（经 CardLoader 一角一卡加载）或单文件加载并校验标准角色卡 Schema；
 ## - 自机与同伴共享同一套数据结构，为未来多自机选角与 Step 3c 行为芯片预留契约；
 ## - 提供只读查询与测试隔离注入接口（register_card_override / load_from_array），
 ##   保证无需改动底层代码即可动态扩展虚拟角色卡。
 
-const DEFAULT_DATA_PATH: String = "res://data/crew_cards.json"
+const DEFAULT_DATA_PATH: String = "res://data/crew"
 
 ## 缺省属性回退表：卡片未填写某项属性时自动补齐。
 const CREW_DEFAULT_STATS: Dictionary = {
@@ -31,18 +31,41 @@ const RECRUIT_TYPE_DECK_MILESTONE: String = "deck_milestone"
 
 var _cards: Dictionary = {}
 var _order: Array[StringName] = []
+var _loaded_files: Array[String] = []
+var _last_load_errors: Array[String] = []
 
 
-## 从指定 JSON 文件加载角色卡集合。返回是否至少成功加载 1 张合法卡片。
+## 从指定目录（一角一卡）或单 JSON 文件加载角色卡集合。返回是否至少成功加载 1 张合法卡片。
 func load_from_file(path: String = DEFAULT_DATA_PATH) -> bool:
-	var data: Dictionary = ConfigLoader.load_dict(path)
-	if data.is_empty():
+	clear()
+	var load_res: Dictionary = CardLoader.load_card_entries(path)
+	for f: Variant in load_res.get("files_loaded", []) as Array:
+		_loaded_files.append(str(f))
+	for err: Variant in load_res.get("errors", []) as Array:
+		_last_load_errors.append(str(err))
+	var raw_cards: Array = load_res.get("cards", []) as Array
+	if raw_cards.is_empty():
 		return false
-	var raw_cards: Variant = data.get("cards", null)
-	if not (raw_cards is Array):
-		push_error("CrewCardRegistry: %s 缺少有效的 cards 数组" % path)
-		return false
-	return load_from_array(raw_cards as Array)
+	return _append_cards_from_array(raw_cards) > 0
+
+
+func _append_cards_from_array(cards: Array) -> int:
+	var loaded: int = 0
+	for item: Variant in cards:
+		if not (item is Dictionary):
+			push_warning("CrewCardRegistry: 跳过非字典角色卡条目")
+			continue
+		if register_card_override(item as Dictionary):
+			loaded += 1
+	return loaded
+
+
+func get_loaded_files() -> Array[String]:
+	return _loaded_files.duplicate()
+
+
+func get_last_load_errors() -> Array[String]:
+	return _last_load_errors.duplicate()
 
 
 ## 清空当前读卡器并从内存数组加载（单测隔离用）。
@@ -62,6 +85,8 @@ func load_from_array(cards: Array) -> bool:
 func clear() -> void:
 	_cards.clear()
 	_order.clear()
+	_loaded_files.clear()
+	_last_load_errors.clear()
 
 
 ## 注册或覆写单张角色卡（支持单测零副作用动态注入虚拟测试卡）。
@@ -172,6 +197,9 @@ static func _normalize_recruit_rule(raw: Variant) -> Dictionary:
 	if rule_type == RECRUIT_TYPE_DECK_MILESTONE:
 		normalized["min_net_expanded_cols"] = maxi(int(dict.get("min_net_expanded_cols", 0)), 0)
 		normalized["require_upper_deck"] = bool(dict.get("require_upper_deck", false))
+	normalized["unlock_deck_cells"] = maxi(int(dict.get("unlock_deck_cells", 0)), 0)
+	normalized["unlock_required_block"] = str(dict.get("unlock_required_block", "")).strip_edges()
+	normalized["unlock_requires_any_milestone"] = bool(dict.get("unlock_requires_any_milestone", false))
 	return normalized
 
 

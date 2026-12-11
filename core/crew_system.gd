@@ -132,6 +132,9 @@ class CompanionState:
 	func get_night_slip_count() -> int:
 		return trait_runtime.night_slip_count if trait_runtime != null else 0
 
+	func is_water_phobia_active() -> bool:
+		return trait_runtime != null and trait_runtime.is_water_phobia_active
+
 
 var _grid: GridModel = null
 var _ops: M2DeckOps = null
@@ -149,6 +152,8 @@ var _retarget_timer: float = 0.0
 
 var _companions: Array[CompanionState] = []
 var _recruited_ids: Dictionary = {}
+## 里程碑家具 ID 集合（spirit_jade_cost > 0，纯数据加载，支持单测动态注册）。
+var _milestone_block_ids: Dictionary = {}
 ## 单同伴独立职责覆写：card_id (String) -> OVERRIDE_*
 var _stance_overrides: Dictionary = {}
 ## 当夜同伴协作贡献统计：card_id (StringName) -> Dictionary
@@ -197,6 +202,7 @@ func setup(
 func dispose() -> void:
 	for comp: CompanionState in _companions:
 		CrewTraits.clear_pump_aura(comp.trait_runtime, _flood)
+		CrewTraits.clear_stat_aura(comp.trait_runtime, _flood)
 	if EventBus.phase_changed.is_connected(_on_phase_changed):
 		EventBus.phase_changed.disconnect(_on_phase_changed)
 	if EventBus.grid_changed.is_connected(_on_grid_changed):
@@ -550,17 +556,78 @@ func evaluate_recruitment() -> Array[StringName]:
 
 func _matches_recruit_rule(rule: Dictionary) -> bool:
 	var rule_type: String = str(rule.get("type", CrewCardRegistry.RECRUIT_TYPE_STARTER))
-	match rule_type:
-		CrewCardRegistry.RECRUIT_TYPE_DECK_MILESTONE:
-			var min_cols: int = int(rule.get("min_net_expanded_cols", 0))
-			var need_upper: bool = bool(rule.get("require_upper_deck", false))
-			if get_net_expanded_columns() < min_cols:
-				return false
-			if need_upper and not has_upper_deck():
-				return false
-			return true
-		_:
+	if rule_type != CrewCardRegistry.RECRUIT_TYPE_DECK_MILESTONE and rule_type != "milestone_rule":
+		return false
+	if rule_type == CrewCardRegistry.RECRUIT_TYPE_DECK_MILESTONE:
+		var min_cols: int = int(rule.get("min_net_expanded_cols", 0))
+		var need_upper: bool = bool(rule.get("require_upper_deck", false))
+		if get_net_expanded_columns() < min_cols:
 			return false
+		if need_upper and not has_upper_deck():
+			return false
+
+	var min_cells: int = int(rule.get("unlock_deck_cells", 0))
+	if min_cells > 0:
+		var cur_cells: int = (_ops.get_total_deck_columns() * 2) if _ops != null else 0
+		if cur_cells < min_cells:
+			return false
+
+	var req_block: String = str(rule.get("unlock_required_block", "")).strip_edges()
+	if req_block != "" and not _has_placed_block(StringName(req_block)):
+		return false
+
+	if bool(rule.get("unlock_requires_any_milestone", false)) and not _has_any_milestone_block():
+		return false
+
+	return true
+
+
+func register_milestone_block_id(block_id: StringName) -> void:
+	if block_id != &"":
+		_milestone_block_ids[block_id] = true
+
+
+func _reload_milestone_block_ids(path: String = ConfigLoader.BLOCKS_DATA_PATH) -> void:
+	_milestone_block_ids.clear()
+	var data: Dictionary = ConfigLoader.load_dict(path)
+	for list_key: String in ["blocks", "milestone_blocks"]:
+		var raw_list: Variant = data.get(list_key, [])
+		if raw_list is Array:
+			for entry_var: Variant in raw_list as Array:
+				if entry_var is Dictionary:
+					var entry: Dictionary = entry_var as Dictionary
+					if int(entry.get("spirit_jade_cost", 0)) > 0:
+						var bid: String = str(entry.get("id", "")).strip_edges()
+						if bid != "":
+							_milestone_block_ids[StringName(bid)] = true
+
+
+func _has_placed_block(block_id: StringName) -> bool:
+	if _grid == null or block_id == &"":
+		return false
+	var full: Rect2i = _grid.get_full_bounds()
+	for y: int in range(full.position.y, full.position.y + full.size.y):
+		for x: int in range(full.size.x):
+			var cell: Vector2i = Vector2i(full.position.x + x, y)
+			for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
+				if occ.block_type == block_id:
+					return true
+	return false
+
+
+func _has_any_milestone_block() -> bool:
+	if _grid == null:
+		return false
+	if _milestone_block_ids.is_empty():
+		_reload_milestone_block_ids()
+	var full: Rect2i = _grid.get_full_bounds()
+	for y: int in range(full.position.y, full.position.y + full.size.y):
+		for x: int in range(full.size.x):
+			var cell: Vector2i = Vector2i(full.position.x + x, y)
+			for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
+				if _milestone_block_ids.has(occ.block_type):
+					return true
+	return false
 
 
 func _spawn_companion(card: Dictionary) -> bool:
@@ -668,6 +735,8 @@ func _sync_companion_pump_aura(comp: CompanionState) -> void:
 	if comp == null:
 		return
 	CrewTraits.sync_pump_aura(comp.trait_runtime, comp.cell, _flood)
+	CrewTraits.sync_stat_aura(comp.trait_runtime, comp.cell, _flood)
+	CrewTraits.evaluate_water_phobia(comp.trait_runtime, comp.cell, _flood)
 
 
 func _sync_all_pump_auras() -> void:
@@ -985,7 +1054,8 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 				if dist <= HazardManager.REACH_RADIUS:
 					comp.action = ACTION_REPAIR
 					var was_unresolved: bool = not target_h.is_resolved()
-					_hazards.repair_target(target_h, avail_dt, comp.get_repair_rate_mult())
+					var dry_bonus: float = CrewTraits.get_dry_work_repair_bonus(comp.trait_runtime, comp.cell, _flood)
+					_hazards.repair_target(target_h, avail_dt, comp.get_repair_rate_mult() + dry_bonus)
 					var now_resolved: bool = not is_instance_valid(target_h) or target_h.is_resolved()
 					if was_unresolved and now_resolved:
 						_record_repair_completed(comp.card_id, 1)
@@ -1080,8 +1150,11 @@ func _compute_move_speed(comp: CompanionState, next_cell: Vector2i) -> float:
 		tile_mult = _grid.get_speed_multiplier(next_cell)
 	var wading_mult: float = 1.0
 	if _flood != null:
-		wading_mult = _flood.get_wading_speed_multiplier(comp.cell)
-	return maxf(BASE_MOVE_SPEED * comp.get_move_speed_mult() * tile_mult * wading_mult, 1.0)
+		var has_immunity: bool = comp.trait_runtime != null and comp.trait_runtime.has_wade_immunity
+		if not has_immunity:
+			wading_mult = _flood.get_wading_speed_multiplier(comp.cell)
+	var phobia_mult: float = CrewTraits.evaluate_water_phobia(comp.trait_runtime, comp.cell, _flood)
+	return maxf(BASE_MOVE_SPEED * comp.get_move_speed_mult() * tile_mult * wading_mult * phobia_mult, 1.0)
 
 
 func _collect_compartment_stand_cells(compartment: FloodSystem.Compartment) -> Array[Vector2i]:
@@ -1184,6 +1257,7 @@ func import_state(data: Dictionary) -> void:
 		return
 	for comp: CompanionState in _companions:
 		CrewTraits.clear_pump_aura(comp.trait_runtime, _flood)
+		CrewTraits.clear_stat_aura(comp.trait_runtime, _flood)
 	_companions.clear()
 	_recruited_ids.clear()
 	_stance_overrides.clear()

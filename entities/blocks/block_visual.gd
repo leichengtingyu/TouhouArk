@@ -102,6 +102,7 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 	_base_color = definition.color
 	_base_text = _label.text
 	_is_powered_device = definition.traits.has("powered_pump") or definition.id == &"pump_1x1"
+	_art_key = definition.art_key.strip_edges()
 
 	_setup_art_sprite(pixel_size)
 	if _art_sprite != null:
@@ -119,7 +120,8 @@ static func _get_art_library() -> CrewArtLibrary:
 
 
 func _setup_art_sprite(pixel_size: Vector2) -> void:
-	_art_key = str(ART_BLOCK_KEYS.get(block_id, ""))
+	if _art_key.is_empty():
+		_art_key = str(ART_BLOCK_KEYS.get(block_id, ""))
 	if _art_key.is_empty():
 		return
 	var lib: CrewArtLibrary = _get_art_library()
@@ -133,6 +135,11 @@ func _setup_art_sprite(pixel_size: Vector2) -> void:
 	_art_sprite.texture = tex
 	_art_sprite.centered = false
 	var art_scale: Vector2 = lib.get_scale(_art_key)
+	if lib.is_domain_entry(_art_key):
+		var tex_size: Vector2 = tex.get_size()
+		if tex_size.x > 0.0 and tex_size.y > 0.0:
+			var fit_scale: float = minf(pixel_size.x / tex_size.x, pixel_size.y / tex_size.y)
+			art_scale = Vector2(fit_scale, fit_scale)
 	_art_sprite.scale = art_scale
 	_art_sprite.z_index = lib.get_z_index(_art_key)
 	var art_size: Vector2 = tex.get_size() * art_scale
