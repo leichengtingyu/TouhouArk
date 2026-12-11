@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://8ihjnqdldtds"
-path="res://.godot/imported/evt_milestone_day2_voyage.png-bd24293c737ccc31b276a955ae898aa5.ctex"
+uid="uid://dv2oj8d3g88te"
+path="res://.godot/imported/evt_bg_deck_dawn.png-69e5d9fed57222cb38e6e14efaa505d0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/events/evt_milestone_day2_voyage.png"
-dest_files=["res://.godot/imported/evt_milestone_day2_voyage.png-bd24293c737ccc31b276a955ae898aa5.ctex"]
+source_file="res://assets/sprites/events/generic/evt_bg_deck_dawn.png"
+dest_files=["res://.godot/imported/evt_bg_deck_dawn.png-69e5d9fed57222cb38e6e14efaa505d0.ctex"]
 
 [params]
 

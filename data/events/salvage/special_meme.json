@@ -5,19 +5,26 @@
 			"id": "salvage_seawater_filter",
 			"pool": "salvage",
 			"priority": 10,
-			"weight": 30,
+			"weight": 18,
 			"unique_per_run": true,
 			"cooldown_days": 0,
 			"title": "【特大喜讯】我打捞到“海水过滤器”了！！！",
-			"body": "海面上漂来一只印满夸张广告词的防潮木箱，里面装着一台号称“永不跳闸、喝了就能修船”的河童牌海水过滤器，附带一捆铜线和几枚塞钱币。",
+			"body": "渔网刚拉上甲板，一只贴满可疑广告封条的木桶便闪起刺眼金光。灵梦鬼使神差喊出那句离谱台词后，自己先僵在了原地——\n“等等，我们这船压根没有口渴条，捞这玩意到底有什么用啊？！”",
 			"illustration_key": "evt_special_seawater_filter",
-			"speaker_card_id": "",
-			"conditions": [],
+			"speaker_card_id": "reimu",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 2
+					}
+				}
+			],
 			"options": [
 				{
-					"id": "circuit_mod",
-					"label": "电路淡化魔改",
-					"effect_hint": "3 天内全船跳闸阈值 +15.0%",
+					"id": "desalinate_circuit",
+					"label": "接进水路淡化防短路",
+					"effect_hint": "2 天内全船跳闸阈值 +12%",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
@@ -27,29 +34,30 @@
 								"target": "flood",
 								"stat_key": "power_trip_threshold_pct",
 								"op": "ADD",
-								"value": 15.0,
-								"duration_days": 3
+								"value": 12.0,
+								"duration_days": 2
 							}
 						}
 					]
 				},
 				{
-					"id": "filter_sieve",
-					"label": "滤水筛料",
-					"effect_hint": "废料 +15 · 奉纳玉 +1 · 解锁海水过滤旗标",
-					"conditions": [],
+					"id": "unlock_blueprint",
+					"label": "拆解滤芯留作镇船蓝图",
+					"effect_hint": "[需废料 >= 4] 废料 -4 · 解锁限定设施「魔改海水过滤器」",
+					"conditions": [
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
+					],
 					"hide_if_locked": false,
 					"effects": [
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": 15
-							}
-						},
-						{
-							"type": "add_spirit_jade",
-							"params": {
-								"amount": 1
+								"amount": -4
 							}
 						},
 						{
@@ -58,28 +66,34 @@
 								"flag": "unlocked_seawater_filter",
 								"value": true
 							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "已解锁限定蓝图：魔改海水过滤器！"
+							}
 						}
 					]
 				},
 				{
 					"id": "scrap_copper",
-					"label": "识破广告拆铜线",
-					"effect_hint": "废料 +30",
+					"label": "识破劣质广告拆铜卖钱",
+					"effect_hint": "废料 +14",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": 30
+								"amount": 14
 							}
 						}
 					]
 				},
 				{
 					"id": "kappa_ultimate_mod",
-					"label": "河童终极魔改",
-					"effect_hint": "[需同舱泵光环词条] 3 天内跳闸阈值 +15.0% 且泵效 +15% · 奉纳玉 +1 · 解锁海水过滤",
+					"label": "【河童工坊】荷取现场魔改！",
+					"effect_hint": "[需同舱泵光环词条] 免费解锁「魔改海水过滤器」· 今夜泵效 +12%",
 					"conditions": [
 						{
 							"type": "has_crew_trait",
@@ -91,13 +105,10 @@
 					"hide_if_locked": false,
 					"effects": [
 						{
-							"type": "add_temp_modifier",
+							"type": "set_flag",
 							"params": {
-								"target": "flood",
-								"stat_key": "power_trip_threshold_pct",
-								"op": "ADD",
-								"value": 15.0,
-								"duration_days": 3
+								"flag": "unlocked_seawater_filter",
+								"value": true
 							}
 						},
 						{
@@ -105,9 +116,251 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "pump_efficiency",
+								"op": "MULT",
+								"value": 0.12,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "河童魔改完成！解锁蓝图并获今夜泵效 +12%"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_big_fat_fish",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 2,
+			"unique_per_run": true,
+			"cooldown_days": 0,
+			"title": "【极稀有奇遇】天降蓝色大肥鱼！",
+			"body": "渔网沉得像挂住了整座礁石——拖上来一看，竟是一只头顶巨大旧铁盆、摇着蓝白鲸尾的圆滚滚神秘妖怪娘！她抱着空碗眼泪汪汪地扯住灵梦袖口：\n“主人给口白饭吃吧，只要饭管够，我可是全海最强的开源机制怪，绝不偷偷摸鱼把活外包给杭州老乡……大概！”",
+			"illustration_key": "evt_special_big_fat_fish",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 3
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "feed_white_rice",
+					"label": "管够白米饭！让她写套防洪插件",
+					"effect_hint": "[需废料 >= 10] 废料 -10 · 奉纳玉 +2 · 5天泵效+35%/修补-0.5s · 解锁算力锅蓝图",
+					"conditions": [
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 10
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -10
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 2
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "MULT",
+								"value": 0.35,
+								"duration_days": 5
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
 								"op": "ADD",
-								"value": 0.15,
-								"duration_days": 3
+								"value": -0.5,
+								"duration_days": 5
+							}
+						},
+						{
+							"type": "set_flag",
+							"params": {
+								"flag": "unlocked_big_fat_fish_pot",
+								"value": true
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "开源机制怪发力！解锁限定蓝图「大肥鱼的铁盆算力锅」"
+							}
+						}
+					]
+				},
+				{
+					"id": "borrow_iron_basin",
+					"label": "白饭太贵养不起，铁盆借我舀水！",
+					"effect_hint": "5天跳闸阈值+25% / 进水速率-30% · 船体 +3",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 25.0,
+								"duration_days": 5
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": -0.30,
+								"duration_days": 5
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 3
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "借来神奇大铁盆：5 天进入超级防洪态！"
+							}
+						}
+					]
+				},
+				{
+					"id": "outsource_to_fellow",
+					"label": "默许她叫“杭州老乡”代工平息鱼灾",
+					"effect_hint": "废料 +45 · 奉纳玉 +2",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 45
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 2
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "鱼灾平息，收获惊人代工红利！"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_red_tub",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 16,
+			"unique_per_run": true,
+			"cooldown_days": 0,
+			"title": "红澡盆与“破墙启动”！",
+			"body": "浓雾里划来一只极度违和的鲜红色大澡盆，盆里没人，只留着半块被人一拳轰穿的白石灰墙板，和一张被浪打湿的纸条：\n“别人开游艇我划盆，没捞到海水过滤器，绝不认命——启动！！！”",
+			"illustration_key": "evt_special_red_tub",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "saw_tub_bucket",
+					"label": "把红澡盆锯开当超大舀水桶",
+					"effect_hint": "今夜泵效 +12% · 废料 +4",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "MULT",
+								"value": 0.12,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
+					]
+				},
+				{
+					"id": "strip_wall_frame",
+					"label": "拆下整块木框墙板凑建材",
+					"effect_hint": "废料 +9",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 9
+							}
+						}
+					]
+				},
+				{
+					"id": "shout_filter_back",
+					"label": "【联动彩蛋】朝雾里大喊：“回来吧！我捞到海水过滤器了！”",
+					"effect_hint": "[需已解锁海水过滤器] 废料 +12 · 奉纳玉 +1",
+					"conditions": [
+						{
+							"type": "flag_is",
+							"params": {
+								"flag": "unlocked_seawater_filter",
+								"value": true
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 12
 							}
 						},
 						{
@@ -117,10 +370,9 @@
 							}
 						},
 						{
-							"type": "set_flag",
+							"type": "emit_toast",
 							"params": {
-								"flag": "unlocked_seawater_filter",
-								"value": true
+								"message": "浓雾里飞回一袋致敬礼金：废料 +12 · 奉纳玉 +1！"
 							}
 						}
 					]

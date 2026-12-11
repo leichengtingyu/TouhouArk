@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c2uqorsnupgqy"
-path="res://.godot/imported/salvaged_seawater_filter.png-c00dd699f5ad8161312e4e7d9cd1be7d.ctex"
+uid="uid://deh1airsj5ngq"
+path="res://.godot/imported/evt_weather_thunder_crate.png-0845b5f3e0889ef7ea03ad8d46305733.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/events/salvaged_seawater_filter.png"
-dest_files=["res://.godot/imported/salvaged_seawater_filter.png-c00dd699f5ad8161312e4e7d9cd1be7d.ctex"]
+source_file="res://assets/sprites/events/weather/evt_weather_thunder_crate.png"
+dest_files=["res://.godot/imported/evt_weather_thunder_crate.png-0845b5f3e0889ef7ea03ad8d46305733.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cjlk2p5luo5xr"
-path="res://.godot/imported/evt_special_big_fat_fish.png-effbdbc37743c9251810966e12762a74.ctex"
+uid="uid://quspwoync0y3"
+path="res://.godot/imported/evt_special_red_tub.png-bf0609cac613a9a58ec1ce82cad5c022.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/events/evt_special_big_fat_fish.png"
-dest_files=["res://.godot/imported/evt_special_big_fat_fish.png-effbdbc37743c9251810966e12762a74.ctex"]
+source_file="res://assets/sprites/events/special/evt_special_red_tub.png"
+dest_files=["res://.godot/imported/evt_special_red_tub.png-bf0609cac613a9a58ec1ce82cad5c022.ctex"]
 
 [params]
 

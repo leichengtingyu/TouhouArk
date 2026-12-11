@@ -718,6 +718,16 @@ func _apply_night_pressure_profile() -> void:
 		0.25,
 		maxf(_dd_max_rate_multiplier * 2.0, 4.0)
 	)
+	var event_rate_mult: float = clampf(
+		_stat_modifiers.evaluate(1.0, &"spawn_rate_multiplier"),
+		0.5,
+		2.5
+	)
+	mod_rate_mult = clampf(
+		mod_rate_mult * event_rate_mult,
+		0.25,
+		maxf(_dd_max_rate_multiplier * 2.0, 4.0)
+	)
 	var min_interval: float = minf(_base_spawn_interval, MIN_EFFECTIVE_SPAWN_INTERVAL_SEC)
 	_spawn_interval = maxf(_base_spawn_interval / mod_rate_mult, min_interval)
 

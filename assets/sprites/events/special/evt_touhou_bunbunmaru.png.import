@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4xyuoa6vg8r5"
-path="res://.godot/imported/evt_special_red_tub.png-f423d5693e2c62f8f64097a9428d9703.ctex"
+uid="uid://b8ruvrql3mv3j"
+path="res://.godot/imported/evt_touhou_bunbunmaru.png-ef83b45d24de60e00436f5ea89058d53.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/events/evt_special_red_tub.png"
-dest_files=["res://.godot/imported/evt_special_red_tub.png-f423d5693e2c62f8f64097a9428d9703.ctex"]
+source_file="res://assets/sprites/events/special/evt_touhou_bunbunmaru.png"
+dest_files=["res://.godot/imported/evt_touhou_bunbunmaru.png-ef83b45d24de60e00436f5ea89058d53.ctex"]
 
 [params]
 

@@ -9,8 +9,8 @@
 			"unique_per_run": false,
 			"cooldown_days": 2,
 			"title": "避雷漂流箱",
-			"body": "海况预告显示今晚有强电磁脉冲袭来，恰好一只贴着避雷符的密封箱顺浪漂到船边，箱内缠着绝缘线圈与备用木札。",
-			"illustration_key": "evt_salvage_insulated_crate",
+			"body": "远海雷云压得极低，空气里弥漫着焦糊的静电味。恰好一只贴满焦边避雷符的铜角密封箱顺浪漂到船边，箱缝里不时窜出细碎的蓝白电弧。",
+			"illustration_key": "evt_weather_thunder_crate",
 			"speaker_card_id": "",
 			"conditions": [
 				{
@@ -24,41 +24,54 @@
 				{
 					"id": "grounding_coil",
 					"label": "改装接地线圈",
-					"effect_hint": "2 天内全船跳闸阈值 +10.0%",
-					"conditions": [],
+					"effect_hint": "[需废料 >= 4] 废料 -4 · 今夜全船跳闸阈值 +12%",
+					"conditions": [
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
+					],
 					"hide_if_locked": false,
 					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
 								"target": "flood",
 								"stat_key": "power_trip_threshold_pct",
 								"op": "ADD",
-								"value": 10.0,
-								"duration_days": 2
+								"value": 12.0,
+								"duration_days": 1
 							}
 						}
 					]
 				},
 				{
 					"id": "salvage_insulator",
-					"label": "拆取绝缘铜材",
-					"effect_hint": "废料 +18",
+					"label": "远远拆取绝缘铜材",
+					"effect_hint": "废料 +7",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": 18
+								"amount": 7
 							}
 						}
 					]
 				},
 				{
-					"id": "offer_amulet",
-					"label": "冒雷强捞避雷木札",
-					"effect_hint": "船体 -1 · 奉纳玉 +1 · 废料 +6",
+					"id": "force_open_offering",
+					"label": "冒雷强撬供奉暗格",
+					"effect_hint": "船体 -1 · 奉纳玉 +1",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
@@ -73,12 +86,6 @@
 							"params": {
 								"amount": 1
 							}
-						},
-						{
-							"type": "add_scrap",
-							"params": {
-								"amount": 6
-							}
 						}
 					]
 				}
@@ -92,8 +99,8 @@
 			"unique_per_run": false,
 			"cooldown_days": 2,
 			"title": "浪尖沉船补给",
-			"body": "巨浪将一截破旧沉船的物资桁架推到了船舷外侧。趁浪头未至，可以捞起整捆木料或趁机加固今晚的抗冲击修补工具。",
-			"illustration_key": "evt_salvage_crest_wreck",
+			"body": "几丈高的恶浪把一截沉船物资桁架直接推到了船舷外侧。木架上绑着整捆干木料和一个漆皮斑驳的抢修箱，再犹豫两秒就会被下一波浪头吞进海底。",
+			"illustration_key": "evt_weather_wave_wreck",
 			"speaker_card_id": "",
 			"conditions": [
 				{
@@ -105,30 +112,30 @@
 			],
 			"options": [
 				{
-					"id": "reinforce_hull",
-					"label": "拼装护舷木桁",
-					"effect_hint": "船体 +1 · 废料 +8",
+					"id": "haul_cargo_risky",
+					"label": "顶浪强拽整捆散材",
+					"effect_hint": "废料 +12 · 船体 -1",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
-							"type": "modify_hull",
+							"type": "add_scrap",
 							"params": {
-								"delta": 1
+								"amount": 12
 							}
 						},
 						{
-							"type": "add_scrap",
+							"type": "modify_hull",
 							"params": {
-								"amount": 8
+								"delta": -1
 							}
 						}
 					]
 				},
 				{
 					"id": "fast_patch_kit",
-					"label": "整理抢修速补包",
-					"effect_hint": "1 天内危机修补耗时 -0.6s",
+					"label": "翻出抢修速补包",
+					"effect_hint": "今夜危机修补耗时 -0.35s",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
@@ -138,23 +145,145 @@
 								"target": "hazard",
 								"stat_key": "repair_seconds",
 								"op": "ADD",
-								"value": -0.6,
+								"value": -0.35,
 								"duration_days": 1
 							}
 						}
 					]
 				},
 				{
-					"id": "haul_cargo",
-					"label": "整捆打捞散材",
-					"effect_hint": "废料 +20",
+					"id": "emergency_patch",
+					"label": "顺手捡板应急补船",
+					"effect_hint": "[需废料 >= 4] 废料 -4 · 船体 +1",
+					"conditions": [
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_reef_crate",
+			"pool": "salvage",
+			"priority": 5,
+			"weight": 25,
+			"unique_per_run": false,
+			"cooldown_days": 2,
+			"title": "雾礁卡壳的旧货箱",
+			"body": "浓重海雾里突然探出几根湿漉漉的漆黑暗礁，船底擦着礁石边缘惊险滑过。礁缝里死死卡着一只长满海藻的沉船铁木箱，拿竹竿够得着，但船靠太近随时会刮伤船底。",
+			"illustration_key": "evt_weather_reef_mist",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip_type": "hazard_target_bias"
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "waterproof_tarpaulin",
+					"label": "挑回防水油布堵底舱",
+					"effect_hint": "今夜全船破洞进水速率 -15%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": -0.15,
+								"duration_days": 1
+							}
+						}
+					]
+				},
+				{
+					"id": "hook_nails",
+					"label": "远远勾回零散木钉",
+					"effect_hint": "废料 +7",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": 20
+								"amount": 7
+							}
+						}
+					]
+				},
+				{
+					"id": "scrape_for_jade",
+					"label": "贴礁硬拽铁木箱",
+					"effect_hint": "船体 -1 · 奉纳玉 +1",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						}
+					]
+				},
+				{
+					"id": "fast_dash_snatch",
+					"label": "【高速掠礁】飞身一把顺走！",
+					"effect_hint": "[需深水打滑词条] 免掉血获奉纳玉 +1 · 今夜破洞进水速率 +10%",
+					"conditions": [
+						{
+							"type": "has_crew_trait",
+							"params": {
+								"trait_type": "wading_slip_timer"
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": 0.10,
+								"duration_days": 1
 							}
 						}
 					]

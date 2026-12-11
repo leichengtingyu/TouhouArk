@@ -1,0 +1,185 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "salvage_murasa_ladle",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 18,
+			"unique_per_run": false,
+			"cooldown_days": 3,
+			"title": "“能把舀子借我一下吗？”",
+			"body": "船舷外的海雾里突然探出一顶白色海军帽，少女笑嘻嘻地伸出手：“打扰一下～看你们舀水挺辛苦的，能把船上的木舀借我用用吗？”话音刚落，一根冰冷的铁锚链“哐当”一声搭上了船栏。",
+			"illustration_key": "evt_touhou_murasa_ladle",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "hand_bottomless_ladle",
+					"label": "按古老习俗递给她敲掉底的破瓢",
+					"effect_hint": "今夜破洞进水速率 -15% · 废料 +4",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": -0.15,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
+					]
+				},
+				{
+					"id": "accept_bailing_duel",
+					"label": "“比比谁舀得快！”接下沉船挑战",
+					"effect_hint": "奉纳玉 +1 · 今夜破洞进水速率 +15%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": 0.15,
+								"duration_days": 1
+							}
+						}
+					]
+				},
+				{
+					"id": "saw_anchor_chain",
+					"label": "趁她没注意默默锯走一截多余铁链",
+					"effect_hint": "废料 +8",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 8
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_remilia_water",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 16,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "红魔大小姐的“流动海水恐惧症”",
+			"body": "一艘撑着蕾丝遮阳伞的精致小艇漂到船边，里面缩着一位抱头蹲防、死活不敢碰溅起浪花的红魔大小姐：“别、别把流动的海水甩过来！快把这箱碍事的红茶搬走，随便赏你们点什么！”",
+			"illustration_key": "evt_touhou_remilia_water",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "raise_boat_floor",
+					"label": "掏木板帮她垫高艇底挡住浪花",
+					"effect_hint": "[需废料 >= 5] 废料 -5 · 奉纳玉 +1",
+					"conditions": [
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 5
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -5
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						}
+					]
+				},
+				{
+					"id": "take_tea_crate",
+					"label": "顺手捞走飘在外圈的洋馆红茶木箱",
+					"effect_hint": "废料 +7",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						}
+					]
+				},
+				{
+					"id": "strip_gilded_bumper",
+					"label": "厚着脸皮拆她小艇的红魔防撞木",
+					"effect_hint": "[需废料 >= 3] 废料 -3 · 船体 +1",
+					"conditions": [
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 3
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -3
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

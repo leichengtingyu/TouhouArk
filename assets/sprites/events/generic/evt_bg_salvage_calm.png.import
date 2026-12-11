@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c8ux254j2h0ds"
-path="res://.godot/imported/evt_weather_thunder_crate.png-685c3c1114b025721bf040f06150dd32.ctex"
+uid="uid://cjjpjxu74vqaa"
+path="res://.godot/imported/evt_bg_salvage_calm.png-ba14961b04740d899f393a3952fcbac9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/events/evt_weather_thunder_crate.png"
-dest_files=["res://.godot/imported/evt_weather_thunder_crate.png-685c3c1114b025721bf040f06150dd32.ctex"]
+source_file="res://assets/sprites/events/generic/evt_bg_salvage_calm.png"
+dest_files=["res://.godot/imported/evt_bg_salvage_calm.png-ba14961b04740d899f393a3952fcbac9.ctex"]
 
 [params]
 

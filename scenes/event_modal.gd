@@ -538,8 +538,13 @@ func _refresh_speaker_badge() -> void:
 
 	_ensure_art_library()
 	var tex: Texture2D = null
-	if not _whitebox_mode and _art_library != null and art_key != "":
-		tex = _art_library.get_texture("%s_idle" % art_key)
+	if not _whitebox_mode and _art_library != null:
+		if art_key != "":
+			tex = _art_library.get_texture("%s_idle" % art_key)
+			if tex == null and art_key.begins_with("crew_"):
+				tex = _art_library.get_texture("%s_idle" % art_key.trim_prefix("crew_"))
+		if tex == null:
+			tex = _art_library.get_texture("%s_idle" % speaker_id)
 
 	if tex != null:
 		_speaker_portrait.texture = tex

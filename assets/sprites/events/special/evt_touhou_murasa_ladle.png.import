@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bbyrjhdjfa1t2"
-path="res://.godot/imported/evt_weather_reef_mist.png-d3618ea76154615b0aa89562226c89de.ctex"
+uid="uid://4535fdmgm5r3"
+path="res://.godot/imported/evt_touhou_murasa_ladle.png-bf6683a17c8dd4a95aeff93ef7c616d9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/events/evt_weather_reef_mist.png"
-dest_files=["res://.godot/imported/evt_weather_reef_mist.png-d3618ea76154615b0aa89562226c89de.ctex"]
+source_file="res://assets/sprites/events/special/evt_touhou_murasa_ladle.png"
+dest_files=["res://.godot/imported/evt_touhou_murasa_ladle.png-bf6683a17c8dd4a95aeff93ef7c616d9.ctex"]
 
 [params]
 

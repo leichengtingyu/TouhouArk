@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cuvehubpkcxly"
-path="res://.godot/imported/evt_touhou_murasa_ladle.png-29864d306c03be14754eecc9bb4b15da.ctex"
+uid="uid://y87emcde77hn"
+path="res://.godot/imported/evt_special_seawater_filter.png-8d501fba57a5e4839eca7d5703a6dbae.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/events/evt_touhou_murasa_ladle.png"
-dest_files=["res://.godot/imported/evt_touhou_murasa_ladle.png-29864d306c03be14754eecc9bb4b15da.ctex"]
+source_file="res://assets/sprites/events/special/evt_special_seawater_filter.png"
+dest_files=["res://.godot/imported/evt_special_seawater_filter.png-8d501fba57a5e4839eca7d5703a6dbae.ctex"]
 
 [params]
 

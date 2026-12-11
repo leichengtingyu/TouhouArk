@@ -9,7 +9,7 @@
 			"unique_per_run": true,
 			"cooldown_days": 0,
 			"title": "航程里程碑：雾海初航整备",
-			"body": "方舟顺利撑过了最初的海上风浪！前方海雾愈发浓重，今夜起海况将会更加多变，全船迎来一次关键整备。",
+			"body": "临时拼凑起来的博丽方舟竟然真的撑过了最初的海上黑夜！前方海雾愈发浓重，真正的风浪才刚刚开始——趁天色尚亮，给全船做一次像样的整备吧。",
 			"illustration_key": "evt_milestone_day2_voyage",
 			"speaker_card_id": "reimu",
 			"conditions": [
@@ -23,61 +23,55 @@
 			"options": [
 				{
 					"id": "stockpile_materials",
-					"label": "扩充甲板建材",
-					"effect_hint": "废料 +20 · 奉纳玉 +1",
+					"label": "优先囤积扩建建材",
+					"effect_hint": "废料 +12",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": 20
-							}
-						},
-						{
-							"type": "add_spirit_jade",
-							"params": {
-								"amount": 1
+								"amount": 12
 							}
 						}
 					]
 				},
 				{
-					"id": "fortify_power",
-					"label": "加固电路与防洪闸",
-					"effect_hint": "2 天内全船跳闸阈值 +12.0%",
+					"id": "keep_spirit_jade",
+					"label": "祭出镇社勾玉留作后手",
+					"effect_hint": "奉纳玉 +1",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
-							"type": "add_temp_modifier",
+							"type": "add_spirit_jade",
 							"params": {
-								"target": "flood",
-								"stat_key": "power_trip_threshold_pct",
-								"op": "ADD",
-								"value": 12.0,
-								"duration_days": 2
+								"amount": 1
 							}
 						}
 					]
 				},
 				{
 					"id": "blessing_repair",
-					"label": "灵符整备船体",
-					"effect_hint": "船体 +2 · 奉纳玉 +1 · 整备完成提示",
+					"label": "贴满护船灵符大修",
+					"effect_hint": "船体 +1 · 今夜破洞进水速率 -10%",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
 							"type": "modify_hull",
 							"params": {
-								"delta": 2
+								"delta": 1
 							}
 						},
 						{
-							"type": "add_spirit_jade",
+							"type": "add_temp_modifier",
 							"params": {
-								"amount": 1
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": -0.10,
+								"duration_days": 1
 							}
 						},
 						{

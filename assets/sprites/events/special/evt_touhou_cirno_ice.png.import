@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjvwwobgb1rx0"
-path="res://.godot/imported/evt_weather_wave_wreck.png-4f3ac0c3b5549b2526c020adbe25a427.ctex"
+uid="uid://c2ec85ge1m5jn"
+path="res://.godot/imported/evt_touhou_cirno_ice.png-3a5b98e5a74b6ad083587a1240d71af6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/events/evt_weather_wave_wreck.png"
-dest_files=["res://.godot/imported/evt_weather_wave_wreck.png-4f3ac0c3b5549b2526c020adbe25a427.ctex"]
+source_file="res://assets/sprites/events/special/evt_touhou_cirno_ice.png"
+dest_files=["res://.godot/imported/evt_touhou_cirno_ice.png-3a5b98e5a74b6ad083587a1240d71af6.ctex"]
 
 [params]
 

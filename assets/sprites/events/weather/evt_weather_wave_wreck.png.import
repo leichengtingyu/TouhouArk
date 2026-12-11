@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bolsvyojpxal4"
-path="res://.godot/imported/evt_bg_salvage_calm.png-44e3a1ee8615309024c138c281e31582.ctex"
+uid="uid://8de8io7u4gd0"
+path="res://.godot/imported/evt_weather_wave_wreck.png-07bde6b537fb10249b706f853fbe8894.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/events/evt_bg_salvage_calm.png"
-dest_files=["res://.godot/imported/evt_bg_salvage_calm.png-44e3a1ee8615309024c138c281e31582.ctex"]
+source_file="res://assets/sprites/events/weather/evt_weather_wave_wreck.png"
+dest_files=["res://.godot/imported/evt_weather_wave_wreck.png-07bde6b537fb10249b706f853fbe8894.ctex"]
 
 [params]
 
