@@ -63,6 +63,13 @@ const REACH_RADIUS: int = 1
 ## 黎明结算时仍有分舱泡水，额外扣 1 点船体耐久。
 const DAWN_DAMAGE_AMOUNT: int = 1
 
+## ModifierStack 通用属性键与安全夹紧范围（严禁篡改 FLOOD_CONFIG 基础常量）。
+const STAT_POWER_TRIP_THRESHOLD_PCT: StringName = &"power_trip_threshold_pct"
+const STAT_LEAK_INFLOW_RATE: StringName = &"leak_inflow_rate"
+const MIN_POWER_TRIP_THRESHOLD_PCT: float = 20.0
+const MAX_POWER_TRIP_THRESHOLD_PCT: float = 95.0
+const MIN_LEAK_INFLOW_RATE: float = 0.5
+
 ## 黎明结算请求扣减船体耐久（由场景接到 HazardManager.apply_flood_damage）。
 signal dawn_damage_requested(amount: int)
 
@@ -109,6 +116,9 @@ var _effective_pump_cells: Dictionary = {}
 var _redundant_pump_cells: Dictionary = {}
 ## 每分舱生效抽水泵效率修饰器栈（严格仅作用于唯一生效泵，不激活同舱超限冗余待机泵）。
 var _pump_modifiers: ModifierStack = ModifierStack.new()
+## 全局水电数值修饰器栈（如天气卡带注入的跳闸阈值 / 漏水速率修正，跨拓扑重建持久保留）。
+var _stat_modifiers: ModifierStack = ModifierStack.new()
+var _surge_tripped_compartments: Dictionary = {}
 var _is_power_tripped: bool = false
 var _overload_buffer_timer: float = 0.0
 var _last_buffer_second: int = -1
@@ -545,6 +555,80 @@ func get_pump_modifier_stack() -> ModifierStack:
 	return _pump_modifiers
 
 
+## 只读查询：获取水电全局数值修饰器栈（单测与调试用）。
+func get_stat_modifier_stack() -> ModifierStack:
+	return _stat_modifiers
+
+
+## 注册或刷新水电全局数值修饰器（通过 ModifierStack 管线，绝不修改 FLOOD_CONFIG）。
+func set_stat_modifier(
+	source_id: StringName,
+	stat_key: StringName,
+	op: int,
+	value: float,
+	duration_sec: float = -1.0,
+	priority: int = 0
+) -> bool:
+	var changed: bool = _stat_modifiers.set_modifier(source_id, stat_key, op, value, duration_sec, priority)
+	if changed and _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	return changed
+
+
+## 移除指定 (source_id, stat_key) 的水电数值修饰器。
+func remove_stat_modifier(source_id: StringName, stat_key: StringName) -> bool:
+	var removed: bool = _stat_modifiers.remove_modifier(source_id, stat_key)
+	if removed and _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	return removed
+
+
+## 移除指定 source_id 注册的全部水电数值修饰器。
+func remove_stat_modifiers_by_source(source_id: StringName) -> int:
+	var removed: int = _stat_modifiers.remove_source(source_id)
+	if removed > 0 and _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	return removed
+
+
+## 有效跳闸水位阈值（%）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧在 [20.0, 95.0]。
+func get_effective_power_trip_threshold_pct() -> float:
+	var base: float = get_value("breaker_trip_threshold")
+	return clampf(
+		_stat_modifiers.evaluate(base, STAT_POWER_TRIP_THRESHOLD_PCT),
+		MIN_POWER_TRIP_THRESHOLD_PCT,
+		MAX_POWER_TRIP_THRESHOLD_PCT
+	)
+
+
+## 有效破洞漏水进水速率（%/s 原始水量）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧 >= 0.5。
+func get_effective_leak_inflow_rate() -> float:
+	var base: float = get_value("hole_leak_rate")
+	return maxf(_stat_modifiers.evaluate(base, STAT_LEAK_INFLOW_RATE), MIN_LEAK_INFLOW_RATE)
+
+
+## 只读查询：指定分舱当前是否处于正常供电状态。
+func is_compartment_powered(compartment_id: int) -> bool:
+	if _is_power_tripped or _surge_tripped_compartments.has(compartment_id):
+		return false
+	return get_compartment_by_id(compartment_id) != null
+
+
+## 局部电磁脉冲跳闸接口：在指定有电分舱触发跳闸，严格尊重合闸后 15s 过载保护缓冲期。
+func trigger_surge_trip(compartment_id: int) -> bool:
+	if _grid == null or _phase == GameCycle.Phase.SUMMARY:
+		return false
+	if _overload_buffer_timer > 0.0:
+		return false
+	if _is_power_tripped:
+		return false
+	if get_compartment_by_id(compartment_id) == null:
+		return false
+	_surge_tripped_compartments[compartment_id] = true
+	_trip_breaker()
+	return true
+
+
 ## 向指定分舱注册/刷新生效抽水泵效率乘区修饰（如 bonus = 0.25 表示 +25% 抽速）。
 ## 严格仅作用于该舱唯一生效泵（is_pump_cell_effective == true），绝不激活同舱超限待机泵。
 func set_compartment_pump_modifier(
@@ -880,7 +964,7 @@ func _compute_compartment_inflow_raw_rates() -> Dictionary:
 	var raw_inflows: Dictionary = {}
 	if _phase != GameCycle.Phase.NIGHT:
 		return raw_inflows
-	var leak_rate: float = get_value("hole_leak_rate")
+	var leak_rate: float = get_effective_leak_inflow_rate()
 	for key: Variant in _leak_cells.keys():
 		var compartment: Compartment = get_compartment_at(key as Vector2i)
 		if compartment == null:
@@ -974,6 +1058,7 @@ func _reset_breaker() -> void:
 	_crew_breaker_progress = 0.0
 	_crew_breaker_held_since_advance = false
 	_is_power_tripped = false
+	_surge_tripped_compartments.clear()
 	_overload_buffer_timer = maxf(get_value("overload_buffer_sec"), 0.0)
 	_last_buffer_second = ceili(_overload_buffer_timer * 10.0)
 	EventBus.breaker_reset.emit()
@@ -994,7 +1079,7 @@ func _trip_breaker() -> void:
 func _check_breaker_trip() -> bool:
 	if _is_power_tripped or _overload_buffer_timer > 0.0:
 		return false
-	if get_max_level() < get_value("breaker_trip_threshold"):
+	if get_max_level() < get_effective_power_trip_threshold_pct():
 		return false
 	_trip_breaker()
 	return true
@@ -1011,10 +1096,10 @@ func step(delta: float) -> void:
 func advance(delta: float) -> void:
 	if _grid == null or delta <= 0.0:
 		return
-	var changed: bool = _pump_modifiers.tick(delta) > 0
+	var changed: bool = _pump_modifiers.tick(delta) > 0 or _stat_modifiers.tick(delta) > 0
 
 	if _phase == GameCycle.Phase.NIGHT:
-		var leak_rate: float = get_value("hole_leak_rate")
+		var leak_rate: float = get_effective_leak_inflow_rate()
 		for key: Variant in _leak_cells.keys():
 			var compartment: Compartment = get_compartment_at(key as Vector2i)
 			if compartment == null:
@@ -1108,11 +1193,12 @@ func apply_dawn_settlement() -> Dictionary:
 		drained += before - compartment.level
 
 	_power_restored_at_dawn = false
-	var trip_threshold: float = get_value("breaker_trip_threshold")
+	var trip_threshold: float = get_effective_power_trip_threshold_pct()
 	if get_max_level() < trip_threshold:
 		var had_buffer: bool = _overload_buffer_timer > 0.0
 		_overload_buffer_timer = 0.0
 		_last_buffer_second = -1
+		_surge_tripped_compartments.clear()
 		if _is_power_tripped:
 			_is_power_tripped = false
 			_breaker_progress = 0.0

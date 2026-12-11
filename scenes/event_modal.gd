@@ -1,0 +1,558 @@
+class_name EventModal
+extends Control
+## P 社风格独立事件弹窗 UI（独立 Control 子节点，不堆进 hud.gd）。
+##
+## 职责边界：
+## - 订阅 EventBus.event_modal_opened / event_modal_closed 自动显隐并渲染事件卡带；
+## - 全屏半透明遮罩（MOUSE_FILTER_STOP）吞掉底层鼠标点击与滚轮，并在 _input 截断除 F3 外按键；
+## - 顶部 16:9 插图容器支持缺失贴图自动回退复古和纸占位框，左下角可选叠加角色头像角标；
+## - 兼容 F3 白盒视图切换，零具体事件 ID 或角色 ID 硬编码。
+
+const HUD_PAPER_KEY: String = "hud_panel_paper"
+const PAPER_MARGIN_PX: float = 22.0
+const MODAL_WIDTH: float = 440.0
+const ILLUSTRATION_SIZE: Vector2 = Vector2(368.0, 207.0)
+const SPEAKER_BADGE_SIZE: Vector2 = Vector2(54.0, 54.0)
+const EVENT_SPRITE_DIR: String = "res://assets/sprites/events/"
+
+var _event_system: EventSystem = null
+var _art_library: CrewArtLibrary = null
+var _crew_registry: CrewCardRegistry = null
+var _bound_view: Node = null
+var _whitebox_mode: bool = false
+
+var _backdrop: ColorRect = null
+var _center: CenterContainer = null
+var _dialog_panel: PanelContainer = null
+var _illustration_frame: PanelContainer = null
+var _illustration_rect: TextureRect = null
+var _illustration_placeholder: PanelContainer = null
+var _placeholder_label: Label = null
+var _speaker_badge: PanelContainer = null
+var _speaker_portrait: TextureRect = null
+var _speaker_fallback: Label = null
+var _title_label: Label = null
+var _body_label: Label = null
+var _options_box: VBoxContainer = null
+
+var _current_card_data: Dictionary = {}
+var _option_buttons: Dictionary = {}
+var _uses_paper_style: bool = false
+
+
+func _ready() -> void:
+	name = "EventModal"
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_index = 100
+	visible = false
+
+	_build_ui()
+	_sync_fullscreen_layout()
+	_connect_bus()
+	if get_viewport() != null and not get_viewport().size_changed.is_connected(_sync_fullscreen_layout):
+		get_viewport().size_changed.connect(_sync_fullscreen_layout)
+
+
+func _exit_tree() -> void:
+	if get_viewport() != null and get_viewport().size_changed.is_connected(_sync_fullscreen_layout):
+		get_viewport().size_changed.disconnect(_sync_fullscreen_layout)
+	if EventBus.event_modal_opened.is_connected(_on_event_modal_opened):
+		EventBus.event_modal_opened.disconnect(_on_event_modal_opened)
+	if EventBus.event_modal_closed.is_connected(_on_event_modal_closed):
+		EventBus.event_modal_closed.disconnect(_on_event_modal_closed)
+
+
+func setup(art_library: CrewArtLibrary = null) -> void:
+	if art_library != null:
+		_art_library = art_library
+	else:
+		_ensure_art_library()
+	_apply_panel_style()
+	if not _current_card_data.is_empty():
+		_render_card(_current_card_data)
+
+
+func bind_event_system(event_system: EventSystem) -> void:
+	_event_system = event_system
+	if _event_system != null and _event_system.is_modal_open():
+		var active_card: Dictionary = _event_system.get_active_card()
+		if not active_card.is_empty():
+			show_card(active_card)
+
+
+func bind_crew_registry(registry: CrewCardRegistry) -> void:
+	_crew_registry = registry
+	if not _current_card_data.is_empty():
+		_refresh_speaker_badge()
+
+
+## 只读绑定 GridView 以同步 F3 白盒切换（不修改 GridView）。
+func bind_grid_view(view: Node) -> void:
+	if view == null or view == _bound_view:
+		return
+	_bound_view = view
+	if view.has_method("is_art_whitebox_mode"):
+		set_whitebox_mode(bool(view.call("is_art_whitebox_mode")))
+	var frame_layer: Variant = view.get("_frame_layer")
+	if frame_layer is CanvasItem:
+		var item: CanvasItem = frame_layer as CanvasItem
+		if not item.visibility_changed.is_connected(_on_view_whitebox_changed):
+			item.visibility_changed.connect(_on_view_whitebox_changed)
+
+
+func set_whitebox_mode(whitebox: bool) -> void:
+	if _whitebox_mode == whitebox:
+		return
+	_whitebox_mode = whitebox
+	_apply_panel_style()
+	if not _current_card_data.is_empty():
+		_render_card(_current_card_data)
+
+
+func is_whitebox_mode() -> bool:
+	return _whitebox_mode
+
+
+func has_paper_panel_style() -> bool:
+	return _uses_paper_style
+
+
+func is_modal_visible() -> bool:
+	return visible
+
+
+func get_title_text() -> String:
+	return _title_label.text if _title_label != null else ""
+
+
+func get_body_text() -> String:
+	return _body_label.text if _body_label != null else ""
+
+
+func get_illustration_key() -> String:
+	return str(_current_card_data.get("illustration_key", ""))
+
+
+func is_illustration_placeholder_visible() -> bool:
+	return _illustration_placeholder != null and _illustration_placeholder.visible
+
+
+func is_speaker_badge_visible() -> bool:
+	return _speaker_badge != null and _speaker_badge.visible
+
+
+func get_option_button(option_id: StringName) -> Button:
+	return _option_buttons.get(option_id, null) as Button
+
+
+func get_option_button_count() -> int:
+	return _option_buttons.size()
+
+
+## 直接展示指定事件卡快照（供事件总线或自检驱动）。
+func show_card(card_data: Dictionary) -> void:
+	if _dialog_panel == null:
+		_build_ui()
+	_sync_fullscreen_layout()
+	_current_card_data = card_data.duplicate(true)
+	_render_card(_current_card_data)
+	visible = true
+
+
+func _sync_fullscreen_layout() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _backdrop != null:
+		_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if _center != null:
+		_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+func hide_modal() -> void:
+	visible = false
+	_current_card_data.clear()
+	_clear_options()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey:
+		var key_ev: InputEventKey = event as InputEventKey
+		if key_ev.keycode == KEY_F3:
+			return
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			vp.set_input_as_handled()
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			var vp: Viewport = get_viewport()
+			if vp != null:
+				vp.set_input_as_handled()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventMouseButton or event is InputEventMouseMotion:
+		accept_event()
+
+
+func _connect_bus() -> void:
+	if not EventBus.event_modal_opened.is_connected(_on_event_modal_opened):
+		EventBus.event_modal_opened.connect(_on_event_modal_opened)
+	if not EventBus.event_modal_closed.is_connected(_on_event_modal_closed):
+		EventBus.event_modal_closed.connect(_on_event_modal_closed)
+
+
+func _on_event_modal_opened(_event_id: StringName, card_data: Dictionary) -> void:
+	show_card(card_data)
+
+
+func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> void:
+	hide_modal()
+
+
+func _on_view_whitebox_changed() -> void:
+	if _bound_view != null and _bound_view.has_method("is_art_whitebox_mode"):
+		set_whitebox_mode(bool(_bound_view.call("is_art_whitebox_mode")))
+
+
+func _ensure_art_library() -> void:
+	if _art_library != null:
+		return
+	_art_library = CrewArtLibrary.new()
+	_art_library.load_from_manifest()
+
+
+func _build_ui() -> void:
+	if _backdrop != null:
+		return
+	_backdrop = ColorRect.new()
+	_backdrop.name = "ModalBackdrop"
+	_backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_backdrop.color = Color(0.03, 0.04, 0.07, 0.72)
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
+	_backdrop.gui_input.connect(_on_backdrop_gui_input)
+	add_child(_backdrop)
+
+	_center = CenterContainer.new()
+	_center.name = "ModalCenter"
+	_center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_center)
+
+	_dialog_panel = PanelContainer.new()
+	_dialog_panel.name = "ModalDialogPanel"
+	_dialog_panel.custom_minimum_size = Vector2(MODAL_WIDTH, 0.0)
+	_dialog_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_center.add_child(_dialog_panel)
+
+	var content: VBoxContainer = VBoxContainer.new()
+	content.name = "ModalContent"
+	content.add_theme_constant_override("separation", 7)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dialog_panel.add_child(content)
+
+	_illustration_frame = PanelContainer.new()
+	_illustration_frame.name = "IllustrationFrame"
+	_illustration_frame.custom_minimum_size = ILLUSTRATION_SIZE
+	_illustration_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_illustration_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var frame_sb: StyleBoxFlat = StyleBoxFlat.new()
+	frame_sb.bg_color = Color(0.90, 0.85, 0.74, 1.0)
+	frame_sb.border_color = Color(0.45, 0.34, 0.22, 0.90)
+	frame_sb.set_border_width_all(2)
+	frame_sb.set_corner_radius_all(3)
+	_illustration_frame.add_theme_stylebox_override("panel", frame_sb)
+	content.add_child(_illustration_frame)
+
+	var illus_stack: Control = Control.new()
+	illus_stack.name = "IllustrationStack"
+	illus_stack.custom_minimum_size = ILLUSTRATION_SIZE
+	illus_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_illustration_frame.add_child(illus_stack)
+
+	_illustration_rect = TextureRect.new()
+	_illustration_rect.name = "IllustrationTexture"
+	_illustration_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_illustration_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_illustration_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_illustration_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_illustration_rect.visible = false
+	illus_stack.add_child(_illustration_rect)
+
+	_illustration_placeholder = PanelContainer.new()
+	_illustration_placeholder.name = "IllustrationPlaceholder"
+	_illustration_placeholder.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_illustration_placeholder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ph_sb: StyleBoxFlat = StyleBoxFlat.new()
+	ph_sb.bg_color = Color(0.92, 0.87, 0.76, 1.0)
+	ph_sb.border_color = Color(0.55, 0.43, 0.30, 0.85)
+	ph_sb.set_border_width_all(1)
+	_illustration_placeholder.add_theme_stylebox_override("panel", ph_sb)
+	illus_stack.add_child(_illustration_placeholder)
+
+	_placeholder_label = Label.new()
+	_placeholder_label.name = "PlaceholderLabel"
+	_placeholder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_placeholder_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_placeholder_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_placeholder_label.add_theme_font_size_override("font_size", 12)
+	_placeholder_label.add_theme_color_override("font_color", Color(0.32, 0.24, 0.16, 0.95))
+	_placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_illustration_placeholder.add_child(_placeholder_label)
+
+	_speaker_badge = PanelContainer.new()
+	_speaker_badge.name = "SpeakerBadge"
+	_speaker_badge.position = Vector2(8.0, ILLUSTRATION_SIZE.y - SPEAKER_BADGE_SIZE.y - 8.0)
+	_speaker_badge.size = SPEAKER_BADGE_SIZE
+	_speaker_badge.custom_minimum_size = SPEAKER_BADGE_SIZE
+	_speaker_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speaker_badge.visible = false
+	illus_stack.add_child(_speaker_badge)
+
+	_speaker_portrait = TextureRect.new()
+	_speaker_portrait.name = "SpeakerPortrait"
+	_speaker_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_speaker_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_speaker_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speaker_portrait.visible = false
+	_speaker_badge.add_child(_speaker_portrait)
+
+	_speaker_fallback = Label.new()
+	_speaker_fallback.name = "SpeakerFallback"
+	_speaker_fallback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speaker_fallback.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_speaker_fallback.add_theme_font_size_override("font_size", 15)
+	_speaker_fallback.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speaker_fallback.visible = false
+	_speaker_badge.add_child(_speaker_fallback)
+
+	_title_label = Label.new()
+	_title_label.name = "EventTitleLabel"
+	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_title_label.add_theme_font_size_override("font_size", 15)
+	_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(_title_label)
+
+	_body_label = Label.new()
+	_body_label.name = "EventBodyLabel"
+	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body_label.add_theme_font_size_override("font_size", 11)
+	_body_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(_body_label)
+
+	_options_box = VBoxContainer.new()
+	_options_box.name = "OptionsBox"
+	_options_box.add_theme_constant_override("separation", 5)
+	_options_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(_options_box)
+
+	_apply_panel_style()
+
+
+func _on_backdrop_gui_input(event: InputEvent) -> void:
+	if visible and (event is InputEventMouseButton or event is InputEventMouseMotion):
+		_backdrop.accept_event()
+
+
+func _apply_panel_style() -> void:
+	if _dialog_panel == null:
+		return
+	_ensure_art_library()
+	var paper_tex: Texture2D = _art_library.get_texture(HUD_PAPER_KEY) if (_art_library != null and not _whitebox_mode) else null
+	if paper_tex != null:
+		var sb: StyleBoxTexture = StyleBoxTexture.new()
+		sb.texture = paper_tex
+		sb.texture_margin_left = PAPER_MARGIN_PX
+		sb.texture_margin_top = PAPER_MARGIN_PX
+		sb.texture_margin_right = PAPER_MARGIN_PX
+		sb.texture_margin_bottom = PAPER_MARGIN_PX
+		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+		sb.modulate_color = Color(0.94, 0.89, 0.79, 0.98)
+		sb.content_margin_left = 18.0
+		sb.content_margin_top = 14.0
+		sb.content_margin_right = 18.0
+		sb.content_margin_bottom = 14.0
+		_dialog_panel.add_theme_stylebox_override("panel", sb)
+		_uses_paper_style = true
+	else:
+		var fallback: StyleBoxFlat = StyleBoxFlat.new()
+		fallback.bg_color = Color(0.14, 0.16, 0.21, 0.97) if _whitebox_mode else Color(0.90, 0.84, 0.73, 0.98)
+		fallback.border_color = Color(0.55, 0.65, 0.80, 0.95) if _whitebox_mode else Color(0.42, 0.30, 0.18, 0.95)
+		fallback.set_border_width_all(2)
+		fallback.set_corner_radius_all(4)
+		fallback.content_margin_left = 18.0
+		fallback.content_margin_top = 14.0
+		fallback.content_margin_right = 18.0
+		fallback.content_margin_bottom = 14.0
+		_dialog_panel.add_theme_stylebox_override("panel", fallback)
+		_uses_paper_style = false
+
+	_refresh_text_theme_colors()
+
+
+func _refresh_text_theme_colors() -> void:
+	var ink: Color = Color(0.94, 0.96, 1.0, 1.0) if _whitebox_mode else Color(0.16, 0.11, 0.07, 1.0)
+	var body_ink: Color = Color(0.84, 0.88, 0.94, 1.0) if _whitebox_mode else Color(0.24, 0.17, 0.12, 1.0)
+	if _title_label != null:
+		_title_label.add_theme_color_override("font_color", ink)
+	if _body_label != null:
+		_body_label.add_theme_color_override("font_color", body_ink)
+
+
+func _render_card(card_data: Dictionary) -> void:
+	if _title_label != null:
+		_title_label.text = str(card_data.get("title", ""))
+	if _body_label != null:
+		_body_label.text = str(card_data.get("body", ""))
+	_refresh_text_theme_colors()
+	_refresh_illustration(str(card_data.get("illustration_key", "")))
+	_refresh_speaker_badge()
+	_rebuild_options(card_data.get("options", []) as Array)
+
+
+func _refresh_illustration(illustration_key: String) -> void:
+	if _illustration_rect == null or _illustration_placeholder == null:
+		return
+	var tex: Texture2D = null
+	if not _whitebox_mode and illustration_key != "":
+		var path: String = "%s%s.png" % [EVENT_SPRITE_DIR, illustration_key]
+		if FileAccess.file_exists(path) and ResourceLoader.exists(path):
+			tex = ResourceLoader.load(path) as Texture2D
+	if tex != null:
+		_illustration_rect.texture = tex
+		_illustration_rect.visible = true
+		_illustration_placeholder.visible = false
+	else:
+		_illustration_rect.texture = null
+		_illustration_rect.visible = false
+		_illustration_placeholder.visible = true
+		if _placeholder_label != null:
+			var tag: String = "白盒插图占位" if _whitebox_mode else "和纸插图占位"
+			_placeholder_label.text = "%s\n%s" % [tag, illustration_key if illustration_key != "" else "(无插图键)"]
+
+
+func _refresh_speaker_badge() -> void:
+	if _speaker_badge == null:
+		return
+	var speaker_id: String = str(_current_card_data.get("speaker_card_id", "")).strip_edges()
+	if speaker_id == "":
+		_speaker_badge.visible = false
+		return
+
+	var card: Dictionary = {}
+	if _crew_registry != null:
+		card = _crew_registry.get_card(StringName(speaker_id))
+	var art_key: String = str(card.get("art_key", "")).strip_edges()
+	var short_tag: String = str(card.get("short_tag", speaker_id.substr(0, 1)))
+	var palette: Dictionary = card.get("palette", {}) as Dictionary
+	var primary_str: String = str(palette.get("primary", "#5C7EA8"))
+	var accent_str: String = str(palette.get("accent", "#F4EFE2"))
+	var primary_col: Color = Color.html(primary_str) if Color.html_is_valid(primary_str) else Color(0.36, 0.49, 0.66)
+	var accent_col: Color = Color.html(accent_str) if Color.html_is_valid(accent_str) else Color(0.96, 0.94, 0.89)
+
+	var badge_sb: StyleBoxFlat = StyleBoxFlat.new()
+	badge_sb.bg_color = primary_col if _whitebox_mode else Color(0.16, 0.13, 0.10, 0.92)
+	badge_sb.border_color = accent_col
+	badge_sb.set_border_width_all(2)
+	badge_sb.set_corner_radius_all(4)
+	_speaker_badge.add_theme_stylebox_override("panel", badge_sb)
+
+	_ensure_art_library()
+	var tex: Texture2D = null
+	if not _whitebox_mode and _art_library != null and art_key != "":
+		tex = _art_library.get_texture("%s_idle" % art_key)
+
+	if tex != null:
+		_speaker_portrait.texture = tex
+		_speaker_portrait.visible = true
+		_speaker_fallback.visible = false
+	else:
+		_speaker_portrait.texture = null
+		_speaker_portrait.visible = false
+		_speaker_fallback.text = short_tag
+		_speaker_fallback.add_theme_color_override("font_color", accent_col)
+		_speaker_fallback.visible = true
+	_speaker_badge.visible = true
+
+
+func _clear_options() -> void:
+	_option_buttons.clear()
+	if _options_box == null:
+		return
+	for child: Node in _options_box.get_children():
+		_options_box.remove_child(child)
+		child.queue_free()
+
+
+func _rebuild_options(options: Array) -> void:
+	_clear_options()
+	if _options_box == null:
+		return
+	for opt_var: Variant in options:
+		if not (opt_var is Dictionary):
+			continue
+		var opt: Dictionary = opt_var as Dictionary
+		var unlocked: bool = bool(opt.get("unlocked", true))
+		var hide_if_locked: bool = bool(opt.get("hide_if_locked", false))
+		if not unlocked and hide_if_locked:
+			continue
+
+		var opt_id: StringName = opt.get("id", &"") as StringName
+		var label_text: String = str(opt.get("label", ""))
+		var hint_text: String = str(opt.get("effect_hint", "")).strip_edges()
+
+		var btn: Button = Button.new()
+		btn.name = "Option_%s" % String(opt_id)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.disabled = not unlocked
+		btn.mouse_filter = Control.MOUSE_FILTER_STOP
+		btn.add_theme_font_size_override("font_size", 11)
+		if hint_text != "":
+			btn.text = "%s  —  %s" % [label_text, hint_text]
+		else:
+			btn.text = label_text
+		_apply_option_button_style(btn, unlocked)
+		btn.pressed.connect(_on_option_pressed.bind(opt_id))
+		_options_box.add_child(btn)
+		_option_buttons[opt_id] = btn
+
+
+func _apply_option_button_style(btn: Button, unlocked: bool) -> void:
+	var normal_col: Color = Color(0.24, 0.19, 0.14, 0.95) if unlocked else Color(0.28, 0.26, 0.24, 0.55)
+	var hover_col: Color = Color(0.35, 0.27, 0.19, 0.98)
+	var pressed_col: Color = Color(0.18, 0.14, 0.10, 0.98)
+	var border_col: Color = Color(0.68, 0.54, 0.35, 0.95) if unlocked else Color(0.45, 0.42, 0.38, 0.55)
+	var states: Dictionary = {
+		"normal": normal_col,
+		"hover": hover_col,
+		"pressed": pressed_col,
+		"disabled": Color(0.24, 0.22, 0.20, 0.65),
+		"focus": normal_col,
+	}
+	for state_name: String in states.keys():
+		var sb: StyleBoxFlat = StyleBoxFlat.new()
+		sb.bg_color = states[state_name]
+		sb.border_color = border_col
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(3)
+		sb.content_margin_left = 8.0
+		sb.content_margin_right = 8.0
+		sb.content_margin_top = 4.0
+		sb.content_margin_bottom = 4.0
+		btn.add_theme_stylebox_override(state_name, sb)
+	btn.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88, 1.0))
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.90, 1.0))
+	btn.add_theme_color_override("font_disabled_color", Color(0.65, 0.62, 0.58, 0.85))
+
+
+func _on_option_pressed(option_id: StringName) -> void:
+	if _event_system != null:
+		_event_system.resolve_option(option_id)

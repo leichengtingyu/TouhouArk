@@ -33,11 +33,17 @@ const DEFAULT_MAX_CONCURRENT_CAP: int = 6
 var _grid: GridModel = null
 var _base_spawn_interval: float = 6.0
 var _base_max_active: int = 4
+var _base_repair_seconds: float = 3.0
+var _base_breach_seconds: float = 25.0
 var _spawn_interval: float = 6.0
 var _max_active: int = 4
 var _repair_seconds: float = 3.0
 var _breach_seconds: float = 25.0
 var _hull_max: int = 3
+## 分域确定性 RNG（禁止裸调全局随机函数）与天气/系统修饰器栈。
+var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _stat_modifiers: ModifierStack = ModifierStack.new()
+var _target_biases: Array[Dictionary] = []
 
 ## —— M2 Step 4a 复合亚线性动态夜间压力配置 ——
 var _dd_enabled: bool = true
@@ -89,12 +95,17 @@ func setup(config: Dictionary, grid: GridModel, auto_phase: bool = true, window_
 	var crisis: Dictionary = ConfigLoader.get_dict(config, "crisis")
 	_base_spawn_interval = maxf(ConfigLoader.get_float(crisis, "spawn_interval_seconds", 6.0), 0.5)
 	_base_max_active = maxi(ConfigLoader.get_int(crisis, "max_active", 4), 1)
+	_base_repair_seconds = maxf(ConfigLoader.get_float(crisis, "repair_seconds", 3.0), 0.1)
+	_base_breach_seconds = maxf(ConfigLoader.get_float(crisis, "breach_seconds", 25.0), 1.0)
 	_spawn_interval = _base_spawn_interval
 	_max_active = _base_max_active
-	_repair_seconds = maxf(ConfigLoader.get_float(crisis, "repair_seconds", 3.0), 0.1)
-	_breach_seconds = maxf(ConfigLoader.get_float(crisis, "breach_seconds", 25.0), 1.0)
+	_repair_seconds = _base_repair_seconds
+	_breach_seconds = _base_breach_seconds
 	_hull_max = maxi(ConfigLoader.get_int(crisis, "hull_max", 3), 1)
 	_hull = _hull_max
+	_rng.seed = 0x48415A41
+	_stat_modifiers.clear()
+	_target_biases.clear()
 	_load_dynamic_difficulty_config(config)
 	_night_day = 1
 	_night_deck_cell_count = _dd_baseline_deck_cells
@@ -216,6 +227,9 @@ func advance(delta: float) -> void:
 	if not _running:
 		return
 
+	if _stat_modifiers.tick(delta) > 0:
+		_apply_night_pressure_profile()
+
 	_tick_hazards(delta)
 
 	_spawn_timer -= delta
@@ -226,31 +240,113 @@ func advance(delta: float) -> void:
 
 ## 立刻生成一个危机。返回是否成功生成。
 ##
-## 破洞漏水与撞窗威胁按 1:1 轮换；某一类当轮没有候选格时退到另一类，
-## 保证二、三层外缘舷窗的撞窗威胁不会被底层漏水挤掉。
+## 默认按 1:1 轮换破洞漏水与撞窗威胁；当存在区域权重偏置（hazard_target_bias）时，
+## 按全部候选格的权重乘数进行确定性加权抽选；某一类无候选格时自动回退另一类。
 func spawn_once() -> bool:
 	if _grid == null or _active.size() >= _max_active:
 		return false
+
+	if not _target_biases.is_empty():
+		return _spawn_once_weighted()
 
 	var want_leak: bool = _spawn_index % 2 == 0
 	_spawn_index += 1
 
 	var kind: StringName = &"leak" if want_leak else &"window_threat"
-	var cell: Vector2i = _pick_leak_cell() if want_leak else _pick_window_cell()
+	var cell: Vector2i = _pick_leak_cell(_rng) if want_leak else _pick_window_cell(_rng)
 	if cell.x < 0:
 		kind = &"window_threat" if want_leak else &"leak"
-		cell = _pick_window_cell() if want_leak else _pick_leak_cell()
+		cell = _pick_window_cell(_rng) if want_leak else _pick_leak_cell(_rng)
 	if cell.x < 0:
 		return false
 	return spawn_at(kind, cell)
 
 
+func _spawn_once_weighted() -> bool:
+	var leak_pool: Dictionary = _gather_leak_pool()
+	var leak_cells: Array[Vector2i] = leak_pool["cells"] as Array[Vector2i]
+	var window_cells: Array[Vector2i] = _gather_window_candidates()
+	if leak_cells.is_empty() and window_cells.is_empty():
+		return false
+
+	var leak_weight: float = _sum_candidate_weights(leak_cells, &"leak")
+	var window_weight: float = _sum_candidate_weights(window_cells, &"window_threat")
+	var total_weight: float = leak_weight + window_weight
+
+	var choose_leak: bool = false
+	if leak_cells.is_empty():
+		choose_leak = false
+	elif window_cells.is_empty():
+		choose_leak = true
+	elif total_weight <= 0.0:
+		choose_leak = _rng.randi_range(0, 1) == 0
+	else:
+		choose_leak = _rng.randf_range(0.0, total_weight) < leak_weight
+
+	if choose_leak:
+		var cell: Vector2i = _pick_leak_cell(_rng)
+		if cell.x >= 0:
+			return spawn_at(&"leak", cell)
+		var fallback_win: Vector2i = _pick_window_cell(_rng)
+		return spawn_at(&"window_threat", fallback_win) if fallback_win.x >= 0 else false
+	else:
+		var cell: Vector2i = _pick_window_cell(_rng)
+		if cell.x >= 0:
+			return spawn_at(&"window_threat", cell)
+		var fallback_leak: Vector2i = _pick_leak_cell(_rng)
+		return spawn_at(&"leak", fallback_leak) if fallback_leak.x >= 0 else false
+
+
+## 定向危机爆发（供天气周期芯片调用）：
+## prefer_kind 支持 "window_breach" / "hull_leak" / "any"；
+## 在并发数接近上限时允许爆发至少 1 处，且严格不超过安全硬上限。
+func spawn_directed_burst(
+	burst_count: int,
+	prefer_kind: String = "any",
+	rng: RandomNumberGenerator = null
+) -> int:
+	if _grid == null or burst_count <= 0:
+		return 0
+	var use_rng: RandomNumberGenerator = rng if rng != null else _rng
+	var hard_cap: int = maxi(_dd_max_concurrent_cap, _max_active)
+	var effective_limit: int = mini(maxi(_max_active, _active.size() + 1), hard_cap)
+	if _active.size() >= effective_limit:
+		return 0
+
+	var spawned: int = 0
+	for i: int in range(burst_count):
+		if _active.size() >= effective_limit:
+			break
+		var want_window: bool = false
+		if prefer_kind == "window_breach" or prefer_kind == "window_threat":
+			want_window = true
+		elif prefer_kind == "hull_leak" or prefer_kind == "leak":
+			want_window = false
+		else:
+			want_window = (use_rng.randi_range(0, 1) == 0)
+
+		var chosen_kind: StringName = &"window_threat" if want_window else &"leak"
+		var cell: Vector2i = _pick_window_cell(use_rng) if want_window else _pick_leak_cell(use_rng)
+		if cell.x < 0:
+			chosen_kind = &"leak" if want_window else &"window_threat"
+			cell = _pick_leak_cell(use_rng) if want_window else _pick_window_cell(use_rng)
+		if cell.x < 0:
+			break
+		if _spawn_at_with_cap(chosen_kind, cell, effective_limit):
+			spawned += 1
+	return spawned
+
+
 ## 在指定格生成指定类型的危机（调试与自检用）。返回是否成功生成。
 func spawn_at(kind: StringName, cell: Vector2i) -> bool:
+	return _spawn_at_with_cap(kind, cell, _max_active)
+
+
+func _spawn_at_with_cap(kind: StringName, cell: Vector2i, cap: int) -> bool:
 	if _grid == null or not _grid.is_in_bounds(cell):
 		push_warning("HazardManager: spawn_at 目标格非法 %s" % cell)
 		return false
-	if _active.size() >= _max_active:
+	if _active.size() >= cap:
 		return false
 	if _has_hazard_at(cell):
 		return false
@@ -488,12 +584,152 @@ func configure_night_context(day: int, deck_cell_count: int, companion_count: in
 	return get_current_pressure_profile()
 
 
+## 设置分域确定性随机数种子（供天气/全局种子系统调用）。
+func set_rng_seed(seed_value: int) -> void:
+	_rng.seed = seed_value
+
+
+## 获取危机系统属性修饰器栈（单测与调试用）。
+func get_stat_modifier_stack() -> ModifierStack:
+	return _stat_modifiers
+
+
+## 注册或刷新危机系统属性修饰器（通过 ModifierStack 管线，绝不篡改基础配置常量）。
+func set_stat_modifier(
+	source_id: StringName,
+	stat_key: StringName,
+	op: int,
+	value: float,
+	duration_sec: float = -1.0,
+	priority: int = 0
+) -> bool:
+	var changed: bool = _stat_modifiers.set_modifier(source_id, stat_key, op, value, duration_sec, priority)
+	if changed:
+		_apply_night_pressure_profile()
+		if _running:
+			_spawn_timer = minf(_spawn_timer, _spawn_interval)
+	return changed
+
+
+## 移除指定 (source_id, stat_key) 危机属性修饰器。
+func remove_stat_modifier(source_id: StringName, stat_key: StringName) -> bool:
+	var removed: bool = _stat_modifiers.remove_modifier(source_id, stat_key)
+	if removed:
+		_apply_night_pressure_profile()
+	return removed
+
+
+## 移除指定 source_id 注册的全部危机属性修饰器。
+func remove_stat_modifiers_by_source(source_id: StringName) -> int:
+	var removed: int = _stat_modifiers.remove_source(source_id)
+	if removed > 0:
+		_apply_night_pressure_profile()
+	return removed
+
+
+## 注入区域刷新权重偏置（zone 支持 "bottom_deck" / "top_deck" / "outer_wall"）。
+func set_target_bias(source_id: StringName, zone: String, weight_multiplier: float) -> void:
+	if source_id == &"" or zone == "" or weight_multiplier <= 0.0:
+		return
+	remove_target_biases_by_source(source_id)
+	_target_biases.append({
+		"source_id": source_id,
+		"zone": zone,
+		"weight_multiplier": weight_multiplier,
+	})
+
+
+## 按 source_id 移除区域权重偏置。返回移除条数。
+func remove_target_biases_by_source(source_id: StringName) -> int:
+	if source_id == &"" or _target_biases.is_empty():
+		return 0
+	var kept: Array[Dictionary] = []
+	var removed: int = 0
+	for item: Dictionary in _target_biases:
+		if (item.get("source_id", &"") as StringName) == source_id:
+			removed += 1
+		else:
+			kept.append(item)
+	_target_biases = kept
+	return removed
+
+
+## 清空全部区域权重偏置。
+func clear_target_biases() -> void:
+	_target_biases.clear()
+
+
+## 只读查询当前激活的区域权重偏置列表。
+func get_target_biases() -> Array[Dictionary]:
+	return _target_biases.duplicate(true)
+
+
+## 计算指定候选格与危机类型在当前区域偏置下的生效权重。
+func get_cell_bias_weight(cell: Vector2i, kind: StringName) -> float:
+	var weight: float = 1.0
+	for bias: Dictionary in _target_biases:
+		var zone: String = str(bias.get("zone", ""))
+		if _cell_matches_zone(cell, kind, zone):
+			weight *= float(bias.get("weight_multiplier", 1.0))
+	return maxf(weight, 0.0)
+
+
+func _cell_matches_zone(cell: Vector2i, kind: StringName, zone: String) -> bool:
+	match zone:
+		"bottom_deck":
+			if _ops != null:
+				var decks: Array[M2DeckOps.DeckInfo] = _ops.get_decks()
+				if not decks.is_empty():
+					var bottom: M2DeckOps.DeckInfo = decks[0]
+					return cell.y == bottom.floor_row or cell.y == bottom.window_row
+			var max_row: int = _get_extreme_ground_row(true)
+			return max_row >= -99999 and (cell.y == max_row or cell.y == max_row - 1)
+		"top_deck":
+			if _ops != null:
+				var decks: Array[M2DeckOps.DeckInfo] = _ops.get_decks()
+				if not decks.is_empty():
+					var top: M2DeckOps.DeckInfo = decks[decks.size() - 1]
+					return cell.y == top.floor_row or cell.y == top.window_row
+			var min_row: int = _get_extreme_ground_row(false)
+			return min_row <= 99999 and (cell.y == min_row or cell.y == min_row - 1)
+		"outer_wall":
+			return kind == &"window_threat" or _is_outermost_window(cell)
+	return false
+
+
+func _get_extreme_ground_row(pick_max: bool) -> int:
+	var rows: Array[int] = _ground_rows if not _ground_rows.is_empty() else _leak_rows
+	if rows.is_empty():
+		return -100000 if pick_max else 100000
+	var best: int = rows[0]
+	for r: int in rows:
+		best = maxi(best, r) if pick_max else mini(best, r)
+	return best
+
+
 func _apply_night_pressure_profile() -> void:
 	_current_pressure_profile = compute_night_pressure_profile(
 		_night_day, _night_deck_cell_count, _night_companion_count
 	)
-	_spawn_interval = float(_current_pressure_profile.get("effective_spawn_interval_sec", _base_spawn_interval))
-	_max_active = int(_current_pressure_profile.get("effective_max_concurrent", _base_max_active))
+	var base_rate_mult: float = float(_current_pressure_profile.get("rate_multiplier", 1.0))
+	var mod_rate_mult: float = clampf(
+		_stat_modifiers.evaluate(base_rate_mult, &"spawn_rate_mult"),
+		0.25,
+		maxf(_dd_max_rate_multiplier * 2.0, 4.0)
+	)
+	var min_interval: float = minf(_base_spawn_interval, MIN_EFFECTIVE_SPAWN_INTERVAL_SEC)
+	_spawn_interval = maxf(_base_spawn_interval / mod_rate_mult, min_interval)
+
+	var base_conc: float = float(_current_pressure_profile.get("effective_max_concurrent", _base_max_active))
+	var max_hard: int = maxi(_dd_max_concurrent_cap, _base_max_active) + 4
+	_max_active = clampi(roundi(_stat_modifiers.evaluate(base_conc, &"max_concurrent_hazards")), 1, max_hard)
+
+	_breach_seconds = maxf(_stat_modifiers.evaluate(_base_breach_seconds, &"breach_seconds"), 5.0)
+	_repair_seconds = maxf(_stat_modifiers.evaluate(_base_repair_seconds, &"repair_seconds"), 0.5)
+
+	_current_pressure_profile["rate_multiplier"] = mod_rate_mult
+	_current_pressure_profile["effective_spawn_interval_sec"] = _spawn_interval
+	_current_pressure_profile["effective_max_concurrent"] = _max_active
 
 
 ## 返回当前已应用压力曲线快照（供 HUD 与自检读取）。
@@ -609,7 +845,7 @@ func _resolve(hazard: Interactable, outcome: StringName) -> void:
 ##
 ## 避让判定只看地面实体层（floor_solid）：防滑吸水垫（floor_mat）不是实体家具，
 ## 铺了垫子的地板格依然可以刷破洞漏水，垫子挡不住漏水。
-func _pick_leak_cell() -> Vector2i:
+func _gather_leak_pool() -> Dictionary:
 	var free_cells: Array[Vector2i] = []
 	var crushable: Array[Vector2i] = []
 	for row: int in _leak_rows:
@@ -629,13 +865,27 @@ func _pick_leak_cell() -> Vector2i:
 				continue
 			if occupant.size == Vector2i(1, 1) and occupant.blocking:
 				crushable.append(cell)
-	if not free_cells.is_empty():
-		return free_cells[randi() % free_cells.size()]
-	if _crush_furniture_when_full and not crushable.is_empty():
-		var target: Vector2i = crushable[randi() % crushable.size()]
-		if _crush_furniture_at(target):
+	var use_crushable: bool = free_cells.is_empty() and _crush_furniture_when_full and not crushable.is_empty()
+	var empty_cells: Array[Vector2i] = []
+	var cells: Array[Vector2i] = free_cells if not free_cells.is_empty() else (crushable if use_crushable else empty_cells)
+	return {
+		"cells": cells,
+		"is_crushable": use_crushable,
+	}
+
+
+func _pick_leak_cell(rng: RandomNumberGenerator = null) -> Vector2i:
+	var use_rng: RandomNumberGenerator = rng if rng != null else _rng
+	var pool: Dictionary = _gather_leak_pool()
+	var cells: Array[Vector2i] = pool["cells"] as Array[Vector2i]
+	if cells.is_empty():
+		return Vector2i(-1, -1)
+	if bool(pool["is_crushable"]):
+		var target: Vector2i = _pick_weighted_cell(cells, &"leak", use_rng)
+		if target.x >= 0 and _crush_furniture_at(target):
 			return target
-	return Vector2i(-1, -1)
+		return Vector2i(-1, -1)
+	return _pick_weighted_cell(cells, &"leak", use_rng)
 
 
 ## 挤毁一个低级家具，并广播给视觉层销毁对应节点。
@@ -678,17 +928,47 @@ func _is_outermost_window(cell: Vector2i) -> bool:
 	return (left_open and right_hull) or (right_open and left_hull)
 
 
-## 撞窗威胁的候选格：船体最外缘的舷窗格（舱内隔墙与内侧残余舷窗永远不在候选里）。
-func _pick_window_cell() -> Vector2i:
+func _gather_window_candidates() -> Array[Vector2i]:
 	var candidates: Array[Vector2i] = []
 	for cell: Vector2i in _window_cells:
 		if not _is_outermost_window(cell):
 			continue
 		if not _has_hazard_at(cell):
 			candidates.append(cell)
+	return candidates
+
+
+## 撞窗威胁的候选格：船体最外缘的舷窗格（舱内隔墙与内侧残余舷窗永远不在候选里）。
+func _pick_window_cell(rng: RandomNumberGenerator = null) -> Vector2i:
+	var use_rng: RandomNumberGenerator = rng if rng != null else _rng
+	var candidates: Array[Vector2i] = _gather_window_candidates()
 	if candidates.is_empty():
 		return Vector2i(-1, -1)
-	return candidates[randi() % candidates.size()]
+	return _pick_weighted_cell(candidates, &"window_threat", use_rng)
+
+
+func _sum_candidate_weights(candidates: Array[Vector2i], kind: StringName) -> float:
+	var total: float = 0.0
+	for cell: Vector2i in candidates:
+		total += get_cell_bias_weight(cell, kind)
+	return total
+
+
+func _pick_weighted_cell(candidates: Array[Vector2i], kind: StringName, rng: RandomNumberGenerator) -> Vector2i:
+	if candidates.is_empty():
+		return Vector2i(-1, -1)
+	if _target_biases.is_empty():
+		return candidates[rng.randi_range(0, candidates.size() - 1)]
+	var total: float = _sum_candidate_weights(candidates, kind)
+	if total <= 0.0:
+		return candidates[rng.randi_range(0, candidates.size() - 1)]
+	var roll: float = rng.randf_range(0.0, total)
+	var acc: float = 0.0
+	for cell: Vector2i in candidates:
+		acc += get_cell_bias_weight(cell, kind)
+		if acc >= roll:
+			return cell
+	return candidates[candidates.size() - 1]
 
 
 func _is_cell_free(cell: Vector2i) -> bool:

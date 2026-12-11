@@ -135,3 +135,34 @@ signal crew_slip_triggered(card_id: StringName, cell: Vector2i, slip_count: int)
 
 ## 黎明结算时生成同伴当夜协作贡献战报文本（空串表示当夜无同伴战绩）。
 signal dawn_crew_report_ready(summary_text: String)
+
+## —— M3 夜间灾害天气卡带 ——
+
+## 白昼抽取或更新今晚天气预告。card_data 为只读卡带摘要字典。
+signal weather_forecast_changed(card_id: StringName, card_data: Dictionary)
+
+## 夜间天气状态变更（入夜激活 / 黎明停用清理）。
+signal weather_state_changed(active: bool, card_id: StringName, card_data: Dictionary)
+
+## 天气周期性芯片提前派发预警文案（由 HUD 安全区横幅展示）。
+signal weather_warning(warning_text: String, card_id: StringName, duration_sec: float)
+
+## —— M3 Step 2a 双货币（奉纳玉）与通用事件弹窗 ——
+
+## 奉纳玉余额变化（第二货币）。delta 为本次增减量，reason 说明来源。
+signal spirit_jade_changed(current_jade: int, delta: int, reason: StringName)
+
+## 事件系统抽取并触发一张事件卡。
+signal event_triggered(event_id: StringName, card_data: Dictionary)
+
+## 独立 P 社事件弹窗打开。card_data 包含已求值的选项解锁状态与文案。
+signal event_modal_opened(event_id: StringName, card_data: Dictionary)
+
+## 独立 P 社事件弹窗关闭。option_id 为选择的选项 id（&"" 表示无选项关闭）。
+signal event_modal_closed(event_id: StringName, option_id: StringName)
+
+## 事件选项完成结算。
+signal event_option_resolved(event_id: StringName, option_id: StringName, card_data: Dictionary)
+
+## 声明式 emit_toast 效果芯片发出的轻提示。
+signal event_toast(message: String, event_id: StringName)

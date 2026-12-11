@@ -8,14 +8,17 @@ extends Node
 ## - 夜间奖励不直接找危机系统，而是订阅 EventBus 的既有信号（修好 / 过夜），
 ##   与危机系统保持解耦。
 
+const SNAPSHOT_VERSION: int = 1
 const REASON_INITIAL: StringName = &"initial"
 const REASON_BUILD: StringName = &"build"
 const REASON_REFUND: StringName = &"refund"
 const REASON_NIGHT_REPAIR: StringName = &"night_repair"
 const REASON_NIGHT_SURVIVE: StringName = &"night_survive"
 const REASON_HULL_REPAIR: StringName = &"hull_repair"
+const REASON_EVENT: StringName = &"event"
 
 var _scrap: int = 0
+var _spirit_jade: int = 0
 var _enabled: bool = false
 var _per_repair: int = 0
 var _survive_night: int = 0
@@ -25,19 +28,60 @@ var _survive_night: int = 0
 func setup(config: Dictionary, enabled: bool = true) -> void:
 	var initial: Dictionary = ConfigLoader.get_dict(config, "initial")
 	_scrap = maxi(ConfigLoader.get_int(initial, "initial_scrap", 0), 0)
+	if initial.has("initial_spirit_jade"):
+		_spirit_jade = maxi(ConfigLoader.get_int(initial, "initial_spirit_jade", 0), 0)
+	else:
+		_spirit_jade = 0
 
 	var night_reward: Dictionary = ConfigLoader.get_dict(config, "night_reward")
 	_per_repair = maxi(ConfigLoader.get_int(night_reward, "per_repair", 5), 0)
 	_survive_night = maxi(ConfigLoader.get_int(night_reward, "survive_night", 15), 0)
 
 	_enabled = enabled
-	EventBus.hazard_resolved.connect(_on_hazard_resolved)
-	EventBus.night_report.connect(_on_night_report)
+	if not EventBus.hazard_resolved.is_connected(_on_hazard_resolved):
+		EventBus.hazard_resolved.connect(_on_hazard_resolved)
+	if not EventBus.night_report.is_connected(_on_night_report):
+		EventBus.night_report.connect(_on_night_report)
 	EventBus.scrap_changed.emit(_scrap, 0, REASON_INITIAL)
+	EventBus.spirit_jade_changed.emit(_spirit_jade, 0, REASON_INITIAL)
 
 
 func get_scrap() -> int:
 	return _scrap
+
+
+## 获取奉纳玉余额（第二货币，下限 0）。
+func get_spirit_jade() -> int:
+	return _spirit_jade
+
+
+## 奉纳玉余额是否足够支付指定数量。
+func can_spend_spirit_jade(amount: int) -> bool:
+	return amount >= 0 and amount <= _spirit_jade
+
+
+## 增减奉纳玉（带下限 0 防负保护），并广播 spirit_jade_changed。
+func add_spirit_jade(amount: int, reason: StringName = REASON_EVENT) -> void:
+	if amount == 0:
+		return
+	var prev: int = _spirit_jade
+	_spirit_jade = maxi(_spirit_jade + amount, 0)
+	var actual_delta: int = _spirit_jade - prev
+	if actual_delta != 0:
+		EventBus.spirit_jade_changed.emit(_spirit_jade, actual_delta, reason)
+
+
+## 扣除奉纳玉。非法负数或余额不足返回 false 且不动账。
+func spend_spirit_jade(amount: int, reason: StringName = REASON_EVENT) -> bool:
+	if amount < 0:
+		return false
+	if amount == 0:
+		return true
+	if not can_spend_spirit_jade(amount):
+		return false
+	_spirit_jade -= amount
+	EventBus.spirit_jade_changed.emit(_spirit_jade, -amount, reason)
+	return true
 
 
 ## 余额够不够。
@@ -83,23 +127,27 @@ func _on_night_report(_repairs: int, survived: bool) -> void:
 ## 导出余额与奖励参数。
 func serialize() -> Dictionary:
 	return {
+		"version": SNAPSHOT_VERSION,
 		"scrap": _scrap,
+		"spirit_jade": _spirit_jade,
 		"enabled": _enabled,
 		"per_repair": _per_repair,
 		"survive_night": _survive_night,
 	}
 
 
-## 从 serialize() 的数据还原余额与奖励参数。返回是否还原成功。
+## 从 serialize() 的数据还原余额与奖励参数（兼容旧快照默认 spirit_jade = 0）。返回是否还原成功。
 func deserialize(data: Dictionary) -> bool:
 	if not data.has("scrap"):
 		push_error("ScrapEconomy: deserialize 缺少 scrap 字段")
 		return false
 	_scrap = maxi(int(data.get("scrap", 0)), 0)
+	_spirit_jade = maxi(int(data.get("spirit_jade", 0)), 0)
 	_enabled = bool(data.get("enabled", _enabled))
 	_per_repair = maxi(int(data.get("per_repair", _per_repair)), 0)
 	_survive_night = maxi(int(data.get("survive_night", _survive_night)), 0)
 	EventBus.scrap_changed.emit(_scrap, 0, REASON_INITIAL)
+	EventBus.spirit_jade_changed.emit(_spirit_jade, 0, REASON_INITIAL)
 	return true
 
 
@@ -110,4 +158,14 @@ func export_snapshot() -> Dictionary:
 
 ## 从快照原子还原废料余额。
 func restore_snapshot(data: Dictionary) -> bool:
+	return deserialize(data)
+
+
+## 导出版本化局内双货币状态快照。
+func export_state() -> Dictionary:
+	return serialize()
+
+
+## 从版本化快照还原双货币状态（兼容旧快照默认 spirit_jade = 0）。
+func import_state(data: Dictionary) -> bool:
 	return deserialize(data)

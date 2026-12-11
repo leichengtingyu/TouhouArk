@@ -1,0 +1,284 @@
+class_name WeatherCardRegistry
+extends RefCounted
+## 夜间灾害天气卡带读卡器（主板组件，零具体天气/角色硬编码）。
+##
+## 职责边界：
+## - 从 data/weather_cards.json 加载并校验标准天气卡 Schema；
+## - 对 chips 行为芯片执行严格白名单与参数类型校验，自动剔除非法芯片与非法权重卡片；
+## - 提供按天数过滤（min_day <= day）的只读查询与单测隔离动态注入接口（register_card / register_card_for_test）。
+
+const DEFAULT_DATA_PATH: String = "res://data/weather_cards.json"
+const DEFAULT_UI_COLOR: String = "#5C8FB8"
+
+const CHIP_STAT_MODIFIER: String = "stat_modifier"
+const CHIP_PERIODIC_HAZARD_BURST: String = "periodic_hazard_burst"
+const CHIP_PERIODIC_POWER_SURGE: String = "periodic_power_surge"
+const CHIP_HAZARD_TARGET_BIAS: String = "hazard_target_bias"
+
+const ALLOWED_CHIP_TYPES: Array[String] = [
+	CHIP_STAT_MODIFIER,
+	CHIP_PERIODIC_HAZARD_BURST,
+	CHIP_PERIODIC_POWER_SURGE,
+	CHIP_HAZARD_TARGET_BIAS,
+]
+
+const ALLOWED_MODIFIER_TARGETS: Array[String] = ["flood", "hazard"]
+const ALLOWED_MODIFIER_OPS: Array[String] = ["ADD", "MULT", "OVERRIDE"]
+const ALLOWED_BURST_KINDS: Array[String] = ["window_breach", "hull_leak", "any"]
+const ALLOWED_BIAS_ZONES: Array[String] = ["bottom_deck", "top_deck", "outer_wall"]
+
+var _cards: Dictionary = {}
+var _order: Array[StringName] = []
+
+
+## 从指定 JSON 文件加载天气卡带集合。返回是否至少成功加载 1 张合法卡带。
+func load_from_file(path: String = DEFAULT_DATA_PATH) -> bool:
+	var data: Dictionary = ConfigLoader.load_dict(path)
+	if data.is_empty():
+		return false
+	var raw_cards: Variant = data.get("cards", null)
+	if not (raw_cards is Array):
+		push_error("WeatherCardRegistry: %s 缺少有效的 cards 数组" % path)
+		return false
+	return load_from_array(raw_cards as Array)
+
+
+## 清空当前读卡器并从内存数组加载（单测隔离用）。
+func load_from_array(cards: Array) -> bool:
+	clear()
+	var loaded: int = 0
+	for item: Variant in cards:
+		if not (item is Dictionary):
+			push_warning("WeatherCardRegistry: 跳过非字典天气卡条目")
+			continue
+		if register_card(item as Dictionary):
+			loaded += 1
+	return loaded > 0
+
+
+## 清空全部已注册卡带。
+func clear() -> void:
+	_cards.clear()
+	_order.clear()
+
+
+## 注册或覆写单张天气卡带（通过 Schema 校验后入库）。
+func register_card(card_dict: Dictionary) -> bool:
+	var normalized: Dictionary = validate_and_normalize_card(card_dict)
+	if normalized.is_empty():
+		return false
+	var card_id: StringName = normalized["id"] as StringName
+	if not _cards.has(card_id):
+		_order.append(card_id)
+	_cards[card_id] = normalized
+	return true
+
+
+## 单测运行时动态注入天气卡带的语义别名。
+func register_card_for_test(card_dict: Dictionary) -> bool:
+	return register_card(card_dict)
+
+
+## 是否属于芯片白名单类型。
+static func is_allowed_chip_type(chip_type: String) -> bool:
+	return ALLOWED_CHIP_TYPES.has(chip_type)
+
+
+## 校验并规范化单张天气卡字典；非法返回空字典。
+static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
+	var raw_id: String = str(raw.get("id", "")).strip_edges()
+	var display_name: String = str(raw.get("name", "")).strip_edges()
+	if raw_id == "" or display_name == "":
+		push_warning("WeatherCardRegistry: 天气卡缺少必需字段 id 或 name")
+		return {}
+
+	var min_day_val: Variant = raw.get("min_day", 1)
+	if not _is_finite_number(min_day_val):
+		push_warning("WeatherCardRegistry: 天气卡 %s 的 min_day 非数字" % raw_id)
+		return {}
+	var min_day_f: float = float(min_day_val)
+	if min_day_f != floorf(min_day_f) or int(min_day_f) < 1:
+		push_warning("WeatherCardRegistry: 天气卡 %s 的 min_day 必须为 >= 1 的整数" % raw_id)
+		return {}
+	var min_day: int = int(min_day_f)
+
+	var weight_val: Variant = raw.get("weight", null)
+	if not _is_finite_number(weight_val):
+		push_warning("WeatherCardRegistry: 天气卡 %s 缺少有效数字 weight" % raw_id)
+		return {}
+	var weight: float = float(weight_val)
+	if weight <= 0.0:
+		push_warning("WeatherCardRegistry: 天气卡 %s 的 weight 必须 > 0（当前 %.3f）" % [raw_id, weight])
+		return {}
+
+	var short_tag: String = str(raw.get("short_tag", "")).strip_edges()
+	if short_tag == "":
+		short_tag = display_name.substr(0, 4)
+
+	var description: String = str(raw.get("description", "")).strip_edges()
+	var ui_color: String = str(raw.get("ui_color", DEFAULT_UI_COLOR)).strip_edges()
+	if ui_color == "" or not Color.html_is_valid(ui_color):
+		ui_color = DEFAULT_UI_COLOR
+
+	var chips: Array[Dictionary] = _normalize_chips(raw_id, raw.get("chips", []))
+
+	return {
+		"id": StringName(raw_id),
+		"name": display_name,
+		"short_tag": short_tag,
+		"description": description,
+		"min_day": min_day,
+		"weight": weight,
+		"ui_color": ui_color,
+		"chips": chips,
+	}
+
+
+static func _normalize_chips(card_id: String, raw_chips: Variant) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	if raw_chips == null:
+		return result
+	if not (raw_chips is Array):
+		push_warning("WeatherCardRegistry: 天气卡 %s 的 chips 应为数组，已忽略" % card_id)
+		return result
+	for entry: Variant in raw_chips as Array:
+		var norm: Dictionary = _normalize_chip_entry(card_id, entry)
+		if norm.is_empty():
+			continue
+		result.append(norm)
+	return result
+
+
+static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary:
+	if not (entry is Dictionary):
+		push_warning("WeatherCardRegistry: 天气卡 %s 跳过非字典芯片条目" % card_id)
+		return {}
+	var dict: Dictionary = entry as Dictionary
+	var chip_type: String = str(dict.get("type", "")).strip_edges()
+	if not is_allowed_chip_type(chip_type):
+		push_warning("WeatherCardRegistry: 天气卡 %s 剔除未知/非法芯片类型 '%s'" % [card_id, chip_type])
+		return {}
+
+	var raw_params: Variant = dict.get("params", {})
+	if not (raw_params is Dictionary):
+		push_warning("WeatherCardRegistry: 天气卡 %s 的芯片 '%s' 缺少有效 params 字典" % [card_id, chip_type])
+		return {}
+	var p: Dictionary = raw_params as Dictionary
+	var norm_params: Dictionary = {}
+
+	match chip_type:
+		CHIP_STAT_MODIFIER:
+			var target: String = str(p.get("target", "")).strip_edges().to_lower()
+			var stat_key: String = str(p.get("stat_key", "")).strip_edges()
+			var op_str: String = str(p.get("op", "")).strip_edges().to_upper()
+			var val: Variant = p.get("value", null)
+			if not ALLOWED_MODIFIER_TARGETS.has(target) or stat_key == "" \
+				or not ALLOWED_MODIFIER_OPS.has(op_str) or not _is_finite_number(val):
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 stat_modifier 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"target": target,
+				"stat_key": stat_key,
+				"op": op_str,
+				"value": float(val),
+			}
+		CHIP_PERIODIC_HAZARD_BURST:
+			var first_delay_v: Variant = p.get("first_delay_sec", 10.0)
+			var interval_v: Variant = p.get("interval_sec", 18.0)
+			var count_v: Variant = p.get("burst_count", 1)
+			var lead_v: Variant = p.get("warning_lead_sec", 3.0)
+			var prefer_kind: String = str(p.get("prefer_kind", "any")).strip_edges()
+			if not _is_finite_number(first_delay_v) or float(first_delay_v) <= 0.0 \
+				or not _is_finite_number(interval_v) or float(interval_v) <= 0.0 \
+				or not _is_finite_number(count_v) or int(count_v) < 1 \
+				or not _is_finite_number(lead_v) or float(lead_v) < 0.0 \
+				or not ALLOWED_BURST_KINDS.has(prefer_kind):
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 periodic_hazard_burst 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"first_delay_sec": float(first_delay_v),
+				"interval_sec": float(interval_v),
+				"burst_count": maxi(int(count_v), 1),
+				"prefer_kind": prefer_kind,
+				"warning_lead_sec": float(lead_v),
+				"warning_text": str(p.get("warning_text", "")).strip_edges(),
+			}
+		CHIP_PERIODIC_POWER_SURGE:
+			var first_delay_v: Variant = p.get("first_delay_sec", 14.0)
+			var interval_v: Variant = p.get("interval_sec", 22.0)
+			var target_count_v: Variant = p.get("target_count", 1)
+			var min_water_v: Variant = p.get("min_water_pct", 10.0)
+			var lead_v: Variant = p.get("warning_lead_sec", 3.0)
+			if not _is_finite_number(first_delay_v) or float(first_delay_v) <= 0.0 \
+				or not _is_finite_number(interval_v) or float(interval_v) <= 0.0 \
+				or not _is_finite_number(target_count_v) or int(target_count_v) < 1 \
+				or not _is_finite_number(min_water_v) or float(min_water_v) < 0.0 or float(min_water_v) > 100.0 \
+				or not _is_finite_number(lead_v) or float(lead_v) < 0.0:
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 periodic_power_surge 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"first_delay_sec": float(first_delay_v),
+				"interval_sec": float(interval_v),
+				"target_count": maxi(int(target_count_v), 1),
+				"min_water_pct": clampf(float(min_water_v), 0.0, 100.0),
+				"warning_lead_sec": float(lead_v),
+				"warning_text": str(p.get("warning_text", "")).strip_edges(),
+			}
+		CHIP_HAZARD_TARGET_BIAS:
+			var zone: String = str(p.get("zone", "")).strip_edges()
+			var mult_v: Variant = p.get("weight_multiplier", 1.0)
+			if not ALLOWED_BIAS_ZONES.has(zone) or not _is_finite_number(mult_v) or float(mult_v) <= 0.0:
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 hazard_target_bias 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"zone": zone,
+				"weight_multiplier": float(mult_v),
+			}
+
+	return {
+		"type": chip_type,
+		"params": norm_params,
+	}
+
+
+static func _is_finite_number(v: Variant) -> bool:
+	if not (v is int or v is float):
+		return false
+	var f: float = float(v)
+	return not is_nan(f) and not is_inf(f)
+
+
+## 只读查询：按 id 获取天气卡副本；不存在返回空字典。
+func get_card(id: StringName) -> Dictionary:
+	if not _cards.has(id):
+		return {}
+	return (_cards[id] as Dictionary).duplicate(true)
+
+
+## 只读查询：是否存在指定 id 的天气卡。
+func has_card(id: StringName) -> bool:
+	return _cards.has(id)
+
+
+## 只读查询：已注册天气卡总数。
+func get_card_count() -> int:
+	return _order.size()
+
+
+## 只读查询：按确定性顺序返回全部天气卡副本。
+func get_all_cards() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for card_id: StringName in _order:
+		result.append((_cards[card_id] as Dictionary).duplicate(true))
+	return result
+
+
+## 只读查询：按确定性顺序返回所有满足 min_day <= day 的合法天气卡副本。
+func get_eligible_cards(day: int) -> Array[Dictionary]:
+	var safe_day: int = maxi(day, 1)
+	var result: Array[Dictionary] = []
+	for card_id: StringName in _order:
+		var card: Dictionary = _cards[card_id] as Dictionary
+		if int(card.get("min_day", 1)) <= safe_day:
+			result.append(card.duplicate(true))
+	return result

@@ -31,6 +31,11 @@ var _crew_layer: Node2D = null
 var _companion_actors: Dictionary = {}
 ## 同伴立绘解析器（纯表现层；清单缺条目时 CompanionActor 自动回退白盒）。
 var _crew_art: CrewArtLibrary = null
+## M3 Step 1 夜间灾害天气卡带主板（纯逻辑，不进场景树）。
+var _weather: WeatherSystem = null
+## M3 Step 2a 通用声明式事件引擎主板（纯逻辑，不进场景树）。
+var _event_system: EventSystem = null
+var _auto_day_events_enabled: bool = false
 var _dawn_flood_damaged: bool = false
 var _dawn_flood_damage_amount: int = 0
 var _pre_dawn_hull: int = -1
@@ -139,6 +144,15 @@ func _ready() -> void:
 	_hud.bind_crew_strip_view(_view)
 	_hud.bind_hazard_manager(_hazards)
 
+	_weather = WeatherSystem.new()
+	var weather_seed: int = int(config.get("weather_seed", WeatherSystem.DEFAULT_RUN_SEED))
+	_weather.setup(_flood, _hazards, null, weather_seed)
+
+	_event_system = EventSystem.new()
+	var event_seed: int = int(config.get("event_seed", weather_seed))
+	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, event_seed)
+	_hud.bind_event_system(_event_system)
+
 	_camera = get_node_or_null("CameraRig") as CameraRig
 	if _camera == null:
 		_camera = CameraRig.new()
@@ -161,6 +175,8 @@ func _ready() -> void:
 	EventBus.build_mode_changed.connect(_on_build_mode_changed)
 	EventBus.grid_changed.connect(_on_grid_changed)
 	EventBus.companion_recruited.connect(_on_companion_recruited)
+	EventBus.event_modal_opened.connect(_on_event_modal_opened)
+	EventBus.event_modal_closed.connect(_on_event_modal_closed)
 
 	_refresh_highlight()
 	_fit_view()
@@ -168,9 +184,9 @@ func _ready() -> void:
 	_view.refresh_backdrop_fit()
 	_sync_night_pressure_context()
 	_cycle.start()
-	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20”，
+	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20 · 奉纳玉 0”，
 	# 不再停在 “--” 空值占位上。
-	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap())
+	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
 
 
 ## m1_config 作底，m2_config 覆盖。
@@ -196,7 +212,11 @@ func _fit_view() -> void:
 
 func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if new_phase == GameCycle.Phase.NIGHT:
+		if _weather != null:
+			_weather.activate_night(_cycle.day_index if _cycle != null else 1)
 		_sync_night_pressure_context()
+	elif _weather != null and _weather.is_active():
+		_weather.deactivate_night()
 	if new_phase == GameCycle.Phase.SUMMARY and previous_phase == GameCycle.Phase.NIGHT and _hazards != null:
 		_pre_dawn_hull = _hazards.get_hull()
 		_dawn_flood_damage_amount = 0
@@ -247,6 +267,13 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	# 只有极端异常掉进虚空格时才兜底复位。
 	if new_phase == GameCycle.Phase.DAY:
 		_player.settle_for_new_day()
+		var cur_day: int = _cycle.day_index if _cycle != null else 1
+		if _weather != null:
+			_weather.draw_forecast(cur_day)
+		if _event_system != null:
+			_event_system.on_day_started(cur_day)
+			if _auto_day_events_enabled and previous_phase == GameCycle.Phase.SUMMARY:
+				_event_system.try_trigger_day_start({"day": cur_day})
 
 
 ## 黎明泡水损伤：交给危机系统扣减船体耐久（保留最低存活钳制）。
@@ -258,16 +285,60 @@ func _on_flood_dawn_damage(amount: int) -> void:
 		_hazards.apply_flood_damage(amount)
 
 
+func is_event_modal_open() -> bool:
+	return _event_system != null and _event_system.is_modal_open()
+
+
+func get_effective_sim_dt(delta: float) -> float:
+	if is_event_modal_open():
+		return 0.0
+	return maxf(delta, 0.0)
+
+
+func _on_event_modal_opened(_event_id: StringName, _card_data: Dictionary) -> void:
+	_sync_modal_pause_state()
+
+
+func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> void:
+	_sync_modal_pause_state()
+
+
+func _sync_modal_pause_state() -> void:
+	var modal_open: bool = is_event_modal_open()
+	if _cycle != null:
+		_cycle.set_process(not modal_open and _cycle.is_running)
+	if _hazards != null:
+		_hazards.set_process(not modal_open)
+	if _player != null:
+		_player.set_process(not modal_open)
+		_player.set_process_unhandled_input(not modal_open)
+	if _controller != null:
+		_controller.set_process_unhandled_input(not modal_open)
+	if _camera != null:
+		_camera.set_process(not modal_open)
+		_camera.set_process_unhandled_input(not modal_open)
+
+
 func _process(delta: float) -> void:
+	var sim_dt: float = get_effective_sim_dt(delta)
+	if sim_dt <= 0.0:
+		_sync_modal_pause_state()
+		return
 	if _crew != null:
-		_crew.advance(delta)
+		_crew.advance(sim_dt)
 	if _flood != null:
-		_flood.advance(delta)
+		_flood.advance(sim_dt)
+	if _weather != null and _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT:
+		_weather.tick(sim_dt)
 	if _crew != null:
 		_sync_companion_actors()
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if is_event_modal_open():
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+		return
 	if _crew == null or not (event is InputEventKey):
 		return
 	var key_event: InputEventKey = event as InputEventKey
@@ -320,7 +391,40 @@ func get_companion_actor(card_id: StringName) -> CompanionActor:
 	return _companion_actors.get(card_id, null) as CompanionActor
 
 
+func get_weather_system() -> WeatherSystem:
+	return _weather
+
+
+func get_event_system() -> EventSystem:
+	return _event_system
+
+
+func set_auto_day_events_enabled(enabled: bool) -> void:
+	_auto_day_events_enabled = enabled
+
+
+func trigger_day_start_event() -> Dictionary:
+	if _event_system == null:
+		return {}
+	var cur_day: int = _cycle.day_index if _cycle != null else 1
+	return _event_system.try_trigger_day_start({"day": cur_day})
+
+
+func trigger_salvage_event() -> Dictionary:
+	if _event_system == null:
+		return {}
+	var cur_day: int = _cycle.day_index if _cycle != null else 1
+	return _event_system.trigger_pool(EventCardRegistry.POOL_SALVAGE, {"day": cur_day})
+
+
 func _exit_tree() -> void:
+	if EventBus.event_modal_opened.is_connected(_on_event_modal_opened):
+		EventBus.event_modal_opened.disconnect(_on_event_modal_opened)
+	if EventBus.event_modal_closed.is_connected(_on_event_modal_closed):
+		EventBus.event_modal_closed.disconnect(_on_event_modal_closed)
+	if _event_system != null:
+		_event_system.dispose()
+		_event_system = null
 	if EventBus.phase_changed.is_connected(_on_pre_phase_changed):
 		EventBus.phase_changed.disconnect(_on_pre_phase_changed)
 	if EventBus.phase_changed.is_connected(_on_phase_changed):
@@ -336,6 +440,9 @@ func _exit_tree() -> void:
 	if _undo_stack != null:
 		_undo_stack.dispose()
 		_undo_stack = null
+	if _weather != null:
+		_weather.dispose()
+		_weather = null
 	if _crew != null:
 		_crew.dispose()
 		_crew = null

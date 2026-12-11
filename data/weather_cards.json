@@ -1,0 +1,95 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "calm_swell",
+			"name": "常规暗涌",
+			"short_tag": "海况平稳",
+			"description": "今晚风平浪静，无额外灾害异常。",
+			"min_day": 1,
+			"weight": 40,
+			"ui_color": "#5C8FB8",
+			"chips": []
+		},
+		{
+			"id": "rogue_wave",
+			"name": "巨浪袭舷",
+			"short_tag": "齐射破窗",
+			"description": "周期性巨浪拍击外缘舷窗，提前预警后齐射爆发破窗危机。",
+			"min_day": 2,
+			"weight": 30,
+			"ui_color": "#3A7BD5",
+			"chips": [
+				{
+					"type": "periodic_hazard_burst",
+					"params": {
+						"first_delay_sec": 10.0,
+						"interval_sec": 18.0,
+						"burst_count": 2,
+						"prefer_kind": "window_breach",
+						"warning_lead_sec": 3.0,
+						"warning_text": "巨浪逼近！即将冲击舷窗"
+					}
+				}
+			]
+		},
+		{
+			"id": "thunderstorm",
+			"name": "雷暴过载",
+			"short_tag": "低压脉冲",
+			"description": "雷暴拉低跳闸水位线（-30%），并周期性释放电磁脉冲导致积水舱面临局部跳闸。",
+			"min_day": 3,
+			"weight": 25,
+			"ui_color": "#B06AE8",
+			"chips": [
+				{
+					"type": "stat_modifier",
+					"params": {
+						"target": "flood",
+						"stat_key": "power_trip_threshold_pct",
+						"op": "ADD",
+						"value": -30.0
+					}
+				},
+				{
+					"type": "periodic_power_surge",
+					"params": {
+						"first_delay_sec": 14.0,
+						"interval_sec": 22.0,
+						"target_count": 1,
+						"min_water_pct": 10.0,
+						"warning_lead_sec": 3.0,
+						"warning_text": "雷暴强电磁脉冲！局部面临跳闸"
+					}
+				}
+			]
+		},
+		{
+			"id": "reef_scrape",
+			"name": "暗礁刮底",
+			"short_tag": "底舱重创",
+			"description": "暗礁摩擦船底，底层甲板更易爆发危机，且破洞进水速率提升 +25%。",
+			"min_day": 2,
+			"weight": 25,
+			"ui_color": "#D97B3A",
+			"chips": [
+				{
+					"type": "hazard_target_bias",
+					"params": {
+						"zone": "bottom_deck",
+						"weight_multiplier": 3.0
+					}
+				},
+				{
+					"type": "stat_modifier",
+					"params": {
+						"target": "flood",
+						"stat_key": "leak_inflow_rate",
+						"op": "MULT",
+						"value": 0.25
+					}
+				}
+			]
+		}
+	]
+}

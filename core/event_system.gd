@@ -1,0 +1,668 @@
+class_name EventSystem
+extends RefCounted
+## 通用声明式事件引擎主板（Trigger -> Condition -> Effect）。
+##
+## 职责边界：
+## - 零具体事件 ID、天气 ID 或角色 ID 硬编码；
+## - 严禁裸调全局随机函数，所有抽选使用基于 (run_seed, day, domain) 的分域 RandomNumberGenerator；
+## - 全部数值增减益均通过 FloodSystem / HazardManager 的 ModifierStack 注册与到期释放；
+## - 完整支持纯数据状态 export_state() / import_state() 版本化快照。
+
+const SNAPSHOT_VERSION: int = 1
+const DEFAULT_RUN_SEED: int = 20261211
+const STAT_PUMP_EFFICIENCY: String = "pump_efficiency"
+
+var _registry: EventCardRegistry = null
+var _economy: ScrapEconomy = null
+var _flood: FloodSystem = null
+var _hazards: HazardManager = null
+var _crew: CrewSystem = null
+var _weather: WeatherSystem = null
+var _ops: M2DeckOps = null
+
+var _run_seed: int = DEFAULT_RUN_SEED
+var _current_day: int = 1
+var _last_auto_popup_day: int = 1
+var _auto_popups_today: int = 0
+var _draw_serial: int = 0
+
+var _triggered_unique_ids: Array[String] = []
+var _cooldown_until_day: Dictionary = {}
+var _flags: Dictionary = {}
+var _active_event_id: StringName = &""
+var _active_card_snapshot: Dictionary = {}
+var _modal_open: bool = false
+var _timed_modifiers: Array[Dictionary] = []
+
+
+## 初始化事件主板；若不传 registry，默认从 res://data/events.json 加载。
+func setup(
+	economy: ScrapEconomy,
+	flood: FloodSystem,
+	hazards: HazardManager,
+	crew: CrewSystem = null,
+	weather: WeatherSystem = null,
+	ops: M2DeckOps = null,
+	registry: EventCardRegistry = null,
+	run_seed: int = DEFAULT_RUN_SEED
+) -> bool:
+	_economy = economy
+	_flood = flood
+	_hazards = hazards
+	_crew = crew
+	_weather = weather
+	_ops = ops
+	if registry != null:
+		_registry = registry
+	else:
+		_registry = EventCardRegistry.new()
+		_registry.load_from_file()
+
+	_run_seed = run_seed
+	_current_day = 1
+	_last_auto_popup_day = 1
+	_auto_popups_today = 0
+	_draw_serial = 0
+	_triggered_unique_ids.clear()
+	_cooldown_until_day.clear()
+	_flags.clear()
+	_active_event_id = &""
+	_active_card_snapshot.clear()
+	_modal_open = false
+	_clear_all_timed_modifiers()
+	_connect_bus()
+	return true
+
+
+## 断开总线订阅并释放全部由事件注册的修饰器。
+func dispose() -> void:
+	_clear_all_timed_modifiers()
+	if EventBus.compartment_topology_changed.is_connected(_on_compartment_topology_changed):
+		EventBus.compartment_topology_changed.disconnect(_on_compartment_topology_changed)
+	_economy = null
+	_flood = null
+	_hazards = null
+	_crew = null
+	_weather = null
+	_ops = null
+
+
+func _connect_bus() -> void:
+	if not EventBus.compartment_topology_changed.is_connected(_on_compartment_topology_changed):
+		EventBus.compartment_topology_changed.connect(_on_compartment_topology_changed)
+
+
+func _on_compartment_topology_changed(_compartment_count: int) -> void:
+	_sync_all_timed_modifiers()
+
+
+## 创建分域确定性随机数生成器（基于 run_seed + day + domain 哈希）。
+static func create_domain_rng(run_seed: int, day: int, domain: String) -> RandomNumberGenerator:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	var h_hi: int = ("%d|%s" % [run_seed, domain]).hash()
+	var h_lo: int = ("%d|%d|%s" % [day, run_seed, domain]).hash()
+	rng.seed = (h_hi << 32) | (h_lo & 0xFFFFFFFF)
+	return rng
+
+
+func set_run_seed(run_seed: int) -> void:
+	_run_seed = run_seed
+
+
+func get_run_seed() -> int:
+	return _run_seed
+
+
+func get_current_day() -> int:
+	return _current_day
+
+
+func get_registry() -> EventCardRegistry:
+	return _registry
+
+
+func is_modal_open() -> bool:
+	return _modal_open
+
+
+func get_active_event_id() -> StringName:
+	return _active_event_id
+
+
+func get_active_card() -> Dictionary:
+	return _active_card_snapshot.duplicate(true)
+
+
+func get_auto_popups_today() -> int:
+	return _auto_popups_today
+
+
+func get_flag(flag_name: String, fallback: Variant = null) -> Variant:
+	return _flags.get(flag_name, fallback)
+
+
+func has_flag(flag_name: String) -> bool:
+	return _flags.has(flag_name)
+
+
+func get_flags() -> Dictionary:
+	return _flags.duplicate(true)
+
+
+func get_triggered_unique_ids() -> Array[String]:
+	return _triggered_unique_ids.duplicate()
+
+
+func get_timed_modifiers() -> Array[Dictionary]:
+	return _timed_modifiers.duplicate(true)
+
+
+## 跨天推进：重置当日自动弹窗计数，按天数扣减临时修饰器并清理到期条目。
+func on_day_started(day: int) -> void:
+	var safe_day: int = maxi(day, 1)
+	if safe_day > _current_day:
+		var elapsed_days: int = safe_day - _current_day
+		_tick_timed_modifiers(elapsed_days)
+		_current_day = safe_day
+	if safe_day != _last_auto_popup_day:
+		_last_auto_popup_day = safe_day
+		_auto_popups_today = 0
+
+
+## 进入白昼自动触发入口：严格封顶单日自动弹窗 <= 1；优先 milestone 池，无满足再抽 day_start 池。
+func try_trigger_day_start(context: Dictionary = {}) -> Dictionary:
+	var day: int = _resolve_day(context)
+	if day > _current_day or day != _last_auto_popup_day:
+		on_day_started(day)
+	if _modal_open or _auto_popups_today >= 1:
+		return {}
+
+	var eval_ctx: Dictionary = _build_eval_context(day, context)
+	var chosen: Dictionary = _pick_from_pool(EventCardRegistry.POOL_MILESTONE, day, eval_ctx, "event_milestone")
+	if chosen.is_empty():
+		chosen = _pick_from_pool(EventCardRegistry.POOL_DAY_START, day, eval_ctx, "event_day_start")
+	if chosen.is_empty():
+		return {}
+
+	_auto_popups_today += 1
+	return _open_event(chosen, day, eval_ctx)
+
+
+## 主动触发指定事件池（如 "salvage"）：按优先级与分域 Seeded RNG 抽取并打开弹窗。
+func trigger_pool(pool: String, context: Dictionary = {}) -> Dictionary:
+	if _modal_open or not EventCardRegistry.is_allowed_pool(pool):
+		return {}
+	var day: int = _resolve_day(context)
+	if day > _current_day:
+		on_day_started(day)
+	var eval_ctx: Dictionary = _build_eval_context(day, context)
+	var chosen: Dictionary = _pick_from_pool(pool, day, eval_ctx, "event_%s" % pool)
+	if chosen.is_empty():
+		return {}
+	return _open_event(chosen, day, eval_ctx)
+
+
+## 结算玩家选中的选项并关闭弹窗；若弹窗未开、选项不存在或未解锁，返回 false。
+func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
+	if not _modal_open or _active_event_id == &"" or _active_card_snapshot.is_empty():
+		return false
+
+	var eval_ctx: Dictionary = _build_eval_context(_current_day, context)
+	var target_opt: Dictionary = {}
+	for opt_var: Variant in _active_card_snapshot.get("options", []) as Array:
+		if not (opt_var is Dictionary):
+			continue
+		var opt: Dictionary = opt_var as Dictionary
+		if (opt.get("id", &"") as StringName) == option_id:
+			target_opt = opt
+			break
+
+	if target_opt.is_empty():
+		return false
+	if not bool(target_opt.get("unlocked", true)):
+		return false
+	if not evaluate_conditions(target_opt.get("conditions", []) as Array, eval_ctx):
+		return false
+
+	var event_id_str: String = String(_active_event_id)
+	var opt_id_str: String = String(option_id)
+	var effects: Array = target_opt.get("effects", []) as Array
+	for eff_idx: int in range(effects.size()):
+		var eff_var: Variant = effects[eff_idx]
+		if eff_var is Dictionary:
+			_execute_effect(eff_var as Dictionary, event_id_str, opt_id_str, eff_idx)
+
+	var resolved_event_id: StringName = _active_event_id
+	var resolved_card: Dictionary = _active_card_snapshot.duplicate(true)
+	_modal_open = false
+	_active_event_id = &""
+	_active_card_snapshot.clear()
+
+	EventBus.event_option_resolved.emit(resolved_event_id, option_id, resolved_card)
+	EventBus.event_modal_closed.emit(resolved_event_id, option_id)
+	return true
+
+
+## 强制关闭当前事件弹窗（不结算选项效果）。
+func close_modal_without_option() -> void:
+	if not _modal_open:
+		return
+	var closed_id: StringName = _active_event_id
+	_modal_open = false
+	_active_event_id = &""
+	_active_card_snapshot.clear()
+	EventBus.event_modal_closed.emit(closed_id, &"")
+
+
+## 求值条件数组（全部满足返回 true；空数组返回 true）。
+func evaluate_conditions(conditions: Array, context: Dictionary) -> bool:
+	for cond_var: Variant in conditions:
+		if not (cond_var is Dictionary):
+			continue
+		if not evaluate_condition(cond_var as Dictionary, context):
+			return false
+	return true
+
+
+## 求值单个通用条件芯片（零具体 ID 硬编码）。
+func evaluate_condition(cond: Dictionary, context: Dictionary) -> bool:
+	var cond_type: String = str(cond.get("type", "")).strip_edges()
+	var params: Dictionary = cond.get("params", {}) as Dictionary
+	var day: int = int(context.get("day", _current_day))
+	var scrap: int = int(context.get("scrap", 0))
+	var spirit_jade: int = int(context.get("spirit_jade", 0))
+	var deck_cells: int = int(context.get("deck_cells", 0))
+
+	match cond_type:
+		EventCardRegistry.COND_MIN_DAY:
+			return day >= int(params.get("day", 1))
+		EventCardRegistry.COND_MAX_DAY:
+			return day <= int(params.get("day", 1))
+		EventCardRegistry.COND_MIN_SCRAP:
+			return scrap >= int(params.get("amount", 0))
+		EventCardRegistry.COND_MIN_SPIRIT_JADE:
+			return spirit_jade >= int(params.get("amount", 0))
+		EventCardRegistry.COND_MIN_DECK_CELLS:
+			return deck_cells >= int(params.get("cells", 0))
+		EventCardRegistry.COND_FORECAST_HAS_CHIP:
+			var target_chip: String = str(params.get("chip_type", "")).strip_edges()
+			return _context_forecast_has_chip(target_chip, context)
+		EventCardRegistry.COND_HAS_CREW_TRAIT:
+			var target_trait: String = str(params.get("trait_type", "")).strip_edges()
+			return _context_has_crew_trait(target_trait, context)
+		EventCardRegistry.COND_FLAG_IS:
+			var flag_name: String = str(params.get("flag", "")).strip_edges()
+			if flag_name == "" or not _flags.has(flag_name):
+				return false
+			return _flags[flag_name] == params.get("value", true)
+		EventCardRegistry.COND_FLAG_NOT_SET:
+			var flag_name: String = str(params.get("flag", "")).strip_edges()
+			if flag_name == "":
+				return false
+			return not _flags.has(flag_name) or not bool(_flags[flag_name])
+	return false
+
+
+func _resolve_day(context: Dictionary) -> int:
+	return maxi(int(context.get("day", _current_day)), 1)
+
+
+func _build_eval_context(day: int, overrides: Dictionary) -> Dictionary:
+	var scrap: int = _economy.get_scrap() if _economy != null else 0
+	var jade: int = _economy.get_spirit_jade() if _economy != null else 0
+	var deck_cells: int = (_ops.get_total_deck_columns() * 2) if _ops != null else 0
+	var ctx: Dictionary = {
+		"day": day,
+		"scrap": int(overrides.get("scrap", scrap)),
+		"spirit_jade": int(overrides.get("spirit_jade", jade)),
+		"deck_cells": int(overrides.get("deck_cells", deck_cells)),
+		"weather": overrides.get("weather", _weather),
+		"crew": overrides.get("crew", _crew),
+	}
+	if overrides.has("forecast_chips"):
+		ctx["forecast_chips"] = overrides["forecast_chips"]
+	if overrides.has("crew_traits"):
+		ctx["crew_traits"] = overrides["crew_traits"]
+	return ctx
+
+
+func _context_forecast_has_chip(target_chip: String, context: Dictionary) -> bool:
+	if target_chip == "":
+		return false
+	if context.has("forecast_chips") and (context["forecast_chips"] is Array):
+		for item: Variant in context["forecast_chips"] as Array:
+			if item is String and str(item) == target_chip:
+				return true
+			if item is Dictionary and str((item as Dictionary).get("type", "")) == target_chip:
+				return true
+		return false
+
+	var weather_ref: WeatherSystem = context.get("weather", _weather) as WeatherSystem
+	if weather_ref == null:
+		return false
+	var card: Dictionary = weather_ref.get_forecast_card()
+	if card.is_empty():
+		card = weather_ref.get_active_card()
+	if card.is_empty():
+		return false
+	for chip_var: Variant in card.get("chips", []) as Array:
+		if chip_var is Dictionary and str((chip_var as Dictionary).get("type", "")) == target_chip:
+			return true
+	return false
+
+
+func _context_has_crew_trait(target_trait: String, context: Dictionary) -> bool:
+	if target_trait == "":
+		return false
+	if context.has("crew_traits") and (context["crew_traits"] is Array):
+		for item: Variant in context["crew_traits"] as Array:
+			if item is String and str(item) == target_trait:
+				return true
+			if item is Dictionary and str((item as Dictionary).get("type", "")) == target_trait:
+				return true
+		return false
+
+	var crew_ref: CrewSystem = context.get("crew", _crew) as CrewSystem
+	if crew_ref == null:
+		return false
+	var captain: Dictionary = crew_ref.get_captain_card()
+	if _card_has_trait(captain, target_trait):
+		return true
+	for comp: CrewSystem.CompanionState in crew_ref.get_companions():
+		if comp != null and _card_has_trait(comp.card, target_trait):
+			return true
+	return false
+
+
+static func _card_has_trait(card: Dictionary, target_trait: String) -> bool:
+	if card.is_empty():
+		return false
+	var raw_traits: Variant = card.get("traits", [])
+	if not (raw_traits is Array):
+		return false
+	for t_var: Variant in raw_traits as Array:
+		if t_var is String and str(t_var) == target_trait:
+			return true
+		if t_var is Dictionary and str((t_var as Dictionary).get("type", "")) == target_trait:
+			return true
+	return false
+
+
+func _is_card_eligible(card: Dictionary, day: int, eval_ctx: Dictionary) -> bool:
+	var id_str: String = String(card.get("id", &""))
+	if id_str == "":
+		return false
+	if bool(card.get("unique_per_run", false)) and _triggered_unique_ids.has(id_str):
+		return false
+	if _cooldown_until_day.has(id_str) and day < int(_cooldown_until_day[id_str]):
+		return false
+	return evaluate_conditions(card.get("conditions", []) as Array, eval_ctx)
+
+
+func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: String) -> Dictionary:
+	if _registry == null:
+		return {}
+	var pool_cards: Array[Dictionary] = _registry.get_cards_by_pool(pool)
+	var eligible: Array[Dictionary] = []
+	var best_priority: int = -2147483648
+	for card: Dictionary in pool_cards:
+		if not _is_card_eligible(card, day, eval_ctx):
+			continue
+		var p: int = int(card.get("priority", 0))
+		if p > best_priority:
+			best_priority = p
+			eligible.clear()
+			eligible.append(card)
+		elif p == best_priority:
+			eligible.append(card)
+
+	if eligible.is_empty():
+		return {}
+	if eligible.size() == 1:
+		return eligible[0]
+
+	var total_weight: int = 0
+	for card: Dictionary in eligible:
+		total_weight += maxi(int(card.get("weight", 1)), 1)
+	_draw_serial += 1
+	var rng: RandomNumberGenerator = create_domain_rng(_run_seed, day, "%s_%d" % [domain, _draw_serial])
+	var roll: int = rng.randi_range(1, total_weight)
+	var acc: int = 0
+	for card: Dictionary in eligible:
+		acc += maxi(int(card.get("weight", 1)), 1)
+		if acc >= roll:
+			return card
+	return eligible[eligible.size() - 1]
+
+
+func _open_event(card: Dictionary, day: int, eval_ctx: Dictionary) -> Dictionary:
+	var evaluated: Dictionary = card.duplicate(true)
+	var raw_opts: Array = evaluated.get("options", []) as Array
+	var eval_opts: Array[Dictionary] = []
+	for opt_var: Variant in raw_opts:
+		if not (opt_var is Dictionary):
+			continue
+		var opt: Dictionary = (opt_var as Dictionary).duplicate(true)
+		var unlocked: bool = evaluate_conditions(opt.get("conditions", []) as Array, eval_ctx)
+		opt["unlocked"] = unlocked
+		opt["visible"] = unlocked or not bool(opt.get("hide_if_locked", false))
+		eval_opts.append(opt)
+	evaluated["options"] = eval_opts
+
+	var card_id: StringName = evaluated.get("id", &"") as StringName
+	var id_str: String = String(card_id)
+	if bool(evaluated.get("unique_per_run", false)) and not _triggered_unique_ids.has(id_str):
+		_triggered_unique_ids.append(id_str)
+	var cd_days: int = int(evaluated.get("cooldown_days", 0))
+	if cd_days > 0:
+		_cooldown_until_day[id_str] = day + cd_days
+
+	_active_event_id = card_id
+	_active_card_snapshot = evaluated.duplicate(true)
+	_modal_open = true
+
+	EventBus.event_triggered.emit(_active_event_id, evaluated.duplicate(true))
+	EventBus.event_modal_opened.emit(_active_event_id, evaluated.duplicate(true))
+	return evaluated
+
+
+func _execute_effect(eff: Dictionary, event_id_str: String, opt_id_str: String, eff_idx: int) -> void:
+	var eff_type: String = str(eff.get("type", ""))
+	var params: Dictionary = eff.get("params", {}) as Dictionary
+
+	match eff_type:
+		EventCardRegistry.EFF_ADD_SCRAP:
+			if _economy != null:
+				var amt: int = int(params.get("amount", 0))
+				if amt > 0:
+					_economy.add_scrap(amt, ScrapEconomy.REASON_EVENT)
+				elif amt < 0:
+					_economy.spend_scrap(mini(-amt, _economy.get_scrap()), ScrapEconomy.REASON_EVENT)
+		EventCardRegistry.EFF_ADD_SPIRIT_JADE:
+			if _economy != null:
+				var amt: int = int(params.get("amount", 0))
+				_economy.add_spirit_jade(amt, ScrapEconomy.REASON_EVENT)
+		EventCardRegistry.EFF_MODIFY_HULL:
+			if _hazards != null:
+				var delta: int = int(params.get("delta", 0))
+				if delta < 0:
+					_hazards.apply_flood_damage(-delta)
+				elif delta > 0:
+					var cur_hull: int = _hazards.get_hull()
+					var max_hull: int = _hazards.get_hull_max()
+					var next_hull: int = clampi(cur_hull + delta, 1, max_hull)
+					_hazards.set("_hull", next_hull)
+					EventBus.hull_changed.emit(next_hull, max_hull)
+		EventCardRegistry.EFF_ADD_TEMP_MODIFIER:
+			var target: String = str(params.get("target", "")).to_lower()
+			var stat_key: String = str(params.get("stat_key", ""))
+			var op_str: String = str(params.get("op", "ADD")).to_upper()
+			var value: float = float(params.get("value", 0.0))
+			var duration_days: int = maxi(int(params.get("duration_days", 1)), 1)
+			var src_id: String = "event:%s:%s:%s:%d:%d" % [
+				event_id_str, opt_id_str, stat_key, _current_day, eff_idx
+			]
+			var entry: Dictionary = {
+				"source_id": src_id,
+				"target": target,
+				"stat_key": stat_key,
+				"op": op_str,
+				"value": value,
+				"remaining_days": duration_days,
+			}
+			_timed_modifiers.append(entry)
+			_apply_timed_modifier(entry)
+		EventCardRegistry.EFF_SET_FLAG:
+			var flag_name: String = str(params.get("flag", "")).strip_edges()
+			if flag_name != "":
+				_flags[flag_name] = params.get("value", true)
+		EventCardRegistry.EFF_EMIT_TOAST:
+			var msg: String = str(params.get("message", "")).strip_edges()
+			if msg != "":
+				EventBus.event_toast.emit(msg, StringName(event_id_str))
+
+
+func _apply_timed_modifier(entry: Dictionary) -> void:
+	var src_id: StringName = StringName(str(entry.get("source_id", "")))
+	if src_id == &"":
+		return
+	var target: String = str(entry.get("target", "")).to_lower()
+	var stat_key_str: String = str(entry.get("stat_key", ""))
+	var op_str: String = str(entry.get("op", "ADD")).to_upper()
+	var value: float = float(entry.get("value", 0.0))
+
+	if target == "flood" and _flood != null:
+		if stat_key_str == STAT_PUMP_EFFICIENCY:
+			var bonus: float = (value - 1.0) if op_str == "OVERRIDE" else value
+			for comp: FloodSystem.Compartment in _flood.get_compartments():
+				_flood.set_compartment_pump_modifier(comp.id, src_id, bonus, -1.0)
+		else:
+			_flood.set_stat_modifier(src_id, StringName(stat_key_str), _parse_modifier_op(op_str), value, -1.0)
+	elif target == "hazard" and _hazards != null:
+		_hazards.set_stat_modifier(src_id, StringName(stat_key_str), _parse_modifier_op(op_str), value, -1.0)
+
+
+func _remove_timed_modifier(entry: Dictionary) -> void:
+	var src_id: StringName = StringName(str(entry.get("source_id", "")))
+	if src_id == &"":
+		return
+	if _flood != null:
+		_flood.remove_stat_modifiers_by_source(src_id)
+		_flood.remove_pump_modifiers_by_source(src_id)
+	if _hazards != null:
+		_hazards.remove_stat_modifiers_by_source(src_id)
+
+
+func _sync_all_timed_modifiers() -> void:
+	for entry: Dictionary in _timed_modifiers:
+		_apply_timed_modifier(entry)
+
+
+func _clear_all_timed_modifiers() -> void:
+	for entry: Dictionary in _timed_modifiers:
+		_remove_timed_modifier(entry)
+	_timed_modifiers.clear()
+
+
+func _tick_timed_modifiers(elapsed_days: int) -> void:
+	if elapsed_days <= 0 or _timed_modifiers.is_empty():
+		return
+	var kept: Array[Dictionary] = []
+	for entry: Dictionary in _timed_modifiers:
+		var rem: int = int(entry.get("remaining_days", 0)) - elapsed_days
+		if rem <= 0:
+			_remove_timed_modifier(entry)
+		else:
+			entry["remaining_days"] = rem
+			kept.append(entry)
+	_timed_modifiers = kept
+
+
+static func _parse_modifier_op(op_str: String) -> int:
+	match op_str.strip_edges().to_upper():
+		"MULT":
+			return ModifierStack.Op.MULT
+		"OVERRIDE":
+			return ModifierStack.Op.OVERRIDE
+		_:
+			return ModifierStack.Op.ADD
+
+
+## 导出版本化纯数据状态快照。
+func export_state() -> Dictionary:
+	return {
+		"version": SNAPSHOT_VERSION,
+		"run_seed": _run_seed,
+		"current_day": _current_day,
+		"last_auto_popup_day": _last_auto_popup_day,
+		"auto_popups_today": _auto_popups_today,
+		"draw_serial": _draw_serial,
+		"triggered_unique_ids": _triggered_unique_ids.duplicate(),
+		"cooldown_until_day": _cooldown_until_day.duplicate(true),
+		"flags": _flags.duplicate(true),
+		"active_event_id": String(_active_event_id),
+		"active_card_snapshot": _active_card_snapshot.duplicate(true),
+		"modal_open": _modal_open,
+		"timed_modifiers": _timed_modifiers.duplicate(true),
+	}
+
+
+## 从版本化纯数据状态快照恢复事件记录、旗标、定时修饰器与当前弹窗态。
+func import_state(data: Dictionary) -> void:
+	_clear_all_timed_modifiers()
+	_triggered_unique_ids.clear()
+	_cooldown_until_day.clear()
+	_flags.clear()
+	_active_event_id = &""
+	_active_card_snapshot.clear()
+	_modal_open = false
+
+	if data.is_empty():
+		return
+
+	_run_seed = int(data.get("run_seed", _run_seed))
+	_current_day = maxi(int(data.get("current_day", 1)), 1)
+	_last_auto_popup_day = maxi(int(data.get("last_auto_popup_day", _current_day)), 1)
+	_auto_popups_today = maxi(int(data.get("auto_popups_today", 0)), 0)
+	_draw_serial = maxi(int(data.get("draw_serial", 0)), 0)
+
+	var raw_unique: Variant = data.get("triggered_unique_ids", [])
+	if raw_unique is Array:
+		for u: Variant in raw_unique as Array:
+			var u_str: String = str(u).strip_edges()
+			if u_str != "" and not _triggered_unique_ids.has(u_str):
+				_triggered_unique_ids.append(u_str)
+
+	var raw_cd: Variant = data.get("cooldown_until_day", {})
+	if raw_cd is Dictionary:
+		for k: Variant in (raw_cd as Dictionary).keys():
+			_cooldown_until_day[str(k)] = int((raw_cd as Dictionary)[k])
+
+	var raw_flags: Variant = data.get("flags", {})
+	if raw_flags is Dictionary:
+		_flags = (raw_flags as Dictionary).duplicate(true)
+
+	var raw_mods: Variant = data.get("timed_modifiers", [])
+	if raw_mods is Array:
+		for m_var: Variant in raw_mods as Array:
+			if m_var is Dictionary:
+				var m: Dictionary = (m_var as Dictionary).duplicate(true)
+				if int(m.get("remaining_days", 0)) > 0:
+					_timed_modifiers.append(m)
+					_apply_timed_modifier(m)
+
+	var active_str: String = str(data.get("active_event_id", "")).strip_edges()
+	var modal_flag: bool = bool(data.get("modal_open", false))
+	if modal_flag and active_str != "":
+		_active_event_id = StringName(active_str)
+		var snap_card: Variant = data.get("active_card_snapshot", {})
+		if snap_card is Dictionary and not (snap_card as Dictionary).is_empty():
+			_active_card_snapshot = (snap_card as Dictionary).duplicate(true)
+		elif _registry != null and _registry.has_card(_active_event_id):
+			_active_card_snapshot = _registry.get_card(_active_event_id)
+		if not _active_card_snapshot.is_empty():
+			_modal_open = true
+			EventBus.event_modal_opened.emit(_active_event_id, _active_card_snapshot.duplicate(true))
+			return
+
+	EventBus.event_modal_closed.emit(&"", &"")

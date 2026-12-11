@@ -1,0 +1,516 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "salvage_seawater_filter",
+			"pool": "salvage",
+			"priority": 10,
+			"weight": 30,
+			"unique_per_run": true,
+			"cooldown_days": 0,
+			"title": "【特大喜讯】我打捞到“海水过滤器”了！！！",
+			"body": "海面上漂来一只印满夸张广告词的防潮木箱，里面装着一台号称“永不跳闸、喝了就能修船”的河童牌海水过滤器，附带一捆铜线和几枚塞钱币。",
+			"illustration_key": "evt_special_seawater_filter",
+			"speaker_card_id": "",
+			"conditions": [],
+			"options": [
+				{
+					"id": "circuit_mod",
+					"label": "电路淡化魔改",
+					"effect_hint": "3 天内全船跳闸阈值 +15.0%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 15.0,
+								"duration_days": 3
+							}
+						}
+					]
+				},
+				{
+					"id": "filter_sieve",
+					"label": "滤水筛料",
+					"effect_hint": "废料 +15 · 奉纳玉 +1 · 解锁海水过滤旗标",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 15
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "set_flag",
+							"params": {
+								"flag": "unlocked_seawater_filter",
+								"value": true
+							}
+						}
+					]
+				},
+				{
+					"id": "scrap_copper",
+					"label": "识破广告拆铜线",
+					"effect_hint": "废料 +30",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 30
+							}
+						}
+					]
+				},
+				{
+					"id": "kappa_ultimate_mod",
+					"label": "河童终极魔改",
+					"effect_hint": "[需同舱泵光环词条] 3 天内跳闸阈值 +15.0% 且泵效 +15% · 奉纳玉 +1 · 解锁海水过滤",
+					"conditions": [
+						{
+							"type": "has_crew_trait",
+							"params": {
+								"trait_type": "compartment_pump_aura"
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 15.0,
+								"duration_days": 3
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.15,
+								"duration_days": 3
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "set_flag",
+							"params": {
+								"flag": "unlocked_seawater_filter",
+								"value": true
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_insulated_crate",
+			"pool": "salvage",
+			"priority": 5,
+			"weight": 25,
+			"unique_per_run": false,
+			"cooldown_days": 2,
+			"title": "避雷漂流箱",
+			"body": "海况预告显示今晚有强电磁脉冲袭来，恰好一只贴着避雷符的密封箱顺浪漂到船边，箱内缠着绝缘线圈与备用木札。",
+			"illustration_key": "evt_salvage_insulated_crate",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip_type": "periodic_power_surge"
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "grounding_coil",
+					"label": "改装接地线圈",
+					"effect_hint": "2 天内全船跳闸阈值 +10.0%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 10.0,
+								"duration_days": 2
+							}
+						}
+					]
+				},
+				{
+					"id": "salvage_insulator",
+					"label": "拆取绝缘铜材",
+					"effect_hint": "废料 +18",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 18
+							}
+						}
+					]
+				},
+				{
+					"id": "offer_amulet",
+					"label": "供奉避雷木札",
+					"effect_hint": "奉纳玉 +1 · 废料 +6",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_crest_wreck",
+			"pool": "salvage",
+			"priority": 5,
+			"weight": 25,
+			"unique_per_run": false,
+			"cooldown_days": 2,
+			"title": "浪尖沉船补给",
+			"body": "巨浪将一截破旧沉船的物资桁架推到了船舷外侧。趁浪头未至，可以捞起整捆木料或趁机加固今晚的抗冲击修补工具。",
+			"illustration_key": "evt_salvage_crest_wreck",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip_type": "periodic_hazard_burst"
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "reinforce_hull",
+					"label": "拼装护舷木桁",
+					"effect_hint": "船体 +1 · 废料 +8",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 8
+							}
+						}
+					]
+				},
+				{
+					"id": "fast_patch_kit",
+					"label": "整理抢修速补包",
+					"effect_hint": "1 天内危机修补耗时 -0.6s",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.6,
+								"duration_days": 1
+							}
+						}
+					]
+				},
+				{
+					"id": "haul_cargo",
+					"label": "整捆打捞散材",
+					"effect_hint": "废料 +20",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 20
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_floating_crates",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 40,
+			"unique_per_run": false,
+			"cooldown_days": 1,
+			"title": "海面漂流木箱",
+			"body": "船侧漂过几只还算完好的杂物木箱，里头塞着能拆用的干木板，角落还压着一只略微褪色的祈愿小袋。",
+			"illustration_key": "evt_salvage_floating_crates",
+			"speaker_card_id": "",
+			"conditions": [],
+			"options": [
+				{
+					"id": "collect_scrap",
+					"label": "全数拆板收料",
+					"effect_hint": "废料 +14",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 14
+							}
+						}
+					]
+				},
+				{
+					"id": "collect_jade",
+					"label": "拾取祈愿袋",
+					"effect_hint": "奉纳玉 +1 · 废料 +4",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
+					]
+				},
+				{
+					"id": "patch_seams",
+					"label": "顺手加固船缝",
+					"effect_hint": "船体 +1 · 废料 +5",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 5
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "day_morning_offering",
+			"pool": "day_start",
+			"priority": 0,
+			"weight": 35,
+			"unique_per_run": false,
+			"cooldown_days": 2,
+			"title": "晨间海风与赛钱箱微光",
+			"body": "天刚放亮，甲板上的赛钱箱轻轻震了一下，海面上飘来零星浮木与一丝清亮灵气。趁着白昼平稳，决定清晨的第一件事吧。",
+			"illustration_key": "evt_day_morning_offering",
+			"speaker_card_id": "reimu",
+			"conditions": [],
+			"options": [
+				{
+					"id": "gather_driftwood",
+					"label": "打捞晨间浮木",
+					"effect_hint": "废料 +12",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 12
+							}
+						}
+					]
+				},
+				{
+					"id": "pray_at_box",
+					"label": "擦拭赛钱箱祈愿",
+					"effect_hint": "奉纳玉 +1",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						}
+					]
+				},
+				{
+					"id": "tune_pumps",
+					"label": "早起保养水泵与木板",
+					"effect_hint": "1 天内泵效 +10% · 船体 +1",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.10,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "milestone_day2_voyage",
+			"pool": "milestone",
+			"priority": 100,
+			"weight": 100,
+			"unique_per_run": true,
+			"cooldown_days": 0,
+			"title": "航程里程碑：雾海初航整备",
+			"body": "方舟顺利撑过了最初的海上风浪！前方海雾愈发浓重，今夜起海况将会更加多变，全船迎来一次关键整备。",
+			"illustration_key": "evt_milestone_day2_voyage",
+			"speaker_card_id": "reimu",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "stockpile_materials",
+					"label": "扩充甲板建材",
+					"effect_hint": "废料 +20 · 奉纳玉 +1",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 20
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						}
+					]
+				},
+				{
+					"id": "fortify_power",
+					"label": "加固电路与防洪闸",
+					"effect_hint": "2 天内全船跳闸阈值 +12.0%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 12.0,
+								"duration_days": 2
+							}
+						}
+					]
+				},
+				{
+					"id": "blessing_repair",
+					"label": "灵符整备船体",
+					"effect_hint": "船体 +2 · 奉纳玉 +1 · 整备完成提示",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 2
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "已完成雾海初航整备！"
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}
