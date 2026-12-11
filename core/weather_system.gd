@@ -27,6 +27,7 @@ var _chip_runtimes: Array[Dictionary] = []
 var _applied_flood_sources: Array[StringName] = []
 var _applied_hazard_sources: Array[StringName] = []
 var _applied_bias_sources: Array[StringName] = []
+var _applied_roof_inflow_sources: Array[StringName] = []
 
 
 ## 构造并初始化天气主板；若不传 registry，默认加载 res://data/weather_cards.json。
@@ -53,6 +54,7 @@ func setup(
 	_applied_flood_sources.clear()
 	_applied_hazard_sources.clear()
 	_applied_bias_sources.clear()
+	_applied_roof_inflow_sources.clear()
 	_weather_rng = create_domain_rng(_run_seed, _current_day, "weather_night")
 	return true
 
@@ -227,7 +229,8 @@ func tick(sim_dt: float) -> void:
 ## 黎明/退出黑夜时停用天气，彻底移除所有 ModifierStack 修饰器与区域偏置。
 func deactivate_night() -> void:
 	var was_active: bool = _is_active or not _applied_flood_sources.is_empty() \
-		or not _applied_hazard_sources.is_empty() or not _applied_bias_sources.is_empty()
+		or not _applied_hazard_sources.is_empty() or not _applied_bias_sources.is_empty() \
+		or not _applied_roof_inflow_sources.is_empty()
 	_clear_applied_effects()
 	_chip_runtimes.clear()
 	_is_active = false
@@ -262,6 +265,12 @@ func _activate_chip(card_id: StringName, chip_index: int, chip: Dictionary, regi
 				_hazards.set_target_bias(source_id, zone, mult)
 				if not _applied_bias_sources.has(source_id):
 					_applied_bias_sources.append(source_id)
+		WeatherCardRegistry.CHIP_EXPOSED_ROOF_INFLOW:
+			var inflow_per_sec: float = float(params.get("inflow_per_sec", 0.0))
+			if _flood != null and inflow_per_sec > 0.0:
+				_flood.set_exposed_roof_inflow(source_id, inflow_per_sec)
+				if not _applied_roof_inflow_sources.has(source_id):
+					_applied_roof_inflow_sources.append(source_id)
 		WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST:
 			if register_periodic:
 				_chip_runtimes.append({
@@ -307,30 +316,68 @@ func _execute_periodic_chip(chip_type: String, params: Dictionary) -> void:
 		WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE:
 			if _flood == null:
 				return
+			if _flood.is_in_overload_buffer() or _flood.is_power_tripped():
+				return
 			var target_count: int = maxi(int(params.get("target_count", 1)), 1)
 			var min_water_pct: float = float(params.get("min_water_pct", 10.0))
-			var candidates: Array[int] = []
+			var target_zone: String = str(params.get("target_zone", "any")).strip_edges().to_lower()
+			var candidates: Array[FloodSystem.Compartment] = []
 			for comp: FloodSystem.Compartment in _flood.get_compartments():
 				if comp.level >= min_water_pct and _flood.is_compartment_powered(comp.id):
-					candidates.append(comp.id)
+					candidates.append(comp)
 			if candidates.is_empty():
 				return
-			candidates.sort()
 			var picks: int = mini(target_count, candidates.size())
 			for _i: int in range(picks):
 				if candidates.is_empty():
 					break
-				var pick_idx: int = _weather_rng.randi_range(0, candidates.size() - 1)
-				var chosen_id: int = candidates[pick_idx]
-				candidates.remove_at(pick_idx)
-				_flood.trigger_surge_trip(chosen_id)
+				var tier: Array[FloodSystem.Compartment] = _filter_surge_zone_tier(candidates, target_zone)
+				if tier.is_empty():
+					break
+				tier.sort_custom(func(a: FloodSystem.Compartment, b: FloodSystem.Compartment) -> bool:
+					return a.id < b.id
+				)
+				var pick_idx: int = _weather_rng.randi_range(0, tier.size() - 1)
+				var chosen: FloodSystem.Compartment = tier[pick_idx]
+				candidates.erase(chosen)
+				_flood.trigger_surge_trip(chosen.id)
+
+
+func _filter_surge_zone_tier(
+	candidates: Array[FloodSystem.Compartment],
+	target_zone: String
+) -> Array[FloodSystem.Compartment]:
+	if candidates.is_empty():
+		return []
+	if target_zone == "top_deck":
+		var best_min_row: int = candidates[0].min_row
+		for comp: FloodSystem.Compartment in candidates:
+			best_min_row = mini(best_min_row, comp.min_row)
+		var top_tier: Array[FloodSystem.Compartment] = []
+		for comp: FloodSystem.Compartment in candidates:
+			if comp.min_row == best_min_row:
+				top_tier.append(comp)
+		return top_tier
+	if target_zone == "bottom_deck":
+		var best_max_row: int = candidates[0].max_row
+		for comp: FloodSystem.Compartment in candidates:
+			best_max_row = maxi(best_max_row, comp.max_row)
+		var bottom_tier: Array[FloodSystem.Compartment] = []
+		for comp: FloodSystem.Compartment in candidates:
+			if comp.max_row == best_max_row:
+				bottom_tier.append(comp)
+		return bottom_tier
+	return candidates.duplicate()
 
 
 func _clear_applied_effects() -> void:
 	if _flood != null:
 		for src_id: StringName in _applied_flood_sources:
 			_flood.remove_stat_modifiers_by_source(src_id)
+		for src_id: StringName in _applied_roof_inflow_sources:
+			_flood.remove_exposed_roof_inflow_by_source(src_id)
 	_applied_flood_sources.clear()
+	_applied_roof_inflow_sources.clear()
 
 	if _hazards != null:
 		for src_id: StringName in _applied_hazard_sources:

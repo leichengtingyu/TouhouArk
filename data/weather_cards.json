@@ -37,7 +37,7 @@
 			"id": "thunderstorm",
 			"name": "雷暴过载",
 			"short_tag": "低压脉冲",
-			"description": "雷暴拉低跳闸水位线（-30%），并周期性释放电磁脉冲导致积水舱面临局部跳闸。",
+			"description": "雷暴拉低跳闸水位线（-30%），周期性电磁脉冲优先直击高层有电舱室，并伴随露天顶舱暴雨渗漏（+1.0%/s）。",
 			"min_day": 3,
 			"weight": 25,
 			"ui_color": "#B06AE8",
@@ -57,9 +57,16 @@
 						"first_delay_sec": 14.0,
 						"interval_sec": 22.0,
 						"target_count": 1,
-						"min_water_pct": 10.0,
+						"min_water_pct": 0.0,
+						"target_zone": "top_deck",
 						"warning_lead_sec": 3.0,
 						"warning_text": "雷暴强电磁脉冲！局部面临跳闸"
+					}
+				},
+				{
+					"type": "exposed_roof_inflow",
+					"params": {
+						"inflow_per_sec": 1.0
 					}
 				}
 			]

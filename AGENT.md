@@ -47,6 +47,12 @@
 2. **坚持 `JSON + Registry Schema 校验`**：保持无头测试与热调参的简洁性，不强迁 `.tres` Custom Resource。
 3. **克制底层复杂度**：在白盒与核心机制阶段不过早引入 ECS、重型对象池或多线程优化。
 
+### 2.4 内容资产分层与防膨胀规范（M3+ 硬纪律）
+1. **单文件防膨胀红线**：单个 JSON 卡包严格控制在 **500 行以内（约 5–15 张卡）**；禁止把同类型卡无限塞入单个巨型 JSON 文件。
+2. **事件卡三层结构**：采用 `data/events/<pool>/<theme_pack>.json`（L1 事件总仓 → L2 触发池 `salvage / day_start / milestone` → L3 主题包），全部卡包统一包裹为 `{ "version": 1, "cards": [ ... ] }`，经 `core/card_loader.gd` 按相对路径字典序确定性加载并拦截跨文件重复 `id`。
+3. **后续扩量分仓路径**：家具扩量切 `data/blocks/<category>.json`，角色扩量切 `data/crew/<card_id>.json`（允许单卡对象 `{ "id": "..." }`），统一经 `core/card_loader.gd` 读入。
+4. **美术目录域分层（严禁 `batch4+`）**：`assets/sprites/batch1~3/` 历史存量只读冻结、禁止修改或挪动；严禁新建 `batch4 / batch5` 等按时间批次命名的目录，新美术一律按业务域分层（如 `assets/sprites/events/{generic,special,weather}/`、`assets/sprites/blocks/{utility,milestone}/`、`assets/sprites/crew/<card_id>/`）。
+
 ---
 
 ## 3. 风格与设计原则（《Head First》+ 荒诞拼贴）

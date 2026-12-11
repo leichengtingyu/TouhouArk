@@ -35,7 +35,7 @@ var _modal_open: bool = false
 var _timed_modifiers: Array[Dictionary] = []
 
 
-## 初始化事件主板；若不传 registry，默认从 res://data/events.json 加载。
+## 初始化事件主板；若不传 registry，默认从 res://data/events 目录分层加载。
 func setup(
 	economy: ScrapEconomy,
 	flood: FloodSystem,

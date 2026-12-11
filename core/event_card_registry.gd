@@ -3,12 +3,12 @@ extends RefCounted
 ## 事件卡带读卡器（主板组件，零具体事件/天气/角色 ID 硬编码）。
 ##
 ## 职责边界：
-## - 从 data/events.json 加载并校验标准事件卡 Schema；
+## - 从 res://data/events（经 CardLoader 多文件分层加载）或单文件加载并校验标准事件卡 Schema；
 ## - 对 pool、conditions 条件芯片、options 选项与 effects 原子效果芯片执行严格白名单校验，
 ##   自动剔除非法条件/效果项并拒绝越界或不完整卡带；
-## - 提供按 pool 查询与单测动态注入接口（register_card / register_card_for_test）。
+## - 提供按 pool 查询、跨文件重复 id 错误透传与单测动态注入接口（register_card / register_card_for_test）。
 
-const DEFAULT_DATA_PATH: String = "res://data/events.json"
+const DEFAULT_DATA_PATH: String = "res://data/events"
 
 const POOL_DAY_START: String = "day_start"
 const POOL_SALVAGE: String = "salvage"
@@ -66,37 +66,61 @@ const MAX_OPTIONS_PER_CARD: int = 4
 
 var _cards: Dictionary = {}
 var _order: Array[StringName] = []
+var _loaded_files: Array[String] = []
+var _last_load_errors: Array[String] = []
 
 
-## 从指定 JSON 文件加载事件卡带集合。返回是否至少成功加载 1 张合法事件卡。
+## 从指定目录或 JSON 文件加载事件卡带集合。返回是否至少成功加载 1 张合法事件卡。
 func load_from_file(path: String = DEFAULT_DATA_PATH) -> bool:
-	var data: Dictionary = ConfigLoader.load_dict(path)
-	if data.is_empty():
+	clear()
+	var load_res: Dictionary = CardLoader.load_card_entries(path)
+	for f: Variant in load_res.get("files_loaded", []) as Array:
+		_loaded_files.append(str(f))
+	for err: Variant in load_res.get("errors", []) as Array:
+		_last_load_errors.append(str(err))
+	var raw_cards: Array = load_res.get("cards", []) as Array
+	if raw_cards.is_empty():
 		return false
-	var raw_cards: Variant = data.get("cards", null)
-	if not (raw_cards is Array):
-		push_error("EventCardRegistry: %s 缺少有效的 cards 数组" % path)
-		return false
-	return load_from_array(raw_cards as Array)
+	return _append_cards_from_array(raw_cards) > 0
 
 
 ## 清空当前读卡器并从内存数组加载（单测隔离用）。
 func load_from_array(cards: Array) -> bool:
 	clear()
+	return _append_cards_from_array(cards) > 0
+
+
+func _append_cards_from_array(cards: Array) -> int:
 	var loaded: int = 0
 	for item: Variant in cards:
 		if not (item is Dictionary):
 			push_warning("EventCardRegistry: 跳过非字典事件卡条目")
 			continue
-		if register_card(item as Dictionary):
+		var dict: Dictionary = item as Dictionary
+		if dict.is_empty():
+			push_warning("EventCardRegistry: 跳过空或非字典事件卡条目")
+			continue
+		if register_card(dict):
 			loaded += 1
-	return loaded > 0
+	return loaded
 
 
-## 清空全部已注册事件卡。
+## 清空全部已注册事件卡与加载记录。
 func clear() -> void:
 	_cards.clear()
 	_order.clear()
+	_loaded_files.clear()
+	_last_load_errors.clear()
+
+
+## 只读查询：最近一次目录/文件加载实际读取的文件路径列表（按确定性加载顺序）。
+func get_loaded_files() -> Array[String]:
+	return _loaded_files.duplicate()
+
+
+## 只读查询：最近一次加载收集到的错误信息（含跨文件重复 id 冲突告警）。
+func get_last_load_errors() -> Array[String]:
+	return _last_load_errors.duplicate()
 
 
 ## 注册或覆写单张事件卡（通过 Schema 校验后入库）。

@@ -70,6 +70,11 @@ const MIN_POWER_TRIP_THRESHOLD_PCT: float = 20.0
 const MAX_POWER_TRIP_THRESHOLD_PCT: float = 95.0
 const MIN_LEAK_INFLOW_RATE: float = 0.5
 
+## 重力下渗默认参数（与 FLOOD_CONFIG 保持独立以不改变原有 13 项基础表契约）。
+const DEFAULT_GRAVITY_SEEPAGE_ENABLED: bool = true
+const DEFAULT_GRAVITY_SEEPAGE_THRESHOLD_PCT: float = 30.0
+const DEFAULT_GRAVITY_SEEPAGE_RATE_PCT_PER_SEC: float = 1.0
+
 ## 黎明结算请求扣减船体耐久（由场景接到 HazardManager.apply_flood_damage）。
 signal dawn_damage_requested(amount: int)
 
@@ -133,6 +138,15 @@ var _manual_bail_timer: float = 0.0
 ## 重新分舱时失去归属的残水（原始水量），下次分舱时并回最大的分舱。
 var _pending_raw: float = 0.0
 var _phase: int = GameCycle.Phase.DAY
+## 露天顶棚暴雨渗漏来源：source_id (StringName) -> inflow_per_sec (float)
+var _exposed_roof_inflow_sources: Dictionary = {}
+## 上层超阈值沿梯井重力下渗配置。
+var _gravity_seepage_enabled: bool = DEFAULT_GRAVITY_SEEPAGE_ENABLED
+var _gravity_seepage_threshold_pct: float = DEFAULT_GRAVITY_SEEPAGE_THRESHOLD_PCT
+var _gravity_seepage_rate_pct_per_sec: float = DEFAULT_GRAVITY_SEEPAGE_RATE_PCT_PER_SEC
+## 已注册家具被动修饰器元数据（block_id -> Array[Dictionary]）与当前生效 source_id 跟踪。
+var _furniture_specs: Dictionary = {}
+var _furniture_stat_sources: Array[StringName] = []
 
 
 ## 绑定网格与甲板算法规，并按 overrides 覆盖默认水电数值。
@@ -143,14 +157,32 @@ func setup(grid: GridModel, ops: M2DeckOps, overrides: Dictionary = {}) -> bool:
 	_grid = grid
 	_ops = ops
 
+	_gravity_seepage_enabled = bool(overrides.get("gravity_seepage_enabled", DEFAULT_GRAVITY_SEEPAGE_ENABLED))
+	_gravity_seepage_threshold_pct = clampf(
+		float(overrides.get("gravity_seepage_threshold_pct", DEFAULT_GRAVITY_SEEPAGE_THRESHOLD_PCT)),
+		0.0,
+		100.0
+	)
+	_gravity_seepage_rate_pct_per_sec = maxf(
+		float(overrides.get("gravity_seepage_rate_pct_per_sec", DEFAULT_GRAVITY_SEEPAGE_RATE_PCT_PER_SEC)),
+		0.0
+	)
+	_exposed_roof_inflow_sources.clear()
+
 	_config = FLOOD_CONFIG.duplicate()
 	for key: Variant in overrides.keys():
+		var key_str: String = str(key)
+		if key_str == "gravity_seepage_enabled" \
+			or key_str == "gravity_seepage_threshold_pct" \
+			or key_str == "gravity_seepage_rate_pct_per_sec":
+			continue
 		if not _config.has(key):
 			push_warning("FloodSystem: 未知配置项 %s，已忽略" % [key])
 			continue
 		_config[key] = float(overrides[key])
 
 	_connect_bus()
+	reload_furniture_specs()
 	rebuild_topology()
 	return true
 
@@ -319,6 +351,8 @@ func _build_compartments() -> void:
 		var lower_compartment: Compartment = root_to_compartment[lower_root]
 		if not upper_compartment.lower_ids.has(lower_compartment.id):
 			upper_compartment.lower_ids.append(lower_compartment.id)
+
+	_refresh_furniture_passive_modifiers()
 
 
 ## 某一层实际属于舱室的列：上半行与承重底行都必须是地板（隔墙列不算）。
@@ -550,6 +584,11 @@ static func pump_efficiency_stat_key(compartment_id: int) -> StringName:
 	return StringName("comp_pump_eff_%d" % compartment_id)
 
 
+## 生成指定分舱的跳闸阈值修饰属性键。
+static func power_trip_threshold_stat_key(compartment_id: int) -> StringName:
+	return StringName("comp_trip_threshold_%d" % compartment_id)
+
+
 ## 只读查询：获取抽水泵效率修饰器栈（单测与调试用）。
 func get_pump_modifier_stack() -> ModifierStack:
 	return _pump_modifiers
@@ -601,6 +640,112 @@ func get_effective_power_trip_threshold_pct() -> float:
 	)
 
 
+## 指定分舱的有效跳闸水位阈值（%）：在全船有效阈值之上叠加分舱级修饰器并夹紧。
+func get_compartment_effective_power_trip_threshold_pct(compartment_id: int) -> float:
+	var ship_eff: float = get_effective_power_trip_threshold_pct()
+	if compartment_id < 0:
+		return ship_eff
+	return clampf(
+		_stat_modifiers.evaluate(ship_eff, power_trip_threshold_stat_key(compartment_id)),
+		MIN_POWER_TRIP_THRESHOLD_PCT,
+		MAX_POWER_TRIP_THRESHOLD_PCT
+	)
+
+
+func _any_compartment_over_trip_threshold() -> bool:
+	if _compartments.is_empty():
+		return get_max_level() >= get_effective_power_trip_threshold_pct()
+	for compartment: Compartment in _compartments:
+		if compartment.level >= get_compartment_effective_power_trip_threshold_pct(compartment.id):
+			return true
+	return false
+
+
+## 从 blocks_data.json 加载全量家具被动修饰器配置（纯数据驱动，零具体 ID 硬编码）。
+func reload_furniture_specs(path: String = ConfigLoader.BLOCKS_DATA_PATH) -> void:
+	_furniture_specs.clear()
+	var data: Dictionary = ConfigLoader.load_dict(path)
+	for list_key: String in ["blocks", "milestone_blocks"]:
+		var raw_blocks: Variant = data.get(list_key, [])
+		if raw_blocks is Array:
+			for entry_var: Variant in raw_blocks as Array:
+				if entry_var is Dictionary:
+					register_furniture_spec(entry_var as Dictionary)
+
+
+## 注册单张家具卡的被动修饰器元数据（供默认配置与动态虚构卡测试共用）。
+func register_furniture_spec(entry: Dictionary) -> void:
+	var id_str: String = str(entry.get("id", "")).strip_edges()
+	if id_str == "":
+		return
+	var raw_mods: Variant = entry.get("passive_modifiers", [])
+	if not (raw_mods is Array) or (raw_mods as Array).is_empty():
+		return
+	var mods: Array[Dictionary] = []
+	for mod_var: Variant in raw_mods as Array:
+		if mod_var is Dictionary:
+			mods.append((mod_var as Dictionary).duplicate(true))
+	if not mods.is_empty():
+		_furniture_specs[StringName(id_str)] = mods
+
+
+func unregister_furniture_spec(block_id: StringName) -> void:
+	_furniture_specs.erase(block_id)
+
+
+func _clear_furniture_passive_modifiers() -> void:
+	for src_id: StringName in _furniture_stat_sources:
+		_stat_modifiers.remove_source(src_id)
+		_pump_modifiers.remove_source(src_id)
+	_furniture_stat_sources.clear()
+
+
+func _refresh_furniture_passive_modifiers() -> void:
+	_clear_furniture_passive_modifiers()
+	if _grid == null or _furniture_specs.is_empty():
+		return
+	var seen_occupants: Dictionary = {}
+	var full: Rect2i = _grid.get_full_bounds()
+	for y: int in range(full.position.y, full.position.y + full.size.y):
+		for x: int in range(full.size.x):
+			var cell: Vector2i = Vector2i(full.position.x + x, y)
+			for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
+				if seen_occupants.has(occupant.id):
+					continue
+				seen_occupants[occupant.id] = true
+				if not _furniture_specs.has(occupant.block_type):
+					continue
+				var comp: Compartment = get_compartment_at(occupant.origin)
+				var mods: Array = _furniture_specs[occupant.block_type] as Array
+				for mod_idx: int in range(mods.size()):
+					var mod: Dictionary = mods[mod_idx] as Dictionary
+					if str(mod.get("target", "flood")).to_lower() != "flood":
+						continue
+					var scope: String = str(mod.get("scope", "ship")).to_lower()
+					var stat_key_str: String = str(mod.get("stat_key", "")).strip_edges()
+					if stat_key_str == "":
+						continue
+					var op_str: String = str(mod.get("op", "ADD")).to_upper()
+					var value: float = float(mod.get("value", 0.0))
+					var src_id: StringName = StringName("furniture:%d:%s:%d" % [occupant.id, str(occupant.block_type), mod_idx])
+					if not _furniture_stat_sources.has(src_id):
+						_furniture_stat_sources.append(src_id)
+					if stat_key_str == "pump_efficiency":
+						if scope == "compartment":
+							if comp != null:
+								_pump_modifiers.set_modifier(src_id, pump_efficiency_stat_key(comp.id), ModifierStack.Op.MULT, value, -1.0)
+						else:
+							for ship_comp: Compartment in _compartments:
+								_pump_modifiers.set_modifier(src_id, pump_efficiency_stat_key(ship_comp.id), ModifierStack.Op.MULT, value, -1.0)
+					else:
+						var op: int = ModifierStack.Op.MULT if op_str == "MULT" else (ModifierStack.Op.OVERRIDE if op_str == "OVERRIDE" else ModifierStack.Op.ADD)
+						if scope == "compartment" and stat_key_str == String(STAT_POWER_TRIP_THRESHOLD_PCT):
+							if comp != null:
+								_stat_modifiers.set_modifier(src_id, power_trip_threshold_stat_key(comp.id), op, value, -1.0)
+						else:
+							_stat_modifiers.set_modifier(src_id, StringName(stat_key_str), op, value, -1.0)
+
+
 ## 有效破洞漏水进水速率（%/s 原始水量）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧 >= 0.5。
 func get_effective_leak_inflow_rate() -> float:
 	var base: float = get_value("hole_leak_rate")
@@ -612,6 +757,115 @@ func is_compartment_powered(compartment_id: int) -> bool:
 	if _is_power_tripped or _surge_tripped_compartments.has(compartment_id):
 		return false
 	return get_compartment_by_id(compartment_id) != null
+
+
+## 只读查询：当前是否处于 15s 过载保护缓冲期内。
+func is_in_overload_buffer() -> bool:
+	return _overload_buffer_timer > 0.0
+
+
+## 只读查询：指定分舱是否因电磁脉冲跳闸。
+func is_compartment_surge_tripped(compartment_id: int) -> bool:
+	return _surge_tripped_compartments.has(compartment_id)
+
+
+## 通用几何查询：分舱内是否至少存在 1 格甲板上方没有相邻室内甲板遮挡（露天顶棚）。
+func is_compartment_roof_exposed(compartment_id: int) -> bool:
+	if _grid == null:
+		return false
+	var compartment: Compartment = get_compartment_by_id(compartment_id)
+	if compartment == null or compartment.column_spans.is_empty():
+		return false
+	for col_var: Variant in compartment.column_spans.keys():
+		var col_x: int = int(col_var)
+		var span: Vector2i = compartment.column_spans[col_var] as Vector2i
+		if not _is_column_covered_above(col_x, span.x):
+			return true
+	return false
+
+
+func _is_column_covered_above(col_x: int, top_row: int) -> bool:
+	var upper_floor_row: int = top_row - 2
+	var upper_window_row: int = top_row - 3
+	if _ops != null:
+		var decks: Array[M2DeckOps.DeckInfo] = _ops.get_decks()
+		var matched_idx: int = -1
+		for i: int in range(decks.size()):
+			if decks[i].window_row == top_row or decks[i].slab_row == top_row:
+				matched_idx = i
+				break
+		if matched_idx >= 0:
+			if matched_idx + 1 >= decks.size():
+				return false
+			upper_floor_row = decks[matched_idx + 1].floor_row
+			upper_window_row = decks[matched_idx + 1].window_row
+	return _is_upper_cover_cell(Vector2i(col_x, upper_floor_row)) \
+		and _is_upper_cover_cell(Vector2i(col_x, upper_window_row))
+
+
+func _is_upper_cover_cell(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return false
+	var ct: int = _grid.get_cell_type(cell)
+	return ct == GridModel.CellType.FLOOR \
+		or ct == GridModel.CellType.PARTITION \
+		or ct == GridModel.CellType.LADDER \
+		or ct == GridModel.CellType.ATRIUM_OPEN
+
+
+## 注册/刷新露天顶棚暴雨渗漏来源。
+func set_exposed_roof_inflow(source_id: StringName, inflow_per_sec: float) -> void:
+	if source_id == &"":
+		return
+	if inflow_per_sec <= 0.0:
+		remove_exposed_roof_inflow_by_source(source_id)
+		return
+	_exposed_roof_inflow_sources[source_id] = inflow_per_sec
+	if _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
+## 按来源移除露天顶棚暴雨渗漏。
+func remove_exposed_roof_inflow_by_source(source_id: StringName) -> bool:
+	if source_id == &"" or not _exposed_roof_inflow_sources.has(source_id):
+		return false
+	_exposed_roof_inflow_sources.erase(source_id)
+	if _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	return true
+
+
+## 清空全部露天顶棚暴雨渗漏来源。
+func clear_exposed_roof_inflows() -> void:
+	if _exposed_roof_inflow_sources.is_empty():
+		return
+	_exposed_roof_inflow_sources.clear()
+	if _grid != null:
+		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
+## 只读查询：指定分舱当前生效的露天顶棚暴雨进水速率（原始水量/秒）。
+func get_exposed_roof_inflow_rate(compartment_id: int) -> float:
+	if _phase != GameCycle.Phase.NIGHT or _exposed_roof_inflow_sources.is_empty():
+		return 0.0
+	if not is_compartment_roof_exposed(compartment_id):
+		return 0.0
+	var total: float = 0.0
+	for val: Variant in _exposed_roof_inflow_sources.values():
+		total += maxf(float(val), 0.0)
+	return total
+
+
+func is_gravity_seepage_enabled() -> bool:
+	return _gravity_seepage_enabled
+
+
+func get_gravity_seepage_threshold_pct() -> float:
+	return _gravity_seepage_threshold_pct
+
+
+func get_gravity_seepage_rate_pct_per_sec() -> float:
+	return _gravity_seepage_rate_pct_per_sec
 
 
 ## 局部电磁脉冲跳闸接口：在指定有电分舱触发跳闸，严格尊重合闸后 15s 过载保护缓冲期。
@@ -810,8 +1064,10 @@ func inject_window_surge(window_cell: Vector2i) -> bool:
 		_consume_buffer_crate(crate_cell)
 		return true
 
-	var target: Vector2i = _adjacent_cabin_cell(window_cell)
-	var compartment: Compartment = get_compartment_at(target)
+	var compartment: Compartment = _resolve_window_compartment(window_cell)
+	if compartment == null and _ops != null:
+		rebuild_topology()
+		compartment = _resolve_window_compartment(window_cell)
 	if compartment == null:
 		return false
 	_add_raw(compartment, get_value("window_surge_amount"))
@@ -854,6 +1110,43 @@ func _adjacent_cabin_cell(window_cell: Vector2i) -> Vector2i:
 		if _cell_index.has(cell):
 			return cell
 	return Vector2i(-1, -1)
+
+
+## 解析任意楼层舷窗破损后对应的同层室内水密分舱（兼容邻接梯井/隔墙/刚扩建尚未刷新的上层甲板）。
+func _resolve_window_compartment(window_cell: Vector2i) -> Compartment:
+	if _cell_index.has(window_cell):
+		return get_compartment_at(window_cell)
+	var direct: Vector2i = _adjacent_cabin_cell(window_cell)
+	if direct.x >= 0:
+		return get_compartment_at(direct)
+	if _grid == null:
+		return null
+	for dir_x: int in [-1, 1]:
+		var x: int = window_cell.x + dir_x
+		while x >= 0 and x < _grid.width:
+			var probe: Vector2i = Vector2i(x, window_cell.y)
+			if _cell_index.has(probe):
+				return get_compartment_at(probe)
+			var below: Vector2i = Vector2i(x, window_cell.y + 1)
+			if _cell_index.has(below):
+				return get_compartment_at(below)
+			if not _is_window_contiguous_hull_cell(probe):
+				break
+			x += dir_x
+	return null
+
+
+func _is_window_contiguous_hull_cell(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return false
+	var ct: int = _grid.get_cell_type(cell)
+	return ct == GridModel.CellType.FLOOR \
+		or ct == GridModel.CellType.PARTITION \
+		or ct == GridModel.CellType.LADDER \
+		or ct == GridModel.CellType.DECK_SLAB \
+		or ct == GridModel.CellType.HULL_WALL \
+		or ct == GridModel.CellType.ATRIUM_OPEN \
+		or ct == GridModel.CellType.WINDOW
 
 
 ## 向分舱注入原始水量：水位变化量 = 原始水量 / capacity_factor。
@@ -970,6 +1263,11 @@ func _compute_compartment_inflow_raw_rates() -> Dictionary:
 		if compartment == null:
 			continue
 		raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + leak_rate
+	if not _exposed_roof_inflow_sources.is_empty():
+		for compartment: Compartment in _compartments:
+			var roof_rate: float = get_exposed_roof_inflow_rate(compartment.id)
+			if roof_rate > 0.0:
+				raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + roof_rate
 	# 考虑上层分舱 >= deep_water_threshold 时经梯井向正下方分舱溢流的原始进水速率。
 	var deep_threshold: float = get_value("deep_water_threshold")
 	var sorted_comps: Array[Compartment] = _compartments.duplicate()
@@ -1079,7 +1377,7 @@ func _trip_breaker() -> void:
 func _check_breaker_trip() -> bool:
 	if _is_power_tripped or _overload_buffer_timer > 0.0:
 		return false
-	if get_max_level() < get_effective_power_trip_threshold_pct():
+	if not _any_compartment_over_trip_threshold():
 		return false
 	_trip_breaker()
 	return true
@@ -1106,6 +1404,12 @@ func advance(delta: float) -> void:
 				continue
 			_add_raw(compartment, leak_rate * delta)
 			changed = true
+		if not _exposed_roof_inflow_sources.is_empty():
+			for compartment: Compartment in _compartments:
+				var roof_rate: float = get_exposed_roof_inflow_rate(compartment.id)
+				if roof_rate > 0.0:
+					_add_raw(compartment, roof_rate * delta)
+					changed = true
 
 	if not _is_power_tripped:
 		for compartment: Compartment in _compartments:
@@ -1117,6 +1421,9 @@ func advance(delta: float) -> void:
 			var raw: float = drain_rate * delta
 			compartment.level = maxf(compartment.level - raw / compartment.capacity_factor, 0.0)
 			changed = true
+
+	if _phase == GameCycle.Phase.NIGHT and _apply_gravity_seepage(delta):
+		changed = true
 
 	if _manual_bail_timer > 0.0:
 		_manual_bail_timer = maxf(_manual_bail_timer - delta, 0.0)
@@ -1150,6 +1457,63 @@ func advance(delta: float) -> void:
 
 	if changed:
 		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
+func _apply_gravity_seepage(delta: float) -> bool:
+	if not _gravity_seepage_enabled or _gravity_seepage_rate_pct_per_sec <= 0.0 or delta <= 0.0:
+		return false
+	if _compartments.size() <= 1:
+		return false
+
+	var sorted_comps: Array[Compartment] = _compartments.duplicate()
+	sorted_comps.sort_custom(func(a: Compartment, b: Compartment) -> bool:
+		if a.min_row != b.min_row:
+			return a.min_row < b.min_row
+		return a.id < b.id
+	)
+
+	var moved_any: bool = false
+	for upper: Compartment in sorted_comps:
+		if upper.lower_ids.is_empty():
+			continue
+		if upper.level <= _gravity_seepage_threshold_pct + 0.00001:
+			continue
+		if get_compartment_effective_pump_drain_rate(upper.id) > 0.0:
+			continue
+
+		var targets: Array[Compartment] = []
+		for lower_id: int in upper.lower_ids:
+			var target: Compartment = get_compartment_by_id(lower_id)
+			if target != null and target.level < 100.0 - 0.00001:
+				targets.append(target)
+		if targets.is_empty():
+			continue
+
+		var drop_pct: float = minf(
+			_gravity_seepage_rate_pct_per_sec * delta,
+			upper.level - _gravity_seepage_threshold_pct
+		)
+		var raw_wanted: float = drop_pct * upper.capacity_factor
+		if raw_wanted <= 0.00001:
+			continue
+
+		var raw_absorbed_total: float = 0.0
+		var share_raw: float = raw_wanted / float(targets.size())
+		for target: Compartment in targets:
+			var room_raw: float = maxf((100.0 - target.level) * target.capacity_factor, 0.0)
+			var transfer_raw: float = minf(share_raw, room_raw)
+			if transfer_raw <= 0.00001:
+				continue
+			target.level = clampf(target.level + transfer_raw / target.capacity_factor, 0.0, 100.0)
+			raw_absorbed_total += transfer_raw
+
+		if raw_absorbed_total > 0.00001:
+			upper.level = maxf(
+				upper.level - raw_absorbed_total / upper.capacity_factor,
+				_gravity_seepage_threshold_pct
+			)
+			moved_any = true
+	return moved_any
 
 
 # —— 阶段与黎明结算 ——
@@ -1193,8 +1557,7 @@ func apply_dawn_settlement() -> Dictionary:
 		drained += before - compartment.level
 
 	_power_restored_at_dawn = false
-	var trip_threshold: float = get_effective_power_trip_threshold_pct()
-	if get_max_level() < trip_threshold:
+	if not _any_compartment_over_trip_threshold():
 		var had_buffer: bool = _overload_buffer_timer > 0.0
 		_overload_buffer_timer = 0.0
 		_last_buffer_second = -1

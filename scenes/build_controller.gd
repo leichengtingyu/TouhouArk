@@ -56,6 +56,9 @@ const TOOL_MODES: Array = [
 const TOOL_KEY_LABELS: Array = ["Q", "W", "E", "R", "T", "Y", "X"]
 const OK: StringName = &"ok"
 const REASON_NO_SCRAP: StringName = &"not_enough_scrap"
+const REASON_NO_SPIRIT_JADE: StringName = &"not_enough_spirit_jade"
+const REASON_MAX_PER_SHIP: StringName = &"max_per_ship_reached"
+const REASON_FLAG_LOCKED: StringName = &"required_flag_locked"
 const REASON_ACTOR_STANDING: StringName = &"actor_standing_here"
 const REASON_COMPARTMENT_HAS_PUMP: StringName = &"compartment_has_pump"
 
@@ -69,6 +72,8 @@ var _enabled: bool = false
 var _ops: M2DeckOps = null
 var _economy: ScrapEconomy = null
 var _flood: FloodSystem = null
+var _event_system: EventSystem = null
+var _furniture_meta: Dictionary = {}
 var _mode: int = BuildMode.FURNITURE
 ## 主角当前所在格（M2：禁止把地面实体盖在角色脚下）。
 var _actor_cell: Vector2i = Vector2i(-1, -1)
@@ -105,7 +110,66 @@ func setup(grid: GridModel, view: GridView, catalog: Dictionary) -> void:
 	if _catalog.is_empty():
 		push_error("BuildController: 方块目录为空，无法建造")
 		return
+	reload_furniture_meta()
 	select_block(SELECTION_IDS[0])
+
+
+## 绑定事件引擎主板（用于校验 required_flag 限定家具解锁门控）。
+func bind_event_system(event_system: EventSystem) -> void:
+	_event_system = event_system
+
+
+func reload_furniture_meta(path: String = ConfigLoader.BLOCKS_DATA_PATH) -> void:
+	_furniture_meta.clear()
+	var data: Dictionary = ConfigLoader.load_dict(path)
+	for list_key: String in ["blocks", "milestone_blocks"]:
+		var raw_blocks: Variant = data.get(list_key, [])
+		if raw_blocks is Array:
+			for entry_var: Variant in raw_blocks as Array:
+				if entry_var is Dictionary:
+					register_block_meta(entry_var as Dictionary)
+
+
+func register_block_meta(entry: Dictionary) -> void:
+	var id_str: String = str(entry.get("id", "")).strip_edges()
+	if id_str == "":
+		return
+	var bid: StringName = StringName(id_str)
+	_furniture_meta[bid] = {
+		"cost": maxi(int(entry.get("cost", 0)), 0),
+		"spirit_jade_cost": maxi(int(entry.get("spirit_jade_cost", 0)), 0),
+		"max_per_ship": maxi(int(entry.get("max_per_ship", 0)), 0),
+		"required_flag": str(entry.get("required_flag", "")).strip_edges(),
+	}
+
+
+func get_block_meta(block_id: StringName) -> Dictionary:
+	return (_furniture_meta.get(block_id, {}) as Dictionary).duplicate(true)
+
+
+func get_furniture_jade_cost(block_id: StringName) -> int:
+	return int((_furniture_meta.get(block_id, {}) as Dictionary).get("spirit_jade_cost", 0))
+
+
+func is_furniture_flag_unlocked(block_id: StringName) -> bool:
+	var req_flag: String = str((_furniture_meta.get(block_id, {}) as Dictionary).get("required_flag", "")).strip_edges()
+	if req_flag == "":
+		return true
+	return _event_system != null and _event_system.has_flag(req_flag)
+
+
+func _count_placed_block(block_id: StringName) -> int:
+	if _grid == null:
+		return 0
+	var seen: Dictionary = {}
+	var full: Rect2i = _grid.get_full_bounds()
+	for y: int in range(full.position.y, full.position.y + full.size.y):
+		for x: int in range(full.size.x):
+			var cell: Vector2i = Vector2i(full.position.x + x, y)
+			for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
+				if occ.block_type == block_id:
+					seen[occ.id] = true
+	return seen.size()
 
 
 ## 接入 M2 的甲板算法规与废料经济。
@@ -188,8 +252,14 @@ func set_phase(new_phase: int) -> void:
 	_enabled = new_phase == GameCycle.Phase.DAY
 	if _undo_stack != null:
 		_undo_stack.set_phase(new_phase)
-	if not _enabled and _view != null:
-		_view.hide_preview()
+	if not _enabled:
+		if _mode != BuildMode.NONE:
+			_mode = BuildMode.NONE
+			EventBus.build_mode_changed.emit(BuildMode.NONE)
+		if _view != null:
+			_view.hide_preview()
+			_view.set_highlight_cells([])
+		_emit_preview(PreviewState.OK, Vector2i(-1, -1), OK, M2DeckOps.DETAIL_NONE)
 
 
 ## 切换建造模式。工具栏通过 EventBus.build_mode_changed 也能触发。
@@ -322,7 +392,10 @@ func select_block(block_id: StringName) -> bool:
 		return false
 	_selected_id = block_id
 	EventBus.block_selection_changed.emit(_selected_id)
-	_update_preview()
+	if _enabled:
+		_update_preview()
+	elif _view != null:
+		_view.hide_preview()
 	return true
 
 
@@ -340,7 +413,7 @@ func _mouse_cell() -> Vector2i:
 
 ## HUD 工具栏请求切换家具。
 func _on_selection_requested(block_id: StringName) -> void:
-	if not _catalog.has(block_id):
+	if not _enabled or not _catalog.has(block_id):
 		return
 	set_mode(BuildMode.FURNITURE)
 	select_block(block_id)
@@ -380,7 +453,7 @@ func _update_preview() -> void:
 func _update_preview_at_cell(cell: Vector2i) -> void:
 	if _grid == null or _view == null:
 		return
-	if _mode == BuildMode.NONE:
+	if not _enabled or _mode == BuildMode.NONE:
 		_view.hide_preview()
 		_emit_preview(PreviewState.OK, cell, OK, M2DeckOps.DETAIL_NONE)
 		return
@@ -432,13 +505,22 @@ func get_preview_state(cell: Vector2i) -> Dictionary:
 
 	var cost: int = _mode_cost()
 	result["cost"] = cost
-	var affordable: bool = cost <= 0 or _economy == null or _economy.can_afford(cost)
+	var jade_cost: int = 0
+	if _mode == BuildMode.FURNITURE:
+		var def: BlockDefinition = _current_definition()
+		if def != null:
+			jade_cost = get_furniture_jade_cost(def.id)
+	var scrap_ok: bool = cost <= 0 or _economy == null or _economy.can_afford(cost)
+	var jade_ok: bool = jade_cost <= 0 or _economy == null or _economy.can_spend_spirit_jade(jade_cost)
+	var affordable: bool = scrap_ok and jade_ok
 	result["affordable"] = affordable
 
 	if reason != OK:
 		result["state"] = PreviewState.BAD
 	elif not affordable:
 		result["state"] = PreviewState.NO_SCRAP
+		if not jade_ok and scrap_ok:
+			result["reason"] = REASON_NO_SPIRIT_JADE
 	else:
 		result["state"] = PreviewState.OK
 	return result
@@ -549,6 +631,11 @@ func _check_current_mode(cell: Vector2i) -> StringName:
 func _check_furniture_constraints(cell: Vector2i, definition: BlockDefinition) -> StringName:
 	if definition == null:
 		return OK
+	if not is_furniture_flag_unlocked(definition.id):
+		return REASON_FLAG_LOCKED
+	var max_per_ship: int = int((_furniture_meta.get(definition.id, {}) as Dictionary).get("max_per_ship", 0))
+	if max_per_ship > 0 and _count_placed_block(definition.id) >= max_per_ship:
+		return REASON_MAX_PER_SHIP
 	if definition.id == FloodSystem.PUMP_BLOCK_ID or definition.traits.has(FloodSystem.PUMP_TRAIT):
 		var flood: FloodSystem = _resolve_flood_system()
 		if flood != null and flood.has_pump_in_compartment_at(cell):
@@ -597,6 +684,11 @@ func place_at(cell: Vector2i) -> bool:
 		EventBus.placement_rejected.emit(REASON_NO_SCRAP, cell, definition.size)
 		return false
 
+	var jade_cost: int = get_furniture_jade_cost(definition.id)
+	if _economy != null and jade_cost > 0 and not _economy.can_spend_spirit_jade(jade_cost):
+		EventBus.placement_rejected.emit(REASON_NO_SPIRIT_JADE, cell, definition.size)
+		return false
+
 	var undo_snap: Dictionary = _capture_undo_snapshot("放置%s" % definition.display_name)
 	var spent: bool = false
 	if _economy != null and cost > 0:
@@ -604,6 +696,14 @@ func place_at(cell: Vector2i) -> bool:
 			EventBus.placement_rejected.emit(REASON_NO_SCRAP, cell, definition.size)
 			return false
 		spent = true
+	var spent_jade: bool = false
+	if _economy != null and jade_cost > 0:
+		if not _economy.spend_spirit_jade(jade_cost, ScrapEconomy.REASON_BUILD):
+			if spent:
+				_economy.add_scrap(cost, ScrapEconomy.REASON_REFUND)
+			EventBus.placement_rejected.emit(REASON_NO_SPIRIT_JADE, cell, definition.size)
+			return false
+		spent_jade = true
 
 	var occupant_id: int = _grid.place_occupant(
 		cell,
@@ -615,9 +715,11 @@ func place_at(cell: Vector2i) -> bool:
 		definition.traits
 	)
 	if occupant_id == GridModel.NO_OCCUPANT:
-		# 只有真的扣过钱才回滚：没有扣款就没有退款，绝不凭空加废料。
+		# 只有真的扣过钱才回滚：没有扣款就没有退款，绝不凭空加废料/奉纳玉。
 		if spent:
 			_economy.add_scrap(cost, ScrapEconomy.REASON_REFUND)
+		if spent_jade:
+			_economy.add_spirit_jade(jade_cost, ScrapEconomy.REASON_REFUND)
 		EventBus.placement_rejected.emit(GridModel.REASON_OCCUPIED, cell, definition.size)
 		return false
 
@@ -663,6 +765,9 @@ func remove_at(cell: Vector2i) -> bool:
 		var refund: int = _furniture_refund(block_id)
 		if refund > 0:
 			_economy.add_scrap(refund, ScrapEconomy.REASON_REFUND)
+		var jade_refund: int = get_furniture_jade_cost(block_id)
+		if jade_refund > 0:
+			_economy.add_spirit_jade(jade_refund, ScrapEconomy.REASON_REFUND)
 
 	_push_undo_snapshot(undo_snap)
 	EventBus.block_removed.emit(block_id, origin, occupant_id)
@@ -888,6 +993,10 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 			_refunded_segment_ids[segment_id] = true
 	if _economy != null and refund > 0:
 		_economy.add_scrap(refund, ScrapEconomy.REASON_REFUND)
+	if _economy != null and removal_type == M2DeckOps.REMOVE_FURNITURE and block_id != &"":
+		var jade_refund: int = get_furniture_jade_cost(block_id)
+		if jade_refund > 0:
+			_economy.add_spirit_jade(jade_refund, ScrapEconomy.REASON_REFUND)
 
 	EventBus.grid_changed.emit()
 	return true
@@ -910,15 +1019,17 @@ func _cell_in_rect(origin: Vector2i, size: Vector2i, cell: Vector2i) -> bool:
 
 
 func _furniture_cost(block_id: StringName) -> int:
-	if _ops == null:
-		return 0
-	return _ops.get_furniture_cost(block_id)
+	var ops_cost: int = _ops.get_furniture_cost(block_id) if _ops != null else 0
+	if ops_cost > 0:
+		return ops_cost
+	return int((_furniture_meta.get(block_id, {}) as Dictionary).get("cost", 0))
 
 
 func _furniture_refund(block_id: StringName) -> int:
-	if _ops == null:
-		return 0
-	return _ops.get_furniture_refund(block_id)
+	var ops_refund: int = _ops.get_furniture_refund(block_id) if _ops != null else 0
+	if ops_refund > 0:
+		return ops_refund
+	return int((_furniture_meta.get(block_id, {}) as Dictionary).get("cost", 0))
 
 
 func _on_grid_changed() -> void:
@@ -931,6 +1042,12 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 
 
 func _on_build_mode_changed(mode: int) -> void:
+	if not _enabled:
+		_mode = BuildMode.NONE
+		if _view != null:
+			_view.hide_preview()
+			_view.set_highlight_cells([])
+		return
 	_mode = mode
 	if mode == BuildMode.NONE:
 		_selected_id = &""

@@ -13,7 +13,8 @@ const PAPER_MARGIN_PX: float = 22.0
 const MODAL_WIDTH: float = 440.0
 const ILLUSTRATION_SIZE: Vector2 = Vector2(368.0, 207.0)
 const SPEAKER_BADGE_SIZE: Vector2 = Vector2(54.0, 54.0)
-const EVENT_SPRITE_DIR: String = "res://assets/sprites/events/"
+const EVENT_SPRITE_DIR: String = "res://assets/sprites/events"
+const ALLOWED_IMAGE_EXTS: Array[String] = ["png", "webp", "jpg", "jpeg"]
 
 var _event_system: EventSystem = null
 var _art_library: CrewArtLibrary = null
@@ -38,6 +39,10 @@ var _options_box: VBoxContainer = null
 var _current_card_data: Dictionary = {}
 var _option_buttons: Dictionary = {}
 var _uses_paper_style: bool = false
+var _illustration_index_root: String = ""
+var _illustration_index_built: bool = false
+var _illustration_index: Dictionary = {}
+var _illustration_duplicates: Array[String] = []
 
 
 func _ready() -> void:
@@ -47,6 +52,7 @@ func _ready() -> void:
 	z_index = 100
 	visible = false
 
+	rebuild_illustration_index()
 	_build_ui()
 	_sync_fullscreen_layout()
 	_connect_bus()
@@ -421,8 +427,8 @@ func _refresh_illustration(illustration_key: String) -> void:
 		return
 	var tex: Texture2D = null
 	if not _whitebox_mode and illustration_key != "":
-		var path: String = "%s%s.png" % [EVENT_SPRITE_DIR, illustration_key]
-		if FileAccess.file_exists(path) and ResourceLoader.exists(path):
+		var path: String = get_illustration_path(illustration_key)
+		if path != "" and ResourceLoader.exists(path):
 			tex = ResourceLoader.load(path) as Texture2D
 	if tex != null:
 		_illustration_rect.texture = tex
@@ -435,6 +441,73 @@ func _refresh_illustration(illustration_key: String) -> void:
 		if _placeholder_label != null:
 			var tag: String = "白盒插图占位" if _whitebox_mode else "和纸插图占位"
 			_placeholder_label.text = "%s\n%s" % [tag, illustration_key if illustration_key != "" else "(无插图键)"]
+
+
+## 递归扫描事件插图目录（支持 generic/、special/、weather/ 等分层子目录）建立 key -> res://... 索引。
+func rebuild_illustration_index(root_dir: String = EVENT_SPRITE_DIR) -> Dictionary:
+	var clean_root: String = root_dir.strip_edges().trim_suffix("/")
+	_illustration_index_root = clean_root
+	_illustration_index_built = true
+	_illustration_index.clear()
+	_illustration_duplicates.clear()
+	if clean_root == "" or DirAccess.open(clean_root) == null:
+		return {}
+
+	var rel_files: Array[String] = []
+	_collect_image_files_recursive(clean_root, "", rel_files)
+	rel_files.sort_custom(func(a: String, b: String) -> bool:
+		var la: String = a.to_lower()
+		var lb: String = b.to_lower()
+		return (a < b) if la == lb else (la < lb)
+	)
+	for rel: String in rel_files:
+		var full_path: String = "%s/%s" % [clean_root, rel]
+		var key: String = rel.get_file().get_basename().strip_edges()
+		if key == "":
+			continue
+		if _illustration_index.has(key):
+			var dup_msg: String = "EventModal: 检测到重名事件插图 key '%s'（保留 %s，忽略 %s）" % [
+				key, str(_illustration_index[key]), full_path
+			]
+			_illustration_duplicates.append(dup_msg)
+			push_warning(dup_msg)
+			continue
+		_illustration_index[key] = full_path
+	return _illustration_index.duplicate()
+
+
+## 查询指定插图键映射到的贴图资源路径；缺失返回空串。
+func get_illustration_path(illustration_key: String, root_dir: String = EVENT_SPRITE_DIR) -> String:
+	var clean_root: String = root_dir.strip_edges().trim_suffix("/")
+	if not _illustration_index_built or _illustration_index_root != clean_root:
+		rebuild_illustration_index(clean_root)
+	var clean_key: String = illustration_key.strip_edges()
+	if clean_key == "":
+		return ""
+	return str(_illustration_index.get(clean_key, ""))
+
+
+## 只读查询：最近一次插图扫描捕获到的重名键告警列表。
+func get_illustration_duplicates() -> Array[String]:
+	return _illustration_duplicates.duplicate()
+
+
+static func _collect_image_files_recursive(base_dir: String, rel_prefix: String, out_rel_paths: Array[String]) -> void:
+	var full_dir: String = base_dir if rel_prefix == "" else "%s/%s" % [base_dir, rel_prefix]
+	var dir: DirAccess = DirAccess.open(full_dir)
+	if dir == null:
+		return
+	dir.list_dir_begin()
+	var entry_name: String = dir.get_next()
+	while entry_name != "":
+		if not entry_name.begins_with("."):
+			var next_rel: String = entry_name if rel_prefix == "" else "%s/%s" % [rel_prefix, entry_name]
+			if dir.current_is_dir():
+				_collect_image_files_recursive(base_dir, next_rel, out_rel_paths)
+			elif ALLOWED_IMAGE_EXTS.has(entry_name.get_extension().to_lower()):
+				out_rel_paths.append(next_rel)
+		entry_name = dir.get_next()
+	dir.list_dir_end()
 
 
 func _refresh_speaker_badge() -> void:

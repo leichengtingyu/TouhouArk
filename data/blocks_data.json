@@ -27,5 +27,51 @@
 			"color": "#5B6B7A",
 			"note": "临时舱壁：占四格，专治各种乱放。"
 		}
+	],
+	"milestone_blocks": [
+		{
+			"id": "shrine_bell_1x1",
+			"display_name": "镇浪风铃",
+			"size": { "x": 1, "y": 1 },
+			"blocking": false,
+			"speed_multiplier": 1.0,
+			"color": "#D9A74A",
+			"cost": 12,
+			"spirit_jade_cost": 2,
+			"max_per_ship": 1,
+			"required_flag": "",
+			"passive_modifiers": [
+				{
+					"scope": "ship",
+					"target": "flood",
+					"stat_key": "pump_efficiency",
+					"op": "MULT",
+					"value": 0.10
+				}
+			],
+			"note": "神社供奉的镇浪风铃：全船抽水泵效率 +10%，每船限造 1 座。"
+		},
+		{
+			"id": "seawater_filter_1x1",
+			"display_name": "海水滤器",
+			"size": { "x": 1, "y": 1 },
+			"blocking": true,
+			"speed_multiplier": 0.0,
+			"color": "#4FA8B8",
+			"cost": 10,
+			"spirit_jade_cost": 1,
+			"max_per_ship": 1,
+			"required_flag": "unlocked_seawater_filter",
+			"passive_modifiers": [
+				{
+					"scope": "compartment",
+					"target": "flood",
+					"stat_key": "power_trip_threshold_pct",
+					"op": "ADD",
+					"value": 20.0
+				}
+			],
+			"note": "荷取魔改的海水过滤机组：所在分舱供电耐受 +20% 跳闸阈值，且不占抽水泵配额。"
+		}
 	]
 }

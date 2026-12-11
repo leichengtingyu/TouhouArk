@@ -32,11 +32,40 @@
 			"mat_2x1": 3,
 			"bulkhead_2x2": 5,
 			"wall_gear_1x1": 2,
-			"pump_1x1": 15
+			"pump_1x1": 15,
+			"shrine_bell_1x1": 12,
+			"seawater_filter_1x1": 10
+		}
+	},
+	"day_actions": {
+		"base_ap": 1,
+		"bonus_ap_deck_threshold": 24,
+		"max_ap_cap": 2,
+		"prayer_buffs": [
+			{
+				"target": "flood",
+				"stat_key": "power_trip_threshold_pct",
+				"op": "ADD",
+				"value": 8.0
+			},
+			{
+				"target": "flood",
+				"stat_key": "pump_efficiency",
+				"op": "MULT",
+				"value": 0.05
+			}
+		],
+		"hazard_night_jade_reward": {
+			"min_weather_chips": 1,
+			"max_allowed_hull_loss": 0,
+			"reward_amount": 1
 		}
 	},
 	"flood": {
-		"pump_drain_rate": 2.0
+		"pump_drain_rate": 2.0,
+		"gravity_seepage_enabled": true,
+		"gravity_seepage_threshold_pct": 30.0,
+		"gravity_seepage_rate_pct_per_sec": 1.0
 	},
 	"refund": {
 		"furniture": 1.0,

@@ -27,6 +27,9 @@ func _ready() -> void:
 	_test_virtual_card_zero_code_decoupling()
 	_test_versioned_snapshot_roundtrip()
 	_test_hud_weather_and_summary_denoise()
+	_test_upper_window_breach_and_top_deck_surge()
+	_test_exposed_roof_inflow_and_gravity_seepage()
+	_test_night_preview_cleanup_and_weather_badge_unclipped()
 	_test_source_code_redline_audit()
 
 	if EventBus.weather_forecast_changed.is_connected(_on_forecast_changed):
@@ -515,7 +518,312 @@ func _test_hud_weather_and_summary_denoise() -> void:
 	sandbox.free()
 
 
-# —— 6. 源码红线审计 ——
+# —— 6. M3 Step 1.5：上层破窗注水 + 雷暴高层干舱直击 ——
+
+func _test_upper_window_breach_and_top_deck_surge() -> void:
+	print("[m3.6 上层破窗注水 + 高层干舱跳闸]")
+	var sandbox: Node = _spawn_sandbox()
+	if sandbox == null:
+		return
+
+	var ops: M2DeckOps = sandbox.get("_ops") as M2DeckOps
+	var economy: ScrapEconomy = sandbox.get("_economy") as ScrapEconomy
+	var controller: BuildController = sandbox.get("_controller") as BuildController
+	var cycle: GameCycle = sandbox.get("_cycle") as GameCycle
+	var flood: FloodSystem = sandbox.get("_flood") as FloodSystem
+	var hazards: HazardManager = sandbox.get("_hazards") as HazardManager
+	var weather: WeatherSystem = sandbox.call("get_weather_system") as WeatherSystem
+
+	# 验证 data/weather_cards.json 中的正式雷暴卡带已配置高层干舱直击与露天暴雨芯片
+	var thunder_card: Dictionary = weather.get_registry().get_card(StringName("thunder" + "storm"))
+	var has_top_surge: bool = false
+	var has_roof_rain: bool = false
+	for chip_var: Variant in thunder_card.get("chips", []):
+		if not (chip_var is Dictionary):
+			continue
+		var chip: Dictionary = chip_var as Dictionary
+		var ctype: String = String(chip.get("type", ""))
+		var cparams: Dictionary = chip.get("params", {}) as Dictionary
+		if ctype == "periodic_power_surge" \
+				and String(cparams.get("target_zone", "")) == "top_deck" \
+				and is_equal_approx(float(cparams.get("min_water_pct", -1.0)), 0.0):
+			has_top_surge = true
+		elif ctype == "exposed_roof_inflow" \
+				and is_equal_approx(float(cparams.get("inflow_per_sec", 0.0)), 1.0):
+			has_roof_rain = true
+	_check("正式雷暴卡带配置 target_zone=top_deck / min_water_pct=0 与 exposed_roof_inflow(1.0)",
+		has_top_surge and has_roof_rain)
+
+	# 搭建标准 4 列两层船体：底层 x=4..7, y=8；梯子 (5,6)；二层 x=4..7, y=5
+	economy.add_scrap(2000, &"test_upper_win")
+	controller._try_build_ladder(Vector2i(5, 6))
+	for x: int in range(4, 8):
+		controller._try_build_upper_deck(Vector2i(x, 5))
+
+	# 清空卡带以免无关爆发干扰，先测上层破窗注水
+	var reg: WeatherCardRegistry = weather.get_registry()
+	reg.clear()
+	reg.register_card_for_test({
+		"id": "test_calm_base",
+		"name": "测试平海",
+		"short_tag": "无芯片",
+		"description": "空卡带",
+		"min_day": 1,
+		"weight": 100,
+		"ui_color": "#64D97B",
+		"chips": [],
+	})
+	weather.draw_forecast(1)
+	cycle.force_next_phase() # NIGHT
+
+	var upper_win: Vector2i = Vector2i(-1, -1)
+	for w: Vector2i in ops.get_window_cells():
+		if w.y < 6:
+			upper_win = w
+			break
+	_check("二层舷窗已被注册到 ops.get_window_cells()", upper_win.x >= 0 and upper_win.y == 4)
+
+	if upper_win.x >= 0:
+		var spawned_win: bool = hazards.spawn_at(&"window_threat", upper_win)
+		_check("二层最外侧舷窗可生成 window_threat", spawned_win)
+		var breach_steps: int = int(ceilf(hazards.get_breach_seconds())) + 2
+		for _step: int in range(breach_steps):
+			if hazards.get_active_count() == 0:
+				break
+			hazards.advance(1.0)
+	_check("二层破窗决堤后二层分舱水位精准升至 +20% 且底层仍为 0%",
+		is_equal_approx(flood.get_level_at(Vector2i(5, 5)), 20.0) \
+		and is_equal_approx(flood.get_level_at(Vector2i(5, 8)), 0.0))
+
+	# 退回 DAY -> 测试高层 0% 干舱直击与 15s 过载保护缓冲免疫
+	cycle.force_next_phase() # SUMMARY
+	cycle.force_next_phase() # DAY 2
+	hazards.clear_all_hazards()
+	reg.clear()
+	reg.register_card_for_test({
+		"id": "test_top_surge",
+		"name": "测试高层脉冲",
+		"short_tag": "高层直击",
+		"description": "专门校验 top_deck 干舱直击",
+		"min_day": 1,
+		"weight": 100,
+		"ui_color": "#E6A85C",
+		"chips": [
+			{
+				"type": "periodic_power_surge",
+				"params": {
+					"first_delay_sec": 1.0,
+					"interval_sec": 5.0,
+					"target_count": 1,
+					"min_water_pct": 0.0,
+					"target_zone": "top_deck",
+					"warning_lead_sec": 0.5,
+					"warning_text": "高层干舱电磁脉冲测试"
+				}
+			}
+		],
+	})
+	weather.draw_forecast(2)
+	cycle.force_next_phase() # NIGHT
+	flood.set_level_at(Vector2i(5, 5), 0.0)
+	flood.set_level_at(Vector2i(5, 8), 0.0)
+	var upper_comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 5))
+	var lower_comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 8))
+
+	weather.tick(1.2)
+	_check("top_deck + min_water_pct=0 精准击穿 0% 水位二层分舱（底层未中脉冲）",
+		upper_comp != null and lower_comp != null \
+		and flood.is_power_tripped() \
+		and flood.is_compartment_surge_tripped(upper_comp.id) \
+		and not flood.is_compartment_surge_tripped(lower_comp.id) \
+		and not flood.is_compartment_powered(upper_comp.id))
+
+	# 合闸获得 15s 过载保护缓冲后，再次跨越间隔必须免疫
+	var player: Player = sandbox.get("_player") as Player
+	player.set_active(true)
+	player.position = player._cell_to_position(Vector2i(7, 8))
+	player._cell = Vector2i(7, 8)
+	player.hold_interact(1.2)
+	_check("合闸后进入 15s 过载缓冲期",
+		not flood.is_power_tripped() \
+		and flood.is_in_overload_buffer() \
+		and not flood.is_compartment_surge_tripped(upper_comp.id))
+	weather.tick(6.0)
+	_check("15s 过载保护缓冲期内免疫高层电磁脉冲直击",
+		not flood.is_power_tripped() and not flood.is_compartment_surge_tripped(upper_comp.id))
+
+	sandbox.free()
+
+
+# —— 7. M3 Step 1.5：露天顶棚暴雨 + 梯井重力下渗 ——
+
+func _test_exposed_roof_inflow_and_gravity_seepage() -> void:
+	print("[m3.7 露天顶棚暴雨与梯井重力下渗]")
+	var sandbox: Node = _spawn_sandbox()
+	if sandbox == null:
+		return
+
+	var economy: ScrapEconomy = sandbox.get("_economy") as ScrapEconomy
+	var controller: BuildController = sandbox.get("_controller") as BuildController
+	var cycle: GameCycle = sandbox.get("_cycle") as GameCycle
+	var flood: FloodSystem = sandbox.get("_flood") as FloodSystem
+	var weather: WeatherSystem = sandbox.call("get_weather_system") as WeatherSystem
+
+	# 测试一：虚构卡带注入 exposed_roof_inflow(1.2%/s)，100% 被二层覆盖的一层分舱免疫，二层露天持续进水，黎明清零
+	economy.add_scrap(3000, &"test_roof_and_seep")
+	controller._try_build_ladder(Vector2i(5, 6))
+	for x: int in range(4, 8):
+		controller._try_build_upper_deck(Vector2i(x, 5))
+
+	var reg: WeatherCardRegistry = weather.get_registry()
+	reg.clear()
+	reg.register_card_for_test({
+		"id": "test_exposed_rain",
+		"name": "测试露天酸雨",
+		"short_tag": "露天渗漏",
+		"description": "验证被上层遮挡分舱免疫暴雨",
+		"min_day": 1,
+		"weight": 100,
+		"ui_color": "#5DA3E8",
+		"chips": [
+			{
+				"type": "exposed_roof_inflow",
+				"params": {"inflow_per_sec": 1.2}
+			}
+		],
+	})
+	weather.draw_forecast(1)
+	cycle.force_next_phase() # NIGHT
+
+	var lower_covered: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 8))
+	var upper_exposed: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 5))
+	_check("被二层完全覆盖的一层分舱 is_compartment_roof_exposed=false 且暴雨进水为 0",
+		lower_covered != null \
+		and not flood.is_compartment_roof_exposed(lower_covered.id) \
+		and is_equal_approx(flood.get_exposed_roof_inflow_rate(lower_covered.id), 0.0))
+	_check("无上层遮挡的二层分舱 is_compartment_roof_exposed=true 且净速率反映 1.2%/s",
+		upper_exposed != null \
+		and flood.is_compartment_roof_exposed(upper_exposed.id) \
+		and is_equal_approx(flood.get_exposed_roof_inflow_rate(upper_exposed.id), 1.2) \
+		and is_equal_approx(flood.get_compartment_net_rate(upper_exposed.id), 1.2))
+
+	flood.advance(5.0)
+	_check("露天暴雨推进 5s 后二层涨水 6.0% 而受遮挡一层仍为 0%",
+		is_equal_approx(flood.get_level_at(Vector2i(5, 5)), 6.0) \
+		and is_equal_approx(flood.get_level_at(Vector2i(5, 8)), 0.0))
+
+	cycle.force_next_phase() # SUMMARY（黎明退夜）
+	_check("离开 NIGHT 后露天暴雨渗漏自动归零",
+		is_equal_approx(flood.get_exposed_roof_inflow_rate(upper_exposed.id), 0.0))
+	cycle.force_next_phase() # DAY 2
+
+	# 测试二：梯井重力下渗（含梯井分舱 40% -> 5s 后 35%/下层 5% -> 降到 30% 后停止；无梯井隔离分舱不渗水）
+	for x: int in [3, 2, 8, 9]:
+		controller._try_expand_deck(Vector2i(x, 8))
+	controller._try_build_partition(Vector2i(6, 8))
+	for x: int in [3, 2, 8, 9]:
+		controller._try_build_upper_deck(Vector2i(x, 5))
+	controller._try_build_partition(Vector2i(6, 5))
+
+	reg.clear()
+	reg.register_card_for_test({
+		"id": "test_seep_calm",
+		"name": "测试平静海面",
+		"short_tag": "无进水",
+		"description": "纯检重力下渗",
+		"min_day": 1,
+		"weight": 100,
+		"ui_color": "#64D97B",
+		"chips": [],
+	})
+	weather.draw_forecast(2)
+	cycle.force_next_phase() # NIGHT
+
+	# 左侧 x=2..5（4 列）：二层 (3,5) 有梯井 (5,6) 通向一层 (3,8)
+	# 右侧 x=7..9（3 列）：被水密隔墙 (6,5)/(6,8) 隔离且无向下梯井
+	flood.set_level_at(Vector2i(3, 5), 40.0)
+	flood.set_level_at(Vector2i(3, 8), 0.0)
+	flood.set_level_at(Vector2i(8, 5), 40.0)
+	flood.set_level_at(Vector2i(8, 8), 0.0)
+
+	flood.advance(5.0)
+	_check("梯井连通二层 40% 积水步进 5s 精准降至 35% 且正下方一层升至 5%",
+		is_equal_approx(flood.get_level_at(Vector2i(3, 5)), 35.0) \
+		and is_equal_approx(flood.get_level_at(Vector2i(3, 8)), 5.0))
+	_check("水密隔墙隔离且无向下梯井的右侧二层分舱不向一层渗水",
+		is_equal_approx(flood.get_level_at(Vector2i(8, 5)), 40.0) \
+		and is_equal_approx(flood.get_level_at(Vector2i(8, 8)), 0.0))
+
+	flood.advance(8.0) # 再步进 8s，35% -> 降到 30% 阈值后必须停止
+	_check("二层积水降至 30% 阈值后停止继续向梯井下渗",
+		is_equal_approx(flood.get_level_at(Vector2i(3, 5)), 30.0) \
+		and is_equal_approx(flood.get_level_at(Vector2i(3, 8)), 10.0))
+
+	sandbox.free()
+
+
+# —— 8. M3 Step 1.5：入夜清空建造预览 + 顶栏预告完整显示不截断 ——
+
+func _test_night_preview_cleanup_and_weather_badge_unclipped() -> void:
+	print("[m3.8 入夜清空建造预览 + 顶栏天气预告不截断]")
+	var sandbox: Node = _spawn_sandbox()
+	if sandbox == null:
+		return
+
+	var economy: ScrapEconomy = sandbox.get("_economy") as ScrapEconomy
+	var controller: BuildController = sandbox.get("_controller") as BuildController
+	var view: GridView = sandbox.get("_view") as GridView
+	var cycle: GameCycle = sandbox.get("_cycle") as GameCycle
+	var hud: SandboxHud = sandbox.get("_hud") as SandboxHud
+	var weather: WeatherSystem = sandbox.call("get_weather_system") as WeatherSystem
+	var rig: CameraRig = sandbox.get("_camera") as CameraRig
+
+	# 白昼先搭设梯子以提供上层可建槽位，再切换到 BUILD_UPPER 并模拟预览激活
+	economy.add_scrap(500, &"test_preview")
+	controller._try_build_ladder(Vector2i(5, 6))
+	controller.set_mode(BuildController.BuildMode.BUILD_UPPER)
+	if view._preview != null:
+		view._preview.visible = true
+	_check("白昼进入上层建造模式时存在高亮可建槽位",
+		controller.get_mode() == BuildController.BuildMode.BUILD_UPPER \
+		and view._highlight_rects.size() > 0)
+
+	# 切入 NIGHT：建造模式、可建槽位高亮与预览框必须立即清空
+	cycle.force_next_phase() # NIGHT
+	_check("切入 NIGHT 瞬间自动重置建造模式并清空高亮与预览方块",
+		controller.get_mode() == BuildController.BuildMode.NONE \
+		and view._highlight_rects.is_empty() \
+		and (view._preview == null or not view._preview.visible))
+
+	# 切入次日 DAY：校验顶栏天气预告完整显示不被截断且落在顶栏安全区内
+	cycle.force_next_phase() # SUMMARY
+	cycle.force_next_phase() # DAY 2
+	var reg: WeatherCardRegistry = weather.get_registry()
+	reg.clear()
+	reg.register_card_for_test({
+		"id": "test_long_weather_badge",
+		"name": "雷暴狂涛预警",
+		"short_tag": "高层直击+暴雨",
+		"description": "用于测试白昼独立徽章完整渲染",
+		"min_day": 1,
+		"weight": 100,
+		"ui_color": "#E6A85C",
+		"chips": [],
+	})
+	weather.draw_forecast(2)
+	var badge_rect: Rect2 = hud.get_weather_label_rect()
+	var safe_top: float = float(rig._config.get("safe_margin_top", 80.0)) if rig != null else 80.0
+	_check("白昼天气预告徽章完整显示且未发生宽度截断",
+		hud.is_weather_label_visible() \
+		and hud.get_weather_label_text().contains("今晚海况：雷暴狂涛预警（高层直击+暴雨）") \
+		and not hud.is_weather_label_clipped() \
+		and hud.get_status_row_min_width() <= 756.0 \
+		and badge_rect.end.y <= safe_top)
+
+	sandbox.free()
+
+
+# —— 9. 源码红线审计 ——
 
 func _test_source_code_redline_audit() -> void:
 	print("[m3.6 源码红线审计]")

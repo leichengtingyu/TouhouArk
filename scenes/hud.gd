@@ -105,6 +105,8 @@ var _crew_system: CrewSystem = null
 var _crew_stance_button: Button = null
 var _crew_stance_name: StringName = CrewSystem.STANCE_AUTO
 var _recruit_notice_text: String = ""
+## 2a-hotfix：结算阶段的同伴登船提示改为黎明横幅独立一行，不再追加进顶栏战报（防与指令胶囊重叠）。
+var _dawn_recruit_notice_text: String = ""
 ## 4a 夜间危机概览（只读查询）。
 var _hazard_manager: HazardManager = null
 ## 4b 独立外挂同伴头像条（左下角安全区）。
@@ -123,6 +125,11 @@ var _weather_warning_timer: float = 0.0
 ## M3 Step 2a 独立 P 社事件弹窗子节点。
 var _event_modal: EventModal = null
 var _event_system: EventSystem = null
+## M3 Step 2b 外挂白昼行动点面板与限定家具副栏、黎明保底奉纳玉提示。
+var _day_actions: HudDayActions = null
+var _special_furniture_row: HBoxContainer = null
+var _special_furniture_meta: Dictionary = {}
+var _dawn_jade_reward_text: String = ""
 
 
 ## HUD 占掉的总高度（状态栏 + 工具栏），给 GridView 留顶部留白用。
@@ -169,18 +176,14 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_row.add_child(_wrap_label_with_icon(_hull_label, "hud_icon_hull"))
 
 	# 状态栏吃掉剩余宽度并开启裁剪：再长的提示也不会把右侧按钮挤出屏幕。
+	# 2a-hotfix：最小宽度归零 + 省略号截断，文本严格收束在「指令」胶囊左边界之前。
 	_status_label = _make_label("")
+	_status_label.name = "StatusLabel"
 	_status_label.clip_text = true
+	_status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_status_label.custom_minimum_size = Vector2.ZERO
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_row.add_child(_status_label)
-
-	_weather_label = _make_label("")
-	_weather_label.name = "WeatherForecastLabel"
-	_weather_label.clip_text = true
-	_weather_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_weather_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_weather_label.visible = false
-	_row.add_child(_weather_label)
 
 	_crew_stance_button = _make_button("指令[%s]: 自主协防" % CrewSystem.STANCE_CYCLE_KEY_LABEL, "hud_icon_crew_stance", HUD_ICON_SIZE)
 	_crew_stance_button.name = "CrewStanceCapsule"
@@ -228,10 +231,14 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	EventBus.weather_forecast_changed.connect(_on_weather_forecast_changed)
 	EventBus.weather_state_changed.connect(_on_weather_state_changed)
 	EventBus.weather_warning.connect(_on_weather_warning)
+	EventBus.event_option_resolved.connect(_on_event_state_updated)
+	EventBus.event_modal_closed.connect(_on_event_state_updated_closed)
 
 	_build_alert_banner()
+	_build_weather_badge()
 	_build_camera_capsule()
 	_build_crew_strip()
+	_build_day_actions()
 	_build_event_modal()
 
 	if _cycle != null:
@@ -324,6 +331,8 @@ func enable_m2(config: Dictionary) -> void:
 	_refresh_repair_button()
 	_refresh_undo_button()
 	_refresh_toolbar_highlights()
+	_build_special_furniture_row(furniture_costs)
+	refresh_special_furniture_buttons()
 
 
 func _add_tool_button(text: String, mode: int, icon_key: String = "") -> void:
@@ -661,6 +670,9 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 		_dawn_summary_text = ""
 		_dawn_crew_summary_text = ""
 		_dawn_flood_damaged = false
+		_dawn_recruit_notice_text = ""
+		_dawn_jade_reward_text = ""
+	refresh_special_furniture_buttons()
 	if new_phase == GameCycle.Phase.DAY:
 		# 新的一天开始：清掉昨天的战报与提示。
 		_report_text = ""
@@ -1021,6 +1033,12 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 			return "该分舱已安装抽水泵"
 		BuildController.REASON_NO_SCRAP:
 			return "废料不足"
+		BuildController.REASON_NO_SPIRIT_JADE:
+			return "奉纳玉不足"
+		BuildController.REASON_MAX_PER_SHIP:
+			return "已达全船建造上限"
+		BuildController.REASON_FLAG_LOCKED:
+			return "尚未解锁该限定家具"
 		_:
 			return str(reason)
 
@@ -1133,10 +1151,17 @@ func _refresh_alert() -> void:
 	var banner_col: Color = COLOR_ALERT_BG
 	var icon_key: String = ""
 	_alert_label.offset_bottom = get_total_height() + ALERT_HEIGHT
-	if _dawn_summary_active and _phase == GameCycle.Phase.SUMMARY:
-		_alert_label.text = _dawn_summary_text
-		if _dawn_crew_summary_text != "":
-			_alert_label.offset_bottom = get_total_height() + ALERT_HEIGHT * 2.0
+	if _phase == GameCycle.Phase.SUMMARY and (_dawn_summary_active or _dawn_recruit_notice_text != "" or _dawn_jade_reward_text != ""):
+		var banner_lines: PackedStringArray = PackedStringArray()
+		if _dawn_summary_active and _dawn_summary_text != "":
+			banner_lines.append(_dawn_summary_text)
+		if _dawn_recruit_notice_text != "":
+			banner_lines.append(_dawn_recruit_notice_text)
+		if _dawn_jade_reward_text != "":
+			banner_lines.append(_dawn_jade_reward_text)
+		_alert_label.text = "\n".join(banner_lines)
+		var line_count: int = maxi(_alert_label.text.count("\n") + 1, 1)
+		_alert_label.offset_bottom = get_total_height() + ALERT_HEIGHT * float(line_count)
 		banner_col = COLOR_ALERT_DAWN_DAMAGE_BG if _dawn_flood_damaged else COLOR_ALERT_DAWN_SAFE_BG
 		icon_key = "hud_icon_water"
 	elif _alert_tripped:
@@ -1312,6 +1337,117 @@ func bind_event_system(event_system: EventSystem) -> void:
 	_event_system = event_system
 	if _event_modal != null:
 		_event_modal.bind_event_system(event_system)
+	refresh_special_furniture_buttons()
+
+
+func _build_day_actions() -> void:
+	if _day_actions != null:
+		return
+	_day_actions = HudDayActions.new()
+	add_child(_day_actions)
+
+
+func get_day_actions() -> HudDayActions:
+	return _day_actions
+
+
+func refresh_day_actions(ap_remaining: int, ap_max: int, prayed_today: bool, modal_open: bool = false) -> void:
+	if _day_actions != null:
+		_day_actions.refresh_state(ap_remaining, ap_max, prayed_today, _live_phase(), modal_open)
+
+
+func show_day_action_feedback(message: String, positive: bool = true) -> void:
+	var clean: String = message.strip_edges()
+	if clean == "" or _live_phase() != GameCycle.Phase.DAY:
+		return
+	_hint_text = clean
+	if _status_label != null and not _report_active:
+		_status_label.add_theme_color_override("font_color", COLOR_ALIVE if positive else Color(0.98, 0.84, 0.45))
+	_refresh_status()
+
+
+func set_dawn_jade_reward(amount: int) -> void:
+	_dawn_jade_reward_text = ("灾害抗洪奖励：奉纳玉 +%d" % amount) if amount > 0 else ""
+	_refresh_alert()
+
+
+func get_dawn_jade_reward_text() -> String:
+	return _dawn_jade_reward_text
+
+
+func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
+	if _special_furniture_row != null:
+		return
+	_special_furniture_row = HBoxContainer.new()
+	_special_furniture_row.name = "SpecialFurnitureRow"
+	_special_furniture_row.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_special_furniture_row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_special_furniture_row.offset_top = get_total_height() + 2.0
+	_special_furniture_row.offset_right = -ROW_SIDE_MARGIN
+	_special_furniture_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_special_furniture_row.add_theme_constant_override("separation", 3)
+	add_child(_special_furniture_row)
+
+	var blocks_data: Dictionary = ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH)
+	var entries: Array = []
+	for list_key: String in ["blocks", "milestone_blocks"]:
+		var raw_blocks: Variant = blocks_data.get(list_key, [])
+		if raw_blocks is Array:
+			entries.append_array(raw_blocks as Array)
+	for entry_var: Variant in entries:
+		if not (entry_var is Dictionary):
+			continue
+		var entry: Dictionary = entry_var as Dictionary
+		var id_str: String = str(entry.get("id", "")).strip_edges()
+		if id_str == "":
+			continue
+		var bid: StringName = StringName(id_str)
+		if _furniture_buttons.has(bid):
+			continue
+		var jade_cost: int = maxi(int(entry.get("spirit_jade_cost", 0)), 0)
+		var req_flag: String = str(entry.get("required_flag", "")).strip_edges()
+		if jade_cost <= 0 and req_flag == "":
+			continue
+		var scrap_cost: int = ConfigLoader.get_int(furniture_costs, id_str, int(entry.get("cost", 0)))
+		var def: BlockDefinition = BlockCatalog.get_definition(_catalog, bid)
+		var title: String = def.display_name if def != null else str(entry.get("display_name", id_str))
+		var label_text: String = ("%s %d+%d玉" % [title, scrap_cost, jade_cost]) if jade_cost > 0 else ("%s %d" % [title, scrap_cost])
+		var btn: Button = _make_button(label_text)
+		btn.name = "SpecialFurniture_%s" % id_str
+		btn.tooltip_text = str(entry.get("note", title))
+		btn.pressed.connect(func() -> void: EventBus.block_selection_requested.emit(bid))
+		_special_furniture_row.add_child(btn)
+		_furniture_buttons[bid] = btn
+		_special_furniture_meta[bid] = req_flag
+
+
+func refresh_special_furniture_buttons() -> void:
+	if _special_furniture_row == null:
+		return
+	var any_visible: bool = false
+	for bid_var: Variant in _special_furniture_meta.keys():
+		var bid: StringName = bid_var as StringName
+		var btn: Button = _furniture_buttons.get(bid, null) as Button
+		if btn == null:
+			continue
+		var req_flag: String = str(_special_furniture_meta[bid]).strip_edges()
+		var unlocked: bool = (req_flag == "") or (_event_system != null and _event_system.has_flag(req_flag))
+		btn.visible = unlocked
+		if unlocked:
+			any_visible = true
+	_special_furniture_row.visible = (_live_phase() == GameCycle.Phase.DAY) and any_visible
+
+
+func get_special_furniture_button(block_id: StringName) -> Button:
+	return _furniture_buttons.get(block_id, null) as Button
+
+
+func _on_event_state_updated(_event_id: StringName, _option_id: StringName, _card_data: Dictionary) -> void:
+	refresh_special_furniture_buttons()
+
+
+func _on_event_state_updated_closed(_event_id: StringName, _option_id: StringName) -> void:
+	refresh_special_furniture_buttons()
 
 
 func get_event_modal() -> EventModal:
@@ -1334,17 +1470,45 @@ func _on_crew_stance_changed(stance_name: StringName) -> void:
 
 func _on_companion_recruited(_card_id: StringName, display_name: String) -> void:
 	_recruit_notice_text = "新同伴登船：%s" % display_name
-	if _report_active and _report_text != "":
-		if not _report_text.contains(_recruit_notice_text):
-			_report_text = "%s · %s" % [_report_text, _recruit_notice_text]
+	if _live_phase() == GameCycle.Phase.SUMMARY:
+		# 结算阶段：登船提示进入黎明横幅独立一行，顶栏战报保持精简。
+		if _dawn_recruit_notice_text == "":
+			_dawn_recruit_notice_text = _recruit_notice_text
+		elif not _dawn_recruit_notice_text.contains(display_name):
+			_dawn_recruit_notice_text = "%s、%s" % [_dawn_recruit_notice_text, display_name]
+		_refresh_alert()
 	else:
 		_hint_text = _recruit_notice_text
-		if _status_label != null:
+		if _status_label != null and not _report_active:
 			_status_label.add_theme_color_override("font_color", COLOR_ALIVE)
 	_refresh_status()
 	_refresh_crew_stance_capsule()
 	if _crew_strip != null:
 		_crew_strip.refresh()
+
+
+## 以 GameCycle 真实阶段为准（同伴招募信号可能早于 HUD 自身的 phase_changed 回调到达）。
+func _live_phase() -> int:
+	return _cycle.phase if _cycle != null else _phase
+
+
+func get_dawn_recruit_notice_text() -> String:
+	return _dawn_recruit_notice_text
+
+
+func get_status_label_rect() -> Rect2:
+	return _status_label.get_global_rect() if _status_label != null else Rect2()
+
+
+func get_crew_stance_button_rect() -> Rect2:
+	return _crew_stance_button.get_global_rect() if _crew_stance_button != null else Rect2()
+
+
+## 顶栏行容器的内容最小宽度是否超出可用宽度（超出即意味着右侧按钮被挤出或互相压叠）。
+func is_status_row_overflowing() -> bool:
+	if _row == null:
+		return false
+	return _row.get_combined_minimum_size().x > _row.size.x + 0.5
 
 
 func _refresh_crew_stance_capsule() -> void:
@@ -1420,6 +1584,7 @@ func _layout_weather_warning_banner() -> void:
 		base_top = _alert_label.offset_bottom + 2.0
 	_weather_warning_label.offset_top = base_top
 	_weather_warning_label.offset_bottom = base_top + ALERT_HEIGHT
+	_layout_weather_badge()
 
 
 func _tick_weather_warning(delta: float) -> void:
@@ -1432,6 +1597,7 @@ func _tick_weather_warning(delta: float) -> void:
 		_weather_warning_label.visible = false
 		_weather_warning_label.text = ""
 		_weather_warning_label.modulate.a = 1.0
+		_layout_weather_badge()
 	elif _weather_warning_timer < 0.6:
 		_weather_warning_label.modulate.a = clampf(_weather_warning_timer / 0.6, 0.0, 1.0)
 	else:
@@ -1444,6 +1610,42 @@ func _clear_weather_warning() -> void:
 		_weather_warning_label.visible = false
 		_weather_warning_label.text = ""
 		_weather_warning_label.modulate.a = 1.0
+	_layout_weather_badge()
+
+
+func _build_weather_badge() -> void:
+	if _weather_label != null:
+		return
+	_weather_label = _make_label("")
+	_weather_label.name = "WeatherForecastLabel"
+	_weather_label.clip_text = false
+	_weather_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_weather_label.add_theme_font_size_override("font_size", STATUS_FONT_SIZE)
+	var badge_sb: StyleBoxFlat = StyleBoxFlat.new()
+	badge_sb.bg_color = Color(0.10, 0.13, 0.19, 0.88)
+	badge_sb.border_color = Color(0.42, 0.54, 0.70, 0.78)
+	badge_sb.set_border_width_all(1)
+	badge_sb.set_corner_radius_all(3)
+	badge_sb.content_margin_left = 7.0
+	badge_sb.content_margin_right = 7.0
+	badge_sb.content_margin_top = 1.0
+	badge_sb.content_margin_bottom = 1.0
+	_weather_label.add_theme_stylebox_override("normal", badge_sb)
+	_weather_label.visible = false
+	add_child(_weather_label)
+	_layout_weather_badge()
+
+
+func _layout_weather_badge() -> void:
+	if _weather_label == null:
+		return
+	var base_top: float = get_total_height() + 2.0
+	if _alert_label != null and _alert_label.visible:
+		base_top = maxf(base_top, _alert_label.offset_bottom + 2.0)
+	if _weather_warning_label != null and _weather_warning_label.visible:
+		base_top = maxf(base_top, _weather_warning_label.offset_bottom + 2.0)
+	_weather_label.position = Vector2(ROW_SIDE_MARGIN, base_top)
+	_weather_label.size = _weather_label.get_combined_minimum_size()
 
 
 func _refresh_weather_label() -> void:
@@ -1476,6 +1678,19 @@ func _refresh_weather_label() -> void:
 	var tint: Color = Color.html(color_str).lightened(0.35) if (color_str != "" and Color.html_is_valid(color_str)) else COLOR_NORMAL
 	_weather_label.add_theme_color_override("font_color", tint)
 	_weather_label.visible = true
+	_layout_weather_badge()
+
+
+func is_weather_label_clipped() -> bool:
+	if _weather_label == null or not _weather_label.visible:
+		return false
+	return _weather_label.size.x + 0.5 < _weather_label.get_combined_minimum_size().x
+
+
+func get_weather_label_rect() -> Rect2:
+	if _weather_label == null:
+		return Rect2()
+	return _weather_label.get_global_rect()
 
 
 func is_weather_label_visible() -> bool:
@@ -1552,3 +1767,7 @@ func _exit_tree() -> void:
 		EventBus.weather_state_changed.disconnect(_on_weather_state_changed)
 	if EventBus.weather_warning.is_connected(_on_weather_warning):
 		EventBus.weather_warning.disconnect(_on_weather_warning)
+	if EventBus.event_option_resolved.is_connected(_on_event_state_updated):
+		EventBus.event_option_resolved.disconnect(_on_event_state_updated)
+	if EventBus.event_modal_closed.is_connected(_on_event_state_updated_closed):
+		EventBus.event_modal_closed.disconnect(_on_event_state_updated_closed)

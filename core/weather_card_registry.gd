@@ -14,18 +14,21 @@ const CHIP_STAT_MODIFIER: String = "stat_modifier"
 const CHIP_PERIODIC_HAZARD_BURST: String = "periodic_hazard_burst"
 const CHIP_PERIODIC_POWER_SURGE: String = "periodic_power_surge"
 const CHIP_HAZARD_TARGET_BIAS: String = "hazard_target_bias"
+const CHIP_EXPOSED_ROOF_INFLOW: String = "exposed_roof_inflow"
 
 const ALLOWED_CHIP_TYPES: Array[String] = [
 	CHIP_STAT_MODIFIER,
 	CHIP_PERIODIC_HAZARD_BURST,
 	CHIP_PERIODIC_POWER_SURGE,
 	CHIP_HAZARD_TARGET_BIAS,
+	CHIP_EXPOSED_ROOF_INFLOW,
 ]
 
 const ALLOWED_MODIFIER_TARGETS: Array[String] = ["flood", "hazard"]
 const ALLOWED_MODIFIER_OPS: Array[String] = ["ADD", "MULT", "OVERRIDE"]
 const ALLOWED_BURST_KINDS: Array[String] = ["window_breach", "hull_leak", "any"]
 const ALLOWED_BIAS_ZONES: Array[String] = ["bottom_deck", "top_deck", "outer_wall"]
+const ALLOWED_SURGE_ZONES: Array[String] = ["any", "top_deck", "bottom_deck"]
 
 var _cards: Dictionary = {}
 var _order: Array[StringName] = []
@@ -208,11 +211,13 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 			var interval_v: Variant = p.get("interval_sec", 22.0)
 			var target_count_v: Variant = p.get("target_count", 1)
 			var min_water_v: Variant = p.get("min_water_pct", 10.0)
+			var target_zone: String = str(p.get("target_zone", "any")).strip_edges().to_lower()
 			var lead_v: Variant = p.get("warning_lead_sec", 3.0)
 			if not _is_finite_number(first_delay_v) or float(first_delay_v) <= 0.0 \
 				or not _is_finite_number(interval_v) or float(interval_v) <= 0.0 \
 				or not _is_finite_number(target_count_v) or int(target_count_v) < 1 \
 				or not _is_finite_number(min_water_v) or float(min_water_v) < 0.0 or float(min_water_v) > 100.0 \
+				or not ALLOWED_SURGE_ZONES.has(target_zone) \
 				or not _is_finite_number(lead_v) or float(lead_v) < 0.0:
 				push_warning("WeatherCardRegistry: 天气卡 %s 的 periodic_power_surge 参数非法，已剔除" % card_id)
 				return {}
@@ -221,6 +226,7 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 				"interval_sec": float(interval_v),
 				"target_count": maxi(int(target_count_v), 1),
 				"min_water_pct": clampf(float(min_water_v), 0.0, 100.0),
+				"target_zone": target_zone,
 				"warning_lead_sec": float(lead_v),
 				"warning_text": str(p.get("warning_text", "")).strip_edges(),
 			}
@@ -233,6 +239,14 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 			norm_params = {
 				"zone": zone,
 				"weight_multiplier": float(mult_v),
+			}
+		CHIP_EXPOSED_ROOF_INFLOW:
+			var inflow_v: Variant = p.get("inflow_per_sec", null)
+			if not _is_finite_number(inflow_v) or float(inflow_v) <= 0.0:
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 exposed_roof_inflow 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"inflow_per_sec": float(inflow_v),
 			}
 
 	return {

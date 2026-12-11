@@ -190,6 +190,7 @@ func apply_flood_damage(amount: int) -> void:
 func _on_grid_changed_for_hull() -> void:
 	if not _dynamic_hull or _ops == null:
 		return
+	_window_cells = _ops.get_window_cells()
 	var new_max: int = _ops.compute_max_hull_hp()
 	if new_max == _hull_max:
 		return

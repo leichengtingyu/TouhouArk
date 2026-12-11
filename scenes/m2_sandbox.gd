@@ -35,16 +35,39 @@ var _crew_art: CrewArtLibrary = null
 var _weather: WeatherSystem = null
 ## M3 Step 2a 通用声明式事件引擎主板（纯逻辑，不进场景树）。
 var _event_system: EventSystem = null
-var _auto_day_events_enabled: bool = false
+## 实机默认开启「结算 -> 白昼」自动事件弹窗（2a-hotfix：此前默认 false 导致实机 Day 2/3 弹窗完全不触发）。
+## 作为主场景挂在 SceneTree 根部时默认启用；被旧版自检脚本作为子节点挂载时默认关闭，避免阻塞未适配弹窗的旧测试。
+var _auto_day_events_enabled: bool = true
+var _auto_day_events_override_set: bool = false
 var _dawn_flood_damaged: bool = false
 var _dawn_flood_damage_amount: int = 0
 var _pre_dawn_hull: int = -1
+## M3 Step 2b 白昼硬封顶行动点（AP）、零弹窗祈愿与高危夜奉纳玉保底。
+var _day_action_base_ap: int = 1
+var _day_action_bonus_threshold: int = 24
+var _day_action_max_cap: int = 2
+var _prayer_buffs: Array = []
+var _hazard_jade_reward_cfg: Dictionary = {}
+var _day_ap_remaining: int = 1
+var _day_ap_max: int = 1
+var _prayed_today: bool = false
+var _prayer_modifier_sources: Array[StringName] = []
+var _night_start_hull: int = -1
+var _pending_summary_weather_chips: int = 0
 
 
 func _ready() -> void:
+	if not _auto_day_events_override_set and is_inside_tree():
+		_auto_day_events_enabled = (get_parent() == get_tree().root)
 	var config: Dictionary = _load_config()
 	var block_overrides: Dictionary = config.get("blocks", {}) as Dictionary
-	var block_extras: Array = config.get("blocks_extra", []) as Array
+	var block_extras: Array = (config.get("blocks_extra", []) as Array).duplicate(true)
+	var raw_blocks_data: Dictionary = ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH)
+	var milestone_blocks: Variant = raw_blocks_data.get("milestone_blocks", [])
+	if milestone_blocks is Array:
+		for entry_var: Variant in milestone_blocks as Array:
+			if entry_var is Dictionary:
+				block_extras.append(entry_var)
 	var catalog: Dictionary = BlockCatalog.load_all(
 		ConfigLoader.BLOCKS_DATA_PATH, block_overrides, block_extras
 	)
@@ -151,7 +174,10 @@ func _ready() -> void:
 	_event_system = EventSystem.new()
 	var event_seed: int = int(config.get("event_seed", weather_seed))
 	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, event_seed)
+	_controller.bind_flood_system(_flood)
+	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
+	_load_day_actions_config(config)
 
 	_camera = get_node_or_null("CameraRig") as CameraRig
 	if _camera == null:
@@ -177,6 +203,10 @@ func _ready() -> void:
 	EventBus.companion_recruited.connect(_on_companion_recruited)
 	EventBus.event_modal_opened.connect(_on_event_modal_opened)
 	EventBus.event_modal_closed.connect(_on_event_modal_closed)
+	EventBus.compartment_topology_changed.connect(_on_compartment_topology_changed)
+	if _hud.get_day_actions() != null:
+		_hud.get_day_actions().salvage_requested.connect(perform_day_salvage)
+		_hud.get_day_actions().prayer_requested.connect(perform_day_prayer)
 
 	_refresh_highlight()
 	_fit_view()
@@ -184,6 +214,7 @@ func _ready() -> void:
 	_view.refresh_backdrop_fit()
 	_sync_night_pressure_context()
 	_cycle.start()
+	_reset_day_actions_for_new_day()
 	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20 · 奉纳玉 0”，
 	# 不再停在 “--” 空值占位上。
 	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
@@ -212,11 +243,17 @@ func _fit_view() -> void:
 
 func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if new_phase == GameCycle.Phase.NIGHT:
+		_night_start_hull = _hazards.get_hull() if _hazards != null else -1
+		_pending_summary_weather_chips = 0
 		if _weather != null:
 			_weather.activate_night(_cycle.day_index if _cycle != null else 1)
 		_sync_night_pressure_context()
-	elif _weather != null and _weather.is_active():
-		_weather.deactivate_night()
+	else:
+		if new_phase == GameCycle.Phase.SUMMARY and previous_phase == GameCycle.Phase.NIGHT and _weather != null and _weather.is_active():
+			var active_card: Dictionary = _weather.get_active_card()
+			_pending_summary_weather_chips = (active_card.get("chips", []) as Array).size()
+		if _weather != null and _weather.is_active():
+			_weather.deactivate_night()
 	if new_phase == GameCycle.Phase.SUMMARY and previous_phase == GameCycle.Phase.NIGHT and _hazards != null:
 		_pre_dawn_hull = _hazards.get_hull()
 		_dawn_flood_damage_amount = 0
@@ -263,6 +300,11 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 				_flood.was_power_restored_at_dawn(),
 				crew_report
 			)
+		if previous_phase == GameCycle.Phase.NIGHT:
+			_evaluate_hazard_night_jade_reward()
+		_refresh_day_actions_ui()
+	else:
+		_refresh_day_actions_ui()
 	# 主角只在首次开局出生；日常从黑夜 / 结算切入白昼时保持原地不动，
 	# 只有极端异常掉进虚空格时才兜底复位。
 	if new_phase == GameCycle.Phase.DAY:
@@ -273,7 +315,10 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 		if _event_system != null:
 			_event_system.on_day_started(cur_day)
 			if _auto_day_events_enabled and previous_phase == GameCycle.Phase.SUMMARY:
-				_event_system.try_trigger_day_start({"day": cur_day})
+				_event_system.try_trigger_day_start(build_event_context())
+				_sync_modal_pause_state()
+		_reset_day_actions_for_new_day()
+	_refresh_highlight()
 
 
 ## 黎明泡水损伤：交给危机系统扣减船体耐久（保留最低存活钳制）。
@@ -317,6 +362,7 @@ func _sync_modal_pause_state() -> void:
 	if _camera != null:
 		_camera.set_process(not modal_open)
 		_camera.set_process_unhandled_input(not modal_open)
+	_refresh_day_actions_ui()
 
 
 func _process(delta: float) -> void:
@@ -400,24 +446,203 @@ func get_event_system() -> EventSystem:
 
 
 func set_auto_day_events_enabled(enabled: bool) -> void:
+	_auto_day_events_override_set = true
 	_auto_day_events_enabled = enabled
+
+
+func is_auto_day_events_enabled() -> bool:
+	return _auto_day_events_enabled
+
+
+## 事件求值上下文：始终携带最新 day / deck_cells / 天气卡带主板 / 船员系统。
+func build_event_context() -> Dictionary:
+	return {
+		"day": _cycle.day_index if _cycle != null else 1,
+		"deck_cells": _get_deck_cell_count(),
+		"weather": _weather,
+		"crew": _crew,
+	}
 
 
 func trigger_day_start_event() -> Dictionary:
 	if _event_system == null:
 		return {}
-	var cur_day: int = _cycle.day_index if _cycle != null else 1
-	return _event_system.try_trigger_day_start({"day": cur_day})
+	var card: Dictionary = _event_system.try_trigger_day_start(build_event_context())
+	_sync_modal_pause_state()
+	return card
 
 
 func trigger_salvage_event() -> Dictionary:
 	if _event_system == null:
 		return {}
+	var card: Dictionary = _event_system.trigger_pool(EventCardRegistry.POOL_SALVAGE, build_event_context())
+	_sync_modal_pause_state()
+	return card
+
+
+# —— M3 Step 2b 白昼硬封顶 AP / 零弹窗祈愿 / 灾害夜奉纳玉保底 / 快照 ——
+
+func _load_day_actions_config(config: Dictionary) -> void:
+	var da: Dictionary = ConfigLoader.get_dict(config, "day_actions")
+	_day_action_base_ap = maxi(int(da.get("base_ap", 1)), 1)
+	_day_action_bonus_threshold = maxi(int(da.get("bonus_ap_deck_threshold", 24)), 1)
+	_day_action_max_cap = maxi(int(da.get("max_ap_cap", 2)), 1)
+	var raw_buffs: Variant = da.get("prayer_buffs", [])
+	_prayer_buffs = (raw_buffs as Array).duplicate(true) if (raw_buffs is Array) else []
+	_hazard_jade_reward_cfg = (da.get("hazard_night_jade_reward", {}) as Dictionary).duplicate(true)
+
+
+func _compute_day_ap_max() -> int:
+	var ap: int = _day_action_base_ap
+	if _get_deck_cell_count() >= _day_action_bonus_threshold:
+		ap += 1
+	return mini(ap, _day_action_max_cap)
+
+
+func _reset_day_actions_for_new_day() -> void:
+	_clear_prayer_buffs()
+	_day_ap_max = _compute_day_ap_max()
+	_day_ap_remaining = _day_ap_max
+	_prayed_today = false
+	_refresh_day_actions_ui()
+
+
+func _refresh_day_actions_ui() -> void:
+	if _hud != null:
+		_hud.refresh_day_actions(_day_ap_remaining, _day_ap_max, _prayed_today, is_event_modal_open())
+
+
+func get_day_ap_remaining() -> int:
+	return _day_ap_remaining
+
+
+func get_day_ap_max() -> int:
+	return _day_ap_max
+
+
+func is_prayed_today() -> bool:
+	return _prayed_today
+
+
+## 行动 1：海上打捞（仅当弹窗成功开启时扣除 1 AP；无可用打捞卡时不扣 AP 并提示）。
+func perform_day_salvage() -> bool:
+	if _cycle == null or _cycle.phase != GameCycle.Phase.DAY or is_event_modal_open() or _day_ap_remaining <= 0:
+		return false
+	var card: Dictionary = trigger_salvage_event()
+	if card.is_empty():
+		if _hud != null:
+			_hud.show_day_action_feedback("今日海面暂无漂流物可打捞", false)
+		_refresh_day_actions_ui()
+		return false
+	_day_ap_remaining = maxi(_day_ap_remaining - 1, 0)
+	_refresh_day_actions_ui()
+	return true
+
+
+## 行动 2：神社祈愿（零弹窗即时生效，每日限 1 次，次日黎明自动清除）。
+func perform_day_prayer() -> bool:
+	if _cycle == null or _cycle.phase != GameCycle.Phase.DAY or is_event_modal_open() or _day_ap_remaining <= 0 or _prayed_today:
+		return false
+	_day_ap_remaining = maxi(_day_ap_remaining - 1, 0)
+	_prayed_today = true
+	_apply_prayer_buffs()
+	if _hud != null:
+		_hud.show_day_action_feedback("神社祈愿完成：今夜跳闸阈值 +8% · 泵效 +5%", true)
+	_refresh_day_actions_ui()
+	return true
+
+
+func _clear_prayer_buffs() -> void:
+	for src_id: StringName in _prayer_modifier_sources:
+		if _flood != null:
+			_flood.remove_stat_modifiers_by_source(src_id)
+			_flood.remove_pump_modifiers_by_source(src_id)
+		if _hazards != null:
+			_hazards.remove_stat_modifiers_by_source(src_id)
+	_prayer_modifier_sources.clear()
+
+
+func _apply_prayer_buffs() -> void:
+	_clear_prayer_buffs()
+	if not _prayed_today:
+		return
 	var cur_day: int = _cycle.day_index if _cycle != null else 1
-	return _event_system.trigger_pool(EventCardRegistry.POOL_SALVAGE, {"day": cur_day})
+	for idx: int in range(_prayer_buffs.size()):
+		var buff_var: Variant = _prayer_buffs[idx]
+		if not (buff_var is Dictionary):
+			continue
+		var buff: Dictionary = buff_var as Dictionary
+		var target: String = str(buff.get("target", "flood")).to_lower()
+		var stat_key_str: String = str(buff.get("stat_key", "")).strip_edges()
+		if stat_key_str == "":
+			continue
+		var op_str: String = str(buff.get("op", "ADD")).to_upper()
+		var value: float = float(buff.get("value", 0.0))
+		var src_id: StringName = StringName("prayer:%d:%s:%d" % [cur_day, stat_key_str, idx])
+		if not _prayer_modifier_sources.has(src_id):
+			_prayer_modifier_sources.append(src_id)
+		if target == "flood" and _flood != null:
+			if stat_key_str == "pump_efficiency":
+				for comp: FloodSystem.Compartment in _flood.get_compartments():
+					_flood.set_compartment_pump_modifier(comp.id, src_id, value, -1.0)
+			else:
+				var op: int = ModifierStack.Op.MULT if op_str == "MULT" else (ModifierStack.Op.OVERRIDE if op_str == "OVERRIDE" else ModifierStack.Op.ADD)
+				_flood.set_stat_modifier(src_id, StringName(stat_key_str), op, value, -1.0)
+		elif target == "hazard" and _hazards != null:
+			var h_op: int = ModifierStack.Op.MULT if op_str == "MULT" else (ModifierStack.Op.OVERRIDE if op_str == "OVERRIDE" else ModifierStack.Op.ADD)
+			_hazards.set_stat_modifier(src_id, StringName(stat_key_str), h_op, value, -1.0)
+
+
+func _on_compartment_topology_changed(_compartment_count: int) -> void:
+	if _prayed_today:
+		_apply_prayer_buffs()
+
+
+func _evaluate_hazard_night_jade_reward() -> void:
+	var min_chips: int = int(_hazard_jade_reward_cfg.get("min_weather_chips", 1))
+	var max_loss: int = int(_hazard_jade_reward_cfg.get("max_allowed_hull_loss", 0))
+	var reward_amt: int = maxi(int(_hazard_jade_reward_cfg.get("reward_amount", 1)), 0)
+	var end_hull: int = mini(_pre_dawn_hull, _hazards.get_hull()) if (_hazards != null and _pre_dawn_hull >= 0) else (_hazards.get_hull() if _hazards != null else 0)
+	var hull_loss: int = maxi(_night_start_hull - end_hull, 0) if (_hazards != null and _night_start_hull >= 0) else 0
+	var chips: int = _pending_summary_weather_chips
+	_pending_summary_weather_chips = 0
+	if reward_amt > 0 and chips >= min_chips and hull_loss <= max_loss:
+		if _economy != null:
+			_economy.add_spirit_jade(reward_amt, &"hazard_night_reward")
+		if _hud != null:
+			_hud.set_dawn_jade_reward(reward_amt)
+
+
+## 导出沙盒级白昼行动点与祈愿状态快照（兼容旧存档）。
+func export_day_actions_state() -> Dictionary:
+	return {
+		"version": 1,
+		"day_ap_remaining": _day_ap_remaining,
+		"day_ap_max": _day_ap_max,
+		"prayed_today": _prayed_today,
+	}
+
+
+func import_day_actions_state(data: Dictionary) -> void:
+	_clear_prayer_buffs()
+	if data.is_empty():
+		_day_ap_max = _compute_day_ap_max()
+		_day_ap_remaining = _day_ap_max
+		_prayed_today = false
+		_refresh_day_actions_ui()
+		return
+	_day_ap_max = clampi(int(data.get("day_ap_max", _compute_day_ap_max())), 1, _day_action_max_cap)
+	_day_ap_remaining = clampi(int(data.get("day_ap_remaining", _day_ap_max)), 0, _day_ap_max)
+	_prayed_today = bool(data.get("prayed_today", false))
+	if _prayed_today:
+		_apply_prayer_buffs()
+	_refresh_day_actions_ui()
 
 
 func _exit_tree() -> void:
+	_clear_prayer_buffs()
+	if EventBus.compartment_topology_changed.is_connected(_on_compartment_topology_changed):
+		EventBus.compartment_topology_changed.disconnect(_on_compartment_topology_changed)
 	if EventBus.event_modal_opened.is_connected(_on_event_modal_opened):
 		EventBus.event_modal_opened.disconnect(_on_event_modal_opened)
 	if EventBus.event_modal_closed.is_connected(_on_event_modal_closed):
@@ -482,9 +707,13 @@ func _on_grid_changed() -> void:
 		_hazards.set_window_cells(_ops.get_window_cells())
 
 
-## 按当前建造模式高亮可建位置。
+## 按当前建造模式高亮可建位置（仅白昼有效；夜间与结算强制清零预览与高亮槽）。
 func _refresh_highlight() -> void:
 	if _view == null or _ops == null or _controller == null:
+		return
+	if _cycle != null and _cycle.phase != GameCycle.Phase.DAY:
+		_view.set_highlight_cells([])
+		_view.hide_preview()
 		return
 	var cells: Array[Vector2i] = []
 	match _controller.get_mode():
