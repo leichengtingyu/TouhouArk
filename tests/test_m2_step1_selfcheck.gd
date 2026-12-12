@@ -721,7 +721,7 @@ func _test_slots_and_traits() -> void:
 func _display_names_are_short() -> bool:
 	for key: Variant in _catalog:
 		var definition: BlockDefinition = _catalog[key] as BlockDefinition
-		var length: int = definition.display_name.length()
+		var length: int = definition.display_name.length() if definition.short_name.is_empty() else definition.short_name.length()
 		if length < 3 or length > 4:
 			return false
 	return true

@@ -40,8 +40,8 @@ enum PreviewState {
 	BAD = 2,
 }
 
-const SELECTION_KEYS: Array = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5]
-const SELECTION_IDS: Array = [&"crate_1x1", &"mat_2x1", &"bulkhead_2x2", &"wall_gear_1x1", &"pump_1x1"]
+const SELECTION_KEYS: Array = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
+static var selection_ids: Array = ConfigLoader.load_dict("res://data/m2_config.json")["build"]["normal_toolbar"].map(func(id: String) -> StringName: return StringName(id))
 ## 建造工具的快捷键（白昼专用；主角移动键只在黑夜生效，互不冲突）。
 const TOOL_KEYS: Array = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_X]
 const TOOL_MODES: Array = [
@@ -111,7 +111,7 @@ func setup(grid: GridModel, view: GridView, catalog: Dictionary) -> void:
 		push_error("BuildController: 方块目录为空，无法建造")
 		return
 	reload_furniture_meta()
-	select_block(SELECTION_IDS[0])
+	select_block(selection_ids[0])
 
 
 ## 绑定事件引擎主板（用于校验 required_flag 限定家具解锁门控）。
@@ -184,6 +184,8 @@ func setup_m2(ops: M2DeckOps, economy: ScrapEconomy) -> void:
 ## 显式绑定水电核心（可选；未调用时从视图或父节点自动解析）。
 func bind_flood_system(flood: FloodSystem) -> void:
 	_flood = flood
+	if flood != null:
+		flood.bind_catalog(_catalog)
 
 
 ## 绑定白昼建造原子撤销栈。
@@ -199,7 +201,11 @@ func get_undo_stack() -> BuildUndoStack:
 func request_undo() -> bool:
 	if not _enabled or _undo_stack == null:
 		return false
-	return _undo_stack.undo()
+	var had_power := _flood != null and not _flood.get_sources().is_empty()
+	var restored := _undo_stack.undo()
+	if restored and had_power and _flood.get_sources().is_empty():
+		warn_if_no_power()
+	return restored
 
 
 func export_refunded_segment_ids() -> Dictionary:
@@ -209,7 +215,7 @@ func export_refunded_segment_ids() -> Dictionary:
 func restore_refunded_segment_ids(data: Dictionary) -> void:
 	_refunded_segment_ids.clear()
 	for key: Variant in data.keys():
-		_refunded_segment_ids[key] = true
+		_refunded_segment_ids[int(key)] = true
 
 
 ## 撤销恢复后仅更新视图预览位置（不覆盖 HUD 轻提示）。
@@ -372,7 +378,7 @@ func _handle_key(keycode: Key) -> void:
 	var index: int = SELECTION_KEYS.find(keycode)
 	if index >= 0:
 		set_mode(BuildMode.FURNITURE)
-		select_block(SELECTION_IDS[index])
+		select_block(selection_ids[index])
 		return
 	if keycode == KEY_X:
 		if _mode == BuildMode.REMOVE:
@@ -636,7 +642,7 @@ func _check_furniture_constraints(cell: Vector2i, definition: BlockDefinition) -
 	var max_per_ship: int = int((_furniture_meta.get(definition.id, {}) as Dictionary).get("max_per_ship", 0))
 	if max_per_ship > 0 and _count_placed_block(definition.id) >= max_per_ship:
 		return REASON_MAX_PER_SHIP
-	if definition.id == FloodSystem.PUMP_BLOCK_ID or definition.traits.has(FloodSystem.PUMP_TRAIT):
+	if definition.consumes_power and definition.traits.has(FloodSystem.PUMP_TRAIT):
 		var flood: FloodSystem = _resolve_flood_system()
 		if flood != null and flood.has_pump_in_compartment_at(cell):
 			return REASON_COMPARTMENT_HAS_PUMP
@@ -925,6 +931,11 @@ func _try_build_upper_deck(cell: Vector2i) -> bool:
 func _removal_info_at(cell: Vector2i) -> Dictionary:
 	if _ops == null:
 		return {"type": &"none", "reason": M2DeckOps.ERR_NO_TARGET, "refund": 0, "cost": 0}
+	for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
+		var definition: BlockDefinition = _catalog.get(occ.block_type)
+		if definition != null and definition.is_power_source:
+			return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.OK,
+				"occupant_ids": [occ.id], "refund": _furniture_cost(occ.block_type), "source": true}
 	return _ops.get_removal_info(cell)
 
 
@@ -956,7 +967,11 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 				origin = first.origin
 
 	var undo_snap: Dictionary = _capture_undo_snapshot(_removal_action_label(removal_type))
-	var applied: Dictionary = _ops.apply_remove_at(cell)
+	var applied: Dictionary = info
+	if info.get("source", false):
+		applied["removed"] = _grid.remove_occupant(occupant_ids[0])
+	else:
+		applied = _ops.apply_remove_at(cell)
 	if StringName(applied["reason"]) != M2DeckOps.OK:
 		return false
 	# 只有真的拆掉了东西才允许动账：
@@ -999,7 +1014,21 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 			_economy.add_spirit_jade(jade_refund, ScrapEconomy.REASON_REFUND)
 
 	EventBus.grid_changed.emit()
+	if info.get("source", false):
+		warn_if_no_power()
 	return true
+
+
+func warn_if_no_power() -> void:
+	for occ: GridModel.Occupant in _grid.get_all_occupants():
+		var card: BlockDefinition = _catalog.get(occ.block_type)
+		if card != null and card.is_power_source:
+			return
+	EventBus.event_toast.emit("船上当前没有电源，抽水泵入夜将无法工作", &"")
+
+
+func preview_card() -> BlockDefinition:
+	return _current_definition() if _enabled and _mode == BuildMode.FURNITURE else null
 
 
 ## 角色所在格：建造时禁止压人。

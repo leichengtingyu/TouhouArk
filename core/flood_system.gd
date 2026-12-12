@@ -1,6 +1,6 @@
 class_name FloodSystem
 extends RefCounted
-## 分层水密分舱、积水排水与总电闸跳闸的纯逻辑核心（零渲染依赖）。
+## 分层水密分舱、积水排水与分布式供电的纯逻辑核心（零渲染依赖）。
 ##
 ## 职责边界：
 ## - 只读 GridModel（格子类型 / 平台覆盖 / 占格数据）与 M2DeckOps（层行几何），
@@ -112,7 +112,7 @@ var _compartments: Array[Compartment] = []
 var _cell_index: Dictionary = {}
 ## 未修复的破洞漏水格。
 var _leak_cells: Dictionary = {}
-## 塞钱箱（总电闸）所在格。
+## 全部电源原点，按 y、x 升序。
 var _breaker_cells: Array[Vector2i] = []
 ## 分舱生效抽水泵与超限冗余抽水泵索引（pump_origin -> true）。
 var _effective_pump_cells: Dictionary = {}
@@ -121,7 +121,7 @@ var _redundant_pump_cells: Dictionary = {}
 var _pump_modifiers: ModifierStack = ModifierStack.new()
 ## 全局水电数值修饰器栈（如天气卡带注入的跳闸阈值 / 漏水速率修正，跨拓扑重建持久保留）。
 var _stat_modifiers: ModifierStack = ModifierStack.new()
-var _surge_tripped_compartments: Dictionary = {}
+
 var _is_power_tripped: bool = false
 var _overload_buffer_timer: float = 0.0
 var _last_buffer_second: int = -1
@@ -180,6 +180,10 @@ func setup(grid: GridModel, ops: M2DeckOps, overrides: Dictionary = {}) -> bool:
 		return false
 	_grid = grid
 	_ops = ops
+	var cfg := ConfigLoader.load_dict("res://data/m2_config.json")
+	var extras: Array = cfg.get("blocks_extra", [])
+	extras.append_array(ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH).get("milestone_blocks", []))
+	_catalog = BlockCatalog.load_all(BlockCatalog.DEFAULT_PATH, cfg.get("blocks", {}), extras)
 
 	_gravity_seepage_enabled = bool(overrides.get("gravity_seepage_enabled", DEFAULT_GRAVITY_SEEPAGE_ENABLED))
 	_gravity_seepage_threshold_pct = clampf(
@@ -257,7 +261,10 @@ func rebuild_topology() -> void:
 
 	_build_compartments()
 	_restore_water(snapshot)
+	var previous_timer := _overload_buffer_timer
 	_refresh_breaker_cells()
+	if previous_timer != _overload_buffer_timer:
+		EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
 	EventBus.compartment_topology_changed.emit(_compartments.size())
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
 
@@ -456,18 +463,163 @@ func _count_pumps(compartment: Compartment) -> int:
 	return _collect_sorted_pump_cells(compartment).size()
 
 
+var _catalog: Dictionary = {}
+var _sources: Dictionary = {}
+var _loads: Dictionary = {}
+var _supply: Dictionary = {}
+var _covered: Dictionary = {}
+# 以设备原点为键，避免舱号随扩建重排。负值为故障，正值为剩余保护秒数。
+const WATER_FAULT := -1.0
+const SURGE_FAULT := -2.0
+var _circuits: Dictionary = {}
+var _target := Vector2i(-1, -1)
+var _crew_target := Vector2i(-1, -1)
+
+
+func bind_catalog(catalog: Dictionary) -> void:
+	_catalog = catalog
+	rebuild_topology()
+
+
 func _refresh_breaker_cells() -> void:
+	_sources.clear()
+	_loads.clear()
 	_breaker_cells.clear()
-	if _grid == null:
-		return
-	var full: Rect2i = _grid.get_full_bounds()
-	for y: int in range(full.position.y, full.position.y + full.size.y):
-		for x: int in range(full.size.x):
-			var cell: Vector2i = Vector2i(full.position.x + x, y)
-			for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
-				if _has_device_trait(occupant, BREAKER_TRAIT):
-					if not _breaker_cells.has(cell):
-						_breaker_cells.append(cell)
+	for occ: GridModel.Occupant in _grid.get_all_occupants():
+		var card: BlockDefinition = _catalog.get(occ.block_type)
+		if card == null:
+			continue
+		if card.is_power_source:
+			_sources[occ.origin] = card
+			_breaker_cells.append(occ.origin)
+		if card.consumes_power:
+			_loads[occ.origin] = card
+	_breaker_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y < b.y if a.y != b.y else a.x < b.x)
+	for cell: Vector2i in _circuits.keys():
+		if not _sources.has(cell) and not _loads.has(cell):
+			_circuits.erase(cell)
+	# 合舱时把局部保护或短路迁到该舱唯一生效泵，故障优先。
+	for comp: Compartment in _compartments:
+		for pump: Vector2i in comp.pump_cells:
+			if pump == comp.effective_pump_cell or not _circuits.has(pump):
+				continue
+			var state := circuit_state(comp.effective_pump_cell)
+			_circuits[comp.effective_pump_cell] = WATER_FAULT if minf(state, circuit_state(pump)) < 0 else maxf(state, circuit_state(pump))
+			_circuits.erase(pump)
+	_distribute()
+
+
+func get_sources() -> Dictionary:
+	return _sources.duplicate()
+
+
+func get_load_cells() -> Array:
+	return _loads.keys()
+
+
+func circuit_state(cell: Vector2i) -> float:
+	return float(_circuits.get(cell, 0.0))
+
+
+func get_fault_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell: Vector2i in _circuits:
+		if circuit_state(cell) < 0:
+			cells.append(cell)
+	return cells
+
+
+func reset_progress_at(cell: Vector2i) -> float:
+	return maxf(_breaker_progress if _target == cell else 0.0, _crew_breaker_progress if _crew_target == cell else 0.0)
+
+
+func power_status(cell: Vector2i) -> String:
+	if _redundant_pump_cells.has(cell):
+		return ""
+	if circuit_state(cell) < 0:
+		return "跳闸" if _sources.has(cell) else "短路"
+	if _loads.has(cell) and not _supply.has(cell):
+		return "超载" if _covered.has(cell) else "无电"
+	return ""
+
+
+func has_running_source() -> bool:
+	for cell: Vector2i in _sources:
+		if circuit_state(cell) >= 0:
+			return true
+	return false
+
+
+func power_bounds(cell: Vector2i, card: BlockDefinition) -> Rect2i:
+	var index := _deck_index_at_row(cell.y)
+	if index < 0:
+		return Rect2i()
+	var decks := _ops.get_decks()
+	var top: int = decks[mini(index + card.power_range_y, decks.size() - 1)].window_row
+	var bottom: int = decks[maxi(index - card.power_range_y, 0)].floor_row
+	return Rect2i(cell.x - card.power_range_x, top, 2 * card.power_range_x + 1, bottom - top + 1).intersection(_grid.get_full_bounds())
+
+
+func drain_all() -> void:
+	_pending_raw = 0.0
+	for compartment: Compartment in _compartments:
+		compartment.level = 0.0
+	EventBus.flood_updated.emit(0.0, _is_power_tripped)
+
+
+func _distribute() -> void:
+	_supply.clear()
+	_covered.clear()
+	_is_power_tripped = not get_fault_cells().is_empty()
+	if circuit_state(_target) >= 0:
+		release_breaker_reset()
+	if circuit_state(_crew_target) >= 0:
+		release_crew_breaker_reset()
+	_overload_buffer_timer = 0.0
+	for timer: float in _circuits.values():
+		_overload_buffer_timer = maxf(timer, _overload_buffer_timer)
+	for p: Vector2i in _breaker_cells:
+		if circuit_state(p) < 0:
+			continue
+		var card: BlockDefinition = _sources[p]
+		var floor_id := _deck_index_at_row(p.y)
+		var bounds := power_bounds(p, card)
+		var candidates: Array[Vector2i] = []
+		for b: Vector2i in _loads:
+			if _supply.has(b) or circuit_state(b) < 0 or _redundant_pump_cells.has(b):
+				continue
+			if bounds.has_point(b) and _deck_index_at_row(b.y) >= 0:
+				candidates.append(b)
+				_covered[b] = true
+		candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			var da := absi(_deck_index_at_row(a.y) - floor_id)
+			var db := absi(_deck_index_at_row(b.y) - floor_id)
+			if da != db:
+				return da < db
+			if absi(a.x - p.x) != absi(b.x - p.x):
+				return absi(a.x - p.x) < absi(b.x - p.x)
+			return a.y < b.y if a.y != b.y else a.x < b.x)
+		for i: int in mini(card.power_capacity, candidates.size()):
+			_supply[candidates[i]] = p
+
+
+func get_surge_candidates() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for p: Vector2i in _breaker_cells:
+		if circuit_state(p) == 0:
+			cells.append(p)
+	return cells
+
+
+func trip_source(cell: Vector2i) -> bool:
+	if _phase == GameCycle.Phase.SUMMARY or not get_surge_candidates().has(cell):
+		return false
+	_circuits[cell] = SURGE_FAULT
+	_distribute()
+	EventBus.breaker_tripped.emit()
+	EventBus.flood_updated.emit(get_max_level(), true)
+	return true
 
 
 ## 按原格子比例把旧分舱的水量迁到新分舱：水量既不凭空消失也不翻倍。
@@ -561,7 +713,16 @@ func was_power_restored_at_dawn() -> bool:
 
 
 func get_breaker_cells() -> Array[Vector2i]:
-	return _breaker_cells
+	if _is_power_tripped:
+		return get_fault_cells()
+	var cells: Array[Vector2i] = _breaker_cells.duplicate()
+	if _overload_buffer_timer > 0:
+		for p: Vector2i in _circuits:
+			if circuit_state(p) == _overload_buffer_timer:
+				cells.erase(p)
+				cells.push_front(p)
+				break
+	return cells
 
 
 ## 查询目标格所在水密分舱当前已安装的抽水泵数量（实时扫描网格占格）。
@@ -830,9 +991,15 @@ func remove_compartment_stat_modifiers_by_source(source_id: StringName) -> int:
 
 ## 只读查询：指定分舱当前是否处于正常供电状态。
 func is_compartment_powered(compartment_id: int) -> bool:
-	if _is_power_tripped or _surge_tripped_compartments.has(compartment_id):
+	var comp := get_compartment_by_id(compartment_id)
+	if comp == null:
 		return false
-	return get_compartment_by_id(compartment_id) != null
+	if comp.effective_pump_count > 0:
+		return _supply.has(comp.effective_pump_cell)
+	for p: Vector2i in _breaker_cells:
+		if get_compartment_at(p) == comp and circuit_state(p) >= 0:
+			return true
+	return false
 
 
 ## 只读查询：当前是否处于 15s 过载保护缓冲期内。
@@ -842,7 +1009,10 @@ func is_in_overload_buffer() -> bool:
 
 ## 只读查询：指定分舱是否因电磁脉冲跳闸。
 func is_compartment_surge_tripped(compartment_id: int) -> bool:
-	return _surge_tripped_compartments.has(compartment_id)
+	for p: Vector2i in _breaker_cells:
+		if circuit_state(p) == SURGE_FAULT and get_compartment_at(p) == get_compartment_by_id(compartment_id):
+			return true
+	return false
 
 
 ## 通用几何查询：分舱内是否至少存在 1 格甲板上方没有相邻室内甲板遮挡（露天顶棚）。
@@ -948,18 +1118,12 @@ func get_gravity_seepage_rate_pct_per_sec() -> float:
 func trigger_surge_trip(compartment_id: int) -> bool:
 	if _grid == null or _phase == GameCycle.Phase.SUMMARY:
 		return false
-	if _overload_buffer_timer > 0.0:
-		return false
-	if _is_power_tripped:
-		return false
-	if get_compartment_by_id(compartment_id) == null:
-		return false
-	_surge_tripped_compartments[compartment_id] = true
-	_trip_breaker()
-	return true
+	for p: Vector2i in get_surge_candidates():
+		if get_compartment_at(p) == get_compartment_by_id(compartment_id):
+			return trip_source(p)
+	return false
 
 
-## 向指定分舱注册/刷新生效抽水泵效率乘区修饰（如 bonus = 0.25 表示 +25% 抽速）。
 ## 严格仅作用于该舱唯一生效泵（is_pump_cell_effective == true），绝不激活同舱超限待机泵。
 func set_compartment_pump_modifier(
 	compartment_id: int,
@@ -1014,7 +1178,7 @@ func get_compartment_pump_efficiency_multiplier(compartment_id: int) -> float:
 ## 只读查询：指定分舱当前生效泵的实际原始排水速率（未除以 capacity_factor）。
 ## 停电、无生效泵、或唯一候选泵不满足 is_pump_cell_effective() 时严格返回 0.0，绝不激活超限待机泵。
 func get_compartment_effective_pump_drain_rate(compartment_id: int) -> float:
-	if _is_power_tripped:
+	if not is_compartment_powered(compartment_id):
 		return 0.0
 	var compartment: Compartment = get_compartment_by_id(compartment_id)
 	if compartment == null or compartment.effective_pump_count <= 0:
@@ -1034,7 +1198,7 @@ func get_leak_cells() -> Array[Vector2i]:
 
 ## 主角是否够得着塞钱箱（同格或相邻格）。
 func is_at_breaker(cell: Vector2i) -> bool:
-	for breaker: Vector2i in _breaker_cells:
+	for breaker: Vector2i in get_breaker_cells():
 		if maxi(absi(breaker.x - cell.x), absi(breaker.y - cell.y)) <= REACH_RADIUS:
 			return true
 	return false
@@ -1048,7 +1212,7 @@ func is_near_breaker_position(cell: Vector2i, body_center: Vector2) -> bool:
 		return false
 	var cell_size: float = float(_grid.cell_size)
 	var max_dist: float = cell_size * 1.5 + 0.5
-	for breaker: Vector2i in _breaker_cells:
+	for breaker: Vector2i in get_breaker_cells():
 		var breaker_center: Vector2 = Vector2(
 			(float(breaker.x) + 0.5) * cell_size,
 			(float(breaker.y) + 0.5) * cell_size
@@ -1058,7 +1222,7 @@ func is_near_breaker_position(cell: Vector2i, body_center: Vector2) -> bool:
 	return false
 
 
-## 只读查询：跳闸期间返回离主角最近且可达的塞钱箱格；未跳闸或够不着返回 Vector2i(-1, -1)。
+## 只读查询：故障期间返回离主角最近且可达的故障设备格；未跳闸或够不着返回 Vector2i(-1, -1)。
 func get_reachable_breaker_cell(cell: Vector2i, body_center: Vector2) -> Vector2i:
 	if not _is_power_tripped or _grid == null:
 		return Vector2i(-1, -1)
@@ -1067,7 +1231,7 @@ func get_reachable_breaker_cell(cell: Vector2i, body_center: Vector2) -> Vector2
 	var best_cell: Vector2i = Vector2i(-1, -1)
 	var best_dx: float = INF
 	var best_dist2: float = INF
-	for breaker: Vector2i in _breaker_cells:
+	for breaker: Vector2i in get_breaker_cells():
 		var in_grid_reach: bool = maxi(absi(breaker.x - cell.x), absi(breaker.y - cell.y)) <= REACH_RADIUS
 		var breaker_center: Vector2 = get_cell_center(breaker)
 		var in_pixel_reach: bool = absf(body_center.x - breaker_center.x) <= max_dist and absf(body_center.y - breaker_center.y) <= max_dist
@@ -1378,20 +1542,23 @@ func _compute_compartment_inflow_raw_rates() -> Dictionary:
 
 ## 塞钱箱长按 E 合闸。返回 true 表示这次长按被合闸交互接管（优先于舀水）。
 func hold_breaker_reset(cell: Vector2i, delta: float) -> bool:
-	return _advance_breaker_reset(is_at_breaker(cell), delta)
+	return _advance_breaker_reset(get_reachable_breaker_cell(cell, get_cell_center(cell)), delta)
 
 
 ## 带贴近像素容差的塞钱箱合闸：涉水缓步接近边界时同样顺滑响应。
 func hold_breaker_reset_near(cell: Vector2i, body_center: Vector2, delta: float) -> bool:
-	return _advance_breaker_reset(is_near_breaker_position(cell, body_center), delta)
+	return _advance_breaker_reset(get_reachable_breaker_cell(cell, body_center), delta)
 
 
-func _advance_breaker_reset(in_reach: bool, delta: float) -> bool:
+func _advance_breaker_reset(target: Vector2i, delta: float) -> bool:
 	if not _is_power_tripped or _phase == GameCycle.Phase.SUMMARY:
 		_breaker_progress = 0.0
 		_breaker_held_since_advance = false
 		return false
-	if not in_reach:
+	if target != _target:
+		_target = target
+		_breaker_progress = 0.0
+	if target.x < 0:
 		_breaker_progress = 0.0
 		_breaker_held_since_advance = false
 		return false
@@ -1401,8 +1568,8 @@ func _advance_breaker_reset(in_reach: bool, delta: float) -> bool:
 
 	var hold_sec: float = maxf(get_value("breaker_reset_hold_sec"), 0.01)
 	_breaker_progress = clampf(_breaker_progress + delta / hold_sec, 0.0, 1.0)
-	if _breaker_progress >= 1.0:
-		_reset_breaker()
+	if _breaker_progress >= 1.0 - 0.0001:
+		_reset_breaker(_target)
 	return true
 
 
@@ -1418,7 +1585,11 @@ func advance_crew_breaker_reset(cell: Vector2i, delta: float, reset_duration_sec
 		_crew_breaker_progress = 0.0
 		_crew_breaker_held_since_advance = false
 		return false
-	if not is_at_breaker(cell):
+	var target := get_reachable_breaker_cell(cell, get_cell_center(cell))
+	if target != _crew_target:
+		_crew_target = target
+		_crew_breaker_progress = 0.0
+	if target.x < 0:
 		return false
 	_crew_breaker_held_since_advance = true
 	if delta <= 0.0:
@@ -1426,7 +1597,7 @@ func advance_crew_breaker_reset(cell: Vector2i, delta: float, reset_duration_sec
 	var hold_sec: float = maxf(reset_duration_sec, 0.01)
 	_crew_breaker_progress = clampf(_crew_breaker_progress + delta / hold_sec, 0.0, 1.0)
 	if _crew_breaker_progress >= 1.0 - 0.0001:
-		_reset_breaker()
+		_reset_breaker(_crew_target)
 	return true
 
 
@@ -1440,37 +1611,43 @@ func get_crew_breaker_reset_progress() -> float:
 	return _crew_breaker_progress
 
 
-func _reset_breaker() -> void:
-	_breaker_progress = 0.0
-	_breaker_held_since_advance = false
-	_crew_breaker_progress = 0.0
-	_crew_breaker_held_since_advance = false
-	_is_power_tripped = false
-	_surge_tripped_compartments.clear()
-	_overload_buffer_timer = maxf(get_value("overload_buffer_sec"), 0.0)
-	_last_buffer_second = ceili(_overload_buffer_timer * 10.0)
+func _reset_breaker(cell: Vector2i) -> void:
+	if _target == cell:
+		release_breaker_reset()
+	if _crew_target == cell:
+		release_crew_breaker_reset()
+	_circuits[cell] = maxf(get_value("overload_buffer_sec"), 0.0)
+	_distribute()
 	EventBus.breaker_reset.emit()
 	EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
 
 
-func _trip_breaker() -> void:
-	_is_power_tripped = true
-	_breaker_progress = 0.0
-	_breaker_held_since_advance = false
-	_crew_breaker_progress = 0.0
-	_crew_breaker_held_since_advance = false
-	EventBus.breaker_tripped.emit()
-	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
-
-
 func _check_breaker_trip() -> bool:
-	if _is_power_tripped or _overload_buffer_timer > 0.0:
-		return false
-	if not _any_compartment_over_trip_threshold():
-		return false
-	_trip_breaker()
-	return true
+	var changed := false
+	for p: Vector2i in get_surge_candidates():
+		var comp := get_compartment_at(p)
+		var source: BlockDefinition = _sources[p]
+		if comp != null and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id) + source.power_trip_threshold_bonus_pct:
+			_circuits[p] = WATER_FAULT
+			changed = true
+	if changed:
+		_distribute()
+	# 短路释放配额后，继续核查刚接通的下一台泵。
+	while true:
+		var local := false
+		for b: Vector2i in _supply:
+			var comp := get_compartment_at(b)
+			if comp != null and comp.effective_pump_cell == b and circuit_state(b) == 0 and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id):
+				_circuits[b] = WATER_FAULT
+				local = true
+		if not local:
+			break
+		changed = true
+		_distribute()
+	if changed:
+		EventBus.breaker_tripped.emit()
+	return changed
 
 
 # —— 逐帧推进 ——
@@ -1501,16 +1678,17 @@ func advance(delta: float) -> void:
 					_add_inflow(compartment, roof_rate * delta)
 					changed = true
 
-	if not _is_power_tripped:
-		for compartment: Compartment in _compartments:
-			if compartment.effective_pump_count <= 0 or compartment.level <= 0.0:
-				continue
-			var drain_rate: float = get_compartment_effective_pump_drain_rate(compartment.id)
-			if drain_rate <= 0.0:
-				continue
-			var raw: float = drain_rate * delta
-			compartment.level = maxf(compartment.level - raw / compartment.capacity_factor, 0.0)
-			changed = true
+	if _check_breaker_trip():
+		changed = true
+	for compartment: Compartment in _compartments:
+		if compartment.effective_pump_count <= 0 or compartment.level <= 0.0:
+			continue
+		var drain_rate: float = get_compartment_effective_pump_drain_rate(compartment.id)
+		if drain_rate <= 0.0:
+			continue
+		var raw: float = drain_rate * delta
+		compartment.level = maxf(compartment.level - raw / compartment.capacity_factor, 0.0)
+		changed = true
 
 	if _phase == GameCycle.Phase.NIGHT and _apply_gravity_seepage(delta):
 		changed = true
@@ -1521,7 +1699,11 @@ func advance(delta: float) -> void:
 			_manual_bail_compartment_id = -1
 
 	if _overload_buffer_timer > 0.0:
-		_overload_buffer_timer = maxf(_overload_buffer_timer - delta, 0.0)
+		_overload_buffer_timer = 0.0
+		for cell: Vector2i in _circuits:
+			if circuit_state(cell) > 0:
+				_circuits[cell] = maxf(circuit_state(cell) - delta, 0.0)
+				_overload_buffer_timer = maxf(_overload_buffer_timer, circuit_state(cell))
 		var tenth: int = ceili(_overload_buffer_timer * 10.0)
 		if tenth != _last_buffer_second:
 			_last_buffer_second = tenth
@@ -1652,9 +1834,10 @@ func apply_dawn_settlement() -> Dictionary:
 		var had_buffer: bool = _overload_buffer_timer > 0.0
 		_overload_buffer_timer = 0.0
 		_last_buffer_second = -1
-		_surge_tripped_compartments.clear()
-		if _is_power_tripped:
-			_is_power_tripped = false
+		_circuits.clear()
+		var was_tripped := _is_power_tripped
+		_distribute()
+		if was_tripped:
 			_breaker_progress = 0.0
 			_breaker_held_since_advance = false
 			_power_restored_at_dawn = true
@@ -1716,6 +1899,14 @@ func _on_grid_changed() -> void:
 # —— 3a-undo 状态快照导出与恢复（零数值改动）——
 
 ## 导出当前分舱水位、待归并残水与跳闸/缓冲状态快照。
+func export_state() -> Dictionary:
+	return export_snapshot()
+
+
+func import_state(data: Dictionary) -> void:
+	restore_snapshot(data)
+
+
 func export_snapshot() -> Dictionary:
 	var comp_list: Array[Dictionary] = []
 	for compartment: Compartment in _compartments:
@@ -1728,6 +1919,11 @@ func export_snapshot() -> Dictionary:
 			"cells": cells_data,
 		})
 	return {
+		"version": 2,
+		"circuits": _circuits.keys().map(func(p: Vector2i) -> Array: return [p.x, p.y, circuit_state(p)]),
+		"target": [_target.x, _target.y],
+		"crew_target": [_crew_target.x, _crew_target.y],
+		"crew_progress": _crew_breaker_progress,
 		"compartments": comp_list,
 		"pending_raw": _pending_raw,
 		"is_power_tripped": _is_power_tripped,
@@ -1746,11 +1942,30 @@ func restore_snapshot(data: Dictionary) -> void:
 	_is_power_tripped = bool(data.get("is_power_tripped", false))
 	_overload_buffer_timer = float(data.get("overload_buffer_timer", 0.0))
 	_last_buffer_second = int(data.get("last_buffer_second", -1))
-	_breaker_progress = float(data.get("breaker_progress", 0.0))
+	release_breaker_reset()
 	_power_restored_at_dawn = bool(data.get("power_restored_at_dawn", false))
 
 	_build_compartments()
+	_circuits.clear()
+	release_crew_breaker_reset()
+	var old_state := WATER_FAULT if _is_power_tripped else _overload_buffer_timer
 	_refresh_breaker_cells()
+	if int(data.get("version", 1)) >= 2:
+		for row: Array in data.get("circuits", []):
+			var p := Vector2i(row[0], row[1])
+			if _sources.has(p) or _loads.has(p):
+				_circuits[p] = float(row[2])
+		var pos: Array = data.get("target", [-1, -1])
+		_target = Vector2i(pos[0], pos[1])
+		_breaker_progress = float(data.get("breaker_progress", 0.0))
+		var crew_pos: Array = data.get("crew_target", [-1, -1])
+		_crew_target = Vector2i(crew_pos[0], crew_pos[1])
+		_crew_breaker_progress = float(data.get("crew_progress", 0.0))
+	else:
+		for p: Vector2i in _breaker_cells:
+			_circuits[p] = old_state
+	_distribute()
+	EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
 
 	var raw_comps: Variant = data.get("compartments", [])
 	if raw_comps is Array:
@@ -1776,3 +1991,16 @@ func restore_snapshot(data: Dictionary) -> void:
 
 	EventBus.compartment_topology_changed.emit(_compartments.size())
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
+func restore_phase(phase: int, surged: Array) -> void:
+	_phase = phase
+	clear_leaks()
+	clear_manual_bail()
+	_surged_windows.clear()
+	for pair: Array in surged:
+		_surged_windows[Vector2i(pair[0], pair[1])] = true
+
+
+func export_surged_windows() -> Array:
+	return _surged_windows.keys().map(func(p: Vector2i) -> Array: return [p.x, p.y])

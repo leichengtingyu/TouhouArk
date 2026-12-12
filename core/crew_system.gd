@@ -750,7 +750,7 @@ func _is_task_invalid(comp: CompanionState) -> bool:
 	if comp.task_kind == ACTION_REPAIR:
 		return comp.target_hazard == null or not is_instance_valid(comp.target_hazard) or comp.target_hazard.is_resolved()
 	if comp.task_kind == ACTION_BREAKER:
-		return _flood == null or not _flood.is_power_tripped()
+		return _flood == null or _flood.circuit_state(comp.target_cell) >= 0
 	if comp.task_kind == ACTION_BAIL:
 		if _flood == null:
 			return true
@@ -880,7 +880,7 @@ func _try_assign_hazard(
 func _try_assign_breaker(comp: CompanionState) -> bool:
 	if _flood == null or not _flood.is_power_tripped():
 		return false
-	var breakers: Array[Vector2i] = _flood.get_breaker_cells()
+	var breakers: Array[Vector2i] = _flood.get_fault_cells()
 	if breakers.is_empty():
 		return false
 	var best_breaker: Vector2i = Vector2i(-1, -1)
@@ -1032,9 +1032,9 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 		ACTION_BREAKER:
 			if _flood != null and _flood.is_power_tripped() and _flood.is_at_breaker(comp.cell):
 				comp.action = ACTION_BREAKER
-				var was_tripped: bool = _flood.is_power_tripped()
+				var faults_before := _flood.get_fault_cells().size()
 				_flood.advance_crew_breaker_reset(comp.cell, avail_dt, comp.get_breaker_reset_sec())
-				var now_restored: bool = was_tripped and not _flood.is_power_tripped()
+				var now_restored := _flood.get_fault_cells().size() < faults_before
 				if now_restored:
 					_record_breaker_reset(comp.card_id, 1)
 				comp.action_progress = 1.0 if now_restored else _flood.get_crew_breaker_reset_progress()
@@ -1209,6 +1209,13 @@ func export_state() -> Dictionary:
 		roster.append({
 			"card_id": String(comp.card_id),
 			"cell": [comp.cell.x, comp.cell.y],
+			"pos": [comp.world_pos.x, comp.world_pos.y],
+			"path": comp.path.map(func(p: Vector2i) -> Array: return [p.x, p.y]),
+			"action": String(comp.action), "progress": comp.action_progress, "task": String(comp.task_kind),
+			"target": [comp.target_cell.x, comp.target_cell.y], "stand": [comp.target_stand_cell.x, comp.target_stand_cell.y],
+			"compartment": comp.target_compartment_id, "speed": comp.last_move_speed,
+			"slips": comp.trait_runtime.slip_chips.map(func(chip: Dictionary) -> Array:
+				return [chip.wet_run_timer, chip.stun_remaining, chip.cooldown_remaining]),
 			"override_stance": get_member_override_stance(String(comp.card_id)),
 		})
 	var overrides_copy: Dictionary = {}
@@ -1223,6 +1230,7 @@ func export_state() -> Dictionary:
 		"stance": _stance,
 		"stance_overrides": overrides_copy,
 		"roster": roster,
+		"contributions": get_all_night_contributions(), "retarget": _retarget_timer,
 	}
 
 
@@ -1266,8 +1274,15 @@ func import_state(data: Dictionary) -> void:
 				if raw_cell is Array and (raw_cell as Array).size() >= 2:
 					var c_arr: Array = raw_cell as Array
 					place_companion_at(StringName(cid_str), Vector2i(int(c_arr[0]), int(c_arr[1])))
+				if entry.has("pos"):
+					_restore_task(get_companion(StringName(cid_str)), entry)
 				if entry.has("override_stance"):
 					set_member_override_stance(cid_str, _normalize_override_stance(str(entry.get("override_stance", OVERRIDE_FOLLOW_GLOBAL))))
+	_retarget_timer = float(data.get("retarget", 0.0))
+	for comp: CompanionState in _companions:
+		var stats: Dictionary = data.get("contributions", {}).get(String(comp.card_id), {})
+		if not stats.is_empty():
+			_night_contributions[comp.card_id] = stats.duplicate()
 	_sync_all_pump_auras()
 	refresh_same_cell_slots()
 
@@ -1294,3 +1309,43 @@ func _on_compartment_topology_changed(_count: int) -> void:
 
 func _on_stance_cycle_requested() -> void:
 	cycle_stance()
+
+
+func unlock_all_slots() -> void:
+	_restored_slots = _max_slots
+
+
+func dismiss_companion(id: StringName) -> bool:
+	var comp := get_companion(id)
+	if comp == null:
+		return false
+	CrewTraits.clear_pump_aura(comp.trait_runtime, _flood)
+	CrewTraits.clear_stat_aura(comp.trait_runtime, _flood)
+	_companions.erase(comp)
+	_recruited_ids.erase(id)
+	_stance_overrides.erase(String(id))
+	_night_contributions.erase(id)
+	refresh_same_cell_slots()
+	return true
+
+
+func _restore_task(comp: CompanionState, entry: Dictionary) -> void:
+	comp.world_pos = Vector2(entry.pos[0], entry.pos[1])
+	for point: Array in entry.path:
+		comp.path.append(Vector2i(point[0], point[1]))
+	comp.action = StringName(entry.action)
+	comp.action_progress = entry.progress
+	comp.task_kind = StringName(entry.task)
+	comp.target_cell = Vector2i(entry.target[0], entry.target[1])
+	comp.target_stand_cell = Vector2i(entry.stand[0], entry.stand[1])
+	comp.target_compartment_id = int(entry.compartment)
+	comp.last_move_speed = entry.speed
+	if comp.task_kind == ACTION_REPAIR and _hazards != null:
+		for hazard: Interactable in _hazards.get_active_hazards():
+			if hazard.get_cell() == comp.target_cell:
+				comp.target_hazard = hazard
+	for i: int in mini(comp.trait_runtime.slip_chips.size(), entry.slips.size()):
+		var chip := comp.trait_runtime.slip_chips[i]
+		chip.wet_run_timer = entry.slips[i][0]
+		chip.stun_remaining = entry.slips[i][1]
+		chip.cooldown_remaining = entry.slips[i][2]

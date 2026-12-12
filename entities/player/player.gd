@@ -70,6 +70,7 @@ var _flood: FloodSystem = null
 ## 危机管理器（用于统一仲裁 E 键空间意图）。
 var _hazards: HazardManager = null
 ## 本帧的长按 E 是否已被更高优先级的交互（修补危机 / 塞钱箱合闸）接管。
+var _interaction_blocked := false
 var _interaction_consumed: bool = false
 ## 当前是否正在舀水（决定「舀水中」提示的显隐）。
 var _bailing: bool = false
@@ -126,6 +127,10 @@ func bind_hazard_manager(hazards: HazardManager) -> void:
 
 
 ## 由场景在长按 E 的回调里标记“这次长按已被更高优先级交互接管”。
+func set_interaction_blocked(value: bool) -> void:
+	_interaction_blocked = value
+
+
 func set_interaction_consumed(consumed: bool) -> void:
 	_interaction_consumed = consumed
 
@@ -158,7 +163,7 @@ func hold_interact(delta: float) -> void:
 ## - 同格或距离差 <= 0.15 * cell_size 且停电时，严格优先 塞钱箱合闸 > 修补危机 > 手动舀水；
 ## - 只要处于合闸或修补范围内，绝不被手动舀水抢占。
 func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
-	if _grid == null:
+	if _interaction_blocked or _grid == null:
 		return {}
 	var active_hazards: HazardManager = hazards if hazards != null else _hazards
 	var interact_cell: Vector2i = get_interaction_cell()
@@ -267,7 +272,7 @@ func _make_breaker_intent(breaker_cell: Vector2i) -> Dictionary:
 	return {
 		"kind": &"breaker",
 		"cell": breaker_cell,
-		"label": "[E] 合闸",
+		"label": "[E] 复位" if _flood.is_pump_cell_effective(breaker_cell) else "[E] 合闸",
 	}
 
 
@@ -412,7 +417,7 @@ func advance(delta: float) -> void:
 			_advance_falling(delta)
 		else:
 			_advance_movement(delta)
-	if _active and _is_repair_key_pressed():
+	if _active and not _interaction_blocked and _is_repair_key_pressed():
 		hold_interact(delta)
 	else:
 		_bailing = false
@@ -986,3 +991,21 @@ func _build_visual() -> void:
 func _update_bail_label() -> void:
 	if _bail_label != null:
 		_bail_label.visible = _bailing
+
+func export_state() -> Dictionary:
+	return {"cell": [_cell.x, _cell.y], "position": [position.x, position.y],
+		"target": [_target_cell.x, _target_cell.y], "moving": _is_moving, "climb": _is_climbing_move,
+		"fall": _is_falling, "landing": [_fall_target_cell.x, _fall_target_cell.y],
+		"velocity": [_fall_velocity.x, _fall_velocity.y], "speed": _move_speed}
+
+
+func import_state(data: Dictionary) -> void:
+	_set_cell(Vector2i(data.cell[0], data.cell[1]))
+	position = Vector2(data.position[0], data.position[1])
+	_target_cell = Vector2i(data.target[0], data.target[1])
+	_is_moving = data.moving
+	_is_climbing_move = data.climb
+	_is_falling = data.fall
+	_fall_target_cell = Vector2i(data.landing[0], data.landing[1])
+	_fall_velocity = Vector2(data.velocity[0], data.velocity[1])
+	_move_speed = data.speed

@@ -106,6 +106,20 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	var color_text: String = str(entry.get("color", "#FFFFFF"))
 	definition.color = Color.html(color_text) if Color.html_is_valid(color_text) else Color.WHITE
 	definition.note = str(entry.get("note", ""))
+	for field: String in ["is_power_source", "consumes_power"]:
+		if typeof(entry.get(field, false)) != TYPE_BOOL:
+			return null
+		definition.set(field, entry.get(field, false))
+	for field: String in ["power_range_x", "power_range_y", "power_capacity", "power_trip_threshold_bonus_pct"]:
+		var n: Variant = entry.get(field, 0)
+		if typeof(n) not in [TYPE_INT, TYPE_FLOAT] or n < 0:
+			return null
+		if field == "power_trip_threshold_bonus_pct":
+			definition.power_trip_threshold_bonus_pct = float(n)
+		elif int(n) == n:
+			definition.set(field, int(n))
+		else:
+			return null
 	definition.art_key = str(entry.get("art_key", "")).strip_edges()
 	var tab_str: String = str(entry.get("build_tab", "normal")).strip_edges()
 	definition.build_tab = tab_str if tab_str != "" else "normal"

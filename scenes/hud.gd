@@ -15,7 +15,7 @@ const TOOLBAR_HEIGHT: float = 26.0
 const STATUS_FONT_SIZE: int = 11
 const TOOLBAR_FONT_SIZE: int = 9
 const ROW_SEPARATION: int = 4
-const TOOLBAR_SEPARATION: int = 1
+const TOOLBAR_SEPARATION: int = 0
 ## 顶栏左右两侧的内边距（视口只有 768px，能省则省）。
 const ROW_SIDE_MARGIN: float = 4.0
 ## 按钮样式盒的内容内边距：默认主题的左右边距太宽，会把最右侧按钮挤出视口。
@@ -38,8 +38,8 @@ const COLOR_ALERT_BUFFER_BG: Color = Color(0.10, 0.32, 0.52, 0.94)
 const COLOR_ALERT_BUFFER_URGENT_BG: Color = Color(0.56, 0.28, 0.06, 0.94)
 const COLOR_ALERT_DAWN_SAFE_BG: Color = Color(0.10, 0.34, 0.38, 0.94)
 const COLOR_ALERT_DAWN_DAMAGE_BG: Color = Color(0.58, 0.16, 0.10, 0.94)
-const ALERT_TRIPPED_TEXT: String = "总电闸跳闸！返回初始平台塞钱箱按住 E 合闸"
-const ALERT_BUFFER_TEXT: String = "过载保护缓冲 %.1fs（归零前需将水位压回 65%% 以下，否则将再次跳闸）"
+const ALERT_TRIPPED_TEXT: String = "电源跳闸或水泵短路！在故障设备旁按住 E 复位"
+const ALERT_BUFFER_TEXT: String = "过载保护缓冲最长 %.1fs，请降低故障舱水位"
 
 ## HUD 请求修船（由场景接到 HazardManager.repair_hull）。
 signal repair_requested
@@ -226,6 +226,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	EventBus.scrap_changed.connect(_on_scrap_changed)
 	EventBus.spirit_jade_changed.connect(_on_spirit_jade_changed)
 	EventBus.event_toast.connect(_on_event_toast)
+	EventBus.flood_updated.connect(_sync_power_alert)
 	EventBus.build_preview_changed.connect(_on_build_preview_changed)
 	EventBus.placement_rejected_detail.connect(_on_placement_rejected_detail)
 	EventBus.breaker_tripped.connect(_on_breaker_tripped)
@@ -332,23 +333,25 @@ func enable_m2(config: Dictionary) -> void:
 	var hull_config: Dictionary = ConfigLoader.get_dict(config, "hull")
 	_repair_cost = ConfigLoader.get_int(hull_config, "hull_repair_cost", 10)
 
-	var furniture_ids: Array = BuildController.SELECTION_IDS
+	var furniture_ids: Array = BuildController.selection_ids
 	for index: int in range(furniture_ids.size()):
 		var block_id: StringName = furniture_ids[index]
 		var definition: BlockDefinition = BlockCatalog.get_definition(_catalog, block_id)
 		var name_text: String = definition.display_name if definition != null else str(block_id)
+		if definition != null and not definition.short_name.is_empty():
+			name_text = definition.short_name
 		var furniture_cost: int = ConfigLoader.get_int(furniture_costs, str(block_id), 0)
 		var icon: String = "hud_icon_pump" if definition != null and definition.traits.has(FloodSystem.PUMP_TRAIT) else ""
-		_add_furniture_button("%d %s %d" % [index + 1, name_text, furniture_cost], block_id, icon)
+		_add_furniture_button("%d%s%d" % [index + 1, name_text, furniture_cost], block_id, icon)
 
-	# 建造工具：按钮上的方括号就是快捷键提示。
+	# 建造工具：按钮末尾字母提示快捷键。
 	var key_labels: Array = BuildController.TOOL_KEY_LABELS
-	_add_tool_button("扩建 %d[%s]" % [cost_expand, key_labels[0]], BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
-	_add_tool_button("梯子 %d[%s]" % [cost_ladder, key_labels[1]], BuildController.BuildMode.BUILD_LADDER, "hud_icon_ladder")
-	_add_tool_button("上层 %d[%s]" % [cost_upper, key_labels[2]], BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
-	_add_tool_button("承重舱壁 %d[%s]" % [cost_hull_wall, key_labels[3]], BuildController.BuildMode.BUILD_HULL_WALL)
-	_add_tool_button("高架平台 %d[%s]" % [cost_platform, key_labels[4]], BuildController.BuildMode.BUILD_PLATFORM)
-	_add_tool_button("隔墙 %d[%s]" % [cost_partition, key_labels[5]], BuildController.BuildMode.BUILD_PARTITION, "hud_icon_partition")
+	_add_tool_button("扩建%d·%s" % [cost_expand, key_labels[0]], BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
+	_add_tool_button("梯子%d·%s" % [cost_ladder, key_labels[1]], BuildController.BuildMode.BUILD_LADDER, "hud_icon_ladder")
+	_add_tool_button("上层%d·%s" % [cost_upper, key_labels[2]], BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
+	_add_tool_button("承重舱壁%d·%s" % [cost_hull_wall, key_labels[3]], BuildController.BuildMode.BUILD_HULL_WALL)
+	_add_tool_button("高架平台%d·%s" % [cost_platform, key_labels[4]], BuildController.BuildMode.BUILD_PLATFORM)
+	_add_tool_button("隔墙%d·%s" % [cost_partition, key_labels[5]], BuildController.BuildMode.BUILD_PARTITION, "hud_icon_partition")
 	_add_tool_button("拆除[%s]" % key_labels[6], BuildController.BuildMode.REMOVE)
 
 	_undo_button = _make_button("撤销 [Ctrl+Z]", "hud_icon_undo", HUD_TOOLBAR_ICON_SIZE)
@@ -877,6 +880,12 @@ func _on_event_toast(message: String, _event_id: StringName) -> void:
 	var clean_msg: String = message.strip_edges()
 	if clean_msg == "" or _report_active:
 		return
+	if _event_id == &"" and _weather_warning_label != null:
+		_weather_warning_timer = 4.0
+		_weather_warning_label.text = clean_msg
+		_weather_warning_label.modulate.a = 1.0
+		_weather_warning_label.visible = true
+		_layout_weather_warning_banner()
 	if _phase == GameCycle.Phase.DAY:
 		_hint_text = clean_msg
 		if _status_label != null:
@@ -990,22 +999,21 @@ func _day_timer_text() -> String:
 	return "白昼: 手动"
 
 
-## 主按钮文案按阶段给全称：白昼“进入黑夜”、黑夜“跳过黑夜”、结算“下一天”。
-## 按钮已加宽到 MAIN_BUTTON_MIN_WIDTH，文字不会被裁成“跳过”。
 func _update_main_button_text() -> void:
 	if _main_button == null or _cycle == null:
 		return
+	_main_button.visible = _cycle.phase != GameCycle.Phase.NIGHT
 	match _cycle.phase:
 		GameCycle.Phase.DAY:
 			_main_button.text = "进入黑夜"
 		GameCycle.Phase.NIGHT:
-			_main_button.text = "跳过黑夜"
+			_main_button.text = ""
 		_:
 			_main_button.text = "下一天"
 
 
 func _on_force_phase() -> void:
-	if _cycle == null:
+	if _cycle == null or _cycle.phase == GameCycle.Phase.NIGHT:
 		return
 	_cycle.force_next_phase()
 
@@ -1060,7 +1068,7 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 		M2DeckOps.ERR_NO_TARGET:
 			return "无可拆除目标"
 		M2DeckOps.ERR_BREAKER_BOX:
-			return "塞钱箱（总电闸）不可拆"
+			return "此处无法拆除"
 		M2DeckOps.ERR_NOT_INTERIOR:
 			return "只能建在已建成舱室内"
 		M2DeckOps.ERR_OUTER_BOUNDARY:
@@ -1237,6 +1245,12 @@ func _refresh_alert() -> void:
 		_alert_icon.visible = icon_tex != null
 	_alert_label.visible = true
 	_layout_weather_warning_banner()
+
+
+func _sync_power_alert(_level: float, tripped: bool) -> void:
+	if _alert_tripped != tripped:
+		_alert_tripped = tripped
+		_refresh_alert()
 
 
 func _on_breaker_tripped() -> void:
@@ -1692,7 +1706,7 @@ func _layout_weather_warning_banner() -> void:
 		return
 	var base_top: float = get_total_height()
 	if _alert_label != null and _alert_label.visible:
-		base_top = _alert_label.offset_bottom + 2.0
+		base_top = _alert_label.get_rect().end.y + 6.0
 	_weather_warning_label.offset_top = base_top
 	_weather_warning_label.offset_bottom = base_top + ALERT_HEIGHT
 	_layout_weather_badge()
@@ -1752,9 +1766,9 @@ func _layout_weather_badge() -> void:
 		return
 	var base_top: float = get_total_height() + 2.0
 	if _alert_label != null and _alert_label.visible:
-		base_top = maxf(base_top, _alert_label.offset_bottom + 2.0)
+		base_top = maxf(base_top, _alert_label.get_rect().end.y + 12.0)
 	if _weather_warning_label != null and _weather_warning_label.visible:
-		base_top = maxf(base_top, _weather_warning_label.offset_bottom + 2.0)
+		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 12.0)
 	_weather_label.position = Vector2(ROW_SIDE_MARGIN, base_top)
 	_weather_label.size = _weather_label.get_combined_minimum_size()
 
@@ -1848,6 +1862,8 @@ func _exit_tree() -> void:
 		EventBus.scrap_changed.disconnect(_on_scrap_changed)
 	if EventBus.spirit_jade_changed.is_connected(_on_spirit_jade_changed):
 		EventBus.spirit_jade_changed.disconnect(_on_spirit_jade_changed)
+	if EventBus.flood_updated.is_connected(_sync_power_alert):
+		EventBus.flood_updated.disconnect(_sync_power_alert)
 	if EventBus.event_toast.is_connected(_on_event_toast):
 		EventBus.event_toast.disconnect(_on_event_toast)
 	if EventBus.build_preview_changed.is_connected(_on_build_preview_changed):
@@ -1884,3 +1900,24 @@ func _exit_tree() -> void:
 		EventBus.event_option_resolved.disconnect(_on_event_state_updated)
 	if EventBus.event_modal_closed.is_connected(_on_event_state_updated_closed):
 		EventBus.event_modal_closed.disconnect(_on_event_state_updated_closed)
+
+func export_report() -> Dictionary:
+	return {"report": _report_text, "active": _report_active, "dawn": _dawn_summary_text,
+		"crew": _dawn_crew_summary_text, "damaged": _dawn_flood_damaged, "jade": _dawn_jade_reward_text,
+		"recruit": _dawn_recruit_notice_text, "summary": _dawn_summary_active}
+
+
+func refresh_loaded_phase(report: Dictionary) -> void:
+	_clear_weather_warning()
+	_on_day_started(_cycle.day_index)
+	_on_phase_changed(_cycle.phase, _phase)
+	_update_main_button_text()
+	_report_text = report.report
+	_report_active = report.active
+	_dawn_summary_text = report.dawn
+	_dawn_crew_summary_text = report.crew
+	_dawn_flood_damaged = report.damaged
+	_dawn_jade_reward_text = report.jade
+	_dawn_recruit_notice_text = report.recruit
+	_dawn_summary_active = report.summary
+	_refresh_alert()

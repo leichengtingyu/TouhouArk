@@ -1131,7 +1131,14 @@ func _test_m3_step2b_hazard_night_jade_reward() -> void:
 	weather.import_state({"current_day": cycle.day_index, "forecast_card_id": String(hazard_card["id"]), "is_active": false})
 	cycle.force_next_phase() # DAY -> NIGHT
 	var scrap_before: int = econ.get_scrap()
-	(hud.get("_main_button") as Button).pressed.emit()
+	var open_panel := InputEventKey.new()
+	open_panel.pressed = true
+	open_panel.keycode = KEY_F1
+	sandbox.debug_panel._input(open_panel)
+	var skip := sandbox.debug_panel.find_child("SkipNight", true, false) as Button
+	_check("跳夜仅从 F1 面板操作", not hud._main_button.visible and skip != null and skip.is_visible_in_tree())
+	skip.pressed.emit()
+	sandbox.debug_panel._input(open_panel)
 	_check("跳过高危夜不奖励过夜废料", cycle.phase == GameCycle.Phase.SUMMARY and cycle.was_night_skipped and econ.get_scrap() == scrap_before)
 	_check("跳过高危夜无奉纳玉且标明跳过与额度", econ.get_spirit_jade() == jade_before and hud.get_dawn_jade_reward_text().is_empty() and hud.get_alert_text().contains("调试跳过黑夜") and hud.get_alert_text().contains("抢修废料 0/25"))
 	cycle.day_index = 1

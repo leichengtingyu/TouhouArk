@@ -56,6 +56,11 @@ var _night_start_hull: int = -1
 var _pending_summary_weather_chips: int = 0
 
 
+var debug_panel: PanelContainer
+var night_paused := false
+var next_weather: StringName = &""
+
+
 func _ready() -> void:
 	if not _auto_day_events_override_set and is_inside_tree():
 		_auto_day_events_enabled = (get_parent() == get_tree().root)
@@ -85,7 +90,7 @@ func _ready() -> void:
 	add_child(_view)
 	_view.setup(_grid)
 
-	# 塞钱箱（总电闸）：开局固定设施，落在初始 Deck 0 平台上。
+	# 基础配电箱：可拆迁家具，落在初始 Deck 0 平台上。
 	var box_id: int = _ops.place_initial_breaker_box(config)
 	if box_id != GridModel.NO_OCCUPANT:
 		var box_definition: BlockDefinition = BlockCatalog.get_definition(catalog, M2DeckOps.BREAKER_BOX_BLOCK_ID)
@@ -177,6 +182,9 @@ func _ready() -> void:
 	var event_seed: int = int(config.get("event_seed", weather_seed))
 	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, event_seed)
 	_controller.bind_flood_system(_flood)
+	var overlay := preload("res://scenes/power_overlay_view.gd").new()
+	_view.add_child(overlay)
+	overlay.setup(_grid, _ops, _flood, _controller, _view)
 	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
 	_load_day_actions_config(config)
@@ -217,6 +225,12 @@ func _ready() -> void:
 	_camera.snap_to_target()
 	_view.refresh_backdrop_fit()
 	_sync_night_pressure_context()
+	if OS.has_feature("editor") or OS.is_debug_build():
+		debug_panel = preload("res://scenes/debug_panel.gd").new()
+		_hud.add_child(debug_panel)
+		_hud.move_child(debug_panel, _hud.get_event_modal().get_index())
+		debug_panel.picking_changed.connect(_player.set_interaction_blocked)
+		debug_panel.setup(self, _cycle, _economy, _crew, _weather, _event_system, _flood, _hazards, _view, _grid)
 	_cycle.start()
 	_reset_day_actions_for_new_day()
 	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20 · 奉纳玉 0”，
@@ -281,8 +295,17 @@ func _sync_night_pressure_context() -> void:
 func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if _player == null:
 		return
+	if new_phase != GameCycle.Phase.NIGHT and night_paused:
+		set_night_paused(false)
+	if new_phase == GameCycle.Phase.NIGHT:
+		next_weather = &""
 	_player.set_active(new_phase == GameCycle.Phase.NIGHT)
 	if new_phase == GameCycle.Phase.NIGHT:
+		_controller.warn_if_no_power()
+		# 白天点选生成的破口在 FloodSystem 入夜清表后重新登记。
+		for hazard: Interactable in _hazards.get_active_hazards():
+			if hazard.get_kind() == FloodSystem.LEAK_KIND:
+				_flood.add_leak(hazard.get_cell())
 		_dawn_flood_damaged = false
 		_dawn_flood_damage_amount = 0
 		_pre_dawn_hull = -1
@@ -319,6 +342,8 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 		if _weather != null:
 			_hud.peak_night = _weather.is_peak_night(cur_day)
 			_weather.draw_forecast(cur_day)
+			if next_weather != &"":
+				_weather.override_forecast(next_weather)
 		if _event_system != null:
 			_event_system.on_day_started(cur_day)
 			if _auto_day_events_enabled and previous_phase == GameCycle.Phase.SUMMARY:
@@ -342,7 +367,7 @@ func is_event_modal_open() -> bool:
 
 
 func get_effective_sim_dt(delta: float) -> float:
-	if is_event_modal_open():
+	if is_event_modal_open() or night_paused:
 		return 0.0
 	return maxf(delta, 0.0)
 
@@ -358,9 +383,9 @@ func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> vo
 func _sync_modal_pause_state() -> void:
 	var modal_open: bool = is_event_modal_open()
 	if _cycle != null:
-		_cycle.set_process(not modal_open and _cycle.is_running)
+		_cycle.set_process(not modal_open and not night_paused and _cycle.is_running)
 	if _hazards != null:
-		_hazards.set_process(not modal_open)
+		_hazards.set_process(not modal_open and not night_paused)
 	if _player != null:
 		_player.set_process(not modal_open)
 		_player.set_process_unhandled_input(not modal_open)
@@ -750,3 +775,80 @@ func _refresh_highlight() -> void:
 		_:
 			cells = []
 	_view.set_highlight_cells(cells)
+
+
+func refill_ap() -> void:
+	_day_ap_remaining = _day_ap_max
+	_refresh_day_actions_ui()
+
+
+func set_night_paused(value: bool) -> void:
+	night_paused = value and _cycle.phase == GameCycle.Phase.NIGHT
+	_sync_modal_pause_state()
+
+
+func select_next_weather(id: StringName) -> void:
+	next_weather = id
+	if _cycle.phase == GameCycle.Phase.DAY:
+		_weather.override_forecast(id)
+
+
+func refresh_roster() -> void:
+	for id: StringName in _companion_actors.keys():
+		if _crew.get_companion(id) == null:
+			_companion_actors[id].queue_free()
+			_companion_actors.erase(id)
+	_sync_companion_actors()
+	_sync_night_pressure_context()
+
+
+func export_state() -> Dictionary:
+	var weather := _weather.export_state()
+	weather.rng_state = str(weather.rng_state)
+	return {"version": 1, "ship": _undo_stack.capture_snapshot("debug"), "cycle": _cycle.serialize(),
+		"report": _hud.export_report(), "crew": _crew.export_state(), "weather": weather, "events": _event_system.export_state(),
+		"actions": export_day_actions_state(), "hazards": _hazards.export_state(), "player": _player.export_state(),
+		"start_hull": _night_start_hull, "surged": _flood.export_surged_windows(),
+		"paused": night_paused, "next_weather": String(next_weather)}
+
+
+func import_state(data: Dictionary) -> bool:
+	if is_event_modal_open() or data.get("version") != 1:
+		return false
+	for key: String in ["ship", "cycle", "crew", "weather", "events", "actions", "hazards", "player"]:
+		if not data.get(key) is Dictionary or data[key].is_empty():
+			return false
+	if not data.has_all(["report", "surged", "start_hull", "next_weather", "paused"]):
+		return false
+	if not data.ship.has_all(["grid", "deck_ops", "economy", "flood"]) or not data.cycle.has_all(["phase", "day_index"]):
+		return false
+	# 直接还原各子系统，避免广播阶段切换导致重抽、黎明扣血或重复发奖。
+	_hazards.clear_all_hazards()
+	_player.set_active(false)
+	if not _undo_stack.restore_snapshot(data.ship) or not _cycle.deserialize(data.cycle):
+		return false
+	_undo_stack.clear()
+	_controller.set_phase(_cycle.phase)
+	_view.set_phase(_cycle.phase)
+	_flood.restore_phase(_cycle.phase, data.surged)
+	_player.import_state(data.player)
+	_player.set_active(_cycle.phase == GameCycle.Phase.NIGHT)
+	for actor: CompanionActor in _companion_actors.values():
+		actor.queue_free()
+	_companion_actors.clear()
+	_hazards.import_state(data.hazards)
+	_crew.set_phase(_cycle.phase)
+	_crew.import_state(data.crew)
+	refresh_roster()
+	_hud.peak_night = _weather.is_peak_night(_cycle.day_index)
+	_hud.refresh_loaded_phase(data.report)
+	_weather.import_state(data.weather)
+	_event_system.import_state(data.events)
+	_night_start_hull = int(data.start_hull)
+	next_weather = StringName(data.next_weather)
+	import_day_actions_state(data.actions)
+	set_night_paused(data.paused)
+	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
+	_camera.snap_to_target()
+	_refresh_highlight()
+	return true

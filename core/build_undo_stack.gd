@@ -136,16 +136,23 @@ func undo() -> bool:
 	if not can_undo() or _grid == null:
 		return false
 	var entry: Dictionary = _entries.pop_back()
-	var label: String = str(entry.get("label", ""))
+	var restored := restore_snapshot(entry)
+	stack_changed.emit(get_count(), get_latest_label())
+	if restored:
+		undo_executed.emit(str(entry.get("label", "")))
+	return restored
+
+
+func restore_snapshot(entry: Dictionary) -> bool:
 
 	var grid_data: Dictionary = entry.get("grid", {}) as Dictionary
 	if not _grid.restore_snapshot(grid_data):
-		stack_changed.emit(get_count(), get_latest_label())
 		return false
 
 	if _ops != null:
 		var ops_data: Dictionary = entry.get("deck_ops", {}) as Dictionary
-		_ops.restore_snapshot(ops_data)
+		if not _ops.restore_snapshot(ops_data):
+			return false
 
 	if _economy != null:
 		var econ_data: Dictionary = entry.get("economy", {}) as Dictionary
@@ -175,8 +182,7 @@ func undo() -> bool:
 	if _controller != null and _controller.has_method("refresh_preview_after_undo"):
 		_controller.call("refresh_preview_after_undo")
 
-	stack_changed.emit(get_count(), get_latest_label())
-	undo_executed.emit(label)
+
 	return true
 
 

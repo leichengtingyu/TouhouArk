@@ -1,0 +1,86 @@
+extends Node2D
+## 与 GridView 共用局部坐标，绘制操作不会参与 GUI 命中。
+var _grid: GridModel
+var _flood: FloodSystem
+var _controller: BuildController
+var _view: GridView
+
+
+func setup(grid: GridModel, _ops: M2DeckOps, flood: FloodSystem, controller: BuildController, view: GridView) -> void:
+	_grid = grid
+	_flood = flood
+	_controller = controller
+	_view = view
+	name = "PowerOverlay"
+	z_index = 38
+	EventBus.flood_updated.connect(_sync_outage)
+	EventBus.breaker_tripped.connect(_sync_outage)
+	EventBus.breaker_reset.connect(_sync_outage)
+	_sync_outage()
+
+
+func _sync_outage(_water := 0.0, _tripped := false) -> void:
+	var outage := not _flood.has_running_source()
+	# 无电源时没有警示框，不能用框的存在推断暗幕状态。
+	if _view.get("_power_tripped") != outage:
+		_view.set_power_tripped(outage)
+
+
+func _process(_delta: float) -> void:
+	_sync_outage()
+	# 冻结视图每帧先完成视口裁切，随后在相同局部坐标中避让水位框。
+	var badge: Label = _view.get("_breaker_buffer_label")
+	if badge != null and badge.visible:
+		for water: Label in _view.get("_water_labels").values():
+			if water.visible and water.get_rect().grow(10).intersects(badge.get_rect()):
+				badge.position.x = water.get_rect().end.x + 10
+	queue_redraw()
+
+
+func _draw() -> void:
+	if _flood == null:
+		return
+	var hover := _view.screen_to_grid()
+	var card := _controller.preview_card()
+	var sources := _flood.get_sources()
+	if card != null and card.is_power_source and not sources.has(hover) and _grid.is_in_bounds(hover):
+		if _controller.get_preview_state(hover).state != BuildController.PreviewState.BAD:
+			_draw_range(hover, card, true)
+	for cell: Vector2i in sources:
+		if _flood.get_phase() == GameCycle.Phase.DAY and (cell == hover or (not sources.has(hover) and card != null and card.consumes_power)):
+			_draw_range(cell, sources[cell])
+		_draw_status(cell)
+	for cell: Vector2i in _flood.get_load_cells():
+		_draw_status(cell)
+
+
+func coverage_bounds(cell: Vector2i, card: BlockDefinition) -> Rect2i:
+	return _flood.power_bounds(cell, card)
+
+
+func _draw_range(cell: Vector2i, card: BlockDefinition, preview := false) -> void:
+	var bounds := coverage_bounds(cell, card)
+	if not bounds.has_area():
+		return
+	var rect := Rect2(Vector2(bounds.position) * _grid.cell_size, Vector2(bounds.size) * _grid.cell_size)
+	var tint := Color("ff866d") if _flood.circuit_state(cell) < 0 else Color("48ffd9")
+	if preview:
+		tint = Color("92bfff")
+	draw_rect(rect, Color(tint, 0.14))
+	draw_rect(rect.grow(-1), tint, false, 2.0)
+
+
+func _draw_status(cell: Vector2i) -> void:
+	var label := _flood.power_status(cell)
+	if label.is_empty():
+		return
+	var pos := Vector2(cell) * _grid.cell_size + Vector2(2, 2)
+	var width := float(_grid.cell_size) - 4.0
+	if _flood.is_pump_cell_effective(cell):
+		draw_rect(Rect2(pos, Vector2.ONE * width), Color(0.03, 0.05, 0.1, 0.52))
+	draw_rect(Rect2(pos, Vector2(width, 21)), Color("172031ed"))
+	var ink := Color("ff997d") if _flood.circuit_state(cell) < 0 else Color("ffda78")
+	var progress := _flood.reset_progress_at(cell)
+	if progress > 0:
+		draw_rect(Rect2(pos + Vector2(0, 21), Vector2(width * progress, 4)), Color("64ffb3"))
+	draw_string(ThemeDB.fallback_font, pos + Vector2(0, 16), label, HORIZONTAL_ALIGNMENT_CENTER, width, 14, ink)

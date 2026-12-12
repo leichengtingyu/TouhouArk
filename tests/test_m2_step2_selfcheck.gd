@@ -50,6 +50,7 @@ func _ready() -> void:
 	_merged = ConfigLoader.load_dict(ConfigLoader.M1_CONFIG_PATH)
 	_merged.merge(_config, true)
 
+	_test_power_network()
 	_test_config()
 	_test_compartments()
 	_test_capacity_clamp()
@@ -252,6 +253,136 @@ func _place_block(block_id: StringName, cell: Vector2i) -> bool:
 
 # —— 配置 ——
 
+func _power_rate(cell: Vector2i) -> float:
+	return _flood.get_compartment_effective_pump_drain_rate(_flood.get_compartment_at(cell).id)
+
+
+func _test_power_network() -> void:
+	_rebuild_world()
+	_set_scrap(1000)
+	_controller.bind_flood_system(_flood)
+	var undo := BuildUndoStack.new()
+	undo.setup(_grid, _ops, _economy, _flood, _view, _catalog, _controller)
+	_controller.bind_undo_stack(undo)
+	var old := Vector2i(7, 8)
+	var main := Vector2i(7, 5)
+	var left := Vector2i(4, 8)
+	var right := Vector2i(10, 8)
+	var upper := Vector2i(4, 2)
+	var outer := Vector2i(11, 5)
+	var high := Vector2i(7, -1)
+	var source := _grid.get_occupant_at(old).block_type
+	var overlay := preload("res://scenes/power_overlay_view.gd").new()
+	_view.add_child(overlay)
+	overlay.setup(_grid, _ops, _flood, _controller, _view)
+	var base_source: BlockDefinition = _flood.get_sources()[old]
+	var rect := overlay.coverage_bounds(old, base_source)
+	_check("一层电源上下 1 层仅绘制 y=4..8", base_source.power_range_y == 1 and rect.position.y == 4 and rect.end.y == 9 and not rect.has_point(upper))
+	for y: int in [2, 5]:
+		_grid.set_cell_type(Vector2i(4, y + 1), GridModel.CellType.DECK_SLAB)
+		_grid.set_cell_type(Vector2i(4, y), GridModel.CellType.FLOOR)
+		_grid.set_cell_type(Vector2i(4, y - 1), GridModel.CellType.FLOOR)
+	EventBus.grid_changed.emit()
+	_check("三楼泵在一楼电源范围外", _place_block(FloodSystem.PUMP_BLOCK_ID, upper) and _power_rate(upper) == 0 and _flood.power_status(upper) == "无电")
+	_check("撤回三楼泵", _controller.request_undo())
+	var old_id := _grid.get_occupant_id_at(old)
+	_controller._handle_key(KEY_X)
+	_check("X 拆迁初始电源，退费并提醒", _controller.get_mode() == BuildController.BuildMode.REMOVE
+		and _controller.remove_at(old) and _economy.get_scrap() == 1012 and _hud.get_status_text().contains("没有电源"))
+	_check("拆空电源进入全停状态", not _flood.has_running_source() and _view._power_tripped)
+	_check("旧位置无占格、贴图或电源", not _view.has_block_visual(old_id) and not _view.has_block_art(old_id)
+		and _grid.get_occupant_at(old) == null and _flood.get_sources().is_empty())
+	_controller.set_mode(BuildController.BuildMode.FURNITURE)
+	# 隔离舱列，避免人为合舱改变单舱泵上限。
+	for pos: Vector2i in [main, left, right, upper, outer, high, Vector2i(3, 8), Vector2i(6, 5)]:
+		if pos.y < 8:
+			_grid.set_cell_type(pos + Vector2i.DOWN, GridModel.CellType.DECK_SLAB)
+		_grid.set_cell_type(pos, GridModel.CellType.FLOOR)
+		_grid.set_cell_type(pos + Vector2i.UP, GridModel.CellType.FLOOR)
+	EventBus.grid_changed.emit()
+	_check("二层重建净成本为零", _place_block(source, main) and _economy.get_scrap() == 1000)
+	for pos: Vector2i in [right, left, outer, high]:
+		_check("安装测试负载 %s" % pos, _place_block(FloodSystem.PUMP_BLOCK_ID, pos))
+	_check("±3 格和下一层满额，横向或纵向越界为零", _power_rate(left) == 2 and _power_rate(right) == 2
+		and _power_rate(outer) == 0 and _power_rate(high) == 0)
+	_flood.set_level_at(left, 65)
+	_flood.set_level_at(right, 30)
+	_flood.advance(0.1)
+	_check("左舱单独短路，右舱继续排水", _flood.power_status(left) == "短路" and _power_rate(left) == 0
+		and _power_rate(right) == 2 and _flood.get_level_at(right) < 30 and _flood.circuit_state(main) == 0)
+	var saved := _flood.export_state()
+	_player.set_active(true)
+	_player._cell = left + Vector2i.RIGHT
+	_player.position = _player._cell_to_position(_player._cell)
+	_player.hold_interact(0.6)
+	_check("短路泵 E 读条一半", is_equal_approx(_flood.get_breaker_reset_progress(), 0.5))
+	_player.hold_interact(0.6)
+	_check("短路泵复位仅本舱保护 15s", _flood.circuit_state(left) == 15 and _power_rate(left) == 2 and _flood.circuit_state(main) == 0)
+	_flood.import_state(JSON.parse_string(JSON.stringify(saved)))
+	_check("JSON 快照恢复局部短路", _flood.circuit_state(left) < 0 and _power_rate(right) == 2)
+	_flood.hold_breaker_reset(left, 1.2)
+	_flood.set_level_at(main, 65)
+	_flood.advance(0.1)
+	_check("电源进水停掉两舱", _flood.circuit_state(main) < 0 and _power_rate(left) == 0 and _power_rate(right) == 0)
+	_check("进水停机不误报雷击", not _flood.is_compartment_surge_tripped(_flood.get_compartment_at(main).id))
+	_player._cell = main
+	_player.position = _player._cell_to_position(main)
+	_player.hold_interact(1.2)
+	_check("本机 E 合闸 15s 防雷", _flood.circuit_state(main) == 15 and not _flood.trip_source(main) and _power_rate(right) == 2)
+	_flood.import_state({"is_power_tripped": true})
+	_check("旧版全船跳闸快照迁移", _flood.circuit_state(main) < 0)
+	_flood.import_state({"is_power_tripped": false})
+	_check("加入上层同距负载后按 y、x 仲裁", _place_block(FloodSystem.PUMP_BLOCK_ID, upper)
+		and _power_rate(upper) == 2 and _power_rate(left) == 2 and _power_rate(right) == 0 and _flood.power_status(right) == "超载")
+	_check("撤销第三负载", _controller.request_undo() and _power_rate(right) == 2)
+	_check("备用接管", _place_block(source, old) and _flood.trip_source(main) and _power_rate(left) == 2 and _power_rate(right) == 2)
+	_view.set_phase(GameCycle.Phase.NIGHT)
+	_check("单路跳闸无全船暗幕", _flood.has_running_source() and not _view.is_power_outage_shown())
+	var weather := WeatherSystem.new()
+	weather.setup(_flood, _hazards, null, 73)
+	weather._execute_periodic_chip(WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE, {})
+	_check("两路全停启用暗幕", not _flood.has_running_source() and _view.is_power_outage_shown())
+	_check("雷击仅剩在运电源，两路断电", _flood.circuit_state(old) < 0 and _power_rate(left) == 0 and _power_rate(right) == 0)
+	_flood.import_state(JSON.parse_string(JSON.stringify(_flood.export_state())))
+	_check("快照保留雷击来源", _flood.is_compartment_surge_tripped(_flood.get_compartment_at(old).id))
+	_flood.hold_breaker_reset(old, 1.2)
+	_check("只合一台，另一台仍故障", _flood.circuit_state(old) == 15 and _flood.circuit_state(main) < 0 and _flood.is_power_tripped())
+	weather.dispose()
+	_controller.request_undo()
+	var filter_id := StringName()
+	for card: Dictionary in ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH)["milestone_blocks"]:
+		for modifier: Dictionary in card.get("passive_modifiers", []):
+			if modifier.stat_key == "power_trip_threshold_pct" and modifier.value == 20:
+				filter_id = StringName(card.id)
+	_grid.place_occupant(Vector2i(3, 8), Vector2i.ONE, true, 0.0, filter_id)
+	_flood.rebuild_topology()
+	_flood.set_level_at(left, 84)
+	_flood.advance(0.1)
+	_check("过滤器保护左泵至 85%", _power_rate(left) == 2 and _flood.get_compartment_effective_power_trip_threshold_pct(_flood.get_compartment_at(left).id) == 85)
+	_flood.set_level_at(left, 85)
+	_flood.advance(0.1)
+	_check("到达过滤阈值仅左泵短路", _power_rate(left) == 0 and _power_rate(right) == 2)
+	_controller.remove_at(main)
+	_flood.import_state({"is_power_tripped": false})
+	var arc := {"id":"test_arc_generator", "size":{"x":1,"y":1}, "cost":17, "is_power_source":true,
+		"power_range_x":4, "power_range_y":2, "power_capacity":3, "power_trip_threshold_bonus_pct":15.0}
+	_catalog.merge(BlockCatalog.load_all(BlockCatalog.DEFAULT_PATH, {}, [arc]))
+	_controller.register_block_meta(arc)
+	var before := _economy.get_scrap()
+	_check("虚构卡建造与三路供电", _place_block(StringName(arc.id), main) and _economy.get_scrap() == before - 17
+		and _power_rate(outer) == 2 and _power_rate(left) == 2 and _power_rate(right) == 2 and _flood.power_status(high) == "超载")
+	_flood.set_level_at(main, 79)
+	_flood.advance(0.1)
+	_check("本机 +15% 阈值生效", _power_rate(outer) == 2)
+	_check("移除近端泵后跨两层供电", _controller.remove_at(outer) and _power_rate(high) == 2)
+	_check("撤销拆泵恢复确定性超载", _controller.request_undo() and _flood.power_status(high) == "超载")
+	_flood.set_level_at(main, 80)
+	_flood.advance(0.1)
+	_check("虚构卡达到 80% 停机", _flood.circuit_state(main) < 0)
+	_check("撤销虚构卡复原废料与电路", _controller.request_undo() and _economy.get_scrap() == before and _flood.get_sources().is_empty())
+	undo.dispose()
+
+
 func _test_config() -> void:
 	print("[step2 配置]")
 	_rebuild_world()
@@ -285,7 +416,7 @@ func _test_config() -> void:
 
 	_check("塞钱箱落在初始 Deck 0 平台",
 		_flood.get_breaker_cells().size() == 1 and _flood.get_breaker_cells().has(Vector2i(7, 8)))
-	_check("塞钱箱不可拆除", StringName(_ops.get_removal_info(Vector2i(7, 8))["reason"]) == M2DeckOps.ERR_BREAKER_BOX)
+	_check("初始电源可拆除", _controller._removal_info_at(Vector2i(7, 8))["reason"] == M2DeckOps.OK)
 	_check("抽水泵已进方块目录", BlockCatalog.get_definition(_catalog, &"pump_1x1") != null)
 	_check("塞钱箱已进方块目录", BlockCatalog.get_definition(_catalog, &"donation_box_1x1") != null)
 	_check("抽水泵成本来自配置", _ops.get_furniture_cost(&"pump_1x1") == 15)
@@ -678,9 +809,9 @@ func _test_breaker() -> void:
 
 	_flood.set_level_at(Vector2i(5, 8), 65.0)
 	_flood.advance(0.1)
-	_check("任意分舱 >= 65% 立即跳闸", _flood.is_power_tripped())
+	_check("电源所在分舱 >= 65% 立即跳闸", _flood.is_power_tripped())
 	_check("跳闸信号已广播", _trip_count > 0)
-	_check("顶栏弹出跳闸警示", _hud.get_alert_text() == "总电闸跳闸！返回初始平台塞钱箱按住 E 合闸")
+	_check("顶栏弹出跳闸警示", _hud.get_alert_text() == "电源跳闸或水泵短路！在故障设备旁按住 E 复位")
 	_check("警示横幅可见", _hud.is_alert_visible())
 	_check("视图显示停电遮罩", _view.is_power_outage_shown())
 	_check("塞钱箱挂上闪烁警示框", _view.has_breaker_alert_frame())
@@ -1466,6 +1597,7 @@ func _test_n1_spatial_arbitration_trend_and_buffer() -> void:
 	_player._cell = Vector2i(7, 8)
 	_player.hold_interact(1.2)
 	_check("合闸后激活 15.0s 过载缓冲", not _flood.is_power_tripped() and is_equal_approx(_flood.get_overload_buffer_timer(), 15.0))
+	_flood.set_level_at(Vector2i(5, 8), 60.0)
 	_flood.advance(2.6)
 	_check("推进 2.6s 后缓冲精确剩 12.4s", is_equal_approx(_flood.get_overload_buffer_timer(), 12.4))
 	_check("HUD 清晰显示 12.4s 过载缓冲倒计时", _hud.get_alert_text().contains("12.4s"))
@@ -1654,6 +1786,8 @@ func _test_n3_pump_rebalance_and_compartment_limit() -> void:
 		and _flood.is_pump_cell_effective(Vector2i(7, 5)) \
 		and not _flood.is_pump_cell_redundant(Vector2i(5, 5)) \
 		and not _flood.is_pump_cell_redundant(Vector2i(7, 5)))
+	_check("三泵超载优先同层与正上方，左泵待机", _flood.power_status(Vector2i(5, 5)) == "超载" and _flood.get_compartment_net_rate(left_comp.id) == 0)
+	_check("补建电源消除超载", _place_block(M2DeckOps.BREAKER_BOX_BLOCK_ID, Vector2i(4, 5)))
 	var left_rate_before: float = _flood.get_compartment_net_rate(left_comp.id)
 	var right_rate_before: float = _flood.get_compartment_net_rate(right_comp.id)
 	_check("N3-fix 合并前左右两舱均按各自单泵 -2.0/capacity 独立抽水",

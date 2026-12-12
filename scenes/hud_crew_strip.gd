@@ -63,7 +63,15 @@ func _ready() -> void:
 	# 头像条空编隐藏时，编制提示仍独立可见。
 	_slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_slots.add_theme_font_size_override("font_size", 14)
-	_slots.add_theme_constant_override("outline_size", 4)
+	_slots.add_theme_constant_override("outline_size", 1)
+	var capsule := StyleBoxFlat.new()
+	capsule.bg_color = Color(0.03, 0.08, 0.14, 0.82)
+	capsule.set_corner_radius_all(13)
+	capsule.content_margin_left = 10
+	capsule.content_margin_right = 10
+	capsule.content_margin_top = 3
+	capsule.content_margin_bottom = 3
+	_slots.add_theme_stylebox_override("normal", capsule)
 	get_parent().add_child(_slots)
 	_slots.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_slots.offset_left = STRIP_MARGIN_LEFT
@@ -202,7 +210,9 @@ func _refresh_slots() -> void:
 	_slots.text = "编制 %d/%d" % [_crew_system.get_companion_count(), unlocked]
 	if next > 0:
 		_slots.text += " · %d格解锁下一槽" % next
-	_slots.offset_top = -116.0 if _crew_system.get_companion_count() > 0 else -32.0
+	_slots.reset_size()
+	_slots.offset_bottom = offset_top - 8.0 if _crew_system.get_companion_count() > 0 else STRIP_MARGIN_BOTTOM
+	_slots.offset_top = _slots.offset_bottom - _slots.get_combined_minimum_size().y
 
 
 func refresh() -> void:
@@ -243,6 +253,7 @@ func _sync_layout_bounds() -> void:
 	offset_top = STRIP_MARGIN_BOTTOM - target_h
 	offset_right = STRIP_MARGIN_LEFT + target_w
 	size = Vector2(target_w, target_h)
+	_refresh_slots()
 	if is_inside_tree():
 		var vp_size: Vector2 = get_viewport_rect().size
 		if vp_size.y > 0.0:

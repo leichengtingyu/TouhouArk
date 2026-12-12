@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M3 Step 3b-recruit · 接续 3b-gaps 工作区。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M3 Step 3c-fix + F1 v1 · 基线 e64d260。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -35,18 +35,35 @@ Godot 4.7.2 stable · M3 Step 3b-recruit · 接续 3b-gaps 工作区。工程红
 
 新增内容优先组合已有参数、条件和原子效果。禁止按具体内容 ID 写业务分支。单包不超过 500 行。新增数据驱动系统用虚构卡验证从读取到执行与显示的完整路径。
 
+## M3 Step 3c 供电与分舱
+
+- 方块卡由 `BlockCatalog` 解析。可选布尔字段 `is_power_source`、`consumes_power` 默认 false。非负整数 `power_range_x`、`power_range_y`、`power_capacity` 默认 0。非负数 `power_trip_threshold_bonus_pct` 默认 0.0。抽水能力仍由 powered_pump 词条声明，供电资格独立计算。
+- `m2_config.json` 的 build.normal_toolbar 决定数字键顺序。6 号基础配电箱用原塞钱箱贴图，12 废料、左右 3 格、上下 1 层、带 2 台。开局 (7,8) 即普通占格。白昼 X 经 BuildController 单独处理电源占格，绕开旧固定箱保护，原价退款并压入撤销栈。拆空及无电源入夜只提醒。特殊页应急蓄电柜 10 废料、左右 2 格、上下 1 层、带 3 台、每船 2 座，原舱级被动改成本机 +20 个百分点。
+- 方案 B 在 FloodSystem 内按电源原点 (y,x) 升序分配。以方块原点和 DeckInfo.index 计算包含边界的离散矩形。每台在运电源按 (绝对层差, 绝对水平距, y, x) 领取尚未供电的负载，最多 power_capacity 台。覆盖内满额，框外、超载、短路均停机。保留单舱一泵和合舱冗余规则。拓扑或故障变化重算，备用电源有空位就接管。
+- 路线 2 先查电源所在舱有效阈值加本机加成，再查仍通电的泵所在舱阈值。默认 65%，全船与舱级修饰仍由 ModifierStack 求值。天气周期冲击从按坐标排序的在运且无保护电源中用 weather_night 流抽一台，空集不抽。玩家在故障设备旁按住 E 1.2 秒，电源和局部电路分别保护 15 秒。同伴按卡片时长协助。
+- FloodSystem v2 由 export_state/import_state 与撤销快照共用。circuits 只存 [x,y,状态]，-1 为进水故障，-2 为雷击停机，正值为保护剩余秒。局部电路锚定该舱生效泵，合舱迁移并优先保留故障。旧版全局跳闸或保护迁移给已有电源，负载归属重算。is_power_tripped 汇总任一故障，get_sources 查询全部电源，get_fault_cells 供交互查找。
+- `scenes/power_overlay_view.gd` 是 GridView 的 Node2D 子节点，继承世界变换，不注册 GUI 输入。白昼悬停电源或选择电源、负载时绘制覆盖框，设备角标和读条独立显示。CrewNavigator 只通过梯井跨层。编制标签使用自身 StyleBoxFlat 底板，距卡片 8px 并忽略鼠标。
+
+## 3c-fix 与 F1 测试现场 v1
+
+- **供电边界**　FloodSystem.power_bounds() 以原点所属 DeckInfo.index ± power_range_y 截取甲板。返回左上闭、右下开的 Rect2i，供分配与 PowerOverlay.coverage_bounds() 共用。层间过渡行不接受负载原点。基础配电箱在 (7,8) 时为 x=[4,11)、y=[4,9)，64px 格对应局部 y=[256,576)。已放置电源用青框，合法候选用浅蓝框，描边内收 1px。角标和框都继承 GridView 变换。
+- **交互与断电**　power_status() 仅返回状态文字，唯一按键胶囊由冻结视图读取 Player.resolve_interact_intent()。任一故障仍可报警。全船暗幕按 !has_running_source() 同步，保护期电源计为在运，空集视为无电。外挂在视图更新后避让水位框，依赖冻结视图的 _breaker_buffer_label、_water_labels 与 _power_tripped。海况徽章与预警条实际下缘相隔 12px。
+- **入口与输入**　scenes/debug_panel.gd 只在 editor 或 debug build 装配到 Hud 的事件弹窗下方。F1 开关，默认隐藏。面板消费 GUI 鼠标，场景内点选在 _unhandled_input 中先于建造处理左键，经 viewport_point_to_grid() 换算。点选时屏蔽玩家 E，Esc、同按钮、收起均退出点选。模态优先，镜头走原有输入。夜停冻结周期、危机及共享模拟步长，玩家与镜头可操作，离夜复位。
+- **业务入口**　展开时从三类 Registry 重新取卡。天气覆盖只消费一次，EMP 与周期芯片共用 WeatherSystem.trigger_power_surge()。事件用 trigger_card() 直接选卡，选项沿用正式条件与结算。同伴沿用 recruit_companion()，dismiss_companion() 清理光环与名单。跳夜仍走 GameCycle.force_next_phase()，不发过夜废料与玉。
+- **现场协议**　user://debug_snapshot_1.json 与 user://debug_snapshot_2.json 各存 JSON 文本及 SHA-256 校验值。m2_sandbox.export_state()/import_state() v1 汇合 BuildUndoStack.capture_snapshot()/restore_snapshot()、GameCycle、玩家、危机、船员、天气、事件、AP 与战报，64 位 RNG 状态按字符串存放。恢复不广播换日和夜报，清空撤销栈，重建同伴并刷新视图、HUD、镜头。槽位不保存镜头位置、点选模式或菜单选择。自检仅写自动清理的临时文件。
+
 ## 表现与持久化
 
 - `core/grid_view.gd` 冻结，只读渲染。结构查询见 `core/deck_layout.gd`。新功能拆为独立类或子节点，避免向千行脚本追加子系统。
 - `entities/crew/crew_art_library.gd` 保留 `data/art_manifest.json` 基线并递归索引域级贴图。新图按 `assets/sprites/` 下的 blocks、crew、events 分域。batch1～3 只读冻结，禁止新增批次目录。
 - 属性修正统一走 `core/modifier_stack.gd`，登记来源、ADD/MULT/OVERRIDE 和生命周期，保留卡片基础值。随机选择使用分域、可播种的 RandomNumberGenerator。
-- `core/` 下的 crew_system、event_system、weather_system、scrap_economy 和 modifier_stack 已提供 `export_state()` / `import_state()`。全船存读档尚待整合。快照应带版本，静态卡仅记录 ID，持久状态归逻辑层。
+- `core/` 下的 crew_system、event_system、weather_system、scrap_economy 和 modifier_stack 已提供 `export_state()` / `import_state()`。F1 测试现场由主场景组合，正式存档尚未接入。快照应带版本，静态卡仅记录 ID，持久状态归逻辑层。
 
 ## 回归检查
 
 用 AGENT.md 指定的 Godot 控制台执行 `--headless --path E:\TouhouArk --import`。退出码为 0 后，将导入参数依次换为每个 `res://tests/*.tscn` 的实际场景路径，确保加载 EventBus。禁止脚本直跑。逐场检查 stdout 与 stderr，要求退出码 0、0 failed、0 条 `SCRIPT ERROR` 与 0 条运行时 `ERROR:`。
 
-Step 3b-recruit 为 M1 四套 291 项、M2 三套 1826 项、M3 四套 570 项，共 11 套 2687 项，预期 0 failed。界面布局、贴图贴底与夜间同伴表现另按 STATUS.md 做 F5 实机复核。
+Step 3c-fix + F1 v1 为 M1 四套 291 项、M2 三套 1870 项、M3 四套 592 项，共 11 套 2753 项，比未锁档 3c 净增 28 项，预期 0 failed。界面布局、贴图贴底与夜间同伴表现另按 STATUS.md 做 F5 实机复核。
 ## 协议速查表
 
 ### EventSystem 芯片

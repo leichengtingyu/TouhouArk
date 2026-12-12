@@ -128,17 +128,11 @@
 			"spirit_jade_cost": 0,
 			"max_per_ship": 2,
 			"required_flag": "",
-			"description": "所在分舱跳闸阈值 +15%（每船限 2 座）",
-			"passive_modifiers": [
-				{
-					"scope": "compartment",
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": 15.0
-				}
-			],
-			"note": "临时稳压的船用蓄电柜：提升所在分舱跳闸阈值 +15%。"
+			"is_power_source": true,
+			"power_range_x": 2, "power_range_y": 1,
+			"power_capacity": 3, "power_trip_threshold_bonus_pct": 20.0,
+			"description": "左右 2 格，上下 1 层，带 3 台，本机跳闸阈值 +20%（限 2 座）",
+			"note": "紧凑型防水电源，跳闸时按住 E 合闸。"
 		},
 		{
 			"id": "palanquin_anchor_2x1",

@@ -30,6 +30,7 @@ func _ready() -> void:
 	_test_upper_window_breach_and_top_deck_surge()
 	_test_exposed_roof_inflow_and_gravity_seepage()
 	_test_night_preview_cleanup_and_weather_badge_unclipped()
+	_test_debug_panel()
 	_test_source_code_redline_audit()
 
 	if EventBus.weather_forecast_changed.is_connected(_on_forecast_changed):
@@ -263,6 +264,8 @@ func _test_virtual_card_zero_code_decoupling() -> void:
 	_check("动态注入 test_acid_squall 成功且非法芯片被自动剔除（保留 5 条芯片）",
 		ok_inject and (acid_card.get("chips", []) as Array).size() == 5)
 
+	sandbox.debug_panel.refresh_catalogs()
+	_check("动态虚构天气进入面板", sandbox.debug_panel._weather_list.get_item_metadata(1) == &"test_acid_squall")
 	# 白昼抽取预告
 	var fc: Dictionary = weather.draw_forecast(1)
 	_check("白昼抽取虚构卡带预告 test_acid_squall", (fc.get("id", &"") as StringName) == &"test_acid_squall")
@@ -646,12 +649,12 @@ func _test_upper_window_breach_and_top_deck_surge() -> void:
 	var lower_comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 8))
 
 	weather.tick(1.2)
-	_check("top_deck + min_water_pct=0 精准击穿 0% 水位二层分舱（底层未中脉冲）",
+	_check("干舱雷击命中唯一在运电源，跳过无电源的上舱",
 		upper_comp != null and lower_comp != null \
 		and flood.is_power_tripped() \
-		and flood.is_compartment_surge_tripped(upper_comp.id) \
-		and not flood.is_compartment_surge_tripped(lower_comp.id) \
-		and not flood.is_compartment_powered(upper_comp.id))
+		and flood.is_compartment_surge_tripped(lower_comp.id) \
+		and not flood.is_compartment_surge_tripped(upper_comp.id) \
+		and not flood.is_compartment_powered(lower_comp.id))
 
 	# 合闸获得 15s 过载保护缓冲后，再次跨越间隔必须免疫
 	var player: Player = sandbox.get("_player") as Player
@@ -662,10 +665,10 @@ func _test_upper_window_breach_and_top_deck_surge() -> void:
 	_check("合闸后进入 15s 过载缓冲期",
 		not flood.is_power_tripped() \
 		and flood.is_in_overload_buffer() \
-		and not flood.is_compartment_surge_tripped(upper_comp.id))
+		and not flood.is_compartment_surge_tripped(lower_comp.id))
 	weather.tick(6.0)
 	_check("15s 过载保护缓冲期内免疫高层电磁脉冲直击",
-		not flood.is_power_tripped() and not flood.is_compartment_surge_tripped(upper_comp.id))
+		not flood.is_power_tripped() and not flood.is_compartment_surge_tripped(lower_comp.id))
 
 	sandbox.free()
 
@@ -858,6 +861,7 @@ func _test_source_code_redline_audit() -> void:
 	var registry_and_system_scripts: Array[String] = [
 		"res://core/weather_card_registry.gd",
 		"res://core/weather_system.gd",
+		"res://scenes/debug_panel.gd",
 	]
 	var rng_audited_scripts: Array[String] = [
 		"res://core/weather_card_registry.gd",
@@ -898,3 +902,93 @@ static func _read_text(path: String) -> String:
 	var content: String = f.get_as_text()
 	f.close()
 	return content
+
+
+func _test_debug_panel() -> void:
+	var ship := _spawn_sandbox()
+	var panel = ship.debug_panel
+	var cycle: GameCycle = ship._cycle
+	var economy: ScrapEconomy = ship._economy
+	var flood: FloodSystem = ship._flood
+	var crew: CrewSystem = ship._crew
+	var hazards: HazardManager = ship._hazards
+	var player: Player = ship._player
+	var view: GridView = ship._view
+	_check("F5 默认隐藏", panel != null and not panel.visible)
+	var key := InputEventKey.new()
+	key.keycode = KEY_F1
+	key.pressed = true
+	var fake: Dictionary = crew.get_registry().get_recruitable_companion_cards()[0]
+	fake.id = &"test_f1_crew"
+	crew.get_registry().register_card_override(fake)
+	var registry: EventCardRegistry = ship.get_event_system().get_registry()
+	var event := registry.get_all_cards()[0]
+	event.id = &"test_f1_event"
+	registry.register_card_for_test(event)
+	panel._input(key)
+	_check("F1 展开且拦截鼠标", panel.visible and panel.mouse_filter == Control.MOUSE_FILTER_STOP)
+	var roster: OptionButton = panel._crew_list
+	var events: OptionButton = panel._event_list
+	roster.select(roster.item_count - 1)
+	events.select(events.item_count - 1)
+	_check("动态同伴与事件目录", roster.get_selected_metadata() == fake.id and events.get_selected_metadata() == event.id)
+	panel._unlock()
+	panel._manage(true)
+	_check("满编解锁与虚构同伴招入", crew.get_unlocked_crew_slots() == crew.get_max_crew_slots() and ship.get_companion_actor(fake.id) != null)
+	panel._open_event()
+	_check("虚构事件进入正式弹窗", ship.is_event_modal_open() and ship.get_event_system().get_active_event_id() == event.id)
+	ship.get_event_system().close_modal_without_option()
+	panel._select_weather(1)
+	panel.advance_phase(GameCycle.Phase.DAY)
+	_check("定向入夜并收起 HUD 跳夜", ship._weather.get_active_card_id() == panel._weather_list.get_item_metadata(1) and not ship._hud._main_button.visible)
+	panel._toggle_pause()
+	_check("夜停不锁镜头", not cycle.is_processing() and not hazards.is_processing() and ship._camera.is_processing() and ship.get_effective_sim_dt(1.0) == 0)
+	var cell := Vector2i(6, 8)
+	var source := Vector2i(7, 8)
+	panel.toggle_tool(panel.Tool.WATER)
+	panel.pick(cell)
+	_check("注水 35%", is_equal_approx(flood.get_level_at(cell), 35))
+	panel.toggle_tool(panel.Tool.LEAK)
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	panel._input(esc)
+	_check("Esc 清除互斥点选", panel.tool == panel.Tool.NONE)
+	panel.toggle_tool(panel.Tool.LEAK)
+	panel.pick(cell)
+	_check("点选期间不提示普通交互", player.resolve_interact_intent().is_empty())
+	panel.toggle_tool(panel.Tool.LEAK)
+	panel._emp()
+	var hud: SandboxHud = ship._hud
+	hud._on_weather_warning("双条测试", ship._weather.get_active_card_id(), 3.0)
+	_check("海况徽章避让双条", hud._alert_label.visible and hud._weather_warning_label.visible
+		and hud._weather_label.position.y >= hud._weather_warning_label.get_rect().end.y + 10)
+	player._set_cell(cell)
+	player.position = player._cell_to_position(cell)
+	view._process(0.0)
+	var intent := player.resolve_interact_intent()
+	_check("相邻破口与跳闸仅仲裁目标提示 E", hazards.get_active_count() == 1 and flood.power_status(source) == "跳闸"
+		and view.is_interact_prompt_visible() and view.get_interact_prompt_text() == intent.get("label") and intent.get("cell") == cell)
+	var overlay := view.get_node("PowerOverlay") as Node2D
+	ship._camera.zoom_by(0.25)
+	ship._camera.pan_by_screen_delta(Vector2(42, 15))
+	_check("平移缩放后外挂与网格同变换", overlay.get_global_transform_with_canvas() == view.get_global_transform_with_canvas())
+	panel.toggle_tool(panel.Tool.WATER)
+	panel._input(key)
+	_check("收起清除点选", not panel.visible and panel.tool == panel.Tool.NONE)
+	var before := economy.get_scrap()
+	var jade := economy.get_spirit_jade()
+	var temp := FileAccess.create_temp(FileAccess.READ_WRITE, "ta_f1_", "json")
+	var path := temp.get_path_absolute()
+	temp.close()
+	_check("独立临时槽保存", panel.save_snapshot(path))
+	panel._manage(false)
+	_check("移出同伴清理角色", not crew.has_recruited(fake.id) and ship.get_companion_actor(fake.id) == null)
+	flood.drain_all()
+	_check("全船抽干", flood.get_max_level() == 0)
+	panel.advance_phase(GameCycle.Phase.NIGHT)
+	_check("跳夜退出暂停且无双币", not ship.night_paused and cycle.was_night_skipped and economy.get_scrap() == before and economy.get_spirit_jade() == jade)
+	_check("恢复现场", panel.load_snapshot(path))
+	_check("跨阶段恢复夜间危机、水电、同伴与暂停", cycle.phase == GameCycle.Phase.NIGHT and ship.night_paused and hazards.get_active_count() == 1
+		and ship.get_companion_actor(fake.id) != null and flood.circuit_state(source) < 0 and is_equal_approx(flood.get_level_at(cell), 35))
+	ship.free()

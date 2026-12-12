@@ -980,8 +980,14 @@ func _test_undo_clears_on_leave_day() -> void:
 	_check("白昼放置防撞箱 (4,8)", controller.place_at(Vector2i(4, 8)))
 	_check("入夜前栈内有 1 步可撤销", undo_stack.get_count() == 1 and hud.is_undo_button_enabled())
 
+	var flood: FloodSystem = sandbox.get("_flood")
+	var initial := flood.get_breaker_cells()[0]
+	_check("拆除初始电源可撤销", controller.remove_at(initial) and controller.request_undo() and flood.get_sources().has(initial))
+	_check("再次拆迁后全船无电源", controller.remove_at(initial) and flood.get_sources().is_empty())
+	hud._tick_weather_warning(5.0)
 	var scrap_at_night: int = economy.get_scrap()
 	cycle.force_next_phase()
+	_check("无电源入夜再次提醒且不阻断", hud.is_weather_warning_visible() and hud.get_weather_warning_text().contains("没有电源"))
 	_check("已进入 NIGHT 阶段", cycle.phase == GameCycle.Phase.NIGHT)
 	_check("入夜后撤销栈立即清空", undo_stack.get_count() == 0)
 	_check("入夜后 HUD 撤销按钮隐藏且禁用",
@@ -1171,6 +1177,14 @@ func _test_crew_navigator_deterministic_bfs() -> void:
 	var p_fall: Array[Vector2i] = CrewNavigator.find_path(grid, ops, Vector2i(7, 7), Vector2i(7, 8))
 	_check("站在高架平台 (7,7) 可单向落穿回正下方地板 (7,8)",
 		p_fall.size() == 2 and p_fall[0] == Vector2i(7, 7) and p_fall[1] == Vector2i(7, 8))
+
+	var ledge := Vector2i(7, 6)
+	var above := Vector2i(7, 5)
+	grid.set_platform(ledge, true)
+	var detour := CrewNavigator.find_path(grid, ops, ledge, above)
+	_check("右侧高架不得穿实心甲板，须绕左梯", grid.is_platform(ledge) and grid.get_cell_type(above) == GridModel.CellType.FLOOR
+		and not CrewNavigator.get_neighbors(grid, ops, ledge).has(above) and detour.has(Vector2i(5, 6)))
+	grid.set_platform(ledge, false)
 
 	# 4) 隔墙阻挡 & 封闭密室不可达
 	_check("在 (3,8) 砌隔墙封死左侧 (2,8) 密室", controller._try_build_partition(Vector2i(3, 8)))
@@ -1515,6 +1529,8 @@ func _test_step3c_virtual_card_dual_chips() -> void:
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
 	controller.select_block(&"pump_1x1")
 	_check("在左 4 列舱 (2,8) 安装生效抽水泵", controller.place_at(Vector2i(2, 8)))
+	controller.select_block(M2DeckOps.BREAKER_BOX_BLOCK_ID)
+	_check("为远端光环测试舱补建电源", controller.place_at(Vector2i(4, 8)))
 
 	cycle.force_next_phase() # NIGHT
 	var left_comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(2, 8))
@@ -2445,6 +2461,10 @@ func _test_step4b_member_override_and_crew_strip() -> void:
 
 	# 验证点击事件严格吞掉且默认标签为「跟全局」，并等待一帧完成真实 Control 布局
 	await get_tree().process_frame
+	var slots: Label = strip._slots
+	_check("编制胶囊由标签底板绘制，完全穿透且与卡片间距 8px", slots.mouse_filter == Control.MOUSE_FILTER_IGNORE
+		and slots.get_child_count() == 0 and slots.get_theme_stylebox("normal") is StyleBoxFlat
+		and is_equal_approx(strip.get_global_rect().position.y - slots.get_global_rect().end.y, 8.0))
 	var fairy_btn: Button = strip.get_card_button(&"test_fairy")
 	var tengu_btn: Button = strip.get_card_button(&"test_tengu")
 	_check("同伴卡片按钮启用 MOUSE_FILTER_STOP 且初始标签为「跟全局」",

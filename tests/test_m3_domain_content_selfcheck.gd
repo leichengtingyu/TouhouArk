@@ -211,12 +211,12 @@ func _test_six_special_furniture_and_rollback() -> void:
 		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(comp_l.id), base_leak * 0.85 * 0.75) \
 		and is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(comp_l.id), base_pump_l - 0.15))
 
-	# 3) 应急蓄电柜 1x1：右舱阈值 +15%，全船上限 2 座
+	# 3) 应急蓄电柜 1x1：本机阈值 +20%，全船上限 2 座
 	controller.select_block(&"emergency_capacitor_1x1")
-	_check("右舱建造第 1/2 座应急蓄电柜成功且阈值 +30%",
+	_check("右舱建造第 1/2 座应急蓄电柜成功且不抬高舱内其他设备阈值",
 		controller.place_at(Vector2i(9, 8)) \
 		and controller.place_at(Vector2i(10, 8)) \
-		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_r.id), base_trip_r + 30.0) \
+		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_r.id), base_trip_r) \
 		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_l.id), base_trip_l))
 	_check("应急蓄电柜达上限 2 座后第 3 座被拒且 HUD 按钮置灰标注已建",
 		not controller.place_at(Vector2i(7, 8)) \

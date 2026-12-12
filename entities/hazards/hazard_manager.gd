@@ -1056,3 +1056,32 @@ func _validate_window_cells() -> void:
 	for cell: Vector2i in _window_cells:
 		if _grid.get_cell_type(cell) != GridModel.CellType.WINDOW:
 			push_warning("HazardManager: 舷窗格 %s 不是 WINDOW 类型" % cell)
+
+
+func export_state() -> Dictionary:
+	var entries: Array = []
+	for hazard: Interactable in _active:
+		var cell := hazard.get_cell()
+		entries.append([String(hazard.get_kind()), cell.x, cell.y, hazard.get_progress(), _ages.get(hazard.get_instance_id(), 0.0)])
+	return {"active": entries, "phase": _phase, "running": _running, "survived": _survived,
+		"hull": _hull, "repairs": _repairs, "timer": _spawn_timer, "index": _spawn_index,
+		"rng": str(_rng.state), "serial": _hazard_serial}
+
+
+func import_state(data: Dictionary) -> void:
+	clear_all_hazards()
+	_phase = int(data.phase)
+	_running = data.running
+	_survived = data.survived
+	_hull = int(data.hull)
+	_repairs = int(data.repairs)
+	_spawn_timer = data.timer
+	_spawn_index = int(data.index)
+	_rng.state = int(data.rng)
+	_hazard_serial = maxi(0, int(data.serial) - data.active.size())
+	for entry: Array in data.active:
+		if _spawn_at_with_cap(StringName(entry[0]), Vector2i(entry[1], entry[2]), data.active.size()):
+			var hazard: Interactable = _active.back()
+			hazard.repair(entry[3])
+			_ages[hazard.get_instance_id()] = entry[4]
+	EventBus.hull_changed.emit(_hull, _hull_max)

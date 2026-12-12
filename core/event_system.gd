@@ -688,3 +688,10 @@ func import_state(data: Dictionary) -> void:
 			return
 
 	EventBus.event_modal_closed.emit(&"", &"")
+
+
+func trigger_card(id: StringName, context: Dictionary) -> Dictionary:
+	if _modal_open or not _registry.has_card(id):
+		return {}
+	var day := _resolve_day(context)
+	return _open_event(_registry.get_card(id), day, _build_eval_context(day, context))

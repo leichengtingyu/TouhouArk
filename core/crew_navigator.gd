@@ -315,10 +315,6 @@ static func _vertical_targets(
 			var fall: Vector2i = _fall_through_target(grid, ops, cell)
 			if fall != cell:
 				_append_unique(targets, fall)
-		else:
-			var plat_up: Vector2i = _platform_up_target(grid, ops, cell)
-			if plat_up != cell:
-				_append_unique(targets, plat_up)
 		if not _is_ladder_column(grid, ops, cell.x):
 			return targets
 
@@ -366,31 +362,11 @@ static func _fall_through_target(
 ) -> Vector2i:
 	for dy: int in range(1, 3):
 		var probe: Vector2i = Vector2i(cell.x, cell.y + dy)
-		if not grid.is_in_bounds(probe):
+		if not grid.is_in_bounds(probe) or (ops != null and ops.is_slab_row(probe.y)):
 			return cell
 		if can_stand(grid, ops, probe):
 			return probe
 	return cell
-
-
-static func _platform_up_target(
-	grid: GridModel,
-	ops: M2DeckOps,
-	cell: Vector2i
-) -> Vector2i:
-	var up: Vector2i = Vector2i(cell.x, cell.y - 1)
-	if not grid.is_in_bounds(up):
-		return cell
-	if grid.is_platform(up):
-		return up
-	if ops == null or not ops.is_slab_row(cell.y):
-		return cell
-	var deck: M2DeckOps.DeckInfo = ops.get_deck_at_row(up.y)
-	if deck == null or deck.floor_row != up.y:
-		return cell
-	if grid.get_cell_type(up) != GridModel.CellType.FLOOR:
-		return cell
-	return up
 
 
 static func _append_unique(arr: Array[Vector2i], value: Vector2i) -> void:

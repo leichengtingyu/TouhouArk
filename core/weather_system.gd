@@ -335,60 +335,22 @@ func _execute_periodic_chip(chip_type: String, params: Dictionary) -> void:
 			var prefer_kind: String = str(params.get("prefer_kind", "any"))
 			_hazards.spawn_directed_burst(burst_count, prefer_kind, _weather_rng)
 		WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE:
-			if _flood == null:
-				return
-			if _flood.is_in_overload_buffer() or _flood.is_power_tripped():
-				return
-			var target_count: int = maxi(int(params.get("target_count", 1)), 1)
-			var min_water_pct: float = float(params.get("min_water_pct", 10.0))
-			var target_zone: String = str(params.get("target_zone", "any")).strip_edges().to_lower()
-			var candidates: Array[FloodSystem.Compartment] = []
-			for comp: FloodSystem.Compartment in _flood.get_compartments():
-				if comp.level >= min_water_pct and _flood.is_compartment_powered(comp.id):
-					candidates.append(comp)
-			if candidates.is_empty():
-				return
-			var picks: int = mini(target_count, candidates.size())
-			for _i: int in range(picks):
-				if candidates.is_empty():
-					break
-				var tier: Array[FloodSystem.Compartment] = _filter_surge_zone_tier(candidates, target_zone)
-				if tier.is_empty():
-					break
-				tier.sort_custom(func(a: FloodSystem.Compartment, b: FloodSystem.Compartment) -> bool:
-					return a.id < b.id
-				)
-				var pick_idx: int = _weather_rng.randi_range(0, tier.size() - 1)
-				var chosen: FloodSystem.Compartment = tier[pick_idx]
-				candidates.erase(chosen)
-				_flood.trigger_surge_trip(chosen.id)
+			trigger_power_surge()
 
 
-func _filter_surge_zone_tier(
-	candidates: Array[FloodSystem.Compartment],
-	target_zone: String
-) -> Array[FloodSystem.Compartment]:
-	if candidates.is_empty():
-		return []
-	if target_zone == "top_deck":
-		var best_min_row: int = candidates[0].min_row
-		for comp: FloodSystem.Compartment in candidates:
-			best_min_row = mini(best_min_row, comp.min_row)
-		var top_tier: Array[FloodSystem.Compartment] = []
-		for comp: FloodSystem.Compartment in candidates:
-			if comp.min_row == best_min_row:
-				top_tier.append(comp)
-		return top_tier
-	if target_zone == "bottom_deck":
-		var best_max_row: int = candidates[0].max_row
-		for comp: FloodSystem.Compartment in candidates:
-			best_max_row = maxi(best_max_row, comp.max_row)
-		var bottom_tier: Array[FloodSystem.Compartment] = []
-		for comp: FloodSystem.Compartment in candidates:
-			if comp.max_row == best_max_row:
-				bottom_tier.append(comp)
-		return bottom_tier
-	return candidates.duplicate()
+func trigger_power_surge() -> bool:
+	if _flood == null:
+		return false
+	var sources := _flood.get_surge_candidates()
+	return not sources.is_empty() and _flood.trip_source(sources[_weather_rng.randi_range(0, sources.size() - 1)])
+
+
+func override_forecast(id: StringName) -> void:
+	if id == &"":
+		draw_forecast(_current_day)
+	elif _registry.has_card(id):
+		_forecast_card_id = id
+		EventBus.weather_forecast_changed.emit(id, _registry.get_card(id))
 
 
 func _clear_applied_effects() -> void:

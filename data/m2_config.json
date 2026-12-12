@@ -22,6 +22,7 @@
 	},
 	"day_timer_enabled": false,
 	"build": {
+		"normal_toolbar": ["crate_1x1", "mat_2x1", "bulkhead_2x2", "wall_gear_1x1", "pump_1x1", "donation_box_1x1"],
 		"expand_deck_horizontal": 10,
 		"build_ladder": 8,
 		"build_upper_deck": 12,
@@ -34,6 +35,7 @@
 			"bulkhead_2x2": 5,
 			"wall_gear_1x1": 2,
 			"pump_1x1": 15,
+			"donation_box_1x1": 12,
 			"shrine_bell_1x1": 12,
 			"seawater_filter_1x1": 10
 		}
@@ -127,18 +129,24 @@
 			"blocking": true,
 			"speed_multiplier": 0.0,
 			"color": "#3E8E7E",
-			"note": "塞钱箱供电的电动抽水泵：通电时自动排水分舱，跳闸后立刻停摆。",
+			"note": "需电源覆盖，短路时在泵旁按住 E 复位。",
 			"slot_layer": "floor_solid",
+			"consumes_power": true,
 			"traits": ["powered_pump"]
 		},
 		{
 			"id": "donation_box_1x1",
-			"display_name": "塞钱箱",
+			"display_name": "基础配电箱", "short_name": "配电箱",
+			"art_key": "saisen_box",
+			"cost": 12,
+			"is_power_source": true,
+			"power_range_x": 3, "power_range_y": 1,
+			"power_capacity": 2, "power_trip_threshold_bonus_pct": 0.0,
 			"size": { "x": 1, "y": 1 },
 			"blocking": false,
 			"speed_multiplier": 1.0,
 			"color": "#B04A4A",
-			"note": "全船总电闸：跳闸后回到这里按住 E 合闸。开局固定设施，不可拆除。",
+			"note": "左右 3 格，上下 1 层，带 2 台设备。跳闸时按住 E 合闸。",
 			"slot_layer": "floor_solid",
 			"traits": ["main_breaker"]
 		}

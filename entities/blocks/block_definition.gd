@@ -29,6 +29,12 @@ var build_tab: String = "normal"
 var short_name: String = ""
 ## 建造栏效果说明（可选）。
 var description: String = ""
+var is_power_source: bool = false
+var power_range_x: int = 0
+var power_range_y: int = 0
+var power_capacity: int = 0
+var power_trip_threshold_bonus_pct: float = 0.0
+var consumes_power: bool = false
 
 
 ## 一行摘要，用于 HUD 与方块表面文字。

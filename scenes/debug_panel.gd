@@ -1,0 +1,282 @@
+extends PanelContainer
+## 调试入口只接收注入的系统引用，面板自身只保留工具与 UI 状态。
+signal picking_changed(active: bool)
+
+enum Tool { NONE, WATER, LEAK }
+
+var _host: Node
+var _cycle: GameCycle
+var _crew: CrewSystem
+var _weather: WeatherSystem
+var _events: EventSystem
+var _flood: FloodSystem
+var _hazards: HazardManager
+var _view: GridView
+var _grid: GridModel
+var _body := VBoxContainer.new()
+var _status := Label.new()
+var _mode := Label.new()
+var _weather_list := OptionButton.new()
+var _crew_list := OptionButton.new()
+var _event_list := OptionButton.new()
+var _pause: Button
+var tool := Tool.NONE
+
+
+func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem, weather: WeatherSystem,
+		events: EventSystem, flood: FloodSystem, hazards: HazardManager, view: GridView, grid: GridModel) -> void:
+	hide()
+	name = "DebugPanel"
+	_host = host
+	_cycle = cycle
+	_crew = crew
+	_weather = weather
+	_events = events
+	_flood = flood
+	_hazards = hazards
+	_view = view
+	_grid = grid
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_force_pass_scroll_events = false
+	set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	offset_left = -330
+	offset_right = -12
+	offset_top = 88
+	offset_bottom = -16
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color("101d2aed")
+	bg.set_corner_radius_all(8)
+	bg.set_content_margin_all(10)
+	add_theme_stylebox_override("panel", bg)
+	var box := VBoxContainer.new()
+	add_child(box)
+	box.add_child(_mode)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(scroll)
+	scroll.add_child(_body)
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(_status)
+	_status.clip_text = true
+	_status.text = "就绪"
+	_status.modulate = Color("96e3da")
+	var row := _row()
+	_button(row, "+100 废料", economy.add_scrap.bind(100, ScrapEconomy.REASON_EVENT))
+	_button(row, "+10 奉纳玉", economy.add_spirit_jade.bind(10))
+	row = _row()
+	_button(row, "补满 AP", host.refill_ap)
+	_button(row, "解锁满额编制槽", _unlock)
+	row = _row()
+	_button(row, "一键入夜", advance_phase.bind(GameCycle.Phase.DAY))
+	_button(row, "跳过黑夜", advance_phase.bind(GameCycle.Phase.NIGHT)).name = "SkipNight"
+	_pause = _button(_body, "暂停黑夜", _toggle_pause)
+	_dropdown(_weather_list, "下一夜天气")
+	_weather_list.item_selected.connect(_select_weather)
+	row = _row()
+	_button(row, "分舱注水 +35%", toggle_tool.bind(Tool.WATER))
+	_button(row, "点击格触发破口", toggle_tool.bind(Tool.LEAK))
+	row = _row()
+	_button(row, "全船抽干", flood.drain_all)
+	_button(row, "触发雷暴 EMP", _emp)
+	_dropdown(_crew_list, "同伴管理")
+	row = _row()
+	_button(row, "招入", _manage.bind(true))
+	_button(row, "移出", _manage.bind(false))
+	_dropdown(_event_list, "定向事件")
+	_button(_body, "弹出事件", _open_event)
+	for slot: int in [1, 2]:
+		row = _row()
+		var label := Label.new()
+		label.text = "槽位 %d" % slot
+		row.add_child(label)
+		var path := "user://debug_snapshot_%d.json" % slot
+		_button(row, "保存现场", save_snapshot.bind(path))
+		_button(row, "读取现场", load_snapshot.bind(path))
+	EventBus.phase_changed.connect(_phase_changed)
+	_sync_mode()
+
+
+func _row() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	_body.add_child(row)
+	return row
+
+
+func _button(parent: Control, caption: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.focus_mode = Control.FOCUS_NONE
+	button.pressed.connect(func() -> void:
+		_status.text = button.text + " · 完成"
+		action.call())
+	parent.add_child(button)
+	return button
+
+
+func _dropdown(menu: OptionButton, caption: String) -> void:
+	var label := Label.new()
+	label.text = caption
+	label.modulate = Color("96b8d4")
+	_body.add_child(label)
+	menu.fit_to_longest_item = false
+	menu.clip_text = true
+	menu.focus_mode = Control.FOCUS_NONE
+	_body.add_child(menu)
+
+
+func _fill(menu: OptionButton, cards: Array[Dictionary]) -> void:
+	menu.clear()
+	if menu == _weather_list:
+		menu.add_item("随机（默认）")
+		menu.set_item_metadata(0, &"")
+	for card: Dictionary in cards:
+		var id := StringName(card.id)
+		if menu == _crew_list and (id == _crew.get_captain_id() or not card.role_tags.has(CrewCardRegistry.ROLE_COMPANION)):
+			continue
+		var caption := "%s - %s" % [id, card.title] if menu == _event_list else str(card.name)
+		menu.add_item(caption)
+		menu.set_item_metadata(menu.item_count - 1, id)
+		if menu == _weather_list and id == _host.next_weather:
+			menu.select(menu.item_count - 1)
+
+
+func refresh_catalogs() -> void:
+	_fill(_weather_list, _weather.get_registry().get_all_cards())
+	_fill(_crew_list, _crew.get_registry().get_all_cards())
+	_fill(_event_list, _events.get_registry().get_all_cards())
+
+
+func _select_weather(index: int) -> void:
+	_host.select_next_weather(_weather_list.get_item_metadata(index))
+	_status.text = "下一夜 · " + _weather_list.get_item_text(index)
+
+
+func _unlock() -> void:
+	_crew.unlock_all_slots()
+	_host.refresh_roster()
+
+
+func _manage(recruit: bool) -> void:
+	if _crew_list.selected < 0:
+		_status.text = "无同伴卡"
+		return
+	var id: StringName = _crew_list.get_selected_metadata()
+	if recruit:
+		if not _crew.has_free_crew_slot():
+			_status.text = "编制已满"
+		elif not _crew.recruit_companion(id):
+			_status.text = "已在船或无可用出生格"
+	elif not _crew.dismiss_companion(id):
+		_status.text = "该同伴不在船上"
+	_host.refresh_roster()
+
+
+func _open_event() -> void:
+	if _event_list.selected < 0 or _events.trigger_card(_event_list.get_selected_metadata(), _host.build_event_context()).is_empty():
+		_status.text = "事件不可用"
+
+
+func advance_phase(required: int) -> void:
+	if _cycle.phase != required:
+		_status.text = "当前阶段不可用"
+		return
+	_cycle.force_next_phase()
+
+
+func _phase_changed(phase: int, _old: int) -> void:
+	if phase == GameCycle.Phase.NIGHT and _weather_list.item_count > 0:
+		_weather_list.select(0)
+	_sync_mode()
+
+
+func _toggle_pause() -> void:
+	if _cycle.phase != GameCycle.Phase.NIGHT:
+		_status.text = "仅黑夜可暂停"
+		return
+	_host.set_night_paused(not _host.night_paused)
+	_sync_mode()
+
+
+func _emp() -> void:
+	if not _weather.trigger_power_surge():
+		_status.text = "无在运电源" if not _flood.has_running_source() else "电源受保护或处于结算"
+
+
+func toggle_tool(value: Tool) -> void:
+	tool = Tool.NONE if value == tool else value
+	picking_changed.emit(tool != Tool.NONE)
+	_sync_mode()
+
+
+func _sync_mode() -> void:
+	_pause.text = "恢复黑夜" if _host.night_paused else "暂停黑夜"
+	_mode.text = ["F1   测试面板", "注水点选中   ·   Esc 退出", "破口点选中   ·   Esc 退出"][tool]
+
+
+func _input(event: InputEvent) -> void:
+	if not (OS.has_feature("editor") or OS.is_debug_build()) or _events.is_modal_open():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F1:
+			visible = not visible
+			toggle_tool(Tool.NONE)
+			if visible:
+				refresh_catalogs()
+		elif event.keycode == KEY_ESCAPE and tool != Tool.NONE:
+			toggle_tool(Tool.NONE)
+		else:
+			return
+		get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or tool == Tool.NONE or _events.is_modal_open():
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		get_viewport().set_input_as_handled()
+		if event.pressed:
+			pick(_view.viewport_point_to_grid(event.position))
+
+
+func pick(cell: Vector2i) -> void:
+	if not _grid.is_in_bounds(cell) or _flood.get_compartment_at(cell) == null:
+		_status.text = "请选择有效分舱"
+	elif tool == Tool.WATER:
+		_flood.set_level_at(cell, _flood.get_level_at(cell) + 35.0)
+		_status.text = "当前水位 %.0f%%" % _flood.get_level_at(cell)
+	elif tool == Tool.LEAK:
+		if _grid.get_cell_type(cell) != GridModel.CellType.FLOOR:
+			_status.text = "请选择地板格"
+		else:
+			_status.text = "破口已生成" if _hazards.spawn_at(FloodSystem.LEAK_KIND, cell) else "已有破口或达到上限"
+
+
+func save_snapshot(path: String) -> bool:
+	var payload := JSON.stringify(_host.export_state(), "", true, true)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null or not file.store_string(JSON.stringify({"payload": payload, "sha256": payload.sha256_text()})):
+		_status.text = "现场写入失败"
+		return false
+	file.close()
+	_status.text = "现场已保存"
+	return true
+
+
+func load_snapshot(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		_status.text = "空槽位"
+		return false
+	var envelope: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not envelope is Dictionary or not envelope.get("payload") is String or envelope.payload.sha256_text() != envelope.get("sha256"):
+		_status.text = "现场校验失败"
+		return false
+	var data: Variant = JSON.parse_string(envelope.payload)
+	if not data is Dictionary or not _host.import_state(data):
+		_status.text = "现场损坏或版本不兼容"
+		return false
+	toggle_tool(Tool.NONE)
+	refresh_catalogs()
+	_status.text = "现场已恢复"
+	return true
