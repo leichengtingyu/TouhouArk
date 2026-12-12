@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_sanae",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "“守矢神社海上分社，营业！”",
+      "body": "一条捆着注连绳与纸垂的原木筏顺着浪尖靠了过来。东风谷早苗双脚稳稳踩在筏上，左手拽紧拴在木桩上的麻绳，右手高举长方形白纸御币迎风挥舞：\n“守矢神社海上分社申请合作！只要给我一块甲板和一点材料，祈雨、防跳闸、包排水——我全包了！啊，另外，能让我看看你们的抽水泵吗？我对那个超感兴趣！”",
+      "illustration_key": "evt_crew_sanae_arrival",
+      "speaker_card_id": "sanae",
+      "conditions": [
+        { "type": "min_day", "params": { "day": 5 } },
+        { "type": "min_deck_cells", "params": { "cells": 18 } },
+        { "type": "crew_not_onboard", "params": { "card_id": "sanae" } },
+        { "type": "flag_not_set", "params": { "flag": "declined_sanae" } }
+      ],
+      "options": [
+        {
+          "id": "recruit_sanae",
+          "label": "批准开设海上守矢分社",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 东风谷早苗登船",
+          "conditions": [
+            { "type": "has_free_crew_slot", "params": {} },
+            { "type": "min_spirit_jade", "params": { "amount": 1 } },
+            { "type": "min_scrap", "params": { "amount": 10 } }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "add_spirit_jade", "params": { "amount": -1 } },
+            { "type": "add_scrap", "params": { "amount": -10 } },
+            { "type": "recruit_crew", "params": { "card_id": "sanae" } },
+            { "type": "emit_toast", "params": { "message": "东风谷早苗精神抖擞地登船了！" } }
+          ]
+        },
+        {
+          "id": "defer_sanae",
+          "label": "分社的事先放一放，改天再议",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "emit_toast", "params": { "message": "早苗挥着御币目送方舟远去：“那我下次再来谈合作！”" } }
+          ]
+        },
+        {
+          "id": "decline_sanae",
+          "label": "礼貌婉拒：船上暂时不需要分社",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "set_flag", "params": { "flag": "declined_sanae", "value": true } }
+          ]
+        }
+      ]
+    }
+  ]
+}

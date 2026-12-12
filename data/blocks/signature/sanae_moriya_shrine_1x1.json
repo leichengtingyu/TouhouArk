@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sanae_moriya_shrine_1x1",
+      "name": "守矢风祝祈雨龛",
+      "display_name": "守矢风祝祈雨龛",
+      "short_name": "祈雨龛",
+      "category": "special",
+      "build_tab": "special",
+      "size": [1, 1],
+      "art_key": "sanae_moriya_shrine_1x1",
+      "blocking": true,
+      "speed_multiplier": 0.0,
+      "color": "#2F6DB5",
+      "description": "所在分舱跳闸阈值 +15%（需东风谷早苗在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "sanae",
+      "required_flag": "",
+      "passive_modifiers": [
+        { "scope": "compartment", "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 15.0 }
+      ],
+      "note": "守矢神社的祈雨小神龛：注连绳与纸垂镇住舱内水气，风祝的加护让这一舱更耐深水短路；不占抽水泵配额。"
+    }
+  ]
+}

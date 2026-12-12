@@ -153,7 +153,7 @@ func _test_manifest() -> void:
 	var manifest: Dictionary = ConfigLoader.load_dict(ART_MANIFEST_PATH)
 	_check("美术清单可读", not manifest.is_empty())
 	var sprites: Dictionary = manifest.get("sprites", {}) as Dictionary
-	_check("清单里有 59 条 含专武双版本的贴图", sprites.size() == 59)
+	_check("清单里有 66 条 含专武双版本的贴图", sprites.size() == 66)
 	var loaded: int = 0
 	for key: Variant in sprites.keys():
 		var entry: Dictionary = sprites[key] as Dictionary
@@ -161,7 +161,7 @@ func _test_manifest() -> void:
 		if not texture_path.is_empty() and ResourceLoader.exists(texture_path):
 			if ResourceLoader.load(texture_path) is Texture2D:
 				loaded += 1
-	_check("59 张贴图全部加载成功", loaded == 59)
+	_check("66 张贴图全部加载成功", loaded == 66)
 	_check("清单允许缺图回退白盒", bool(manifest.get("fallback_to_whitebox", false)))
 	_check("清单指定 F3 调试切换", str(manifest.get("debug_toggle_action", "")) == "F3")
 	# 灵梦五态统一 1×1 等高、底边对齐。
@@ -1308,7 +1308,7 @@ func _test_build_partition_art_and_pump_visual_recovery() -> void:
 func _test_companion_art() -> void:
 	var library: CrewArtLibrary = CrewArtLibrary.new()
 	var cached: int = library.load_from_manifest()
-	_check("同伴立绘解析器缓存全部清单条目", cached == 59)
+	_check("同伴立绘解析器缓存全部清单条目", cached == 66)
 
 	var registry: CrewCardRegistry = CrewCardRegistry.new()
 	registry.load_from_file()

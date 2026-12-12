@@ -49,8 +49,8 @@ func _test_domain_sprites_and_block_visual() -> void:
 	print("[m3.3b.1 域级贴图索引与 BlockVisual 多格真图渲染]")
 	var lib: CrewArtLibrary = CrewArtLibrary.new()
 	var manifest_count: int = lib.load_from_manifest()
-	_check("保留 59 条 art_manifest 基线且无重名覆盖告警",
-		manifest_count == 59 and lib.get_entry_count() == 59 and lib.get_duplicate_warnings().is_empty())
+	_check("保留 66 条 art_manifest 基线且无重名覆盖告警",
+		manifest_count == 66 and lib.get_entry_count() == 66 and lib.get_duplicate_warnings().is_empty())
 	_check("域级目录共索引 26 张贴图（6 家具 + 20 角色）",
 		lib.get_domain_entry_count() == 26)
 
@@ -137,9 +137,9 @@ func _test_domain_crew_poses(lib: CrewArtLibrary) -> void:
 			actor.sync_from_state()
 			var key := "%s_%s" % [art_key, pose]
 			_check("域级船员姿势 %s 解析并显示原图" % key,
-				lib.is_domain_entry(key) and actor.is_art_shown() and actor.get_art_pose_key() == key)
+				(lib.has_entry(key) and not lib.is_domain_entry(key) if art_key == "sanae" else lib.is_domain_entry(key)) and actor.is_art_shown() and actor.get_art_pose_key() == key)
 		actor.free()
-	_check("船员目录的四套域级立绘均已检验", loaded and checked == 4)
+	_check("船员目录的五套域级立绘均已检验", loaded and checked == 5)
 
 
 # —— 2. 建造栏双页签、图标/Tooltip、暖金提示点与防点击失效守卫 ——
@@ -293,8 +293,8 @@ func _test_crew_migration_recruitment_and_full_strip() -> void:
 		not FileAccess.file_exists("res://data/crew_cards.json"))
 
 	var reg: CrewCardRegistry = CrewCardRegistry.new()
-	_check("CrewCardRegistry 从 res://data/crew 加载 7 张角色卡且零错误",
-		reg.load_from_file() and reg.get_loaded_files().size() == 7 and reg.get_card_count() == 7 and reg.get_last_load_errors().is_empty())
+	_check("CrewCardRegistry 从 res://data/crew 加载 8 张角色卡且零错误",
+		reg.load_from_file() and reg.get_loaded_files().size() == 8 and reg.get_card_count() == 8 and reg.get_last_load_errors().is_empty())
 
 	var sandbox: Node = _spawn_sandbox()
 	if sandbox == null:

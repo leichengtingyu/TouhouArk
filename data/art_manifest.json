@@ -3,6 +3,55 @@
   "fallback_to_whitebox": true,
   "debug_toggle_action": "F3",
   "sprites": {
+    "sanae_bail": {
+      "texture": "res://assets/sprites/crew/sanae/sanae_bail.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "sanae_idle": {
+      "texture": "res://assets/sprites/crew/sanae/sanae_idle.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "sanae_panic": {
+      "texture": "res://assets/sprites/crew/sanae/sanae_panic.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "sanae_walk": {
+      "texture": "res://assets/sprites/crew/sanae/sanae_walk.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "sanae_work": {
+      "texture": "res://assets/sprites/crew/sanae/sanae_work.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 20
+    },
+    "sanae_moriya_shrine_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/sanae_moriya_shrine_1x1.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "evt_crew_sanae_arrival": {
+      "texture": "res://assets/sprites/events/special/evt_crew_sanae_arrival.png",
+      "grid_span": [1, 1],
+      "scale": [1, 1],
+      "anchor": "center",
+      "z_index": 0
+    },
     "marisa_broom_rack_1x1": {
       "texture": "res://assets/sprites/blocks/signature/marisa_broom_rack_1x1.png",
       "grid_span": [1, 1],

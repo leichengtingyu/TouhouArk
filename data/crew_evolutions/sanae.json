@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "sanae",
+      "signature_evolution": {
+        "required_block_id": "sanae_moriya_shrine_1x1",
+        "evolution_name": "神风佑航",
+        "evolution_summary": "祈雨龛让风祝加护升级：所在分舱跳闸阈值 +18% → +24%，同舱生效泵效率 +15%，干燥舱抢修 +25% 补齐木工短板。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          { "type": "compartment_stat_aura", "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 24.0 },
+          { "type": "compartment_pump_aura", "pump_efficiency_bonus": 0.15 },
+          { "type": "dry_work_bonus", "max_water_pct": 20.0, "repair_speed_bonus": 0.25 }
+        ]
+      }
+    }
+  ]
+}
