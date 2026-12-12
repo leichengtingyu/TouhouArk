@@ -125,6 +125,11 @@ func _process(_delta: float) -> void:
 		_voyage_info.text = "%s · 加权水位 %.1f%% · 剩余 %.1fs\n夜间灾害倍率 ×%.2f\n当前种子 %d\n船长 ID  %s" % [
 			"标准" if v.voyage_mode == "standard" else "无尽", _host.water_ratio() * 100.0,
 			v.remaining(), v.pressure(_cycle.day_index), _host.run_seed, _crew.get_captain_id()]
+		var p: ShipPhysics = _host._ops.physics
+		if p != null:
+			_voyage_info.text += "\n船体 %d×%d · 超跨 %d · %s\n总重 %.2f / 浮力 %.2f · 比 %.3f\n外缘进水 ×%.3f · 底舱进水 ×%.2f\n底舱抢修耗时 ×%.2f · 移速 ×%.2f" % [
+				p.width, p.height, p.excess, p.tier.label, p.total_weight, p.total_buoyancy,
+				p.load_ratio, p.wave, p.tier.inflow, p.tier.repair_seconds, p.tier.move_speed]
 
 
 func _restart_with_seed() -> void:

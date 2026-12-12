@@ -251,6 +251,19 @@ func get_config() -> Dictionary:
 
 # —— 拓扑划分 ——
 
+func _publish_topology() -> void:
+	if _ops != null and _ops.physics != null:
+		_ops.physics.rebuild(_grid, _ops, _compartments, _stat_modifiers)
+	EventBus.compartment_topology_changed.emit(_compartments.size())
+	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
+func _publish_flood() -> void:
+	if _ops != null and _ops.physics != null:
+		_ops.physics.update_water(_compartments, _stat_modifiers)
+	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
 ## 重新扫描全船已建舱室格，划分连通的水密分舱，并按原格子比例守恒迁移已有水量。
 func rebuild_topology() -> void:
 	var snapshot: Array[Dictionary] = []
@@ -266,8 +279,7 @@ func rebuild_topology() -> void:
 	_refresh_breaker_cells()
 	if previous_timer != _overload_buffer_timer:
 		EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
-	EventBus.compartment_topology_changed.emit(_compartments.size())
-	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	_publish_topology()
 
 
 func _build_compartments() -> void:
@@ -566,7 +578,7 @@ func drain_all() -> void:
 	_pending_raw = 0.0
 	for compartment: Compartment in _compartments:
 		compartment.level = 0.0
-	EventBus.flood_updated.emit(0.0, _is_power_tripped)
+	_publish_flood()
 
 
 func _distribute() -> void:
@@ -801,7 +813,7 @@ func set_stat_modifier(
 ) -> bool:
 	var changed: bool = _stat_modifiers.set_modifier(source_id, stat_key, op, value, duration_sec, priority)
 	if changed and _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 	return changed
 
 
@@ -809,7 +821,7 @@ func set_stat_modifier(
 func remove_stat_modifier(source_id: StringName, stat_key: StringName) -> bool:
 	var removed: bool = _stat_modifiers.remove_modifier(source_id, stat_key)
 	if removed and _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 	return removed
 
 
@@ -817,7 +829,7 @@ func remove_stat_modifier(source_id: StringName, stat_key: StringName) -> bool:
 func remove_stat_modifiers_by_source(source_id: StringName) -> int:
 	var removed: int = _stat_modifiers.remove_source(source_id)
 	if removed > 0 and _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 	return removed
 
 
@@ -1004,7 +1016,7 @@ func set_compartment_stat_modifier(
 	elif stat_key == STAT_LEAK_INFLOW_RATE:
 		changed = _stat_modifiers.set_modifier(source_id, leak_inflow_rate_stat_key(compartment_id), op, value, duration_sec)
 	if changed and _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 	return changed
 
 
@@ -1014,7 +1026,7 @@ func remove_compartment_stat_modifiers_by_source(source_id: StringName) -> int:
 		return 0
 	var removed: int = _stat_modifiers.remove_source(source_id) + _pump_modifiers.remove_source(source_id)
 	if removed > 0 and _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 	return removed
 
 
@@ -1097,7 +1109,7 @@ func set_exposed_roof_inflow(source_id: StringName, inflow_per_sec: float) -> vo
 		return
 	_exposed_roof_inflow_sources[source_id] = inflow_per_sec
 	if _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 
 
 ## 按来源移除露天顶棚暴雨渗漏。
@@ -1106,7 +1118,7 @@ func remove_exposed_roof_inflow_by_source(source_id: StringName) -> bool:
 		return false
 	_exposed_roof_inflow_sources.erase(source_id)
 	if _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 	return true
 
 
@@ -1116,7 +1128,7 @@ func clear_exposed_roof_inflows() -> void:
 		return
 	_exposed_roof_inflow_sources.clear()
 	if _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 
 
 ## 只读查询：指定分舱当前生效的露天顶棚暴雨进水速率（原始水量/秒）。
@@ -1169,7 +1181,7 @@ func set_compartment_pump_modifier(
 	else:
 		changed = _pump_modifiers.set_modifier(source_id, stat_key, ModifierStack.Op.MULT, bonus, duration_sec)
 	if changed and _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 
 
 ## 便捷单源钩子：设置或清除某分舱生效抽水泵效率加成。
@@ -1186,7 +1198,7 @@ func remove_compartment_pump_modifier(compartment_id: int, source_id: StringName
 	if compartment_id < 0 or source_id == &"":
 		return
 	if _pump_modifiers.remove_modifier(source_id, pump_efficiency_stat_key(compartment_id)) and _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 
 
 ## 移除某个 source_id 在所有分舱注册的全部抽水泵效率修饰。
@@ -1194,7 +1206,7 @@ func remove_pump_modifiers_by_source(source_id: StringName) -> void:
 	if source_id == &"":
 		return
 	if _pump_modifiers.remove_source(source_id) > 0 and _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 
 
 ## 只读查询：指定分舱当前生效泵的效率倍率（基础 1.0，经 ModifierStack 确定性重算）。
@@ -1339,8 +1351,8 @@ func inject_window_surge(window_cell: Vector2i) -> bool:
 		compartment = _resolve_window_compartment(window_cell)
 	if compartment == null:
 		return false
-	_add_inflow(compartment, get_value("window_surge_amount"))
-	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	_add_inflow(compartment, _stat_modifiers.evaluate(get_value("window_surge_amount"), ShipPhysics.wave_key(compartment.id)))
+	_publish_flood()
 	return false
 
 
@@ -1473,7 +1485,7 @@ func manual_bail(cell: Vector2i, delta: float) -> bool:
 	compartment.level = maxf(compartment.level - raw / compartment.capacity_factor, 0.0)
 	_manual_bail_compartment_id = compartment.id
 	_manual_bail_timer = 0.15
-	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	_publish_flood()
 	return true
 
 
@@ -1483,7 +1495,7 @@ func clear_manual_bail() -> void:
 	_manual_bail_compartment_id = -1
 	_manual_bail_timer = 0.0
 	if was_bailing and _grid != null:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 
 
 ## 通用船员协同舀水：按 manual_bail_rate * rate_mult * delta / capacity_factor 排水，
@@ -1496,7 +1508,7 @@ func crew_bail(cell: Vector2i, delta: float, rate_mult: float = 1.0) -> bool:
 		return false
 	var raw: float = get_value("manual_bail_rate") * rate_mult * delta
 	compartment.level = maxf(compartment.level - raw / compartment.capacity_factor, 0.0)
-	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	_publish_flood()
 	return true
 
 
@@ -1649,7 +1661,7 @@ func _reset_breaker(cell: Vector2i) -> void:
 	_distribute()
 	EventBus.breaker_reset.emit()
 	EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
-	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	_publish_flood()
 
 
 func _check_breaker_trip() -> bool:
@@ -1757,7 +1769,7 @@ func advance(delta: float) -> void:
 				release_crew_breaker_reset()
 
 	if changed:
-		EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+		_publish_flood()
 
 
 func _apply_gravity_seepage(delta: float) -> bool:
@@ -1877,7 +1889,7 @@ func apply_dawn_settlement() -> Dictionary:
 		elif had_buffer:
 			EventBus.overload_buffer_updated.emit(0.0)
 
-	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	_publish_flood()
 	return {"damaged": damaged, "drained": drained, "power_restored": _power_restored_at_dawn}
 
 
@@ -1889,7 +1901,7 @@ func set_level_at(cell: Vector2i, level: float) -> void:
 	if compartment == null:
 		return
 	compartment.level = clampf(level, 0.0, 100.0)
-	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	_publish_flood()
 
 
 ## 向某一格所在分舱注入原始水量（自检与调试用）。
@@ -1898,7 +1910,7 @@ func add_raw_water(cell: Vector2i, raw: float) -> void:
 	if compartment == null:
 		return
 	_add_raw(compartment, raw)
-	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	_publish_flood()
 
 
 # —— EventBus 订阅 ——
@@ -2020,8 +2032,7 @@ func restore_snapshot(data: Dictionary) -> void:
 		for compartment: Compartment in _compartments:
 			compartment.level = float(level_by_id.get(compartment.id, 0.0))
 
-	EventBus.compartment_topology_changed.emit(_compartments.size())
-	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+	_publish_topology()
 
 
 func restore_phase(phase: int, surged: Array) -> void:

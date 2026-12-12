@@ -516,7 +516,7 @@ func get_preview_state(cell: Vector2i) -> Dictionary:
 		reason = _check_current_mode(cell)
 	result["reason"] = reason
 
-	var cost: int = _mode_cost()
+	var cost: int = _mode_cost(cell)
 	result["cost"] = cost
 	var jade_cost: int = 0
 	if _mode == BuildMode.FURNITURE:
@@ -558,12 +558,12 @@ func _preview_shape(cell: Vector2i) -> Dictionary:
 
 
 ## 当前模式的建造成本（拆除模式不花钱）。
-func _mode_cost() -> int:
+func _mode_cost(cell: Vector2i) -> int:
 	if _ops == null:
 		return 0
 	match _mode:
 		BuildMode.EXPAND_DECK:
-			return _ops.get_cost_expand()
+			return _ops.get_cost_expand(cell.x)
 		BuildMode.BUILD_LADDER:
 			return _ops.get_cost_ladder()
 		BuildMode.BUILD_HULL_WALL:
@@ -573,7 +573,8 @@ func _mode_cost() -> int:
 		BuildMode.BUILD_PARTITION:
 			return _ops.get_cost_partition()
 		BuildMode.BUILD_UPPER:
-			return _ops.get_cost_upper()
+			var deck := _ops.get_deck_at_row(cell.y)
+			return _ops.get_cost_upper(deck.index, cell.x) if deck != null else _ops.get_cost_upper()
 		BuildMode.REMOVE, BuildMode.NONE:
 			return 0
 		_:
@@ -584,8 +585,14 @@ func _mode_cost() -> int:
 
 
 ## 预览状态没变就不重复广播，避免每次鼠标移动都刷 HUD。
+var deck_quote := 0
+
+
 func _emit_preview(state: int, cell: Vector2i, reason: StringName, detail: StringName) -> void:
-	var key: String = "%d|%d,%d|%s|%s" % [state, cell.x, cell.y, reason, detail]
+	deck_quote = 0
+	if state != PreviewState.BAD and cell.x >= 0 and _mode in [BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER]:
+		deck_quote = _mode_cost(cell)
+	var key := "%d|%d,%d|%s|%s|%d" % [state, cell.x, cell.y, reason, detail, deck_quote]
 	if key == _last_preview_key:
 		return
 	_last_preview_key = key
@@ -833,7 +840,7 @@ func _try_expand_deck(cell: Vector2i) -> bool:
 	var deck_index: int = deck.index
 	var column: int = cell.x
 	return _pay_and_apply(
-		_ops.get_cost_expand(),
+		_ops.get_cost_expand(column),
 		func() -> bool: return _ops.apply_expand_deck(deck_index, column),
 		cell,
 		Vector2i(1, 2),
@@ -924,7 +931,7 @@ func _try_build_upper_deck(cell: Vector2i) -> bool:
 	var deck_index: int = deck.index
 	var column: int = cell.x
 	return _pay_and_apply(
-		_ops.get_cost_upper(),
+		_ops.get_cost_upper(deck_index, column),
 		func() -> bool: return _ops.apply_build_upper_deck(deck_index, column),
 		cell,
 		Vector2i(1, 2),

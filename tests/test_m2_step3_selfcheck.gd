@@ -115,7 +115,7 @@ func _build_three_decks(sandbox: Node) -> void:
 	var _unused := ops
 
 
-func _build_five_decks(sandbox: Node) -> void:
+func _build_four_decks(sandbox: Node) -> void:
 	var economy: ScrapEconomy = sandbox.get("_economy") as ScrapEconomy
 	var controller: BuildController = sandbox.get("_controller") as BuildController
 	economy.add_scrap(9000, &"test_setup")
@@ -130,9 +130,9 @@ func _build_five_decks(sandbox: Node) -> void:
 	controller._try_build_ladder(Vector2i(5, 0))
 	for x: int in range(4, 8):
 		controller._try_build_upper_deck(Vector2i(x, -1))
-	controller._try_build_ladder(Vector2i(5, -3))
-	for x: int in range(4, 8):
-		controller._try_build_upper_deck(Vector2i(x, -4))
+	# 17 列甲板加两侧外窗，在 768 像素视口仍触发自动缩放保底区间。
+	for x: int in range(10, 20):
+		controller._try_expand_deck(Vector2i(x, 8))
 
 
 # —— 1. 安全区自动框选数学断言 ——
@@ -186,19 +186,19 @@ func _test_safe_overview_framing() -> void:
 	_check("3 层船底龙骨不触底越界", bot3.y <= safe3.end.y + 0.5)
 	_check("3 层左右外窗落在安全宽度内", top3.x >= safe3.position.x - 0.5 and bot3.x <= safe3.end.x + 0.5)
 
-	# 3) 5 层极限高船体 + 宽体
-	_build_five_decks(sandbox)
+	# 3) 4 层极限高船体 + 宽体
+	_build_four_decks(sandbox)
 	cam.snap_to_target()
-	var f5: Dictionary = cam.compute_safe_overview_frame(Rect2(), VIEWPORT_SIZE)
-	var hull5: Rect2 = f5["hull_rect"]
-	var safe5: Rect2 = f5["safe_rect"]
-	var top5: Vector2 = cam.world_to_screen(hull5.position, VIEWPORT_SIZE)
-	var bot5: Vector2 = cam.world_to_screen(hull5.end, VIEWPORT_SIZE)
-	_check("5 层高船自动缩小至 [auto_fit_min_zoom, min_zoom) 区间保底",
+	var f4: Dictionary = cam.compute_safe_overview_frame(Rect2(), VIEWPORT_SIZE)
+	var hull4: Rect2 = f4["hull_rect"]
+	var safe4: Rect2 = f4["safe_rect"]
+	var top4: Vector2 = cam.world_to_screen(hull4.position, VIEWPORT_SIZE)
+	var bot4: Vector2 = cam.world_to_screen(hull4.end, VIEWPORT_SIZE)
+	_check("4 层高船自动缩小至 [auto_fit_min_zoom, min_zoom) 区间保底",
 		cam.zoom.x >= float(cfg["auto_fit_min_zoom"]) - 0.001 and cam.zoom.x < float(cfg["min_zoom"]))
-	_check("5 层船顶檐依然完整处于安全区顶部之下", top5.y >= safe5.position.y - 0.5)
-	_check("5 层船底龙骨依然完整处于安全区底部之上", bot5.y <= safe5.end.y + 0.5)
-	_check("5 层左右外窗依然处于安全宽度内", top5.x >= safe5.position.x - 0.5 and bot5.x <= safe5.end.x + 0.5)
+	_check("4 层船顶檐依然完整处于安全区顶部之下", top4.y >= safe4.position.y - 0.5)
+	_check("4 层船底龙骨依然完整处于安全区底部之上", bot4.y <= safe4.end.y + 0.5)
+	_check("4 层左右外窗依然处于安全宽度内", top4.x >= safe4.position.x - 0.5 and bot4.x <= safe4.end.x + 0.5)
 
 	# 4) 宽体扩建（横跨 12 列）
 	var wide_hull: Rect2 = Rect2(0.0, 0.0, 12.0 * 64.0, 3.0 * 64.0)
@@ -637,7 +637,7 @@ func _test_wide_horizontal_expansion_and_backdrop() -> void:
 		occ_breaker != null and occ_breaker.block_type == M2DeckOps.BREAKER_BOX_BLOCK_ID)
 
 	# 连续向左/右扩建超出原 2..9 受限宽度（x=1 与 x=10..14 均可扩建）
-	_check("放宽后甲板列范围涵盖 x = 1..14", ops.get_deck_column_range() == Vector2i(1, 14))
+	_check("放宽后甲板列范围涵盖 x = 1..30", ops.get_deck_column_range() == Vector2i(1, 30))
 	var wide_ok: bool = true
 	for x: int in [3, 2, 1, 8, 9, 10, 11, 12, 13, 14]:
 		if not controller._try_expand_deck(Vector2i(x, 8)):
@@ -683,7 +683,7 @@ func _test_backdrop_coverage_and_whitebox() -> void:
 	var cam: CameraRig = sandbox.get("_camera") as CameraRig
 	var view: GridView = sandbox.get("_view") as GridView
 	cam.set_viewport_size_override(VIEWPORT_SIZE)
-	_build_five_decks(sandbox)
+	_build_four_decks(sandbox)
 	cam.snap_to_target()
 	view.refresh_backdrop_fit()
 

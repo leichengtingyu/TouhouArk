@@ -192,6 +192,7 @@ func _ready() -> void:
 	_hud.bind_crew_strip_view(_view)
 	_hud.bind_hazard_manager(_hazards)
 	_hud.bind_grid(_grid)
+	_hud.add_child(ShipReadout.new(_ops.physics, _controller))
 
 	_weather = WeatherSystem.new()
 	run_seed = int(config.get("weather_seed", WeatherSystem.DEFAULT_RUN_SEED)) if launch_seed == null else int(launch_seed)
@@ -272,6 +273,7 @@ func _load_config() -> Dictionary:
 	var config: Dictionary = ConfigLoader.load_dict(M1_CONFIG_PATH)
 	var m2_config: Dictionary = ConfigLoader.load_dict(M2_CONFIG_PATH)
 	config.merge(m2_config, true)
+	ShipPhysics.configure(config)
 	return config
 
 

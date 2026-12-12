@@ -85,6 +85,8 @@ class DeckInfo:
 	var slab_row: int = 0
 
 
+var physics: ShipPhysics
+var _row_period: int
 var _grid: GridModel = null
 var _registry: DeckRegistry = null
 var _decks: Array[DeckInfo] = []
@@ -114,18 +116,19 @@ var _furniture_cost_cache: Dictionary = {}
 ## 绑定网格与 M2 配置。
 func setup(grid: GridModel, config: Dictionary) -> bool:
 	_grid = grid
+	physics = ShipPhysics.new(config.ship_physics) if config.has("ship_physics") else null
 	_registry = DeckRegistry.new()
 
 	var decks_cfg: Dictionary = ConfigLoader.get_dict(config, "decks")
 	var base_floor_row: int = ConfigLoader.get_int(decks_cfg, "base_floor_row", 8)
-	var row_period: int = maxi(ConfigLoader.get_int(decks_cfg, "row_period", 3), 3)
-	var max_decks: int = clampi(ConfigLoader.get_int(decks_cfg, "max_decks", 5), 1, 8)
+	_row_period = maxi(ConfigLoader.get_int(decks_cfg, "row_period", 3), 3)
+	var max_decks := ConfigLoader.get_int(decks_cfg, "max_decks", 1)
 
 	_decks.clear()
 	for index: int in range(max_decks):
 		var info: DeckInfo = DeckInfo.new()
 		info.index = index
-		info.floor_row = base_floor_row - row_period * index
+		info.floor_row = base_floor_row - _row_period * index
 		info.window_row = info.floor_row - 1
 		info.slab_row = info.floor_row - 2
 		_decks.append(info)
@@ -213,16 +216,22 @@ func get_ladder_rows() -> Array[int]:
 	return _slab_rows
 
 
-func get_cost_expand() -> int:
-	return _cost_expand
+func get_cost_expand(column: int = -1) -> int:
+	return _cost_expand + _surcharge(0, column)
+
+
+func _surcharge(deck_index: int, column: int) -> int:
+	if physics == null or column < 0:
+		return 0
+	return physics.surcharge(get_built_columns(deck_index), column)
 
 
 func get_cost_ladder() -> int:
 	return _cost_ladder
 
 
-func get_cost_upper() -> int:
-	return _cost_upper
+func get_cost_upper(deck_index: int = -1, column: int = -1) -> int:
+	return _cost_upper + _surcharge(deck_index, column)
 
 
 func get_cost_hull_wall() -> int:
@@ -738,7 +747,7 @@ func apply_expand_deck(deck_index: int, column: int) -> bool:
 	]
 	for cell: Vector2i in cells:
 		_grid.set_cell_type(cell, GridModel.CellType.FLOOR)
-	_registry.add_segment(KIND_HORIZONTAL, cells, _cost_expand, deck_index, column)
+	_registry.add_segment(KIND_HORIZONTAL, cells, get_cost_expand(column), deck_index, column)
 	_registry.add_built_column(deck.index, column)
 	_refresh_windows()
 	if should_make_partition:
@@ -804,6 +813,8 @@ func apply_build_hull_wall(cell: Vector2i) -> bool:
 
 ## 加盖上层甲板（1×2）的校验。
 func check_build_upper_deck(deck_index: int, column: int) -> StringName:
+	if physics != null and deck_index >= physics.config.canvas.max_height:
+		return ERR_OUT_OF_BOUNDS
 	var deck: DeckInfo = _deck_at(deck_index)
 	if deck == null:
 		return ERR_NO_TARGET
@@ -882,7 +893,7 @@ func apply_build_upper_deck(deck_index: int, column: int) -> bool:
 		_grid.set_cell_type(slab_cell, GridModel.CellType.LADDER)
 	elif slab_type == GridModel.CellType.VOID or slab_type == GridModel.CellType.WINDOW:
 		_grid.set_cell_type(slab_cell, GridModel.CellType.DECK_SLAB)
-	_registry.add_segment(KIND_UPPER, cells, _cost_upper, deck_index, column)
+	_registry.add_segment(KIND_UPPER, cells, get_cost_upper(deck_index, column), deck_index, column)
 	_registry.add_built_column(deck.index, column)
 	_refresh_windows()
 	if should_make_partition:
@@ -1541,6 +1552,20 @@ func restore_snapshot(data: Dictionary) -> bool:
 		if reg_data is Dictionary:
 			if not _registry.deserialize(reg_data as Dictionary):
 				return false
+	if physics != null:
+		# 旧存档的列坐标不变，右侧新列在稀疏网格中默认为 VOID。
+		_grid.width = int(physics.config.canvas.max_width) + 2 * _reserved_edge_columns
+		var limit := int(physics.config.canvas.max_height)
+		_decks.resize(limit)
+		_slab_rows.resize(limit - 1)
+		if not get_built_columns(limit).is_empty():
+			var legacy := DeckInfo.new()
+			legacy.index = limit
+			legacy.floor_row = _decks.back().floor_row - _row_period
+			legacy.window_row = legacy.floor_row - 1
+			legacy.slab_row = legacy.window_row - 1
+			_slab_rows.append(_decks.back().slab_row)
+			_decks.append(legacy)
 	_removed_partitions.clear()
 	var raw_removed: Variant = data.get("removed_partitions", {})
 	if raw_removed is Dictionary:

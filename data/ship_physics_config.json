@@ -1,0 +1,19 @@
+{
+	"canvas": { "max_width": 30, "max_height": 4 },
+	"span_stress": {
+		"safe_span_width": 8, "extra_scrap_per_cell": 2,
+		"first_outer_wave_mult": 1.15, "wave_step": 0.025, "max_outer_wave_mult": 1.6
+	},
+	"buoyancy_draft": {
+		"base_buoyancy_per_hull_cell": 10,
+		"deck_column_weight": 2,
+		"default_block_weight": 1,
+		"block_weights": { "bulkhead_2x2": 4, "donation_box_1x1": 3, "pump_1x1": 2 },
+		"floodwater_weight_per_full_cell": 5,
+		"tiers": [
+			{ "id": "normal", "label": "正常", "color": "a9efdb", "min_ratio": 0, "inflow": 1, "repair_seconds": 1, "move_speed": 1 },
+			{ "id": "heavy", "label": "重载", "color": "ffcc62", "min_ratio": 0.85, "inflow": 1.12, "repair_seconds": 1.1, "move_speed": 0.92 },
+			{ "id": "deep", "label": "深吃水", "color": "ff8179", "min_ratio": 1.10, "inflow": 1.35, "repair_seconds": 1.3, "move_speed": 0.75 }
+		]
+	}
+}

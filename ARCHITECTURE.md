@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M4-1 船长选择与动态招募 · 开发基线 7103af5（m3-step4b-clean 后的灵梦登船图 v3）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M4-2 船体物理与大船画布 · 开发基线 ed674f9（m4-step1-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -49,6 +49,16 @@ Godot 4.7.2 stable · M4-1 船长选择与动态招募 · 开发基线 7103af5�
 - 正常开局由场景入口生成有符号 64 位种子，统一注入天气和事件系统，夜间灾害继续由天气系统派生独立流。快照以十进制字符串保留种子、天气和灾害 RNG 状态，事件保留抽选序号。旧 F1 现场缺少顶层 run_seed 时沿用其事件种子。F1 可以输入指定种子并重开当前航程模式。
 - `scenes/navigation_overlay.gd` 提供标题、系统菜单和覆盖确认。正常启动显示标题，无头直载沿用原沙盒流程。Esc 遇到事件模态时交给事件层，有 F1 点选或建造工具时优先取消工具，随后才能开关菜单。菜单和标题暂停底层模拟及世界输入。
 - 无头自检通过挂树前设置 `formal_save_path` 注入临时路径，默认直载沙盒跳过正式槽。`launch_seed` 可显式锁定种子，`show_navigation` 可显式启用覆盖层以测试真实按钮。F1 现场槽继续使用自己的独立协议和路径。
+
+## M4-2 画布、造价与分舱物理
+
+- 主场景合并基础配置后调用 `ShipPhysics.configure(world, rules)`。默认由 ConfigLoader 读取 `data/ship_physics_config.json`，自检可传入完整规则字典。标准和无尽共用画布，以便通关后原船继续航行。独立 M2 历史场景仍可只加载旧配置。
+- `canvas.max_width` 是可建列数。GridModel 宽度另含两侧各一列舷窗，保留初始坐标。`max_height` 是甲板层数，M2DeckOps 从底层行与层距推导负行。CameraRig 按实际网格内非空船体、平台及占位包围盒与平移留白限位。
+- `core/ship_physics.gd` 由 M2DeckOps 持有。报价按目标层已建列的左右端点计算，向外新增时收取基础价加建成后超宽格数乘 `extra_scrap_per_cell`，内部补洞不加价。BuildController 预览和扣款共用报价，DeckRegistry 记录实付，拆除按原甲板退费率向下取整。
+- 全船跨度取各层最左至最右的闭区间。超宽第一格采用 `first_outer_wave_mult`，此后每格增加 `wave_step`，封顶于 `max_outer_wave_mult`。触达全船任一端点的水密舱均为外缘，同一舱只计一次。
+- `buoyancy_draft` 按底层已建列（每列一格底板）计算浮力。总重为各层已建列自重、每个占位实例的重量和各舱积水重量之和。`block_weights` 按方块 ID 覆盖默认重量。积水按舱内格数乘水位比例再乘满格水重。总重除以不低于 1 的浮力得到吃水比。`tiers` 从 0 起按 `min_ratio` 升序排列，等于阈值即进入新档。
+- FloodSystem 在拓扑变化和快照恢复后重算结构，发布水位前重算水重。只有换档或重建时才替换 ModifierStack 的 `ship.wave` 和 `ship.draft` 来源。破口、舷窗涌水按分舱生效，外缘和底舱的 MULT 增量相加。触及底层地板的分舱（含打通的中庭）另修正 `hazard.repair_seconds` 与 `crew.move_speed`，船长和同伴共享。独立上舱免底舱惩罚。
+- 正式存档、F1 和撤销共用原快照，不写入派生读数。恢复旧网格时向右扩容，已有第五层仍参与分舱及计重，禁止再加盖第五层。`scenes/ship_readout.gd` 在右下显示档位、跨度和悬停实价。F1 显示分项倍率，物理自检见 `tests/test_ship_physics_selfcheck.tscn`。
 
 ## M4-1 船长与招募协议
 
@@ -116,9 +126,7 @@ Godot 4.7.2 stable · M4-1 船长选择与动态招募 · 开发基线 7103af5�
 
 用 AGENT.md 指定的 Godot 控制台执行 `--headless --path E:\TouhouArk --import`。退出码为 0 后，将导入参数依次换为每个 `res://tests/*.tscn` 的实际场景路径，确保加载 EventBus。禁止脚本直跑。逐场检查 stdout 与 stderr，要求退出码 0、0 failed、0 条 `SCRIPT ERROR` 与 0 条运行时 `ERROR:`。
 
-Step 3c-fix + F1 v1 为 M1 四套 291 项、M2 三套 1870 项、M3 四套 592 项，共 11 套 2753 项，比未锁档 3c 净增 28 项，预期 0 failed。界面布局、贴图贴底与夜间同伴表现另按 STATUS.md 做 F5 实机复核。
-
-M3-3c 拓展卡带合入后仍为 11 套，实测 2781 项通过。域内容自检验证船员域图五态，事件自检覆盖全量插图及七份登船卡，天气自检比较 F1 下拉与运行时船员及事件目录。
+最新套数与断言总数见 STATUS.md，按实际场景结果行汇总。
 
 ## 协议速查表
 

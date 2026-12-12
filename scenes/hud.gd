@@ -348,9 +348,9 @@ func enable_m2(config: Dictionary) -> void:
 
 	# 建造工具：按钮末尾字母提示快捷键。
 	var key_labels: Array = BuildController.TOOL_KEY_LABELS
-	_add_tool_button("扩建%d·%s" % [cost_expand, key_labels[0]], BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
+	_add_tool_button("扩建%d起·%s" % [cost_expand, key_labels[0]], BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
 	_add_tool_button("梯子%d·%s" % [cost_ladder, key_labels[1]], BuildController.BuildMode.BUILD_LADDER, "hud_icon_ladder")
-	_add_tool_button("上层%d·%s" % [cost_upper, key_labels[2]], BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
+	_add_tool_button("上层%d起·%s" % [cost_upper, key_labels[2]], BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
 	_add_tool_button("承重舱壁%d·%s" % [cost_hull_wall, key_labels[3]], BuildController.BuildMode.BUILD_HULL_WALL)
 	_add_tool_button("高架平台%d·%s" % [cost_platform, key_labels[4]], BuildController.BuildMode.BUILD_PLATFORM)
 	_add_tool_button("隔墙%d·%s" % [cost_partition, key_labels[5]], BuildController.BuildMode.BUILD_PARTITION, "hud_icon_partition")

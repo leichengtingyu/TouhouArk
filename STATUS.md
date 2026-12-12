@@ -1,17 +1,16 @@
 # STATUS.md · TouhouArk 交接
 
 ## 当前里程碑
+- M4-2 基于 ed674f9（m4-step1-clean），标准与无尽共用 30×4 可建画布。旧档保留已有第五层，禁止继续向该层加盖。
 
-- M4-1 基于 7103af5 完成全员自选船长、开局物资加成协议和动态招募。8 位正式船长使用同一套初始物资和甲板。
+## 核心文件
+- data/ship_physics_config.json、core/ship_physics.gd、m2_deck_ops.gd、flood_system.gd 负责画布、按层报价、全船外缘压力与底舱吃水修饰器。
+- scenes/m2_sandbox.gd、build_controller.gd、hud.gd、ship_readout.gd、debug_panel.gd 接入实付费用、HUD 与 F1 读数。协议见 ARCHITECTURE.md。
 
-## 模块与内容
+## 自检与待验
+- Godot 4.7.2 无头导入与 16 套场景均退出 0，3213 项通过，0 failed、0 SCRIPT ERROR、0 ERROR。
+- 旧 15 套实测 3158 项（原记录 3137），更新 M2 镜头和 M3 家具叠加预期。新增 test_ship_physics_selfcheck 净增 55 项。
+- 待 F5 检查满宽拖看、建造报价可读性和重载、深吃水时的移动与抢修手感。
 
-- CrewCardRegistry、CrewSystem、Player 与 CaptainFormView 装配所选船长的数据、特质、姿态和专武资格。
-- NavigationOverlay、VoyageSession、SaveManager 与 F1 同步船长选择、正式存档及指定种子重开。
-- 复用 milestone_recruit_reimu，登记并使用灵梦登船图 v3。选中的船长由在船条件排除出招募池。
-
-## 验证与交接
-
-- M4-1 自检覆盖全部船长、768×640 滚动布局、虚构卡带加成、非灵梦开局招募、F1 重开及新旧存档。
-- Godot 4.7.2 无头导入退出 0。15 套自检，3137 通过（净增 74），0 失败、0 SCRIPT ERROR、0 ERROR。
-- 待人工验收并锁档。
+## 下一步
+- 实机验收并校准 JSON 参数后由人类锁档。

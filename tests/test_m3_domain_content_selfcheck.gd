@@ -233,6 +233,8 @@ func _test_six_special_furniture_and_rollback() -> void:
 		crew.recruit_companion(id)
 		crew.set_evolved(id, false)
 	var base_leak: float = flood.get_effective_leak_inflow_rate()
+	# 11 列船两舱都在外缘。全船锚先结算，舱内冰柜与外缘压力同属 MULT 加区。
+	var edge_factor := ops.physics.wave
 	var base_trip_l: float = flood.get_compartment_effective_power_trip_threshold_pct(comp_l.id)
 	var base_trip_r: float = flood.get_compartment_effective_power_trip_threshold_pct(comp_r.id)
 	var base_pump_l: float = flood.get_compartment_pump_efficiency_multiplier(comp_l.id)
@@ -242,14 +244,14 @@ func _test_six_special_furniture_and_rollback() -> void:
 	controller.select_block(&"palanquin_anchor_2x1")
 	_check("建造 2x1 圣辇船镇流锚 (4,8) 成功", controller.place_at(Vector2i(4, 8)))
 	_check("镇流锚全船破洞进水速率 -15% 生效",
-		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(comp_l.id), base_leak * 0.85) \
-		and is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(comp_r.id), base_leak * 0.85))
+		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(comp_l.id), base_leak * 0.85 * edge_factor) \
+		and is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(comp_r.id), base_leak * 0.85 * edge_factor))
 
 	# 2) 凝霜冰柜 1x1：左舱进水再 -25% 且泵效 -15%，右舱不受影响
 	controller.select_block(&"frost_freezer_1x1")
 	_check("左舱建造凝霜冰柜 (6,8) 成功", controller.place_at(Vector2i(6, 8)))
 	_check("凝霜冰柜分舱双刃剑生效：左舱进水再降且泵效 -15%",
-		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(comp_l.id), base_leak * 0.85 * 0.75) \
+		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(comp_l.id), base_leak * 0.85 * (edge_factor - 0.25)) \
 		and is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(comp_l.id), base_pump_l - 0.15))
 
 	# 3) 应急蓄电柜 1x1：本机阈值 +20%，全船上限 2 座
