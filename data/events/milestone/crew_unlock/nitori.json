@@ -1,0 +1,76 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "milestone_recruit_nitori",
+			"pool": "milestone",
+			"priority": 80,
+			"weight": 100,
+			"unique_per_run": false,
+			"cooldown_days": 3,
+			"title": "“这艘船的水泵归河童工业承包了！”",
+			"body": "清晨浓雾里传来突突作响的木制螺旋桨声。河城荷取划着一艘塞满铜管、扳手和半袋黄瓜的改装小艇靠上船舷，扶起护目镜朝舱里指指点点：\n“哎呀，盟友！你这水泵装得太凑合了——批我一个工位和一点研发费，我带着整套河童工具箱上船，保你抽水效率立竿见影！”",
+			"illustration_key": "evt_crew_nitori_arrival",
+			"speaker_card_id": "nitori",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "nitori" } },
+				{ "type": "flag_not_set", "params": { "flag": "declined_nitori" } },
+				{ "type": "min_day", "params": { "day": 3 } },
+				{ "type": "min_block_count", "params": { "block_id": "pump_1x1", "count": 1 } }
+			],
+			"options": [
+				{
+					"id": "recruit_nitori",
+					"label": "批下工位，正式邀请荷取登船",
+					"effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -8 · 河城荷取登船（同舱泵效 +25% / 手修略慢）",
+					"conditions": [
+						{ "type": "has_free_crew_slot", "params": {} },
+						{ "type": "min_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "min_scrap", "params": { "amount": 8 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_spirit_jade", "params": { "amount": -1 } },
+						{ "type": "add_scrap", "params": { "amount": -8 } },
+						{ "type": "recruit_crew", "params": { "card_id": "nitori" } },
+						{ "type": "emit_toast", "params": { "message": "河城荷取正式登船！河童工坊开张！" } }
+					]
+				},
+				{
+					"id": "defer_nitori",
+					"label": "船舱还没收拾好，过几天再来吧",
+					"effect_hint": "无资源消耗，3 天后可再次造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "emit_toast", "params": { "message": "荷取划艇暂别，数日后再来谈合作。" } }
+					]
+				},
+				{
+					"id": "decline_nitori",
+					"label": "婉拒入伙，花点小钱买套二手泵阀",
+					"effect_hint": "废料 -4 · 2 天内全船泵效 +12% · 本局不再造访",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 4 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.12,
+								"duration_days": 2
+							}
+						},
+						{ "type": "set_flag", "params": { "flag": "declined_nitori", "value": true } },
+						{ "type": "emit_toast", "params": { "message": "购入河童二手泵阀：2 天内泵效 +12%" } }
+					]
+				}
+			]
+		}
+	]
+}

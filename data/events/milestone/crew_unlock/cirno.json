@@ -1,0 +1,73 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "milestone_recruit_cirno",
+			"pool": "milestone",
+			"priority": 75,
+			"weight": 100,
+			"unique_per_run": false,
+			"cooldown_days": 3,
+			"title": "“这片海的漏水归最强冰精冻住了！”",
+			"body": "一块冒着白气的歪斜浮冰“咚”地撞上船舷。琪露诺叉着腰稳稳站在冰块中央，身后六片冰晶翅膀哗啦作响，裙边还别着一只冻成冰坨的小青蛙：\n“喂！这艘木头船到处漏水太逊了！分我半格地板和一点零花钱，本天才直接把破洞全冻成冰块——怎么，不信本小姐是最强的吗？！”",
+			"illustration_key": "evt_crew_cirno_arrival",
+			"speaker_card_id": "cirno",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "cirno" } },
+				{ "type": "flag_not_set", "params": { "flag": "declined_cirno" } },
+				{ "type": "min_day", "params": { "day": 3 } }
+			],
+			"options": [
+				{
+					"id": "recruit_cirno",
+					"label": "欢迎“最强”冰精上船帮忙",
+					"effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -4 · 琪露诺登船（最低废料启动门槛）",
+					"conditions": [
+						{ "type": "has_free_crew_slot", "params": {} },
+						{ "type": "min_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "min_scrap", "params": { "amount": 4 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_spirit_jade", "params": { "amount": -1 } },
+						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{ "type": "recruit_crew", "params": { "card_id": "cirno" } },
+						{ "type": "emit_toast", "params": { "message": "琪露诺大摇大摆地登船了！" } }
+					]
+				},
+				{
+					"id": "defer_cirno",
+					"label": "你先在外面把海冻住再说，改天再聊",
+					"effect_hint": "无资源消耗，3 天后可再次造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "emit_toast", "params": { "message": "琪露诺踩着浮冰气鼓鼓地漂走了。" } }
+					]
+				},
+				{
+					"id": "decline_cirno",
+					"label": "婉拒登船，顺手借她的寒气封一波船缝",
+					"effect_hint": "废料 +4 · 今夜全船进水速率 -12% · 本局不再造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 4 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": -0.12,
+								"duration_days": 1
+							}
+						},
+						{ "type": "set_flag", "params": { "flag": "declined_cirno", "value": true } },
+						{ "type": "emit_toast", "params": { "message": "寒气封缝：今夜进水速率 -12%" } }
+					]
+				}
+			]
+		}
+	]
+}

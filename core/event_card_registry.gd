@@ -27,6 +27,10 @@ const COND_MIN_SPIRIT_JADE: String = "min_spirit_jade"
 const COND_MIN_DECK_CELLS: String = "min_deck_cells"
 const COND_FORECAST_HAS_CHIP: String = "forecast_has_chip"
 const COND_HAS_CREW_TRAIT: String = "has_crew_trait"
+const COND_FREE_SLOT: String = "has_free_crew_slot"
+const COND_BLOCK_COUNT: String = "min_block_count"
+const COND_CREW_ONBOARD: String = "crew_onboard"
+const COND_CREW_NOT_ONBOARD: String = "crew_not_onboard"
 const COND_FLAG_IS: String = "flag_is"
 const COND_FLAG_NOT_SET: String = "flag_not_set"
 
@@ -38,6 +42,10 @@ const ALLOWED_CONDITION_TYPES: Array[String] = [
 	COND_MIN_DECK_CELLS,
 	COND_FORECAST_HAS_CHIP,
 	COND_HAS_CREW_TRAIT,
+	COND_FREE_SLOT,
+	COND_BLOCK_COUNT,
+	COND_CREW_ONBOARD,
+	COND_CREW_NOT_ONBOARD,
 	COND_FLAG_IS,
 	COND_FLAG_NOT_SET,
 ]
@@ -47,6 +55,7 @@ const EFF_ADD_SPIRIT_JADE: String = "add_spirit_jade"
 const EFF_MODIFY_HULL: String = "modify_hull"
 const EFF_ADD_TEMP_MODIFIER: String = "add_temp_modifier"
 const EFF_SET_FLAG: String = "set_flag"
+const EFF_RECRUIT: String = "recruit_crew"
 const EFF_EMIT_TOAST: String = "emit_toast"
 
 const ALLOWED_EFFECT_TYPES: Array[String] = [
@@ -55,6 +64,7 @@ const ALLOWED_EFFECT_TYPES: Array[String] = [
 	EFF_MODIFY_HULL,
 	EFF_ADD_TEMP_MODIFIER,
 	EFF_SET_FLAG,
+	EFF_RECRUIT,
 	EFF_EMIT_TOAST,
 ]
 
@@ -306,6 +316,24 @@ static func _normalize_condition_entry(owner_tag: String, entry: Variant) -> Dic
 				push_warning("EventCardRegistry: %s 的 has_crew_trait 缺少 trait_type" % owner_tag)
 				return {}
 			norm_params = {"trait_type": trait_type}
+		COND_FREE_SLOT:
+			if not p.is_empty():
+				push_warning("EventCardRegistry: %s 的 has_free_crew_slot 不接收参数" % owner_tag)
+				return {}
+		COND_BLOCK_COUNT:
+			var block: Variant = p.get("block_id")
+			var count: Variant = p.get("count")
+			if not (block is String) or String(block).strip_edges().is_empty() \
+				or not _is_int_value(count) or int(count) < 1:
+				push_warning("EventCardRegistry: %s 的 min_block_count 需要 block_id 与正整数 count" % owner_tag)
+				return {}
+			norm_params = {"block_id": String(block).strip_edges(), "count": int(count)}
+		COND_CREW_ONBOARD, COND_CREW_NOT_ONBOARD:
+			var member: Variant = p.get("card_id")
+			if not (member is String) or String(member).strip_edges().is_empty():
+				push_warning("EventCardRegistry: %s 的 %s 需要非空字符串 card_id" % [owner_tag, cond_type])
+				return {}
+			norm_params = {"card_id": String(member).strip_edges()}
 		COND_FLAG_IS:
 			var flag_name: String = str(p.get("flag", "")).strip_edges()
 			if flag_name == "":
@@ -392,6 +420,12 @@ static func _normalize_effect_entry(owner_tag: String, entry: Variant) -> Dictio
 				push_warning("EventCardRegistry: %s 的 set_flag 缺少 flag" % owner_tag)
 				return {}
 			norm_params = {"flag": flag_name, "value": p.get("value", true)}
+		EFF_RECRUIT:
+			var member: Variant = p.get("card_id")
+			if not (member is String) or String(member).strip_edges().is_empty():
+				push_warning("EventCardRegistry: %s 的 recruit_crew 需要 card_id" % owner_tag)
+				return {}
+			norm_params = {"card_id": String(member).strip_edges()}
 		EFF_EMIT_TOAST:
 			var msg: String = str(p.get("message", p.get("text", ""))).strip_edges()
 			if msg == "":

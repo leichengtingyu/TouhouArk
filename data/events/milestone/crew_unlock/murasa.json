@@ -1,0 +1,74 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "milestone_recruit_murasa",
+			"pool": "milestone",
+			"priority": 85,
+			"weight": 100,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "“这艘船吃水线不错——缺个掌舵船长吗？”",
+			"body": "沉重的铁链哗啦声从船舷下响起，一柄挂着海藻的铁锚稳稳咬住了护栏。村纱水蜜拎着滴水的长柄杓轻盈翻上甲板，笑着打量起你层层叠叠的木舱：\n“能把神社木房子在这片恶海里盖成这样，你们挺有两下子嘛！放心，我早就金盆洗手不凿船底了——肯出两颗奉纳玉安神的话，今后抗浪排水就交给我吧。”",
+			"illustration_key": "evt_crew_murasa_arrival",
+			"speaker_card_id": "murasa",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "murasa" } },
+				{ "type": "flag_not_set", "params": { "flag": "declined_murasa" } },
+				{ "type": "min_day", "params": { "day": 8 } },
+				{ "type": "min_deck_cells", "params": { "cells": 30 } }
+			],
+			"options": [
+				{
+					"id": "recruit_murasa",
+					"label": "欢迎幽灵船长掌舵防洪！",
+					"effect_hint": "[需空余编制] 奉纳玉 -2 · 废料 -12 · 村纱水蜜登船",
+					"conditions": [
+						{ "type": "has_free_crew_slot", "params": {} },
+						{ "type": "min_spirit_jade", "params": { "amount": 2 } },
+						{ "type": "min_scrap", "params": { "amount": 12 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_spirit_jade", "params": { "amount": -2 } },
+						{ "type": "add_scrap", "params": { "amount": -12 } },
+						{ "type": "recruit_crew", "params": { "card_id": "murasa" } },
+						{ "type": "emit_toast", "params": { "message": "村纱水蜜收锚登船，就任方舟防洪副船长！" } }
+					]
+				},
+				{
+					"id": "defer_murasa",
+					"label": "船上规矩还没定妥，改日再聊",
+					"effect_hint": "无资源消耗，4 天后可再次造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "emit_toast", "params": { "message": "村纱笑着收锚跃回海雾，约定改日再来。" } }
+					]
+				},
+				{
+					"id": "decline_murasa",
+					"label": "婉拒登船，请教今夜的抗浪避险法门",
+					"effect_hint": "2 天内全船进水速率 -15% · 船体 +1 · 本局不再造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": -0.15,
+								"duration_days": 2
+							}
+						},
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{ "type": "set_flag", "params": { "flag": "declined_murasa", "value": true } },
+						{ "type": "emit_toast", "params": { "message": "习得幽灵船抗浪诀窍：2 天内进水 -15%" } }
+					]
+				}
+			]
+		}
+	]
+}

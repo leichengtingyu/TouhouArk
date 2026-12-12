@@ -117,6 +117,7 @@ var _hud_icons: Dictionary = {}
 var _alert_icon: TextureRect = null
 ## M3 Step 1 天气预告标签与预警横幅。
 var _weather_label: Label = null
+var peak_night: bool = false
 var _forecast_card_data: Dictionary = {}
 var _active_weather_data: Dictionary = {}
 var _weather_active: bool = false
@@ -331,15 +332,14 @@ func enable_m2(config: Dictionary) -> void:
 	var hull_config: Dictionary = ConfigLoader.get_dict(config, "hull")
 	_repair_cost = ConfigLoader.get_int(hull_config, "hull_repair_cost", 10)
 
-	# 家具测试占位符：1 防撞箱 / 2 吸水垫 / 3 水密壁 / 4 墙挂件 / 5 抽水泵（数字即快捷键）。
-	var furniture_ids: Array = [&"crate_1x1", &"mat_2x1", &"bulkhead_2x2", &"wall_gear_1x1", &"pump_1x1"]
-	var furniture_icons: Dictionary = {&"pump_1x1": "hud_icon_pump"}
+	var furniture_ids: Array = BuildController.SELECTION_IDS
 	for index: int in range(furniture_ids.size()):
 		var block_id: StringName = furniture_ids[index]
 		var definition: BlockDefinition = BlockCatalog.get_definition(_catalog, block_id)
 		var name_text: String = definition.display_name if definition != null else str(block_id)
 		var furniture_cost: int = ConfigLoader.get_int(furniture_costs, str(block_id), 0)
-		_add_furniture_button("%d %s %d" % [index + 1, name_text, furniture_cost], block_id, str(furniture_icons.get(block_id, "")))
+		var icon: String = "hud_icon_pump" if definition != null and definition.traits.has(FloodSystem.PUMP_TRAIT) else ""
+		_add_furniture_button("%d %s %d" % [index + 1, name_text, furniture_cost], block_id, icon)
 
 	# 建造工具：按钮上的方括号就是快捷键提示。
 	var key_labels: Array = BuildController.TOOL_KEY_LABELS
@@ -886,6 +886,8 @@ func _on_event_toast(message: String, _event_id: StringName) -> void:
 
 func _on_night_report(repairs: int, survived: bool) -> void:
 	var life_text: String = "存活" if survived else "沉没"
+	if _cycle != null and _cycle.was_night_skipped:
+		life_text = "调试跳过"
 	_report_text = "本夜修复 %d 处 · %s" % [repairs, life_text]
 	_report_active = true
 	_status_label.add_theme_color_override("font_color", COLOR_ALIVE if survived else COLOR_SUNK)
@@ -965,6 +967,8 @@ func _refresh_status() -> void:
 		else:
 			_status_label.text = _hint_text
 		_status_label.visible = (_status_label.text != "")
+	_status_label.tooltip_text = _status_label.text
+	_status_label.mouse_filter = Control.MOUSE_FILTER_PASS if _status_label.text.begins_with("无法放置") else Control.MOUSE_FILTER_IGNORE
 	_refresh_weather_label()
 
 
@@ -1142,7 +1146,9 @@ func set_dawn_flood_summary(
 	residual_max_level: float,
 	power_tripped: bool,
 	power_restored: bool = false,
-	crew_contribution_summary: String = ""
+	crew_contribution_summary: String = "",
+	repair_scrap: int = 0,
+	repair_cap: int = -1
 ) -> void:
 	_dawn_flood_damaged = flood_damaged
 	var pct: int = roundi(residual_max_level)
@@ -1154,6 +1160,11 @@ func set_dawn_flood_summary(
 		base_flood_text = "黎明水电结算：高水位 >=80%% 触发泡水扣 1 船体耐久！已排去 60%% 积水，残余最高 %d%%（%s）" % [pct, power_text]
 	else:
 		base_flood_text = "黎明水电结算：未达 80%% 泡水红线（安全）· 已自动排去 60%% 积水，残余最高 %d%%（%s）" % [pct, power_text]
+
+	if repair_cap >= 0:
+		base_flood_text += "\n抢修废料 %d/%d" % [repair_scrap, repair_cap]
+	if _cycle != null and _cycle.was_night_skipped:
+		base_flood_text += " · 调试跳过黑夜（无过夜与灾害奖励）"
 
 	var resolved_crew_text: String = crew_contribution_summary.strip_edges()
 	if resolved_crew_text == "" and _crew_system != null:
@@ -1195,6 +1206,8 @@ func _refresh_alert() -> void:
 			banner_lines.append(_dawn_recruit_notice_text)
 		if _dawn_jade_reward_text != "":
 			banner_lines.append(_dawn_jade_reward_text)
+		else:
+			banner_lines.append("高潮夜 · 未获奉纳玉" if peak_night else "普通夜 · 无奉纳玉奖励")
 		_alert_label.text = "\n".join(banner_lines)
 		var line_count: int = maxi(_alert_label.text.count("\n") + 1, 1)
 		_alert_label.offset_bottom = get_total_height() + ALERT_HEIGHT * float(line_count)
@@ -1408,7 +1421,7 @@ func show_day_action_feedback(message: String, positive: bool = true) -> void:
 
 
 func set_dawn_jade_reward(amount: int) -> void:
-	_dawn_jade_reward_text = ("灾害抗洪奖励：奉纳玉 +%d" % amount) if amount > 0 else ""
+	_dawn_jade_reward_text = ("高潮夜无伤奖励：奉纳玉 +%d" % amount) if amount > 0 else ""
 	_refresh_alert()
 
 
@@ -1626,11 +1639,7 @@ func _refresh_crew_stance_capsule() -> void:
 	if _crew_stance_button == null:
 		return
 	var label: String = CrewSystem.stance_label_for_name(_crew_stance_name)
-	var roster_tags: String = _build_crew_roster_tags()
-	if roster_tags != "":
-		_crew_stance_button.text = "指令[%s]: %s [%s]" % [CrewSystem.STANCE_CYCLE_KEY_LABEL, label, roster_tags]
-	else:
-		_crew_stance_button.text = "指令[%s]: %s" % [CrewSystem.STANCE_CYCLE_KEY_LABEL, label]
+	_crew_stance_button.text = "指令[%s]: %s" % [CrewSystem.STANCE_CYCLE_KEY_LABEL, label]
 	var bg: Color = Color(0.18, 0.34, 0.48, 1.0)
 	match _crew_stance_name:
 		CrewSystem.STANCE_REPAIR:
@@ -1638,15 +1647,6 @@ func _refresh_crew_stance_capsule() -> void:
 		CrewSystem.STANCE_BAIL:
 			bg = Color(0.14, 0.36, 0.46, 1.0)
 	_apply_compact_style(_crew_stance_button, true, bg)
-
-
-func _build_crew_roster_tags() -> String:
-	if _crew_system == null:
-		return ""
-	var tags: PackedStringArray = PackedStringArray()
-	for comp: CrewSystem.CompanionState in _crew_system.get_companions():
-		tags.append(comp.short_tag)
-	return "/".join(tags)
 
 
 func get_crew_stance_button() -> Button:
@@ -1784,6 +1784,8 @@ func _refresh_weather_label() -> void:
 		_weather_label.text = ("今晚海况：%s（%s）" % [w_name, w_tag]) if w_tag != "" else ("今晚海况：%s" % w_name)
 	else:
 		_weather_label.text = ("海况：%s（%s）" % [w_name, w_tag]) if w_tag != "" else ("海况：%s" % w_name)
+	if peak_night:
+		_weather_label.text += "【高潮夜·无伤奖玉】"
 	_weather_label.tooltip_text = ("%s：%s" % [w_name, w_desc]) if w_desc != "" else w_name
 	var color_str: String = str(data.get("ui_color", "")).strip_edges()
 	var tint: Color = Color.html(color_str).lightened(0.35) if (color_str != "" and Color.html_is_valid(color_str)) else COLOR_NORMAL

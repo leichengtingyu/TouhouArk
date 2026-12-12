@@ -103,6 +103,7 @@
 ## 5. 回归自检约定（291 项 M1 基线 + M2 增量自检）
 - **本地 Godot 控制台路径**：`D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe`
 - **运行约束**：所有自检必须通过加载 `.tscn` 场景运行，**禁止使用 `--script` 模式**（该模式不会加载 Autoload `EventBus`，会导致编译失败）。
+- **硬性验收**：无头导入退出码必须为 0。逐场完整捕获 stdout 与 stderr，全部 `tests/*.tscn` 必须同时满足 `exit code == 0`、`0 failed`、0 条 `SCRIPT ERROR`、0 条运行时 `ERROR:`。缺失结果行或任一条件不满足均不得通过，禁止仅凭断言统计验收。
 - **改完必跑全量回归**：每次新增或修改脚本后，必须按顺序执行无头导入检查与全部回归自检场景：
   1. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk --import`
   2. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk res://tests/test_core_selfcheck.tscn`（期望 `61 passed, 0 failed`）

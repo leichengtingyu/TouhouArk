@@ -258,6 +258,7 @@ func _test_config() -> void:
 	var expected: Dictionary = {
 		"hole_leak_rate": 2.5,
 		"window_surge_amount": 20.0,
+		"max_effective_dilution_cols": 6,
 		"manual_bail_rate": 4.0,
 		"pump_drain_rate": 2.0,
 		"wading_threshold": 30.0,
@@ -270,7 +271,7 @@ func _test_config() -> void:
 		"dawn_drain_ratio": 0.60,
 		"dawn_damage_threshold": 80.0,
 	}
-	_check("FLOOD_CONFIG 恰好 13 项水电数值", FloodSystem.FLOOD_CONFIG.size() == 13)
+	_check("FLOOD_CONFIG 覆盖全部预期数值", FloodSystem.FLOOD_CONFIG.size() == expected.size())
 	for key: String in expected.keys():
 		_check("默认值 %s = %s" % [key, expected[key]], is_equal_approx(FloodSystem.FLOOD_CONFIG[key], expected[key]))
 		_check("运行期读取 %s" % key, is_equal_approx(_flood.get_value(key), expected[key]))
@@ -466,7 +467,17 @@ func _test_inflow() -> void:
 	_flood.advance(1.0)
 	_check("修好后不再涨水", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 7.5))
 
-	# 容量归一化：8 列分舱涨水减半。
+	# 定向破窗在生成时即进水，超时不得重复注入。
+	_rebuild_world()
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.seed = 47
+	_check("定向破窗立即灌入四列内舱", _hazards.spawn_directed_burst(1, "window_breach", rng) == 1 and is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 20.0))
+	_hazards.advance(30.0)
+	_check("定向撞窗超时不二次灌水", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 20.0))
+
+	# 宽舱外部进水仅按六列稀释。
 	_rebuild_world()
 	_set_scrap(4000)
 	for x: int in [3, 2, 8, 9]:
@@ -475,7 +486,20 @@ func _test_inflow() -> void:
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.spawn_at(&"leak", Vector2i(5, 8))
 	_flood.advance(1.0)
-	_check("8 列分舱破洞涨水按容量折半（1.25%）", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 1.25))
+	_check("8 列分舱进水按 6 列封顶", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 2.5 / 1.5))
+	_rebuild_world()
+	_set_scrap(4000)
+	for x: int in [3, 2, 8, 9, 10, 11]:
+		_controller._try_expand_deck(Vector2i(x, 8))
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_hazards.set_phase(GameCycle.Phase.NIGHT)
+	var wide: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
+	_check("十列舱仍按真实容量存水", wide.total_columns == 10 and is_equal_approx(wide.capacity_factor, 2.5))
+	_hazards.spawn_at(&"leak", Vector2i(5, 8))
+	_flood.advance(1.0)
+	_check("十列舱漏水与预估速率一致", is_equal_approx(wide.level, 2.5 / 1.5) and is_equal_approx(_flood.get_compartment_net_rate(wide.id), wide.level))
+	_flood.inject_window_surge(Vector2i(1, 7))
+	_check("十列舱破窗同样按六列稀释", is_equal_approx(wide.level, 22.5 / 1.5))
 
 	# 舷窗撞击破窗：瞬时灌水 20%。
 	_rebuild_world()

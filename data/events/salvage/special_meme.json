@@ -93,8 +93,9 @@
 				{
 					"id": "kappa_ultimate_mod",
 					"label": "【河童工坊】荷取现场魔改！",
-					"effect_hint": "[需同舱泵光环词条] 免费解锁「魔改海水过滤器」· 今夜泵效 +12%",
+					"effect_hint": "[需荷取在船及同舱泵光环词条] 免费解锁「魔改海水过滤器」· 今夜泵效 +12%",
 					"conditions": [
+						{ "type": "crew_onboard", "params": { "card_id": "nitori" } },
 						{
 							"type": "has_crew_trait",
 							"params": {

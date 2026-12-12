@@ -1,4 +1,5 @@
 {
+	"crew_slots": { "base_slots": 1, "max_slots": 3, "unlock_deck_thresholds": [18, 30] },
 	"grid": {
 		"width": 16,
 		"height": 9,
@@ -56,12 +57,14 @@
 			}
 		],
 		"hazard_night_jade_reward": {
+			"day_interval": 3,
 			"min_weather_chips": 1,
 			"max_allowed_hull_loss": 0,
 			"reward_amount": 1
 		}
 	},
 	"flood": {
+		"max_effective_dilution_cols": 6,
 		"pump_drain_rate": 2.0,
 		"gravity_seepage_enabled": true,
 		"gravity_seepage_threshold_pct": 30.0,
@@ -76,6 +79,7 @@
 	},
 	"night_reward": {
 		"per_repair": 5,
+		"night_repair_scrap_cap": 25,
 		"survive_night": 15
 	},
 	"boundary": {

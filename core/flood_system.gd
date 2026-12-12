@@ -24,6 +24,7 @@ extends RefCounted
 const FLOOD_CONFIG: Dictionary = {
 	"hole_leak_rate": 2.5,
 	"window_surge_amount": 20.0,
+	"max_effective_dilution_cols": 6,
 	"manual_bail_rate": 4.0,
 	"pump_drain_rate": 2.0,
 	"wading_threshold": 30.0,
@@ -47,14 +48,10 @@ const LEAK_KIND: StringName = &"leak"
 const WINDOW_KIND: StringName = &"window_threat"
 const OUTCOME_BREACHED: StringName = &"breached"
 
-## 设备方块 id 与原子词条。
-const PUMP_BLOCK_ID: StringName = &"pump_1x1"
+## 设备原子词条。
 const PUMP_TRAIT: String = "powered_pump"
-const CRATE_BLOCK_ID: StringName = &"crate_1x1"
 const BUFFER_TRAIT: String = "window_buffer"
-const MAT_BLOCK_ID: StringName = &"mat_2x1"
 const WALKWAY_TRAIT: String = "flood_walkway"
-const BREAKER_BLOCK_ID: StringName = &"donation_box_1x1"
 const BREAKER_TRAIT: String = "main_breaker"
 
 ## 塞钱箱合闸的可达半径（切比雪夫距离）：同格或相邻格。
@@ -70,7 +67,7 @@ const MIN_POWER_TRIP_THRESHOLD_PCT: float = 20.0
 const MAX_POWER_TRIP_THRESHOLD_PCT: float = 95.0
 const MIN_LEAK_INFLOW_RATE: float = 0.5
 
-## 重力下渗默认参数（与 FLOOD_CONFIG 保持独立以不改变原有 13 项基础表契约）。
+## 重力下渗默认参数（与 FLOOD_CONFIG 保持独立以保持基础表契约）。
 const DEFAULT_GRAVITY_SEEPAGE_ENABLED: bool = true
 const DEFAULT_GRAVITY_SEEPAGE_THRESHOLD_PCT: float = 30.0
 const DEFAULT_GRAVITY_SEEPAGE_RATE_PCT_PER_SEC: float = 1.0
@@ -108,6 +105,7 @@ class Compartment:
 
 var _grid: GridModel = null
 var _ops: M2DeckOps = null
+var _surged_windows: Dictionary = {}
 var _config: Dictionary = {}
 var _compartments: Array[Compartment] = []
 ## 舱内格 -> 分舱 id。
@@ -147,6 +145,32 @@ var _gravity_seepage_rate_pct_per_sec: float = DEFAULT_GRAVITY_SEEPAGE_RATE_PCT_
 ## 已注册家具被动修饰器元数据（block_id -> Array[Dictionary]）与当前生效 source_id 跟踪。
 var _furniture_specs: Dictionary = {}
 var _furniture_stat_sources: Array[StringName] = []
+
+
+# 旧占格快照可能没有 traits，按数据卡补查。保留旧视图与建造器的泵 ID 接口。
+static var _legacy_traits: Dictionary = _load_device_traits()
+static var PUMP_BLOCK_ID: StringName = _first_device_id(PUMP_TRAIT)
+
+
+static func _load_device_traits() -> Dictionary:
+	var cfg: Dictionary = ConfigLoader.load_dict("res://data/m2_config.json")
+	var result: Dictionary = {}
+	for id: String in cfg.get("blocks", {}):
+		result[StringName(id)] = cfg["blocks"][id].get("traits", [])
+	for entry: Dictionary in cfg.get("blocks_extra", []):
+		result[StringName(entry["id"])] = entry.get("traits", [])
+	return result
+
+
+static func _first_device_id(device_trait: String) -> StringName:
+	for id: StringName in _legacy_traits:
+		if _legacy_traits[id].has(device_trait):
+			return id
+	return &""
+
+
+static func _has_device_trait(occupant: GridModel.Occupant, device_trait: String) -> bool:
+	return occupant.has_trait(device_trait) or _legacy_traits.get(occupant.block_type, []).has(device_trait)
 
 
 ## 绑定网格与甲板算法规，并按 overrides 覆盖默认水电数值。
@@ -417,7 +441,7 @@ func _collect_sorted_pump_cells(compartment: Compartment) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for cell: Vector2i in compartment.cells:
 		for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
-			if occupant.block_type == PUMP_BLOCK_ID or occupant.has_trait(PUMP_TRAIT):
+			if _has_device_trait(occupant, PUMP_TRAIT):
 				if not cells.has(occupant.origin):
 					cells.append(occupant.origin)
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
@@ -441,7 +465,7 @@ func _refresh_breaker_cells() -> void:
 		for x: int in range(full.size.x):
 			var cell: Vector2i = Vector2i(full.position.x + x, y)
 			for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
-				if occupant.block_type == BREAKER_BLOCK_ID or occupant.has_trait(BREAKER_TRAIT):
+				if _has_device_trait(occupant, BREAKER_TRAIT):
 					if not _breaker_cells.has(cell):
 						_breaker_cells.append(cell)
 
@@ -1087,7 +1111,7 @@ func is_flood_immune(cell: Vector2i) -> bool:
 	if _grid.is_platform(cell):
 		return true
 	for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
-		if occupant.block_type == MAT_BLOCK_ID or occupant.has_trait(WALKWAY_TRAIT):
+		if _has_device_trait(occupant, WALKWAY_TRAIT):
 			return true
 	return false
 
@@ -1122,7 +1146,7 @@ func inject_window_surge(window_cell: Vector2i) -> bool:
 		compartment = _resolve_window_compartment(window_cell)
 	if compartment == null:
 		return false
-	_add_raw(compartment, get_value("window_surge_amount"))
+	_add_inflow(compartment, get_value("window_surge_amount"))
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
 	return false
 
@@ -1136,7 +1160,7 @@ func _find_buffer_crate(window_cell: Vector2i) -> Vector2i:
 			if not _grid.is_in_bounds(cell):
 				continue
 			for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
-				if occupant.block_type == CRATE_BLOCK_ID or occupant.has_trait(BUFFER_TRAIT):
+				if _has_device_trait(occupant, BUFFER_TRAIT):
 					return cell
 	return Vector2i(-1, -1)
 
@@ -1144,7 +1168,7 @@ func _find_buffer_crate(window_cell: Vector2i) -> Vector2i:
 ## 消耗防撞箱耐久：抵消一次破窗灌水后耐久耗尽，箱子被移除并广播给视觉层。
 func _consume_buffer_crate(cell: Vector2i) -> void:
 	for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
-		if occupant.block_type == CRATE_BLOCK_ID or occupant.has_trait(BUFFER_TRAIT):
+		if _has_device_trait(occupant, BUFFER_TRAIT):
 			var occupant_id: int = occupant.id
 			_grid.remove_occupant(occupant_id)
 			EventBus.furniture_crushed.emit(occupant_id, cell)
@@ -1199,6 +1223,20 @@ func _is_window_contiguous_hull_cell(cell: Vector2i) -> bool:
 		or ct == GridModel.CellType.HULL_WALL \
 		or ct == GridModel.CellType.ATRIUM_OPEN \
 		or ct == GridModel.CellType.WINDOW
+
+
+## 只限制外部进水稀释。排水、存量守恒及舱间转移仍使用真实容量。
+func _inflow_factor(compartment: Compartment) -> float:
+	var limit: float = maxf(get_value("max_effective_dilution_cols"), 1.0)
+	return clampf(minf(compartment.total_columns, limit) / CAPACITY_BASE_COLUMNS, CAPACITY_MIN, CAPACITY_MAX)
+
+
+func _scaled_inflow(compartment: Compartment, raw: float) -> float:
+	return raw * compartment.capacity_factor / _inflow_factor(compartment)
+
+
+func _add_inflow(compartment: Compartment, raw: float) -> void:
+	_add_raw(compartment, _scaled_inflow(compartment, raw))
 
 
 ## 向分舱注入原始水量：水位变化量 = 原始水量 / capacity_factor。
@@ -1314,12 +1352,12 @@ func _compute_compartment_inflow_raw_rates() -> Dictionary:
 		if compartment == null:
 			continue
 		var leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id)
-		raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + leak_rate
+		raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + _scaled_inflow(compartment, leak_rate)
 	if not _exposed_roof_inflow_sources.is_empty():
 		for compartment: Compartment in _compartments:
 			var roof_rate: float = get_exposed_roof_inflow_rate(compartment.id)
 			if roof_rate > 0.0:
-				raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + roof_rate
+				raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + _scaled_inflow(compartment, roof_rate)
 	# 考虑上层分舱 >= deep_water_threshold 时经梯井向正下方分舱溢流的原始进水速率。
 	var deep_threshold: float = get_value("deep_water_threshold")
 	var sorted_comps: Array[Compartment] = _compartments.duplicate()
@@ -1454,13 +1492,13 @@ func advance(delta: float) -> void:
 			if compartment == null:
 				continue
 			var leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id)
-			_add_raw(compartment, leak_rate * delta)
+			_add_inflow(compartment, leak_rate * delta)
 			changed = true
 		if not _exposed_roof_inflow_sources.is_empty():
 			for compartment: Compartment in _compartments:
 				var roof_rate: float = get_exposed_roof_inflow_rate(compartment.id)
 				if roof_rate > 0.0:
-					_add_raw(compartment, roof_rate * delta)
+					_add_inflow(compartment, roof_rate * delta)
 					changed = true
 
 	if not _is_power_tripped:
@@ -1573,6 +1611,7 @@ func _apply_gravity_seepage(delta: float) -> bool:
 ## 阶段切换：进入黑夜重新分舱；进入结算执行黎明排水与泡水损伤。
 func set_phase(new_phase: int) -> void:
 	_phase = new_phase
+	_surged_windows.clear()
 	_leak_cells.clear()
 	clear_manual_bail()
 	if new_phase != GameCycle.Phase.NIGHT:
@@ -1653,10 +1692,15 @@ func add_raw_water(cell: Vector2i, raw: float) -> void:
 func _on_hazard_spawned(kind: StringName, cell: Vector2i) -> void:
 	if kind == LEAK_KIND:
 		add_leak(cell)
+	elif kind == &"window_breach":
+		_surged_windows[cell] = true
+		inject_window_surge(cell)
 
 
 func _on_hazard_resolved(kind: StringName, cell: Vector2i, outcome: StringName) -> void:
 	_leak_cells.erase(cell)
+	if _surged_windows.erase(cell):
+		return
 	if kind == WINDOW_KIND and outcome == OUTCOME_BREACHED:
 		inject_window_surge(cell)
 

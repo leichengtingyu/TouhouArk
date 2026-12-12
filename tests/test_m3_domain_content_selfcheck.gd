@@ -16,7 +16,7 @@ func _ready() -> void:
 	_test_domain_sprites_and_block_visual()
 	_test_build_bar_tabs_and_click_safety()
 	_test_six_special_furniture_and_rollback()
-	_test_crew_migration_recruitment_and_five_strip()
+	_test_crew_migration_recruitment_and_full_strip()
 	_test_four_new_trait_chips()
 	_test_fictional_furniture_and_crew_decoupling()
 	_test_source_redline_audit()
@@ -191,42 +191,33 @@ func _test_six_special_furniture_and_rollback() -> void:
 	flood.rebuild_topology()
 	var comp_l: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 8))
 	var comp_r: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(9, 8))
-	var crew: CrewSystem = sandbox.get("_crew") as CrewSystem
-
 	var base_leak: float = flood.get_effective_leak_inflow_rate()
 	var base_trip_l: float = flood.get_compartment_effective_power_trip_threshold_pct(comp_l.id)
 	var base_trip_r: float = flood.get_compartment_effective_power_trip_threshold_pct(comp_r.id)
 	var base_pump_l: float = flood.get_compartment_pump_efficiency_multiplier(comp_l.id)
 
-	# 1) 镇流锚 2x1：全船进水 -15%（村纱随之入队，移至右舱避免叠加左舱阈值对比）
+	# 1) 镇流锚 2x1：全船进水 -15%
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
 	controller.select_block(&"palanquin_anchor_2x1")
 	_check("建造 2x1 圣辇船镇流锚 (4,8) 成功", controller.place_at(Vector2i(4, 8)))
-	if crew != null and crew.get_companion(&"murasa") != null:
-		crew.place_companion_at(&"murasa", Vector2i(9, 8))
 	_check("镇流锚全船破洞进水速率 -15% 生效",
 		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(comp_l.id), base_leak * 0.85) \
 		and is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(comp_r.id), base_leak * 0.85))
 
-	# 2) 凝霜冰柜 1x1：左舱进水再 -25% 且泵效 -15%，右舱不受影响（琪露诺入队后移至右舱外或测纯家具前先移至右舱）
+	# 2) 凝霜冰柜 1x1：左舱进水再 -25% 且泵效 -15%，右舱不受影响
 	controller.select_block(&"frost_freezer_1x1")
 	_check("左舱建造凝霜冰柜 (6,8) 成功", controller.place_at(Vector2i(6, 8)))
-	var cirno_state: CrewSystem.CompanionState = crew.get_companion(&"cirno") if crew != null else null
-	if cirno_state != null:
-		crew.place_companion_at(&"cirno", Vector2i(11, 8))
-	_check("凝霜冰柜分舱双刃剑生效：左舱进水再降且泵效 -15%，右舱受琪露诺移入影响",
+	_check("凝霜冰柜分舱双刃剑生效：左舱进水再降且泵效 -15%",
 		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(comp_l.id), base_leak * 0.85 * 0.75) \
 		and is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(comp_l.id), base_pump_l - 0.15))
 
-	# 3) 应急蓄电柜 1x1：右舱阈值 +15%，全船上限 2 座（先移开村纱以测纯家具阈值）
-	if crew != null and crew.get_companion(&"murasa") != null:
-		crew.place_companion_at(&"murasa", Vector2i(4, 8))
+	# 3) 应急蓄电柜 1x1：右舱阈值 +15%，全船上限 2 座
 	controller.select_block(&"emergency_capacitor_1x1")
 	_check("右舱建造第 1/2 座应急蓄电柜成功且阈值 +30%",
 		controller.place_at(Vector2i(9, 8)) \
 		and controller.place_at(Vector2i(10, 8)) \
 		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_r.id), base_trip_r + 30.0) \
-		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_l.id), base_trip_l - 8.0))
+		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_l.id), base_trip_l))
 	_check("应急蓄电柜达上限 2 座后第 3 座被拒且 HUD 按钮置灰标注已建",
 		not controller.place_at(Vector2i(7, 8)) \
 		and hud.get_special_furniture_button(&"emergency_capacitor_1x1").disabled \
@@ -241,22 +232,22 @@ func _test_six_special_furniture_and_rollback() -> void:
 	_check("解锁后建造算力锅 (3,8) 成功且全船泵效+25%、全船阈值+15%",
 		controller.place_at(Vector2i(3, 8)) \
 		and is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(comp_l.id), base_pump_l - 0.15 + 0.25) \
-		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_l.id), base_trip_l - 8.0 + 15.0))
+		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_l.id), base_trip_l + 15.0))
 
 	# 5) 撤销算力锅与拆除冰柜后修饰器立即清零
 	var jade_before_undo: int = econ.get_spirit_jade()
 	_check("Ctrl+Z 撤销算力锅退回 1 奉纳玉且全船加成归零",
 		controller.request_undo() \
 		and econ.get_spirit_jade() == jade_before_undo + 1 \
-		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_l.id), base_trip_l - 8.0))
+		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_l.id), base_trip_l))
 
 	sandbox.free()
 
 
-# —— 4. data/crew/ 一角一卡、3 名新同伴招募与 5 人头像条 ——
+# —— 4. data/crew/ 一角一卡、3 名新同伴招募与 3 人头像条 ——
 
-func _test_crew_migration_recruitment_and_five_strip() -> void:
-	print("[m3.3b.4 data/crew 一角一卡加载、3 名新同伴招募与 5 人头像条布局]")
+func _test_crew_migration_recruitment_and_full_strip() -> void:
+	print("[m3.3b.4 data/crew 一角一卡加载、3 名新同伴招募与 3 人头像条布局]")
 	_check("旧单文件 data/crew_cards.json 已移除",
 		not FileAccess.file_exists("res://data/crew_cards.json"))
 
@@ -276,32 +267,49 @@ func _test_crew_migration_recruitment_and_five_strip() -> void:
 	econ.add_scrap(500, ScrapEconomy.REASON_REFUND)
 	econ.add_spirit_jade(10, ScrapEconomy.REASON_EVENT)
 
-	# 1) 建造圣辇船镇流锚 -> 自动招募村纱
+
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
 	controller.select_block(&"palanquin_anchor_2x1")
-	_check("建造镇流锚后自动招募村纱水蜜",
-		controller.place_at(Vector2i(4, 8)) and crew.get_companion(&"murasa") != null)
+	_check("镇流锚不自动招募",
+		controller.place_at(Vector2i(4, 8)) and crew.get_companion(&"murasa") == null)
 
-	# 2) 建造凝霜冰柜 -> 自动招募琪露诺
+
 	controller.select_block(&"frost_freezer_1x1")
-	_check("建造凝霜冰柜后自动招募琪露诺",
-		controller.place_at(Vector2i(6, 8)) and crew.get_companion(&"cirno") != null)
+	_check("凝霜冰柜不自动招募",
+		controller.place_at(Vector2i(6, 8)) and crew.get_companion(&"cirno") == null)
 
-	# 3) 扩建至 20 格甲板（10 列，且含二层以同时招募荷取与魔理沙）+ 已有镇流锚（里程碑）-> 5 名同伴全员在船
+
 	for col: int in [3, 8, 9, 10, 11, 2]:
 		ops.apply_expand_deck(0, col)
 	controller._try_build_ladder(Vector2i(5, 6))
 	for x: int in [4, 5, 6]:
 		controller._try_build_upper_deck(Vector2i(x, 5))
-	crew.evaluate_recruitment()
+	for col: int in [12, 13]:
+		ops.apply_expand_deck(0, col)
+	crew.recruit_companion(&"nitori")
+	crew.recruit_companion(&"marisa")
+	crew.recruit_companion(&"remilia")
 	var strip: HudCrewStrip = hud.get_crew_strip()
+	strip.bind_crew_system(null)
 	strip.refresh()
-	_check("5 名同伴全部登船且 HudCrewStrip 同步渲染 5 枚不越界按钮",
-		crew.get_companion_count() == 5 \
+	_check("解绑后头像条隐藏且卡片清空", not strip.visible and strip.get_card_count() == 0)
+	strip.bind_crew_system(crew)
+	strip.refresh()
+	strip.refresh_status_dots()
+	var valid_cards: bool = strip.visible
+	for member: CrewSystem.CompanionState in crew.get_companions():
+		valid_cards = valid_cards and strip.has_card_button(member.card_id) and not strip.get_member_status_key(member.card_id).is_empty()
+	_check("重新绑定后多同伴均有按钮与状态", valid_cards)
+	_check("满编指令仅显示全局职责", hud.get_crew_stance_text().count("[") == 1 and not hud.get_crew_stance_text().contains("/"))
+	EventBus.placement_rejected.emit(&"occupied", Vector2i.ZERO, Vector2i.ONE)
+	var status: Label = hud.get("_status_label") as Label
+	_check("建造错误保留完整提示", hud.get_status_text().begins_with("无法放置：") and status.tooltip_text == status.text and hud.get_status_row_min_width() <= 756.0)
+	_check("3 名同伴全部登船且 HudCrewStrip 同步渲染 3 枚不越界按钮",
+		crew.get_companion_count() == 3 \
 		and crew.get_companion(&"nitori") != null \
 		and crew.get_companion(&"marisa") != null \
 		and crew.get_companion(&"remilia") != null \
-		and strip.get_card_count() == 5 \
+		and strip.get_card_count() == 3 \
 		and strip.size.x < 400.0)
 
 	sandbox.free()
@@ -340,15 +348,18 @@ func _test_four_new_trait_chips() -> void:
 	var crew: CrewSystem = CrewSystem.new()
 	crew.setup(grid, ops, flood, hazards, player)
 
-	# 放置镇流锚、凝霜冰柜并扩建至 20 格以招募村纱、琪露诺、蕾米莉亚
+	# 放置镇流锚、凝霜冰柜并扩建至 20 格，独立设置三槽验证光环
 	grid.place_occupant(Vector2i(4, 8), Vector2i(2, 1), false, 1.0, &"palanquin_anchor_2x1")
 	grid.place_occupant(Vector2i(6, 8), Vector2i(1, 1), true, 0.0, &"frost_freezer_1x1")
-	for col: int in [2, 3, 11, 12]:
+	for col: int in [1, 11, 12]:
 		ops.apply_expand_deck(0, col)
 	flood.rebuild_topology()
 	comp_l = flood.get_compartment_at(Vector2i(5, 8))
 	comp_r = flood.get_compartment_at(Vector2i(9, 8))
-	crew.evaluate_recruitment()
+	crew.configure_slots({"base_slots": 3})
+	crew.recruit_companion(&"murasa")
+	crew.recruit_companion(&"cirno")
+	crew.recruit_companion(&"remilia")
 
 	var murasa: CrewSystem.CompanionState = crew.get_companion(&"murasa")
 	var cirno: CrewSystem.CompanionState = crew.get_companion(&"cirno")
@@ -468,8 +479,8 @@ func _test_fictional_furniture_and_crew_decoupling() -> void:
 
 	var occ_id: int = grid.place_occupant(Vector2i(4, 8), Vector2i(2, 1), false, 1.0, &"test_obsidian_obelisk_2x1")
 	flood.rebuild_topology()
-	crew.evaluate_recruitment()
-	_check("虚构家具建成后自动招募虚构同伴且双光环同时生效",
+	crew.recruit_companion(&"test_fictional_kappa_chief")
+	_check("虚构家具建成后显式招募虚构同伴且双光环同时生效",
 		occ_id != GridModel.NO_OCCUPANT \
 		and crew.get_companion(&"test_fictional_kappa_chief") != null \
 		and is_equal_approx(flood.get_effective_leak_inflow_rate(), base_leak * 0.80) \

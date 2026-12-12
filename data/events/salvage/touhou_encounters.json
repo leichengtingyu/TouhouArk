@@ -13,6 +13,7 @@
 			"illustration_key": "evt_touhou_murasa_ladle",
 			"speaker_card_id": "",
 			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "murasa" } },
 				{
 					"type": "min_day",
 					"params": {
@@ -100,6 +101,7 @@
 			"illustration_key": "evt_touhou_remilia_water",
 			"speaker_card_id": "",
 			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "remilia" } },
 				{
 					"type": "min_day",
 					"params": {

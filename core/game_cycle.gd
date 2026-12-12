@@ -34,6 +34,7 @@ var summary_duration: float = MIN_DURATION
 var phase: Phase = Phase.DAY
 var day_index: int = 1
 var time_left: float = 0.0
+var was_night_skipped: bool = false
 var is_running: bool = false
 
 var _last_tick_second: int = -1
@@ -106,6 +107,7 @@ func force_next_phase() -> void:
 	if not is_running:
 		push_warning("GameCycle: 尚未 start()，忽略 force_next_phase()")
 		return
+	was_night_skipped = phase == Phase.NIGHT
 	_advance_phase(0.0)
 
 
@@ -146,6 +148,8 @@ func _advance_phase(overflow: float) -> void:
 
 func _enter_phase(next_phase: Phase, overflow: float) -> void:
 	var previous_phase: Phase = phase
+	if next_phase != Phase.SUMMARY:
+		was_night_skipped = false
 	phase = next_phase
 	time_left = maxf(_get_duration(next_phase) - overflow, 0.0)
 	_last_tick_second = -1
@@ -182,6 +186,7 @@ func serialize() -> Dictionary:
 		"phase": int(phase),
 		"day_index": day_index,
 		"time_left": time_left,
+		"was_night_skipped": was_night_skipped,
 		"is_running": is_running,
 		"day_timer_enabled": _day_timer_enabled,
 	}
@@ -199,6 +204,7 @@ func deserialize(data: Dictionary) -> bool:
 	day_index = maxi(int(data.get("day_index", 1)), 1)
 	time_left = maxf(float(data.get("time_left", 0.0)), 0.0)
 	_day_timer_enabled = bool(data.get("day_timer_enabled", _day_timer_enabled))
+	was_night_skipped = phase == Phase.SUMMARY and bool(data.get("was_night_skipped", false))
 	is_running = bool(data.get("is_running", false))
 	_last_tick_second = -1
 	set_process(is_running)

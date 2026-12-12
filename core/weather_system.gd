@@ -125,6 +125,19 @@ func get_weather_rng() -> RandomNumberGenerator:
 	return _weather_rng
 
 
+var _day_interval: int = 3
+var _min_chips: int = 1
+
+
+func configure_jade_reward(config: Dictionary) -> void:
+	_day_interval = maxi(1, int(config.get("day_interval", 3)))
+	_min_chips = maxi(1, int(config.get("min_weather_chips", 1)))
+
+
+func is_peak_night(day: int) -> bool:
+	return day > 0 and day % _day_interval == 0
+
+
 ## 白昼抽取当夜天气预告卡（严格按 min_day <= day 过滤并按 weight 确定性加权抽取）。
 func draw_forecast(day: int) -> Dictionary:
 	_current_day = maxi(day, 1)
@@ -137,6 +150,14 @@ func draw_forecast(day: int) -> Dictionary:
 	if eligible.is_empty():
 		EventBus.weather_forecast_changed.emit(&"", {})
 		return {}
+
+	if is_peak_night(_current_day):
+		var hazards: Array[Dictionary] = []
+		for card: Dictionary in eligible:
+			if (card.get("chips", []) as Array).size() >= _min_chips:
+				hazards.append(card)
+		if not hazards.is_empty():
+			eligible = hazards
 
 	var selected: Dictionary = eligible[0]
 	if eligible.size() > 1:

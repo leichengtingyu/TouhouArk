@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 职责边界：
 ## - 读取 CrewCardRegistry 提供的标准角色卡（默认自机 + 可招募同伴池），严禁硬编码具体角色 ID；
-## - 黎明/白昼结算时按卡片 recruit_rule 确定性评估招募条件，入队后永久保留（不受白昼撤销影响）；
+## - 甲板只决定槽位，事件确认后显式招募。
 ## - 黑夜阶段按三档全局指令（AUTO / REPAIR / BAIL）调度所有同伴：
 ##   使用 CrewNavigator 过滤封闭密室、防扎堆避让自机与其他同伴、读取角色卡 stats 与 CrewTraits 芯片执行协同；
 ## - 按 card_id 实时记录当夜协作贡献（修补、舀水、合闸、打滑），在 SUMMARY 黎明结算输出中文战报，入夜/次日清零；
@@ -69,7 +69,7 @@ const RETARGET_INTERVAL_SEC: float = 0.25
 const AUTO_BAIL_THRESHOLD: float = 20.0
 ## 基准移动速度（与 Player.BASE_SPEED 保持一致）。
 const BASE_MOVE_SPEED: float = 220.0
-const SNAPSHOT_VERSION: int = 1
+const SNAPSHOT_VERSION: int = 2
 
 
 ## 单个在编同伴的纯逻辑运行态。
@@ -152,15 +152,18 @@ var _retarget_timer: float = 0.0
 
 var _companions: Array[CompanionState] = []
 var _recruited_ids: Dictionary = {}
-## 里程碑家具 ID 集合（spirit_jade_cost > 0，纯数据加载，支持单测动态注册）。
-var _milestone_block_ids: Dictionary = {}
+## 空槽随甲板重算，撤销扩建不遣散已登船成员。
+var _base_slots: int = 1
+var _max_slots: int = 3
+var _thresholds: Array[int] = []
+var _restored_slots: int = 0
 ## 单同伴独立职责覆写：card_id (String) -> OVERRIDE_*
 var _stance_overrides: Dictionary = {}
 ## 当夜同伴协作贡献统计：card_id (StringName) -> Dictionary
 var _night_contributions: Dictionary = {}
 
 
-## 初始化船员协同核心。若不传 registry，默认从 res://data/crew_cards.json 加载。
+## 初始化船员协同核心。若不传 registry，默认从 res://data/crew/ 加载。
 func setup(
 	grid: GridModel,
 	ops: M2DeckOps,
@@ -174,6 +177,7 @@ func setup(
 		return false
 	_grid = grid
 	_ops = ops
+	configure_slots({})
 	_flood = flood
 	_hazards = hazards
 	_player = player
@@ -536,98 +540,59 @@ func build_dawn_contribution_summary() -> String:
 
 # —— 数据驱动招募判定 ——
 
-## 扫描可招募角色卡池：按确定性顺序评估 recruit_rule，满足条件者永久入队并广播信号。
-## 返回本轮新招募的角色 ID 列表。
-func evaluate_recruitment() -> Array[StringName]:
-	var recruited_now: Array[StringName] = []
-	if _registry == null or _ops == null:
-		return recruited_now
-	var candidates: Array[Dictionary] = _registry.get_recruitable_companion_cards()
-	for card: Dictionary in candidates:
-		var card_id: StringName = card.get("id", &"") as StringName
-		if card_id == &"" or card_id == _captain_id or _recruited_ids.has(card_id):
-			continue
-		var rule: Dictionary = card.get("recruit_rule", {}) as Dictionary
-		if _matches_recruit_rule(rule):
-			if _spawn_companion(card):
-				recruited_now.append(card_id)
-	return recruited_now
+func configure_slots(config: Dictionary) -> void:
+	_max_slots = clampi(int(config.get("max_slots", 3)), 1, 3)
+	_base_slots = clampi(int(config.get("base_slots", 1)), 1, _max_slots)
+	_thresholds.clear()
+	for threshold: Variant in config.get("unlock_deck_thresholds", [18, 30]):
+		if int(threshold) > 0:
+			_thresholds.append(int(threshold))
+	_thresholds.sort()
+	_restored_slots = 0
 
 
-func _matches_recruit_rule(rule: Dictionary) -> bool:
-	var rule_type: String = str(rule.get("type", CrewCardRegistry.RECRUIT_TYPE_STARTER))
-	if rule_type != CrewCardRegistry.RECRUIT_TYPE_DECK_MILESTONE and rule_type != "milestone_rule":
-		return false
-	if rule_type == CrewCardRegistry.RECRUIT_TYPE_DECK_MILESTONE:
-		var min_cols: int = int(rule.get("min_net_expanded_cols", 0))
-		var need_upper: bool = bool(rule.get("require_upper_deck", false))
-		if get_net_expanded_columns() < min_cols:
-			return false
-		if need_upper and not has_upper_deck():
-			return false
-
-	var min_cells: int = int(rule.get("unlock_deck_cells", 0))
-	if min_cells > 0:
-		var cur_cells: int = (_ops.get_total_deck_columns() * 2) if _ops != null else 0
-		if cur_cells < min_cells:
-			return false
-
-	var req_block: String = str(rule.get("unlock_required_block", "")).strip_edges()
-	if req_block != "" and not _has_placed_block(StringName(req_block)):
-		return false
-
-	if bool(rule.get("unlock_requires_any_milestone", false)) and not _has_any_milestone_block():
-		return false
-
-	return true
+func get_unlocked_crew_slots() -> int:
+	var cells: int = _ops.get_total_deck_columns() * 2 if _ops != null else 0
+	var slots: int = _base_slots
+	for threshold: int in _thresholds:
+		if cells >= threshold:
+			slots += 1
+	return mini(_max_slots, maxi(slots, maxi(_restored_slots, get_companion_count())))
 
 
-func register_milestone_block_id(block_id: StringName) -> void:
-	if block_id != &"":
-		_milestone_block_ids[block_id] = true
+func get_next_slot_threshold(slots: int) -> int:
+	var index: int = slots - _base_slots
+	return _thresholds[index] if slots < _max_slots and index < _thresholds.size() else 0
 
 
-func _reload_milestone_block_ids(path: String = ConfigLoader.BLOCKS_DATA_PATH) -> void:
-	_milestone_block_ids.clear()
-	var data: Dictionary = ConfigLoader.load_dict(path)
-	for list_key: String in ["blocks", "milestone_blocks"]:
-		var raw_list: Variant = data.get(list_key, [])
-		if raw_list is Array:
-			for entry_var: Variant in raw_list as Array:
-				if entry_var is Dictionary:
-					var entry: Dictionary = entry_var as Dictionary
-					if int(entry.get("spirit_jade_cost", 0)) > 0:
-						var bid: String = str(entry.get("id", "")).strip_edges()
-						if bid != "":
-							_milestone_block_ids[StringName(bid)] = true
+func get_max_crew_slots() -> int:
+	return _max_slots
 
 
-func _has_placed_block(block_id: StringName) -> bool:
-	if _grid == null or block_id == &"":
-		return false
-	var full: Rect2i = _grid.get_full_bounds()
-	for y: int in range(full.position.y, full.position.y + full.size.y):
-		for x: int in range(full.size.x):
-			var cell: Vector2i = Vector2i(full.position.x + x, y)
-			for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
-				if occ.block_type == block_id:
-					return true
-	return false
+func get_free_crew_slots() -> int:
+	return maxi(get_unlocked_crew_slots() - get_companion_count(), 0)
 
 
-func _has_any_milestone_block() -> bool:
-	if _grid == null:
-		return false
-	if _milestone_block_ids.is_empty():
-		_reload_milestone_block_ids()
-	var full: Rect2i = _grid.get_full_bounds()
-	for y: int in range(full.position.y, full.position.y + full.size.y):
-		for x: int in range(full.size.x):
-			var cell: Vector2i = Vector2i(full.position.x + x, y)
-			for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
-				if _milestone_block_ids.has(occ.block_type):
-					return true
-	return false
+func has_free_crew_slot() -> bool:
+	return get_free_crew_slots() > 0
+
+
+func can_recruit_companion(card_id: StringName) -> bool:
+	return _registry != null and card_id != &"" and _registry.has_card(card_id) and card_id != _captain_id \
+		and not has_recruited(card_id) and has_free_crew_slot() and _pick_spawn_cell().x >= 0
+
+
+func recruit_companion(card_id: StringName) -> bool:
+	return can_recruit_companion(card_id) and _spawn_companion(_registry.get_card(card_id))
+
+
+func count_built_blocks(block_id: StringName) -> int:
+	var count: int = 0
+	if _grid != null:
+		for occupant: GridModel.Occupant in _grid.get_all_occupants():
+			if occupant.block_type == block_id:
+				count += 1
+	return count
 
 
 func _spawn_companion(card: Dictionary) -> bool:
@@ -1002,6 +967,9 @@ func _try_assign_bail(
 
 func _assign_standby(comp: CompanionState, claimed_standby: Dictionary) -> void:
 	var standby_cell: Vector2i = _pick_standby_cell(comp.cell, claimed_standby)
+	if comp.task_kind == ACTION_IDLE and comp.target_stand_cell == standby_cell and not comp.path.is_empty():
+		claimed_standby[standby_cell] = true
+		return
 	comp.task_kind = ACTION_IDLE
 	comp.target_hazard = null
 	comp.target_compartment_id = -1
@@ -1205,9 +1173,14 @@ func _pick_standby_cell(from_cell: Vector2i, claimed_standby: Dictionary) -> Vec
 	var best_unclaimed_dist: int = 999999
 	var best_any_dist: int = 999999
 	for cell: Vector2i in candidates:
+		# 梯井与梯子仅供通行；有地板时优先在地板待命，平台次之。
+		if CrewNavigator.is_ladder_cell(_grid, cell) or CrewNavigator.is_well_cell(_grid, _ops, cell):
+			continue
 		if not CrewNavigator.is_reachable(_grid, _ops, from_cell, cell):
 			continue
 		var dist: int = absi(cell.x - anchor.x) + absi(cell.y - anchor.y)
+		if _grid.is_platform(cell):
+			dist += 3
 		if dist < best_any_dist:
 			best_any_dist = dist
 			best_any = cell
@@ -1246,6 +1219,7 @@ func export_state() -> Dictionary:
 	return {
 		"version": SNAPSHOT_VERSION,
 		"captain_id": String(_captain_id),
+		"unlocked_slots": get_unlocked_crew_slots(),
 		"stance": _stance,
 		"stance_overrides": overrides_copy,
 		"roster": roster,
@@ -1263,6 +1237,7 @@ func import_state(data: Dictionary) -> void:
 	_stance_overrides.clear()
 	_night_contributions.clear()
 
+	_restored_slots = clampi(int(data.get("unlocked_slots", 0)), 0, _max_slots)
 	var saved_captain: String = str(data.get("captain_id", "")).strip_edges()
 	if saved_captain != "" and _registry.has_card(StringName(saved_captain)):
 		_captain_card = _registry.get_card(StringName(saved_captain))
@@ -1286,7 +1261,7 @@ func import_state(data: Dictionary) -> void:
 			if cid_str == "" or not _registry.has_card(StringName(cid_str)):
 				continue
 			var card: Dictionary = _registry.get_card(StringName(cid_str))
-			if _spawn_companion(card):
+			if StringName(cid_str) != _captain_id and get_companion_count() < _max_slots and _spawn_companion(card):
 				var raw_cell: Variant = entry.get("cell", [])
 				if raw_cell is Array and (raw_cell as Array).size() >= 2:
 					var c_arr: Array = raw_cell as Array
@@ -1299,14 +1274,12 @@ func import_state(data: Dictionary) -> void:
 
 # —— EventBus 订阅 ——
 
-func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
+func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 	set_phase(new_phase)
-	if new_phase == GameCycle.Phase.SUMMARY \
-		or (new_phase == GameCycle.Phase.DAY and previous_phase != GameCycle.Phase.DAY):
-		evaluate_recruitment()
 
 
 func _on_grid_changed() -> void:
+	_restored_slots = 0
 	relocate_displaced_companions()
 	_sync_all_pump_auras()
 

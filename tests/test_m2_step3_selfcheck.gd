@@ -38,7 +38,9 @@ func _ready() -> void:
 	_test_undo_multistep_and_capacity_limit()
 	_test_undo_clears_on_leave_day()
 	_test_crew_card_registry_and_virtual_card()
+	_test_hanging_ladder_standby()
 	_test_crew_navigator_deterministic_bfs()
+	_test_slot_thresholds()
 	_test_crew_milestone_recruitment_and_daytime_relocation()
 	_test_crew_stances_antistack_and_whitebox()
 	_test_step3c_modifier_stack_unit()
@@ -1050,13 +1052,13 @@ func _test_crew_card_registry_and_virtual_card() -> void:
 	_check("动态注入虚拟卡 test_fairy 成功且保留 traits 契约",
 		injected and registry.has_card(&"test_fairy") and (registry.get_card(&"test_fairy")["traits"] as Array).size() == 1)
 
-	# 仅扩建 +1 列并熬过一夜，自动触发招募
+
 	economy.add_scrap(100, &"test_setup")
 	_check("扩建 +1 列 (3,8) 成功", controller._try_expand_deck(Vector2i(3, 8)) and crew.get_net_expanded_columns() == 1)
 	cycle.force_next_phase() # DAY -> NIGHT
 	cycle.force_next_phase() # NIGHT -> SUMMARY
-
-	_check("熬过一夜后自动广播 companion_recruited(test_fairy, 测试妖精)",
+	crew.recruit_companion(&"test_fairy")
+	_check("显式入队后广播 companion_recruited(test_fairy, 测试妖精)",
 		_recruited_events.size() == 1 \
 		and _recruited_events[0]["id"] == &"test_fairy" \
 		and _recruited_events[0]["name"] == "测试妖精")
@@ -1099,6 +1101,41 @@ func _test_crew_card_registry_and_virtual_card() -> void:
 
 
 # —— 12. Step 3b.2 确定性网格寻路（CrewNavigator）——
+
+func _test_hanging_ladder_standby() -> void:
+	var sandbox: Node = _spawn_sandbox()
+	var grid: GridModel = sandbox.get("_grid") as GridModel
+	var ops: M2DeckOps = sandbox.get("_ops") as M2DeckOps
+	var air: Vector2i = Vector2i(5, 5)
+	var ladder: Vector2i = Vector2i(5, 6)
+	_check("搭建悬空梯", ops.apply_build_ladder(ladder))
+	grid.set_cell_type(air, GridModel.CellType.FLOOR)
+	_check("梯顶占位空气格不可站立或寻路", not ops.is_built_column_at(air) and not CrewNavigator.can_stand(grid, ops, air) and not CrewNavigator.is_reachable(grid, ops, ladder, air))
+	sandbox.free()
+
+	sandbox = _spawn_sandbox()
+	_build_three_decks(sandbox)
+	grid = sandbox.get("_grid") as GridModel
+	ops = sandbox.get("_ops") as M2DeckOps
+	var crew: CrewSystem = sandbox.get("_crew") as CrewSystem
+	var cycle: GameCycle = sandbox.get("_cycle") as GameCycle
+	grid.set_platform(Vector2i(6, 7), true)
+	crew.recruit_companion(&"nitori")
+	crew.recruit_companion(&"marisa")
+	cycle.force_next_phase()
+	var placed: bool = true
+	for member: CrewSystem.CompanionState in crew.get_companions():
+		placed = crew.place_companion_at(member.card_id, ladder) and placed
+	_check("多同伴从有效梯井出发且相邻平台可达", placed and CrewNavigator.is_reachable(grid, ops, ladder, Vector2i(6, 7)))
+	var moving_frames: int = 0
+	for frame: int in range(300):
+		crew.advance(1.0 / 60.0)
+		for member: CrewSystem.CompanionState in crew.get_companions():
+			if frame >= 120 and (member.action != CrewSystem.ACTION_IDLE or not member.path.is_empty() or member.cell.y != 8):
+				moving_frames += 1
+	_check("多同伴从梯井回到地板，连续三秒无重复起跳或移动", crew.get_companion_count() >= 2 and moving_frames == 0)
+	sandbox.free()
+
 
 func _test_crew_navigator_deterministic_bfs() -> void:
 	print("[step3b.2 确定性网格寻路 CrewNavigator]")
@@ -1177,7 +1214,8 @@ func _test_crew_milestone_recruitment_and_daytime_relocation() -> void:
 	_check("净扩建达到 3 列", crew.get_net_expanded_columns() == 3)
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY
-	_check("净扩建 >= 3 列黎明迎来荷取",
+	_check("黎明不空降，显式招募首位同伴", crew.get_companion_count() == 0 and crew.recruit_companion(&"nitori"))
+	_check("首位同伴在船",
 		crew.has_recruited(&"nitori") and crew.get_companion_count() == 1 and not crew.has_recruited(&"marisa"))
 	_check("HUD 展示新同伴入队祝贺提示", hud.get_recruit_notice_text().contains("新同伴登船：河城荷取"))
 
@@ -1202,7 +1240,8 @@ func _test_crew_milestone_recruitment_and_daytime_relocation() -> void:
 	_check("拥有二层甲板且净扩建 >= 6 列", crew.has_upper_deck() and crew.get_net_expanded_columns() >= 6)
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY
-	_check("建二层且净扩建 >= 6 列黎明迎来魔理沙",
+	_check("二层扩建只解锁槽位", crew.get_companion_count() == 1 and crew.recruit_companion(&"marisa"))
+	_check("第二位同伴在船",
 		crew.has_recruited(&"marisa") and crew.get_companion_count() == 2)
 
 	sandbox.free()
@@ -1240,6 +1279,7 @@ func _test_crew_stances_antistack_and_whitebox() -> void:
 
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY -> recruits nitori
+	crew.recruit_companion(&"nitori")
 	cycle.force_next_phase() # DAY
 
 	# 1) 快捷键 C 与 HUD 胶囊按钮循环切换三档指令并广播信号
@@ -1460,9 +1500,10 @@ func _test_step3c_virtual_card_dual_chips() -> void:
 		ok_inject and (card_norm.get("traits", []) as Array).size() == 2)
 
 	economy.add_scrap(2000, &"test_setup")
-	_check("扩建 1 列 (3,8) 触发招募门槛", controller._try_expand_deck(Vector2i(3, 8)))
+	_check("扩建 1 列 (3,8) 准备测试场地", controller._try_expand_deck(Vector2i(3, 8)))
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY -> 招募 test_kappa_witch
+	crew.recruit_companion(&"test_kappa_witch")
 	_check("虚构双芯片卡 test_kappa_witch 零代码成功入队",
 		crew.has_recruited(&"test_kappa_witch") and crew.get_companion_count() == 1)
 
@@ -1559,6 +1600,7 @@ func _test_step3c_pump_aura_and_n3_fix_compat() -> void:
 		controller._try_expand_deck(Vector2i(x, 8))
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY -> 招募 nitori
+	crew.recruit_companion(&"nitori")
 	_check("荷取已招募且数据卡 repair_rate_mult 配置为 0.90",
 		crew.has_recruited(&"nitori") and is_equal_approx(crew.get_companion(&"nitori").get_repair_rate_mult(), 0.90))
 
@@ -1703,6 +1745,8 @@ func _test_step3c_wading_slip_and_immunity() -> void:
 	controller._try_build_upper_deck(Vector2i(1, 5))
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY -> 招募荷取与魔理沙
+	crew.recruit_companion(&"nitori")
+	crew.recruit_companion(&"marisa")
 	_check("魔理沙已入队且移速 1.25x、舀水 0.85x",
 		crew.has_recruited(&"marisa") \
 		and is_equal_approx(crew.get_companion(&"marisa").get_move_speed_mult(), 1.25) \
@@ -1844,6 +1888,8 @@ func _test_step3c_dawn_report_f3_and_zero_hardcode() -> void:
 
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY -> 招募荷取与魔理沙
+	crew.recruit_companion(&"nitori")
+	crew.recruit_companion(&"marisa")
 	cycle.force_next_phase() # DAY
 	cycle.force_next_phase() # NIGHT (第 2 夜正式统计)
 
@@ -2221,9 +2267,11 @@ func _test_step4a_dynamic_difficulty_and_ux() -> void:
 
 	economy.add_scrap(500, &"test_setup")
 	_check("扩建 +1 列 (3,8) 使甲板格数变为 10", controller._try_expand_deck(Vector2i(3, 8)) and ops.get_total_deck_columns() == 5)
-	var newly: Array[StringName] = crew.evaluate_recruitment()
+	crew.configure_slots({"base_slots": 2}) # 隔离压力计算，保持原 10 格样本
+	crew.recruit_companion(&"test_zeta")
+	crew.recruit_companion(&"test_alpha")
 	_check("动态招募 2 名虚构同伴入队 (test_zeta + test_alpha)",
-		newly.size() == 2 and crew.get_companion_count() == 2)
+		crew.get_companion_count() == 2)
 
 	# 切入第 2 夜：day=2 (+0.06), deck_cells=10 (extra=2 -> +0.03), companions=2 (+0.45) => rate=1.54x, conc=5
 	cycle.force_next_phase() # DAY 2 -> NIGHT 2
@@ -2375,10 +2423,11 @@ func _test_step4b_member_override_and_crew_strip() -> void:
 		}))
 
 	economy.add_scrap(1000, &"test_setup")
+	crew.configure_slots({"base_slots": 2})
 	_check("扩建 2 列并动态招募 2 名虚构同伴登船",
 		controller._try_expand_deck(Vector2i(3, 8)) \
 		and controller._try_expand_deck(Vector2i(8, 8)) \
-		and crew.evaluate_recruitment().size() == 2 \
+		and crew.recruit_companion(&"test_fairy") and crew.recruit_companion(&"test_tengu") \
 		and crew.get_companion_count() == 2)
 
 	# 验证头像条自动显示并生成对应虚构卡按钮，且处于左下角安全区不与右下角镜头胶囊/顶栏重叠
@@ -2560,11 +2609,11 @@ func _test_step4b_member_override_and_crew_strip() -> void:
 		and strip.get_member_status_key(&"test_tengu") == "working")
 
 	# 触发 test_tengu 深水打滑 -> 右上角状态点切换为橙点 (blocked)
-	st_tengu.trait_runtime.slip_stun_remaining = 0.5
+	st_tengu.trait_runtime.slip_chips.append({"stun_remaining": 0.5})
 	strip.refresh_status_dots()
 	_check("同伴打滑硬直时右上角状态点实时切为橙点 (blocked)",
 		strip.get_member_status_key(&"test_tengu") == "blocked")
-	st_tengu.trait_runtime.slip_stun_remaining = 0.0
+	st_tengu.trait_runtime.slip_chips.pop_back()
 
 	# 清场后切入待命 -> 状态点切为灰点 (idle)
 	hazards.clear_all_hazards()
@@ -2625,3 +2674,31 @@ func _test_step4b_member_override_and_crew_strip() -> void:
 
 
 
+
+
+func _test_slot_thresholds() -> void:
+	var sandbox: Node = _spawn_sandbox()
+	var crew: CrewSystem = sandbox.get("_crew")
+	var ops: M2DeckOps = sandbox.get("_ops")
+	var pool: Array[Dictionary] = crew.get_registry().get_recruitable_companion_cards()
+	_check("开局一槽，拒绝船长和未注册卡", crew.get_unlocked_crew_slots() == 1 and not crew.recruit_companion(crew.get_captain_id()) and not crew.recruit_companion(&"unknown_guest"))
+	ops.apply_build_ladder(Vector2i(5, 6))
+	for x: int in [3, 2, 1, 8, 9, 10, 11, 12, 13, 14]:
+		ops.apply_expand_deck(0, x)
+		var cells: int = ops.get_total_deck_columns() * 2
+		var expected: int = 3 if cells >= 30 else (2 if cells >= 18 else 1)
+		_check("扩建到 %d 格只更新空位" % cells, crew.get_free_crew_slots() == expected and crew.get_companion_count() == 0)
+	_check("28格仍为两槽", ops.get_total_deck_columns() == 14 and crew.get_unlocked_crew_slots() == 2)
+	ops.apply_build_upper_deck(1, 5)
+	_check("30格解锁第三槽", ops.get_total_deck_columns() == 15 and crew.get_max_crew_slots() == 3 and crew.get_free_crew_slots() == 3)
+	for i: int in range(3):
+		_check("显式招募且拒绝重复", crew.recruit_companion(pool[i].id) and not crew.recruit_companion(pool[i].id))
+	_check("满编拒绝第四人", not crew.recruit_companion(pool[3].id) and crew.get_companion_count() == 3)
+	var snapshot: Dictionary = crew.export_state()
+	crew.import_state(snapshot)
+	_check("编制快照往返", snapshot.version == 2 and snapshot.unlocked_slots == 3 and not crew.has_free_crew_slot())
+	snapshot.erase("unlocked_slots")
+	snapshot.version = 1
+	crew.import_state(snapshot)
+	_check("旧存档从甲板和名单恢复", crew.get_unlocked_crew_slots() == 3 and crew.get_companion_count() == 3)
+	sandbox.free()

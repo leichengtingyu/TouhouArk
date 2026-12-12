@@ -24,6 +24,7 @@ const COLOR_DOT_BLOCKED: Color = Color(1.0, 0.56, 0.16, 1.0)
 const COLOR_LABEL_GLOBAL: Color = Color(0.92, 0.95, 1.0, 1.0)
 const COLOR_LABEL_LOCKED: Color = Color(1.0, 0.88, 0.40, 1.0)
 
+var _slots: Label = Label.new()
 var _crew_system: CrewSystem = null
 var _art_library: CrewArtLibrary = null
 var _whitebox_mode: bool = false
@@ -59,12 +60,26 @@ func _ready() -> void:
 		_row.add_theme_constant_override("separation", CARD_SEPARATION)
 		add_child(_row)
 
+	# 头像条空编隐藏时，编制提示仍独立可见。
+	_slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_slots.add_theme_font_size_override("font_size", 14)
+	_slots.add_theme_constant_override("outline_size", 4)
+	get_parent().add_child(_slots)
+	_slots.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_slots.offset_left = STRIP_MARGIN_LEFT
+	EventBus.grid_changed.connect(_refresh_slots)
+	EventBus.hull_expanded.connect(_refresh_slots.unbind(2))
+	_refresh_slots()
 	gui_input.connect(_on_strip_gui_input)
 	_connect_bus()
 	refresh()
 
 
 func _exit_tree() -> void:
+	EventBus.grid_changed.disconnect(_refresh_slots)
+	EventBus.hull_expanded.disconnect(_refresh_slots.unbind(2))
+	if is_instance_valid(_slots):
+		_slots.queue_free()
 	if EventBus.crew_member_override_changed.is_connected(_on_member_override_changed):
 		EventBus.crew_member_override_changed.disconnect(_on_member_override_changed)
 	if EventBus.crew_stance_changed.is_connected(_on_global_stance_changed):
@@ -84,6 +99,7 @@ func setup(art_library: CrewArtLibrary = null) -> void:
 
 func bind_crew_system(crew: CrewSystem) -> void:
 	_crew_system = crew
+	_refresh_slots()
 	_roster_signature = ""
 	refresh()
 
@@ -177,13 +193,27 @@ func is_card_art_shown(card_id: StringName) -> bool:
 	return portrait != null and portrait.visible and portrait.texture != null
 
 
+func _refresh_slots() -> void:
+	_slots.visible = _crew_system != null
+	if _crew_system == null:
+		return
+	var unlocked: int = _crew_system.get_unlocked_crew_slots()
+	var next: int = _crew_system.get_next_slot_threshold(unlocked)
+	_slots.text = "编制 %d/%d" % [_crew_system.get_companion_count(), unlocked]
+	if next > 0:
+		_slots.text += " · %d格解锁下一槽" % next
+	_slots.offset_top = -116.0 if _crew_system.get_companion_count() > 0 else -32.0
+
+
 func refresh() -> void:
 	if _row == null:
 		return
 	if _bound_view != null and is_instance_valid(_bound_view) and _bound_view.has_method("is_art_whitebox_mode"):
 		_whitebox_mode = bool(_bound_view.call("is_art_whitebox_mode"))
 
-	var companions: Array[CrewSystem.CompanionState] = _crew_system.get_companions() if _crew_system != null else []
+	var companions: Array[CrewSystem.CompanionState] = []
+	if _crew_system != null:
+		companions = _crew_system.get_companions()
 	if companions.is_empty():
 		visible = false
 		_clear_cards()
@@ -255,6 +285,7 @@ func _on_global_stance_changed(_stance_name: StringName) -> void:
 
 
 func _on_companion_recruited(_card_id: StringName, _display_name: String) -> void:
+	_refresh_slots()
 	refresh()
 
 

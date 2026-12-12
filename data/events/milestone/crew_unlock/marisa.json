@@ -1,0 +1,74 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "milestone_recruit_marisa",
+			"pool": "milestone",
+			"priority": 80,
+			"weight": 100,
+			"unique_per_run": false,
+			"cooldown_days": 3,
+			"title": "“借个地方躲雨，顺便帮你们敲两锤子！”",
+			"body": "一道卷起咸湿水花的扫帚尾迹擦着神社屋檐急刹停稳。雾雨魔理沙翻身跃上甲板，顺手把湿漉漉的尖顶帽往木栏上一甩：\n“喂，灵梦！海上连块干爽屋顶都快找不到了。让我搭个伙吧，跑腿堵洞我比谁都快——不过积水太深的时候，我这靴子可不太防滑啊，ZE！”",
+			"illustration_key": "evt_crew_marisa_arrival",
+			"speaker_card_id": "marisa",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "marisa" } },
+				{ "type": "flag_not_set", "params": { "flag": "declined_marisa" } },
+				{ "type": "min_day", "params": { "day": 4 } },
+				{ "type": "min_deck_cells", "params": { "cells": 16 } }
+			],
+			"options": [
+				{
+					"id": "recruit_marisa",
+					"label": "准你上船，但别乱翻赛钱箱！",
+					"effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -8 · 雾雨魔理沙登船（极速跑图 / 深水无垫易打滑）",
+					"conditions": [
+						{ "type": "has_free_crew_slot", "params": {} },
+						{ "type": "min_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "min_scrap", "params": { "amount": 8 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_spirit_jade", "params": { "amount": -1 } },
+						{ "type": "add_scrap", "params": { "amount": -8 } },
+						{ "type": "recruit_crew", "params": { "card_id": "marisa" } },
+						{ "type": "emit_toast", "params": { "message": "雾雨魔理沙扛着扫帚入驻方舟！" } }
+					]
+				},
+				{
+					"id": "defer_marisa",
+					"label": "先飞一圈看看风向，改天再说",
+					"effect_hint": "无资源消耗，3 天后可再次造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "emit_toast", "params": { "message": "魔理沙振帚离去，说改天再来蹭饭。" } }
+					]
+				},
+				{
+					"id": "decline_marisa",
+					"label": "婉拒留宿，顺手扣下她兜里的漂流木料当“过路费”",
+					"effect_hint": "废料 +9 · 今夜修补耗时 -0.25s · 本局不再造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 9 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.25,
+								"duration_days": 1
+							}
+						},
+						{ "type": "set_flag", "params": { "flag": "declined_marisa", "value": true } },
+						{ "type": "emit_toast", "params": { "message": "扣下过路木料：废料 +9，今夜修补提速" } }
+					]
+				}
+			]
+		}
+	]
+}

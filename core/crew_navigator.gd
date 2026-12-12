@@ -22,6 +22,9 @@ static func can_stand(grid: GridModel, ops: M2DeckOps, cell: Vector2i) -> bool:
 	if grid.is_blocked(cell):
 		return false
 	if cell_type == GridModel.CellType.FLOOR:
+		# 梯子只提供通行，不能把未建列的空气格变为楼面。
+		if ops != null and not ops.is_built_column_at(cell) and not grid.is_platform(cell + Vector2i.DOWN):
+			return false
 		if is_well_cell(grid, ops, cell):
 			return true
 		if not _is_ground_row(grid, ops, cell.y):

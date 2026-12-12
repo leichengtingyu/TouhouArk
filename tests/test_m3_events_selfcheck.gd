@@ -30,6 +30,8 @@ func _ready() -> void:
 	_test_layered_directory_loading_and_anti_inflation()
 	_test_dual_currency_spirit_jade_and_snapshot()
 	_test_weather_and_crew_trait_conditions()
+	_test_guest_presence()
+	_test_recruit_cards()
 	_test_headliner_seawater_filter_end_to_end()
 	_test_milestone_priority_and_daily_cap()
 	await _test_sim_dt_freeze_and_input_priority_stack()
@@ -38,7 +40,7 @@ func _ready() -> void:
 	await _test_m3_step2b_hazard_night_jade_reward()
 	await _test_m3_step2b_milestone_furniture_and_phantom_card()
 	_test_recursive_illustration_index_and_fallback()
-	_test_step3a_13_cards_illustrations_and_clean_root()
+	_test_step3a_19_cards_illustrations_and_clean_root()
 	_test_step3a_ssr_fish_and_meme_synergy()
 	_test_phantom_card_decoupling_and_source_audit()
 
@@ -101,8 +103,8 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	print("[m3.2a.1 事件卡 Schema 校验与非法芯片容错]")
 	var reg: EventCardRegistry = EventCardRegistry.new()
 	_check("成功加载 res://data/events 目录卡包", reg.load_from_file())
-	_check("三层目录共加载 6 个主题子包且全量正式卡为 13 张",
-		reg.get_loaded_files().size() == 6 and reg.get_card_count() == 13 and reg.get_last_load_errors().is_empty())
+	_check("三层目录共加载 12 个主题子包且全量正式卡为 19 张",
+		reg.get_loaded_files().size() == 12 and reg.get_card_count() == 19 and reg.get_last_load_errors().is_empty())
 
 	var seen_pools: Dictionary = {}
 	var all_valid: bool = true
@@ -128,7 +130,7 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 				if not EventCardRegistry.is_allowed_effect_type(str((ef_var as Dictionary).get("type", ""))):
 					all_valid = false
 
-	_check("13 张正式卡池分布覆盖 day_start/salvage/milestone 且全部白名单合法",
+	_check("19 张正式卡池分布覆盖 day_start/salvage/milestone 且全部白名单合法",
 		all_valid \
 		and seen_pools.has("day_start") \
 		and seen_pools.has("salvage") \
@@ -212,7 +214,7 @@ func _test_layered_directory_loading_and_anti_inflation() -> void:
 	for card: Dictionary in reg_b.get_all_cards():
 		ids_b.append(String(card.get("id", "")))
 	_check("三层目录加载文件顺序与卡片 ID 顺序 100% 确定性一致",
-		files_a.size() == 6 and files_a == files_b and ids_a == ids_b)
+		files_a.size() == 12 and files_a == files_b and ids_a == ids_b)
 
 	# 临时目录测试 CardLoader：多文件排序 + 单卡对象格式 + 跨文件重复 ID 拦截
 	var tmp_root: String = "res://.tmp_test_card_loader"
@@ -282,10 +284,16 @@ func _test_layered_directory_loading_and_anti_inflation() -> void:
 		}))
 		f3.close()
 
+	# 重复 ID 负例会主动 push_error，下面逐项验证返回的诊断。
+	var previous: bool = Engine.print_error_messages
+	Engine.print_error_messages = false
 	var load_res: Dictionary = CardLoader.load_card_entries(tmp_root)
+	Engine.print_error_messages = previous
 	var loader_errors: Array = load_res.get("errors", []) as Array
 	var dup_reg: EventCardRegistry = EventCardRegistry.new()
+	Engine.print_error_messages = false
 	var dup_ok: bool = dup_reg.load_from_file(tmp_root)
+	Engine.print_error_messages = previous
 	_remove_dir_recursive(tmp_root)
 
 	_check("CardLoader 兼容多卡包与单卡对象并精准拦截跨文件重复 ID（不静默覆写）",
@@ -416,6 +424,8 @@ func _test_dual_currency_spirit_jade_and_snapshot() -> void:
 		restored.import_state(legacy_snap) \
 		and restored.get_scrap() == 33 \
 		and restored.get_spirit_jade() == 0)
+	restored.free()
+	econ.free()
 
 
 # —— 3. 天气强绑定条件与同伴词条条件精准生效 ——
@@ -523,7 +533,7 @@ func _test_weather_and_crew_trait_conditions() -> void:
 		"traits": [{"type": "compartment_pump_aura", "pump_efficiency_bonus": 0.25}],
 	})
 	ops.apply_expand_deck(0, 8)
-	crew.evaluate_recruitment()
+	crew.recruit_companion(&"test_pump_tech")
 	_check("带 compartment_pump_aura 同伴登船后 has_crew_trait 为 true",
 		ev_sys.evaluate_condition(cond_aura, {"day": 1}))
 
@@ -532,9 +542,47 @@ func _test_weather_and_crew_trait_conditions() -> void:
 	crew.dispose()
 	flood.dispose()
 	hazards.free()
+	econ.free()
 
 
 # —— 4. 头牌卡完整闭环（选项 D 解锁差异 + ModifierStack 跨天到期清理） ——
+
+func _test_guest_presence() -> void:
+	var sandbox: Node = _spawn_sandbox()
+	var crew: CrewSystem = sandbox.get("_crew") as CrewSystem
+	var ops: M2DeckOps = sandbox.get("_ops") as M2DeckOps
+	var events: EventSystem = sandbox.call("get_event_system") as EventSystem
+	var guest: String = "test_guest_fairy"
+	crew.get_registry().register_card_override({
+		"id": guest, "name": "虚构访客", "short_tag": "客", "role_tags": ["companion"],
+		"recruit_rule": {"type": "deck_milestone", "min_net_expanded_cols": 1, "require_upper_deck": false},
+		"traits": [],
+	})
+	var gates: Array[Dictionary] = [
+		{"type": "crew_not_onboard", "params": {"card_id": guest}},
+		{"type": "crew_onboard", "params": {"card_id": guest}},
+	]
+	var cards: Array[Dictionary] = []
+	for i: int in range(2):
+		cards.append({
+			"id": "test_visit_%d" % i, "title": "访客测试", "pool": "salvage", "weight": 1,
+			"conditions": [gates[i]], "options": [
+				{"id": "outside", "label": "迎客", "conditions": [gates[0]]},
+				{"id": "inside", "label": "同行", "conditions": [gates[1]]},
+			],
+		})
+	_check("虚构双事件通过注册", events.get_registry().load_from_array(cards))
+	_check("船长也在船", events.evaluate_condition({"type": "crew_onboard", "params": {"card_id": String(crew.get_captain_id())}}, {}))
+	for i: int in range(2):
+		if i == 1:
+			ops.apply_expand_deck(0, 8)
+			crew.recruit_companion(StringName(guest))
+		var chosen: Dictionary = events.trigger_pool("salvage")
+		var opts: Array = chosen.get("options", [])
+		_check("登船阶段 %d 仅匹配一张事件卡" % i, String(chosen.get("id", "")) == cards[i]["id"] and events.evaluate_condition(gates[i], {}) and not events.evaluate_condition(gates[1 - i], {}))
+		_check("登船阶段 %d 选项显示及结算一致" % i, opts.size() == 2 and opts[i]["unlocked"] and not opts[1 - i]["unlocked"] and not events.resolve_option(opts[1 - i]["id"]) and events.resolve_option(opts[i]["id"]))
+	sandbox.free()
+
 
 func _test_headliner_seawater_filter_end_to_end() -> void:
 	print("[m3.2a.4 头牌卡闭环：选项 D 解锁差异 + ModifierStack 跨天清理]")
@@ -566,10 +614,13 @@ func _test_headliner_seawater_filter_end_to_end() -> void:
 	# 4.1 推进至 Day 2，无 compartment_pump_aura 成员时抽取头牌打捞卡：选项 D 灰显锁定且不可结算
 	var cycle: GameCycle = sandbox.get("_cycle") as GameCycle
 	if cycle != null:
-		cycle.day = 2
+		cycle.day_index = 2
 	ev_sys.on_day_started(2)
-	var card_locked: Dictionary = sandbox.call("trigger_salvage_event") as Dictionary
+	# 将抽卡池限制到本用例的目标卡，避免扩包后随机抽中其他卡。
 	var headliner_id: String = "salvage_" + "seawater_filter"
+	var registry: EventCardRegistry = ev_sys.get_registry()
+	registry.load_from_array([registry.get_card(StringName(headliner_id))])
+	var card_locked: Dictionary = sandbox.call("trigger_salvage_event") as Dictionary
 	_check("无词条同伴时抽取头牌打捞卡成功且弹窗可见",
 		String(card_locked.get("id", "")) == headliner_id \
 		and ev_sys.is_modal_open() \
@@ -590,7 +641,7 @@ func _test_headliner_seawater_filter_end_to_end() -> void:
 	ops.apply_expand_deck(0, 8)
 	ops.apply_expand_deck(0, 9)
 	ops.apply_expand_deck(0, 3)
-	crew.evaluate_recruitment()
+	crew.recruit_companion(&"nitori")
 	flood.rebuild_topology()
 	comp = flood.get_compartment_at(Vector2i(5, 8))
 	var pre_event_pump_mult: float = flood.get_compartment_pump_efficiency_multiplier(comp.id)
@@ -665,12 +716,13 @@ func _test_milestone_priority_and_daily_cap() -> void:
 	_check("Day 2 同天二次调用 try_trigger_day_start 严格被封顶拦截（<= 1）",
 		d2_second.is_empty() and ev_sys.get_auto_popups_today() == 1)
 
-	# Day 3：unique_per_run 的 milestone 不复现，回退 day_start
+	# Day 3：航程不复现，访客里程碑优先
 	var d3_first: Dictionary = ev_sys.try_trigger_day_start({"day": 3})
-	_check("Day 3 唯一里程碑不再重复，回退抽取 day_start",
-		not d3_first.is_empty() and str(d3_first.get("pool", "")) == EventCardRegistry.POOL_DAY_START)
+	_check("Day 3 航程不重复，访客里程碑优先",
+		not d3_first.is_empty() and d3_first.id != d2_first.id and d3_first.pool == EventCardRegistry.POOL_MILESTONE)
 	ev_sys.close_modal_without_option()
 	ev_sys.dispose()
+	econ.free()
 
 
 # —— 6. 弹窗期间 sim_dt == 0.0 与输入优先级栈拦截 ——
@@ -874,13 +926,14 @@ func _test_real_sandbox_cross_day_auto_popup_and_summary_hud() -> void:
 		and ctx.get("weather", null) == sandbox.call("get_weather_system") \
 		and ctx.get("crew", null) == sandbox.get("_crew"))
 
-	# Day 1 白昼扩建甲板达到同伴登船门槛（招募在 SUMMARY 评估），用于 SUMMARY 顶栏防重叠断言
+
 	ops.apply_expand_deck(0, 8)
 	ops.apply_expand_deck(0, 9)
 	ops.apply_expand_deck(0, 3)
 
 	cycle.force_next_phase() # DAY -> NIGHT
 	cycle.force_next_phase() # NIGHT -> SUMMARY
+	(sandbox.get("_crew") as CrewSystem).recruit_companion(&"nitori")
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var status_rect: Rect2 = hud.get_status_label_rect()
@@ -923,15 +976,15 @@ func _test_real_sandbox_cross_day_auto_popup_and_summary_hud() -> void:
 		and econ.get_spirit_jade() == jade_before + int(jade_opt.get("jade", 0)) \
 		and hud.get_spirit_jade_text() == "奉纳玉 %d" % econ.get_spirit_jade())
 
-	# Day 2 -> Day 3 白昼：唯一里程碑不复现，day_start 池事件弹出
+	# Day 2 -> Day 3 白昼：航程不复现，访客事件弹出
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY
 	cycle.force_next_phase() # Day 3 DAY
 	await get_tree().process_frame
 	var d3_card: Dictionary = ev_sys.get_active_card()
-	_check("Day 3 白昼 day_start 池事件正常自动弹出且弹窗可见",
+	_check("Day 3 白昼登船里程碑自动弹出且弹窗可见",
 		cycle.day_index == 3 and ev_sys.is_modal_open() \
-		and str(d3_card.get("pool", "")) == EventCardRegistry.POOL_DAY_START and modal.visible)
+		and str(d3_card.get("pool", "")) == EventCardRegistry.POOL_MILESTONE and modal.visible)
 	_check("Day 3 单日自动弹窗计数严格为 1", ev_sys.get_auto_popups_today() == 1)
 	ev_sys.close_modal_without_option()
 	await get_tree().process_frame
@@ -980,7 +1033,7 @@ func _test_m3_step2b_day_actions_and_ap_cap() -> void:
 	econ.add_scrap(500, ScrapEconomy.REASON_REFUND)
 	for col: int in [3, 2, 1, 8, 9, 10, 11, 12, 13]:
 		ops.apply_expand_deck(0, col)
-	crew.evaluate_recruitment()
+	crew.recruit_companion(&"nitori")
 	sandbox.call("_reset_day_actions_for_new_day")
 	_check("大船达标 (>=24 格) 后 AP 硬封顶为 2 且不随同伴数超限",
 		ops.get_total_deck_columns() * 2 >= 24 \
@@ -1074,12 +1127,29 @@ func _test_m3_step2b_hazard_night_jade_reward() -> void:
 			break
 	_check("存在含芯片灾害天气卡", not hazard_card.is_empty())
 	var jade_before: int = econ.get_spirit_jade()
+	cycle.day_index = 3
 	weather.import_state({"current_day": cycle.day_index, "forecast_card_id": String(hazard_card["id"]), "is_active": false})
 	cycle.force_next_phase() # DAY -> NIGHT
-	cycle.force_next_phase() # NIGHT -> SUMMARY
+	var scrap_before: int = econ.get_scrap()
+	(hud.get("_main_button") as Button).pressed.emit()
+	_check("跳过高危夜不奖励过夜废料", cycle.phase == GameCycle.Phase.SUMMARY and cycle.was_night_skipped and econ.get_scrap() == scrap_before)
+	_check("跳过高危夜无奉纳玉且标明跳过与额度", econ.get_spirit_jade() == jade_before and hud.get_dawn_jade_reward_text().is_empty() and hud.get_alert_text().contains("调试跳过黑夜") and hud.get_alert_text().contains("抢修废料 0/25"))
+	cycle.day_index = 1
+	cycle.force_next_phase()
+	weather.import_state({"current_day": cycle.day_index, "forecast_card_id": String(hazard_card["id"]), "is_active": false})
+	cycle.force_next_phase()
+	scrap_before = econ.get_scrap()
+	cycle.advance(cycle.time_left)
+	_check("正常过夜恢复 +15 废料", not cycle.was_night_skipped and econ.get_scrap() == scrap_before + 15)
+	_check("第2天灾害夜无伤仅给废料", cycle.day_index == 2 and econ.get_spirit_jade() == jade_before and hud.get_alert_text().contains("普通夜"))
+	cycle.force_next_phase()
+	_check("第3天保底灾害且显示高潮夜", cycle.day_index == 3 and weather.get_forecast_card().chips.size() > 0 and hud.get_weather_label_text().contains("高潮夜"))
+	cycle.force_next_phase()
+	_check("夜间保留高潮提示", hud.get_weather_label_text().contains("高潮夜"))
+	cycle.advance(cycle.time_left)
 	_check("含芯片灾害夜无伤通关发放 +1 奉纳玉且黎明横幅展示",
 		econ.get_spirit_jade() == jade_before + 1 \
-		and hud.get_alert_text().contains("灾害抗洪奖励：奉纳玉 +1"))
+		and hud.get_alert_text().contains("高潮夜无伤奖励：奉纳玉 +1"))
 
 	# 2) 无芯片常规夜 + 0 掉血 -> 不发放奉纳玉
 	cycle.force_next_phase() # DAY
@@ -1092,16 +1162,17 @@ func _test_m3_step2b_hazard_night_jade_reward() -> void:
 		var jade_calm_before: int = econ.get_spirit_jade()
 		weather.import_state({"current_day": cycle.day_index, "forecast_card_id": String(calm_card["id"]), "is_active": false})
 		cycle.force_next_phase() # NIGHT
-		cycle.force_next_phase() # SUMMARY
+		cycle.advance(cycle.time_left) # SUMMARY
 		_check("无芯片平静夜不发放灾害抗洪奉纳玉", econ.get_spirit_jade() == jade_calm_before)
 		cycle.force_next_phase() # DAY
 
 	# 3) 含芯片灾害夜但船体掉血 > 0 -> 不发放奉纳玉
+	cycle.day_index = 6
 	var jade_dmg_before: int = econ.get_spirit_jade()
 	weather.import_state({"current_day": cycle.day_index, "forecast_card_id": String(hazard_card["id"]), "is_active": false})
 	cycle.force_next_phase() # NIGHT
 	hazards.apply_flood_damage(1)
-	cycle.force_next_phase() # SUMMARY
+	cycle.advance(cycle.time_left) # SUMMARY
 	_check("含芯片灾害夜船体掉血时不发放保底奉纳玉", econ.get_spirit_jade() == jade_dmg_before)
 
 	sandbox.free()
@@ -1299,13 +1370,13 @@ func _test_recursive_illustration_index_and_fallback() -> void:
 	modal.free()
 
 
-# —— 6b. Step 3a：13 张卡、三层插图闭环、头像回退与残留清理校验 ——
+# —— 6b. Step 3a：19 张卡、三层插图闭环、头像回退与残留清理校验 ——
 
-func _test_step3a_13_cards_illustrations_and_clean_root() -> void:
-	print("[m3.3a.1 13 张正式卡、500 行红线、三层插图闭环与残留清理]")
+func _test_step3a_19_cards_illustrations_and_clean_root() -> void:
+	print("[m3.3a.1 19 张正式卡、500 行红线、三层插图闭环与残留清理]")
 	var reg: EventCardRegistry = EventCardRegistry.new()
-	_check("Step3a: res://data/events 共加载 6 个子包、13 张卡且零错误",
-		reg.load_from_file() and reg.get_loaded_files().size() == 6 and reg.get_card_count() == 13 and reg.get_last_load_errors().is_empty())
+	_check("Step3a: res://data/events 共加载 12 个子包、19 张卡且零错误",
+		reg.load_from_file() and reg.get_loaded_files().size() == 12 and reg.get_card_count() == 19 and reg.get_last_load_errors().is_empty())
 
 	var all_under_500: bool = true
 	for fpath: String in reg.get_loaded_files():
@@ -1314,7 +1385,7 @@ func _test_step3a_13_cards_illustrations_and_clean_root() -> void:
 		if lines > 500:
 			printerr("防膨胀超限: %s 行数 %d > 500" % [fpath, lines])
 			all_under_500 = false
-	_check("Step3a: 6 个事件 JSON 子包全部 <= 500 行", all_under_500)
+	_check("Step3a: 12 个事件 JSON 子包全部 <= 500 行", all_under_500)
 
 	var modal: EventModal = EventModal.new()
 	add_child(modal)
@@ -1323,8 +1394,12 @@ func _test_step3a_13_cards_illustrations_and_clean_root() -> void:
 	crew_reg.load_from_file()
 	modal.bind_crew_registry(crew_reg)
 	var index: Dictionary = modal.rebuild_illustration_index()
-	_check("Step3a: EventModal 重建插图索引恰好命中 13 张且零重名告警",
-		index.size() == 13 and modal.get_illustration_duplicates().is_empty())
+	var layered_count: int = 0
+	for path: String in index.values():
+		if path.get_base_dir() != "res://assets/sprites/events":
+			layered_count += 1
+	_check("Step3a: 分层插图恰好 19 张且全索引零重名告警",
+		layered_count == 19 and modal.get_illustration_duplicates().is_empty())
 
 	var seen_layers: Dictionary = {}
 	var all_art_ok: bool = true
@@ -1344,7 +1419,7 @@ func _test_step3a_13_cards_illustrations_and_clean_root() -> void:
 			seen_layers["weather"] = true
 		elif ipath.contains("/special/"):
 			seen_layers["special"] = true
-	_check("Step3a: 13 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
+	_check("Step3a: 19 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
 		all_art_ok and seen_layers.has("generic") and seen_layers.has("weather") and seen_layers.has("special"))
 
 	# 验证灵梦 speaker_card_id 头像可正确加载到 Texture2D（非文字回退）
@@ -1364,7 +1439,10 @@ func _test_step3a_13_cards_illustrations_and_clean_root() -> void:
 		var fname: String = ev_dir.get_next()
 		while fname != "":
 			if not fname.begins_with(".") and not ev_dir.current_is_dir():
-				events_root_clean = false
+				# 已有到船插图独立于分层事件包，仍检查索引与文件一致。
+				var png: String = fname.trim_suffix(".import")
+				if not png.match("evt_crew_*_arrival.png") or index.get(png.get_basename(), "") != "res://assets/sprites/events/" + png:
+					events_root_clean = false
 			fname = ev_dir.get_next()
 		ev_dir.list_dir_end()
 	var proj_root_clean: bool = true
@@ -1377,7 +1455,7 @@ func _test_step3a_13_cards_illustrations_and_clean_root() -> void:
 				proj_root_clean = false
 			rname = root_dir.get_next()
 		root_dir.list_dir_end()
-	_check("Step3a: events/ 根目录无平铺旧残留且项目根目录无过滤桶图片残留",
+	_check("Step3a: events/ 根目录仅允许已索引到船图且项目根目录无过滤桶图片残留",
 		events_root_clean and proj_root_clean)
 
 
@@ -1482,6 +1560,7 @@ func _test_step3a_ssr_fish_and_meme_synergy() -> void:
 	ev_sys.dispose()
 	flood.dispose()
 	hazards.free()
+	econ.free()
 
 
 # —— 7. 虚构事件卡带零代码真解耦验证 + 源码红线审计 ——
@@ -1600,9 +1679,11 @@ func _test_phantom_card_decoupling_and_source_audit() -> void:
 	modal.free()
 	ev_sys.dispose()
 	ev_sys2.dispose()
+	econ2.free()
 	flood.dispose()
 	flood2.dispose()
 	hazards.free()
+	econ.free()
 
 	# 源码红线审计：零具体事件/天气/角色 ID 硬编码、零裸调随机数
 	var forbidden_ids: Array[String] = [
@@ -1712,3 +1793,77 @@ static func _remove_dir_recursive(res_dir: String) -> void:
 		entry = dir.get_next()
 	dir.list_dir_end()
 	DirAccess.remove_absolute(abs_dir)
+
+
+func _test_recruit_cards() -> void:
+	var path: String = "res://data/events/milestone/crew_unlock/"
+	var tested: int = 0
+	for file: String in DirAccess.get_files_at(path):
+		if not file.ends_with(".json"):
+			continue
+		var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path + file))
+		var card: Dictionary = pack.cards[0]
+		var sandbox: Node = _spawn_sandbox()
+		var events: EventSystem = sandbox.get("_event_system")
+		var crew: CrewSystem = sandbox.get("_crew")
+		var grid: GridModel = sandbox.get("_grid")
+		var econ: ScrapEconomy = sandbox.get("_economy")
+		econ.add_scrap(100, ScrapEconomy.REASON_EVENT)
+		econ.add_spirit_jade(2)
+		var ctx: Dictionary = {"day": 10, "deck_cells": 30}
+		var member: StringName = StringName(card.speaker_card_id)
+		_check("单卡注册 " + file, events.get_registry().load_from_array(pack.cards))
+		for gate: Dictionary in card.conditions:
+			if gate.type == "min_block_count":
+				_check("缺设施不能造访", events.trigger_pool(card.pool, ctx).is_empty())
+				grid.place_occupant(Vector2i(4, 8), Vector2i.ONE, false, 1.0, StringName(gate.params.block_id))
+		if member == crew.get_captain_id():
+			_check("默认船长禁止分身 " + file, events.trigger_pool(card.pool, ctx).is_empty())
+			crew.import_state({"captain_id": crew.get_registry().get_recruitable_companion_cards()[0].id})
+		var prior: Dictionary = events.export_state()
+		var opened: Dictionary = events.trigger_pool(card.pool, ctx)
+		_check("达到门槛造访 " + file, not opened.is_empty())
+		var scrap: int = econ.get_scrap()
+		_check("暂缓无收益且冷却 " + file, events.resolve_option(StringName(card.options[1].id), ctx)
+			and econ.get_scrap() == scrap and econ.get_spirit_jade() == 2 and events.trigger_pool(card.pool, ctx).is_empty())
+		ctx.day += int(card.cooldown_days)
+		_check("婉拒不送玉且设置永久旗标 " + file, not events.trigger_pool(card.pool, ctx).is_empty()
+			and events.resolve_option(StringName(card.options[2].id), ctx) and econ.get_spirit_jade() == 2
+			and events.has_flag("declined_" + String(member)))
+		ctx.day += int(card.cooldown_days)
+		_check("婉拒后不再出现 " + file, events.trigger_pool(card.pool, ctx).is_empty())
+		events.import_state(prior)
+		opened = events.trigger_pool(card.pool, ctx)
+		var price: int = -int(card.options[0].effects[0].params.amount)
+		_check("正式卡结算 " + file, not opened.is_empty() and events.resolve_option(StringName(card.options[0].id), ctx)
+			and crew.has_recruited(member) and econ.get_spirit_jade() == 2 - price)
+		tested += 1
+		sandbox.free()
+	_check("六位访客逐卡实测", tested == 6)
+
+	var sandbox: Node = _spawn_sandbox()
+	var crew: CrewSystem = sandbox.get("_crew")
+	var events: EventSystem = sandbox.get("_event_system")
+	var grid: GridModel = sandbox.get("_grid")
+	var econ: ScrapEconomy = sandbox.get("_economy")
+	var guest: String = "test_recruit_tengu"
+	var block: String = "test_shrine_gate"
+	crew.get_registry().register_card_override({"id": guest, "name": "测试天狗", "short_tag": "天", "role_tags": ["companion"]})
+	var slot: Dictionary = {"type": "has_free_crew_slot", "params": {}}
+	var built: Dictionary = {"type": "min_block_count", "params": {"block_id": block, "count": 1}}
+	var paid: Dictionary = {"type": "min_spirit_jade", "params": {"amount": 2}}
+	var fixture: Dictionary = {
+		"id": "test_gate_guest", "title": "访客", "body": "测试", "pool": "salvage", "weight": 1,
+		"conditions": [slot, built],
+		"options": [{"id": "join", "label": "登船", "conditions": [slot, built, paid],
+			"effects": [{"type": "add_spirit_jade", "params": {"amount": -2}}, {"type": "recruit_crew", "params": {"card_id": guest}}]}, {"id": "later", "label": "暂缓"}]
+	}
+	_check("虚构事件注册且缺家具时不触发", events.get_registry().load_from_array([fixture]) and events.trigger_pool("salvage").is_empty())
+	grid.place_occupant(Vector2i(4, 8), Vector2i(2, 1), false, 1.0, StringName(block))
+	_check("多格家具只计一次，余额不足锁定", crew.count_built_blocks(StringName(block)) == 1 and not events.trigger_pool("salvage").is_empty() and not events.resolve_option(&"join"))
+	events.close_modal_without_option()
+	econ.add_spirit_jade(2)
+	_check("缴玉登船并刷新演员", not events.trigger_pool("salvage").is_empty() and events.resolve_option(&"join")
+		and crew.has_recruited(StringName(guest)) and econ.get_spirit_jade() == 0 and sandbox.call("get_companion_actor", StringName(guest)) != null)
+	_check("满槽拒绝新访客", events.trigger_pool("salvage").is_empty() and not crew.recruit_companion(crew.get_registry().get_recruitable_companion_cards()[0].id))
+	sandbox.free()

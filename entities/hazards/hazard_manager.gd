@@ -333,7 +333,7 @@ func spawn_directed_burst(
 			cell = _pick_leak_cell(use_rng) if want_window else _pick_window_cell(use_rng)
 		if cell.x < 0:
 			break
-		if _spawn_at_with_cap(chosen_kind, cell, effective_limit):
+		if _spawn_at_with_cap(chosen_kind, cell, effective_limit, prefer_kind == "window_breach"):
 			spawned += 1
 	return spawned
 
@@ -343,7 +343,7 @@ func spawn_at(kind: StringName, cell: Vector2i) -> bool:
 	return _spawn_at_with_cap(kind, cell, _max_active)
 
 
-func _spawn_at_with_cap(kind: StringName, cell: Vector2i, cap: int) -> bool:
+func _spawn_at_with_cap(kind: StringName, cell: Vector2i, cap: int, immediate_breach: bool = false) -> bool:
 	if _grid == null or not _grid.is_in_bounds(cell):
 		push_warning("HazardManager: spawn_at 目标格非法 %s" % cell)
 		return false
@@ -381,7 +381,11 @@ func _spawn_at_with_cap(kind: StringName, cell: Vector2i, cap: int) -> bool:
 
 	_active.append(hazard)
 	_ages[hazard.get_instance_id()] = 0.0
-	EventBus.hazard_spawned.emit(hazard.get_kind(), cell)
+	# 定向破窗先灌水，危机实体仍可按常规撞窗威胁修补。
+	var spawn_kind: StringName = hazard.get_kind()
+	if immediate_breach and spawn_kind == &"window_threat":
+		spawn_kind = &"window_breach"
+	EventBus.hazard_spawned.emit(spawn_kind, cell)
 	return true
 
 

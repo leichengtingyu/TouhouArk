@@ -1,0 +1,65 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "milestone_recruit_remilia",
+			"pool": "milestone",
+			"priority": 85,
+			"weight": 100,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "“在命运的指引下，本小姐决定征用这艘船的顶层”",
+			"body": "深红蕾丝洋伞的阴影掠过波涛，几道蝠影在屋檐下聚合成少女挺拔的身影。蕾米莉亚合拢洋伞，略带嫌弃地提了提沾到水珠的裙摆，绯红眼眸却饶有兴致地扫过你的方舟：\n“既能遮住讨厌的烈日，又能把流动的海水挡在舱外——你这艘木船的‘命运’还不算太差。备好体面的奉纳与上层建材，本小姐就勉为其难替你坐镇几夜吧。”",
+			"illustration_key": "evt_crew_remilia_arrival",
+			"speaker_card_id": "remilia",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "remilia" } },
+				{ "type": "flag_not_set", "params": { "flag": "declined_remilia" } },
+				{ "type": "min_day", "params": { "day": 7 } },
+				{ "type": "min_deck_cells", "params": { "cells": 26 } }
+			],
+			"options": [
+				{
+					"id": "recruit_remilia",
+					"label": "备好上层客舱与红茶，恭迎大小姐登船",
+					"effect_hint": "[需空余编制] 奉纳玉 -2 · 废料 -14 · 蕾米莉亚登船",
+					"conditions": [
+						{ "type": "has_free_crew_slot", "params": {} },
+						{ "type": "min_spirit_jade", "params": { "amount": 2 } },
+						{ "type": "min_scrap", "params": { "amount": 14 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_spirit_jade", "params": { "amount": -2 } },
+						{ "type": "add_scrap", "params": { "amount": -14 } },
+						{ "type": "recruit_crew", "params": { "card_id": "remilia" } },
+						{ "type": "emit_toast", "params": { "message": "红魔馆大小姐蕾米莉亚正式驾临方舟！" } }
+					]
+				},
+				{
+					"id": "defer_remilia",
+					"label": "上层客舱还没装潢好，请大小姐改日移驾",
+					"effect_hint": "无资源消耗，4 天后可再次造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "emit_toast", "params": { "message": "蕾米莉亚撑伞化作蝠群退入云影。" } }
+					]
+				},
+				{
+					"id": "decline_remilia",
+					"label": "婉拒同行，收下红魔馆随行带来的精良修船料",
+					"effect_hint": "废料 +10 · 船体 +1 · 本局不再造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 10 } },
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{ "type": "set_flag", "params": { "flag": "declined_remilia", "value": true } },
+						{ "type": "emit_toast", "params": { "message": "收下红魔馆赠料：废料 +10 · 船体 +1" } }
+					]
+				}
+			]
+		}
+	]
+}

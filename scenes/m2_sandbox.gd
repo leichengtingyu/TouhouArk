@@ -110,7 +110,7 @@ func _ready() -> void:
 	_economy = ScrapEconomy.new()
 	_economy.name = "ScrapEconomy"
 	add_child(_economy)
-	_economy.setup(config, true)
+	_economy.setup(config, true, _cycle)
 
 	_hazards = HazardManager.new()
 	_hazards.name = "HazardManager"
@@ -163,6 +163,7 @@ func _ready() -> void:
 	_hud.setup(catalog, _cycle)
 	_hud.enable_m2(config)
 	_hud.set_selected_block(_controller.get_selected_id())
+	_crew.configure_slots(config.get("crew_slots", {}))
 	_hud.bind_crew_system(_crew)
 	_hud.bind_crew_strip_view(_view)
 	_hud.bind_hazard_manager(_hazards)
@@ -179,6 +180,7 @@ func _ready() -> void:
 	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
 	_load_day_actions_config(config)
+	_weather.configure_jade_reward(_hazard_jade_reward_cfg)
 
 	_camera = get_node_or_null("CameraRig") as CameraRig
 	if _camera == null:
@@ -300,7 +302,9 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 				_flood.get_max_level(),
 				_flood.is_power_tripped(),
 				_flood.was_power_restored_at_dawn(),
-				crew_report
+				crew_report,
+				_economy.get_night_repair_scrap(),
+				_economy.get_night_repair_cap()
 			)
 		if previous_phase == GameCycle.Phase.NIGHT:
 			_evaluate_hazard_night_jade_reward()
@@ -313,6 +317,7 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 		_player.settle_for_new_day()
 		var cur_day: int = _cycle.day_index if _cycle != null else 1
 		if _weather != null:
+			_hud.peak_night = _weather.is_peak_night(cur_day)
 			_weather.draw_forecast(cur_day)
 		if _event_system != null:
 			_event_system.on_day_started(cur_day)
@@ -608,7 +613,9 @@ func _evaluate_hazard_night_jade_reward() -> void:
 	var hull_loss: int = maxi(_night_start_hull - end_hull, 0) if (_hazards != null and _night_start_hull >= 0) else 0
 	var chips: int = _pending_summary_weather_chips
 	_pending_summary_weather_chips = 0
-	if reward_amt > 0 and chips >= min_chips and hull_loss <= max_loss:
+	if _cycle.was_night_skipped:
+		return
+	if _weather.is_peak_night(_cycle.day_index) and reward_amt > 0 and chips >= min_chips and hull_loss <= max_loss:
 		if _economy != null:
 			_economy.add_spirit_jade(reward_amt, &"hazard_night_reward")
 		if _hud != null:
@@ -714,8 +721,6 @@ func _on_grid_changed() -> void:
 
 
 func _on_block_placed(_block_id: StringName, _cell: Vector2i, _occupant_id: int) -> void:
-	if _crew != null and (_cycle == null or _cycle.phase == GameCycle.Phase.DAY):
-		_crew.evaluate_recruitment()
 	if _hud != null:
 		_hud.refresh_special_furniture_buttons()
 

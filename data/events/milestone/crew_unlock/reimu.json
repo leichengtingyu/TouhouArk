@@ -1,0 +1,77 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "milestone_recruit_reimu",
+			"pool": "milestone",
+			"priority": 80,
+			"weight": 100,
+			"unique_per_run": false,
+			"cooldown_days": 3,
+			"title": "“只要包吃包住有香火钱，这船我就罩了！”",
+			"body": "一只空荡荡的木质赛钱箱先顺着浪头磕上了船头，紧接着博丽灵梦踏着御风落上甲板，拍掉袖口海盐，长叹一声环顾起你的船舱：\n“这片海的异变源头还没着落，神社屋顶倒先被恶浪掀了。看你这木船搭得还算结实——出点香火钱和木料当船费，今后镇浪合闸的麻烦活就包在我身上了。”",
+			"illustration_key": "evt_crew_reimu_arrival",
+			"speaker_card_id": "reimu",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "reimu" } },
+				{ "type": "flag_not_set", "params": { "flag": "declined_reimu" } },
+				{ "type": "min_day", "params": { "day": 5 } },
+				{ "type": "min_deck_cells", "params": { "cells": 20 } }
+			],
+			"options": [
+				{
+					"id": "recruit_reimu",
+					"label": "奉上香火与修缮料，请巫女小姐坐镇方舟",
+					"effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 博丽灵梦登船",
+					"conditions": [
+						{ "type": "has_free_crew_slot", "params": {} },
+						{ "type": "min_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "min_scrap", "params": { "amount": 10 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_spirit_jade", "params": { "amount": -1 } },
+						{ "type": "add_scrap", "params": { "amount": -10 } },
+						{ "type": "recruit_crew", "params": { "card_id": "reimu" } },
+						{ "type": "emit_toast", "params": { "message": "博丽灵梦搬着赛钱箱正式入驻！" } }
+					]
+				},
+				{
+					"id": "defer_reimu",
+					"label": "船上香火实在紧张，改日再议吧",
+					"effect_hint": "无资源消耗，3 天后可再次造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "emit_toast", "params": { "message": "灵梦叹了口气，抱着赛钱箱御风离去。" } }
+					]
+				},
+				{
+					"id": "decline_reimu",
+					"label": "婉拒留船，花点碎料求一道镇船大御札",
+					"effect_hint": "废料 -4 · 2 天内跳闸阈值 +12.0% · 船体 +1 · 本局不再造访",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 4 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 12.0,
+								"duration_days": 2
+							}
+						},
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{ "type": "set_flag", "params": { "flag": "declined_reimu", "value": true } },
+						{ "type": "emit_toast", "params": { "message": "贴上镇船大御札：2 天内跳闸阈值 +12%" } }
+					]
+				}
+			]
+		}
+	]
+}

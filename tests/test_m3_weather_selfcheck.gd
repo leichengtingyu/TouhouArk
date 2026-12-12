@@ -156,6 +156,8 @@ func _test_seeded_rng_determinism_and_min_day_filter() -> void:
 	for day: int in range(1, 15):
 		var c_a: Dictionary = ws_a.draw_forecast(day)
 		var c_b: Dictionary = ws_b.draw_forecast(day)
+		if day % 3 == 0:
+			_check("周期灾害天气保底 %d" % day, not (c_a.get("chips", []) as Array).is_empty())
 		if (c_a.get("id", &"") as StringName) != (c_b.get("id", &"") as StringName):
 			all_match = false
 		if int(c_a.get("min_day", 99)) > day:
@@ -327,6 +329,10 @@ func _test_virtual_card_zero_code_decoupling() -> void:
 	weather.tick(2.0) # t = 12.1s
 	_check("15s 过载缓冲期内免疫周期电磁脉冲跳闸", not flood.is_power_tripped())
 
+	# 隔离刚才两轮齐射的真实进水，恢复脉冲测试前置水位。
+	for compartment: FloodSystem.Compartment in flood.get_compartments():
+		flood.set_level_at(compartment.cells[0], 0.0)
+	flood.set_level_at(Vector2i(5, 8), 20.0)
 	# 耗尽 15s 过载缓冲（保留 20% 水位 >= 10% 但 < 40% 常规阈值），再推进到第 2 次电磁脉冲（32.0s）
 	flood.advance(16.0)
 	_check("耗尽过载缓冲后 20% 水位（< 40% 阈值）尚未自动跳闸", not flood.is_power_tripped())
@@ -594,6 +600,15 @@ func _test_upper_window_breach_and_top_deck_surge() -> void:
 	_check("二层破窗决堤后二层分舱水位精准升至 +20% 且底层仍为 0%",
 		is_equal_approx(flood.get_level_at(Vector2i(5, 5)), 20.0) \
 		and is_equal_approx(flood.get_level_at(Vector2i(5, 8)), 0.0))
+
+	hazards.clear_all_hazards()
+	flood.set_level_at(Vector2i(5, 5), 0.0)
+	hazards.set_window_cells([upper_win])
+	var directed_rng := RandomNumberGenerator.new()
+	directed_rng.seed = 7
+	_check("定向破窗命中二层外窗，当帧仅向相邻二层内舱灌水",
+		hazards.spawn_directed_burst(1, "window_breach", directed_rng) == 1 and is_equal_approx(flood.get_level_at(Vector2i(5, 5)), 20.0) and is_zero_approx(flood.get_level_at(Vector2i(5, 8))))
+	hazards.set_window_cells(ops.get_window_cells())
 
 	# 退回 DAY -> 测试高层 0% 干舱直击与 15s 过载保护缓冲免疫
 	cycle.force_next_phase() # SUMMARY

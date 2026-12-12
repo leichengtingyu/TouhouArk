@@ -197,6 +197,7 @@
 			"illustration_key": "evt_touhou_cirno_ice",
 			"speaker_card_id": "",
 			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "cirno" } },
 				{
 					"type": "min_day",
 					"params": {

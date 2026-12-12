@@ -465,6 +465,25 @@ func _test_night_rewards() -> void:
 	var after_night: int = _economy.get_scrap()
 	EventBus.night_report.emit(0, false)
 	_check("沉没不发奖励", _economy.get_scrap() == after_night)
+	EventBus.night_started.emit(2)
+	for i: int in range(8):
+		EventBus.hazard_resolved.emit(&"leak", Vector2i.ZERO, &"repaired")
+		_check("连续抢修第 %d 次按剩余额度入账" % (i + 1), _economy.get_scrap() == after_night + mini(25, 5 * (i + 1)))
+	var snapshot: Dictionary = _economy.export_state()
+	EventBus.night_started.emit(3)
+	_check("次夜重置抢修额度", _economy.get_night_repair_scrap() == 0)
+	_economy.import_state(snapshot)
+	EventBus.hazard_resolved.emit(&"leak", Vector2i.ZERO, &"repaired")
+	_check("读档不能重复领取已满额度", _economy.get_scrap() == after_night + 25 and _economy.get_night_repair_scrap() == 25)
+	snapshot["version"] = 1
+	snapshot.erase("night_repair_scrap")
+	snapshot.erase("night_repair_scrap_cap")
+	_check("旧快照兼容", _economy.import_state(snapshot) and _economy.get_night_repair_scrap() == 0 and _economy.get_night_repair_cap() == 25)
+	snapshot["version"] = 2
+	snapshot["night_repair_scrap"] = 23
+	_economy.import_state(snapshot)
+	EventBus.hazard_resolved.emit(&"leak", Vector2i.ZERO, &"repaired")
+	_check("最后一笔只补剩余 2 废料", _economy.get_scrap() == after_night + 27)
 
 
 # —— 黑夜封锁 ——

@@ -63,8 +63,14 @@ func _test_config() -> void:
 	_check("cycle.summary_seconds == 8", ConfigLoader.get_float(cycle_cfg, "summary_seconds", 0.0) == 8.0)
 	var crisis_cfg: Dictionary = ConfigLoader.get_dict(config, "crisis")
 	_check("crisis.spawn_interval_seconds == 6", ConfigLoader.get_float(crisis_cfg, "spawn_interval_seconds", 0.0) == 6.0)
-	_check("缺失文件返回空字典", ConfigLoader.load_dict("res://data/__missing__.json").is_empty())
-	_check("缺失字段返回 fallback", ConfigLoader.get_int(grid_cfg, "no_such_key", 7) == 7)
+	# 仅在同步负例调用内关闭预期的 push_error，恢复后再断言。
+	var previous: bool = Engine.print_error_messages
+	Engine.print_error_messages = false
+	var missing: Dictionary = ConfigLoader.load_dict("res://data/__missing__.json")
+	var fallback: int = ConfigLoader.get_int(grid_cfg, "no_such_key", 7)
+	Engine.print_error_messages = previous
+	_check("缺失文件返回空字典", missing.is_empty())
+	_check("缺失字段返回 fallback", fallback == 7)
 
 
 func _test_grid() -> void:

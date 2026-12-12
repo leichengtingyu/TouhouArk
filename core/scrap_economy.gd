@@ -8,7 +8,8 @@ extends Node
 ## - 夜间奖励不直接找危机系统，而是订阅 EventBus 的既有信号（修好 / 过夜），
 ##   与危机系统保持解耦。
 
-const SNAPSHOT_VERSION: int = 1
+const SNAPSHOT_VERSION: int = 2
+const DEFAULT_REPAIR_CAP: int = 25
 const REASON_INITIAL: StringName = &"initial"
 const REASON_BUILD: StringName = &"build"
 const REASON_REFUND: StringName = &"refund"
@@ -20,12 +21,15 @@ const REASON_EVENT: StringName = &"event"
 var _scrap: int = 0
 var _spirit_jade: int = 0
 var _enabled: bool = false
+var _cycle: GameCycle
+var _repair_cap: int = DEFAULT_REPAIR_CAP
+var _repair_earned: int = 0
 var _per_repair: int = 0
 var _survive_night: int = 0
 
 
 ## 读取 M2 配置并接管夜间奖励。enabled = false 时只做记账不发奖励。
-func setup(config: Dictionary, enabled: bool = true) -> void:
+func setup(config: Dictionary, enabled: bool = true, cycle: GameCycle = null) -> void:
 	var initial: Dictionary = ConfigLoader.get_dict(config, "initial")
 	_scrap = maxi(ConfigLoader.get_int(initial, "initial_scrap", 0), 0)
 	if initial.has("initial_spirit_jade"):
@@ -34,6 +38,11 @@ func setup(config: Dictionary, enabled: bool = true) -> void:
 		_spirit_jade = 0
 
 	var night_reward: Dictionary = ConfigLoader.get_dict(config, "night_reward")
+	_cycle = cycle
+	_repair_cap = maxi(int(night_reward.get("night_repair_scrap_cap", DEFAULT_REPAIR_CAP)), 0)
+	_repair_earned = 0
+	if not EventBus.night_started.is_connected(_on_night_started):
+		EventBus.night_started.connect(_on_night_started)
 	_per_repair = maxi(ConfigLoader.get_int(night_reward, "per_repair", 5), 0)
 	_survive_night = maxi(ConfigLoader.get_int(night_reward, "survive_night", 15), 0)
 
@@ -108,17 +117,32 @@ func add_scrap(amount: int, reason: StringName) -> void:
 	EventBus.scrap_changed.emit(_scrap, amount, reason)
 
 
+func get_night_repair_scrap() -> int:
+	return _repair_earned
+
+
+func get_night_repair_cap() -> int:
+	return _repair_cap
+
+
+func _on_night_started(_day: int) -> void:
+	_repair_earned = 0
+
+
 func _on_hazard_resolved(_kind: StringName, _cell: Vector2i, outcome: StringName) -> void:
 	if not _enabled:
 		return
 	if outcome == &"repaired":
-		add_scrap(_per_repair, REASON_NIGHT_REPAIR)
+		var reward: int = mini(_per_repair, _repair_cap - _repair_earned)
+		_repair_earned += reward
+		add_scrap(reward, REASON_NIGHT_REPAIR)
 
 
 func _on_night_report(_repairs: int, survived: bool) -> void:
 	if not _enabled:
 		return
-	if survived:
+	# 战报仍表示船体存活，跳过只取消过夜奖励。
+	if survived and (_cycle == null or not _cycle.was_night_skipped):
 		add_scrap(_survive_night, REASON_NIGHT_SURVIVE)
 
 
@@ -131,6 +155,8 @@ func serialize() -> Dictionary:
 		"scrap": _scrap,
 		"spirit_jade": _spirit_jade,
 		"enabled": _enabled,
+		"night_repair_scrap_cap": _repair_cap,
+		"night_repair_scrap": _repair_earned,
 		"per_repair": _per_repair,
 		"survive_night": _survive_night,
 	}
@@ -144,6 +170,8 @@ func deserialize(data: Dictionary) -> bool:
 	_scrap = maxi(int(data.get("scrap", 0)), 0)
 	_spirit_jade = maxi(int(data.get("spirit_jade", 0)), 0)
 	_enabled = bool(data.get("enabled", _enabled))
+	_repair_cap = maxi(int(data.get("night_repair_scrap_cap", _repair_cap)), 0)
+	_repair_earned = clampi(int(data.get("night_repair_scrap", 0)), 0, _repair_cap)
 	_per_repair = maxi(int(data.get("per_repair", _per_repair)), 0)
 	_survive_night = maxi(int(data.get("survive_night", _survive_night)), 0)
 	EventBus.scrap_changed.emit(_scrap, 0, REASON_INITIAL)

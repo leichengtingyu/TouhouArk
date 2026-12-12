@@ -227,6 +227,11 @@ func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
 	var event_id_str: String = String(_active_event_id)
 	var opt_id_str: String = String(option_id)
 	var effects: Array = target_opt.get("effects", []) as Array
+	# 招募失败时整组选项不扣费。
+	for effect: Dictionary in effects:
+		if effect.type == EventCardRegistry.EFF_RECRUIT:
+			if _crew == null or not _crew.can_recruit_companion(StringName(effect.params.card_id)):
+				return false
 	for eff_idx: int in range(effects.size()):
 		var eff_var: Variant = effects[eff_idx]
 		if eff_var is Dictionary:
@@ -290,6 +295,20 @@ func evaluate_condition(cond: Dictionary, context: Dictionary) -> bool:
 		EventCardRegistry.COND_HAS_CREW_TRAIT:
 			var target_trait: String = str(params.get("trait_type", "")).strip_edges()
 			return _context_has_crew_trait(target_trait, context)
+		EventCardRegistry.COND_FREE_SLOT:
+			var roster: CrewSystem = context.get("crew", _crew) as CrewSystem
+			return roster != null and roster.has_free_crew_slot()
+		EventCardRegistry.COND_BLOCK_COUNT:
+			var roster: CrewSystem = context.get("crew", _crew) as CrewSystem
+			return roster != null and roster.count_built_blocks(StringName(params["block_id"])) >= int(params["count"])
+		EventCardRegistry.COND_CREW_ONBOARD, EventCardRegistry.COND_CREW_NOT_ONBOARD:
+			var member: Variant = params.get("card_id")
+			if not (member is String) or String(member).strip_edges().is_empty():
+				return false
+			var member_id: StringName = StringName(String(member).strip_edges())
+			var roster: CrewSystem = context.get("crew", _crew) as CrewSystem
+			var onboard: bool = roster != null and (roster.get_captain_id() == member_id or roster.get_companion(member_id) != null)
+			return onboard if cond_type == EventCardRegistry.COND_CREW_ONBOARD else not onboard
 		EventCardRegistry.COND_FLAG_IS:
 			var flag_name: String = str(params.get("flag", "")).strip_edges()
 			if flag_name == "" or not _flags.has(flag_name):
@@ -516,6 +535,9 @@ func _execute_effect(eff: Dictionary, event_id_str: String, opt_id_str: String, 
 			var flag_name: String = str(params.get("flag", "")).strip_edges()
 			if flag_name != "":
 				_flags[flag_name] = params.get("value", true)
+		EventCardRegistry.EFF_RECRUIT:
+			if _crew != null:
+				_crew.recruit_companion(StringName(params["card_id"]))
 		EventCardRegistry.EFF_EMIT_TOAST:
 			var msg: String = str(params.get("message", "")).strip_edges()
 			if msg != "":
