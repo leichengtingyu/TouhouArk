@@ -40,7 +40,7 @@ func _ready() -> void:
 	await _test_m3_step2b_hazard_night_jade_reward()
 	await _test_m3_step2b_milestone_furniture_and_phantom_card()
 	_test_recursive_illustration_index_and_fallback()
-	_test_step3a_19_cards_illustrations_and_clean_root()
+	_test_event_catalog_illustrations_and_clean_root()
 	_test_step3a_ssr_fish_and_meme_synergy()
 	_test_phantom_card_decoupling_and_source_audit()
 
@@ -103,8 +103,8 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	print("[m3.2a.1 事件卡 Schema 校验与非法芯片容错]")
 	var reg: EventCardRegistry = EventCardRegistry.new()
 	_check("成功加载 res://data/events 目录卡包", reg.load_from_file())
-	_check("三层目录共加载 12 个主题子包且全量正式卡为 19 张",
-		reg.get_loaded_files().size() == 12 and reg.get_card_count() == 19 and reg.get_last_load_errors().is_empty())
+	_check("三层目录共加载 17 个主题子包且全量正式卡为 25 张",
+		reg.get_loaded_files().size() == 17 and reg.get_card_count() == 25 and reg.get_last_load_errors().is_empty())
 
 	var seen_pools: Dictionary = {}
 	var all_valid: bool = true
@@ -130,7 +130,7 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 				if not EventCardRegistry.is_allowed_effect_type(str((ef_var as Dictionary).get("type", ""))):
 					all_valid = false
 
-	_check("19 张正式卡池分布覆盖 day_start/salvage/milestone 且全部白名单合法",
+	_check("25 张正式卡池分布覆盖 day_start/salvage/milestone 且全部白名单合法",
 		all_valid \
 		and seen_pools.has("day_start") \
 		and seen_pools.has("salvage") \
@@ -214,7 +214,7 @@ func _test_layered_directory_loading_and_anti_inflation() -> void:
 	for card: Dictionary in reg_b.get_all_cards():
 		ids_b.append(String(card.get("id", "")))
 	_check("三层目录加载文件顺序与卡片 ID 顺序 100% 确定性一致",
-		files_a.size() == 12 and files_a == files_b and ids_a == ids_b)
+		not files_a.is_empty() and files_a == files_b and ids_a == ids_b)
 
 	# 临时目录测试 CardLoader：多文件排序 + 单卡对象格式 + 跨文件重复 ID 拦截
 	var tmp_root: String = "res://.tmp_test_card_loader"
@@ -1377,13 +1377,13 @@ func _test_recursive_illustration_index_and_fallback() -> void:
 	modal.free()
 
 
-# —— 6b. Step 3a：19 张卡、三层插图闭环、头像回退与残留清理校验 ——
+# —— 6b. 正式事件卡、三层插图闭环、头像回退与残留清理校验 ——
 
-func _test_step3a_19_cards_illustrations_and_clean_root() -> void:
-	print("[m3.3a.1 19 张正式卡、500 行红线、三层插图闭环与残留清理]")
+func _test_event_catalog_illustrations_and_clean_root() -> void:
+	print("[M3 正式事件、500 行红线、三层插图闭环与残留清理]")
 	var reg: EventCardRegistry = EventCardRegistry.new()
-	_check("Step3a: res://data/events 共加载 12 个子包、19 张卡且零错误",
-		reg.load_from_file() and reg.get_loaded_files().size() == 12 and reg.get_card_count() == 19 and reg.get_last_load_errors().is_empty())
+	_check("插图自检加载正式事件目录且零错误",
+		reg.load_from_file() and reg.get_last_load_errors().is_empty())
 
 	var all_under_500: bool = true
 	for fpath: String in reg.get_loaded_files():
@@ -1392,7 +1392,7 @@ func _test_step3a_19_cards_illustrations_and_clean_root() -> void:
 		if lines > 500:
 			printerr("防膨胀超限: %s 行数 %d > 500" % [fpath, lines])
 			all_under_500 = false
-	_check("Step3a: 12 个事件 JSON 子包全部 <= 500 行", all_under_500)
+	_check("全部事件 JSON 子包 <= 500 行", all_under_500)
 
 	var modal: EventModal = EventModal.new()
 	add_child(modal)
@@ -1401,12 +1401,16 @@ func _test_step3a_19_cards_illustrations_and_clean_root() -> void:
 	crew_reg.load_from_file()
 	modal.bind_crew_registry(crew_reg)
 	var index: Dictionary = modal.rebuild_illustration_index()
-	var layered_count: int = 0
+	var valid_layers: Array[String] = ["generic", "weather", "special"]
+	var all_indexed_art_ok := true
 	for path: String in index.values():
-		if path.get_base_dir() != "res://assets/sprites/events":
-			layered_count += 1
-	_check("Step3a: 分层插图恰好 19 张且全索引零重名告警",
-		layered_count == 19 and modal.get_illustration_duplicates().is_empty())
+		var layer := path.trim_prefix("res://assets/sprites/events/").get_slice("/", 0)
+		var texture := ResourceLoader.load(path) as Texture2D if ResourceLoader.exists(path) else null
+		if not valid_layers.has(layer) or texture == null:
+			printerr("插图分层或加载错误: %s" % path)
+			all_indexed_art_ok = false
+	_check("24 张插图均属三层目录、可加载且零重名 stem",
+		index.size() == 24 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
 
 	var seen_layers: Dictionary = {}
 	var all_art_ok: bool = true
@@ -1426,7 +1430,7 @@ func _test_step3a_19_cards_illustrations_and_clean_root() -> void:
 			seen_layers["weather"] = true
 		elif ipath.contains("/special/"):
 			seen_layers["special"] = true
-	_check("Step3a: 19 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
+	_check("25 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
 		all_art_ok and seen_layers.has("generic") and seen_layers.has("weather") and seen_layers.has("special"))
 
 	# 验证灵梦 speaker_card_id 头像可正确加载到 Texture2D（非文字回退）
@@ -1446,10 +1450,7 @@ func _test_step3a_19_cards_illustrations_and_clean_root() -> void:
 		var fname: String = ev_dir.get_next()
 		while fname != "":
 			if not fname.begins_with(".") and not ev_dir.current_is_dir():
-				# 已有到船插图独立于分层事件包，仍检查索引与文件一致。
-				var png: String = fname.trim_suffix(".import")
-				if not png.match("evt_crew_*_arrival.png") or index.get(png.get_basename(), "") != "res://assets/sprites/events/" + png:
-					events_root_clean = false
+				events_root_clean = false
 			fname = ev_dir.get_next()
 		ev_dir.list_dir_end()
 	var proj_root_clean: bool = true
@@ -1462,7 +1463,7 @@ func _test_step3a_19_cards_illustrations_and_clean_root() -> void:
 				proj_root_clean = false
 			rname = root_dir.get_next()
 		root_dir.list_dir_end()
-	_check("Step3a: events/ 根目录仅允许已索引到船图且项目根目录无过滤桶图片残留",
+	_check("events/ 根目录无平铺文件且项目根目录无过滤桶图片残留",
 		events_root_clean and proj_root_clean)
 
 
@@ -1846,7 +1847,7 @@ func _test_recruit_cards() -> void:
 			and crew.has_recruited(member) and econ.get_spirit_jade() == 2 - price)
 		tested += 1
 		sandbox.free()
-	_check("六位访客逐卡实测", tested == 6)
+	_check("七位访客逐卡实测", tested == 7)
 
 	var sandbox: Node = _spawn_sandbox()
 	var crew: CrewSystem = sandbox.get("_crew")

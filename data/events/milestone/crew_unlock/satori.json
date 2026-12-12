@@ -1,0 +1,64 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "milestone_recruit_satori",
+			"pool": "milestone",
+			"priority": 80,
+			"weight": 100,
+			"unique_per_run": false,
+			"cooldown_days": 3,
+			"title": "“你心里最怕的那处漏水，我早就看见了。”",
+			"body": "地热雾气与海浪的交界处，一艘挂着暖色纸灯笼的深色旧木小舟缓缓靠上船舷。古明地觉端坐舟中，胸前那只暗红的第三只眼微微发亮，身旁木板上蜷着一只小黑猫。她没有看你，却准确报出了你此刻最担心的那道舱缝：\n“……不必紧张。我只是读到了你心里没说出口的那句话——‘今晚要是那里再漏就完了’。分我一格安静的舱室和一点修船的料，我替你把隐患一处一处看穿。”",
+			"illustration_key": "evt_crew_satori_arrival",
+			"speaker_card_id": "satori",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "satori" } },
+				{ "type": "flag_not_set", "params": { "flag": "declined_satori" } },
+				{ "type": "min_day", "params": { "day": 5 } },
+				{ "type": "min_deck_cells", "params": { "cells": 20 } }
+			],
+			"options": [
+				{
+					"id": "recruit_satori",
+					"label": "腾出一格安静舱室，恭请地灵殿之主登船",
+					"effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 古明地觉登船",
+					"conditions": [
+						{ "type": "has_free_crew_slot", "params": {} },
+						{ "type": "min_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "min_scrap", "params": { "amount": 10 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_spirit_jade", "params": { "amount": -1 } },
+						{ "type": "add_scrap", "params": { "amount": -10 } },
+						{ "type": "recruit_crew", "params": { "card_id": "satori" } },
+						{ "type": "emit_toast", "params": { "message": "古明地觉缓步登船，小黑猫跟在她脚边。" } }
+					]
+				},
+				{
+					"id": "defer_satori",
+					"label": "船上还腾不出安静舱室，请她改日再来",
+					"effect_hint": "无资源消耗，3 天后可再次造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "emit_toast", "params": { "message": "古明地觉点了点头，小舟悄无声息地退入海雾。" } }
+					]
+				},
+				{
+					"id": "decline_satori",
+					"label": "礼貌婉拒，只收下她递来的一小卷旧图纸",
+					"effect_hint": "废料 +3 · 本局不再造访",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 3 } },
+						{ "type": "set_flag", "params": { "flag": "declined_satori", "value": true } },
+						{ "type": "emit_toast", "params": { "message": "收下旧图纸：废料 +3" } }
+					]
+				}
+			]
+		}
+	]
+}

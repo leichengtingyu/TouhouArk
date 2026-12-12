@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M3 Step 3c-fix + F1 v1 · 基线 e64d260。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M3 Step 3c 拓展卡带 · 锁档基线 065126a（m3-step3c-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -28,7 +28,7 @@ Godot 4.7.2 stable · M3 Step 3c-fix + F1 v1 · 基线 e64d260。工程红线见
 
 | 内容 | 当前数据源 | 读取与执行 |
 | --- | --- | --- |
-| 船员 | `data/crew/<card_id>.json`，一角一卡 | `core/crew_card_registry.gd` → CrewSystem 与通用词条。旧 `data/crew_cards.json` 已移除。 |
+| 船员 | `data/crew/<card_id>.json`，一角一卡，共 7 张 | `core/crew_card_registry.gd` → CrewSystem 与通用词条。旧 `data/crew_cards.json` 已移除。 |
 | 事件 | `data/events/<pool>/<theme_pack>.json` | `core/event_card_registry.gd` → EventSystem。池名为 salvage、day_start、milestone。包格式为 `{"version":1,"cards":[...]}`。 |
 | 天气 | `data/weather_cards.json` | `core/weather_card_registry.gd` → `core/weather_system.gd`。天气和事件分别注入种子。 |
 | 家具 | `data/blocks_data.json` | `entities/blocks/` 下的 BlockCatalog、BlockDefinition 提供定义，BlockVisual 按 art_key 绘制。常规与特殊页签见 `scenes/hud.gd`。分类拆仓是后续扩量方案。 |
@@ -55,7 +55,7 @@ Godot 4.7.2 stable · M3 Step 3c-fix + F1 v1 · 基线 e64d260。工程红线见
 ## 表现与持久化
 
 - `core/grid_view.gd` 冻结，只读渲染。结构查询见 `core/deck_layout.gd`。新功能拆为独立类或子节点，避免向千行脚本追加子系统。
-- `entities/crew/crew_art_library.gd` 保留 `data/art_manifest.json` 基线并递归索引域级贴图。新图按 `assets/sprites/` 下的 blocks、crew、events 分域。batch1～3 只读冻结，禁止新增批次目录。
+- `entities/crew/crew_art_library.gd` 保留 `data/art_manifest.json` 的 51 条冻结登记，递归扫描 blocks 与 crew 目录。船员域图按 `crew/<card_id>/<art_key>_<pose>.png` 放置。事件弹窗由 `scenes/event_modal.gd` 递归扫描 `events/{generic,special,weather}/`，按文件 stem 查找卡面的 illustration_key。登船图统一位于 special，events 根目录无平铺图及导入旁文件。batch1～3 只读冻结。
 - 属性修正统一走 `core/modifier_stack.gd`，登记来源、ADD/MULT/OVERRIDE 和生命周期，保留卡片基础值。随机选择使用分域、可播种的 RandomNumberGenerator。
 - `core/` 下的 crew_system、event_system、weather_system、scrap_economy 和 modifier_stack 已提供 `export_state()` / `import_state()`。F1 测试现场由主场景组合，正式存档尚未接入。快照应带版本，静态卡仅记录 ID，持久状态归逻辑层。
 
@@ -64,6 +64,9 @@ Godot 4.7.2 stable · M3 Step 3c-fix + F1 v1 · 基线 e64d260。工程红线见
 用 AGENT.md 指定的 Godot 控制台执行 `--headless --path E:\TouhouArk --import`。退出码为 0 后，将导入参数依次换为每个 `res://tests/*.tscn` 的实际场景路径，确保加载 EventBus。禁止脚本直跑。逐场检查 stdout 与 stderr，要求退出码 0、0 failed、0 条 `SCRIPT ERROR` 与 0 条运行时 `ERROR:`。
 
 Step 3c-fix + F1 v1 为 M1 四套 291 项、M2 三套 1870 项、M3 四套 592 项，共 11 套 2753 项，比未锁档 3c 净增 28 项，预期 0 failed。界面布局、贴图贴底与夜间同伴表现另按 STATUS.md 做 F5 实机复核。
+
+M3-3c 拓展卡带合入后仍为 11 套，实测 2781 项通过。域内容自检验证船员域图五态，事件自检覆盖全量插图及七份登船卡，天气自检比较 F1 下拉与运行时船员及事件目录。
+
 ## 协议速查表
 
 ### EventSystem 芯片
@@ -89,7 +92,7 @@ Step 3c-fix + F1 v1 为 M1 四套 291 项、M2 三套 1870 项、M3 四套 592 �
 
 ### 编制、招募与高潮夜
 - `m2_config.json → crew_slots` 控制编制。初始 1 槽，全船甲板总列数 × 2 达 18、30 格分别升至 2、3 槽。船长另计。扩建、放家具、换日均不自动招募。撤销扩建会重算空槽，保留在船者。CrewSystem v2 保存 unlocked_slots 和名单，旧快照按甲板和名单恢复，超编按存档顺序最多保留 3 名有效同伴。
-- `data/events/milestone/crew_unlock/` 递归加载六份登船卡，插图在 `assets/sprites/events/special/`，全库 12 包、19 卡、19 图。第 2 天航程整备优先级 100，访客 75～85，单日自动弹窗最多一次。船长也受 crew_not_onboard 排除。确认选项检查空槽、玉和废料，暂缓冷却 3 或 4 天，婉拒设置 declined_*。抽水泵来自 m2_config.json 的 blocks_extra。
+- `data/events/milestone/crew_unlock/` 递归加载七份登船卡，插图在 `assets/sprites/events/special/`，全库 17 包、25 卡、24 图。第 2 天航程整备优先级 100，访客 75～85，单日自动弹窗最多一次。船长也受 crew_not_onboard 排除。确认选项检查空槽、玉和废料，暂缓冷却 3 或 4 天，婉拒设置 declined_*。抽水泵来自 m2_config.json 的 blocks_extra。
 - `day_actions.hazard_night_jade_reward` 默认 day_interval 为 3。第 3、6、9… 天先按 min_day 过滤，再从满足 min_weather_chips 的候选中按天气域种子加权抽取，无合格卡则沿用原池。仅高潮夜正常结算、芯片达标且耐久损失不超过 max_allowed_hull_loss（默认 0）发 1 玉。普通夜仍按原规则发存活废料。
 
 ### ModifierStack

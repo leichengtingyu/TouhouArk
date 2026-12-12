@@ -1,0 +1,124 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "salvage_ghost_lantern_buoy",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 25,
+			"unique_per_run": false,
+			"cooldown_days": 3,
+			"title": "浓雾中的鬼火航标",
+			"body": "几盏燃着幽蓝冷火的旧木航标在浓雾里缓缓漂过船侧。水面下的铁链垂着一只沉甸甸的铜制奉纳匣，但航标四周暗流湍急，强行靠舷拖拽多半会磕伤船底。",
+			"illustration_key": "evt_bg_salvage_fog_lantern",
+			"speaker_card_id": "",
+			"conditions": [],
+			"options": [
+				{
+					"id": "haul_copper_box",
+					"label": "顶着暗流硬拽水下铜奉纳匣",
+					"effect_hint": "船体 -1 · 奉纳玉 +1（高风险换玉）",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "emit_toast", "params": { "message": "船底遭暗流刮伤，但捞出了 1 枚奉纳玉！" } }
+					]
+				},
+				{
+					"id": "dismantle_buoy_wood",
+					"label": "用长钩远远拆回浮标干木料",
+					"effect_hint": "废料 +7（安全保底）",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 7 } },
+						{ "type": "emit_toast", "params": { "message": "安全拆解木浮标，获得废料 +7" } }
+					]
+				},
+				{
+					"id": "coat_insulating_oil",
+					"label": "取灯油配木料涂抹电路防潮膜",
+					"effect_hint": "废料 -4 · 今夜全船跳闸阈值 +12.0%",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 4 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 12.0,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "涂抹防潮灯油：今夜跳闸阈值 +12%" } }
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_abandoned_supply_raft",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 30,
+			"unique_per_run": false,
+			"cooldown_days": 2,
+			"title": "散架的商船补给筏",
+			"body": "一张捆着厚油布与松木板的补给筏正随着涌浪缓缓解体。趁浪头还没把它彻底拍散，你可以稳妥挑走漂近的木料，或是顶浪把整张筏子硬拖过来。",
+			"illustration_key": "evt_bg_salvage_raft",
+			"speaker_card_id": "",
+			"conditions": [],
+			"options": [
+				{
+					"id": "pick_pine_planks",
+					"label": "稳妥挑回漂近的干松木",
+					"effect_hint": "废料 +8（稳健收料）",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 8 } },
+						{ "type": "emit_toast", "params": { "message": "稳妥回收干松木，获得废料 +8" } }
+					]
+				},
+				{
+					"id": "drag_whole_raft",
+					"label": "顶浪强拖整张补给筏上船",
+					"effect_hint": "废料 +13 · 船体 -1（高收益硬代价）",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 13 } },
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "emit_toast", "params": { "message": "船舷受撞耐久 -1，但抢回大量建材 +13" } }
+					]
+				},
+				{
+					"id": "salvage_waterproof_tarp",
+					"label": "专捞厚防潮油布加固船舱缝隙",
+					"effect_hint": "今夜全船进水速率 -15%（纯防洪对策）",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": -0.15,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "铺设防潮油布：今夜进水速率 -15%" } }
+					]
+				}
+			]
+		}
+	]
+}

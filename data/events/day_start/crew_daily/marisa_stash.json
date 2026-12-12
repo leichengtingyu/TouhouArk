@@ -1,0 +1,77 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "day_marisa_borrowed_stash",
+			"pool": "day_start",
+			"priority": 15,
+			"weight": 35,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "魔理沙的“临时借用”杂物山",
+			"body": "天刚亮，甲板角落不知何时多出一座拿油布勉强遮着的杂物小山，木板、铁钉、亮晶晶的废旧齿轮堆得摇摇欲坠。魔理沙吹着口哨表示这些全是从昨晚浪尖“顺手借回来保管”的——就是堆得太乱，走路差点绊脚。",
+			"illustration_key": "evt_daily_marisa_stash",
+			"speaker_card_id": "marisa",
+			"conditions": [
+				{ "type": "crew_onboard", "params": { "card_id": "marisa" } }
+			],
+			"options": [
+				{
+					"id": "sort_usable_wood",
+					"label": "整理杂物堆，挑出规整干木料",
+					"effect_hint": "废料 +4",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 4 } },
+						{ "type": "emit_toast", "params": { "message": "清点出可用木料，获得废料 +4" } }
+					]
+				},
+				{
+					"id": "seal_hull_with_resin",
+					"label": "翻出速干树脂，搭点木板急修船体",
+					"effect_hint": "废料 -4 · 船体 +1（低价修船）",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 4 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{ "type": "emit_toast", "params": { "message": "树脂急修完成：船体耐久 +1" } }
+					]
+				},
+				{
+					"id": "magic_hammer_mod",
+					"label": "放任她拿零件给修补锤加装魔导推进",
+					"effect_hint": "今夜修补耗时 -0.35s · 今夜全船进水速率 +10%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.35,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": 0.10,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "魔导锤改装完成：修补加快，但震动令进水略增" } }
+					]
+				}
+			]
+		}
+	]
+}

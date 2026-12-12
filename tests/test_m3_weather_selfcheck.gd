@@ -929,6 +929,21 @@ func _test_debug_panel() -> void:
 	_check("F1 展开且拦截鼠标", panel.visible and panel.mouse_filter == Control.MOUSE_FILTER_STOP)
 	var roster: OptionButton = panel._crew_list
 	var events: OptionButton = panel._event_list
+	var roster_ids: Array[StringName] = []
+	for i: int in range(roster.item_count):
+		roster_ids.append(StringName(roster.get_item_metadata(i)))
+	var expected_roster: Array[StringName] = []
+	for card: Dictionary in crew.get_registry().get_recruitable_companion_cards():
+		var card_id := StringName(card.id)
+		if card_id != crew.get_captain_id():
+			expected_roster.append(card_id)
+	var event_ids: Array[StringName] = []
+	for i: int in range(events.item_count):
+		event_ids.append(StringName(events.get_item_metadata(i)))
+	var expected_events: Array[StringName] = []
+	for card: Dictionary in registry.get_all_cards():
+		expected_events.append(StringName(card.id))
+	_check("F1 下拉完整显示正式可招募船员与事件目录", roster_ids == expected_roster and event_ids == expected_events)
 	roster.select(roster.item_count - 1)
 	events.select(events.item_count - 1)
 	_check("动态同伴与事件目录", roster.get_selected_metadata() == fake.id and events.get_selected_metadata() == event.id)

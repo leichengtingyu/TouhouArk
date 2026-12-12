@@ -1,0 +1,44 @@
+{
+	"id": "satori",
+	"name": "古明地觉",
+	"short_tag": "觉",
+	"role_tags": ["companion"],
+	"is_default_captain": false,
+	"palette": {
+		"primary": "#A64CB8",
+		"accent": "#F7C6D9"
+	},
+	"art_key": "satori",
+	"visual_scale": 0.94,
+	"stats": {
+		"move_speed_mult": 0.85,
+		"repair_rate_mult": 1.25,
+		"bail_rate_mult": 0.80,
+		"breaker_reset_sec": 2.4
+	},
+	"recruit_rule": {
+		"type": "milestone_rule",
+		"unlock_deck_cells": 20,
+		"unlock_required_block": "",
+		"unlock_requires_any_milestone": false
+	},
+	"traits": [
+		{
+			"type": "compartment_stat_aura",
+			"target": "flood",
+			"stat_key": "power_trip_threshold_pct",
+			"op": "ADD",
+			"value": 10.0
+		},
+		{
+			"type": "wading_slip_timer",
+			"min_water_pct": 25.0,
+			"trigger_sec": 2.5,
+			"stun_sec": 0.8,
+			"cooldown_sec": 4.0
+		}
+	],
+	"title": "地灵殿之主",
+	"role_summary": "精准抢修·稳态监控",
+	"tags": ["underground", "mind"]
+}

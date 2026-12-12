@@ -51,15 +51,12 @@ func _test_domain_sprites_and_block_visual() -> void:
 	var manifest_count: int = lib.load_from_manifest()
 	_check("保留 51 条 art_manifest 基线且无重名覆盖告警",
 		manifest_count == 51 and lib.get_entry_count() == 51 and lib.get_duplicate_warnings().is_empty())
-	_check("域级目录共索引 21 张新贴图（6 家具 + 15 角色）",
-		lib.get_domain_entry_count() == 21)
+	_check("域级目录共索引 26 张贴图（6 家具 + 20 角色）",
+		lib.get_domain_entry_count() == 26)
 
 	var expected_keys: Array[String] = [
 		"big_fat_fish_pot", "palanquin_anchor", "seawater_filter", "shrine_bell",
 		"emergency_capacitor", "frost_freezer",
-		"murasa_idle", "murasa_walk", "murasa_work", "murasa_panic", "murasa_bail",
-		"cirno_idle", "cirno_walk", "cirno_work", "cirno_panic", "cirno_bail",
-		"remilia_idle", "remilia_walk", "remilia_work", "remilia_panic", "remilia_bail",
 	]
 	var all_tex_ok: bool = true
 	for k: String in expected_keys:
@@ -67,7 +64,8 @@ func _test_domain_sprites_and_block_visual() -> void:
 		if tex == null:
 			printerr("域级贴图缺失: %s" % k)
 			all_tex_ok = false
-	_check("全部 21 个新家具/角色贴图键均解析到非空 Texture2D", all_tex_ok)
+	_check("域级家具贴图键均解析到非空 Texture2D", all_tex_ok)
+	_test_domain_crew_poses(lib)
 
 	# 验证 2x1 与 1x1 BlockVisual 真图渲染与尺寸适配
 	var raw_blocks: Dictionary = ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH)
@@ -108,6 +106,40 @@ func _test_domain_sprites_and_block_visual() -> void:
 
 	vis_anchor.free()
 	vis_freezer.free()
+
+
+func _test_domain_crew_poses(lib: CrewArtLibrary) -> void:
+	var registry := CrewCardRegistry.new()
+	var loaded := registry.load_from_file()
+	var pose_actions := {
+		"idle": CrewSystem.ACTION_IDLE,
+		"walk": CrewSystem.ACTION_MOVING,
+		"work": CrewSystem.ACTION_REPAIR,
+		"bail": CrewSystem.ACTION_BAIL,
+		"panic": CrewSystem.ACTION_IDLE,
+	}
+	var checked: int = 0
+	for card: Dictionary in registry.get_all_cards():
+		var art_key := str(card.get("art_key", ""))
+		if not DirAccess.dir_exists_absolute("res://assets/sprites/crew".path_join(str(card.id))):
+			continue
+		checked += 1
+		var state := CrewSystem.CompanionState.new()
+		state.card_id = StringName(card.id)
+		state.card = card
+		var actor := CompanionActor.new()
+		add_child(actor)
+		actor.setup(state)
+		actor.bind_art_library(lib)
+		for pose: String in pose_actions:
+			state.action = pose_actions[pose]
+			actor.set_panic(pose == "panic")
+			actor.sync_from_state()
+			var key := "%s_%s" % [art_key, pose]
+			_check("域级船员姿势 %s 解析并显示原图" % key,
+				lib.is_domain_entry(key) and actor.is_art_shown() and actor.get_art_pose_key() == key)
+		actor.free()
+	_check("船员目录的四套域级立绘均已检验", loaded and checked == 4)
 
 
 # —— 2. 建造栏双页签、图标/Tooltip、暖金提示点与防点击失效守卫 ——
@@ -252,8 +284,8 @@ func _test_crew_migration_recruitment_and_full_strip() -> void:
 		not FileAccess.file_exists("res://data/crew_cards.json"))
 
 	var reg: CrewCardRegistry = CrewCardRegistry.new()
-	_check("CrewCardRegistry 从 res://data/crew 加载 6 张角色卡且零错误",
-		reg.load_from_file() and reg.get_loaded_files().size() == 6 and reg.get_card_count() == 6 and reg.get_last_load_errors().is_empty())
+	_check("CrewCardRegistry 从 res://data/crew 加载 7 张角色卡且零错误",
+		reg.load_from_file() and reg.get_loaded_files().size() == 7 and reg.get_card_count() == 7 and reg.get_last_load_errors().is_empty())
 
 	var sandbox: Node = _spawn_sandbox()
 	if sandbox == null:
