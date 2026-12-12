@@ -1,0 +1,144 @@
+extends RefCounted
+## 正式槽位的版本、校验和文件替换。沙盒负责何时允许存取。
+
+const DEFAULT_PATH := "user://save_slot_1.json"
+const SCHEMA_VERSION := 1
+
+var _path: String
+
+
+func _init(path: String = DEFAULT_PATH) -> void:
+	_path = path
+
+
+func write(state: Dictionary) -> Error:
+	var meta := {
+		"day": state.cycle.day_index,
+		"voyage_mode": state.voyage.voyage_mode,
+		"crew_count": state.crew.roster.size() + 1,
+		"run_seed": state.run_seed,
+		"saved_at_unix": int(Time.get_unix_time_from_system()),
+	}
+	var payload := _ascii_json(JSON.stringify(state, "", true, true))
+	var envelope := {"schema_version": SCHEMA_VERSION, "meta": meta, "payload": payload, "sha256": payload.sha256_text()}
+	var temp := "%s.tmp.%d" % [_path, OS.get_process_id()]
+	var file := FileAccess.open(temp, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	var stored := file.store_string(JSON.stringify(envelope))
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	if not stored or error != OK:
+		DirAccess.remove_absolute(temp)
+		return error if error != OK else ERR_FILE_CANT_WRITE
+	error = DirAccess.rename_absolute(temp, _path)
+	if error != OK:
+		DirAccess.remove_absolute(temp)
+	return error
+
+
+func read() -> Dictionary:
+	var file := FileAccess.open(_path, FileAccess.READ)
+	if file == null:
+		return {"error": FileAccess.get_open_error()}
+	var bytes := file.get_buffer(file.get_length())
+	file.close()
+	# The writer escapes Unicode inside the JSON payload. Reject invalid bytes
+	# before passing the envelope to the text parser.
+	for byte: int in bytes:
+		if byte == 0 or byte > 127:
+			return {"error": ERR_FILE_CORRUPT}
+	var envelope: Variant = _parse(bytes.get_string_from_ascii())
+	if not envelope is Dictionary or envelope.get("schema_version") != SCHEMA_VERSION:
+		return {"error": ERR_FILE_CORRUPT}
+	var payload: Variant = envelope.get("payload")
+	var meta: Variant = envelope.get("meta")
+	if not payload is String or payload.sha256_text() != envelope.get("sha256") or not meta is Dictionary:
+		return {"error": ERR_FILE_CORRUPT}
+	var state: Variant = _parse(payload)
+	if not state is Dictionary or not _valid_day_state(state, meta):
+		return {"error": ERR_FILE_CORRUPT}
+	return {"error": OK, "meta": meta, "state": state}
+
+
+static func _parse(source: String) -> Variant:
+	var json := JSON.new()
+	return json.data if json.parse(source) == OK else null
+
+
+static func _ascii_json(source: String) -> String:
+	var parts := PackedStringArray()
+	var start := 0
+	for index in source.length():
+		var code := source.unicode_at(index)
+		if code <= 127:
+			continue
+		parts.append(source.substr(start, index - start))
+		if code <= 0xffff:
+			parts.append("\\u%04x" % code)
+		else:
+			code -= 0x10000
+			parts.append("\\u%04x\\u%04x" % [0xd800 + (code >> 10), 0xdc00 + (code & 0x3ff)])
+		start = index + 1
+	parts.append(source.substr(start))
+	return "".join(parts)
+
+
+static func _valid_day_state(state: Dictionary, meta: Dictionary) -> bool:
+	if state.get("version") != 1 or not state.has_all(["run_seed", "report", "surged", "start_hull", "next_weather", "paused"]):
+		return false
+	for key: String in ["voyage", "ship", "cycle", "crew", "weather", "events", "actions", "hazards", "player"]:
+		if not state.get(key) is Dictionary or state[key].is_empty():
+			return false
+	if not state.report is Dictionary or not state.surged is Array or state.paused != false:
+		return false
+	if not state.report.has_all(["report", "active", "dawn", "crew", "damaged", "jade", "recruit", "summary"]):
+		return false
+	if not state.player.has_all(["cell", "position", "target", "moving", "climb", "fall", "landing", "velocity", "speed"]):
+		return false
+	if not state.hazards.has_all(["active", "phase", "running", "survived", "hull", "repairs", "timer", "index", "rng", "serial"]):
+		return false
+	for key: String in ["grid", "deck_ops", "economy", "flood"]:
+		if not state.ship.get(key) is Dictionary or state.ship[key].is_empty():
+			return false
+	var grid: Dictionary = state.ship.grid
+	if not _integer_in_range(grid.get("width"), GridModel.MIN_DIMENSION, GridModel.MAX_DIMENSION):
+		return false
+	if not _integer_in_range(grid.get("height"), GridModel.MIN_DIMENSION, GridModel.MAX_DIMENSION):
+		return false
+	if not _integer_in_range(grid.get("cell_size"), GridModel.MIN_CELL_SIZE, GridModel.MAX_CELL_SIZE):
+		return false
+	if not _integer_in_range(grid.get("top_extent"), 0, GridModel.MAX_TOP_EXTENT):
+		return false
+	if not grid.get("cell_types") is Array or grid.cell_types.size() != grid.width * (grid.height + grid.top_extent):
+		return false
+	if not state.ship.deck_ops.get("registry") is Dictionary or not state.ship.deck_ops.registry.get("segments") is Array:
+		return false
+	var cycle: Dictionary = state.cycle
+	for key: String in ["day_duration", "night_duration", "summary_duration"]:
+		var duration: Variant = cycle.get(key)
+		if not (duration is int or duration is float) or duration < GameCycle.MIN_DURATION or duration > GameCycle.MAX_DURATION:
+			return false
+	if not _positive_integer(state.hazards.get("hull")):
+		return false
+	var seed: Variant = state.run_seed
+	var mode: Variant = state.voyage.get("voyage_mode")
+	return (
+		cycle.get("phase") == GameCycle.Phase.DAY and cycle.get("is_running") == true
+		and state.voyage.get("run_state") == "running" and mode in ["standard", "endless"]
+		and seed is String and str(int(seed)) == seed
+		and state.weather.get("run_seed") == seed and state.events.get("run_seed") == seed
+		and meta.get("run_seed") == seed and meta.get("voyage_mode") == mode
+		and _positive_integer(meta.get("day")) and meta.day == cycle.get("day_index")
+		and state.crew.get("roster") is Array and meta.get("crew_count") == state.crew.roster.size() + 1
+		and _positive_integer(meta.get("saved_at_unix"))
+	)
+
+
+static func _positive_integer(value: Variant) -> bool:
+	return (value is int or value is float) and value > 0 and value == floor(value)
+
+
+static func _integer_in_range(value: Variant, minimum: int, maximum: int) -> bool:
+	return (value is int or value is float) and value >= minimum and value <= maximum and value == floor(value)

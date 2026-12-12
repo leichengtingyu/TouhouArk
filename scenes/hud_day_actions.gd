@@ -22,6 +22,7 @@ var _ap_max: int = 1
 var _prayed_today: bool = false
 var _phase: int = GameCycle.Phase.DAY
 var _modal_open: bool = false
+var prayer_spirit_jade: int = 0
 
 
 func _ready() -> void:
@@ -71,7 +72,6 @@ func _ready() -> void:
 	btn_row.add_child(_salvage_button)
 
 	_prayer_button = _make_action_button("神社祈愿 (1 AP)", "PrayerButton", Color(0.42, 0.24, 0.18, 1.0))
-	_prayer_button.tooltip_text = "消耗 1 点白昼行动点进行零弹窗稳健祈愿（今夜生效、次日黎明清除；每日限 1 次）"
 	_prayer_button.pressed.connect(func() -> void: prayer_requested.emit())
 	btn_row.add_child(_prayer_button)
 
@@ -134,7 +134,8 @@ func _apply_state() -> void:
 		_salvage_button.disabled = not can_act
 		_ensure_children_ignore_mouse(_salvage_button)
 	if _prayer_button != null:
-		_prayer_button.text = "已祈愿" if _prayed_today else "神社祈愿 (1 AP)"
+		_prayer_button.text = "已祈愿" if _prayed_today else "神社祈愿 (1 AP · +%d 玉)" % prayer_spirit_jade
+		_prayer_button.tooltip_text = "消耗 1 AP，获得 %d 奉纳玉和当夜防洪祈福。每日限 1 次。" % prayer_spirit_jade
 		_prayer_button.disabled = (not can_act) or _prayed_today
 		_ensure_children_ignore_mouse(_prayer_button)
 	var min_sz: Vector2 = get_combined_minimum_size()

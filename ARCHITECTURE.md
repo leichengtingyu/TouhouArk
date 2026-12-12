@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M3-4a 核心航程 · 开发基线 b460479（m3-step3d，含早苗）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M3-4b 正式存档与开局流程 · 开发基线 c7a4aad（m3-step4a-clean，含早苗）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -17,28 +17,38 @@ Godot 4.7.2 stable · M3-4a 核心航程 · 开发基线 b460479（m3-step3d，�
 | 配置 | 执行时机与语义 |
 | --- | --- |
 | modes | standard 以 target_victory_day 为终局日，默认第 9 日。两模式各自提供 climax_interval_days，默认每 3 日一次。终局即使不整除间隔也按高潮夜结算。endless 关闭 enable_victory。 |
-| sinking | hull_zero_enabled 使破口、事件与黎明伤害都能致死。按各舱 cells.size() 加权求 level 的均值，再除以 100，空船为 0。白昼与夜间达到 85% 时累积模拟秒数，满 10 秒倾覆。低于阈值立即隐藏预警，每秒回退 1.5 秒，最低为 0。事件、夜间暂停与结算期间计时停止。 |
+| sinking | hull_zero_enabled 使破口、事件与黎明伤害都能致死。按各舱 cells.size() 加权求 level 的均值，再除以 100，空船为 0。白昼与夜间达到 75% 时累积模拟秒数，满 10 秒倾覆。低于阈值立即隐藏预警，每秒回退 1 秒，最低为 0。事件、系统菜单、夜间暂停与结算期间计时停止。 |
 | endgame_night | forecast_title 和 night_title 进入海况栏。spawn_rate_mult 默认 1.4，沿用天气卡和灾害调度，不绑定具体卡。 |
 | endless_scaling | 超过标准目标日后，周期序号为 ceil((日数 − 目标日) / 无尽间隔)。倍率为 (1 + 序号 × step_mult)，强化高潮夜再乘 climax_mult，最终取 max_mult 上限。默认第 10 日 ×1.08，第 12 日 ×1.296，上限 ×1.8。 |
 | climax_rewards | 正常渡过高潮夜发 survive_spirit_jade，期间未掉耐久且黎明未受泡水伤害再发 no_damage_bonus_spirit_jade。默认各 1 玉。自动回血不抹除受损记录。F1 跳过不发奖、不计存活、不触发胜利。 |
 
 - **压力**　`_sync_voyage()` 用来源 voyage 向 HazardManager 的 spawn_rate_multiplier 注册 MULT，写入倍率减 1。与同键增量相加，仍受原最小生成间隔和并发上限约束。退出黑夜移除，导入现场按模式与阶段重建。F1 展示航程贡献倍率。
-- **终态**　hull_changed 同帧判定 hull_destroyed，倾覆记 capsized。致命事件中止剩余效果，黎明先判沉船再发奖励。终态停止 GameCycle 并禁用沙盒处理，独立 CanvasLayer 保持交互。胜利停在 SUMMARY，继续时设置 has_won_standard、切换 endless 并通过原换日逻辑进入下一天。重开重新加载主场景。
+- **终态**　hull_changed 同帧判定 hull_destroyed，倾覆记 capsized。致命事件中止剩余效果，黎明先判沉船再发奖励。终态停止 GameCycle 并禁用沙盒处理，独立 CanvasLayer 保持交互。胜利停在 SUMMARY，继续时设置 has_won_standard、切换 endless 并通过原换日逻辑进入下一天。沉船保留正式槽，只有存档日数和种子均与本局吻合时提供「重试本日白昼」。
 - **现场**　保留沙盒快照版本 1，增加 voyage 字典，字段为 voyage_mode、has_won_standard、run_state、end_reason、capsize_timer、survived_days、jade_earned（高潮夜累计）、night_damaged。旧现场回落 standard / running，按日序估算已过夜晚，按入夜耐久推断当夜受损。旧版无历史奖励明细，累计从 0 起算。导入不重播阶段信号。
-- **F1**　首日切换无尽即可直接开局。跳至终局日后用一键入夜，等待正常黎明。跳日不补发历史奖励。测试场景 `tests/test_voyage_selfcheck.tscn` 覆盖虚构参数、死亡、重开、续航和经济样例。
+- **F1**　保留航程模式切换。跳至终局日后可一键入夜，等待正常黎明。调试跳日跳过自动存档和历史奖励。测试场景 `tests/test_voyage_selfcheck.tscn` 覆盖虚构参数、死亡、重开、续航和经济样例。
 
 ### 九日奉纳玉样例
 
-以默认种子、初始船和编制为准，每日用 1 AP 祈愿或打捞。自动事件和打捞都选合法选项中净玉最高者，同分取首项。测试直接推进阶段，普通路线每个高潮夜人为扣 1 点耐久，无伤路线不扣。只核算玉，不模拟玩家操作成功率。
+以固定种子 `20261211`、初始船和编制为准，每日用 1 AP 祈愿或打捞。自动事件和打捞都选合法选项中净玉最高者，同分取首项。测试直接推进阶段，普通路线每个高潮夜人为扣 1 点耐久，无伤路线不扣。表中为未购买或付费招募时的奉纳玉余额。
 
-| 路线 | 白昼自动 | 打捞 | 第 9 夜前普通 / 无伤 | 结算后普通 / 无伤 |
-| --- | ---: | ---: | ---: | ---: |
-| 每日祈愿 | 2 | 0 | 4 / 6 | 5 / 8 |
-| 每日打捞 | 2 | 3 | 7 / 9 | 8 / 11 |
+| 路线 | 白昼自动事件 | 祈愿 | 打捞 | 第 9 夜前普通 / 无伤 | 结算后普通 / 无伤 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 每日祈愿 | 2 | 9 | 0 | 13 / 15 | 14 / 17 |
+| 每日打捞 | 2 | 0 | 3 | 7 / 9 | 8 / 11 |
 
-第 2 日整备、第 7 日《文文。新闻》各 1 玉。打捞另得第 3 日「雾礁卡壳的旧货箱」、第 5 和 8 日「避雷漂流箱」各 1 玉。祈愿只提供当夜增益。卡池受天气、冷却、在船名单与选择影响，确定保底仅来自高潮夜。终局黎明到账的玉可带入无尽。
+第 2 日整备、第 7 日《文文。新闻》各 1 玉。打捞另得第 3 日「雾礁卡壳的旧货箱」、第 5 和 8 日「避雷漂流箱」各 1 玉。祈愿每次消耗 1 AP，按 `m2_config.json → day_actions.prayer_spirit_jade` 发放玉（默认 1），并按同段 `prayer_buffs` 施加当夜增益（跳闸阈值 +8 个百分点，泵效 +5%），次日黎明移除。卡池受天气、冷却、在船名单与选择影响。终局黎明到账的玉可带入无尽。
 
 专武成本按 8 张进化卡的 required_block_id 反查。荷取、琪露诺、蕾米莉亚、觉、早苗各 1 玉，灵梦、魔理沙、村纱各 2 玉，共 11 玉。另计招募每人 1～2 玉以及废料。在船最多为船长和 3 名同伴，默认船长专武 2 玉，加上 3 名各花 1 玉登船和 1 玉进化的同伴，最低需 8 玉和满额编制。
+
+样例达到最低 8 玉配装费用后，祈愿路线结余 6 / 9 玉，打捞路线结余 0 / 3 玉。祈愿提高了稳定筹玉的能力。打捞的取舍还包括卡片提供的废料、招募机会与临时效果。
+
+## M3-4b 正式存档与开局
+
+- `scenes/voyage_session.gd` 协调主场景的新航行与正式槽位。`core/save_manager.gd` 处理独立的 `user://save_slot_1.json`，外层含 `schema_version: 1`、`meta`、JSON 文本 `payload` 和校验值 `sha256`。摘要含 day、voyage_mode、crew_count（含船长）、run_seed 和 saved_at_unix（秒）。同目录下按进程命名的临时文件写完后替换正式文件。缺失、损坏或版本不兼容时提供错误态，继续按钮置灰。
+- `payload` 复用沙盒 `export_state()/import_state()`。第 1 天开局和每日换日完成后自动保存，含胜利续航后的第 10 天。黎明快照保留本次晨间弹窗的待决选项，读档后原样继续。手动存读限可操作白昼。沉船可从同日槽恢复，退出终态冻结。回标题可继续正式槽。
+- 正常开局由场景入口生成有符号 64 位种子，统一注入天气和事件系统，夜间灾害继续由天气系统派生独立流。快照以十进制字符串保留种子、天气和灾害 RNG 状态，事件保留抽选序号。旧 F1 现场缺少顶层 run_seed 时沿用其事件种子。F1 可以输入指定种子并重开当前航程模式。
+- `scenes/navigation_overlay.gd` 提供标题、系统菜单和覆盖确认。正常启动显示标题，无头直载沿用原沙盒流程。Esc 遇到事件模态时交给事件层，有 F1 点选或建造工具时优先取消工具，随后才能开关菜单。菜单和标题暂停底层模拟及世界输入。
+- 无头自检通过挂树前设置 `formal_save_path` 注入临时路径，默认直载沙盒跳过正式槽。`launch_seed` 可显式锁定种子，`show_navigation` 可显式启用覆盖层以测试真实按钮。F1 现场槽继续使用自己的独立协议和路径。
 
 ## 状态归属与协作
 
@@ -58,7 +68,7 @@ Godot 4.7.2 stable · M3-4a 核心航程 · 开发基线 b460479（m3-step3d，�
 
 | 内容 | 当前数据源 | 读取与执行 |
 | --- | --- | --- |
-| 船员 | `data/crew/<card_id>.json`，一角一卡，共 7 张 | `core/crew_card_registry.gd` → CrewSystem 与通用词条。旧 `data/crew_cards.json` 已移除。 |
+| 船员 | `data/crew/<card_id>.json`，一角一卡，共 8 张 | `core/crew_card_registry.gd` → CrewSystem 与通用词条。旧 `data/crew_cards.json` 已移除。 |
 | 事件 | `data/events/<pool>/<theme_pack>.json` | `core/event_card_registry.gd` → EventSystem。池名为 salvage、day_start、milestone。包格式为 `{"version":1,"cards":[...]}`。 |
 | 天气 | `data/weather_cards.json` | `core/weather_card_registry.gd` → `core/weather_system.gd`。天气和事件分别注入种子。 |
 | 家具 | `data/blocks_data.json` | `entities/blocks/` 下的 BlockCatalog、BlockDefinition 提供定义，BlockVisual 按 art_key 绘制。常规与特殊页签见 `scenes/hud.gd`。分类拆仓是后续扩量方案。 |
@@ -87,7 +97,7 @@ Godot 4.7.2 stable · M3-4a 核心航程 · 开发基线 b460479（m3-step3d，�
 - `core/grid_view.gd` 冻结，只读渲染。结构查询见 `core/deck_layout.gd`。新功能拆为独立类或子节点，避免向千行脚本追加子系统。
 - `entities/crew/crew_art_library.gd` 保留 `data/art_manifest.json` 的 51 条冻结登记，递归扫描 blocks 与 crew 目录。船员域图按 `crew/<card_id>/<art_key>_<pose>.png` 放置。事件弹窗由 `scenes/event_modal.gd` 递归扫描 `events/{generic,special,weather}/`，按文件 stem 查找卡面的 illustration_key。登船图统一位于 special，events 根目录无平铺图及导入旁文件。batch1～3 只读冻结。
 - 属性修正统一走 `core/modifier_stack.gd`，登记来源、ADD/MULT/OVERRIDE 和生命周期，保留卡片基础值。随机选择使用分域、可播种的 RandomNumberGenerator。
-- `core/` 下的 crew_system、event_system、weather_system、scrap_economy 和 modifier_stack 已提供 `export_state()` / `import_state()`。F1 测试现场由主场景组合，正式存档尚未接入。快照应带版本，静态卡仅记录 ID，持久状态归逻辑层。
+- `core/` 下的 crew_system、event_system、weather_system、scrap_economy 和 modifier_stack 提供 `export_state()` / `import_state()`。F1 现场和正式槽共用沙盒状态快照，各有独立文件协议。实体和卡片依 ID 恢复，待选弹窗保留当时的选项快照，持久状态归逻辑层。
 
 ## 回归检查
 

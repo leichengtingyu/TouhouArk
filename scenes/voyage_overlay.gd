@@ -5,6 +5,9 @@ var curtain := ColorRect.new()
 var report := Label.new()
 var resume := Button.new()
 var restart := Button.new()
+var retry := Button.new()
+var title_button := Button.new()
+var status := Label.new()
 
 
 func setup(host: Node) -> void:
@@ -36,7 +39,18 @@ func setup(host: Node) -> void:
 	resume.text = "继续无尽航行"
 	resume.pressed.connect(host.continue_endless)
 	box.add_child(restart)
-	restart.pressed.connect(host.restart_voyage)
+	restart.pressed.connect(host.session.restart_voyage)
+	box.add_child(retry)
+	retry.text = "重试本日白昼"
+	retry.pressed.connect(func() -> void:
+		if not host.session.retry_day():
+			retry.hide()
+			status.text = "无法恢复本日存档。")
+	box.add_child(title_button)
+	title_button.text = "返回开局界面"
+	title_button.pressed.connect(host.session.return_to_title)
+	box.add_child(status)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func show_result(host: Node) -> void:
@@ -56,5 +70,8 @@ func show_result(host: Node) -> void:
 	if won:
 		report.text += "\n" + host._hud.get_dawn_jade_reward_text()
 	resume.visible = won
-	restart.text = "重新开始新航行" if won else "重新开始"
-	(resume if won else restart).grab_focus()
+	restart.text = "重新开始新航行"
+	retry.visible = not won and host.session.retry_slot().error == OK
+	title_button.visible = host.session.has_navigation()
+	status.text = ""
+	(resume if won else (retry if retry.visible else restart)).grab_focus()

@@ -14,6 +14,7 @@ func check(label: String, ok: bool) -> void:
 
 func _ready() -> void:
 	var g: Node = load("res://scenes/m2_sandbox.tscn").instantiate()
+	g.launch_seed = WeatherSystem.DEFAULT_RUN_SEED
 	add_child(g)
 	var c: GameCycle = g._cycle
 	var h: HazardManager = g._hazards
@@ -21,24 +22,13 @@ func _ready() -> void:
 	var f: FloodSystem = g._flood
 	var econ: ScrapEconomy = g._economy
 	var initial: Dictionary = g.export_state()
-	if get_tree().has_meta("restart_counts"):
-		var counts: Array = get_tree().get_meta("restart_counts")
-		passed = counts[0]
-		failed = counts[1]
-		check("fresh cycle", c.day_index == 1 and c.is_running and c.phase == GameCycle.Phase.DAY)
-		check("fresh voyage", v.run_state == "running" and not v.has_won_standard and v.end_reason == "" and v.capsize_timer == 0 and v.jade_earned == 0)
-		check("fresh ship", h.get_hull() == h.get_hull_max() and econ.get_spirit_jade() == 0 and g.water_ratio() == 0)
-		g.free()
-		print("RESULT: %d passed, %d failed" % [passed, failed])
-		get_tree().quit(int(failed != 0))
-		return
 	for prayer: bool in [true, false]:
 		for perfect: bool in [false, true]:
 			probe_economy(g, prayer, perfect)
 			check("reset probe", g.import_state(initial))
 	g.set_auto_day_events_enabled(false)
 	check("empty", v.weighted([]) == 0)
-	check("prayer", g.perform_day_prayer() and econ.get_spirit_jade() == 0)
+	check("prayer", g.perform_day_prayer() and econ.get_spirit_jade() == 1)
 	c.force_next_phase()
 	h.apply_flood_damage(h.get_hull())
 	check("lethal", v.run_state == "game_over" and v.end_reason == "hull_destroyed" and g.voyage_ui.curtain.visible)
@@ -72,7 +62,7 @@ func _ready() -> void:
 	check("warning", v.capsize_timer == 3 and g.voyage_ui.warning.visible)
 	main.level = 60
 	g._process(1)
-	check("decay", v.capsize_timer == 1.5 and not g.voyage_ui.warning.visible)
+	check("decay", v.capsize_timer == 2.0 and not g.voyage_ui.warning.visible)
 	g._process(2)
 	check("floor", v.capsize_timer == 0)
 	main.level = 95
@@ -177,8 +167,18 @@ func _ready() -> void:
 	check("fatal dawn beats victory", h.get_hull() == 0 and v.end_reason == "hull_destroyed" and econ.get_spirit_jade() == 0)
 	var loss: Dictionary = g.export_state()
 	check("restore loss", g.import_state(loss) and v.run_state == "game_over" and not c.is_running)
-	get_tree().set_meta("restart_counts", [passed, failed])
-	g.restart_voyage.call_deferred()
+	var next: Node = g.session.make_new_voyage("standard", g.run_seed)
+	g.free()
+	add_child(next)
+	c = next._cycle
+	v = next.voyage
+	h = next._hazards
+	check("fresh cycle", c.day_index == 1 and c.is_running and c.phase == GameCycle.Phase.DAY)
+	check("fresh voyage", v.run_state == "running" and not v.has_won_standard and v.end_reason == "" and v.capsize_timer == 0 and v.jade_earned == 0)
+	check("fresh ship", h.get_hull() == h.get_hull_max() and next._economy.get_spirit_jade() == 0 and next.water_ratio() == 0)
+	next.free()
+	print("RESULT: %d passed, %d failed" % [passed, failed])
+	get_tree().quit(int(failed != 0))
 
 
 # 仅推进阶段，不模拟维修操作。每次取当前合法选项中净玉最高的一项，同分取首项。
@@ -186,6 +186,7 @@ func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
 	var c: GameCycle = g._cycle
 	var econ: ScrapEconomy = g._economy
 	var ledger: Array = []
+	var pre_final := 0
 	g.set_auto_day_events_enabled(true)
 	for day in range(1, 10):
 		if day > 1:
@@ -196,13 +197,19 @@ func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
 		else:
 			g.perform_day_salvage()
 			resolve_best(g._event_system, ledger, day)
+		if day == 9:
+			pre_final = econ.get_spirit_jade()
 		c.force_next_phase()
 		if not perfect and g.voyage.climax(day):
 			g._hazards.apply_flood_damage(1)
 		c.advance(c.time_left)
-	print("ECON prayer=", prayer, " perfect=", perfect, " total=", econ.get_spirit_jade(), " ledger=", ledger)
+	print("ECON prayer=", prayer, " perfect=", perfect, " before_final=", pre_final, " total=", econ.get_spirit_jade(), " ledger=", ledger)
 	check("nine days", g.voyage.run_state == "victory" and g.voyage.survived_days == 9)
 	check("climax income", g.voyage.jade_earned == (6 if perfect else 3))
+	var expected_before := 13 if prayer else 7
+	var expected_after := 14 if prayer else 8
+	check("nine-day economy before and after finale", pre_final == expected_before + (2 if perfect else 0)
+		and econ.get_spirit_jade() == expected_after + (3 if perfect else 0))
 
 
 func resolve_best(events: EventSystem, ledger: Array, day: int) -> void:

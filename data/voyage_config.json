@@ -5,9 +5,9 @@
   },
   "sinking": {
     "hull_zero_enabled": true,
-    "flood_capsize_threshold": 0.85,
+    "flood_capsize_threshold": 0.75,
     "flood_capsize_duration_sec": 10.0,
-    "flood_capsize_decay_rate": 1.5
+    "flood_capsize_decay_rate": 1.0
   },
   "endgame_night": {
     "forecast_title": "今晚 · 终局大异变夜",

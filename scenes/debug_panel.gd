@@ -21,6 +21,7 @@ var _crew_list := OptionButton.new()
 var _event_list := OptionButton.new()
 var _art_button: Button
 var _pause: Button
+var _seed_input := LineEdit.new()
 var tool := Tool.NONE
 
 
@@ -40,7 +41,7 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_force_pass_scroll_events = false
 	set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	offset_left = -330
+	offset_left = -418
 	offset_right = -12
 	offset_top = 88
 	offset_bottom = -16
@@ -53,7 +54,7 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	add_child(box)
 	box.add_child(_mode)
 	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(scroll)
 	scroll.add_child(_body)
@@ -66,6 +67,14 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	_button(_body, "切换模式（标准 / 无尽）", host.debug_mode_switch)
 	_button(_body, "跳至终局日 · 第 %d 天白昼" % host.voyage.target(), host.debug_final_day)
 	var row := _row()
+	_seed_input.placeholder_text = "输入 64 位整数种子"
+	_seed_input.max_length = 20
+	_seed_input.custom_minimum_size.x = 185
+	_seed_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_seed_input)
+	_seed_input.text_submitted.connect(func(_value: String) -> void: _restart_with_seed())
+	_button(row, "以此种子重开", _restart_with_seed)
+	row = _row()
 	_button(row, "+100 废料", economy.add_scrap.bind(100, ScrapEconomy.REASON_EVENT))
 	_button(row, "+10 奉纳玉", economy.add_spirit_jade.bind(10))
 	CrewArtLibrary.set_legacy_signature(false)
@@ -113,9 +122,17 @@ var _voyage_info := Label.new()
 func _process(_delta: float) -> void:
 	if visible:
 		var v = _host.voyage
-		_voyage_info.text = "%s · 加权水位 %.1f%% · 剩余 %.1fs\n夜间灾害倍率 ×%.2f" % [
+		_voyage_info.text = "%s · 加权水位 %.1f%% · 剩余 %.1fs\n夜间灾害倍率 ×%.2f\n当前种子 %d" % [
 			"标准" if v.voyage_mode == "standard" else "无尽", _host.water_ratio() * 100.0,
-			v.remaining(), v.pressure(_cycle.day_index)]
+			v.remaining(), v.pressure(_cycle.day_index), _host.run_seed]
+
+
+func _restart_with_seed() -> void:
+	var text := _seed_input.text.strip_edges()
+	if not text.is_valid_int() or str(int(text)) != text:
+		_status.text = "请输入有效的有符号 64 位整数种子"
+		return
+	_host.session.restart_with_seed(int(text))
 
 
 func _row() -> HBoxContainer:

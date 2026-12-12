@@ -44,6 +44,7 @@
 		"base_ap": 1,
 		"bonus_ap_deck_threshold": 24,
 		"max_ap_cap": 2,
+		"prayer_spirit_jade": 1,
 		"prayer_buffs": [
 			{
 				"target": "flood",

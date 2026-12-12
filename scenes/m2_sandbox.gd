@@ -47,6 +47,7 @@ var _day_action_base_ap: int = 1
 var _day_action_bonus_threshold: int = 24
 var _day_action_max_cap: int = 2
 var _prayer_buffs: Array = []
+var _prayer_spirit_jade: int = 0
 var _hazard_jade_reward_cfg: Dictionary = {}
 var _day_ap_remaining: int = 1
 var _day_ap_max: int = 1
@@ -63,9 +64,17 @@ var next_weather: StringName = &""
 var voyage := preload("res://core/voyage.gd").new()
 var voyage_ui := preload("res://scenes/voyage_overlay.gd").new()
 var restoring := false
+var run_seed: int
+## Before entering the tree, a caller can provide a seed, path and starting mode.
+var launch_seed: Variant = null
+var formal_save_path := ""
+var show_navigation := false
+var session := preload("res://scenes/voyage_session.gd").new()
+var _navigation_blocked := false
 
 
 func _ready() -> void:
+	var interactive := DisplayServer.get_name() != "headless" and get_parent() == get_tree().root
 	if not _auto_day_events_override_set and is_inside_tree():
 		_auto_day_events_enabled = (get_parent() == get_tree().root)
 	var config: Dictionary = _load_config()
@@ -179,12 +188,11 @@ func _ready() -> void:
 	_hud.bind_grid(_grid)
 
 	_weather = WeatherSystem.new()
-	var weather_seed: int = int(config.get("weather_seed", WeatherSystem.DEFAULT_RUN_SEED))
-	_weather.setup(_flood, _hazards, null, weather_seed)
+	run_seed = int(config.get("weather_seed", WeatherSystem.DEFAULT_RUN_SEED)) if launch_seed == null else int(launch_seed)
+	_weather.setup(_flood, _hazards, null, run_seed)
 
 	_event_system = EventSystem.new()
-	var event_seed: int = int(config.get("event_seed", weather_seed))
-	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, event_seed)
+	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, run_seed)
 	_controller.crew = _crew
 	_crew.forms.events = _event_system
 	var form_view := preload("res://scenes/captain_form_view.gd").new()
@@ -249,6 +257,8 @@ func _ready() -> void:
 	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20 · 奉纳玉 0”，
 	# 不再停在 “--” 空值占位上。
 	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
+	add_child(session)
+	session.setup(self, interactive)
 
 
 ## m1_config 作底，m2_config 覆盖。
@@ -383,7 +393,7 @@ func is_event_modal_open() -> bool:
 
 
 func get_effective_sim_dt(delta: float) -> float:
-	if voyage.run_state != "running" or is_event_modal_open() or night_paused:
+	if voyage.run_state != "running" or is_event_modal_open() or night_paused or _navigation_blocked:
 		return 0.0
 	return maxf(delta, 0.0)
 
@@ -545,6 +555,8 @@ func _load_day_actions_config(config: Dictionary) -> void:
 	_day_action_base_ap = maxi(int(da.get("base_ap", 1)), 1)
 	_day_action_bonus_threshold = maxi(int(da.get("bonus_ap_deck_threshold", 24)), 1)
 	_day_action_max_cap = maxi(int(da.get("max_ap_cap", 2)), 1)
+	_prayer_spirit_jade = maxi(int(da.get("prayer_spirit_jade", 0)), 0)
+	_hud.get_day_actions().prayer_spirit_jade = _prayer_spirit_jade
 	var raw_buffs: Variant = da.get("prayer_buffs", [])
 	_prayer_buffs = (raw_buffs as Array).duplicate(true) if (raw_buffs is Array) else []
 	_hazard_jade_reward_cfg = (da.get("hazard_night_jade_reward", {}) as Dictionary).duplicate(true)
@@ -608,8 +620,9 @@ func perform_day_prayer() -> bool:
 	_day_ap_remaining = maxi(_day_ap_remaining - 1, 0)
 	_prayed_today = true
 	_apply_prayer_buffs()
+	_economy.add_spirit_jade(_prayer_spirit_jade, &"prayer")
 	if _hud != null:
-		_hud.show_day_action_feedback("神社祈愿完成：今夜跳闸阈值 +8% · 泵效 +5%", true)
+		_hud.show_day_action_feedback("神社祈愿完成 · 消耗 1 AP · +%d 奉纳玉 · 当夜防洪祈福" % _prayer_spirit_jade, true)
 	_refresh_day_actions_ui()
 	return true
 
@@ -834,9 +847,12 @@ func refresh_roster() -> void:
 
 func export_state() -> Dictionary:
 	var weather := _weather.export_state()
+	var events := _event_system.export_state()
+	weather.run_seed = str(weather.run_seed)
+	events.run_seed = str(events.run_seed)
 	weather.rng_state = str(weather.rng_state)
-	return {"version": 1, "voyage": voyage.export_state(), "ship": _undo_stack.capture_snapshot("debug"), "cycle": _cycle.serialize(),
-		"report": _hud.export_report(), "crew": _crew.export_state(), "weather": weather, "events": _event_system.export_state(),
+	return {"version": 1, "run_seed": str(run_seed), "voyage": voyage.export_state(), "ship": _undo_stack.capture_snapshot("debug"), "cycle": _cycle.serialize(),
+		"report": _hud.export_report(), "crew": _crew.export_state(), "weather": weather, "events": events,
 		"actions": export_day_actions_state(), "hazards": _hazards.export_state(), "player": _player.export_state(),
 		"start_hull": _night_start_hull, "surged": _flood.export_surged_windows(),
 		"paused": night_paused, "next_weather": String(next_weather)}
@@ -860,6 +876,7 @@ func import_state(data: Dictionary) -> bool:
 		restoring = false
 		return false
 	voyage.import_state(data.get("voyage", {}))
+	run_seed = int(data.get("run_seed", data.events.get("run_seed", run_seed)))
 	if not data.has("voyage"):
 		voyage.survived_days = _cycle.day_index - 1 + int(_cycle.phase == GameCycle.Phase.SUMMARY)
 		voyage.night_damaged = int(data.start_hull) > int(data.hazards.hull)
@@ -948,7 +965,7 @@ func _set_frozen(frozen: bool) -> void:
 	_flood.voyage_frozen = frozen
 	_event_system.voyage_frozen = frozen
 	_hud.voyage_frozen = frozen
-	process_mode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
+	_sync_navigation_process()
 	if frozen:
 		_cycle.stop()
 		if debug_panel != null:
@@ -971,8 +988,27 @@ func continue_endless() -> void:
 	_cycle.force_next_phase()
 
 
-func restart_voyage() -> void:
-	get_tree().reload_current_scene()
+func set_navigation_blocked(blocked: bool) -> void:
+	_navigation_blocked = blocked
+	_sync_navigation_process()
+	if blocked:
+		voyage_ui.curtain.hide()
+	elif voyage.run_state != "running":
+		voyage_ui.show_result(self)
+
+
+func _sync_navigation_process() -> void:
+	process_mode = Node.PROCESS_MODE_DISABLED if _navigation_blocked or voyage.run_state != "running" else Node.PROCESS_MODE_INHERIT
+
+
+func cancel_active_tool() -> bool:
+	if debug_panel != null and debug_panel.tool != debug_panel.Tool.NONE:
+		debug_panel.toggle_tool(debug_panel.Tool.NONE)
+		return true
+	if _controller.get_mode() == BuildController.BuildMode.NONE:
+		return false
+	_controller.cancel_tool()
+	return true
 
 
 func debug_mode_switch() -> void:
@@ -986,5 +1022,7 @@ func debug_final_day() -> void:
 		return
 	if _cycle.phase == GameCycle.Phase.NIGHT:
 		_cycle.force_next_phase()
+	session.debug_jumping = true
 	_cycle.day_index = voyage.target()
 	_cycle._enter_phase(GameCycle.Phase.DAY, 0.0)
+	session.debug_jumping = false
