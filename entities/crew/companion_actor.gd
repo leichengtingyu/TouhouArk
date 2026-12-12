@@ -495,6 +495,9 @@ func _resolve_pose_key() -> String:
 		var key: String = "%s_%s" % [_art_key, suffix]
 		if _art_library.has_entry(key):
 			return key
+		var alternate: String = {"walk": "run", "work": "hammer"}.get(suffix, "")
+		if not alternate.is_empty() and _art_library.has_entry(_art_key + "_" + alternate):
+			return _art_key + "_" + alternate
 	return ""
 
 

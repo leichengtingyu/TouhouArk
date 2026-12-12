@@ -60,6 +60,8 @@ var _is_falling: bool = false
 var _fall_target_cell: Vector2i = Vector2i.ZERO
 var _fall_velocity: Vector2 = Vector2.ZERO
 var form_traits: CrewTraits.RuntimeState
+var _crew_stats: Dictionary = {}
+
 var _move_speed: float = BASE_SPEED
 var _active: bool = false
 ## 外部/测试注入的持续爬梯方向（-1 向上、1 向下、0 未按住）。
@@ -79,6 +81,21 @@ var _bailing: bool = false
 var _rect: ColorRect = null
 var _label: Label = null
 var _bail_label: Label = null
+
+func apply_crew_card(card: Dictionary) -> void:
+	CrewTraits.clear_pump_aura(form_traits, _flood)
+	CrewTraits.clear_stat_aura(form_traits, _flood)
+	_crew_stats = card.get("stats", {})
+	form_traits = CrewTraits.create_runtime(card.id, card.traits) if not card.is_empty() else null
+	if _label != null and not card.is_empty():
+		_label.text = card.short_tag
+		_rect.color = Color.html(card.palette.primary)
+	sync_crew_auras()
+
+
+func sync_crew_auras() -> void:
+	CrewTraits.sync_pump_aura(form_traits, _cell, _flood)
+	CrewTraits.sync_stat_aura(form_traits, _cell, _flood)
 
 
 ## 绑定网格与出生点（M1 布局：地面行与梯子行由甲板布局给出）。
@@ -151,7 +168,7 @@ func hold_interact(delta: float) -> void:
 		if _flood != null:
 			_flood.clear_manual_bail()
 	elif _flood != null:
-		_bailing = _flood.manual_bail(get_interaction_cell(), delta)
+		_bailing = _flood.manual_bail(get_interaction_cell(), delta * float(_crew_stats.get("bail_rate_mult", 1.0)))
 		if not _bailing:
 			_flood.clear_manual_bail()
 	else:
@@ -209,10 +226,11 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 	var kind: StringName = intent.get("kind", &"none") as StringName
 	match kind:
 		&"breaker":
-			if _flood != null and _flood.hold_breaker_reset_near(get_interaction_cell(), get_body_center(), delta):
+			var duration := float(_crew_stats.get("breaker_reset_sec", 0.0))
+			if _flood != null and _flood.hold_breaker_reset_near(get_interaction_cell(), get_body_center(), delta, duration):
 				set_interaction_consumed(true)
 				return true
-			if _flood != null and get_interaction_cell() != _cell and _flood.hold_breaker_reset_near(_cell, get_body_center(), delta):
+			if _flood != null and get_interaction_cell() != _cell and _flood.hold_breaker_reset_near(_cell, get_body_center(), delta, duration):
 				set_interaction_consumed(true)
 				return true
 			if _flood != null:
@@ -221,7 +239,9 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 			if _flood != null:
 				_flood.release_breaker_reset()
 			var target_cell: Vector2i = intent.get("cell", get_interaction_cell()) as Vector2i
-			if active_hazards != null and active_hazards.repair_near(target_cell, delta * (1.0 + CrewTraits.get_dry_work_repair_bonus(form_traits, _cell, _flood))):
+			var rate := float(_crew_stats.get("repair_rate_mult", 1.0))
+			rate *= 1.0 + CrewTraits.get_dry_work_repair_bonus(form_traits, _cell, _flood)
+			if active_hazards != null and active_hazards.repair_near(target_cell, delta * rate):
 				set_interaction_consumed(true)
 				return true
 		_:
@@ -308,8 +328,11 @@ func _is_repair_key_pressed() -> bool:
 
 ## 是否处于可操作状态（仅 NIGHT）。
 func set_active(active: bool) -> void:
+	if active and not _active:
+		CrewTraits.reset_for_new_night(form_traits)
 	_active = active
 	if not _active:
+		CrewTraits.clear_transient_slip_state(form_traits)
 		_is_moving = false
 		_is_climbing_move = false
 		_is_falling = false
@@ -377,6 +400,7 @@ func settle_for_new_day() -> bool:
 ## 更新所在格并广播（建造系统据此禁止把地面实体盖在角色脚下）。
 func _set_cell(cell: Vector2i) -> void:
 	_cell = cell
+	sync_crew_auras()
 	EventBus.player_cell_changed.emit(_cell)
 
 
@@ -418,7 +442,7 @@ func advance(delta: float) -> void:
 			_advance_falling(delta)
 		else:
 			_advance_movement(delta)
-	if _active and not _interaction_blocked and _is_repair_key_pressed():
+	if _active and not _interaction_blocked and _is_repair_key_pressed() and not is_crew_slip_stunned():
 		hold_interact(delta)
 	else:
 		_bailing = false
@@ -428,27 +452,40 @@ func advance(delta: float) -> void:
 		_update_bail_label()
 
 
+func is_crew_slip_stunned() -> bool:
+	return form_traits != null and form_traits.is_slip_stunned()
+
+
 ## 推进格间移动插值；按住上下方向键持续爬梯时在到格瞬间顺滑衔接下一步。
 func _advance_movement(delta: float) -> void:
-	var remaining: float = maxf(delta, 0.0)
+	var remaining := CrewTraits.consume_stun_time(form_traits, maxf(delta, 0.0))
 	var max_steps: int = maxi((_grid.height + _grid.top_extent + 2) * 2, 16)
 	for _step: int in range(max_steps):
 		if not _is_moving:
 			if remaining <= 0.00001:
 				break
 			if not _try_continue_climb() and not _try_continue_horizontal():
+				CrewTraits.step_stationary_time(form_traits, remaining)
 				break
+		if remaining <= CrewTraits.TIME_EPSILON:
+			break
 		var target_position: Vector2 = _cell_to_position(_target_cell)
 		var distance: float = position.distance_to(target_position)
-		var step_dist: float = _move_speed * remaining
 		if distance <= 0.0001:
 			position = target_position
 			_set_cell(_target_cell)
 			_is_moving = false
 			_is_climbing_move = false
 			continue
-		if step_dist >= distance:
-			var used_time: float = distance / maxf(_move_speed, 1.0)
+		var segment := minf(remaining, distance / maxf(_move_speed, 1.0))
+		var motion := CrewTraits.step_moving_segment(form_traits, segment, _cell, _flood)
+		var used_time: float = motion.move_dt
+		if motion.slipped:
+			position = position.move_toward(target_position, _move_speed * used_time)
+			EventBus.crew_slip_triggered.emit(form_traits.owner_id, _cell, form_traits.night_slip_count)
+			remaining = CrewTraits.consume_stun_time(form_traits, remaining - used_time)
+			continue
+		if _move_speed * used_time + 0.0001 >= distance:
 			remaining = maxf(remaining - used_time, 0.0)
 			position = target_position
 			_set_cell(_target_cell)
@@ -457,7 +494,7 @@ func _advance_movement(delta: float) -> void:
 			if remaining <= 0.00001:
 				break
 		else:
-			position = position.move_toward(target_position, step_dist)
+			position = position.move_toward(target_position, _move_speed * used_time)
 			break
 
 
@@ -591,6 +628,8 @@ func _begin_step_to(target: Vector2i, climbing: bool) -> bool:
 		if form_traits == null or not form_traits.has_wade_immunity:
 			wading = _flood.get_wading_speed_multiplier(_cell)
 	var speed := BASE_SPEED * _speed_multiplier(target) * wading
+	speed *= float(_crew_stats.get("move_speed_mult", 1.0))
+	speed *= CrewTraits.evaluate_water_phobia(form_traits, _cell, _flood)
 	_move_speed = maxf(_flood.local_stat(_cell, "crew.move_speed", speed) if _flood != null else speed, 1.0)
 	return true
 
@@ -999,7 +1038,9 @@ func export_state() -> Dictionary:
 	return {"cell": [_cell.x, _cell.y], "position": [position.x, position.y],
 		"target": [_target_cell.x, _target_cell.y], "moving": _is_moving, "climb": _is_climbing_move,
 		"fall": _is_falling, "landing": [_fall_target_cell.x, _fall_target_cell.y],
-		"velocity": [_fall_velocity.x, _fall_velocity.y], "speed": _move_speed}
+		"velocity": [_fall_velocity.x, _fall_velocity.y], "speed": _move_speed,
+		"slips": form_traits.slip_chips.map(func(chip: Dictionary) -> Array:
+			return [chip.wet_run_timer, chip.stun_remaining, chip.cooldown_remaining]) if form_traits != null else []}
 
 
 func import_state(data: Dictionary) -> void:
@@ -1012,3 +1053,11 @@ func import_state(data: Dictionary) -> void:
 	_fall_target_cell = Vector2i(data.landing[0], data.landing[1])
 	_fall_velocity = Vector2(data.velocity[0], data.velocity[1])
 	_move_speed = data.speed
+	var slips: Variant = data.get("slips", [])
+	if form_traits != null and slips is Array:
+		for i: int in mini(form_traits.slip_chips.size(), slips.size()):
+			var timing: Variant = slips[i]
+			if timing is Array and timing.size() == 3:
+				form_traits.slip_chips[i].wet_run_timer = float(timing[0])
+				form_traits.slip_chips[i].stun_remaining = float(timing[1])
+				form_traits.slip_chips[i].cooldown_remaining = float(timing[2])

@@ -1575,11 +1575,11 @@ func hold_breaker_reset(cell: Vector2i, delta: float) -> bool:
 
 
 ## 带贴近像素容差的塞钱箱合闸：涉水缓步接近边界时同样顺滑响应。
-func hold_breaker_reset_near(cell: Vector2i, body_center: Vector2, delta: float) -> bool:
-	return _advance_breaker_reset(get_reachable_breaker_cell(cell, body_center), delta)
+func hold_breaker_reset_near(cell: Vector2i, body_center: Vector2, delta: float, duration: float = 0.0) -> bool:
+	return _advance_breaker_reset(get_reachable_breaker_cell(cell, body_center), delta, duration)
 
 
-func _advance_breaker_reset(target: Vector2i, delta: float) -> bool:
+func _advance_breaker_reset(target: Vector2i, delta: float, duration: float = 0.0) -> bool:
 	if not _is_power_tripped or _phase == GameCycle.Phase.SUMMARY:
 		_breaker_progress = 0.0
 		_breaker_held_since_advance = false
@@ -1595,7 +1595,7 @@ func _advance_breaker_reset(target: Vector2i, delta: float) -> bool:
 	if delta <= 0.0:
 		return true
 
-	var hold_sec: float = maxf(get_value("breaker_reset_hold_sec"), 0.01)
+	var hold_sec: float = maxf(duration if duration > 0.0 else get_value("breaker_reset_hold_sec"), 0.01)
 	_breaker_progress = clampf(_breaker_progress + delta / hold_sec, 0.0, 1.0)
 	if _breaker_progress >= 1.0 - 0.0001:
 		_reset_breaker(_target)

@@ -453,6 +453,14 @@ func rebuild_illustration_index(root_dir: String = EVENT_SPRITE_DIR) -> Dictiona
 	if clean_root == "" or DirAccess.open(clean_root) == null:
 		return {}
 
+	var declared: Dictionary = {}
+	if clean_root == EVENT_SPRITE_DIR.trim_suffix("/"):
+		var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
+		for key: String in ConfigLoader.get_dict(manifest, "event_illustrations"):
+			var path: String = manifest.event_illustrations[key]
+			if ResourceLoader.exists(path, "Texture2D"):
+				declared[key] = path
+	_illustration_index.merge(declared)
 	var rel_files: Array[String] = []
 	_collect_image_files_recursive(clean_root, "", rel_files)
 	rel_files.sort_custom(func(a: String, b: String) -> bool:
@@ -463,7 +471,7 @@ func rebuild_illustration_index(root_dir: String = EVENT_SPRITE_DIR) -> Dictiona
 	for rel: String in rel_files:
 		var full_path: String = "%s/%s" % [clean_root, rel]
 		var key: String = rel.get_file().get_basename().strip_edges()
-		if key == "":
+		if key == "" or declared.has(key):
 			continue
 		if _illustration_index.has(key):
 			var dup_msg: String = "EventModal: 检测到重名事件插图 key '%s'（保留 %s，忽略 %s）" % [
@@ -514,7 +522,10 @@ func _refresh_speaker_badge() -> void:
 	if _speaker_badge == null:
 		return
 	var speaker_id: String = str(_current_card_data.get("speaker_card_id", "")).strip_edges()
-	if speaker_id == "":
+	if speaker_id.is_empty() or speaker_id == "captain":
+		speaker_id = String(_event_system.get_captain_speaker_id()) if _event_system != null else ""
+	if speaker_id.is_empty():
+		_speaker_portrait.texture = null
 		_speaker_badge.visible = false
 		return
 

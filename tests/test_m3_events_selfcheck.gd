@@ -1404,14 +1404,16 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 	modal.bind_crew_registry(crew_reg)
 	var index: Dictionary = modal.rebuild_illustration_index()
 	var valid_layers: Array[String] = ["generic", "weather", "special"]
+	var explicit_art := ConfigLoader.get_dict(ConfigLoader.load_dict("res://data/art_manifest.json"), "event_illustrations")
 	var all_indexed_art_ok := true
-	for path: String in index.values():
+	for key: String in index:
+		var path: String = index[key]
 		var layer := path.trim_prefix("res://assets/sprites/events/").get_slice("/", 0)
 		var texture := ResourceLoader.load(path) as Texture2D if ResourceLoader.exists(path) else null
-		if not valid_layers.has(layer) or texture == null:
+		if (not valid_layers.has(layer) and explicit_art.get(key) != path) or texture == null:
 			printerr("插图分层或加载错误: %s" % path)
 			all_indexed_art_ok = false
-	_check("25 张插图均属三层目录、可加载且零重名 stem",
+	_check("25 张插图均来自分层目录或显式登记、可加载且零未声明重名",
 		index.size() == 25 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
 
 	var seen_layers: Dictionary = {}
@@ -1435,11 +1437,11 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 	_check("27 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
 		all_art_ok and seen_layers.has("generic") and seen_layers.has("weather") and seen_layers.has("special"))
 
-	# 验证灵梦 speaker_card_id 头像可正确加载到 Texture2D（非文字回退）
-	var reimu_card: Dictionary = reg.get_card(&"day_morning_offering")
-	modal.show_card(reimu_card)
+	# 独立弹窗使用专属事件的显式发言人。
+	var explicit_card := reg.get_card(&"milestone_recruit_" + String(crew_reg.get_default_captain_card().id))
+	modal.show_card(explicit_card)
 	var portrait_rect: TextureRect = modal.get("_speaker_portrait") as TextureRect
-	_check("Step3a: speaker_card_id='reimu' 说话人头像正确加载有效 Texture2D",
+	_check("专属事件的显式发言人头像可加载",
 		modal.is_speaker_badge_visible() and portrait_rect != null and portrait_rect.visible and portrait_rect.texture != null)
 	modal.hide()
 	modal.free()
@@ -1452,7 +1454,9 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 		var fname: String = ev_dir.get_next()
 		while fname != "":
 			if not fname.begins_with(".") and not ev_dir.current_is_dir():
-				events_root_clean = false
+				var path := "res://assets/sprites/events/" + fname.trim_suffix(".import")
+				if not explicit_art.values().has(path):
+					events_root_clean = false
 			fname = ev_dir.get_next()
 		ev_dir.list_dir_end()
 	var proj_root_clean: bool = true
@@ -1465,7 +1469,7 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 				proj_root_clean = false
 			rname = root_dir.get_next()
 		root_dir.list_dir_end()
-	_check("events/ 根目录无平铺文件且项目根目录无过滤桶图片残留",
+	_check("events/ 根目录只允许显式登记的插图和导入旁文件，项目根目录无过滤桶图片残留",
 		events_root_clean and proj_root_clean)
 
 

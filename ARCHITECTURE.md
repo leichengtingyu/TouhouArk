@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M3-4b 正式存档与开局流程 · 开发基线 c7a4aad（m3-step4a-clean，含早苗）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M4-1 船长选择与动态招募 · 开发基线 7103af5（m3-step4b-clean 后的灵梦登船图 v3）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -44,11 +44,24 @@ Godot 4.7.2 stable · M3-4b 正式存档与开局流程 · 开发基线 c7a4aad�
 
 ## M3-4b 正式存档与开局
 
-- `scenes/voyage_session.gd` 协调主场景的新航行与正式槽位。`core/save_manager.gd` 处理独立的 `user://save_slot_1.json`，外层含 `schema_version: 1`、`meta`、JSON 文本 `payload` 和校验值 `sha256`。摘要含 day、voyage_mode、crew_count（含船长）、run_seed 和 saved_at_unix（秒）。同目录下按进程命名的临时文件写完后替换正式文件。缺失、损坏或版本不兼容时提供错误态，继续按钮置灰。
+- `scenes/voyage_session.gd` 协调主场景的新航行与正式槽位。`core/save_manager.gd` 处理独立的 `user://save_slot_1.json`，外层含 `schema_version: 1`、`meta`、JSON 文本 `payload` 和校验值 `sha256`。摘要含 day、voyage_mode、crew_count（含船长）、run_seed 和 saved_at_unix（秒）。M4-1 起另存 captain_id。同目录下按进程命名的临时文件写完后替换正式文件。缺失、损坏或版本不兼容时提供错误态，继续按钮置灰。
 - `payload` 复用沙盒 `export_state()/import_state()`。第 1 天开局和每日换日完成后自动保存，含胜利续航后的第 10 天。黎明快照保留本次晨间弹窗的待决选项，读档后原样继续。手动存读限可操作白昼。沉船可从同日槽恢复，退出终态冻结。回标题可继续正式槽。
 - 正常开局由场景入口生成有符号 64 位种子，统一注入天气和事件系统，夜间灾害继续由天气系统派生独立流。快照以十进制字符串保留种子、天气和灾害 RNG 状态，事件保留抽选序号。旧 F1 现场缺少顶层 run_seed 时沿用其事件种子。F1 可以输入指定种子并重开当前航程模式。
 - `scenes/navigation_overlay.gd` 提供标题、系统菜单和覆盖确认。正常启动显示标题，无头直载沿用原沙盒流程。Esc 遇到事件模态时交给事件层，有 F1 点选或建造工具时优先取消工具，随后才能开关菜单。菜单和标题暂停底层模拟及世界输入。
 - 无头自检通过挂树前设置 `formal_save_path` 注入临时路径，默认直载沙盒跳过正式槽。`launch_seed` 可显式锁定种子，`show_navigation` 可显式启用覆盖层以测试真实按钮。F1 现场槽继续使用自己的独立协议和路径。
+
+## M4-1 船长与招募协议
+
+| 字段 | 位置 | 行为 |
+| --- | --- | --- |
+| playable_captain | data/crew/<card_id>.json | 可选布尔，缺省为 true。标题按角色目录加载顺序显示可选船长。false 只影响新开局资格。 |
+| captain_start_bonus | data/crew/<card_id>.json | 可选对象，支持 scrap 和 spirit_jade 的非负整数增量。缺省为 0。开局时发放一次，读档恢复账本。正式角色使用统一物资和甲板。 |
+| default_captain_id | data/voyage_config.json | 标题初选和旧档缺失船长时的回落。缺省、未注册或不可选时，取按加载顺序排列的首个可选角色。 |
+
+- 标题横向滚动栏展示卡名、待机图与特质摘要。标准航行和无尽漂流共用选角结果。F1 显示当前船长 ID，指定种子重开沿用该局船长。
+- CrewSystem 将船长计入在船名单。Player 应用船长卡属性及现有特质芯片，专武与形态继续由 CrewForms 对在船身份和设施条件求值。船长表现由 CaptainFormView 使用现有姿态贴图，缺图回落到白盒。
+- 正式存档和 F1 快照共用 payload 的 `crew.captain_id`。读档先还原船长和编制，再应用玩家位置及可选打滑计时。旧版快照即使省略船长 ID 也可载入。正式存档摘要重复船长 ID 供标题显示。
+- 招募池仍使用 `crew_not_onboard` 检查当前名单。既有 `milestone_recruit_reimu` 使用第 5 天、20 格甲板门槛，支付 1 奉纳玉和 10 废料可招募灵梦。美术清单的 `event_illustrations` 显式将插图键指向 v3 文件，以该路径覆盖同键的自动扫描结果。其余插图沿用目录扫描。
 
 ## 状态归属与协作
 
@@ -95,7 +108,7 @@ Godot 4.7.2 stable · M3-4b 正式存档与开局流程 · 开发基线 c7a4aad�
 ## 表现与持久化
 
 - `core/grid_view.gd` 冻结，只读渲染。结构查询见 `core/deck_layout.gd`。新功能拆为独立类或子节点，避免向千行脚本追加子系统。
-- `entities/crew/crew_art_library.gd` 保留 `data/art_manifest.json` 的 51 条冻结登记，递归扫描 blocks 与 crew 目录。船员域图按 `crew/<card_id>/<art_key>_<pose>.png` 放置。事件弹窗由 `scenes/event_modal.gd` 递归扫描 `events/{generic,special,weather}/`，按文件 stem 查找卡面的 illustration_key。登船图统一位于 special，events 根目录无平铺图及导入旁文件。batch1～3 只读冻结。
+- `entities/crew/crew_art_library.gd` 保留 `data/art_manifest.json` 的 51 条冻结登记，递归扫描 blocks 与 crew 目录。船员域图按 `crew/<card_id>/<art_key>_<pose>.png` 放置。事件弹窗由 `scenes/event_modal.gd` 递归扫描 `events/{generic,special,weather}/`，按文件 stem 查找卡面的 illustration_key。常规登船图位于 special。美术清单可显式指定插图路径。batch1～3 只读冻结。
 - 属性修正统一走 `core/modifier_stack.gd`，登记来源、ADD/MULT/OVERRIDE 和生命周期，保留卡片基础值。随机选择使用分域、可播种的 RandomNumberGenerator。
 - `core/` 下的 crew_system、event_system、weather_system、scrap_economy 和 modifier_stack 提供 `export_state()` / `import_state()`。F1 现场和正式槽共用沙盒状态快照，各有独立文件协议。实体和卡片依 ID 恢复，待选弹窗保留当时的选项快照，持久状态归逻辑层。
 
@@ -132,7 +145,7 @@ M3-3c 拓展卡带合入后仍为 11 套，实测 2781 项通过。域内容自�
 
 ### 编制、招募与高潮夜
 - `m2_config.json → crew_slots` 控制编制。初始 1 槽，全船甲板总列数 × 2 达 18、30 格分别升至 2、3 槽。船长另计。扩建、放家具、换日均不自动招募。撤销扩建会重算空槽，保留在船者。CrewSystem v2 保存 unlocked_slots 和名单，旧快照按甲板和名单恢复，超编按存档顺序最多保留 3 名有效同伴。
-- `data/events/milestone/crew_unlock/` 递归加载八份登船卡，插图在 `assets/sprites/events/special/`，全库 19 包、27 卡、25 图。第 2 天航程整备优先级 100，访客 75～85，单日自动弹窗最多一次。船长也受 crew_not_onboard 排除。确认选项检查空槽、玉和废料，暂缓冷却 3 或 4 天，婉拒设置 declined_*。抽水泵来自 m2_config.json 的 blocks_extra。
+- `data/events/milestone/crew_unlock/` 递归加载八份登船卡，全库 19 包、27 卡、25 个有效插图键。第 2 天航程整备优先级 100，访客 75～85，单日自动弹窗最多一次。船长也受 crew_not_onboard 排除。确认选项检查空槽、玉和废料，暂缓冷却 3 或 4 天，婉拒设置 declined_*。抽水泵来自 m2_config.json 的 blocks_extra。
 - `day_actions.hazard_night_jade_reward.min_weather_chips` 只过滤高潮夜候选天气，缺少合格卡时沿用原池。间隔和奖励统一见航程协议，奖励不再依赖天气芯片数。
 
 ### ModifierStack

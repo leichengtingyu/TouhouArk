@@ -11,7 +11,7 @@
 			"title": "晨间海风与赛钱箱微光",
 			"body": "天刚放亮，甲板檐下的注连绳被海风吹得沙沙作响。赛钱箱在晨光里轻轻震了一下——虽然里面依然空空如也，但至少是个难得安稳的好兆头。",
 			"illustration_key": "evt_bg_deck_dawn",
-			"speaker_card_id": "reimu",
+			"speaker_card_id": "captain",
 			"conditions": [],
 			"options": [
 				{
@@ -100,9 +100,9 @@
 			"unique_per_run": false,
 			"cooldown_days": 3,
 			"title": "《文文。新闻》海上特大号外！",
-			"body": "几只乌鸦呼啦啦掠过屋檐，把一捆油墨未干的《文文。新闻》精准砸在灵梦脸上。头版硕大标题写着：《震惊！博丽方舟千疮百孔，红白巫女今夜必沉海底！》——离谱的是，附近看热闹的妖怪竟然开始往海里丢打赏木料。",
+			"body": "几只乌鸦呼啦啦掠过屋檐，把一捆油墨未干的《文文。新闻》精准砸在船长脸上。头版硕大标题写着：《震惊！博丽方舟千疮百孔，船长今夜必沉海底！》——离谱的是，附近看热闹的妖怪竟然开始往海里丢打赏木料。",
 			"illustration_key": "evt_touhou_bunbunmaru",
-			"speaker_card_id": "reimu",
+			"speaker_card_id": "captain",
 			"conditions": [
 				{
 					"type": "min_day",
@@ -193,7 +193,7 @@
 			"unique_per_run": false,
 			"cooldown_days": 3,
 			"title": "⑨ 号冰精的“免费制冷服务”",
-			"body": "一只冰晶翅膀的小妖精大摇大摆落在抽水泵上，叉腰宣布：“看本小姐把这片漏水的海全冻住！我可是最强的！”——说完还没等灵梦拦住，她已经把半个水泵进水管吹出了一层白霜。",
+			"body": "一只冰晶翅膀的小妖精大摇大摆落在抽水泵上，叉腰宣布：“看本小姐把这片漏水的海全冻住！我可是最强的！”——说完还没等船长拦住，她已经把半个水泵进水管吹出了一层白霜。",
 			"illustration_key": "evt_touhou_cirno_ice",
 			"speaker_card_id": "",
 			"conditions": [

@@ -67,6 +67,8 @@ var restoring := false
 var run_seed: int
 ## Before entering the tree, a caller can provide a seed, path and starting mode.
 var launch_seed: Variant = null
+var launch_captain_id: StringName = &""
+var crew_registry_override: CrewCardRegistry
 var formal_save_path := ""
 var show_navigation := false
 var session := preload("res://scenes/voyage_session.gd").new()
@@ -166,7 +168,11 @@ func _ready() -> void:
 	_view.bind_crew_layer(_crew_layer)
 
 	_crew = CrewSystem.new()
-	_crew.setup(_grid, _ops, _flood, _hazards, _player)
+	_crew.setup(_grid, _ops, _flood, _hazards, _player, crew_registry_override,
+		launch_captain_id, voyage.config.get("default_captain_id", ""))
+	var bonus: Dictionary = _crew.get_captain_card().get("captain_start_bonus", {})
+	_economy.add_scrap(bonus.get("scrap", 0), &"captain_start")
+	_economy.add_spirit_jade(bonus.get("spirit_jade", 0), &"captain_start")
 
 	_controller = BuildController.new()
 	_controller.name = "BuildController"
@@ -196,7 +202,7 @@ func _ready() -> void:
 	_controller.crew = _crew
 	_crew.forms.events = _event_system
 	var form_view := preload("res://scenes/captain_form_view.gd").new()
-	form_view.setup(_view, _crew, _crew_art)
+	form_view.setup(_view, _crew, _crew_art, _player)
 	add_child(form_view)
 	_crew.refresh_forms()
 	_controller.bind_flood_system(_flood)
@@ -885,8 +891,6 @@ func import_state(data: Dictionary) -> bool:
 	_controller.set_phase(_cycle.phase)
 	_view.set_phase(_cycle.phase)
 	_flood.restore_phase(_cycle.phase, data.surged)
-	_player.import_state(data.player)
-	_player.set_active(_cycle.phase == GameCycle.Phase.NIGHT)
 	for actor: CompanionActor in _companion_actors.values():
 		actor.queue_free()
 	_companion_actors.clear()
@@ -894,6 +898,9 @@ func import_state(data: Dictionary) -> bool:
 	_crew.set_phase(_cycle.phase)
 	_event_system.import_state(data.events)
 	_crew.import_state(data.crew)
+	_player.set_active(_cycle.phase == GameCycle.Phase.NIGHT)
+	_player.import_state(data.player)
+	_hud.refresh_crew_strip()
 	refresh_roster()
 	_sync_night_pressure_context()
 	_sync_voyage()

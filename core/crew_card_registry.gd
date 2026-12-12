@@ -121,7 +121,17 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 			if tag != "" and not role_tags.has(tag):
 				role_tags.append(tag)
 
-	var is_default_captain: bool = bool(raw.get("is_default_captain", false))
+	var playable: Variant = raw.get("playable_captain", true)
+	if not playable is bool:
+		push_warning("CrewCardRegistry: playable_captain must be boolean for %s" % raw_id)
+		return {}
+	var bonus: Dictionary = {}
+	var raw_bonus: Variant = raw.get("captain_start_bonus", {})
+	if raw_bonus is Dictionary:
+		for resource: String in ["scrap", "spirit_jade"]:
+			var amount: Variant = raw_bonus.get(resource)
+			if (amount is int or amount is float) and amount > 0 and amount == floor(amount) and float(amount) < float(9223372036854775807):
+				bonus[resource] = int(amount)
 
 	var palette: Dictionary = _normalize_palette(raw.get("palette", {}))
 	var art_key: String = str(raw.get("art_key", "")).strip_edges()
@@ -145,7 +155,9 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 		"name": display_name,
 		"short_tag": short_tag,
 		"role_tags": role_tags,
-		"is_default_captain": is_default_captain,
+		"playable_captain": playable,
+		"captain_start_bonus": bonus,
+		"role_summary": str(raw.get("role_summary", "")).strip_edges(),
 		"palette": palette,
 		"art_key": art_key,
 		"visual_scale": visual_scale,
@@ -235,19 +247,24 @@ func get_card_count() -> int:
 
 
 ## 只读查询：返回默认自机角色卡（绝不硬编码任何具体角色 ID）。
-func get_default_captain_card() -> Dictionary:
+func get_default_captain_card(configured_id: Variant = null) -> Dictionary:
+	if configured_id == null:
+		configured_id = ConfigLoader.load_dict("res://data/voyage_config.json").get("default_captain_id", "")
+	var configured := get_card(StringName(str(configured_id)))
+	if configured.get("playable_captain", false):
+		return configured
 	for card_id: StringName in _order:
-		var card: Dictionary = _cards[card_id] as Dictionary
-		if bool(card.get("is_default_captain", false)):
-			return card.duplicate(true)
-	for card_id: StringName in _order:
-		var card: Dictionary = _cards[card_id] as Dictionary
-		var roles: Array = card.get("role_tags", []) as Array
-		if roles.has(ROLE_CAPTAIN_ELIGIBLE):
-			return card.duplicate(true)
-	if not _order.is_empty():
-		return (_cards[_order[0]] as Dictionary).duplicate(true)
+		if _cards[card_id].playable_captain:
+			return get_card(card_id)
 	return {}
+
+
+func get_playable_captain_cards() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for card_id: StringName in _order:
+		if _cards[card_id].playable_captain:
+			result.append(get_card(card_id))
+	return result
 
 
 ## 只读查询：按确定性顺序返回所有可招募同伴卡（具备 companion 标签且非 starter 规则）。

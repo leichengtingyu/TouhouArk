@@ -2,6 +2,9 @@
   "version": "2.0-final-spec",
   "fallback_to_whitebox": true,
   "debug_toggle_action": "F3",
+  "event_illustrations": {
+    "evt_crew_reimu_arrival": "res://assets/sprites/events/evt_crew_reimu_arrival.png"
+  },
   "sprites": {
     "sanae_bail": {
       "texture": "res://assets/sprites/crew/sanae/sanae_bail.png",

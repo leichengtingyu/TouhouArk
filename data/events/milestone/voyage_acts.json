@@ -11,7 +11,7 @@
 			"title": "航程里程碑：雾海初航整备",
 			"body": "临时拼凑起来的博丽方舟竟然真的撑过了最初的海上黑夜！前方海雾愈发浓重，真正的风浪才刚刚开始——趁天色尚亮，给全船做一次像样的整备吧。",
 			"illustration_key": "evt_milestone_day2_voyage",
-			"speaker_card_id": "reimu",
+			"speaker_card_id": "captain",
 			"conditions": [
 				{
 					"type": "min_day",

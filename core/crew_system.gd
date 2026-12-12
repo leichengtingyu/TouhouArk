@@ -150,6 +150,7 @@ var _registry: CrewCardRegistry = null
 
 var _captain_card: Dictionary = {}
 var _captain_id: StringName = &""
+var _configured_captain_id: Variant
 var _initial_deck_columns: int = 0
 var _stance: int = CrewStance.AUTO
 var _phase: int = GameCycle.Phase.DAY
@@ -175,7 +176,9 @@ func setup(
 	flood: FloodSystem,
 	hazards: HazardManager,
 	player: Player = null,
-	registry: CrewCardRegistry = null
+	registry: CrewCardRegistry = null,
+	captain_id: StringName = &"",
+	configured_captain_id: Variant = null
 ) -> bool:
 	if grid == null or ops == null:
 		push_error("CrewSystem: setup 需要有效的 GridModel 与 M2DeckOps")
@@ -192,8 +195,9 @@ func setup(
 		_registry = CrewCardRegistry.new()
 		_registry.load_from_file()
 
-	_captain_card = _registry.get_default_captain_card()
-	_captain_id = _captain_card.get("id", &"") as StringName
+	_configured_captain_id = configured_captain_id
+	var chosen := _registry.get_card(captain_id)
+	_set_captain(chosen if chosen.get("playable_captain", false) else get_default_captain_card())
 	if not forms.load_cards():
 		push_error("Invalid evolution cards")
 	if _hazards != null:
@@ -216,6 +220,8 @@ func setup(
 ## 断开所有 EventBus 订阅并清理光环修饰器（RefCounted 销毁前必须调用）。
 func dispose() -> void:
 	forms.events = null
+	if _player != null and is_instance_valid(_player):
+		_player.apply_crew_card({})
 	if _flood != null:
 		_flood.owner_present = Callable()
 	for comp: CompanionState in _companions:
@@ -254,6 +260,17 @@ func _connect_bus() -> void:
 
 func get_registry() -> CrewCardRegistry:
 	return _registry
+
+
+func get_default_captain_card() -> Dictionary:
+	return _registry.get_default_captain_card(_configured_captain_id)
+
+
+func _set_captain(card: Dictionary) -> void:
+	_captain_card = card
+	_captain_id = card.get("id", &"")
+	if _player != null:
+		_player.apply_crew_card(card)
 
 
 func get_captain_card() -> Dictionary:
@@ -730,6 +747,8 @@ func _sync_all_pump_auras() -> void:
 func advance(delta: float) -> void:
 	if _grid == null or _ops == null or delta <= 0.0:
 		return
+	if _player != null:
+		_player.sync_crew_auras()
 	if _phase != GameCycle.Phase.NIGHT or _companions.is_empty():
 		_sync_all_pump_auras()
 		return
@@ -1265,18 +1284,13 @@ func import_state(data: Dictionary) -> void:
 
 	_restored_slots = clampi(int(data.get("unlocked_slots", 0)), 0, _max_slots)
 	forms.prefer_base = {}
+	var saved_card := _registry.get_card(StringName(str(data.get("captain_id", "")).strip_edges()))
+	_set_captain(saved_card if not saved_card.is_empty() else get_default_captain_card())
 	if int(data.get("version", 1)) >= 3:
 		forms.prefer_base = data.get("prefer_base", {}).duplicate()
-		forms.restore_choice(str(data.get("captain_id", "")), str(data.get("captain_form", "")))
+		forms.restore_choice(String(_captain_id), str(data.get("captain_form", "")))
 		for row: Dictionary in data.get("roster", []):
 			forms.restore_choice(str(row.get("card_id", "")), str(row.get("form_id", "")))
-	if _player != null:
-		_player.form_traits = null
-	var saved_captain: String = str(data.get("captain_id", "")).strip_edges()
-	if saved_captain != "" and _registry.has_card(StringName(saved_captain)):
-		_captain_card = _registry.get_card(StringName(saved_captain))
-		_captain_id = StringName(saved_captain)
-
 	set_stance(int(data.get("stance", CrewStance.AUTO)))
 	var raw_overrides: Variant = data.get("stance_overrides", {})
 	if raw_overrides is Dictionary:
@@ -1382,7 +1396,7 @@ func _restore_task(comp: CompanionState, entry: Dictionary) -> void:
 
 
 func is_onboard(id: StringName) -> bool:
-	return id == _captain_id or has_recruited(id)
+	return id != &"" and (id == _captain_id or has_recruited(id))
 
 
 func set_evolved(id: StringName, enabled: bool) -> bool:
@@ -1405,12 +1419,10 @@ func refresh_forms() -> void:
 		if active == (current.get("form_id", "") != ""):
 			continue
 		var card := forms.compose(_registry.get_card(id), active)
-		var runtime := CrewTraits.create_runtime(id, card.traits)
 		if comp == null:
-			_captain_card = card
-			if _player != null:
-				_player.form_traits = runtime
+			_set_captain(card)
 		else:
+			var runtime := CrewTraits.create_runtime(id, card.traits)
 			CrewTraits.clear_pump_aura(comp.trait_runtime, _flood)
 			CrewTraits.clear_stat_aura(comp.trait_runtime, _flood)
 			comp.card = card

@@ -118,6 +118,18 @@ func get_current_day() -> int:
 	return _current_day
 
 
+func get_captain_speaker_id() -> StringName:
+	if _crew == null:
+		return &""
+	var captain := _crew.get_captain_id()
+	if captain != &"" and _crew.get_registry().has_card(captain):
+		return captain
+	for member: CrewSystem.CompanionState in _crew.get_companions():
+		if _crew.get_registry().has_card(member.card_id):
+			return member.card_id
+	return &""
+
+
 func get_registry() -> EventCardRegistry:
 	return _registry
 

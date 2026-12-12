@@ -95,8 +95,13 @@ func retry_slot() -> Dictionary:
 	if _host.voyage.run_state != "game_over":
 		return {"error": ERR_UNAVAILABLE}
 	var slot := formal_slot()
-	if slot.error == OK and (slot.meta.run_seed != str(_host.run_seed) or slot.meta.day != _host._cycle.day_index):
-		return {"error": ERR_UNAVAILABLE}
+	if slot.error == OK:
+		var saved_captain: StringName = StringName(slot.state.crew.get("captain_id", ""))
+		if not _host._crew.get_registry().has_card(saved_captain):
+			saved_captain = _host._crew.get_default_captain_card().get("id", &"")
+		if (slot.meta.run_seed != str(_host.run_seed) or slot.meta.day != _host._cycle.day_index
+			or saved_captain != _host._crew.get_captain_id()):
+			return {"error": ERR_UNAVAILABLE}
 	return slot
 
 
@@ -109,25 +114,28 @@ func return_to_title() -> void:
 		_navigation.show_title()
 
 
-func make_new_voyage(mode: String, seed_override: Variant = null) -> Node:
+func make_new_voyage(mode: String, seed_override: Variant = null, captain_id: StringName = &"") -> Node:
 	var scene: PackedScene = load(_host.scene_file_path)
 	var next = scene.instantiate()
+	next.voyage.config = _host.voyage.config.duplicate(true)
 	next.voyage.voyage_mode = mode
+	next.crew_registry_override = _host.crew_registry_override
+	next.launch_captain_id = captain_id if captain_id != &"" else _host._crew.get_captain_id()
 	next.formal_save_path = _host.formal_save_path
 	next.show_navigation = _host.show_navigation
 	next.launch_seed = _fresh_seed() if seed_override == null else int(seed_override)
 	return next
 
 
-func start_new_voyage(mode: String, seed_override: Variant = null) -> void:
+func start_new_voyage(mode: String, seed_override: Variant = null, captain_id: StringName = &"") -> void:
 	if _launch_pending or not _host.voyage.config.modes.has(mode):
 		return
 	_launch_pending = true
-	_replace_voyage.call_deferred(mode, seed_override)
+	_replace_voyage.call_deferred(mode, seed_override, captain_id)
 
 
-func _replace_voyage(mode: String, seed_override: Variant) -> void:
-	var next := make_new_voyage(mode, seed_override)
+func _replace_voyage(mode: String, seed_override: Variant, captain_id: StringName) -> void:
+	var next := make_new_voyage(mode, seed_override, captain_id)
 	if _host.get_tree().change_scene_to_node(next) != OK:
 		next.free()
 		_launch_pending = false
@@ -137,14 +145,14 @@ func _replace_voyage(mode: String, seed_override: Variant) -> void:
 
 func restart_with_seed(seed_override: int) -> void:
 	if _navigation != null:
-		_navigation.request_new(_host.voyage.voyage_mode, seed_override)
+		_navigation.request_new(_host.voyage.voyage_mode, seed_override, _host._crew.get_captain_id())
 	else:
 		start_new_voyage(_host.voyage.voyage_mode, seed_override)
 
 
 func restart_voyage() -> void:
 	if _navigation != null:
-		_navigation.request_new(_host.voyage.voyage_mode)
+		_navigation.request_new(_host.voyage.voyage_mode, null, _host._crew.get_captain_id())
 	else:
 		start_new_voyage(_host.voyage.voyage_mode)
 

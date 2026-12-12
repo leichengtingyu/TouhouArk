@@ -12,6 +12,10 @@ var _heading := Label.new()
 var _details := Label.new()
 var _status := Label.new()
 var _actions := VBoxContainer.new()
+var _captain_picker := VBoxContainer.new()
+var _captain_options := HBoxContainer.new()
+var _picked_captain: StringName
+var _confirmed_captain: StringName
 var _mode := ""
 var _seed: Variant
 var _launching := false
@@ -36,6 +40,18 @@ func setup(host: Node) -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_heading.add_theme_font_size_override("font_size", 28)
 	_status.modulate = Color("ffd39b")
+	_box.add_child(_captain_picker)
+	var picker_label := Label.new()
+	picker_label.text = "选择船长"
+	_captain_picker.add_child(picker_label)
+	var scroll := ScrollContainer.new()
+	scroll.name = "CaptainScroll"
+	scroll.custom_minimum_size = Vector2(440, 150)
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	_captain_picker.add_child(scroll)
+	_captain_options.add_theme_constant_override("separation", 8)
+	scroll.add_child(_captain_options)
 	_box.add_child(_actions)
 	_box.move_child(_status, -1)
 	_actions.add_theme_constant_override("separation", 8)
@@ -48,17 +64,78 @@ func is_title() -> bool:
 func show_title() -> void:
 	_open(Page.TITLE, ProjectSettings.get_setting("application/config/name"))
 	var slot: Dictionary = _host.session.formal_slot()
-	_details.text = "M3-4b · m3-step4a-clean"
+	_build_captain_choices()
 	if slot.error == OK:
 		var meta: Dictionary = slot.meta
-		_details.text += "\n第 %d 天 · %s · 在船 %d 人" % [meta.day, _mode_name(meta.voyage_mode), meta.crew_count]
+		var captain: Dictionary = _host._crew.get_registry().get_card(StringName(meta.get("captain_id", "")))
+		if captain.is_empty():
+			captain = _host._crew.get_default_captain_card()
+		_details.text = "第 %d 天 · %s · 在船 %d 人" % [meta.day, _mode_name(meta.voyage_mode), meta.crew_count]
+		if not captain.is_empty():
+			_details.text += "\n船长  " + str(captain.name)
 	else:
 		_status.text = _slot_notice(slot.error)
 	_button("继续航行", _continue, slot.error != OK).name = "ContinueVoyage"
-	var standard := _button("开始 9 日标准航行", request_new.bind("standard"))
+	var no_captain := _picked_captain == &""
+	var standard := _button("开始 9 日标准航行", request_new.bind("standard"), no_captain)
 	standard.name = "NewStandard"
-	_button("开始无尽漂流", request_new.bind("endless")).name = "NewEndless"
+	_button("开始无尽漂流", request_new.bind("endless"), no_captain).name = "NewEndless"
+	if no_captain:
+		_status.text = "没有可选船长。"
 	(_actions.get_child(0) if slot.error == OK else standard).grab_focus()
+
+
+func _build_captain_choices() -> void:
+	for child: Node in _captain_options.get_children():
+		_captain_options.remove_child(child)
+		child.queue_free()
+	var registry: CrewCardRegistry = _host._crew.get_registry()
+	if not registry.get_card(_picked_captain).get("playable_captain", false):
+		_picked_captain = _host._crew.get_default_captain_card().get("id", &"")
+	var group := ButtonGroup.new()
+	for card: Dictionary in registry.get_playable_captain_cards():
+		var choice := Button.new()
+		choice.name = "Captain_" + String(card.id)
+		choice.custom_minimum_size = Vector2(134, 128)
+		choice.toggle_mode = true
+		choice.button_group = group
+		choice.button_pressed = card.id == _picked_captain
+		var portrait: Texture2D = _host._crew_art.get_texture(str(card.art_key) + "_idle")
+		choice.icon = portrait
+		choice.expand_icon = true
+		choice.add_theme_constant_override("icon_max_width", 56)
+		choice.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		var summary := _trait_summary(card)
+		var display_name := str(card.name) if portrait != null else "%s  %s" % [card.short_tag, card.name]
+		choice.text = "%s\n%s" % [display_name, summary]
+		choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		choice.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		choice.tooltip_text = choice.text
+		choice.pressed.connect(_choose_captain.bind(card.id))
+		_captain_options.add_child(choice)
+
+
+func _choose_captain(id: StringName) -> void:
+	_picked_captain = id
+
+
+static func _trait_summary(card: Dictionary) -> String:
+	if not str(card.role_summary).is_empty():
+		return card.role_summary
+	var names := {
+		CrewTraits.TRAIT_COMPARTMENT_PUMP_AURA: "抽水增效",
+		CrewTraits.TRAIT_COMPARTMENT_STAT_AURA: "分舱增益",
+		CrewTraits.TRAIT_WADING_SLIP_TIMER: "深水易滑",
+		CrewTraits.TRAIT_FLOOD_WADE_IMMUNITY: "免涉水减速",
+		CrewTraits.TRAIT_DRY_WORK_BONUS: "干舱快修",
+		CrewTraits.TRAIT_WATER_PHOBIA_SLOW: "遇水减速",
+	}
+	var labels := PackedStringArray()
+	for trait_data: Dictionary in card.traits:
+		var tag: String = names.get(trait_data.type, "")
+		if not tag.is_empty() and not labels.has(tag):
+			labels.append(tag)
+	return "均衡抢修" if labels.is_empty() else " · ".join(labels)
 
 
 func show_menu() -> void:
@@ -75,18 +152,25 @@ func show_menu() -> void:
 	_button("关闭菜单", close_overlay).grab_focus()
 
 
-func request_new(mode: String, seed: Variant = null) -> void:
+func request_new(mode: String, seed: Variant = null, captain_id: StringName = &"") -> void:
 	if _launching:
+		return
+	var chosen: StringName = captain_id
+	if chosen == &"":
+		chosen = _picked_captain if _page == Page.TITLE else _host._crew.get_captain_id()
+	if chosen == &"":
 		return
 	var slot: Dictionary = _host.session.formal_slot()
 	if _page != Page.MENU and slot.error != OK:
-		_launch(mode, seed)
+		_launch(mode, seed, chosen)
 		return
 	_previous = _page
 	_mode = mode
 	_seed = seed
+	_confirmed_captain = chosen
 	_open(Page.CONFIRM, "开始新航行？")
-	_details.text = _mode_name(mode)
+	var captain: Dictionary = _host._crew.get_registry().get_card(chosen)
+	_details.text = "%s · 船长 %s" % [_mode_name(mode), captain.get("name", chosen)]
 	if slot.error == OK:
 		_details.text += "\n第 1 天的自动存档将覆盖现有存档。"
 	_button("确认开始", _confirm_new).name = "ConfirmNew"
@@ -94,12 +178,12 @@ func request_new(mode: String, seed: Variant = null) -> void:
 
 
 func _confirm_new() -> void:
-	_launch(_mode, _seed)
+	_launch(_mode, _seed, _confirmed_captain)
 
 
-func _launch(mode: String, seed: Variant) -> void:
+func _launch(mode: String, seed: Variant, captain_id: StringName) -> void:
 	_launching = true
-	_host.session.start_new_voyage(mode, seed)
+	_host.session.start_new_voyage(mode, seed, captain_id)
 
 
 func show_launch_error() -> void:
@@ -119,6 +203,7 @@ func _cancel_confirm() -> void:
 
 func _open(page: Page, heading: String) -> void:
 	_page = page
+	_captain_picker.visible = page == Page.TITLE
 	for button in _actions.get_children():
 		_actions.remove_child(button)
 		button.queue_free()

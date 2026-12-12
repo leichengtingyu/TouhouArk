@@ -122,9 +122,9 @@ var _voyage_info := Label.new()
 func _process(_delta: float) -> void:
 	if visible:
 		var v = _host.voyage
-		_voyage_info.text = "%s · 加权水位 %.1f%% · 剩余 %.1fs\n夜间灾害倍率 ×%.2f\n当前种子 %d" % [
+		_voyage_info.text = "%s · 加权水位 %.1f%% · 剩余 %.1fs\n夜间灾害倍率 ×%.2f\n当前种子 %d\n船长 ID  %s" % [
 			"标准" if v.voyage_mode == "standard" else "无尽", _host.water_ratio() * 100.0,
-			v.remaining(), v.pressure(_cycle.day_index), _host.run_seed]
+			v.remaining(), v.pressure(_cycle.day_index), _host.run_seed, _crew.get_captain_id()]
 
 
 func _restart_with_seed() -> void:

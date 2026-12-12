@@ -19,6 +19,8 @@ func write(state: Dictionary) -> Error:
 		"run_seed": state.run_seed,
 		"saved_at_unix": int(Time.get_unix_time_from_system()),
 	}
+	if state.crew.has("captain_id"):
+		meta["captain_id"] = state.crew.captain_id
 	var payload := _ascii_json(JSON.stringify(state, "", true, true))
 	var envelope := {"schema_version": SCHEMA_VERSION, "meta": meta, "payload": payload, "sha256": payload.sha256_text()}
 	var temp := "%s.tmp.%d" % [_path, OS.get_process_id()]
@@ -131,6 +133,7 @@ static func _valid_day_state(state: Dictionary, meta: Dictionary) -> bool:
 		and state.weather.get("run_seed") == seed and state.events.get("run_seed") == seed
 		and meta.get("run_seed") == seed and meta.get("voyage_mode") == mode
 		and _positive_integer(meta.get("day")) and meta.day == cycle.get("day_index")
+		and (not meta.has("captain_id") or (meta.captain_id is String and meta.captain_id == state.crew.get("captain_id")))
 		and state.crew.get("roster") is Array and meta.get("crew_count") == state.crew.roster.size() + 1
 		and _positive_integer(meta.get("saved_at_unix"))
 	)

@@ -1,4 +1,5 @@
 {
+  "default_captain_id": "reimu",
   "modes": {
     "standard": {"target_victory_day": 9, "climax_interval_days": 3, "enable_victory": true},
     "endless": {"climax_interval_days": 3, "enable_victory": false}
