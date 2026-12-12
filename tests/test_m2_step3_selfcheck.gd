@@ -2716,7 +2716,7 @@ func _test_slot_thresholds() -> void:
 	_check("满编拒绝第四人", not crew.recruit_companion(pool[3].id) and crew.get_companion_count() == 3)
 	var snapshot: Dictionary = crew.export_state()
 	crew.import_state(snapshot)
-	_check("编制快照往返", snapshot.version == 2 and snapshot.unlocked_slots == 3 and not crew.has_free_crew_slot())
+	_check("编制快照往返", snapshot.version == 3 and snapshot.unlocked_slots == 3 and not crew.has_free_crew_slot())
 	snapshot.erase("unlocked_slots")
 	snapshot.version = 1
 	crew.import_state(snapshot)

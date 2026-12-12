@@ -6,6 +6,35 @@ extends RefCounted
 ## 只做“数据供给”，不碰网格、不碰节点表现；表现见 block_visual.gd。
 
 const DEFAULT_PATH: String = ConfigLoader.BLOCKS_DATA_PATH
+const SIGNATURE_DIR := "res://data/blocks/signature"
+
+
+static func owner(entry: Dictionary) -> String:
+	return str(entry.get("required_crew_onboard", entry.get("owner_crew_id", entry.get("signature_for", "")))).strip_edges()
+
+
+static func furniture_data(path: String = DEFAULT_PATH, directory: String = SIGNATURE_DIR) -> Dictionary:
+	var data := ConfigLoader.load_dict(path)
+	if path != DEFAULT_PATH and directory == SIGNATURE_DIR:
+		return data
+	var seen := {}
+	for list: String in ["blocks", "milestone_blocks"]:
+		for item: Dictionary in data.get(list, []):
+			seen[item.id] = true
+	var extras: Array = data.get("milestone_blocks", [])
+	for entry: Dictionary in CardLoader.load_card_entries(directory).cards:
+		if owner(entry).is_empty() or seen.has(entry.get("id", "")) or not entry.has("id"):
+			push_error("Invalid or duplicate signature card: %s" % entry)
+			continue
+		seen[entry.id] = true
+		entry.build_tab = "special"
+		if entry.get("size") is Array and entry["size"].size() == 2:
+			entry["size"] = {"x": entry["size"][0], "y": entry["size"][1]}
+		extras.append(entry)
+	data.milestone_blocks = extras
+	return data
+
+
 const MAX_SIZE: int = 16
 
 
@@ -88,9 +117,13 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 
 	var definition: BlockDefinition = BlockDefinition.new()
 	definition.id = StringName(id_text)
-	definition.display_name = str(entry.get("display_name", id_text))
+	definition.display_name = str(entry.get("display_name", entry.get("name", id_text)))
 
 	var raw_size: Variant = entry.get("size", null)
+	if raw_size is Array and raw_size.size() == 2:
+		raw_size = {"x": raw_size[0], "y": raw_size[1]}
+	elif entry.has("width") or entry.has("height"):
+		raw_size = {"x": entry.get("width", 1), "y": entry.get("height", 1)}
 	if typeof(raw_size) == TYPE_DICTIONARY:
 		var size_dict: Dictionary = raw_size
 		definition.size = Vector2i(
@@ -120,7 +153,8 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 			definition.set(field, int(n))
 		else:
 			return null
-	definition.art_key = str(entry.get("art_key", "")).strip_edges()
+	definition.owner_crew_id = StringName(owner(entry))
+	definition.art_key = str(entry.get("sprite", entry.get("art_key", ""))).strip_edges()
 	var tab_str: String = str(entry.get("build_tab", "normal")).strip_edges()
 	definition.build_tab = tab_str if tab_str != "" else "normal"
 	definition.short_name = str(entry.get("short_name", "")).strip_edges()

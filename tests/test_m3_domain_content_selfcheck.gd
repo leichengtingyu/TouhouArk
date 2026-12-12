@@ -49,8 +49,8 @@ func _test_domain_sprites_and_block_visual() -> void:
 	print("[m3.3b.1 域级贴图索引与 BlockVisual 多格真图渲染]")
 	var lib: CrewArtLibrary = CrewArtLibrary.new()
 	var manifest_count: int = lib.load_from_manifest()
-	_check("保留 51 条 art_manifest 基线且无重名覆盖告警",
-		manifest_count == 51 and lib.get_entry_count() == 51 and lib.get_duplicate_warnings().is_empty())
+	_check("保留 59 条 art_manifest 基线且无重名覆盖告警",
+		manifest_count == 59 and lib.get_entry_count() == 59 and lib.get_duplicate_warnings().is_empty())
 	_check("域级目录共索引 26 张贴图（6 家具 + 20 角色）",
 		lib.get_domain_entry_count() == 26)
 
@@ -223,6 +223,15 @@ func _test_six_special_furniture_and_rollback() -> void:
 	flood.rebuild_topology()
 	var comp_l: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 8))
 	var comp_r: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(9, 8))
+	# 隔离家具效果，船员光环由下方跨舱测试独立验证。
+	var crew: CrewSystem = sandbox.get("_crew")
+	crew.unlock_all_slots()
+	for id: StringName in [&"cirno", &"murasa"]:
+		var card := crew.get_registry().get_card(id)
+		card.traits = []
+		crew.get_registry().register_card_override(card)
+		crew.recruit_companion(id)
+		crew.set_evolved(id, false)
 	var base_leak: float = flood.get_effective_leak_inflow_rate()
 	var base_trip_l: float = flood.get_compartment_effective_power_trip_threshold_pct(comp_l.id)
 	var base_trip_r: float = flood.get_compartment_effective_power_trip_threshold_pct(comp_r.id)
@@ -302,13 +311,13 @@ func _test_crew_migration_recruitment_and_full_strip() -> void:
 
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
 	controller.select_block(&"palanquin_anchor_2x1")
-	_check("镇流锚不自动招募",
-		controller.place_at(Vector2i(4, 8)) and crew.get_companion(&"murasa") == null)
+	_check("镇流锚缺少船员时禁建且不自动招募",
+		not controller.place_at(Vector2i(4, 8)) and crew.get_companion(&"murasa") == null)
 
 
 	controller.select_block(&"frost_freezer_1x1")
-	_check("凝霜冰柜不自动招募",
-		controller.place_at(Vector2i(6, 8)) and crew.get_companion(&"cirno") == null)
+	_check("凝霜冰柜缺少船员时禁建且不自动招募",
+		not controller.place_at(Vector2i(6, 8)) and crew.get_companion(&"cirno") == null)
 
 
 	for col: int in [3, 8, 9, 10, 11, 2]:
@@ -393,6 +402,8 @@ func _test_four_new_trait_chips() -> void:
 	crew.recruit_companion(&"cirno")
 	crew.recruit_companion(&"remilia")
 
+	crew.set_evolved(&"murasa", false)
+	crew.set_evolved(&"cirno", false)
 	var murasa: CrewSystem.CompanionState = crew.get_companion(&"murasa")
 	var cirno: CrewSystem.CompanionState = crew.get_companion(&"cirno")
 	var remilia: CrewSystem.CompanionState = crew.get_companion(&"remilia")

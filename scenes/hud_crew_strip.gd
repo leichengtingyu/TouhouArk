@@ -498,6 +498,9 @@ func _resolve_portrait_texture(comp: CrewSystem.CompanionState) -> Texture2D:
 	var art_key: String = str(comp.card.get("art_key", "")).strip_edges()
 	if art_key == "":
 		return null
+	var prefix := str(comp.card.get("form_art_key", ""))
+	if prefix != "" and _art_library.has_entry(prefix + "_idle"):
+		return _art_library.get_texture(prefix + "_idle")
 	var idle_key: String = "%s_idle" % art_key
 	if _art_library.has_entry(idle_key):
 		return _art_library.get_texture(idle_key)

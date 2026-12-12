@@ -1,0 +1,18 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"card_id": "satori",
+			"signature_evolution": {
+				"required_block_id": "satori_third_eye_desk_1x1",
+				"evolution_name": "明察秋毫",
+				"evolution_summary": "观象仪替她看穿了水下的暗流：涉水不再打滑，干燥舱里的抢修也更加精准。",
+				"remove_trait_types": [ "wading_slip_timer" ],
+				"add_or_replace_traits": [
+					{ "type": "flood_wade_immunity" },
+					{ "type": "dry_work_bonus", "max_water_pct": 25.0, "repair_speed_bonus": 0.20 }
+				]
+			}
+		}
+	]
+}

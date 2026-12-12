@@ -121,7 +121,7 @@ func bind_event_system(event_system: EventSystem) -> void:
 
 func reload_furniture_meta(path: String = ConfigLoader.BLOCKS_DATA_PATH) -> void:
 	_furniture_meta.clear()
-	var data: Dictionary = ConfigLoader.load_dict(path)
+	var data: Dictionary = BlockCatalog.furniture_data(path)
 	for list_key: String in ["blocks", "milestone_blocks"]:
 		var raw_blocks: Variant = data.get(list_key, [])
 		if raw_blocks is Array:
@@ -130,12 +130,16 @@ func reload_furniture_meta(path: String = ConfigLoader.BLOCKS_DATA_PATH) -> void
 					register_block_meta(entry_var as Dictionary)
 
 
+var crew: CrewSystem
+
+
 func register_block_meta(entry: Dictionary) -> void:
 	var id_str: String = str(entry.get("id", "")).strip_edges()
 	if id_str == "":
 		return
 	var bid: StringName = StringName(id_str)
 	_furniture_meta[bid] = {
+		"owner": BlockCatalog.owner(entry),
 		"cost": maxi(int(entry.get("cost", 0)), 0),
 		"spirit_jade_cost": maxi(int(entry.get("spirit_jade_cost", 0)), 0),
 		"max_per_ship": maxi(int(entry.get("max_per_ship", 0)), 0),
@@ -152,6 +156,9 @@ func get_furniture_jade_cost(block_id: StringName) -> int:
 
 
 func is_furniture_flag_unlocked(block_id: StringName) -> bool:
+	var owner := StringName(_furniture_meta.get(block_id, {}).get("owner", ""))
+	if owner != &"" and (crew == null or not crew.is_onboard(owner)):
+		return false
 	var req_flag: String = str((_furniture_meta.get(block_id, {}) as Dictionary).get("required_flag", "")).strip_edges()
 	if req_flag == "":
 		return true

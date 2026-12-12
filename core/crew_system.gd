@@ -69,7 +69,12 @@ const RETARGET_INTERVAL_SEC: float = 0.25
 const AUTO_BAIL_THRESHOLD: float = 20.0
 ## 基准移动速度（与 Player.BASE_SPEED 保持一致）。
 const BASE_MOVE_SPEED: float = 220.0
-const SNAPSHOT_VERSION: int = 2
+const SNAPSHOT_VERSION: int = 3
+var forms := CrewForms.new()
+
+
+func captain_form_prefix() -> String:
+	return str(_captain_card.get("form_art_key", ""))
 
 
 ## 单个在编同伴的纯逻辑运行态。
@@ -189,6 +194,12 @@ func setup(
 
 	_captain_card = _registry.get_default_captain_card()
 	_captain_id = _captain_card.get("id", &"") as StringName
+	if not forms.load_cards():
+		push_error("Invalid evolution cards")
+	if _hazards != null:
+		_hazards.repair_domain = _flood
+	if _flood != null:
+		_flood.owner_present = is_onboard
 	_initial_deck_columns = _ops.get_total_deck_columns()
 	_stance = CrewStance.AUTO
 	_phase = GameCycle.Phase.DAY
@@ -204,6 +215,9 @@ func setup(
 
 ## 断开所有 EventBus 订阅并清理光环修饰器（RefCounted 销毁前必须调用）。
 func dispose() -> void:
+	forms.events = null
+	if _flood != null:
+		_flood.owner_present = Callable()
 	for comp: CompanionState in _companions:
 		CrewTraits.clear_pump_aura(comp.trait_runtime, _flood)
 		CrewTraits.clear_stat_aura(comp.trait_runtime, _flood)
@@ -616,6 +630,7 @@ func _spawn_companion(card: Dictionary) -> bool:
 	_companions.append(state)
 	_recruited_ids[card_id] = true
 	_ensure_contribution_entry(card_id)
+	refresh_forms()
 	_sync_companion_pump_aura(state)
 	refresh_same_cell_slots()
 	EventBus.companion_recruited.emit(state.card_id, state.display_name)
@@ -1122,7 +1137,8 @@ func _compute_move_speed(comp: CompanionState, next_cell: Vector2i) -> float:
 		if not has_immunity:
 			wading_mult = _flood.get_wading_speed_multiplier(comp.cell)
 	var phobia_mult: float = CrewTraits.evaluate_water_phobia(comp.trait_runtime, comp.cell, _flood)
-	return maxf(BASE_MOVE_SPEED * comp.get_move_speed_mult() * tile_mult * wading_mult * phobia_mult, 1.0)
+	var speed := BASE_MOVE_SPEED * comp.get_move_speed_mult() * tile_mult * wading_mult * phobia_mult
+	return maxf(_flood.local_stat(comp.cell, "crew.move_speed", speed) if _flood != null else speed, 1.0)
 
 
 func _collect_compartment_stand_cells(compartment: FloodSystem.Compartment) -> Array[Vector2i]:
@@ -1207,7 +1223,7 @@ func export_state() -> Dictionary:
 	var roster: Array[Dictionary] = []
 	for comp: CompanionState in _companions:
 		roster.append({
-			"card_id": String(comp.card_id),
+			"card_id": String(comp.card_id), "form_id": comp.card.get("form_id", ""),
 			"cell": [comp.cell.x, comp.cell.y],
 			"pos": [comp.world_pos.x, comp.world_pos.y],
 			"path": comp.path.map(func(p: Vector2i) -> Array: return [p.x, p.y]),
@@ -1226,6 +1242,8 @@ func export_state() -> Dictionary:
 	return {
 		"version": SNAPSHOT_VERSION,
 		"captain_id": String(_captain_id),
+		"prefer_base": forms.prefer_base.duplicate(),
+		"captain_form": _captain_card.get("form_id", ""),
 		"unlocked_slots": get_unlocked_crew_slots(),
 		"stance": _stance,
 		"stance_overrides": overrides_copy,
@@ -1246,6 +1264,14 @@ func import_state(data: Dictionary) -> void:
 	_night_contributions.clear()
 
 	_restored_slots = clampi(int(data.get("unlocked_slots", 0)), 0, _max_slots)
+	forms.prefer_base = {}
+	if int(data.get("version", 1)) >= 3:
+		forms.prefer_base = data.get("prefer_base", {}).duplicate()
+		forms.restore_choice(str(data.get("captain_id", "")), str(data.get("captain_form", "")))
+		for row: Dictionary in data.get("roster", []):
+			forms.restore_choice(str(row.get("card_id", "")), str(row.get("form_id", "")))
+	if _player != null:
+		_player.form_traits = null
 	var saved_captain: String = str(data.get("captain_id", "")).strip_edges()
 	if saved_captain != "" and _registry.has_card(StringName(saved_captain)):
 		_captain_card = _registry.get_card(StringName(saved_captain))
@@ -1278,6 +1304,7 @@ func import_state(data: Dictionary) -> void:
 					_restore_task(get_companion(StringName(cid_str)), entry)
 				if entry.has("override_stance"):
 					set_member_override_stance(cid_str, _normalize_override_stance(str(entry.get("override_stance", OVERRIDE_FOLLOW_GLOBAL))))
+	refresh_forms()
 	_retarget_timer = float(data.get("retarget", 0.0))
 	for comp: CompanionState in _companions:
 		var stats: Dictionary = data.get("contributions", {}).get(String(comp.card_id), {})
@@ -1294,6 +1321,7 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 
 
 func _on_grid_changed() -> void:
+	refresh_forms()
 	_restored_slots = 0
 	relocate_displaced_companions()
 	_sync_all_pump_auras()
@@ -1323,6 +1351,8 @@ func dismiss_companion(id: StringName) -> bool:
 	CrewTraits.clear_stat_aura(comp.trait_runtime, _flood)
 	_companions.erase(comp)
 	_recruited_ids.erase(id)
+	forms.prefer_base.erase(String(id))
+	refresh_forms()
 	_stance_overrides.erase(String(id))
 	_night_contributions.erase(id)
 	refresh_same_cell_slots()
@@ -1349,3 +1379,40 @@ func _restore_task(comp: CompanionState, entry: Dictionary) -> void:
 		chip.wet_run_timer = entry.slips[i][0]
 		chip.stun_remaining = entry.slips[i][1]
 		chip.cooldown_remaining = entry.slips[i][2]
+
+
+func is_onboard(id: StringName) -> bool:
+	return id == _captain_id or has_recruited(id)
+
+
+func set_evolved(id: StringName, enabled: bool) -> bool:
+	if not is_onboard(id) or (enabled and not forms.available(self, id)):
+		return false
+	forms.prefer_base[String(id)] = not enabled
+	refresh_forms()
+	return true
+
+
+func refresh_forms() -> void:
+	if _flood != null:
+		_flood.refresh_owner_passives()
+	for id: StringName in forms.cards:
+		if not is_onboard(id):
+			continue
+		var comp := get_companion(id)
+		var current := comp.card if comp != null else _captain_card
+		var active: bool = not forms.prefer_base.get(String(id), false) and forms.available(self, id)
+		if active == (current.get("form_id", "") != ""):
+			continue
+		var card := forms.compose(_registry.get_card(id), active)
+		var runtime := CrewTraits.create_runtime(id, card.traits)
+		if comp == null:
+			_captain_card = card
+			if _player != null:
+				_player.form_traits = runtime
+		else:
+			CrewTraits.clear_pump_aura(comp.trait_runtime, _flood)
+			CrewTraits.clear_stat_aura(comp.trait_runtime, _flood)
+			comp.card = card
+			comp.trait_runtime = runtime
+			_sync_companion_pump_aura(comp)

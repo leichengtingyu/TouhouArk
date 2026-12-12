@@ -67,7 +67,7 @@ func _ready() -> void:
 	var config: Dictionary = _load_config()
 	var block_overrides: Dictionary = config.get("blocks", {}) as Dictionary
 	var block_extras: Array = (config.get("blocks_extra", []) as Array).duplicate(true)
-	var raw_blocks_data: Dictionary = ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH)
+	var raw_blocks_data: Dictionary = BlockCatalog.furniture_data()
 	var milestone_blocks: Variant = raw_blocks_data.get("milestone_blocks", [])
 	if milestone_blocks is Array:
 		for entry_var: Variant in milestone_blocks as Array:
@@ -181,6 +181,12 @@ func _ready() -> void:
 	_event_system = EventSystem.new()
 	var event_seed: int = int(config.get("event_seed", weather_seed))
 	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, event_seed)
+	_controller.crew = _crew
+	_crew.forms.events = _event_system
+	var form_view := preload("res://scenes/captain_form_view.gd").new()
+	form_view.setup(_view, _crew, _crew_art)
+	add_child(form_view)
+	_crew.refresh_forms()
 	_controller.bind_flood_system(_flood)
 	var overlay := preload("res://scenes/power_overlay_view.gd").new()
 	_view.add_child(overlay)
@@ -377,6 +383,7 @@ func _on_event_modal_opened(_event_id: StringName, _card_data: Dictionary) -> vo
 
 
 func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> void:
+	_crew.refresh_forms()
 	_sync_modal_pause_state()
 
 
@@ -431,6 +438,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_companion_recruited(card_id: StringName, _display_name: String) -> void:
+	_hud.refresh_special_furniture_buttons()
 	if _crew == null or _crew_layer == null or _grid == null:
 		return
 	if _companion_actors.has(card_id):
@@ -794,6 +802,7 @@ func select_next_weather(id: StringName) -> void:
 
 
 func refresh_roster() -> void:
+	_hud.refresh_special_furniture_buttons()
 	for id: StringName in _companion_actors.keys():
 		if _crew.get_companion(id) == null:
 			_companion_actors[id].queue_free()
@@ -838,12 +847,12 @@ func import_state(data: Dictionary) -> bool:
 	_companion_actors.clear()
 	_hazards.import_state(data.hazards)
 	_crew.set_phase(_cycle.phase)
+	_event_system.import_state(data.events)
 	_crew.import_state(data.crew)
 	refresh_roster()
 	_hud.peak_night = _weather.is_peak_night(_cycle.day_index)
 	_hud.refresh_loaded_phase(data.report)
 	_weather.import_state(data.weather)
-	_event_system.import_state(data.events)
 	_night_start_hull = int(data.start_hull)
 	next_weather = StringName(data.next_weather)
 	import_day_actions_state(data.actions)

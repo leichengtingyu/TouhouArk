@@ -3,6 +3,62 @@
   "fallback_to_whitebox": true,
   "debug_toggle_action": "F3",
   "sprites": {
+    "marisa_broom_rack_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/marisa_broom_rack_1x1.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "marisa_broom_rack_1x1_v1": {
+      "texture": "res://assets/sprites/blocks/signature_v1/marisa_broom_rack_1x1.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "reimu_yinyang_altar_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/reimu_yinyang_altar_1x1.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "reimu_yinyang_altar_1x1_v1": {
+      "texture": "res://assets/sprites/blocks/signature_v1/reimu_yinyang_altar_1x1.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "remilia_parasol_stand_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/remilia_parasol_stand_1x1.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "remilia_parasol_stand_1x1_v1": {
+      "texture": "res://assets/sprites/blocks/signature_v1/remilia_parasol_stand_1x1.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "satori_third_eye_desk_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/satori_third_eye_desk_1x1.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "satori_third_eye_desk_1x1_v1": {
+      "texture": "res://assets/sprites/blocks/signature_v1/satori_third_eye_desk_1x1.png",
+      "grid_span": [1, 1],
+      "scale": [0.5, 0.5],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
     "deck_floor": {
       "texture": "res://assets/sprites/batch1/deck_floor.png",
       "grid_span": [1, 1],

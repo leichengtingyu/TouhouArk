@@ -1,0 +1,17 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"card_id": "nitori",
+			"signature_evolution": {
+				"required_block_id": "seawater_filter_1x1",
+				"evolution_name": "川流不息",
+				"evolution_summary": "海水过滤机组的同舱泵效光环由 +25% 提升到 +40%，荷取所在分舱抽水更猛。",
+				"remove_trait_types": [],
+				"add_or_replace_traits": [
+					{ "type": "compartment_pump_aura", "pump_efficiency_bonus": 0.40 }
+				]
+			}
+		}
+	]
+}

@@ -59,6 +59,7 @@ var _is_climbing_move: bool = false
 var _is_falling: bool = false
 var _fall_target_cell: Vector2i = Vector2i.ZERO
 var _fall_velocity: Vector2 = Vector2.ZERO
+var form_traits: CrewTraits.RuntimeState
 var _move_speed: float = BASE_SPEED
 var _active: bool = false
 ## 外部/测试注入的持续爬梯方向（-1 向上、1 向下、0 未按住）。
@@ -220,7 +221,7 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 			if _flood != null:
 				_flood.release_breaker_reset()
 			var target_cell: Vector2i = intent.get("cell", get_interaction_cell()) as Vector2i
-			if active_hazards != null and active_hazards.repair_near(target_cell, delta):
+			if active_hazards != null and active_hazards.repair_near(target_cell, delta * (1.0 + CrewTraits.get_dry_work_repair_bonus(form_traits, _cell, _flood))):
 				set_interaction_consumed(true)
 				return true
 		_:
@@ -587,8 +588,10 @@ func _begin_step_to(target: Vector2i, climbing: bool) -> bool:
 	# 涉水减速按主角当前所在分舱判定；站在高架平台 / 防滑垫上完全免疫。
 	var wading: float = 1.0
 	if _flood != null:
-		wading = _flood.get_wading_speed_multiplier(_cell)
-	_move_speed = maxf(BASE_SPEED * _speed_multiplier(target) * wading, 1.0)
+		if form_traits == null or not form_traits.has_wade_immunity:
+			wading = _flood.get_wading_speed_multiplier(_cell)
+	var speed := BASE_SPEED * _speed_multiplier(target) * wading
+	_move_speed = maxf(_flood.local_stat(_cell, "crew.move_speed", speed) if _flood != null else speed, 1.0)
 	return true
 
 

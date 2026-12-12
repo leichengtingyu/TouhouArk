@@ -55,7 +55,7 @@ static func load_card_entries(path: String) -> Dictionary:
 				errors.append("CardLoader: %s 的 cards 字段必须为数组" % file_path)
 				continue
 			file_entries = root.get("cards") as Array
-		elif root.has("id"):
+		elif root.has("id") or root.has("card_id"):
 			file_entries = [root]
 		else:
 			errors.append("CardLoader: %s 缺少 cards 数组或单卡 id 字段" % file_path)

@@ -1,0 +1,17 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"card_id": "cirno",
+			"signature_evolution": {
+				"required_block_id": "frost_freezer_1x1",
+				"evolution_name": "霜融水暖",
+				"evolution_summary": "冰柜不再冻僵同舱水泵，琪露诺的守舱代价由 -25% 泵效转为 +5%。",
+				"remove_trait_types": [],
+				"add_or_replace_traits": [
+					{ "type": "compartment_stat_aura", "target": "flood", "stat_key": "pump_efficiency", "op": "MULT", "value": 0.05 }
+				]
+			}
+		}
+	]
+}

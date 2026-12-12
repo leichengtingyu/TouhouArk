@@ -1,0 +1,28 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "remilia_parasol_stand_1x1",
+			"name": "红魔防潮阳伞座",
+			"display_name": "红魔防潮阳伞座",
+			"short_name": "阳伞座",
+			"category": "special",
+			"build_tab": "special",
+			"size": [1, 1],
+			"art_key": "remilia_parasol_stand_1x1",
+			"blocking": true,
+			"speed_multiplier": 0.0,
+			"color": "#A41623",
+			"description": "所在分舱抢修时间 -0.75 秒（约 -25%）。需蕾米莉亚在船，每船限 1 座",
+			"cost": 12,
+			"spirit_jade_cost": 1,
+			"max_per_ship": 1,
+			"required_crew_onboard": "remilia",
+			"required_flag": "",
+			"passive_modifiers": [
+				{ "scope": "compartment", "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.75 }
+			],
+			"note": "蕾米莉亚的防潮阳伞座：绯红伞面与蝙蝠纹篷布挡住咸湿海风，泡着水的双手也能稳住活。"
+		}
+	]
+}

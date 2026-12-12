@@ -57,6 +57,7 @@
 		},
 		{
 			"id": "seawater_filter_1x1",
+			"required_crew_onboard": "nitori",
 			"display_name": "魔改海水过滤器",
 			"short_name": "滤水器",
 			"build_tab": "special",
@@ -69,7 +70,7 @@
 			"spirit_jade_cost": 1,
 			"max_per_ship": 1,
 			"required_flag": "unlocked_seawater_filter",
-			"description": "所在分舱跳闸阈值 +20%（需事件解锁，每船限 1 座）",
+			"description": "所在分舱跳闸阈值 +20%（需荷取在船且事件解锁，每船限 1 座）",
 			"passive_modifiers": [
 				{
 					"scope": "compartment",
@@ -136,6 +137,7 @@
 		},
 		{
 			"id": "palanquin_anchor_2x1",
+			"required_crew_onboard": "murasa",
 			"display_name": "圣辇船镇流锚",
 			"short_name": "镇流锚",
 			"build_tab": "special",
@@ -148,7 +150,7 @@
 			"spirit_jade_cost": 2,
 			"max_per_ship": 1,
 			"required_flag": "",
-			"description": "全船破洞进水速率 -15%（建成可招募村纱，限 1 座）",
+			"description": "全船破洞进水速率 -15%（需村纱在船，限 1 座）",
 			"passive_modifiers": [
 				{
 					"scope": "ship",
@@ -162,6 +164,7 @@
 		},
 		{
 			"id": "frost_freezer_1x1",
+			"required_crew_onboard": "cirno",
 			"display_name": "凝霜冰柜",
 			"short_name": "冰柜",
 			"build_tab": "special",
@@ -171,10 +174,10 @@
 			"speed_multiplier": 0.0,
 			"color": "#7EC8E3",
 			"cost": 7,
-			"spirit_jade_cost": 0,
-			"max_per_ship": 0,
+			"spirit_jade_cost": 1,
+			"max_per_ship": 1,
 			"required_flag": "",
-			"description": "所在分舱进水 -25% · 泵效 -15%（建成可招募琪露诺）",
+			"description": "所在分舱进水 -25% · 泵效 -15%（需琪露诺在船，限 1 座）",
 			"passive_modifiers": [
 				{
 					"scope": "compartment",

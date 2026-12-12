@@ -1,0 +1,21 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "satori_third_eye_desk_1x1",
+			"name": "地灵殿读心观象仪",
+			"category": "special",
+			"size": [1, 1],
+			"art_key": "satori_third_eye_desk_1x1",
+			"description": "所在分舱跳闸阈值 +10%（需古明地觉在船，每船限 1 座）",
+			"cost": 12,
+			"spirit_jade_cost": 1,
+			"max_per_ship": 1,
+			"required_crew_onboard": "satori",
+			"required_flag": "",
+			"passive_modifiers": [
+				{ "scope": "compartment", "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10.0 }
+			]
+		}
+	]
+}

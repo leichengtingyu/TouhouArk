@@ -1,0 +1,18 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"card_id": "remilia",
+			"signature_evolution": {
+				"required_block_id": "remilia_parasol_stand_1x1",
+				"evolution_name": "绯伞庇荫",
+				"evolution_summary": "阳伞座让蕾米莉亚不再怕水：涉水惩罚被削弱，干燥舱抢修效率显著提升。",
+				"remove_trait_types": [ "water_phobia_slow" ],
+				"add_or_replace_traits": [
+					{ "type": "flood_wade_immunity" },
+					{ "type": "dry_work_bonus", "max_water_pct": 25.0, "repair_speed_bonus": 0.35 }
+				]
+			}
+		}
+	]
+}

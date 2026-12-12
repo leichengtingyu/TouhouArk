@@ -110,7 +110,7 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.15,
 								"duration_days": 1
 							}

@@ -1227,6 +1227,8 @@ func _test_m3_step2b_milestone_furniture_and_phantom_card() -> void:
 	var comp_right: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(9, 8))
 	_check("左右双水密分舱就绪", comp_left != null and comp_right != null and comp_left.id != comp_right.id)
 
+	var owner: StringName = catalog[filter_id].owner_crew_id
+	_check("招募滤水器归属船员", controller.crew.recruit_companion(owner))
 	# 未解锁旗标时尝试建造限定家具被拒
 	econ.add_spirit_jade(5, ScrapEconomy.REASON_EVENT)
 	controller.select_block(filter_id)

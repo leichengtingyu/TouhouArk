@@ -1447,7 +1447,8 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 	if _toolbar_row == null or not _special_furniture_meta.is_empty():
 		return
 
-	var blocks_data: Dictionary = ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH)
+	EventBus.signature_art_changed.connect(_refresh_signature_icons)
+	var blocks_data: Dictionary = BlockCatalog.furniture_data()
 	var entries: Array = []
 	for list_key: String in ["blocks", "milestone_blocks"]:
 		var raw_blocks: Variant = blocks_data.get(list_key, [])
@@ -1475,7 +1476,7 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var short_name: String = def.short_name if (def != null and def.short_name != "") else str(entry.get("short_name", full_title))
 		var art_key: String = def.art_key if (def != null and def.art_key != "") else str(entry.get("art_key", ""))
 		var desc_text: String = def.description if (def != null and def.description != "") else str(entry.get("description", str(entry.get("note", full_title))))
-		var size_vec: Vector2i = def.size if def != null else Vector2i(int((entry.get("size", {}) as Dictionary).get("x", 1)), int((entry.get("size", {}) as Dictionary).get("y", 1)))
+		var size_vec: Vector2i = def.size if def != null else BlockCatalog._parse(entry).size
 		var base_label: String = ("%s %d+%d玉" % [short_name, scrap_cost, jade_cost]) if jade_cost > 0 else ("%s %d" % [short_name, scrap_cost])
 
 		var btn: Button = _make_button(base_label, "", 22)
@@ -1498,10 +1499,19 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		_toolbar_row.add_child(btn)
 		_furniture_buttons[bid] = btn
 		_special_furniture_meta[bid] = {
+			"art_key": art_key,
+			"owner": StringName(BlockCatalog.owner(entry)),
 			"required_flag": req_flag,
 			"max_per_ship": max_per_ship,
 			"base_label": base_label,
 		}
+
+
+func _refresh_signature_icons() -> void:
+	for id: StringName in _special_furniture_meta:
+		var key: String = _special_furniture_meta[id].art_key
+		if _art_lib != null and _art_lib.has_entry(key):
+			_furniture_buttons[id].icon = _art_lib.get_texture(key)
 
 
 func set_build_tab(tab_name: String) -> void:
@@ -1556,6 +1566,8 @@ func refresh_special_furniture_buttons() -> void:
 		var meta: Dictionary = _special_furniture_meta[bid] as Dictionary
 		var req_flag: String = str(meta.get("required_flag", "")).strip_edges()
 		var unlocked: bool = (req_flag == "") or (_event_system != null and _event_system.has_flag(req_flag))
+		if meta.owner != &"":
+			unlocked = unlocked and _crew_system != null and _crew_system.is_onboard(meta.owner)
 		if req_flag != "" and unlocked and not _known_unlocked_flags.has(req_flag):
 			_known_unlocked_flags[req_flag] = true
 			if not is_special_tab:

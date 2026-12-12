@@ -1,0 +1,17 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"card_id": "murasa",
+			"signature_evolution": {
+				"required_block_id": "palanquin_anchor_2x1",
+				"evolution_name": "镇潮定枢",
+				"evolution_summary": "镇流锚稳住船身，村纱所在分舱的跳闸阈值由 -8% 负担转为 +8% 加成。",
+				"remove_trait_types": [],
+				"add_or_replace_traits": [
+					{ "type": "compartment_stat_aura", "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8.0 }
+				]
+			}
+		}
+	]
+}

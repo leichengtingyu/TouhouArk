@@ -1,0 +1,28 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "reimu_yinyang_altar_1x1",
+			"name": "博丽阴阳玉座",
+			"display_name": "博丽阴阳玉座",
+			"short_name": "阴阳玉座",
+			"category": "special",
+			"build_tab": "special",
+			"size": [1, 1],
+			"art_key": "reimu_yinyang_altar_1x1",
+			"blocking": true,
+			"speed_multiplier": 0.0,
+			"color": "#D94A4A",
+			"description": "所在分舱破洞进水速率 -10%（同舱堵漏，与应急蓄电柜 / 镇浪风铃错位）。需博丽灵梦在船，每船限 1 座",
+			"cost": 12,
+			"spirit_jade_cost": 2,
+			"max_per_ship": 1,
+			"required_crew_onboard": "reimu",
+			"required_flag": "",
+			"passive_modifiers": [
+				{ "scope": "compartment", "target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.10 }
+			],
+			"note": "供奉红白阴阳玉的小神龛：注连绳镇住舱内水气，阴阳玉替这一舱挡住破洞渗水。"
+		}
+	]
+}

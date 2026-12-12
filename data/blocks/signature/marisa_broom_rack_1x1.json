@@ -1,0 +1,29 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "marisa_broom_rack_1x1",
+			"name": "八卦炉扫帚整备架",
+			"display_name": "八卦炉扫帚整备架",
+			"short_name": "整备架",
+			"category": "special",
+			"build_tab": "special",
+			"size": [1, 1],
+			"art_key": "marisa_broom_rack_1x1",
+			"blocking": true,
+			"speed_multiplier": 0.0,
+			"color": "#E8C43A",
+			"description": "所在分舱抢修时间 -0.5 秒（约 -17%）· 同舱移动 +10%（crew.move_speed [需代码核验]）。需魔理沙在船，每船限 1 座",
+			"cost": 14,
+			"spirit_jade_cost": 2,
+			"max_per_ship": 1,
+			"required_crew_onboard": "marisa",
+			"required_flag": "",
+			"passive_modifiers": [
+				{ "scope": "compartment", "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5 },
+				{ "scope": "compartment", "target": "crew", "stat_key": "move_speed", "op": "MULT", "value": 0.10 }
+			],
+			"note": "魔理沙的扫帚整备架：八卦炉、鞋钉篮与绑着星符的旧扫帚挤在架上，顺带把她的抢修手速拉满。"
+		}
+	]
+}

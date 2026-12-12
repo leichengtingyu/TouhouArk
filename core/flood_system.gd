@@ -182,7 +182,7 @@ func setup(grid: GridModel, ops: M2DeckOps, overrides: Dictionary = {}) -> bool:
 	_ops = ops
 	var cfg := ConfigLoader.load_dict("res://data/m2_config.json")
 	var extras: Array = cfg.get("blocks_extra", [])
-	extras.append_array(ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH).get("milestone_blocks", []))
+	extras.append_array(BlockCatalog.furniture_data().get("milestone_blocks", []))
 	_catalog = BlockCatalog.load_all(BlockCatalog.DEFAULT_PATH, cfg.get("blocks", {}), extras)
 
 	_gravity_seepage_enabled = bool(overrides.get("gravity_seepage_enabled", DEFAULT_GRAVITY_SEEPAGE_ENABLED))
@@ -854,7 +854,7 @@ func _any_compartment_over_trip_threshold() -> bool:
 ## 从 blocks_data.json 加载全量家具被动修饰器配置（纯数据驱动，零具体 ID 硬编码）。
 func reload_furniture_specs(path: String = ConfigLoader.BLOCKS_DATA_PATH) -> void:
 	_furniture_specs.clear()
-	var data: Dictionary = ConfigLoader.load_dict(path)
+	var data: Dictionary = BlockCatalog.furniture_data(path)
 	for list_key: String in ["blocks", "milestone_blocks"]:
 		var raw_blocks: Variant = data.get(list_key, [])
 		if raw_blocks is Array:
@@ -890,6 +890,23 @@ func _clear_furniture_passive_modifiers() -> void:
 	_furniture_stat_sources.clear()
 
 
+var owner_present: Callable
+
+
+func refresh_owner_passives() -> void:
+	_refresh_furniture_passive_modifiers()
+
+
+func local_stat(cell: Vector2i, stat: String, base: float) -> float:
+	var value := _stat_modifiers.evaluate(base, StringName(stat))
+	var room := get_compartment_at(cell)
+	if room == null and _grid != null and _grid.get_cell_type(cell) == GridModel.CellType.WINDOW:
+		room = _resolve_window_compartment(cell)
+	if room == null:
+		return value
+	return _stat_modifiers.evaluate(value, StringName("%s:%d" % [stat, room.id]))
+
+
 func _refresh_furniture_passive_modifiers() -> void:
 	_clear_furniture_passive_modifiers()
 	if _grid == null or _furniture_specs.is_empty():
@@ -905,11 +922,16 @@ func _refresh_furniture_passive_modifiers() -> void:
 				seen_occupants[occupant.id] = true
 				if not _furniture_specs.has(occupant.block_type):
 					continue
+				var def: BlockDefinition = _catalog.get(occupant.block_type)
+				if def != null and def.owner_crew_id != &"" and owner_present.is_valid() and not owner_present.call(def.owner_crew_id):
+					continue
 				var comp: Compartment = get_compartment_at(occupant.origin)
 				var mods: Array = _furniture_specs[occupant.block_type] as Array
 				for mod_idx: int in range(mods.size()):
 					var mod: Dictionary = mods[mod_idx] as Dictionary
-					if str(mod.get("target", "flood")).to_lower() != "flood":
+					var target := str(mod.get("target", "flood")).to_lower()
+					var key := target + "." + str(mod.get("stat_key", ""))
+					if target != "flood" and key not in ["crew.move_speed", "hazard.repair_seconds"]:
 						continue
 					var scope: String = str(mod.get("scope", "ship")).to_lower()
 					var stat_key_str: String = str(mod.get("stat_key", "")).strip_edges()
@@ -929,7 +951,13 @@ func _refresh_furniture_passive_modifiers() -> void:
 								_pump_modifiers.set_modifier(src_id, pump_efficiency_stat_key(ship_comp.id), ModifierStack.Op.MULT, value, -1.0)
 					else:
 						var op: int = ModifierStack.Op.MULT if op_str == "MULT" else (ModifierStack.Op.OVERRIDE if op_str == "OVERRIDE" else ModifierStack.Op.ADD)
-						if scope == "compartment" and stat_key_str == String(STAT_POWER_TRIP_THRESHOLD_PCT):
+						if target != "flood":
+							if scope == "compartment":
+								if comp == null:
+									continue
+								key += ":%d" % comp.id
+							_stat_modifiers.set_modifier(src_id, StringName(key), op, value, -1.0)
+						elif scope == "compartment" and stat_key_str == String(STAT_POWER_TRIP_THRESHOLD_PCT):
 							if comp != null:
 								_stat_modifiers.set_modifier(src_id, power_trip_threshold_stat_key(comp.id), op, value, -1.0)
 						elif scope == "compartment" and stat_key_str == String(STAT_LEAK_INFLOW_RATE):

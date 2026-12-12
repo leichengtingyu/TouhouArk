@@ -1,0 +1,18 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"card_id": "marisa",
+			"signature_evolution": {
+				"required_block_id": "marisa_broom_rack_1x1",
+				"evolution_name": "星尘极速",
+				"evolution_summary": "整备架驯服魔理沙的涉水打滑短板：深水不再踉跄，湿舱也能抢修。",
+				"remove_trait_types": [ "wading_slip_timer" ],
+				"add_or_replace_traits": [
+					{ "type": "flood_wade_immunity" },
+					{ "type": "dry_work_bonus", "max_water_pct": 20.0, "repair_speed_bonus": 0.35 }
+				]
+			}
+		}
+	]
+}

@@ -40,3 +40,5 @@ var consumes_power: bool = false
 ## 一行摘要，用于 HUD 与方块表面文字。
 func describe() -> String:
 	return "%s（%d×%d）" % [display_name, size.x, size.y]
+
+var owner_crew_id: StringName = &""

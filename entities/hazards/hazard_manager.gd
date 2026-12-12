@@ -390,12 +390,21 @@ func _spawn_at_with_cap(kind: StringName, cell: Vector2i, cap: int, immediate_br
 
 
 ## 在 cell 附近（同心或相邻格）推进修复进度。返回是否找到并推进了危机。
+var repair_domain: FloodSystem
+
+
+func repair_seconds_at(cell: Vector2i) -> float:
+	if repair_domain == null:
+		return _repair_seconds
+	return maxf(0.5, repair_domain.local_stat(cell, "hazard.repair_seconds", _repair_seconds))
+
+
 func repair_near(cell: Vector2i, delta: float) -> bool:
 	var hazard: Interactable = find_near(cell)
 	if hazard == null:
 		return false
 
-	var finished: bool = hazard.repair(delta / _repair_seconds)
+	var finished: bool = hazard.repair(delta / repair_seconds_at(hazard.get_cell()))
 	_sync_hazard_bar_visibility(hazard)
 	EventBus.hazard_repair_progress.emit(hazard.get_kind(), hazard.get_cell(), hazard.get_progress())
 	if finished:
@@ -409,7 +418,7 @@ func repair_target(hazard: Interactable, delta: float, rate_mult: float = 1.0) -
 		return false
 	if not _active.has(hazard) or delta <= 0.0 or rate_mult <= 0.0:
 		return false
-	var finished: bool = hazard.repair((delta * rate_mult) / _repair_seconds)
+	var finished: bool = hazard.repair((delta * rate_mult) / repair_seconds_at(hazard.get_cell()))
 	_sync_hazard_bar_visibility(hazard)
 	EventBus.hazard_repair_progress.emit(hazard.get_kind(), hazard.get_cell(), hazard.get_progress())
 	if finished:

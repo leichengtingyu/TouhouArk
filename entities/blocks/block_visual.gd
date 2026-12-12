@@ -119,6 +119,10 @@ static func _get_art_library() -> CrewArtLibrary:
 	return _shared_art_library
 
 
+func _refresh_signature() -> void:
+	_art_sprite.texture = _get_art_library().get_texture(_art_key)
+
+
 func _setup_art_sprite(pixel_size: Vector2) -> void:
 	if _art_key.is_empty():
 		_art_key = str(ART_BLOCK_KEYS.get(block_id, ""))
@@ -133,6 +137,7 @@ func _setup_art_sprite(pixel_size: Vector2) -> void:
 	_art_sprite = Sprite2D.new()
 	_art_sprite.name = "Art_" + _art_key
 	_art_sprite.texture = tex
+	EventBus.signature_art_changed.connect(_refresh_signature)
 	_art_sprite.centered = false
 	var art_scale: Vector2 = lib.get_scale(_art_key)
 	if lib.is_domain_entry(_art_key):

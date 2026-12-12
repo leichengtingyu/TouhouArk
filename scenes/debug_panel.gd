@@ -19,6 +19,7 @@ var _mode := Label.new()
 var _weather_list := OptionButton.new()
 var _crew_list := OptionButton.new()
 var _event_list := OptionButton.new()
+var _art_button: Button
 var _pause: Button
 var tool := Tool.NONE
 
@@ -64,6 +65,9 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	var row := _row()
 	_button(row, "+100 废料", economy.add_scrap.bind(100, ScrapEconomy.REASON_EVENT))
 	_button(row, "+10 奉纳玉", economy.add_spirit_jade.bind(10))
+	CrewArtLibrary.set_legacy_signature(false)
+	_art_button = _button(_body, "专武贴图 · v2 现行正立面", toggle_signature)
+	_art_button.name = "SignatureArt"
 	row = _row()
 	_button(row, "补满 AP", host.refill_ap)
 	_button(row, "解锁满额编制槽", _unlock)
@@ -83,6 +87,9 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	row = _row()
 	_button(row, "招入", _manage.bind(true))
 	_button(row, "移出", _manage.bind(false))
+	row = _row()
+	_button(row, "切换所选形态", _toggle_form.bind(false))
+	_button(row, "切换船长形态", _toggle_form.bind(true))
 	_dropdown(_event_list, "定向事件")
 	_button(_body, "弹出事件", _open_event)
 	for slot: int in [1, 2]:
@@ -170,6 +177,27 @@ func _manage(recruit: bool) -> void:
 			_status.text = "已在船或无可用出生格"
 	elif not _crew.dismiss_companion(id):
 		_status.text = "该同伴不在船上"
+	_host.refresh_roster()
+
+
+func toggle_signature() -> void:
+	CrewArtLibrary.set_legacy_signature(not CrewArtLibrary.legacy_signature)
+	_art_button.text = "专武贴图 · v1 旧版对照" if CrewArtLibrary.legacy_signature else "专武贴图 · v2 现行正立面"
+
+
+func _toggle_form(captain: bool) -> void:
+	if not captain and _crew_list.selected < 0:
+		return
+	var id: StringName = _crew.get_captain_id() if captain else _crew_list.get_selected_metadata()
+	if not _crew.is_onboard(id):
+		_status.text = "该成员不在船上"
+		return
+	var card := _crew.get_captain_card() if captain else _crew.get_companion(id).card
+	var evolve: bool = card.get("form_id", "") == ""
+	if not _crew.set_evolved(id, evolve):
+		_status.text = "未满足进化条件"
+		return
+	_status.text = _crew.forms.cards[id].get("evolution_name", "进化") if evolve else "基础形态"
 	_host.refresh_roster()
 
 

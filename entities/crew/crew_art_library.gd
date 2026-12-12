@@ -14,6 +14,14 @@ const DOMAIN_SPRITE_DIRS: Array[String] = [
 ]
 const ALLOWED_IMAGE_EXTS: Array[String] = ["png", "webp", "jpg", "jpeg"]
 
+static var legacy_signature := false
+
+
+static func set_legacy_signature(enabled: bool) -> void:
+	legacy_signature = enabled
+	EventBus.signature_art_changed.emit()
+
+
 var _entries: Dictionary = {}
 var _domain_entries: Dictionary = {}
 var _duplicate_warnings: Array[String] = []
@@ -82,6 +90,10 @@ func load_domain_sprites(dirs: Array[String] = DOMAIN_SPRITE_DIRS) -> int:
 			var key: String = rel.get_file().get_basename().strip_edges()
 			if key == "":
 				continue
+			if rel.begins_with("signature_v1/"):
+				key += "_v1"
+			if _entries.has(key) and _entries[key].path == full_path:
+				continue
 			if _entries.has(key) or _domain_entries.has(key):
 				var warn_msg: String = "CrewArtLibrary: 检测到重名域级贴图 key '%s'（保留既有条目，忽略 %s）" % [key, full_path]
 				_duplicate_warnings.append(warn_msg)
@@ -132,11 +144,17 @@ func _get_entry_dict(key: String) -> Dictionary:
 
 ## 清单或域级索引里是否有这条贴图条目。
 func has_entry(key: String) -> bool:
+	if key.begins_with("res://"):
+		return ResourceLoader.exists(key)
 	return _entries.has(key) or _domain_entries.has(key)
 
 
 ## 取贴图；缺条目返回 null（调用方回退白盒）。
 func get_texture(key: String) -> Texture2D:
+	if key.begins_with("res://"):
+		return load(key) as Texture2D if ResourceLoader.exists(key) else null
+	if legacy_signature and has_entry(key + "_v1"):
+		key += "_v1"
 	var entry: Dictionary = _get_entry_dict(key)
 	if entry.is_empty():
 		return null
@@ -169,6 +187,8 @@ func get_z_index(key: String) -> int:
 
 ## 是否为域级递归索引条目（用于自动按目标矩形适配尺寸）。
 func is_domain_entry(key: String) -> bool:
+	if key.begins_with("res://"):
+		return true
 	var entry: Dictionary = _get_entry_dict(key)
 	return bool(entry.get("is_domain", false))
 

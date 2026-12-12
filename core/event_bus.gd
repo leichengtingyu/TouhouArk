@@ -166,3 +166,5 @@ signal event_option_resolved(event_id: StringName, option_id: StringName, card_d
 
 ## 声明式 emit_toast 效果芯片发出的轻提示。
 signal event_toast(message: String, event_id: StringName)
+
+signal signature_art_changed

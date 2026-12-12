@@ -489,6 +489,9 @@ func _resolve_pose_key() -> String:
 	if _art_library == null or _art_key == "":
 		return ""
 	for suffix: String in _pose_candidates():
+		var prefix := str(_state.card.get("form_art_key", "")) if _state != null else ""
+		if prefix != "" and _art_library.has_entry(prefix + "_" + suffix):
+			return prefix + "_" + suffix
 		var key: String = "%s_%s" % [_art_key, suffix]
 		if _art_library.has_entry(key):
 			return key
