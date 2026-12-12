@@ -31,6 +31,7 @@ var _cooldown_until_day: Dictionary = {}
 var _flags: Dictionary = {}
 var _active_event_id: StringName = &""
 var _active_card_snapshot: Dictionary = {}
+var voyage_frozen := false
 var _modal_open: bool = false
 var _timed_modifiers: Array[Dictionary] = []
 
@@ -236,6 +237,9 @@ func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
 		var eff_var: Variant = effects[eff_idx]
 		if eff_var is Dictionary:
 			_execute_effect(eff_var as Dictionary, event_id_str, opt_id_str, eff_idx)
+			if voyage_frozen:
+				close_modal_without_option()
+				return true
 
 	var resolved_event_id: StringName = _active_event_id
 	var resolved_card: Dictionary = _active_card_snapshot.duplicate(true)
@@ -455,6 +459,8 @@ func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: Strin
 
 
 func _open_event(card: Dictionary, day: int, eval_ctx: Dictionary) -> Dictionary:
+	if voyage_frozen:
+		return {}
 	var evaluated: Dictionary = card.duplicate(true)
 	var raw_opts: Array = evaluated.get("options", []) as Array
 	var eval_opts: Array[Dictionary] = []

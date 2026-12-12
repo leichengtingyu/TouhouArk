@@ -83,6 +83,8 @@ var _phase: int = GameCycle.Phase.DAY
 
 ## —— M2 动态船体上限 ——
 var _ops: M2DeckOps = null
+var lethal_flood := false
+var voyage_frozen := false
 var _dynamic_hull: bool = false
 var _repair_cost: int = 0
 
@@ -176,11 +178,15 @@ func repair_hull(economy: ScrapEconomy) -> bool:
 
 
 ## 泡水损伤（M2 Step 2）：黎明结算时仍有分舱高水位，额外扣减船体耐久。
-## 保留最低存活钳制：血量不会被打到 0，不触发突然死局。
+## 独立旧场景保留最低耐久，航程启用致命泡水时允许扣至零。
 func apply_flood_damage(amount: int) -> void:
 	if amount <= 0:
 		return
-	_hull = maxi(_hull - amount, 1)
+	if voyage_frozen:
+		return
+	_hull = maxi(_hull - amount, 0 if lethal_flood else 1)
+	if _hull == 0:
+		_survived = false
 	EventBus.hull_changed.emit(_hull, _hull_max)
 
 
@@ -205,6 +211,8 @@ func _on_grid_changed_for_hull() -> void:
 
 ## 切换阶段：NIGHT 开始生成；进入结算与新白昼都必须立即清场。
 func set_phase(new_phase: int) -> void:
+	if voyage_frozen:
+		return
 	_phase = new_phase
 	if new_phase == GameCycle.Phase.NIGHT:
 		_begin_night()
@@ -225,13 +233,15 @@ func _process(delta: float) -> void:
 
 ## 推进危机计时与生成。测试可直接调用它来手动驱动时间。
 func advance(delta: float) -> void:
-	if not _running:
+	if voyage_frozen or not _running:
 		return
 
 	if _stat_modifiers.tick(delta) > 0:
 		_apply_night_pressure_profile()
 
 	_tick_hazards(delta)
+	if voyage_frozen:
+		return
 
 	_spawn_timer -= delta
 	if _spawn_timer <= 0.0:
@@ -789,7 +799,7 @@ func _end_night() -> void:
 	_running = false
 	EventBus.night_report.emit(_repairs, _survived)
 	# 过夜自动回血：熬过一整夜进入结算时，船体未满则自动 +1。
-	if _dynamic_hull and _hull < _hull_max:
+	if _dynamic_hull and not voyage_frozen and _hull < _hull_max:
 		_hull = mini(_hull + 1, _hull_max)
 		EventBus.hull_changed.emit(_hull, _hull_max)
 
@@ -827,6 +837,8 @@ func _tick_hazards(delta: float) -> void:
 	# 结算会把危机从 _active 里移除，这里遍历副本，避免同帧漏计后续危机的超时。
 	var snapshot: Array = _active.duplicate()
 	for item in snapshot:
+		if voyage_frozen:
+			return
 		var hazard: Interactable = item
 		if not is_instance_valid(hazard) or hazard.is_resolved():
 			continue

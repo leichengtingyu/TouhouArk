@@ -62,6 +62,9 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	_status.clip_text = true
 	_status.text = "就绪"
 	_status.modulate = Color("96e3da")
+	_body.add_child(_voyage_info)
+	_button(_body, "切换模式（标准 / 无尽）", host.debug_mode_switch)
+	_button(_body, "跳至终局日 · 第 %d 天白昼" % host.voyage.target(), host.debug_final_day)
 	var row := _row()
 	_button(row, "+100 废料", economy.add_scrap.bind(100, ScrapEconomy.REASON_EVENT))
 	_button(row, "+10 奉纳玉", economy.add_spirit_jade.bind(10))
@@ -102,6 +105,17 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 		_button(row, "读取现场", load_snapshot.bind(path))
 	EventBus.phase_changed.connect(_phase_changed)
 	_sync_mode()
+
+
+var _voyage_info := Label.new()
+
+
+func _process(_delta: float) -> void:
+	if visible:
+		var v = _host.voyage
+		_voyage_info.text = "%s · 加权水位 %.1f%% · 剩余 %.1fs\n夜间灾害倍率 ×%.2f" % [
+			"标准" if v.voyage_mode == "standard" else "无尽", _host.water_ratio() * 100.0,
+			v.remaining(), v.pressure(_cycle.day_index)]
 
 
 func _row() -> HBoxContainer:

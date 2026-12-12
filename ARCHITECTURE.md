@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M3 Step 3c 拓展卡带 · 锁档基线 065126a（m3-step3c-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M3-4a 核心航程 · 开发基线 b460479（m3-step3d，含早苗）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -9,6 +9,36 @@ Godot 4.7.2 stable · M3 Step 3c 拓展卡带 · 锁档基线 065126a（m3-step3
 - **阶段**　`core/game_cycle.gd` 管理 DAY → NIGHT → SUMMARY。白天操作见 `scenes/hud_day_actions.gd` 和 `scenes/build_controller.gd`，夜间危机与战报见 `entities/hazards/hazard_manager.gd`，修复契约见同目录 `interactable.gd`。
 - **模拟**　主场景 `_process()` 取 `get_effective_sim_dt(delta)`。正步长依次推进船员和积水，仅在 NIGHT 调用天气系统的 `tick()`。
 - **暂停**　事件弹窗打开时模拟步长归零。`_sync_modal_pause_state()` 同时控制周期、危机、玩家、建造输入和相机。新增独立处理帧的节点也要检查暂停与恢复。输入优先级为模态弹窗 → HUD 按钮 → 镜头 → 世界交互。
+
+## M3-4a 航程协议
+
+`data/voyage_config.json` 由 `core/voyage.gd` 通过 ConfigLoader 加载。主场景拥有 voyage，负责阶段、事件、灾害与独立弹窗 `scenes/voyage_overlay.gd` 的协调。运行时只读规则，测试可注入另一份 Dictionary。
+
+| 配置 | 执行时机与语义 |
+| --- | --- |
+| modes | standard 以 target_victory_day 为终局日，默认第 9 日。两模式各自提供 climax_interval_days，默认每 3 日一次。终局即使不整除间隔也按高潮夜结算。endless 关闭 enable_victory。 |
+| sinking | hull_zero_enabled 使破口、事件与黎明伤害都能致死。按各舱 cells.size() 加权求 level 的均值，再除以 100，空船为 0。白昼与夜间达到 85% 时累积模拟秒数，满 10 秒倾覆。低于阈值立即隐藏预警，每秒回退 1.5 秒，最低为 0。事件、夜间暂停与结算期间计时停止。 |
+| endgame_night | forecast_title 和 night_title 进入海况栏。spawn_rate_mult 默认 1.4，沿用天气卡和灾害调度，不绑定具体卡。 |
+| endless_scaling | 超过标准目标日后，周期序号为 ceil((日数 − 目标日) / 无尽间隔)。倍率为 (1 + 序号 × step_mult)，强化高潮夜再乘 climax_mult，最终取 max_mult 上限。默认第 10 日 ×1.08，第 12 日 ×1.296，上限 ×1.8。 |
+| climax_rewards | 正常渡过高潮夜发 survive_spirit_jade，期间未掉耐久且黎明未受泡水伤害再发 no_damage_bonus_spirit_jade。默认各 1 玉。自动回血不抹除受损记录。F1 跳过不发奖、不计存活、不触发胜利。 |
+
+- **压力**　`_sync_voyage()` 用来源 voyage 向 HazardManager 的 spawn_rate_multiplier 注册 MULT，写入倍率减 1。与同键增量相加，仍受原最小生成间隔和并发上限约束。退出黑夜移除，导入现场按模式与阶段重建。F1 展示航程贡献倍率。
+- **终态**　hull_changed 同帧判定 hull_destroyed，倾覆记 capsized。致命事件中止剩余效果，黎明先判沉船再发奖励。终态停止 GameCycle 并禁用沙盒处理，独立 CanvasLayer 保持交互。胜利停在 SUMMARY，继续时设置 has_won_standard、切换 endless 并通过原换日逻辑进入下一天。重开重新加载主场景。
+- **现场**　保留沙盒快照版本 1，增加 voyage 字典，字段为 voyage_mode、has_won_standard、run_state、end_reason、capsize_timer、survived_days、jade_earned（高潮夜累计）、night_damaged。旧现场回落 standard / running，按日序估算已过夜晚，按入夜耐久推断当夜受损。旧版无历史奖励明细，累计从 0 起算。导入不重播阶段信号。
+- **F1**　首日切换无尽即可直接开局。跳至终局日后用一键入夜，等待正常黎明。跳日不补发历史奖励。测试场景 `tests/test_voyage_selfcheck.tscn` 覆盖虚构参数、死亡、重开、续航和经济样例。
+
+### 九日奉纳玉样例
+
+以默认种子、初始船和编制为准，每日用 1 AP 祈愿或打捞。自动事件和打捞都选合法选项中净玉最高者，同分取首项。测试直接推进阶段，普通路线每个高潮夜人为扣 1 点耐久，无伤路线不扣。只核算玉，不模拟玩家操作成功率。
+
+| 路线 | 白昼自动 | 打捞 | 第 9 夜前普通 / 无伤 | 结算后普通 / 无伤 |
+| --- | ---: | ---: | ---: | ---: |
+| 每日祈愿 | 2 | 0 | 4 / 6 | 5 / 8 |
+| 每日打捞 | 2 | 3 | 7 / 9 | 8 / 11 |
+
+第 2 日整备、第 7 日《文文。新闻》各 1 玉。打捞另得第 3 日「雾礁卡壳的旧货箱」、第 5 和 8 日「避雷漂流箱」各 1 玉。祈愿只提供当夜增益。卡池受天气、冷却、在船名单与选择影响，确定保底仅来自高潮夜。终局黎明到账的玉可带入无尽。
+
+专武成本按 8 张进化卡的 required_block_id 反查。荷取、琪露诺、蕾米莉亚、觉、早苗各 1 玉，灵梦、魔理沙、村纱各 2 玉，共 11 玉。另计招募每人 1～2 玉以及废料。在船最多为船长和 3 名同伴，默认船长专武 2 玉，加上 3 名各花 1 玉登船和 1 玉进化的同伴，最低需 8 玉和满额编制。
 
 ## 状态归属与协作
 
@@ -92,8 +122,8 @@ M3-3c 拓展卡带合入后仍为 11 套，实测 2781 项通过。域内容自�
 
 ### 编制、招募与高潮夜
 - `m2_config.json → crew_slots` 控制编制。初始 1 槽，全船甲板总列数 × 2 达 18、30 格分别升至 2、3 槽。船长另计。扩建、放家具、换日均不自动招募。撤销扩建会重算空槽，保留在船者。CrewSystem v2 保存 unlocked_slots 和名单，旧快照按甲板和名单恢复，超编按存档顺序最多保留 3 名有效同伴。
-- `data/events/milestone/crew_unlock/` 递归加载七份登船卡，插图在 `assets/sprites/events/special/`，全库 17 包、25 卡、24 图。第 2 天航程整备优先级 100，访客 75～85，单日自动弹窗最多一次。船长也受 crew_not_onboard 排除。确认选项检查空槽、玉和废料，暂缓冷却 3 或 4 天，婉拒设置 declined_*。抽水泵来自 m2_config.json 的 blocks_extra。
-- `day_actions.hazard_night_jade_reward` 默认 day_interval 为 3。第 3、6、9… 天先按 min_day 过滤，再从满足 min_weather_chips 的候选中按天气域种子加权抽取，无合格卡则沿用原池。仅高潮夜正常结算、芯片达标且耐久损失不超过 max_allowed_hull_loss（默认 0）发 1 玉。普通夜仍按原规则发存活废料。
+- `data/events/milestone/crew_unlock/` 递归加载八份登船卡，插图在 `assets/sprites/events/special/`，全库 19 包、27 卡、25 图。第 2 天航程整备优先级 100，访客 75～85，单日自动弹窗最多一次。船长也受 crew_not_onboard 排除。确认选项检查空槽、玉和废料，暂缓冷却 3 或 4 天，婉拒设置 declined_*。抽水泵来自 m2_config.json 的 blocks_extra。
+- `day_actions.hazard_night_jade_reward.min_weather_chips` 只过滤高潮夜候选天气，缺少合格卡时沿用原池。间隔和奖励统一见航程协议，奖励不再依赖天气芯片数。
 
 ### ModifierStack
 - 事件按 `target` 分发。`flood` 常用 `leak_inflow_rate`、`power_trip_threshold_pct`、`pump_efficiency`。

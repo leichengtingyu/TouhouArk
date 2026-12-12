@@ -117,6 +117,8 @@ var _hud_icons: Dictionary = {}
 var _alert_icon: TextureRect = null
 ## M3 Step 1 天气预告标签与预警横幅。
 var _weather_label: Label = null
+var voyage_frozen := false
+var voyage_title := ""
 var peak_night: bool = false
 var _forecast_card_data: Dictionary = {}
 var _active_weather_data: Dictionary = {}
@@ -877,6 +879,8 @@ func _on_spirit_jade_changed(current_jade: int, _delta: int, _reason: StringName
 
 
 func _on_event_toast(message: String, _event_id: StringName) -> void:
+	if voyage_frozen:
+		return
 	var clean_msg: String = message.strip_edges()
 	if clean_msg == "" or _report_active:
 		return
@@ -1434,8 +1438,10 @@ func show_day_action_feedback(message: String, positive: bool = true) -> void:
 	_refresh_status()
 
 
-func set_dawn_jade_reward(amount: int) -> void:
-	_dawn_jade_reward_text = ("高潮夜无伤奖励：奉纳玉 +%d" % amount) if amount > 0 else ""
+func set_dawn_jade_reward(amount: int, bonus: int = 0) -> void:
+	_dawn_jade_reward_text = "高潮夜保底 +%d 玉" % amount
+	if bonus > 0:
+		_dawn_jade_reward_text += " · 无伤额外奖励 +%d 玉" % bonus
 	_refresh_alert()
 
 
@@ -1810,8 +1816,10 @@ func _refresh_weather_label() -> void:
 		_weather_label.text = ("今晚海况：%s（%s）" % [w_name, w_tag]) if w_tag != "" else ("今晚海况：%s" % w_name)
 	else:
 		_weather_label.text = ("海况：%s（%s）" % [w_name, w_tag]) if w_tag != "" else ("海况：%s" % w_name)
-	if peak_night:
-		_weather_label.text += "【高潮夜·无伤奖玉】"
+	if voyage_title != "":
+		_weather_label.text = voyage_title + " · " + w_name
+	elif peak_night:
+		_weather_label.text += "【高潮夜·保底奖玉】"
 	_weather_label.tooltip_text = ("%s：%s" % [w_name, w_desc]) if w_desc != "" else w_name
 	var color_str: String = str(data.get("ui_color", "")).strip_edges()
 	var tint: Color = Color.html(color_str).lightened(0.35) if (color_str != "" and Color.html_is_valid(color_str)) else COLOR_NORMAL

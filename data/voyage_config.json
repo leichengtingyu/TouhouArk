@@ -1,0 +1,19 @@
+{
+  "modes": {
+    "standard": {"target_victory_day": 9, "climax_interval_days": 3, "enable_victory": true},
+    "endless": {"climax_interval_days": 3, "enable_victory": false}
+  },
+  "sinking": {
+    "hull_zero_enabled": true,
+    "flood_capsize_threshold": 0.85,
+    "flood_capsize_duration_sec": 10.0,
+    "flood_capsize_decay_rate": 1.5
+  },
+  "endgame_night": {
+    "forecast_title": "今晚 · 终局大异变夜",
+    "night_title": "终局大异变夜",
+    "spawn_rate_mult": 1.4
+  },
+  "endless_scaling": {"step_mult": 0.08, "climax_mult": 1.2, "max_mult": 1.8},
+  "climax_rewards": {"survive_spirit_jade": 1, "no_damage_bonus_spirit_jade": 1}
+}

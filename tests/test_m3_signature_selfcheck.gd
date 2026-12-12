@@ -59,7 +59,9 @@ func _ready() -> void:
 	var runtime := CrewTraits.create_runtime(&"cirno", ice.traits)
 	check("independent aura keys", runtime.stat_aura_chips.size() == 2 and is_equal_approx(runtime.stat_aura_chips[0].value, -0.35) and is_equal_approx(runtime.stat_aura_chips[1].value, 0.05))
 	check("width and sprite", BlockCatalog._parse({"id": "test", "width": 2, "height": 1, "sprite": "alt"}).size == Vector2i(2, 1))
-	var root := "user://fixture_%d" % Time.get_ticks_usec()
+	var marker := FileAccess.create_temp(FileAccess.READ_WRITE, "ta_forms_", "tmp")
+	var root := marker.get_path_absolute() + "_cards"
+	marker.close()
 	var fixture := {"id": "probe", "name": "Test", "role_tags": ["companion"], "traits": [{"type": "wading_slip_timer"}]}
 	var block := {"id": "probe_station", "owner_crew_id": "probe", "size": [1, 1], "cost": 5, "spirit_jade_cost": 1,
 		"passive_modifiers": [

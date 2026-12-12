@@ -1106,7 +1106,7 @@ func _test_m3_step2b_day_actions_and_ap_cap() -> void:
 # —— 6b-2. M3 Step 2b：高危天气夜奉纳玉确定性保底 ——
 
 func _test_m3_step2b_hazard_night_jade_reward() -> void:
-	print("[m3.2b.2 高危天气夜无伤通关奉纳玉 +1 保底]")
+	print("[m3.2b.2 高潮夜保底与无伤额外奉纳玉]")
 	var sandbox: Node = _spawn_sandbox()
 	_check("2b.2 m2_sandbox 可实例化", sandbox != null)
 	if sandbox == null:
@@ -1154,9 +1154,9 @@ func _test_m3_step2b_hazard_night_jade_reward() -> void:
 	cycle.force_next_phase()
 	_check("夜间保留高潮提示", hud.get_weather_label_text().contains("高潮夜"))
 	cycle.advance(cycle.time_left)
-	_check("含芯片灾害夜无伤通关发放 +1 奉纳玉且黎明横幅展示",
-		econ.get_spirit_jade() == jade_before + 1 \
-		and hud.get_alert_text().contains("高潮夜无伤奖励：奉纳玉 +1"))
+	_check("高潮夜无伤通关发放 +2 奉纳玉且黎明横幅展示",
+		econ.get_spirit_jade() == jade_before + 2 and hud.get_alert_text().contains("高潮夜保底 +1 玉") \
+		and hud.get_alert_text().contains("无伤额外奖励 +1 玉"))
 
 	# 2) 无芯片常规夜 + 0 掉血 -> 不发放奉纳玉
 	cycle.force_next_phase() # DAY
@@ -1173,14 +1173,14 @@ func _test_m3_step2b_hazard_night_jade_reward() -> void:
 		_check("无芯片平静夜不发放灾害抗洪奉纳玉", econ.get_spirit_jade() == jade_calm_before)
 		cycle.force_next_phase() # DAY
 
-	# 3) 含芯片灾害夜但船体掉血 > 0 -> 不发放奉纳玉
+	# 3) 含芯片灾害夜但船体掉血 > 0 -> 只发保底
 	cycle.day_index = 6
 	var jade_dmg_before: int = econ.get_spirit_jade()
 	weather.import_state({"current_day": cycle.day_index, "forecast_card_id": String(hazard_card["id"]), "is_active": false})
 	cycle.force_next_phase() # NIGHT
 	hazards.apply_flood_damage(1)
 	cycle.advance(cycle.time_left) # SUMMARY
-	_check("含芯片灾害夜船体掉血时不发放保底奉纳玉", econ.get_spirit_jade() == jade_dmg_before)
+	_check("含芯片灾害夜船体掉血时只发放保底奉纳玉", econ.get_spirit_jade() == jade_dmg_before + 1)
 
 	sandbox.free()
 

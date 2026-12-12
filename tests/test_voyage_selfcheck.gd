@@ -1,0 +1,226 @@
+extends Node
+
+var passed := 0
+var failed := 0
+
+
+func check(label: String, ok: bool) -> void:
+	if ok:
+		passed += 1
+	else:
+		failed += 1
+		printerr("FAIL: ", label)
+
+
+func _ready() -> void:
+	var g: Node = load("res://scenes/m2_sandbox.tscn").instantiate()
+	add_child(g)
+	var c: GameCycle = g._cycle
+	var h: HazardManager = g._hazards
+	var v = g.voyage
+	var f: FloodSystem = g._flood
+	var econ: ScrapEconomy = g._economy
+	var initial: Dictionary = g.export_state()
+	if get_tree().has_meta("restart_counts"):
+		var counts: Array = get_tree().get_meta("restart_counts")
+		passed = counts[0]
+		failed = counts[1]
+		check("fresh cycle", c.day_index == 1 and c.is_running and c.phase == GameCycle.Phase.DAY)
+		check("fresh voyage", v.run_state == "running" and not v.has_won_standard and v.end_reason == "" and v.capsize_timer == 0 and v.jade_earned == 0)
+		check("fresh ship", h.get_hull() == h.get_hull_max() and econ.get_spirit_jade() == 0 and g.water_ratio() == 0)
+		g.free()
+		print("RESULT: %d passed, %d failed" % [passed, failed])
+		get_tree().quit(int(failed != 0))
+		return
+	for prayer: bool in [true, false]:
+		for perfect: bool in [false, true]:
+			probe_economy(g, prayer, perfect)
+			check("reset probe", g.import_state(initial))
+	g.set_auto_day_events_enabled(false)
+	check("empty", v.weighted([]) == 0)
+	check("prayer", g.perform_day_prayer() and econ.get_spirit_jade() == 0)
+	c.force_next_phase()
+	h.apply_flood_damage(h.get_hull())
+	check("lethal", v.run_state == "game_over" and v.end_reason == "hull_destroyed" and g.voyage_ui.curtain.visible)
+	var frozen: Dictionary = g.export_state()
+	c.advance(100)
+	h.advance(100)
+	g._process(100)
+	check("freeze", g.export_state() == frozen and not g.can_process())
+	check("no terminal event", g.trigger_salvage_event().is_empty() and not g.is_event_modal_open())
+	check("restore day", g.import_state(initial))
+	var main := FloodSystem.Compartment.new()
+	for x in range(10):
+		main.cells.append(Vector2i(x, 7))
+		main.cells.append(Vector2i(x, 8))
+		main.column_spans[x] = Vector2i(7, 8)
+	main.min_row = 7
+	main.max_row = 8
+	main.total_columns = 10
+	main.level = 95
+	var corner := FloodSystem.Compartment.new()
+	corner.id = 1
+	corner.cells = [Vector2i(12, 7), Vector2i(12, 8)]
+	corner.column_spans[12] = Vector2i(7, 8)
+	corner.min_row = 7
+	corner.max_row = 8
+	corner.total_columns = 1
+	var rooms := f._compartments
+	f._compartments = [main, corner] as Array[FloodSystem.Compartment]
+	check("weighted dry corner", is_equal_approx(g.water_ratio(), 19.0 / 22.0))
+	g._process(3)
+	check("warning", v.capsize_timer == 3 and g.voyage_ui.warning.visible)
+	main.level = 60
+	g._process(1)
+	check("decay", v.capsize_timer == 1.5 and not g.voyage_ui.warning.visible)
+	g._process(2)
+	check("floor", v.capsize_timer == 0)
+	main.level = 95
+	g._process(9.5)
+	check("not early", v.run_state == "running")
+	g._process(0.5)
+	check("capsized", v.end_reason == "capsized" and v.run_state == "game_over")
+	f._compartments = rooms
+	check("reset", g.import_state(initial))
+	h.apply_flood_damage(h.get_hull() - 1)
+	var events: EventSystem = g._event_system
+	events.trigger_card(&"salvage_ghost_lantern_buoy", g.build_event_context())
+	check("fatal choice", events.resolve_option(&"haul_copper_box") and v.end_reason == "hull_destroyed")
+	check("stop effects", not events.is_modal_open() and econ.get_spirit_jade() == 0)
+	g.import_state(initial)
+	var original: Dictionary = v.config.duplicate(true)
+	v.config.sinking.flood_capsize_threshold = 0.5
+	v.config.sinking.flood_capsize_duration_sec = 2.0
+	v.config.modes.standard.target_victory_day = 2
+	v.config.climax_rewards = {"survive_spirit_jade": 2, "no_damage_bonus_spirit_jade": 3}
+	for room in f.get_compartments():
+		room.level = 50
+	g._process(1)
+	var partial: Dictionary = JSON.parse_string(JSON.stringify(g.export_state()))
+	check("partial", v.capsize_timer == 1 and g.import_state(partial) and v.capsize_timer == 1)
+	g._process(1)
+	check("custom sink", v.end_reason == "capsized")
+	g.import_state(initial)
+	g.debug_final_day()
+	check("custom target", c.day_index == 2)
+	c.force_next_phase()
+	c.advance(c.time_left)
+	check("custom reward", econ.get_spirit_jade() == 5 and v.run_state == "victory")
+	g.import_state(initial)
+	g.debug_final_day()
+	c.force_next_phase()
+	h.apply_flood_damage(1)
+	c.advance(c.time_left)
+	check("custom base", econ.get_spirit_jade() == 2)
+	v.config = original
+	g.import_state(initial)
+	g.debug_final_day()
+	check("forecast", c.day_index == 9 and g._hud.get_weather_label_text().contains("终局大异变夜"))
+	var ctl: BuildController = g._controller
+	var crew: CrewSystem = g._crew
+	econ.add_scrap(300, ScrapEconomy.REASON_EVENT)
+	econ.add_spirit_jade(10)
+	var cell := Vector2i(4, 8)
+	ctl.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl.select_block(&"reimu_yinyang_altar_1x1")
+	check("signature", ctl.place_at(cell) and crew.get_captain_card().get("form_id", "") != "")
+	check("companion", crew.recruit_companion(&"marisa"))
+	var block: int = g._grid.get_occupant_id_at(cell)
+	var jade := econ.get_spirit_jade()
+	c.force_next_phase()
+	check("stack wired", h.get_stat_modifier_stack().has_modifier(&"voyage", &"spawn_rate_multiplier"))
+	var stacked := h.get_stat_modifier_stack().evaluate(1.0, &"spawn_rate_multiplier")
+	h.remove_stat_modifiers_by_source(&"voyage")
+	check("relative multiplier", is_equal_approx(stacked - h.get_stat_modifier_stack().evaluate(1.0, &"spawn_rate_multiplier"), 0.4))
+	g._sync_voyage()
+	check("final pressure", v.pressure(9) == 1.4 and g._hud.get_weather_label_text().contains("终局大异变夜"))
+	c.advance(c.time_left)
+	check("victory", v.run_state == "victory" and not c.is_running and g.voyage_ui.resume.visible)
+	check("perfect", econ.get_spirit_jade() == jade + 2)
+	var win: Dictionary = JSON.parse_string(JSON.stringify(g.export_state()))
+	check("restore victory", g.import_state(win) and v.run_state == "victory" and not c.is_running)
+	var hp := h.get_hull()
+	var scrap := econ.get_scrap()
+	g.continue_endless()
+	check("continue", v.has_won_standard and v.voyage_mode == "endless" and c.day_index == 10 and c.phase == GameCycle.Phase.DAY)
+	check("resources", hp == h.get_hull() and scrap == econ.get_scrap() and jade + 2 == econ.get_spirit_jade())
+	check("crew + form", crew.is_onboard(&"marisa") and crew.get_captain_card().get("form_id", "") != "")
+	check("block", block == g._grid.get_occupant_id_at(cell))
+	check("curve", v.pressure(10) > 1 and v.pressure(12) > v.pressure(10) and v.pressure(99999) == v.config.endless_scaling.max_mult)
+	for day in [10, 11, 12]:
+		c.force_next_phase()
+		check("night %d" % day, c.day_index == day and g._hud.peak_night == (day == 12))
+		c.advance(c.time_left)
+		c.force_next_phase()
+	check("endless rewards", econ.get_spirit_jade() == jade + 4 and v.run_state == "running")
+	var expected: Dictionary = v.export_state()
+	var snap: Dictionary = JSON.parse_string(JSON.stringify(g.export_state()))
+	check("round trip", g.import_state(snap) and v.export_state() == expected)
+	snap.erase("voyage")
+	check("legacy", g.import_state(snap) and v.run_state == "running" and v.voyage_mode == "standard" and not v.has_won_standard)
+	g.import_state(initial)
+	g.debug_mode_switch()
+	g.debug_final_day()
+	c.force_next_phase()
+	h.apply_flood_damage(1)
+	c.advance(c.time_left)
+	check("direct endless damaged", v.run_state == "running" and econ.get_spirit_jade() == 1 and not v.has_won_standard)
+	c.force_next_phase()
+	check("direct day ten", c.day_index == 10 and v.pressure(c.day_index) > 1)
+	g.import_state(initial)
+	g.debug_final_day()
+	c.force_next_phase()
+	h.apply_flood_damage(h.get_hull() - 1)
+	for room in f.get_compartments():
+		room.level = 90
+	c.advance(c.time_left)
+	check("fatal dawn beats victory", h.get_hull() == 0 and v.end_reason == "hull_destroyed" and econ.get_spirit_jade() == 0)
+	var loss: Dictionary = g.export_state()
+	check("restore loss", g.import_state(loss) and v.run_state == "game_over" and not c.is_running)
+	get_tree().set_meta("restart_counts", [passed, failed])
+	g.restart_voyage.call_deferred()
+
+
+# 仅推进阶段，不模拟维修操作。每次取当前合法选项中净玉最高的一项，同分取首项。
+func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
+	var c: GameCycle = g._cycle
+	var econ: ScrapEconomy = g._economy
+	var ledger: Array = []
+	g.set_auto_day_events_enabled(true)
+	for day in range(1, 10):
+		if day > 1:
+			c.force_next_phase()
+		resolve_best(g._event_system, ledger, day)
+		if prayer:
+			check("daily prayer", g.perform_day_prayer())
+		else:
+			g.perform_day_salvage()
+			resolve_best(g._event_system, ledger, day)
+		c.force_next_phase()
+		if not perfect and g.voyage.climax(day):
+			g._hazards.apply_flood_damage(1)
+		c.advance(c.time_left)
+	print("ECON prayer=", prayer, " perfect=", perfect, " total=", econ.get_spirit_jade(), " ledger=", ledger)
+	check("nine days", g.voyage.run_state == "victory" and g.voyage.survived_days == 9)
+	check("climax income", g.voyage.jade_earned == (6 if perfect else 3))
+
+
+func resolve_best(events: EventSystem, ledger: Array, day: int) -> void:
+	if not events.is_modal_open():
+		return
+	var best := -999
+	var choice := &""
+	var card := events.get_active_card()
+	for option: Dictionary in card.options:
+		if not option.unlocked:
+			continue
+		var value := 0
+		for effect: Dictionary in option.effects:
+			if effect.type == "add_spirit_jade":
+				value += int(effect.params.amount)
+		if value > best:
+			best = value
+			choice = option.id
+	if best != 0:
+		ledger.append([day, card.id, best])
+	check("resolve " + String(card.id), events.resolve_option(choice))

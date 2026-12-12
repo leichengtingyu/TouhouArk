@@ -59,10 +59,7 @@
 			}
 		],
 		"hazard_night_jade_reward": {
-			"day_interval": 3,
-			"min_weather_chips": 1,
-			"max_allowed_hull_loss": 0,
-			"reward_amount": 1
+			"min_weather_chips": 1
 		}
 	},
 	"flood": {

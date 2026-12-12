@@ -53,12 +53,16 @@ var _day_ap_max: int = 1
 var _prayed_today: bool = false
 var _prayer_modifier_sources: Array[StringName] = []
 var _night_start_hull: int = -1
-var _pending_summary_weather_chips: int = 0
 
 
 var debug_panel: PanelContainer
 var night_paused := false
 var next_weather: StringName = &""
+
+
+var voyage := preload("res://core/voyage.gd").new()
+var voyage_ui := preload("res://scenes/voyage_overlay.gd").new()
+var restoring := false
 
 
 func _ready() -> void:
@@ -194,7 +198,10 @@ func _ready() -> void:
 	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
 	_load_day_actions_config(config)
-	_weather.configure_jade_reward(_hazard_jade_reward_cfg)
+	add_child(voyage_ui)
+	voyage_ui.setup(self)
+	EventBus.hull_changed.connect(_track_hull)
+	_sync_voyage()
 
 	_camera = get_node_or_null("CameraRig") as CameraRig
 	if _camera == null:
@@ -267,15 +274,15 @@ func _fit_view() -> void:
 
 func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if new_phase == GameCycle.Phase.NIGHT:
+		_sync_voyage()
+		voyage.night_damaged = false
+		voyage.last_hull = _hazards.get_hull()
 		_night_start_hull = _hazards.get_hull() if _hazards != null else -1
-		_pending_summary_weather_chips = 0
 		if _weather != null:
 			_weather.activate_night(_cycle.day_index if _cycle != null else 1)
 		_sync_night_pressure_context()
 	else:
-		if new_phase == GameCycle.Phase.SUMMARY and previous_phase == GameCycle.Phase.NIGHT and _weather != null and _weather.is_active():
-			var active_card: Dictionary = _weather.get_active_card()
-			_pending_summary_weather_chips = (active_card.get("chips", []) as Array).size()
+		_sync_voyage()
 		if _weather != null and _weather.is_active():
 			_weather.deactivate_night()
 	if new_phase == GameCycle.Phase.SUMMARY and previous_phase == GameCycle.Phase.NIGHT and _hazards != null:
@@ -299,7 +306,7 @@ func _sync_night_pressure_context() -> void:
 
 
 func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
-	if _player == null:
+	if _player == null or voyage.run_state != "running":
 		return
 	if new_phase != GameCycle.Phase.NIGHT and night_paused:
 		set_night_paused(false)
@@ -320,10 +327,12 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 		_hazards.clear_all_hazards()
 	if new_phase == GameCycle.Phase.SUMMARY:
 		if previous_phase == GameCycle.Phase.NIGHT and _hazards != null and _dawn_flood_damaged and _pre_dawn_hull > 0:
-			var target_hull: int = maxi(_pre_dawn_hull - _dawn_flood_damage_amount, 1)
+			var target_hull: int = maxi(_pre_dawn_hull - _dawn_flood_damage_amount, 0)
 			var excess: int = _hazards.get_hull() - target_hull
 			if excess > 0:
 				_hazards.apply_flood_damage(excess)
+				if voyage.run_state != "running":
+					return
 		if _hud != null and _flood != null:
 			var crew_report: String = _crew.build_dawn_contribution_summary() if _crew != null else ""
 			_hud.set_dawn_flood_summary(
@@ -346,7 +355,7 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 		_player.settle_for_new_day()
 		var cur_day: int = _cycle.day_index if _cycle != null else 1
 		if _weather != null:
-			_hud.peak_night = _weather.is_peak_night(cur_day)
+			_hud.peak_night = voyage.climax(cur_day)
 			_weather.draw_forecast(cur_day)
 			if next_weather != &"":
 				_weather.override_forecast(next_weather)
@@ -359,9 +368,10 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	_refresh_highlight()
 
 
-## 黎明泡水损伤：交给危机系统扣减船体耐久（保留最低存活钳制）。
+## 黎明泡水损伤：交给危机系统扣减船体耐久。
 func _on_flood_dawn_damage(amount: int) -> void:
 	if amount > 0:
+		voyage.night_damaged = true
 		_dawn_flood_damaged = true
 		_dawn_flood_damage_amount += amount
 	if _hazards != null:
@@ -373,7 +383,7 @@ func is_event_modal_open() -> bool:
 
 
 func get_effective_sim_dt(delta: float) -> float:
-	if is_event_modal_open() or night_paused:
+	if voyage.run_state != "running" or is_event_modal_open() or night_paused:
 		return 0.0
 	return maxf(delta, 0.0)
 
@@ -383,6 +393,8 @@ func _on_event_modal_opened(_event_id: StringName, _card_data: Dictionary) -> vo
 
 
 func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> void:
+	if voyage.run_state != "running":
+		return
 	_crew.refresh_forms()
 	_sync_modal_pause_state()
 
@@ -405,6 +417,8 @@ func _sync_modal_pause_state() -> void:
 
 
 func _process(delta: float) -> void:
+	if voyage.run_state != "running":
+		return
 	var sim_dt: float = get_effective_sim_dt(delta)
 	if sim_dt <= 0.0:
 		_sync_modal_pause_state()
@@ -413,6 +427,10 @@ func _process(delta: float) -> void:
 		_crew.advance(sim_dt)
 	if _flood != null:
 		_flood.advance(sim_dt)
+		if _cycle.phase != GameCycle.Phase.SUMMARY and voyage.tick(water_ratio(), sim_dt):
+			_finish("game_over", "capsized")
+			return
+		_update_warning()
 	if _weather != null and _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT:
 		_weather.tick(sim_dt)
 	if _crew != null:
@@ -505,7 +523,7 @@ func build_event_context() -> Dictionary:
 
 
 func trigger_day_start_event() -> Dictionary:
-	if _event_system == null:
+	if voyage.run_state != "running" or _event_system == null:
 		return {}
 	var card: Dictionary = _event_system.try_trigger_day_start(build_event_context())
 	_sync_modal_pause_state()
@@ -513,7 +531,7 @@ func trigger_day_start_event() -> Dictionary:
 
 
 func trigger_salvage_event() -> Dictionary:
-	if _event_system == null:
+	if voyage.run_state != "running" or _event_system == null:
 		return {}
 	var card: Dictionary = _event_system.trigger_pool(EventCardRegistry.POOL_SALVAGE, build_event_context())
 	_sync_modal_pause_state()
@@ -566,6 +584,8 @@ func is_prayed_today() -> bool:
 
 ## 行动 1：海上打捞（仅当弹窗成功开启时扣除 1 AP；无可用打捞卡时不扣 AP 并提示）。
 func perform_day_salvage() -> bool:
+	if voyage.run_state != "running":
+		return false
 	if _cycle == null or _cycle.phase != GameCycle.Phase.DAY or is_event_modal_open() or _day_ap_remaining <= 0:
 		return false
 	var card: Dictionary = trigger_salvage_event()
@@ -581,6 +601,8 @@ func perform_day_salvage() -> bool:
 
 ## 行动 2：神社祈愿（零弹窗即时生效，每日限 1 次，次日黎明自动清除）。
 func perform_day_prayer() -> bool:
+	if voyage.run_state != "running":
+		return false
 	if _cycle == null or _cycle.phase != GameCycle.Phase.DAY or is_event_modal_open() or _day_ap_remaining <= 0 or _prayed_today:
 		return false
 	_day_ap_remaining = maxi(_day_ap_remaining - 1, 0)
@@ -639,20 +661,19 @@ func _on_compartment_topology_changed(_compartment_count: int) -> void:
 
 
 func _evaluate_hazard_night_jade_reward() -> void:
-	var min_chips: int = int(_hazard_jade_reward_cfg.get("min_weather_chips", 1))
-	var max_loss: int = int(_hazard_jade_reward_cfg.get("max_allowed_hull_loss", 0))
-	var reward_amt: int = maxi(int(_hazard_jade_reward_cfg.get("reward_amount", 1)), 0)
-	var end_hull: int = mini(_pre_dawn_hull, _hazards.get_hull()) if (_hazards != null and _pre_dawn_hull >= 0) else (_hazards.get_hull() if _hazards != null else 0)
-	var hull_loss: int = maxi(_night_start_hull - end_hull, 0) if (_hazards != null and _night_start_hull >= 0) else 0
-	var chips: int = _pending_summary_weather_chips
-	_pending_summary_weather_chips = 0
-	if _cycle.was_night_skipped:
+	if _cycle.was_night_skipped or voyage.run_state != "running":
 		return
-	if _weather.is_peak_night(_cycle.day_index) and reward_amt > 0 and chips >= min_chips and hull_loss <= max_loss:
-		if _economy != null:
-			_economy.add_spirit_jade(reward_amt, &"hazard_night_reward")
-		if _hud != null:
-			_hud.set_dawn_jade_reward(reward_amt)
+	voyage.survived_days += 1
+	if not voyage.climax(_cycle.day_index):
+		return
+	var rewards: Dictionary = voyage.config.climax_rewards
+	var base := int(rewards.survive_spirit_jade)
+	var bonus := 0 if voyage.night_damaged else int(rewards.no_damage_bonus_spirit_jade)
+	_economy.add_spirit_jade(base + bonus, &"hazard_night_reward")
+	voyage.jade_earned += base + bonus
+	_hud.set_dawn_jade_reward(base, bonus)
+	if voyage.finale(_cycle.day_index):
+		_finish("victory", "standard_completed")
 
 
 ## 导出沙盒级白昼行动点与祈愿状态快照（兼容旧存档）。
@@ -814,7 +835,7 @@ func refresh_roster() -> void:
 func export_state() -> Dictionary:
 	var weather := _weather.export_state()
 	weather.rng_state = str(weather.rng_state)
-	return {"version": 1, "ship": _undo_stack.capture_snapshot("debug"), "cycle": _cycle.serialize(),
+	return {"version": 1, "voyage": voyage.export_state(), "ship": _undo_stack.capture_snapshot("debug"), "cycle": _cycle.serialize(),
 		"report": _hud.export_report(), "crew": _crew.export_state(), "weather": weather, "events": _event_system.export_state(),
 		"actions": export_day_actions_state(), "hazards": _hazards.export_state(), "player": _player.export_state(),
 		"start_hull": _night_start_hull, "surged": _flood.export_surged_windows(),
@@ -834,8 +855,15 @@ func import_state(data: Dictionary) -> bool:
 	# 直接还原各子系统，避免广播阶段切换导致重抽、黎明扣血或重复发奖。
 	_hazards.clear_all_hazards()
 	_player.set_active(false)
+	restoring = true
 	if not _undo_stack.restore_snapshot(data.ship) or not _cycle.deserialize(data.cycle):
+		restoring = false
 		return false
+	voyage.import_state(data.get("voyage", {}))
+	if not data.has("voyage"):
+		voyage.survived_days = _cycle.day_index - 1 + int(_cycle.phase == GameCycle.Phase.SUMMARY)
+		voyage.night_damaged = int(data.start_hull) > int(data.hazards.hull)
+	_set_frozen(false)
 	_undo_stack.clear()
 	_controller.set_phase(_cycle.phase)
 	_view.set_phase(_cycle.phase)
@@ -850,7 +878,8 @@ func import_state(data: Dictionary) -> bool:
 	_event_system.import_state(data.events)
 	_crew.import_state(data.crew)
 	refresh_roster()
-	_hud.peak_night = _weather.is_peak_night(_cycle.day_index)
+	_sync_night_pressure_context()
+	_sync_voyage()
 	_hud.refresh_loaded_phase(data.report)
 	_weather.import_state(data.weather)
 	_night_start_hull = int(data.start_hull)
@@ -860,4 +889,102 @@ func import_state(data: Dictionary) -> bool:
 	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
 	_camera.snap_to_target()
 	_refresh_highlight()
+	restoring = false
+	voyage.last_hull = _hazards.get_hull()
+	if voyage.run_state != "running":
+		_set_frozen(true)
+	else:
+		_track_hull(voyage.last_hull, _hazards.get_hull_max())
+		_update_warning()
 	return true
+
+
+func water_ratio() -> float:
+	return voyage.weighted(_flood.get_compartments())
+
+
+func _update_warning() -> void:
+	var ratio := water_ratio()
+	voyage_ui.warning.visible = voyage.run_state == "running" and _cycle.phase != GameCycle.Phase.SUMMARY and ratio >= voyage.config.sinking.flood_capsize_threshold
+	if voyage_ui.warning.visible:
+		voyage_ui.warning.text = "倾覆危机   水位 %.1f%%   剩余 %.1f 秒" % [ratio * 100.0, voyage.remaining()]
+
+
+func _track_hull(hp: int, _maximum: int) -> void:
+	if restoring or voyage.run_state != "running":
+		return
+	if _cycle.phase == GameCycle.Phase.NIGHT and hp < voyage.last_hull:
+		voyage.night_damaged = true
+	voyage.last_hull = hp
+	if hp <= 0 and voyage.config.sinking.hull_zero_enabled:
+		_finish("game_over", "hull_destroyed")
+
+
+func _sync_voyage() -> void:
+	var day := _cycle.day_index
+	var night := _cycle.phase == GameCycle.Phase.NIGHT
+	_hazards.lethal_flood = voyage.config.sinking.hull_zero_enabled
+	_hazard_jade_reward_cfg.day_interval = voyage.interval()
+	_weather.configure_jade_reward(_hazard_jade_reward_cfg)
+	_hud.peak_night = voyage.climax(day)
+	_hud.voyage_title = ""
+	if voyage.finale(day):
+		var cfg: Dictionary = voyage.config.endgame_night
+		_hud.voyage_title = cfg.night_title if night else cfg.forecast_title
+	_hazards.remove_stat_modifiers_by_source(&"voyage")
+	# MULT 接收相对增量。普通夜不注册空修饰器。
+	if night and voyage.pressure(day) != 1.0:
+		_hazards.set_stat_modifier(&"voyage", &"spawn_rate_multiplier", ModifierStack.Op.MULT, voyage.pressure(day) - 1.0)
+
+
+func _finish(state: String, reason: String) -> void:
+	voyage.run_state = state
+	voyage.end_reason = reason
+	_set_frozen(true)
+
+
+func _set_frozen(frozen: bool) -> void:
+	_hazards.voyage_frozen = frozen
+	_flood.voyage_frozen = frozen
+	_event_system.voyage_frozen = frozen
+	_hud.voyage_frozen = frozen
+	process_mode = Node.PROCESS_MODE_DISABLED if frozen else Node.PROCESS_MODE_INHERIT
+	if frozen:
+		_cycle.stop()
+		if debug_panel != null:
+			debug_panel.hide()
+		voyage_ui.show_result(self)
+	else:
+		voyage_ui.curtain.hide()
+
+
+func continue_endless() -> void:
+	if voyage.run_state != "victory":
+		return
+	voyage.has_won_standard = true
+	voyage.voyage_mode = "endless"
+	voyage.run_state = "running"
+	voyage.end_reason = ""
+	_set_frozen(false)
+	_cycle.is_running = true
+	_cycle.set_process(true)
+	_cycle.force_next_phase()
+
+
+func restart_voyage() -> void:
+	get_tree().reload_current_scene()
+
+
+func debug_mode_switch() -> void:
+	voyage.voyage_mode = "endless" if voyage.voyage_mode == "standard" else "standard"
+	_sync_voyage()
+	_hud._refresh_weather_label()
+
+
+func debug_final_day() -> void:
+	if is_event_modal_open():
+		return
+	if _cycle.phase == GameCycle.Phase.NIGHT:
+		_cycle.force_next_phase()
+	_cycle.day_index = voyage.target()
+	_cycle._enter_phase(GameCycle.Phase.DAY, 0.0)

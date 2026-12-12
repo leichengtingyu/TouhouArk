@@ -107,6 +107,7 @@ var _grid: GridModel = null
 var _ops: M2DeckOps = null
 var _surged_windows: Dictionary = {}
 var _config: Dictionary = {}
+var voyage_frozen := false
 var _compartments: Array[Compartment] = []
 ## 舱内格 -> 分舱 id。
 var _cell_index: Dictionary = {}
@@ -1687,7 +1688,7 @@ func step(delta: float) -> void:
 
 ## 推进破洞漏水、抽水泵排水、过载缓冲倒计时与跳闸判定。
 func advance(delta: float) -> void:
-	if _grid == null or delta <= 0.0:
+	if voyage_frozen or _grid == null or delta <= 0.0:
 		return
 	var changed: bool = _pump_modifiers.tick(delta) > 0 or _stat_modifiers.tick(delta) > 0
 
@@ -1849,6 +1850,8 @@ func apply_dawn_settlement() -> Dictionary:
 			damaged = true
 	if damaged:
 		dawn_damage_requested.emit(DAWN_DAMAGE_AMOUNT)
+		if voyage_frozen:
+			return {"damaged": true, "drained": 0.0, "power_restored": false}
 
 	var ratio: float = clampf(get_value("dawn_drain_ratio"), 0.0, 1.0)
 	var drained: float = 0.0
