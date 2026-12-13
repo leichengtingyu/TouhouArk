@@ -112,6 +112,7 @@
 		{
 			"id": "wall_gear_1x1",
 			"display_name": "墙挂件",
+			"hide_from_build_bar": true,
 			"size": { "x": 1, "y": 1 },
 			"blocking": false,
 			"speed_multiplier": 1.0,

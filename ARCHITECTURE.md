@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M4-2 船体物理与大船画布 · 开发基线 ed674f9（m4-step1-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M4-UX1 宽屏与核心 UI · 开发基线 681d8a7（m4-step2-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -9,6 +9,15 @@ Godot 4.7.2 stable · M4-2 船体物理与大船画布 · 开发基线 ed674f9�
 - **阶段**　`core/game_cycle.gd` 管理 DAY → NIGHT → SUMMARY。白天操作见 `scenes/hud_day_actions.gd` 和 `scenes/build_controller.gd`，夜间危机与战报见 `entities/hazards/hazard_manager.gd`，修复契约见同目录 `interactable.gd`。
 - **模拟**　主场景 `_process()` 取 `get_effective_sim_dt(delta)`。正步长依次推进船员和积水，仅在 NIGHT 调用天气系统的 `tick()`。
 - **暂停**　事件弹窗打开时模拟步长归零。`_sync_modal_pause_state()` 同时控制周期、危机、玩家、建造输入和相机。新增独立处理帧的节点也要检查暂停与恢复。输入优先级为模态弹窗 → HUD 按钮 → 镜头 → 世界交互。
+
+## M4-UX1 宽屏与交互
+
+- **逻辑坐标**　`project.godot` 采用 1280×720、`canvas_items`、`expand`。布局与鼠标拾取均使用逻辑视口，缩小窗口时用 `get_visible_rect()` 判界。CameraRig 总览按船体包围盒缩放，上下各留 80px，左右各留 16px，平移保留原船体外扩限制。标题、航程结算、事件与蓝图使用全屏遮罩和 CenterContainer。
+- **HUD**　顶部 56px 容纳状态行、选中提示与居中吃水读数。常规工具贴底占 40px，船员条、镜头胶囊与白昼行动区上移。F1 默认收起，展开宽 344px、距右 12px、距底 188px，只纵向滚动。左侧 `special_build_drawer.gd` 独立开合，角标按当前解锁数统计。点击卡片发出 `block_selection_requested`，达到每船上限后仍可悬停查看说明。
+- **方块卡**　`hide_from_build_bar` 为可选布尔值，默认 false。只控制建造按钮，不改变注册、快捷键索引、放置或存档。`unlock_quote` 为可选字符串，默认为空。两者由 BlockCatalog 读入 BlockDefinition。费用取 build.furniture 或卡片 cost 和 spirit_jade_cost。家具按归属船员与 required_flag 判定，进化联动读取 CrewForms 对应的 required_block_id、evolution_name、evolution_summary、min_stats 和 required_flag。
+- **招募**　`blueprint_unlock_modal.gd` 只接收新同伴登船通知。事件内先记录登船顺序，等 `event_modal_closed` 后按最终解锁状态依次展示，事件外招募直接检查。开局船长仅亮角标。弹窗沿用沙盒模拟与输入冻结，点击确认或按 Enter、空格、Esc 继续。无头默认不启用展示，专项场景挂树前显式设置 `blueprints.enabled`。
+- **选项**　事件级条件仍过滤抽卡池。选项快照含 `unlocked`、`visible`、`lock_reason`。未通过的公开条件按芯片顺序列出原因，角色与设施名称来自注册表。选项指定 `hide_if_locked: true` 或有未通过的内部标记条件时隐藏。置灰按钮禁用，`resolve_option()` 同时检查快照解锁状态和实时条件。已保存的待选事件继续使用原快照。
+- **验收**　`tests/test_ux1_layout_selfcheck.tscn` 覆盖宽屏、缩窗、F1、卡带注入、抽屉、招募队列、事件锁定原因与全部正式事件弹窗边界。
 
 ## M3-4a 航程协议
 
@@ -58,7 +67,7 @@ Godot 4.7.2 stable · M4-2 船体物理与大船画布 · 开发基线 ed674f9�
 - 全船跨度取各层最左至最右的闭区间。超宽第一格采用 `first_outer_wave_mult`，此后每格增加 `wave_step`，封顶于 `max_outer_wave_mult`。触达全船任一端点的水密舱均为外缘，同一舱只计一次。
 - `buoyancy_draft` 按底层已建列（每列一格底板）计算浮力。总重为各层已建列自重、每个占位实例的重量和各舱积水重量之和。`block_weights` 按方块 ID 覆盖默认重量。积水按舱内格数乘水位比例再乘满格水重。总重除以不低于 1 的浮力得到吃水比。`tiers` 从 0 起按 `min_ratio` 升序排列，等于阈值即进入新档。
 - FloodSystem 在拓扑变化和快照恢复后重算结构，发布水位前重算水重。只有换档或重建时才替换 ModifierStack 的 `ship.wave` 和 `ship.draft` 来源。破口、舷窗涌水按分舱生效，外缘和底舱的 MULT 增量相加。触及底层地板的分舱（含打通的中庭）另修正 `hazard.repair_seconds` 与 `crew.move_speed`，船长和同伴共享。独立上舱免底舱惩罚。
-- 正式存档、F1 和撤销共用原快照，不写入派生读数。恢复旧网格时向右扩容，已有第五层仍参与分舱及计重，禁止再加盖第五层。`scenes/ship_readout.gd` 在右下显示档位、跨度和悬停实价。F1 显示分项倍率，物理自检见 `tests/test_ship_physics_selfcheck.tscn`。
+- 正式存档、F1 和撤销共用原快照，不写入派生读数。恢复旧网格时向右扩容，已有第五层仍参与分舱及计重，禁止再加盖第五层。`scenes/ship_readout.gd` 在顶部居中显示档位、跨度和悬停实价。F1 显示分项倍率，物理自检见 `tests/test_ship_physics_selfcheck.tscn`。
 
 ## M4-1 船长与招募协议
 
@@ -94,7 +103,7 @@ Godot 4.7.2 stable · M4-2 船体物理与大船画布 · 开发基线 ed674f9�
 | 船员 | `data/crew/<card_id>.json`，一角一卡，共 8 张 | `core/crew_card_registry.gd` → CrewSystem 与通用词条。旧 `data/crew_cards.json` 已移除。 |
 | 事件 | `data/events/<pool>/<theme_pack>.json` | `core/event_card_registry.gd` → EventSystem。池名为 salvage、day_start、milestone。包格式为 `{"version":1,"cards":[...]}`。 |
 | 天气 | `data/weather_cards.json` | `core/weather_card_registry.gd` → `core/weather_system.gd`。天气和事件分别注入种子。 |
-| 家具 | `data/blocks_data.json` | `entities/blocks/` 下的 BlockCatalog、BlockDefinition 提供定义，BlockVisual 按 art_key 绘制。常规与特殊页签见 `scenes/hud.gd`。分类拆仓是后续扩量方案。 |
+| 家具 | `data/blocks_data.json` | `entities/blocks/` 下的 BlockCatalog、BlockDefinition 提供定义，BlockVisual 按 art_key 绘制。常规建造条见 `scenes/hud.gd`，专属家具见 `data/blocks/signature/` 与左侧蓝图抽屉。 |
 
 新增内容优先组合已有参数、条件和原子效果。禁止按具体内容 ID 写业务分支。单包不超过 500 行。新增数据驱动系统用虚构卡验证从读取到执行与显示的完整路径。
 

@@ -3,6 +3,7 @@
 	"cards": [
 		{
 			"id": "satori_third_eye_desk_1x1",
+			"unlock_quote": "你在想，电箱千万别再跳了。嗯，这个愿望倒是不难办。",
 			"name": "地灵殿读心观象仪",
 			"category": "special",
 			"size": [1, 1],

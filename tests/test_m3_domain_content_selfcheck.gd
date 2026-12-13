@@ -157,29 +157,29 @@ func _test_build_bar_tabs_and_click_safety() -> void:
 	var tab_special: Button = hud.get_build_tab_button("special")
 	var cap_btn: Button = hud.get_special_furniture_button(&"emergency_capacitor_1x1")
 	var pot_btn: Button = hud.get_special_furniture_button(&"big_fat_fish_pot_1x1")
-	var crate_btn: Button = hud.get("_furniture_buttons").get(&"crate_1x1", null) as Button
+	var mat_btn: Button = hud.get("_furniture_buttons").get(&"mat_2x1", null) as Button
 
 	_check("默认处于常规页签且顶栏总高度保持 56px 未膨胀",
 		hud.get_build_tab() == "normal" \
 		and is_equal_approx(SandboxHud.get_total_height(), 56.0) \
 		and tab_normal != null and tab_special != null \
-		and crate_btn != null and crate_btn.visible \
+		and mat_btn != null and mat_btn.visible \
 		and cap_btn != null and not cap_btn.visible)
 
-	# 解锁 big_fat_fish_pot 旗标后，特殊页签亮起暖金提示点
+	# 解锁 big_fat_fish_pot 旗标后，蓝图抽屉亮起暖金提示点
 	var st: Dictionary = ev_sys.export_state()
 	(st["flags"] as Dictionary)["unlocked_big_fat_fish_pot"] = true
 	ev_sys.import_state(st)
 	hud.refresh_special_furniture_buttons()
-	_check("事件解锁限定蓝图后特殊页签亮起暖金提示点", hud.is_special_tab_dot_visible())
+	_check("事件解锁限定蓝图后蓝图抽屉亮起暖金提示点", hud.is_special_tab_dot_visible())
 
-	# 切入特殊页签：提示点熄灭、常规按钮隐藏、特殊家具按钮显露并带真图图标与 Tooltip
+	# 切入蓝图抽屉：提示点熄灭、常规按钮保留、特殊家具按钮显露并带真图图标与 Tooltip
 	var cap_id_before: int = cap_btn.get_instance_id()
 	tab_special.pressed.emit()
-	_check("切入特殊页签后提示点自动熄灭、常规按钮隐藏、特殊按钮与真图图标显示",
+	_check("切入蓝图抽屉后提示点自动熄灭、常规按钮保留、特殊按钮与真图图标显示",
 		hud.get_build_tab() == "special" \
 		and not hud.is_special_tab_dot_visible() \
-		and not crate_btn.visible \
+		and mat_btn.visible \
 		and cap_btn.visible and cap_btn.icon != null \
 		and pot_btn != null and pot_btn.visible and pot_btn.icon != null \
 		and cap_btn.tooltip_text.contains("应急蓄电柜"))
@@ -346,7 +346,7 @@ func _test_crew_migration_recruitment_and_full_strip() -> void:
 	_check("满编指令仅显示全局职责", hud.get_crew_stance_text().count("[") == 1 and not hud.get_crew_stance_text().contains("/"))
 	EventBus.placement_rejected.emit(&"occupied", Vector2i.ZERO, Vector2i.ONE)
 	var status: Label = hud.get("_status_label") as Label
-	_check("建造错误保留完整提示", hud.get_status_text().begins_with("无法放置：") and status.tooltip_text == status.text and hud.get_status_row_min_width() <= 756.0)
+	_check("建造错误保留完整提示", hud.get_status_text().begins_with("无法放置：") and status.tooltip_text == status.text and hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
 	_check("3 名同伴全部登船且 HudCrewStrip 同步渲染 3 枚不越界按钮",
 		crew.get_companion_count() == 3 \
 		and crew.get_companion(&"nitori") != null \

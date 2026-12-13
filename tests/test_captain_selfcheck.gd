@@ -77,7 +77,7 @@ func _run() -> void:
 		get_window().size == VIEWPORT_SIZE and nav._captain_options.get_child_count() == cards.size() + 1
 		and _button(nav, "Captain_test_passenger") == null and _button(nav, "Captain_reimu").button_pressed
 		and _button(nav, "Captain_reimu").icon != null)
-	var bounds := Rect2(Vector2.ZERO, Vector2(VIEWPORT_SIZE))
+	var bounds := get_viewport().get_visible_rect()
 	_check("captain row can scroll and leaves both mode buttons visible",
 		scroll.get_h_scroll_bar().visible and bounds.encloses(scroll.get_global_rect())
 		and bounds.encloses(standard.get_global_rect()) and bounds.encloses(endless.get_global_rect())

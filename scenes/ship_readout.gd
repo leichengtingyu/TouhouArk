@@ -10,11 +10,9 @@ func _init(physics: ShipPhysics, controller: BuildController) -> void:
 	_controller = controller
 	name = "ShipReadout"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	offset_right = -8
-	offset_bottom = -34
+	set_anchors_preset(Control.PRESET_CENTER_TOP)
+	grow_horizontal = Control.GROW_DIRECTION_BOTH
+	offset_top = SandboxHud.HUD_HEIGHT
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	add_theme_font_size_override("font_size", 14)
 	add_theme_constant_override("outline_size", 5)

@@ -139,7 +139,7 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	var color_text: String = str(entry.get("color", "#FFFFFF"))
 	definition.color = Color.html(color_text) if Color.html_is_valid(color_text) else Color.WHITE
 	definition.note = str(entry.get("note", ""))
-	for field: String in ["is_power_source", "consumes_power"]:
+	for field: String in ["is_power_source", "consumes_power", "hide_from_build_bar"]:
 		if typeof(entry.get(field, false)) != TYPE_BOOL:
 			return null
 		definition.set(field, entry.get(field, false))
@@ -158,5 +158,8 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	var tab_str: String = str(entry.get("build_tab", "normal")).strip_edges()
 	definition.build_tab = tab_str if tab_str != "" else "normal"
 	definition.short_name = str(entry.get("short_name", "")).strip_edges()
+	if not entry.get("unlock_quote", "") is String:
+		return null
+	definition.unlock_quote = str(entry.get("unlock_quote", "")).strip_edges()
 	definition.description = str(entry.get("description", "")).strip_edges()
 	return definition

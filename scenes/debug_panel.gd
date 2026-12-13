@@ -41,10 +41,10 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	mouse_force_pass_scroll_events = false
 	set_anchors_preset(Control.PRESET_RIGHT_WIDE)
-	offset_left = -418
+	offset_left = -356
 	offset_right = -12
 	offset_top = 88
-	offset_bottom = -16
+	offset_bottom = -188
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color("101d2aed")
 	bg.set_corner_radius_all(8)
@@ -54,11 +54,12 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	add_child(box)
 	box.add_child(_mode)
 	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(scroll)
 	scroll.add_child(_body)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_voyage_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_status)
 	_status.clip_text = true
 	_status.text = "就绪"
@@ -69,7 +70,7 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	var row := _row()
 	_seed_input.placeholder_text = "输入 64 位整数种子"
 	_seed_input.max_length = 20
-	_seed_input.custom_minimum_size.x = 185
+	_seed_input.custom_minimum_size.x = 146
 	_seed_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_seed_input)
 	_seed_input.text_submitted.connect(func(_value: String) -> void: _restart_with_seed())
@@ -148,6 +149,7 @@ func _row() -> HBoxContainer:
 
 func _button(parent: Control, caption: String, action: Callable) -> Button:
 	var button := Button.new()
+	button.add_theme_font_size_override("font_size", 14)
 	button.text = caption
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_NONE
@@ -164,7 +166,8 @@ func _dropdown(menu: OptionButton, caption: String) -> void:
 	label.modulate = Color("96b8d4")
 	_body.add_child(label)
 	menu.fit_to_longest_item = false
-	menu.clip_text = true
+	menu.clip_text = false
+	menu.add_theme_font_size_override("font_size", 12)
 	menu.focus_mode = Control.FOCUS_NONE
 	_body.add_child(menu)
 
@@ -178,7 +181,7 @@ func _fill(menu: OptionButton, cards: Array[Dictionary]) -> void:
 		var id := StringName(card.id)
 		if menu == _crew_list and (id == _crew.get_captain_id() or not card.role_tags.has(CrewCardRegistry.ROLE_COMPANION)):
 			continue
-		var caption := "%s - %s" % [id, card.title] if menu == _event_list else str(card.name)
+		var caption := str(card.title) if menu == _event_list else str(card.name)
 		menu.add_item(caption)
 		menu.set_item_metadata(menu.item_count - 1, id)
 		if menu == _weather_list and id == _host.next_weather:
@@ -280,7 +283,7 @@ func _sync_mode() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not (OS.has_feature("editor") or OS.is_debug_build()) or _events.is_modal_open():
+	if not (OS.has_feature("editor") or OS.is_debug_build()) or _host.is_event_modal_open():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F1:
@@ -296,7 +299,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or tool == Tool.NONE or _events.is_modal_open():
+	if not visible or tool == Tool.NONE or _host.is_event_modal_open():
 		return
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		get_viewport().set_input_as_handled()

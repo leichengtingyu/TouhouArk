@@ -3,7 +3,6 @@ extends Node
 ##
 ## 用法：godot --headless --path <项目目录> res://tests/test_m3_events_selfcheck.tscn
 
-const VIEWPORT_SIZE: Vector2 = Vector2(768.0, 640.0)
 
 var _passed: int = 0
 var _failed: int = 0
@@ -674,10 +673,10 @@ func _test_headliner_seawater_filter_end_to_end() -> void:
 	econ.add_spirit_jade(1, ScrapEconomy.REASON_EVENT)
 	_check("奉纳玉 +1 后 HUD 同步刷新", econ.get_spirit_jade() == 1 and hud.get_spirit_jade_text() == "奉纳玉 1")
 
-	# 检查带顶栏奉纳玉后的 768px 顶栏宽度仍合法
-	_check("顶栏接入「奉纳玉」后宽度仍在 756px 安全区内且总高度 <= 56px",
-		hud.get_status_row_min_width() <= 756.0 \
-		and hud.get_main_button_right_edge() <= VIEWPORT_SIZE.x \
+	# 检查带顶栏奉纳玉后的 视口 顶栏宽度仍合法
+	_check("顶栏接入「奉纳玉」后宽度仍在视口安全区内且总高度 <= 56px",
+		hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0 \
+		and hud.get_main_button_right_edge() <= get_viewport().get_visible_rect().size.x \
 		and SandboxHud.get_total_height() <= 56.0)
 
 	sandbox.free()
@@ -947,8 +946,8 @@ func _test_real_sandbox_cross_day_auto_popup_and_summary_hud() -> void:
 		and not hud.get_status_text().contains("新同伴登船"))
 	_check("SUMMARY 顶栏左侧状态标签右边界 <= 指令[C] 按钮左边界（零像素重叠）",
 		stance_rect.size.x > 0.0 and status_rect.end.x <= stance_rect.position.x + 0.01)
-	_check("SUMMARY 顶栏行内容不溢出且主按钮仍在 768px 视口内",
-		not hud.is_status_row_overflowing() and hud.get_main_button_right_edge() <= VIEWPORT_SIZE.x)
+	_check("SUMMARY 顶栏行内容不溢出且主按钮仍在视口内",
+		not hud.is_status_row_overflowing() and hud.get_main_button_right_edge() <= get_viewport().get_visible_rect().size.x)
 	_check("SUMMARY 期间不会提前弹出白昼事件", not ev_sys.is_modal_open())
 
 	# SUMMARY -> Day 2 白昼：milestone 高优事件自动弹出

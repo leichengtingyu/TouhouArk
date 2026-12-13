@@ -26,6 +26,8 @@ var art_key: String = ""
 ## 建造栏所属页签（"normal" / "special"）。
 var build_tab: String = "normal"
 ## 建造栏短名（可选）。
+var hide_from_build_bar := false
+var unlock_quote := ""
 var short_name: String = ""
 ## 建造栏效果说明（可选）。
 var description: String = ""

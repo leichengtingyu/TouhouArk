@@ -494,7 +494,7 @@ func _test_hud_weather_and_summary_denoise() -> void:
 		hud.is_weather_label_visible() \
 		and hud.get_weather_label_text().contains("今晚海况：测试酸雾（酸蚀脉冲）") \
 		and hud.get_weather_tooltip_text().contains("酸雾测试说明文案"))
-	_check("DAY 阶段顶栏宽度仍在 756px 安全区内", hud.get_status_row_min_width() <= 756.0)
+	_check("DAY 阶段顶栏宽度仍在视口安全区内", hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
 	_check("DAY 阶段选中标签可见", hud.is_selection_label_visible())
 
 	# 切入 NIGHT：海况短标签融入夜间概览区，预警横幅显示约 3.0s 后自动隐藏，且不阻断输入
@@ -835,7 +835,7 @@ func _test_night_preview_cleanup_and_weather_badge_unclipped() -> void:
 		hud.is_weather_label_visible() \
 		and hud.get_weather_label_text().contains("今晚海况：雷暴狂涛预警（高层直击+暴雨）") \
 		and not hud.is_weather_label_clipped() \
-		and hud.get_status_row_min_width() <= 756.0 \
+		and hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0 \
 		and badge_rect.end.y <= safe_top)
 
 	sandbox.free()

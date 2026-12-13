@@ -10,7 +10,7 @@ extends Control
 
 const HUD_PAPER_KEY: String = "hud_panel_paper"
 const PAPER_MARGIN_PX: float = 22.0
-const MODAL_WIDTH: float = 440.0
+const MODAL_WIDTH: float = 560.0
 const ILLUSTRATION_SIZE: Vector2 = Vector2(368.0, 207.0)
 const SPEAKER_BADGE_SIZE: Vector2 = Vector2(54.0, 54.0)
 const EVENT_SPRITE_DIR: String = "res://assets/sprites/events"
@@ -347,7 +347,7 @@ func _build_ui() -> void:
 	_body_label = Label.new()
 	_body_label.name = "EventBodyLabel"
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body_label.add_theme_font_size_override("font_size", 11)
+	_body_label.add_theme_font_size_override("font_size", 14)
 	_body_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(_body_label)
 
@@ -589,7 +589,7 @@ func _rebuild_options(options: Array) -> void:
 		var opt: Dictionary = opt_var as Dictionary
 		var unlocked: bool = bool(opt.get("unlocked", true))
 		var hide_if_locked: bool = bool(opt.get("hide_if_locked", false))
-		if not unlocked and hide_if_locked:
+		if not opt.get("visible", true) or (not unlocked and hide_if_locked):
 			continue
 
 		var opt_id: StringName = opt.get("id", &"") as StringName
@@ -603,11 +603,13 @@ func _rebuild_options(options: Array) -> void:
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.disabled = not unlocked
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
-		btn.add_theme_font_size_override("font_size", 11)
+		btn.add_theme_font_size_override("font_size", 14)
 		if hint_text != "":
 			btn.text = "%s  —  %s" % [label_text, hint_text]
 		else:
 			btn.text = label_text
+		if not unlocked:
+			btn.text = str(opt.get("lock_reason", "")) + " " + btn.text
 		_apply_option_button_style(btn, unlocked)
 		btn.pressed.connect(_on_option_pressed.bind(opt_id))
 		_options_box.add_child(btn)

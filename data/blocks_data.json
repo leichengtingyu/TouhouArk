@@ -2,6 +2,7 @@
 	"blocks": [
 		{
 			"id": "crate_1x1",
+			"hide_from_build_bar": true,
 			"display_name": "1×1 阻挡箱",
 			"size": { "x": 1, "y": 1 },
 			"blocking": true,
@@ -20,6 +21,7 @@
 		},
 		{
 			"id": "bulkhead_2x2",
+			"hide_from_build_bar": true,
 			"display_name": "2×2 大型阻挡墙",
 			"size": { "x": 2, "y": 2 },
 			"blocking": true,
@@ -57,6 +59,7 @@
 		},
 		{
 			"id": "seawater_filter_1x1",
+			"unlock_quote": "海水进来还得白白舀出去？交给河童的过滤机，水可得物尽其用！",
 			"required_crew_onboard": "nitori",
 			"display_name": "魔改海水过滤器",
 			"short_name": "滤水器",
@@ -137,6 +140,7 @@
 		},
 		{
 			"id": "palanquin_anchor_2x1",
+			"unlock_quote": "从前我用这只锚沉船。今天，就让它替大家稳住浪头吧。",
 			"required_crew_onboard": "murasa",
 			"display_name": "圣辇船镇流锚",
 			"short_name": "镇流锚",
@@ -164,6 +168,7 @@
 		},
 		{
 			"id": "frost_freezer_1x1",
+			"unlock_quote": "把水冻起来就不会漏啦！……抽水泵也冻住了？",
 			"required_crew_onboard": "cirno",
 			"display_name": "凝霜冰柜",
 			"short_name": "冰柜",

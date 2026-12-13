@@ -31,7 +31,7 @@ func _ready() -> void:
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 	offset_right = -8.0
-	offset_bottom = -34.0
+	offset_bottom = -78.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	var panel_sb: StyleBoxFlat = StyleBoxFlat.new()
@@ -56,7 +56,7 @@ func _ready() -> void:
 	_ap_label.text = "白昼行动：1/1"
 	_ap_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_ap_label.add_theme_font_size_override("font_size", 11)
+	_ap_label.add_theme_font_size_override("font_size", 14)
 	_ap_label.add_theme_color_override("font_color", COLOR_NORMAL)
 	vbox.add_child(_ap_label)
 
@@ -85,7 +85,7 @@ func _make_action_button(text: String, node_name: String, bg: Color) -> Button:
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.custom_minimum_size = Vector2(96.0, 24.0)
-	btn.add_theme_font_size_override("font_size", 11)
+	btn.add_theme_font_size_override("font_size", 14)
 	btn.add_theme_color_override("font_color", COLOR_NORMAL)
 	btn.add_theme_color_override("font_disabled_color", COLOR_MUTED)
 	var states: Dictionary = {
@@ -140,7 +140,7 @@ func _apply_state() -> void:
 		_ensure_children_ignore_mouse(_prayer_button)
 	var min_sz: Vector2 = get_combined_minimum_size()
 	offset_right = -8.0
-	offset_bottom = -34.0
+	offset_bottom = -78.0
 	offset_left = offset_right - min_sz.x
 	offset_top = offset_bottom - min_sz.y
 	size = min_sz

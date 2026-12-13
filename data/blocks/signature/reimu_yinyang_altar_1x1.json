@@ -3,6 +3,7 @@
 	"cards": [
 		{
 			"id": "reimu_yinyang_altar_1x1",
+			"unlock_quote": "这次阴阳玉替你堵漏。至于赛钱，你知道该往哪儿投吧？",
 			"name": "博丽阴阳玉座",
 			"display_name": "博丽阴阳玉座",
 			"short_name": "阴阳玉座",

@@ -7,19 +7,16 @@ extends CanvasLayer
 ## 战报一旦送达就锁存到当天结束（进入 DAY 才清除），
 ## 因此阶段切换、其它提示都不会把它清空或遮挡。
 ##
-## 排版约束（M2 Step 1.7）：视口只有 768px 宽，顶部状态栏与建造工具栏都做了
-## 字号与间距收紧，保证最右侧的「修补船体 (10)」按钮 100% 完整露出。
-
-const HUD_HEIGHT: float = 30.0
-const TOOLBAR_HEIGHT: float = 26.0
-const STATUS_FONT_SIZE: int = 11
-const TOOLBAR_FONT_SIZE: int = 9
-const ROW_SEPARATION: int = 4
-const TOOLBAR_SEPARATION: int = 0
-## 顶栏左右两侧的内边距（视口只有 768px，能省则省）。
+## 顶部 56px 包含状态行与船体读数，建造条独立贴底。
+const HUD_HEIGHT: float = 34.0
+const TOOLBAR_HEIGHT: float = 40.0
+const STATUS_FONT_SIZE: int = 14
+const TOOLBAR_FONT_SIZE: int = 14
+const ROW_SEPARATION: int = 10
+const TOOLBAR_SEPARATION: int = 5
 const ROW_SIDE_MARGIN: float = 4.0
 ## 按钮样式盒的内容内边距：默认主题的左右边距太宽，会把最右侧按钮挤出视口。
-const BUTTON_MARGIN_X: float = 1.0
+const BUTTON_MARGIN_X: float = 5.0
 const BUTTON_MARGIN_Y: float = 1.0
 const HUD_PAPER_KEY: String = "hud_panel_paper"
 const HUD_PAPER_MARGIN_PX: float = 22.0
@@ -130,23 +127,22 @@ var _event_modal: EventModal = null
 var _event_system: EventSystem = null
 ## M3 Step 2b 外挂白昼行动点面板与限定家具副栏、黎明保底奉纳玉提示。
 var _day_actions: HudDayActions = null
-var _special_furniture_row: HBoxContainer = null
+var drawer: SpecialBuildDrawer
 var _special_furniture_meta: Dictionary = {}
 var _dawn_jade_reward_text: String = ""
-## M3 Step 3b 建造栏常规/特殊双页签（零顶栏高度膨胀）。
+## 旧页签查询接口映射到左侧抽屉开合。
 var _grid: GridModel = null
 var _active_build_tab: String = "normal"
 var _build_tab_normal_btn: Button = null
 var _build_tab_special_btn: Button = null
 var _special_tab_dot: ColorRect = null
 var _special_tab_has_new_unlock: bool = false
-var _known_unlocked_flags: Dictionary = {}
-var _normal_tab_buttons: Array[Button] = []
+var _known_blueprints: Dictionary = {}
 
 
-## HUD 占掉的总高度（状态栏 + 工具栏），给 GridView 留顶部留白用。
+## 顶部状态与读数安全区。
 static func get_total_height() -> float:
-	return HUD_HEIGHT + TOOLBAR_HEIGHT
+	return 56.0
 
 
 func setup(catalog: Dictionary, cycle: GameCycle) -> void:
@@ -184,7 +180,8 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_row.add_child(_day_label)
 	_row.add_child(_phase_label)
 	_row.add_child(_timer_label)
-	_row.add_child(_selection_label)
+	_panel.add_child(_selection_label)
+	_selection_label.position = Vector2(8, HUD_HEIGHT)
 	_row.add_child(_wrap_label_with_icon(_hull_label, "hud_icon_hull"))
 
 	# 状态栏吃掉剩余宽度并开启裁剪：再长的提示也不会把右侧按钮挤出屏幕。
@@ -296,27 +293,31 @@ func enable_m2(config: Dictionary) -> void:
 	var cost_platform: int = ConfigLoader.get_int(build, "build_platform", 3)
 	var cost_partition: int = ConfigLoader.get_int(build, "build_partition", 3)
 
-	_panel.offset_bottom = HUD_HEIGHT + TOOLBAR_HEIGHT
+	_panel.offset_bottom = get_total_height()
 
 	_toolbar_row = HBoxContainer.new()
-	_toolbar_row.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_toolbar_row.offset_top = HUD_HEIGHT
-	_toolbar_row.offset_bottom = HUD_HEIGHT + TOOLBAR_HEIGHT
+	add_child(_toolbar_row)
+	move_child(_toolbar_row, _event_modal.get_index())
+	_toolbar_row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_toolbar_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_toolbar_row.offset_top = -TOOLBAR_HEIGHT
+	_toolbar_row.offset_bottom = -4
 	_toolbar_row.offset_left = ROW_SIDE_MARGIN
 	_toolbar_row.offset_right = -ROW_SIDE_MARGIN
 	_toolbar_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toolbar_row.add_theme_constant_override("separation", TOOLBAR_SEPARATION)
-	_panel.add_child(_toolbar_row)
+	drawer = SpecialBuildDrawer.new()
+	add_child(drawer)
+	move_child(drawer, _event_modal.get_index())
 
-	_normal_tab_buttons.clear()
-	_build_tab_normal_btn = _make_button("常规")
+	_build_tab_normal_btn = _make_button("收起蓝图  ‹")
 	_build_tab_normal_btn.name = "BuildTabNormal"
 	_build_tab_normal_btn.pressed.connect(func() -> void: set_build_tab("normal"))
-	_toolbar_row.add_child(_build_tab_normal_btn)
+	drawer.cards.add_child(_build_tab_normal_btn)
 
 	_build_tab_special_btn = _make_button("特殊")
 	_build_tab_special_btn.name = "BuildTabSpecial"
-	_build_tab_special_btn.pressed.connect(func() -> void: set_build_tab("special"))
+	_build_tab_special_btn.pressed.connect(func() -> void: set_build_tab("normal" if drawer.expanded else "special"))
 	_special_tab_dot = ColorRect.new()
 	_special_tab_dot.name = "SpecialTabDot"
 	_special_tab_dot.color = Color(1.0, 0.82, 0.25, 1.0)
@@ -329,7 +330,10 @@ func enable_m2(config: Dictionary) -> void:
 	_special_tab_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_special_tab_dot.visible = false
 	_build_tab_special_btn.add_child(_special_tab_dot)
-	_toolbar_row.add_child(_build_tab_special_btn)
+	drawer.add_child(_build_tab_special_btn)
+	drawer.move_child(_build_tab_special_btn, 0)
+	_build_tab_special_btn.custom_minimum_size.y = 34
+	_build_tab_special_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 	var furniture_costs: Dictionary = ConfigLoader.get_dict(build, "furniture")
 	var hull_config: Dictionary = ConfigLoader.get_dict(config, "hull")
@@ -339,12 +343,14 @@ func enable_m2(config: Dictionary) -> void:
 	for index: int in range(furniture_ids.size()):
 		var block_id: StringName = furniture_ids[index]
 		var definition: BlockDefinition = BlockCatalog.get_definition(_catalog, block_id)
+		if definition != null and definition.hide_from_build_bar:
+			continue
 		var name_text: String = definition.display_name if definition != null else str(block_id)
 		if definition != null and not definition.short_name.is_empty():
 			name_text = definition.short_name
 		var furniture_cost: int = ConfigLoader.get_int(furniture_costs, str(block_id), 0)
 		var icon: String = "hud_icon_pump" if definition != null and definition.traits.has(FloodSystem.PUMP_TRAIT) else ""
-		_add_furniture_button("%d%s%d" % [index + 1, name_text, furniture_cost], block_id, icon)
+		_add_furniture_button("[%d] %s · %d" % [index + 1, name_text, furniture_cost], block_id, icon)
 
 	# 建造工具：按钮末尾字母提示快捷键。
 	var key_labels: Array = BuildController.TOOL_KEY_LABELS
@@ -361,12 +367,10 @@ func enable_m2(config: Dictionary) -> void:
 	_undo_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_undo_button.pressed.connect(func() -> void: undo_requested.emit())
 	_toolbar_row.add_child(_undo_button)
-	_normal_tab_buttons.append(_undo_button)
 
 	_repair_button = _make_button("修补船体 (%d)" % _repair_cost)
 	_repair_button.pressed.connect(func() -> void: repair_requested.emit())
 	_toolbar_row.add_child(_repair_button)
-	_normal_tab_buttons.append(_repair_button)
 	_refresh_repair_button()
 	_refresh_undo_button()
 	_refresh_toolbar_highlights()
@@ -387,7 +391,6 @@ func _add_tool_button(text: String, mode: int, icon_key: String = "") -> void:
 	else:
 		button.pressed.connect(func() -> void: EventBus.build_mode_changed.emit(mode))
 	_toolbar_row.add_child(button)
-	_normal_tab_buttons.append(button)
 
 
 ## 家具选择按钮：只发请求信号，由建造交互层决定能不能选。
@@ -396,7 +399,6 @@ func _add_furniture_button(text: String, block_id: StringName, icon_key: String 
 	_furniture_buttons[block_id] = button
 	button.pressed.connect(func() -> void: EventBus.block_selection_requested.emit(block_id))
 	_toolbar_row.add_child(button)
-	_normal_tab_buttons.append(button)
 
 
 func _make_button(text: String, icon_key: String = "", icon_px: int = HUD_TOOLBAR_ICON_SIZE) -> Button:
@@ -828,6 +830,8 @@ func _refresh_undo_button() -> void:
 	var is_day: bool = (_phase == GameCycle.Phase.DAY)
 	if _toolbar_row != null:
 		_toolbar_row.visible = is_day
+	if drawer != null:
+		drawer.visible = is_day
 	if _undo_button == null:
 		return
 	_undo_button.visible = is_day
@@ -972,14 +976,14 @@ func _refresh_status() -> void:
 	elif _phase == GameCycle.Phase.SUMMARY:
 		_status_label.size_flags_stretch_ratio = 1.0
 		_status_label.text = _report_text if _report_active else ""
-		_status_label.visible = (_status_label.text != "")
+		_status_label.visible = true
 	else:
 		_status_label.size_flags_stretch_ratio = 1.25
 		if _report_active:
 			_status_label.text = _report_text
 		else:
 			_status_label.text = _hint_text
-		_status_label.visible = (_status_label.text != "")
+		_status_label.visible = true
 	_status_label.tooltip_text = _status_label.text
 	_status_label.mouse_filter = Control.MOUSE_FILTER_PASS if _status_label.text.begins_with("无法放置") else Control.MOUSE_FILTER_IGNORE
 	_refresh_weather_label()
@@ -1293,8 +1297,8 @@ func _build_camera_capsule() -> void:
 	_camera_capsule_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_camera_capsule_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_camera_capsule_button.offset_right = -8.0
-	_camera_capsule_button.offset_bottom = -4.0
-	_camera_capsule_button.offset_top = -26.0
+	_camera_capsule_button.offset_bottom = -48.0
+	_camera_capsule_button.offset_top = -70.0
 	_camera_capsule_button.custom_minimum_size = Vector2(0.0, 22.0)
 	_camera_capsule_button.focus_mode = Control.FOCUS_NONE
 	_camera_capsule_button.tooltip_text = "点击或按 Tab 切换视角（总览 / 跟随灵梦）· 滚轮光标缩放 · 右键/中键拖拽 · Home 复位"
@@ -1375,6 +1379,7 @@ func bind_crew_system(crew: CrewSystem) -> void:
 	if _crew_system != null:
 		_crew_stance_name = _crew_system.get_stance_name()
 	_refresh_crew_stance_capsule()
+	refresh_special_furniture_buttons()
 	if _crew_strip != null:
 		_crew_strip.bind_crew_system(crew)
 	if _event_modal != null and _crew_system != null:
@@ -1478,12 +1483,14 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var scrap_cost: int = int(furniture_costs.get(id_str, entry.get("cost", 0)))
 		var max_per_ship: int = maxi(int(entry.get("max_per_ship", 0)), 0)
 		var def: BlockDefinition = BlockCatalog.get_definition(_catalog, bid)
+		if def != null and def.hide_from_build_bar:
+			continue
 		var full_title: String = def.display_name if def != null else str(entry.get("display_name", id_str))
 		var short_name: String = def.short_name if (def != null and def.short_name != "") else str(entry.get("short_name", full_title))
 		var art_key: String = def.art_key if (def != null and def.art_key != "") else str(entry.get("art_key", ""))
 		var desc_text: String = def.description if (def != null and def.description != "") else str(entry.get("description", str(entry.get("note", full_title))))
 		var size_vec: Vector2i = def.size if def != null else BlockCatalog._parse(entry).size
-		var base_label: String = ("%s %d+%d玉" % [short_name, scrap_cost, jade_cost]) if jade_cost > 0 else ("%s %d" % [short_name, scrap_cost])
+		var base_label := "%s  ·  %d 废料 + %d 玉" % [short_name, scrap_cost, jade_cost]
 
 		var btn: Button = _make_button(base_label, "", 22)
 		btn.name = "SpecialFurniture_%s" % id_str
@@ -1493,16 +1500,18 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 			if icon_tex != null:
 				btn.icon = icon_tex
 				btn.expand_icon = true
-				btn.add_theme_constant_override("icon_max_width", 22)
+				btn.add_theme_constant_override("icon_max_width", 54)
 				btn.add_theme_constant_override("h_separation", 2)
 		var cap_text: String = ("限 %d 座" % max_per_ship) if max_per_ship > 0 else "不限"
-		var cost_text: String = ("%d 废料 + %d 奉纳玉" % [scrap_cost, jade_cost]) if jade_cost > 0 else ("%d 废料" % scrap_cost)
+		var cost_text := "%d 废料 + %d 奉纳玉" % [scrap_cost, jade_cost]
 		btn.tooltip_text = "%s（%d×%d · %s）\n花费：%s\n%s" % [full_title, size_vec.x, size_vec.y, cap_text, cost_text, desc_text]
 		var tt_theme: Theme = Theme.new()
 		tt_theme.set_font_size("font_size", "TooltipLabel", 14)
 		btn.theme = tt_theme
-		btn.pressed.connect(func() -> void: EventBus.block_selection_requested.emit(bid))
-		_toolbar_row.add_child(btn)
+		btn.pressed.connect(func() -> void:
+			EventBus.block_selection_requested.emit(bid)
+			set_build_tab("normal"))
+		drawer.add_card(btn)
 		_furniture_buttons[bid] = btn
 		_special_furniture_meta[bid] = {
 			"art_key": art_key,
@@ -1510,6 +1519,8 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 			"required_flag": req_flag,
 			"max_per_ship": max_per_ship,
 			"base_label": base_label,
+			"details": btn.tooltip_text, "title": full_title, "effect": desc_text,
+			"quote": def.unlock_quote if def != null else "",
 		}
 
 
@@ -1560,10 +1571,10 @@ func _count_placed_block_on_grid(block_id: StringName) -> int:
 
 func refresh_special_furniture_buttons() -> void:
 	var is_special_tab: bool = (_active_build_tab == "special")
-	for nbtn: Button in _normal_tab_buttons:
-		if nbtn != null and is_instance_valid(nbtn):
-			nbtn.visible = not is_special_tab
-
+	if drawer == null:
+		return
+	drawer.set_expanded(is_special_tab)
+	var count := 0
 	for bid_var: Variant in _special_furniture_meta.keys():
 		var bid: StringName = bid_var as StringName
 		var btn: Button = _furniture_buttons.get(bid, null) as Button
@@ -1574,18 +1585,22 @@ func refresh_special_furniture_buttons() -> void:
 		var unlocked: bool = (req_flag == "") or (_event_system != null and _event_system.has_flag(req_flag))
 		if meta.owner != &"":
 			unlocked = unlocked and _crew_system != null and _crew_system.is_onboard(meta.owner)
-		if req_flag != "" and unlocked and not _known_unlocked_flags.has(req_flag):
-			_known_unlocked_flags[req_flag] = true
+		meta.unlocked = unlocked
+		if unlocked:
+			count += 1
+		if unlocked and not _known_blueprints.has(bid):
+			_known_blueprints[bid] = true
 			if not is_special_tab:
 				_special_tab_has_new_unlock = true
 		var max_per_ship: int = int(meta.get("max_per_ship", 0))
-		var base_label: String = str(meta.get("base_label", ""))
 		var placed: int = _count_placed_block_on_grid(bid)
 		var at_cap: bool = (max_per_ship > 0 and placed >= max_per_ship)
 		btn.disabled = at_cap
-		btn.text = ("%s(已建)" % base_label) if at_cap else base_label
+		if unlocked:
+			drawer.describe(btn, bid, meta, _crew_system, placed, at_cap)
 		btn.visible = is_special_tab and unlocked
 
+	_build_tab_special_btn.text = "  %s  蓝图  ·  %d   " % ["‹" if is_special_tab else "›", count]
 	if _special_tab_dot != null:
 		_special_tab_dot.visible = _special_tab_has_new_unlock and not is_special_tab
 	if _build_tab_normal_btn != null:
@@ -1763,7 +1778,7 @@ func _build_weather_badge() -> void:
 	_weather_label.name = "WeatherForecastLabel"
 	_weather_label.clip_text = false
 	_weather_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_weather_label.add_theme_font_size_override("font_size", STATUS_FONT_SIZE)
+	_weather_label.add_theme_font_size_override("font_size", 13)
 	var badge_sb: StyleBoxFlat = StyleBoxFlat.new()
 	badge_sb.bg_color = Color(0.10, 0.13, 0.19, 0.88)
 	badge_sb.border_color = Color(0.42, 0.54, 0.70, 0.78)

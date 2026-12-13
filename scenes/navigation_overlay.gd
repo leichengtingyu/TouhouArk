@@ -23,6 +23,9 @@ var _launching := false
 
 func setup(host: Node) -> void:
 	_host = host
+	var menu: Button = host._hud._make_button("系统 [Esc]")
+	host._hud._row.add_child(menu)
+	menu.pressed.connect(show_menu)
 	layer = 110
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_curtain)
@@ -46,7 +49,7 @@ func setup(host: Node) -> void:
 	_captain_picker.add_child(picker_label)
 	var scroll := ScrollContainer.new()
 	scroll.name = "CaptainScroll"
-	scroll.custom_minimum_size = Vector2(440, 150)
+	scroll.custom_minimum_size = Vector2(720, 150)
 	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	_captain_picker.add_child(scroll)

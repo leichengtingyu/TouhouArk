@@ -215,7 +215,7 @@ func _test_safe_overview_framing() -> void:
 	var f_custom: Dictionary = cam.compute_safe_overview_frame(wide_hull, VIEWPORT_SIZE)
 	_check("configure() 外部覆写安全区即时生效", is_equal_approx((f_custom["safe_rect"] as Rect2).position.y, 120.0))
 	_check("CAMERA_CONFIG 默认常量未被覆写污染", is_equal_approx(float(CameraRig.CAMERA_CONFIG["safe_margin_top"]), 80.0))
-	_check("HUD 胶囊未挤占顶部状态栏/工具栏", hud != null and hud.get_toolbar_min_width() <= 760.0)
+	_check("HUD 胶囊未挤占顶部状态栏/工具栏", hud != null and hud.get_toolbar_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
 
 	sandbox.free()
 
@@ -476,7 +476,8 @@ func _test_x_key_delete_mode_and_hud_sync() -> void:
 	var controller: BuildController = sandbox.get("_controller") as BuildController
 	var hud: SandboxHud = sandbox.get("_hud") as SandboxHud
 	var economy: ScrapEconomy = sandbox.get("_economy") as ScrapEconomy
-	cam.set_viewport_size_override(VIEWPORT_SIZE)
+	var live_size := get_viewport().get_visible_rect().size
+	cam.set_viewport_size_override(live_size)
 	cam.snap_to_target()
 	economy.add_scrap(100, &"test_setup")
 
@@ -493,7 +494,7 @@ func _test_x_key_delete_mode_and_hud_sync() -> void:
 		hud.is_remove_button_highlighted() and hud.get_remove_button() != null and hud.get_remove_button().text.contains("[X]"))
 
 	# 左键单击执行删除
-	var cell_screen: Vector2 = cam.world_to_screen((Vector2(target_cell) + Vector2(0.5, 0.5)) * float(grid.cell_size), VIEWPORT_SIZE)
+	var cell_screen: Vector2 = cam.world_to_screen((Vector2(target_cell) + Vector2(0.5, 0.5)) * float(grid.cell_size), live_size)
 	var left_del: InputEventMouseButton = InputEventMouseButton.new()
 	left_del.button_index = MOUSE_BUTTON_LEFT
 	left_del.pressed = true
@@ -546,7 +547,8 @@ func _test_mouse_picking_precision_under_zoom_and_pan() -> void:
 	var view: GridView = sandbox.get("_view") as GridView
 	var controller: BuildController = sandbox.get("_controller") as BuildController
 	var economy: ScrapEconomy = sandbox.get("_economy") as ScrapEconomy
-	cam.set_viewport_size_override(VIEWPORT_SIZE)
+	var live_size := get_viewport().get_visible_rect().size
+	cam.set_viewport_size_override(live_size)
 	_build_three_decks(sandbox)
 	economy.add_scrap(200, &"test_setup")
 
@@ -573,7 +575,7 @@ func _test_mouse_picking_precision_under_zoom_and_pan() -> void:
 		var all_cells_exact: bool = true
 		for cell: Vector2i in test_cells:
 			var world_center: Vector2 = (Vector2(cell) + Vector2(0.5, 0.5)) * float(grid.cell_size)
-			var screen_pt: Vector2 = cam.world_to_screen(world_center, VIEWPORT_SIZE)
+			var screen_pt: Vector2 = cam.world_to_screen(world_center, live_size)
 			var picked: Vector2i = view.viewport_point_to_grid(screen_pt)
 			if picked != cell:
 				all_cells_exact = false
@@ -587,7 +589,7 @@ func _test_mouse_picking_precision_under_zoom_and_pan() -> void:
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
 	controller.select_block(&"crate_1x1")
 	var place_cell: Vector2i = Vector2i(6, 5)
-	var place_screen: Vector2 = cam.world_to_screen((Vector2(place_cell) + Vector2(0.5, 0.5)) * float(grid.cell_size), VIEWPORT_SIZE)
+	var place_screen: Vector2 = cam.world_to_screen((Vector2(place_cell) + Vector2(0.5, 0.5)) * float(grid.cell_size), live_size)
 
 	var hover_ev: InputEventMouseMotion = InputEventMouseMotion.new()
 	hover_ev.position = place_screen
@@ -956,8 +958,8 @@ func _test_undo_multistep_and_capacity_limit() -> void:
 		controller._try_remove_m2(Vector2i(4, 8))
 	_check("连续压栈 24 步后栈深严格封顶 MAX_UNDO_STEPS (20)",
 		undo_stack.get_count() == BuildUndoStack.MAX_UNDO_STEPS and hud.get_undo_button_text() == "撤销 (20) [Ctrl+Z]")
-	_check("20 步显示下工具栏宽度仍未溢出 768px",
-		hud.get_toolbar_min_width() <= 760.0 and hud.get_repair_button_right_edge() <= 768.0)
+	_check("20 步显示下工具栏宽度仍未溢出视口",
+		hud.get_toolbar_min_width() <= get_viewport().get_visible_rect().size.x - 8.0 and hud.get_repair_button_right_edge() <= get_viewport().get_visible_rect().size.x)
 
 	sandbox.free()
 
@@ -1300,7 +1302,7 @@ func _test_crew_stances_antistack_and_whitebox() -> void:
 	var stance_btn: Button = hud.get_crew_stance_button()
 	_check("HUD 存在可点击指令胶囊且启用 MOUSE_FILTER_STOP",
 		stance_btn != null and stance_btn.mouse_filter == Control.MOUSE_FILTER_STOP)
-	_check("指令胶囊不挤爆顶栏宽度（<= 756px）", hud.get_status_row_min_width() <= 756.0)
+	_check("指令胶囊不挤爆顶栏宽度", hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
 
 	var c_ev: InputEventKey = InputEventKey.new()
 	c_ev.keycode = CrewSystem.STANCE_CYCLE_KEY
@@ -2238,9 +2240,9 @@ func _test_step4a_dynamic_difficulty_and_ux() -> void:
 	_check("生成 1 个危机后黑夜顶栏实时更新为 危机 1/4",
 		hazards.spawn_at(&"leak", Vector2i(4, 8)) \
 		and hud.get_status_text() == "危机 1/4 · 压力 1.00x")
-	_check("黑夜顶栏未撑破安全区高度且主按钮仍在 768px 视口内",
-		hud.get_status_row_min_width() <= VIEWPORT_SIZE.x \
-		and hud.get_main_button_right_edge() <= VIEWPORT_SIZE.x \
+	_check("黑夜顶栏未撑破安全区高度且主按钮仍在视口内",
+		hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0 \
+		and hud.get_main_button_right_edge() <= get_viewport().get_visible_rect().size.x \
 		and SandboxHud.get_total_height() <= 56.0)
 
 	# (c) 动态注入 3 张虚构测试同伴卡（零角色 ID 硬编码），验证动态入夜压力提升 + 同格确定性水平错位
@@ -2456,7 +2458,7 @@ func _test_step4b_member_override_and_crew_strip() -> void:
 	_check("HudCrewStrip 位于左下角安全区（不越界、不撞顶栏、不撞右下角镜头胶囊）",
 		strip_rect.position.x >= 0.0 \
 		and strip_rect.position.y >= SandboxHud.get_total_height() \
-		and strip_rect.end.y <= VIEWPORT_SIZE.y \
+		and strip_rect.end.y <= get_viewport().get_visible_rect().size.y \
 		and not strip_rect.intersects(cam_rect))
 
 	# 验证点击事件严格吞掉且默认标签为「跟全局」，并等待一帧完成真实 Control 布局

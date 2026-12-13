@@ -71,6 +71,7 @@ var launch_captain_id: StringName = &""
 var crew_registry_override: CrewCardRegistry
 var formal_save_path := ""
 var show_navigation := false
+var blueprints := BlueprintUnlockModal.new()
 var session := preload("res://scenes/voyage_session.gd").new()
 var _navigation_blocked := false
 
@@ -199,6 +200,7 @@ func _ready() -> void:
 	_weather.setup(_flood, _hazards, null, run_seed)
 
 	_event_system = EventSystem.new()
+	_event_system.block_catalog = catalog
 	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, run_seed)
 	_controller.crew = _crew
 	_crew.forms.events = _event_system
@@ -264,6 +266,8 @@ func _ready() -> void:
 	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20 · 奉纳玉 0”，
 	# 不再停在 “--” 空值占位上。
 	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
+	blueprints.setup(_hud, interactive)
+	blueprints.changed.connect(_sync_modal_pause_state)
 	add_child(session)
 	session.setup(self, interactive)
 
@@ -397,7 +401,7 @@ func _on_flood_dawn_damage(amount: int) -> void:
 
 
 func is_event_modal_open() -> bool:
-	return _event_system != null and _event_system.is_modal_open()
+	return blueprints.visible or (_event_system != null and _event_system.is_modal_open())
 
 
 func get_effective_sim_dt(delta: float) -> float:
@@ -414,6 +418,7 @@ func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> vo
 	if voyage.run_state != "running":
 		return
 	_crew.refresh_forms()
+	blueprints.flush()
 	_sync_modal_pause_state()
 
 
@@ -482,6 +487,7 @@ func _on_companion_recruited(card_id: StringName, _display_name: String) -> void
 	var state: CrewSystem.CompanionState = _crew.get_companion(card_id)
 	if state == null:
 		return
+	blueprints.recruited(card_id, _event_system.is_modal_open())
 	var actor: CompanionActor = CompanionActor.new()
 	actor.name = "Companion_%s" % str(card_id)
 	_crew_layer.add_child(actor)

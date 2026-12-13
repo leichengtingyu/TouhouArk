@@ -16,6 +16,7 @@ var _registry: EventCardRegistry = null
 var _economy: ScrapEconomy = null
 var _flood: FloodSystem = null
 var _hazards: HazardManager = null
+var block_catalog: Dictionary = {}
 var _crew: CrewSystem = null
 var _weather: WeatherSystem = null
 var _ops: M2DeckOps = null
@@ -470,6 +471,35 @@ func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: Strin
 	return eligible[eligible.size() - 1]
 
 
+func _lock_reason(chip: Dictionary, context: Dictionary) -> String:
+	var p: Dictionary = chip.params
+	match chip.type:
+		EventCardRegistry.COND_MIN_SCRAP:
+			return "废料不足：需 %d" % p.amount
+		EventCardRegistry.COND_MIN_SPIRIT_JADE:
+			return "奉纳玉不足：需 %d" % p.amount
+		EventCardRegistry.COND_MIN_DECK_CELLS:
+			return "甲板不足：需 %d 格" % p.cells
+		EventCardRegistry.COND_FREE_SLOT:
+			return "需空余同伴席位"
+		EventCardRegistry.COND_BLOCK_COUNT:
+			var block := BlockCatalog.get_definition(block_catalog, StringName(p.block_id))
+			return "需建成 %s × %d" % [block.display_name if block else "指定设施", p.count]
+		EventCardRegistry.COND_CREW_ONBOARD, EventCardRegistry.COND_CREW_NOT_ONBOARD:
+			var roster: CrewSystem = context.get("crew", _crew)
+			var card := roster.get_registry().get_card(StringName(p.card_id)) if roster else {}
+			return "需 %s %s" % [card.get("name", "指定同伴"), "在船" if chip.type == EventCardRegistry.COND_CREW_ONBOARD else "不在船"]
+		EventCardRegistry.COND_MIN_DAY:
+			return "需第 %d 天起" % p.day
+		EventCardRegistry.COND_MAX_DAY:
+			return "仅限前 %d 天" % p.day
+		EventCardRegistry.COND_FORECAST_HAS_CHIP:
+			return "当前海况不符"
+		EventCardRegistry.COND_HAS_CREW_TRAIT:
+			return "缺少所需的船员特性"
+	return ""
+
+
 func _open_event(card: Dictionary, day: int, eval_ctx: Dictionary) -> Dictionary:
 	if voyage_frozen:
 		return {}
@@ -480,9 +510,19 @@ func _open_event(card: Dictionary, day: int, eval_ctx: Dictionary) -> Dictionary
 		if not (opt_var is Dictionary):
 			continue
 		var opt: Dictionary = (opt_var as Dictionary).duplicate(true)
-		var unlocked: bool = evaluate_conditions(opt.get("conditions", []) as Array, eval_ctx)
-		opt["unlocked"] = unlocked
-		opt["visible"] = unlocked or not bool(opt.get("hide_if_locked", false))
+		var reasons := PackedStringArray()
+		var internal := false
+		for chip: Dictionary in opt.get("conditions", []):
+			if evaluate_condition(chip, eval_ctx):
+				continue
+			var reason := _lock_reason(chip, eval_ctx)
+			if reason.is_empty():
+				internal = true
+			else:
+				reasons.append("[%s]" % reason)
+		opt["unlocked"] = reasons.is_empty() and not internal
+		opt["visible"] = opt.unlocked or (not internal and not opt.get("hide_if_locked", false))
+		opt["lock_reason"] = " ".join(reasons)
 		eval_opts.append(opt)
 	evaluated["options"] = eval_opts
 

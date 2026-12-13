@@ -28,7 +28,7 @@ const CAMERA_CONFIG: Dictionary = {
 	"follow_default_zoom": 1.10,
 	"zoom_step": 0.10,
 	"safe_margin_top": 80.0,
-	"safe_margin_bottom": 30.0,
+	"safe_margin_bottom": 80.0,
 	"safe_margin_left": 16.0,
 	"safe_margin_right": 16.0,
 	"smooth_speed": 10.0,
@@ -533,7 +533,7 @@ func _resolve_viewport_size(explicit_size: Vector2 = Vector2.ZERO) -> Vector2:
 		var rect_size: Vector2 = get_viewport_rect().size
 		if rect_size.x > 0.0 and rect_size.y > 0.0:
 			return rect_size
-	return Vector2(768.0, 640.0)
+	return Vector2(1280.0, 720.0)
 
 
 func _emit_zoom_if_needed(force: bool = false) -> void:

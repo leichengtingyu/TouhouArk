@@ -1502,8 +1502,8 @@ func _test_hud_layout() -> void:
 	_rebuild_world()
 	_check("工具栏有承重舱壁与高架平台按钮", _hud.has_structure_buttons())
 	_check("修船按钮文案完整", _hud.get_repair_button_text() == "修补船体 (10)")
-	_check("工具栏最小宽度不超过视口", _hud.get_toolbar_min_width() <= 756.0)
-	_check("顶部状态栏最小宽度不超过视口", _hud.get_status_row_min_width() <= 756.0)
+	_check("工具栏最小宽度不超过视口", _hud.get_toolbar_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
+	_check("顶部状态栏最小宽度不超过视口", _hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
 
 
 func _test_platform_chain_anchor() -> void:
@@ -1728,7 +1728,9 @@ func _test_ladder_top_clamp() -> void:
 
 
 func _test_hud_768_layout() -> void:
-	print("[step1.7b 768px 顶栏]")
+	print("[step1.7b 768px 窗口]")
+	var previous := get_window().size
+	get_window().size = Vector2i(768, 640)
 	_rebuild_world()
 	_check("工具栏有承重舱壁与高架平台按钮", _hud.has_structure_buttons())
 	_check("修船按钮文案完整", _hud.get_repair_button_text() == "修补船体 (10)")
@@ -1737,17 +1739,18 @@ func _test_hud_768_layout() -> void:
 	_hud.refresh_now(12, 12, 155)
 	_check("废料显示 3 位数", _hud.get_scrap_text() == "废料 155")
 	_check("船体显示 2 位数", _hud.get_hull_text() == "船体 12/12")
-	_check("工具栏最小宽度不超过可用宽度", _hud.get_toolbar_min_width() <= 760.0)
-	_check("顶部状态栏最小宽度不超过可用宽度", _hud.get_status_row_min_width() <= 760.0)
+	_check("工具栏最小宽度不超过可用宽度", _hud.get_toolbar_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
+	_check("顶部状态栏最小宽度不超过可用宽度", _hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
 
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var repair_right: float = _hud.get_repair_button_right_edge()
 	var main_right: float = _hud.get_main_button_right_edge()
-	_check("修补船体按钮完整露出（右边缘不超出 768）", repair_right > 0.0 and repair_right <= 768.0)
-	_check("状态栏主按钮完整露出（右边缘不超出 768）", main_right > 0.0 and main_right <= 768.0)
+	_check("修补船体按钮完整露出（右边缘不超出视口）", repair_right > 0.0 and repair_right <= get_viewport().get_visible_rect().size.x)
+	_check("状态栏主按钮完整露出（右边缘不超出视口）", main_right > 0.0 and main_right <= get_viewport().get_visible_rect().size.x)
 	var repair_rect: Rect2 = _hud.get_repair_button_rect()
-	_check("修补船体按钮完整可见（宽度正常且不出界）", repair_rect.size.x > 40.0 and repair_rect.position.x >= 0.0 and repair_rect.end.x <= 768.0)
+	_check("修补船体按钮完整可见（宽度正常且不出界）", repair_rect.size.x > 40.0 and repair_rect.position.x >= 0.0 and repair_rect.end.x <= get_viewport().get_visible_rect().size.x)
+	get_window().size = previous
 
 
 ## M2 Step 1.7c —— 挑高大厅横向承重：同层甲板横向连通，拆楼板不再被误判成结构断开。

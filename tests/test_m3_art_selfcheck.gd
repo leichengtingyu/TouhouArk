@@ -1516,8 +1516,8 @@ func _test_batch3_blocks_and_hud_art() -> void:
 	_check("HUD 11 枚图标全部成功接入", all_hud_icons_wired)
 	_check("接入图标与和纸面板后 HUD 安全区总高度与宽度不越界",
 		is_equal_approx(SandboxHud.get_total_height(), 56.0) \
-		and hud.get_status_row_min_width() <= 756.0 \
-		and hud.get_toolbar_min_width() <= 756.0)
+		and hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0 \
+		and hud.get_toolbar_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
 
 	hud._on_breaker_tripped()
 	var alert_sb: StyleBox = hud._alert_label.get_theme_stylebox("normal")

@@ -3,6 +3,7 @@
 	"cards": [
 		{
 			"id": "remilia_parasol_stand_1x1",
+			"unlock_quote": "把伞架安在这里。趁我喝完这杯红茶，应该就能修好了吧？",
 			"name": "红魔防潮阳伞座",
 			"display_name": "红魔防潮阳伞座",
 			"short_name": "阳伞座",
