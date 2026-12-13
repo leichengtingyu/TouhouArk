@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7")
 [autoload]
 
 EventBus="*res://core/event_bus.gd"
+AudioManager="*res://scenes/audio_manager.gd"
 
 [display]
 

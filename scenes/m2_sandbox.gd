@@ -58,6 +58,8 @@ var _night_start_hull: int = -1
 
 var debug_panel: PanelContainer
 var night_paused := false
+var night_speed_mult := 1.0
+var feedback := preload("res://scenes/night_feedback.gd").new()
 var next_weather: StringName = &""
 
 
@@ -261,6 +263,10 @@ func _ready() -> void:
 		_hud.move_child(debug_panel, _hud.get_event_modal().get_index())
 		debug_panel.picking_changed.connect(_player.set_interaction_blocked)
 		debug_panel.setup(self, _cycle, _economy, _crew, _weather, _event_system, _flood, _hazards, _view, _grid)
+	for participant in [_cycle, _hazards, _player]:
+		participant.simulation_clock = get_effective_sim_dt
+	add_child(feedback)
+	feedback.setup(self)
 	_cycle.start()
 	_reset_day_actions_for_new_day()
 	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20 · 奉纳玉 0”，
@@ -330,7 +336,8 @@ func _sync_night_pressure_context() -> void:
 func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if _player == null or voyage.run_state != "running":
 		return
-	if new_phase != GameCycle.Phase.NIGHT and night_paused:
+	if new_phase != GameCycle.Phase.NIGHT:
+		night_speed_mult = 1.0
 		set_night_paused(false)
 	if new_phase == GameCycle.Phase.NIGHT:
 		next_weather = &""
@@ -368,6 +375,7 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 			)
 		if previous_phase == GameCycle.Phase.NIGHT:
 			_evaluate_hazard_night_jade_reward()
+			feedback.report()
 		_refresh_day_actions_ui()
 	else:
 		_refresh_day_actions_ui()
@@ -407,7 +415,7 @@ func is_event_modal_open() -> bool:
 func get_effective_sim_dt(delta: float) -> float:
 	if voyage.run_state != "running" or is_event_modal_open() or night_paused or _navigation_blocked:
 		return 0.0
-	return maxf(delta, 0.0)
+	return maxf(delta, 0.0) * (night_speed_mult if _cycle.phase == GameCycle.Phase.NIGHT else 1.0)
 
 
 func _on_event_modal_opened(_event_id: StringName, _card_data: Dictionary) -> void:
@@ -424,13 +432,18 @@ func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> vo
 
 func _sync_modal_pause_state() -> void:
 	var modal_open: bool = is_event_modal_open()
+	if modal_open or _navigation_blocked or voyage.run_state != "running":
+		night_paused = false
+		night_speed_mult = 1.0
+		_controller.stroke.clear()
+	feedback.refresh_controls()
 	if _cycle != null:
 		_cycle.set_process(not modal_open and not night_paused and _cycle.is_running)
 	if _hazards != null:
 		_hazards.set_process(not modal_open and not night_paused)
 	if _player != null:
-		_player.set_process(not modal_open)
-		_player.set_process_unhandled_input(not modal_open)
+		_player.set_process(not modal_open and not night_paused)
+		_player.set_process_unhandled_input(not modal_open and not night_paused)
 	if _controller != null:
 		_controller.set_process_unhandled_input(not modal_open)
 	if _camera != null:
@@ -471,6 +484,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not key_event.pressed or key_event.echo:
 		return
 	if key_event.ctrl_pressed or key_event.meta_pressed or key_event.alt_pressed:
+		return
+	if _cycle.phase == GameCycle.Phase.NIGHT and key_event.keycode in [KEY_SPACE, KEY_F]:
+		feedback.toggle(key_event.keycode)
+		get_viewport().set_input_as_handled()
 		return
 	if key_event.keycode == CrewSystem.STANCE_CYCLE_KEY:
 		_crew.cycle_stance()
@@ -698,6 +715,7 @@ func _evaluate_hazard_night_jade_reward() -> void:
 	var bonus := 0 if voyage.night_damaged else int(rewards.no_damage_bonus_spirit_jade)
 	_economy.add_spirit_jade(base + bonus, &"hazard_night_reward")
 	voyage.jade_earned += base + bonus
+	feedback.bonus = bonus
 	_hud.set_dawn_jade_reward(base, bonus)
 	if voyage.finale(_cycle.day_index):
 		_finish("victory", "standard_completed")
@@ -785,7 +803,10 @@ func _on_undo_requested() -> void:
 func _on_player_repair_held(delta: float) -> void:
 	if _hazards == null or _player == null:
 		return
+	var before := _hazards.get_repairs()
 	_player.execute_prioritized_interact(delta, _hazards)
+	if _hazards.get_repairs() > before:
+		feedback.barks.say(_crew.get_captain_id(), "repair", _player)
 
 
 func _on_build_mode_changed(_mode: int) -> void:
@@ -869,6 +890,7 @@ func export_state() -> Dictionary:
 		"report": _hud.export_report(), "crew": _crew.export_state(), "weather": weather, "events": events,
 		"actions": export_day_actions_state(), "hazards": _hazards.export_state(), "player": _player.export_state(),
 		"start_hull": _night_start_hull, "surged": _flood.export_surged_windows(),
+		"night_stats": feedback.export_stats(), "night_speed": night_speed_mult,
 		"paused": night_paused, "next_weather": String(next_weather)}
 
 
@@ -917,6 +939,8 @@ func import_state(data: Dictionary) -> bool:
 	_night_start_hull = int(data.start_hull)
 	next_weather = StringName(data.next_weather)
 	import_day_actions_state(data.actions)
+	feedback.restore_stats(data.get("night_stats", {}))
+	night_speed_mult = 2.0 if _cycle.phase == GameCycle.Phase.NIGHT and data.get("night_speed") == 2.0 else 1.0
 	set_night_paused(data.paused)
 	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
 	_camera.snap_to_target()
@@ -938,6 +962,7 @@ func water_ratio() -> float:
 func _update_warning() -> void:
 	var ratio := water_ratio()
 	voyage_ui.warning.visible = voyage.run_state == "running" and _cycle.phase != GameCycle.Phase.SUMMARY and ratio >= voyage.config.sinking.flood_capsize_threshold
+	feedback.warning(voyage_ui.warning.visible)
 	if voyage_ui.warning.visible:
 		voyage_ui.warning.text = "倾覆危机   水位 %.1f%%   剩余 %.1f 秒" % [ratio * 100.0, voyage.remaining()]
 
@@ -982,6 +1007,7 @@ func _set_frozen(frozen: bool) -> void:
 	_hud.voyage_frozen = frozen
 	_sync_navigation_process()
 	if frozen:
+		_sync_modal_pause_state()
 		_cycle.stop()
 		if debug_panel != null:
 			debug_panel.hide()
@@ -1005,6 +1031,7 @@ func continue_endless() -> void:
 
 func set_navigation_blocked(blocked: bool) -> void:
 	_navigation_blocked = blocked
+	_sync_modal_pause_state()
 	_sync_navigation_process()
 	if blocked:
 		voyage_ui.curtain.hide()

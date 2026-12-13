@@ -12,6 +12,9 @@ extends Node
 ## 格子类型或占格数据发生变化（放置/移除方块、改格子类型）。
 signal grid_changed
 
+## 结构建造实际扣费并落地后派发。
+signal structure_built
+
 ## 一个方块成功占格。block_id 对应 blocks_data.json 里的 id。
 signal block_placed(block_id: StringName, origin: Vector2i, occupant_id: int)
 

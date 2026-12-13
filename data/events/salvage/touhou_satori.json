@@ -10,8 +10,8 @@
 			"cooldown_days": 3,
 			"title": "地底来客的无声忠告",
 			"body": "海雾里漂来一艘挂着暖色纸灯笼的深色小舟，舟中的少女始终没有开口，胸前那只暗红的第三只眼却直直望向你的底舱。片刻后，她抬手在雾里指了指船身某处——正是你整晚最担心会漏的那道缝。\n她没有说话，你心里却清清楚楚响起了她的声音：“……那里。今晚会漏。”",
-			"illustration_key": "evt_bg_salvage_calm",
-			"speaker_card_id": "",
+			"illustration_key": "evt_bg_salvage_fog_lantern",
+			"speaker_card_id": "satori",
 			"conditions": [
 				{ "type": "crew_not_onboard", "params": { "card_id": "satori" } }
 			],

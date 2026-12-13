@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M4-UX1 宽屏与核心 UI · 开发基线 681d8a7（m4-step2-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M4-UX2 交互与视听反馈 · 开发基线 18a7c0c（m4-ux1-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -10,11 +10,33 @@ Godot 4.7.2 stable · M4-UX1 宽屏与核心 UI · 开发基线 681d8a7（m4-ste
 - **模拟**　主场景 `_process()` 取 `get_effective_sim_dt(delta)`。正步长依次推进船员和积水，仅在 NIGHT 调用天气系统的 `tick()`。
 - **暂停**　事件弹窗打开时模拟步长归零。`_sync_modal_pause_state()` 同时控制周期、危机、玩家、建造输入和相机。新增独立处理帧的节点也要检查暂停与恢复。输入优先级为模态弹窗 → HUD 按钮 → 镜头 → 世界交互。
 
+## M4-UX2 交互与视听反馈
+
+### 夜间时钟与输入
+
+- 沙盒持有 `night_paused` 和 `night_speed_mult`。夜间 Space 暂停或恢复，F 在 1.0 与 2.0 间切换。顶栏与键盘共用 `night_feedback.gd` 的 toggle。离开夜间、打开模态或系统菜单、终局时复位。菜单本身仍按原有规则冻结模拟。
+- `get_effective_sim_dt(delta)` 为船员、积水、倾覆、天气提供步长。GameCycle、HazardManager 和 Player 在独立的 _process 中经 simulation_clock 获取同样的步长。直接调用 advance 的参数始终是模拟秒，独立场景无需提供回调。战术暂停时禁用玩家移动输入，保留 C、镜头与 HUD。引擎时钟和场景树时间保持原值。
+- 快照 v1 增加可选 night_speed 和 night_stats（repairs、resets、bailed），与原 paused、crew.contributions 一起恢复。旧快照默认为 1 倍速。气泡和提示条只在当前画面存活。
+
+### 建造与世界叠加层
+
+- BuildController 按 normal_toolbar 顺序选取首个可见常规块。工具键索引保留。左键首格沿用单击路径，结构工具和 passive_sponge 卡由 `build_stroke.gd` 对跨格运动插值并按一次按下去重。逐格复用放置检查、消费与撤销。右键从按下点移出 6 个逻辑像素后进入镜头拖动，否则释放时取消工具。
+- `night_feedback.gd` 将 build_preview_changed、placement_rejected 的原因交给 HUD 译为鼠标旁提示。提示忽略鼠标，限制在视口内。`influence_overlay.gd` 作为 PowerOverlay 子节点读取 GridView 坐标。在已建功能块或合法预览处，电源取 FloodSystem.power_bounds，powered_pump 与有效的 compartment 被动取所在分舱 cells，按集合外缘描边。
+- 访客事件显式填写 speaker_card_id。插图优先按清单及事件目录索引解析，雾灯小舟使用 generic 下的 evt_bg_salvage_fog_lantern。
+
+### 战报、气泡与音频
+
+- 夜间按 hazard_resolved 的 repaired 结果、breaker_reset 计数，排除黎明自动复电。结算直接使用航程的受伤标记和实际无伤奖励。MVP 每次修补或复电计 1 分，手动舀水每降低 1 个百分点计 0.01 分。总数扣除同伴动作得到船长次数。同分按同伴在船顺序、再船长，无贡献显示横线。正常结算显示 6 秒，末 0.6 秒淡出，可点按关闭，位于事件下层。
+- `data/crew_barks.json` v1 的 generic[触发类别] 是 2～8 字字符串数组，crew[角色 ID][触发类别] 可覆盖，缺失或空数组回落通用句。类别为 repair、bail、power_trip、heavy_flood。`crew_barks.gd` 在 GridView 下跟随角色，使用航行种子派生的独立 RNG。显示 1.5 秒，全局冷却 2.5 秒、个人 7 秒。
+- `data/sfx_manifest.json` v1 按 sounds[音效 ID] 登记 path、volume_db、min_interval_ms。Autoload AudioManager 按音效独立节流。无头环境只处理节流，跳过播放器创建。Esc 菜单在关闭和 25%、50%、75%、100% 间循环，默认 75%，进程内保留。替换 assets/audio/sfx 下同名 WAV 并重新导入即可。
+- 落锤由 structure_built 或 block_placed 触发 build_place，拆除由 block_removed 触发 build_demolish。破口、跳闸、复电、倾覆预警首次亮起、事件打开和夜间结束分别触发 hazard_leak、power_trip、power_reset、capsize_alarm、event_open、dawn_bell。
+- 专项回归见 `tests/test_ux2_feedback_selfcheck.tscn`。旧 M1 与 M2 的逐格箱体、退款和阻挡测试显式选择测试方块。
+
 ## M4-UX1 宽屏与交互
 
 - **逻辑坐标**　`project.godot` 采用 1280×720、`canvas_items`、`expand`。布局与鼠标拾取均使用逻辑视口，缩小窗口时用 `get_visible_rect()` 判界。CameraRig 总览按船体包围盒缩放，上下各留 80px，左右各留 16px，平移保留原船体外扩限制。标题、航程结算、事件与蓝图使用全屏遮罩和 CenterContainer。
 - **HUD**　顶部 56px 容纳状态行、选中提示与居中吃水读数。常规工具贴底占 40px，船员条、镜头胶囊与白昼行动区上移。F1 默认收起，展开宽 344px、距右 12px、距底 188px，只纵向滚动。左侧 `special_build_drawer.gd` 独立开合，角标按当前解锁数统计。点击卡片发出 `block_selection_requested`，达到每船上限后仍可悬停查看说明。
-- **方块卡**　`hide_from_build_bar` 为可选布尔值，默认 false。只控制建造按钮，不改变注册、快捷键索引、放置或存档。`unlock_quote` 为可选字符串，默认为空。两者由 BlockCatalog 读入 BlockDefinition。费用取 build.furniture 或卡片 cost 和 spirit_jade_cost。家具按归属船员与 required_flag 判定，进化联动读取 CrewForms 对应的 required_block_id、evolution_name、evolution_summary、min_stats 和 required_flag。
+- **方块卡**　`hide_from_build_bar` 为可选布尔值，默认 false。控制建造按钮和开局默认选择，不改变注册、快捷键索引、放置或存档。`unlock_quote` 为可选字符串，默认为空。两者由 BlockCatalog 读入 BlockDefinition。费用取 build.furniture 或卡片 cost 和 spirit_jade_cost。家具按归属船员与 required_flag 判定，进化联动读取 CrewForms 对应的 required_block_id、evolution_name、evolution_summary、min_stats 和 required_flag。
 - **招募**　`blueprint_unlock_modal.gd` 只接收新同伴登船通知。事件内先记录登船顺序，等 `event_modal_closed` 后按最终解锁状态依次展示，事件外招募直接检查。开局船长仅亮角标。弹窗沿用沙盒模拟与输入冻结，点击确认或按 Enter、空格、Esc 继续。无头默认不启用展示，专项场景挂树前显式设置 `blueprints.enabled`。
 - **选项**　事件级条件仍过滤抽卡池。选项快照含 `unlocked`、`visible`、`lock_reason`。未通过的公开条件按芯片顺序列出原因，角色与设施名称来自注册表。选项指定 `hide_if_locked: true` 或有未通过的内部标记条件时隐藏。置灰按钮禁用，`resolve_option()` 同时检查快照解锁状态和实时条件。已保存的待选事件继续使用原快照。
 - **验收**　`tests/test_ux1_layout_selfcheck.tscn` 覆盖宽屏、缩窗、F1、卡带注入、抽屉、招募队列、事件锁定原因与全部正式事件弹窗边界。

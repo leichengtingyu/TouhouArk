@@ -195,7 +195,7 @@
 			"title": "⑨ 号冰精的“免费制冷服务”",
 			"body": "一只冰晶翅膀的小妖精大摇大摆落在抽水泵上，叉腰宣布：“看本小姐把这片漏水的海全冻住！我可是最强的！”——说完还没等船长拦住，她已经把半个水泵进水管吹出了一层白霜。",
 			"illustration_key": "evt_touhou_cirno_ice",
-			"speaker_card_id": "",
+			"speaker_card_id": "cirno",
 			"conditions": [
 				{ "type": "crew_not_onboard", "params": { "card_id": "cirno" } },
 				{

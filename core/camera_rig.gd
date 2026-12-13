@@ -50,7 +50,6 @@ var _right_pressed: bool = false
 var _right_dragging: bool = false
 var _right_press_pos: Vector2 = Vector2.ZERO
 var _right_last_pos: Vector2 = Vector2.ZERO
-var _right_drag_travel: float = 0.0
 
 var _target_position: Vector2 = Vector2.ZERO
 var _target_zoom: float = 1.0
@@ -446,10 +445,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_right_dragging = false
 				_right_press_pos = mouse_event.position
 				_right_last_pos = mouse_event.position
-				_right_drag_travel = 0.0
 				_mark_input_handled()
 			elif _right_pressed:
-				var was_dragging: bool = _right_dragging
+				var was_dragging: bool = _right_dragging or mouse_event.position.distance_to(_right_press_pos) > RIGHT_DRAG_THRESHOLD_PX
 				_reset_right_drag_state()
 				_mark_input_handled()
 				if not was_dragging:
@@ -469,9 +467,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			if step_delta.is_zero_approx() and not motion_event.relative.is_zero_approx():
 				step_delta = motion_event.relative
 			_right_last_pos = motion_event.position
-			_right_drag_travel += step_delta.length()
 			var displacement: float = motion_event.position.distance_to(_right_press_pos)
-			if not _right_dragging and maxf(_right_drag_travel, displacement) >= RIGHT_DRAG_THRESHOLD_PX:
+			if not _right_dragging and displacement > RIGHT_DRAG_THRESHOLD_PX:
 				_right_dragging = true
 			if _right_dragging:
 				pan_by_screen_delta(step_delta)
@@ -482,7 +479,6 @@ func _unhandled_input(event: InputEvent) -> void:
 func _reset_right_drag_state() -> void:
 	_right_pressed = false
 	_right_dragging = false
-	_right_drag_travel = 0.0
 
 
 func is_right_dragging() -> bool:

@@ -930,7 +930,7 @@ func _on_build_preview_changed(state: int, _cell: Vector2i, reason: StringName, 
 		BuildController.PreviewState.OK:
 			_hint_text = ""
 		BuildController.PreviewState.NO_SCRAP:
-			_hint_text = "缺废料"
+			_hint_text = _reason_text(reason) if reason == BuildController.REASON_NO_SPIRIT_JADE else "缺废料"
 		_:
 			_hint_text = "无法放置：%s" % _reason_text(reason, detail)
 	_status_label.add_theme_color_override("font_color", COLOR_NORMAL)

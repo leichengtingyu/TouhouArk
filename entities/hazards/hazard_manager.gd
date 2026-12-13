@@ -227,7 +227,14 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 	set_phase(new_phase)
 
 
+var simulation_clock: Callable
+
+
 func _process(delta: float) -> void:
+	if simulation_clock.is_valid():
+		delta = simulation_clock.call(delta)
+		if delta <= 0.0:
+			return
 	advance(delta)
 
 

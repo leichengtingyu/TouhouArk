@@ -141,6 +141,14 @@ static func _trait_summary(card: Dictionary) -> String:
 	return "均衡抢修" if labels.is_empty() else " · ".join(labels)
 
 
+func _toggle_sound() -> void:
+	AudioManager.set_level((AudioManager.level + 1) % 5)
+
+
+func _refresh_sound(button: Button) -> void:
+	button.text = "音效  %s  ·  点击切换" % ("关闭" if AudioManager.level == 0 else "%d%%" % (25 * AudioManager.level))
+
+
 func show_menu() -> void:
 	_open(Page.MENU, "航行菜单")
 	var daytime: bool = _host.session.can_manage_formal_save()
@@ -150,6 +158,9 @@ func show_menu() -> void:
 		_status.text = _slot_notice(slot.error)
 	_button("保存航行" + suffix, _save, not daytime).name = "SaveVoyage"
 	_button("读取存档" + suffix, _load, not daytime or slot.error != OK).name = "LoadVoyage"
+	var sound := _button("", _toggle_sound)
+	sound.pressed.connect(_refresh_sound.bind(sound))
+	_refresh_sound(sound)
 	_button("重新开始新航行", request_new.bind(_host.voyage.voyage_mode))
 	_button("返回开局界面", show_title)
 	_button("关闭菜单", close_overlay).grab_focus()

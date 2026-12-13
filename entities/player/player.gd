@@ -24,6 +24,7 @@ extends Node2D
 ## - 经过减速方块时按 GridModel.get_speed_multiplier() 缩放移动速度。
 ## - 只有 NIGHT 阶段可操作，DAY / SUMMARY 阶段冻结。
 
+signal water_bailed(drop: float)
 signal repair_held(delta: float)
 
 ## 基准移动速度（像素 / 秒）。
@@ -168,8 +169,11 @@ func hold_interact(delta: float) -> void:
 		if _flood != null:
 			_flood.clear_manual_bail()
 	elif _flood != null:
+		var before := _flood.get_level_at(get_interaction_cell())
 		_bailing = _flood.manual_bail(get_interaction_cell(), delta * float(_crew_stats.get("bail_rate_mult", 1.0)))
-		if not _bailing:
+		if _bailing:
+			water_bailed.emit(before - _flood.get_level_at(get_interaction_cell()))
+		else:
 			_flood.clear_manual_bail()
 	else:
 		_bailing = false
@@ -431,7 +435,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			try_move(Vector2i(0, 1))
 
 
+var simulation_clock: Callable
+
+
 func _process(delta: float) -> void:
+	if simulation_clock.is_valid():
+		delta = simulation_clock.call(delta)
+		if delta <= 0.0:
+			return
 	advance(delta)
 
 

@@ -420,6 +420,7 @@ func _test_removal() -> void:
 	_check("最右舷窗外推到 (10,7)", _grid.get_cell_type(Vector2i(10, 7)) == GridModel.CellType.WINDOW)
 
 	var before_furniture: int = _economy.get_scrap()
+	_controller.select_block(&"crate_1x1")
 	_check("放置家具成功", _controller.place_at(Vector2i(6, 8)))
 	var cost: int = _ops.get_furniture_cost(&"crate_1x1")
 	_check("放置家具扣费", _economy.get_scrap() == before_furniture - cost)
@@ -641,6 +642,7 @@ func _test_no_build_on_actor() -> void:
 	EventBus.player_cell_changed.emit(Vector2i(5, 8))
 	_clear_cell(Vector2i(5, 8))
 	var before: int = _economy.get_scrap()
+	_controller.select_block(&"crate_1x1")
 	_check("禁止在角色脚下建地面实体", not _controller.place_at(Vector2i(5, 8)))
 	_check("被拒不扣废料", _economy.get_scrap() == before)
 
@@ -783,6 +785,7 @@ func _test_no_ghost_refund() -> void:
 	_check("越界不加废料", _economy.get_scrap() == before)
 
 	_controller.set_mode(BuildController.BuildMode.FURNITURE)
+	_controller.select_block(&"crate_1x1")
 	_check("合法放置家具", _controller.place_at(Vector2i(6, 8)))
 	var after_place: int = _economy.get_scrap()
 	_check("合法拆除家具成功", _controller._try_remove_m2(Vector2i(6, 8)))

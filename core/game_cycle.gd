@@ -79,7 +79,14 @@ func stop() -> void:
 	set_process(false)
 
 
+var simulation_clock: Callable
+
+
 func _process(delta: float) -> void:
+	if simulation_clock.is_valid():
+		delta = simulation_clock.call(delta)
+		if delta <= 0.0:
+			return
 	advance(delta)
 
 

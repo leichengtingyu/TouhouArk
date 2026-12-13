@@ -12,6 +12,9 @@ func setup(grid: GridModel, _ops: M2DeckOps, flood: FloodSystem, controller: Bui
 	_controller = controller
 	_view = view
 	name = "PowerOverlay"
+	var influence := preload("res://scenes/influence_overlay.gd").new()
+	add_child(influence)
+	influence.setup(grid, flood, controller, view)
 	z_index = 38
 	EventBus.flood_updated.connect(_sync_outage)
 	EventBus.breaker_tripped.connect(_sync_outage)
@@ -43,11 +46,8 @@ func _draw() -> void:
 	var hover := _view.screen_to_grid()
 	var card := _controller.preview_card()
 	var sources := _flood.get_sources()
-	if card != null and card.is_power_source and not sources.has(hover) and _grid.is_in_bounds(hover):
-		if _controller.get_preview_state(hover).state != BuildController.PreviewState.BAD:
-			_draw_range(hover, card, true)
 	for cell: Vector2i in sources:
-		if _flood.get_phase() == GameCycle.Phase.DAY and (cell == hover or (not sources.has(hover) and card != null and card.consumes_power)):
+		if _flood.get_phase() == GameCycle.Phase.DAY and not sources.has(hover) and card != null and card.consumes_power:
 			_draw_range(cell, sources[cell])
 		_draw_status(cell)
 	for cell: Vector2i in _flood.get_load_cells():
@@ -58,14 +58,12 @@ func coverage_bounds(cell: Vector2i, card: BlockDefinition) -> Rect2i:
 	return _flood.power_bounds(cell, card)
 
 
-func _draw_range(cell: Vector2i, card: BlockDefinition, preview := false) -> void:
+func _draw_range(cell: Vector2i, card: BlockDefinition) -> void:
 	var bounds := coverage_bounds(cell, card)
 	if not bounds.has_area():
 		return
 	var rect := Rect2(Vector2(bounds.position) * _grid.cell_size, Vector2(bounds.size) * _grid.cell_size)
 	var tint := Color("ff866d") if _flood.circuit_state(cell) < 0 else Color("48ffd9")
-	if preview:
-		tint = Color("92bfff")
 	draw_rect(rect, Color(tint, 0.14))
 	draw_rect(rect.grow(-1), tint, false, 2.0)
 

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "sounds": {
+    "build_place": {
+      "path": "res://assets/audio/sfx/build_place.wav",
+      "volume_db": -7,
+      "min_interval_ms": 85
+    },
+    "build_demolish": {
+      "path": "res://assets/audio/sfx/build_demolish.wav",
+      "volume_db": -8,
+      "min_interval_ms": 100
+    },
+    "hazard_leak": {
+      "path": "res://assets/audio/sfx/hazard_leak.wav",
+      "volume_db": -9,
+      "min_interval_ms": 260
+    },
+    "power_trip": {
+      "path": "res://assets/audio/sfx/power_trip.wav",
+      "volume_db": -10,
+      "min_interval_ms": 320
+    },
+    "power_reset": {
+      "path": "res://assets/audio/sfx/power_reset.wav",
+      "volume_db": -9,
+      "min_interval_ms": 230
+    },
+    "capsize_alarm": {
+      "path": "res://assets/audio/sfx/capsize_alarm.wav",
+      "volume_db": -9,
+      "min_interval_ms": 2600
+    },
+    "event_open": {
+      "path": "res://assets/audio/sfx/event_open.wav",
+      "volume_db": -11,
+      "min_interval_ms": 240
+    },
+    "dawn_bell": {
+      "path": "res://assets/audio/sfx/dawn_bell.wav",
+      "volume_db": -10,
+      "min_interval_ms": 1100
+    }
+  }
+}

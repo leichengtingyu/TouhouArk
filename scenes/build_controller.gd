@@ -111,7 +111,12 @@ func setup(grid: GridModel, view: GridView, catalog: Dictionary) -> void:
 		push_error("BuildController: 方块目录为空，无法建造")
 		return
 	reload_furniture_meta()
-	select_block(selection_ids[0])
+	for id: StringName in selection_ids:
+		var card: BlockDefinition = _catalog.get(id)
+		if card != null and not card.hide_from_build_bar and card.build_tab == "normal":
+			select_block(id)
+			return
+	set_mode(BuildMode.NONE)
 
 
 ## 绑定事件引擎主板（用于校验 required_flag 限定家具解锁门控）。
@@ -301,6 +306,9 @@ func get_selected_id() -> StringName:
 	return _selected_id
 
 
+var stroke := preload("res://scenes/build_stroke.gd").new()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not _enabled or _grid == null or _view == null:
 		return
@@ -321,15 +329,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		var motion_event: InputEventMouseMotion = event
 		_has_mouse_hover = true
 		if _fallback_right_pressed:
-			if motion_event.position.distance_to(_fallback_right_press_pos) >= CameraRig.RIGHT_DRAG_THRESHOLD_PX:
+			if motion_event.position.distance_to(_fallback_right_press_pos) > CameraRig.RIGHT_DRAG_THRESHOLD_PX:
 				_fallback_right_dragged = true
-		_update_preview_at_cell(_view.viewport_point_to_grid(motion_event.position))
+		var hover := _view.viewport_point_to_grid(motion_event.position)
+		if not (motion_event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			stroke.clear()
+		if stroke.visited.is_empty() or stroke.visited.has(hover):
+			_update_preview_at_cell(hover)
+		stroke.extend_to(hover, _paint_cell)
 		return
 
 	if event is InputEventMouseButton:
 		var mouse_event: InputEventMouseButton = event
-		if mouse_event.button_index == MOUSE_BUTTON_LEFT and mouse_event.pressed:
+		if mouse_event.button_index == MOUSE_BUTTON_LEFT:
+			stroke.clear()
+			if not mouse_event.pressed:
+				return
 			var cell: Vector2i = _view.viewport_point_to_grid(mouse_event.position)
+			_update_preview_at_cell(cell)
+			var card := preview_card()
+			if (_mode in TOOL_MODES and _mode != BuildMode.REMOVE) or (card != null and card.traits.has("passive_sponge")):
+				stroke.begin(cell)
 			_build_at(cell)
 			return
 		# 鼠标右键彻底不再承担删除操作；无 CameraRig 时回退处理轻点取消工具。
@@ -339,11 +359,17 @@ func _unhandled_input(event: InputEvent) -> void:
 				_fallback_right_dragged = false
 				_fallback_right_press_pos = mouse_event.position
 			elif _fallback_right_pressed:
-				var was_dragged: bool = _fallback_right_dragged
+				var was_dragged: bool = _fallback_right_dragged or mouse_event.position.distance_to(_fallback_right_press_pos) > CameraRig.RIGHT_DRAG_THRESHOLD_PX
 				_fallback_right_pressed = false
 				_fallback_right_dragged = false
 				if not was_dragged:
 					cancel_tool()
+
+
+func _paint_cell(cell: Vector2i) -> void:
+	_update_preview_at_cell(cell)
+	if get_preview_state(cell).state == PreviewState.OK:
+		_build_at(cell)
 
 
 func _has_active_camera_rig() -> bool:
@@ -403,6 +429,7 @@ func select_block(block_id: StringName) -> bool:
 	if not _catalog.has(block_id):
 		push_warning("BuildController: 未知方块 %s" % block_id)
 		return false
+	stroke.clear()
 	_selected_id = block_id
 	EventBus.block_selection_changed.emit(_selected_id)
 	if _enabled:
@@ -410,6 +437,10 @@ func select_block(block_id: StringName) -> bool:
 	elif _view != null:
 		_view.hide_preview()
 	return true
+
+
+func definition_for(id: StringName) -> BlockDefinition:
+	return _catalog.get(id)
 
 
 func _current_definition() -> BlockDefinition:
@@ -822,6 +853,7 @@ func _pay_and_apply(
 		return false
 	_push_undo_snapshot(undo_snap)
 	EventBus.grid_changed.emit()
+	EventBus.structure_built.emit()
 	return true
 
 
@@ -1085,6 +1117,7 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 
 
 func _on_build_mode_changed(mode: int) -> void:
+	stroke.clear()
 	if not _enabled:
 		_mode = BuildMode.NONE
 		if _view != null:

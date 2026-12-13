@@ -892,6 +892,15 @@ func register_furniture_spec(entry: Dictionary) -> void:
 		_furniture_specs[StringName(id_str)] = mods
 
 
+func has_compartment_effect(card: BlockDefinition) -> bool:
+	if card.owner_crew_id != &"" and owner_present.is_valid() and not owner_present.call(card.owner_crew_id):
+		return false
+	for modifier: Dictionary in _furniture_specs.get(card.id, []):
+		if str(modifier.get("scope", "ship")).to_lower() == "compartment":
+			return true
+	return false
+
+
 func unregister_furniture_spec(block_id: StringName) -> void:
 	_furniture_specs.erase(block_id)
 

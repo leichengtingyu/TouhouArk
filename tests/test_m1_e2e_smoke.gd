@@ -79,6 +79,7 @@ func _build_world() -> void:
 	_controller = BuildController.new()
 	add_child(_controller)
 	_controller.setup(_grid, _view, _catalog)
+	_controller.select_block(&"crate_1x1")  # 本场景要求逐列放置单格阻挡箱。
 	_controller.set_phase(_cycle.phase)
 
 	_hud = SandboxHud.new()

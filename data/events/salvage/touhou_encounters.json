@@ -11,7 +11,7 @@
 			"title": "“能把舀子借我一下吗？”",
 			"body": "船舷外的海雾里突然探出一顶白色海军帽，少女笑嘻嘻地伸出手：“打扰一下～看你们舀水挺辛苦的，能把船上的木舀借我用用吗？”话音刚落，一根冰冷的铁锚链“哐当”一声搭上了船栏。",
 			"illustration_key": "evt_touhou_murasa_ladle",
-			"speaker_card_id": "",
+			"speaker_card_id": "murasa",
 			"conditions": [
 				{ "type": "crew_not_onboard", "params": { "card_id": "murasa" } },
 				{
@@ -99,7 +99,7 @@
 			"title": "红魔大小姐的“流动海水恐惧症”",
 			"body": "一艘撑着蕾丝遮阳伞的精致小艇漂到船边，里面缩着一位抱头蹲防、死活不敢碰溅起浪花的红魔大小姐：“别、别把流动的海水甩过来！快把这箱碍事的红茶搬走，随便赏你们点什么！”",
 			"illustration_key": "evt_touhou_remilia_water",
-			"speaker_card_id": "",
+			"speaker_card_id": "remilia",
 			"conditions": [
 				{ "type": "crew_not_onboard", "params": { "card_id": "remilia" } },
 				{
