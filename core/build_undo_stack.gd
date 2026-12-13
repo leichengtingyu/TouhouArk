@@ -205,6 +205,8 @@ func _sync_view_block_visuals() -> void:
 					mismatch = true
 			if mismatch:
 				_view.remove_block_visual(occ_id)
+			elif visual is BlockVisual:
+				visual.rebind_occupant(occ)
 
 	for occupant: GridModel.Occupant in _grid.get_all_occupants():
 		if _view.has_block_visual(occupant.id):

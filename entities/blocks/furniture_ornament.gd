@@ -7,6 +7,8 @@ var paint: Color
 var motif: String
 var extent: Vector2
 var texture: Texture2D
+var _portal: GridModel.Occupant
+var _portal_open := false
 static var slots := ConfigLoader.load_dict("res://data/art_manifest.json").get("general_furniture", {}) as Dictionary
 
 
@@ -30,6 +32,18 @@ func setup(card: BlockDefinition, box: Rect2) -> void:
 	extent = box.size
 
 
+func bind_portal(occupant: GridModel.Occupant) -> void:
+	if _portal == null:
+		EventBus.portal_states_changed.connect(_sync_portal)
+	_portal = occupant
+
+
+func _sync_portal(states: Dictionary) -> void:
+	if states.has(_portal) and _portal_open != states[_portal]:
+		_portal_open = states[_portal]
+		queue_redraw()
+
+
 func _line(points: PackedVector2Array, color := INK, width := 3.0) -> void:
 	draw_polyline(points, color, width, true)
 
@@ -46,7 +60,11 @@ func _disc(p: Vector2, r: float, color: Color) -> void:
 
 func _draw() -> void:
 	if texture:
-		draw_texture_rect(texture, Rect2(Vector2.ZERO, extent), false)
+		var tint := Color.WHITE if _portal == null or _portal_open else Color("786981")
+		draw_texture_rect(texture, Rect2(Vector2.ZERO, extent), false, tint)
+		return
+	if _portal != null:
+		_draw_portal()
 		return
 	var canvas := Vector2(64, 64)
 	if motif == "turbine":
@@ -119,3 +137,27 @@ func _draw() -> void:
 			_box(Rect2(3,5,58,53), paint)
 			_box(Rect2(10,12,44,39), PAPER)
 			_line([Vector2(16,36),Vector2(32,20),Vector2(48,36)], INK, 5)
+
+
+func _draw_portal() -> void:
+	draw_set_transform(Vector2.ZERO, 0, extent / Vector2(88, 46))
+	if _portal_open:
+		draw_rect(Rect2(3, 8, 82, 31), Color("a983e236"))
+	var fissure := PackedVector2Array([
+		Vector2(2, 26), Vector2(16, 16), Vector2(31, 18), Vector2(43, 13 if _portal_open else 20),
+		Vector2(61, 16), Vector2(85, 23), Vector2(64, 27), Vector2(43, 34 if _portal_open else 26),
+		Vector2(28, 25), Vector2(15, 28),
+	])
+	draw_colored_polygon(fissure, Color("39204d") if _portal_open else Color("251b2a"))
+	fissure.append(fissure[0])
+	_line(fissure, Color("c19aed") if _portal_open else INK, 2.5)
+	if _portal_open:
+		for x in [24, 42, 62]:
+			draw_line(Vector2(x - 4, 24), Vector2(x + 3, 21), GOLD, 1.3, true)
+	var knot := Vector2(62, 15)
+	for side in [-1, 1]:
+		var loop := PackedVector2Array([knot, knot + Vector2(9 * side, -10), knot + Vector2(13 * side, -4), knot])
+		_line(loop, INK, 6)
+		_line(loop, Color("be424a"), 3.5)
+		_line([knot, knot + Vector2(side * 6, 12), knot + Vector2(side * 9, 17)], PAPER, 2.2)
+	_disc(knot, 2.5, PAPER)

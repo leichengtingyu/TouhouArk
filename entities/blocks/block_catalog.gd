@@ -180,6 +180,10 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 		definition.slot_layer = GridModel.SLOT_WALL_MOUNT
 		definition.blocking = false
 		definition.speed_multiplier = 1.0
+	if not _parse_portal_link(entry.get("portal_link", {}), definition):
+		return null
+	if definition.portal_link.enabled and definition.wall_mounted:
+		definition.traits.append(GridModel.PORTAL_PUMP_ACCESS)
 	if definition.open_sky_only and not definition.traits.has("open_sky_only"):
 		definition.traits.append("open_sky_only")
 	definition.motif = str(entry.get("motif", ""))
@@ -193,3 +197,21 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	definition.unlock_quote = str(entry.get("unlock_quote", "")).strip_edges()
 	definition.description = str(entry.get("description", "")).strip_edges()
 	return definition
+
+
+static func _parse_portal_link(raw: Variant, definition: BlockDefinition) -> bool:
+	if not raw is Dictionary:
+		return false
+	var link := definition.portal_link
+	var enabled: Variant = raw.get("enabled", false)
+	var group: Variant = raw.get("group", "")
+	if not enabled is bool or not group is String:
+		return false
+	link.enabled = enabled
+	link.group = StringName(group.strip_edges())
+	for field: String in ["cooldown_sec", "path_cost_cells"]:
+		var value: Variant = raw.get(field, link.get(field))
+		if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value) or value <= 0:
+			return false
+		link.set(field, float(value))
+	return not link.enabled or (link.group != &"" and not definition.blocking)

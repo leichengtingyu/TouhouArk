@@ -43,6 +43,13 @@ var weight := -1.0 # 未指定时沿用旧船体重量表。
 var buoyancy_bonus := 0.0
 var span_stress_reduction := 0.0
 var wall_mounted := false
+class PortalLink:
+	var enabled := false
+	var group: StringName
+	var cooldown_sec := 1.2
+	var path_cost_cells := 1.0
+
+var portal_link := PortalLink.new()
 var interlock_reset_scope := ""
 var open_sky_only := false
 var outer_edge_only := false

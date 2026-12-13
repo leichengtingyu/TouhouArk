@@ -96,6 +96,7 @@ class CompanionState:
 	var target_hazard: Interactable = null
 	var target_compartment_id: int = -1
 	var last_move_speed: float = 0.0
+	var portal_cooldown := 0.0
 	var trait_runtime: CrewTraits.RuntimeState = null
 	var same_cell_slot_index: int = 0
 	var same_cell_slot_count: int = 1
@@ -155,6 +156,8 @@ var _initial_deck_columns: int = 0
 var _stance: int = CrewStance.AUTO
 var _phase: int = GameCycle.Phase.DAY
 var _retarget_timer: float = 0.0
+var portals: PortalNetwork
+var _portal_revision := 0
 
 var _companions: Array[CompanionState] = []
 var _recruited_ids: Dictionary = {}
@@ -779,6 +782,14 @@ func advance(delta: float) -> void:
 		return
 	if _player != null:
 		_player.sync_crew_auras()
+	var portal_routes_changed := portals != null and portals.revision != _portal_revision
+	if portal_routes_changed:
+		_portal_revision = portals.revision
+		_retarget_timer = 0.0
+		relocate_displaced_companions()
+	for comp: CompanionState in _companions:
+		if comp.portal_cooldown > 0.0 and _phase == GameCycle.Phase.NIGHT:
+			comp.portal_cooldown = maxf(comp.portal_cooldown - delta, 0.0)
 	if _phase != GameCycle.Phase.NIGHT or _companions.is_empty():
 		_sync_all_pump_auras()
 		return
@@ -793,7 +804,7 @@ func advance(delta: float) -> void:
 
 	if need_retarget:
 		_retarget_timer = RETARGET_INTERVAL_SEC
-		_assign_tasks()
+		_assign_tasks(portal_routes_changed)
 
 	var any_resetting_breaker: bool = false
 	for comp: CompanionState in _companions:
@@ -824,7 +835,7 @@ func _is_task_invalid(comp: CompanionState) -> bool:
 	return false
 
 
-func _assign_tasks() -> void:
+func _assign_tasks(portal_routes_changed := false) -> void:
 	var player_hazard_cell: Vector2i = Vector2i(-1, -1)
 	var player_at_breaker: bool = false
 	if _player != null:
@@ -894,7 +905,11 @@ func _assign_tasks() -> void:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
 
 		if not assigned:
-			_assign_standby(comp, claimed_standby)
+			_assign_standby(comp, claimed_standby, portal_routes_changed)
+
+
+func _portal_edges(comp: CompanionState) -> Dictionary:
+	return portals.navigation_edges() if portals != null and comp.portal_cooldown <= 0.0 else {}
 
 
 func _try_assign_hazard(
@@ -907,7 +922,8 @@ func _try_assign_hazard(
 		return false
 	var best_hazard: Interactable = null
 	var best_path: Array[Vector2i] = []
-	var best_len: int = 999999
+	var best_cost := INF
+	var edges := _portal_edges(comp)
 
 	for hazard: Interactable in _hazards.get_active_hazards():
 		if not is_instance_valid(hazard) or hazard.is_resolved():
@@ -921,11 +937,12 @@ func _try_assign_hazard(
 		)
 		if stand_cells.is_empty():
 			continue
-		var path: Array[Vector2i] = CrewNavigator.find_path_to_any(_grid, _ops, comp.cell, stand_cells)
+		var path := CrewNavigator.find_path_to_any(_grid, _ops, comp.cell, stand_cells, edges)
 		if path.is_empty():
 			continue
-		if path.size() < best_len:
-			best_len = path.size()
+		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges)
+		if cost < best_cost:
+			best_cost = cost
 			best_hazard = hazard
 			best_path = path
 
@@ -950,16 +967,18 @@ func _try_assign_breaker(comp: CompanionState) -> bool:
 		return false
 	var best_breaker: Vector2i = Vector2i(-1, -1)
 	var best_path: Array[Vector2i] = []
-	var best_len: int = 999999
+	var best_cost := INF
+	var edges := _portal_edges(comp)
 	for breaker_cell: Vector2i in breakers:
 		var stand_cells: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(
 			_grid, _ops, breaker_cell, FloodSystem.REACH_RADIUS
 		)
-		var path: Array[Vector2i] = CrewNavigator.find_path_to_any(_grid, _ops, comp.cell, stand_cells)
+		var path := CrewNavigator.find_path_to_any(_grid, _ops, comp.cell, stand_cells, edges)
 		if path.is_empty():
 			continue
-		if path.size() < best_len:
-			best_len = path.size()
+		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges)
+		if cost < best_cost:
+			best_cost = cost
 			best_breaker = breaker_cell
 			best_path = path
 	if best_breaker.x < 0:
@@ -985,7 +1004,8 @@ func _try_assign_bail(
 	var best_unclaimed: bool = false
 	var best_level: float = -1.0
 	var best_net_rate: float = -INF
-	var best_len: int = 999999
+	var best_cost := INF
+	var edges := _portal_edges(comp)
 
 	for compartment: FloodSystem.Compartment in _flood.get_compartments():
 		if compartment.level < min_level or compartment.level <= 0.0:
@@ -993,9 +1013,10 @@ func _try_assign_bail(
 		var stand_cells: Array[Vector2i] = _collect_compartment_stand_cells(compartment)
 		if stand_cells.is_empty():
 			continue
-		var path: Array[Vector2i] = CrewNavigator.find_path_to_any(_grid, _ops, comp.cell, stand_cells)
+		var path := CrewNavigator.find_path_to_any(_grid, _ops, comp.cell, stand_cells, edges)
 		if path.is_empty():
 			continue
+		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges)
 		var is_unclaimed: bool = not claimed_compartments.has(compartment.id)
 		var net_rate: float = _flood.get_compartment_net_rate(compartment.id)
 		var better: bool = false
@@ -1008,7 +1029,7 @@ func _try_assign_bail(
 		elif absf(compartment.level - best_level) <= 0.01:
 			if net_rate > best_net_rate + 0.01:
 				better = true
-			elif absf(net_rate - best_net_rate) <= 0.01 and path.size() < best_len:
+			elif absf(net_rate - best_net_rate) <= 0.01 and cost < best_cost:
 				better = true
 		if better:
 			best_comp = compartment
@@ -1016,7 +1037,7 @@ func _try_assign_bail(
 			best_unclaimed = is_unclaimed
 			best_level = compartment.level
 			best_net_rate = net_rate
-			best_len = path.size()
+			best_cost = cost
 
 	if best_comp == null:
 		return false
@@ -1030,9 +1051,11 @@ func _try_assign_bail(
 	return true
 
 
-func _assign_standby(comp: CompanionState, claimed_standby: Dictionary) -> void:
-	var standby_cell: Vector2i = _pick_standby_cell(comp.cell, claimed_standby)
-	if comp.task_kind == ACTION_IDLE and comp.target_stand_cell == standby_cell and not comp.path.is_empty():
+func _assign_standby(comp: CompanionState, claimed_standby: Dictionary, portal_routes_changed := false) -> void:
+	var edges := _portal_edges(comp)
+	var standby_cell: Vector2i = _pick_standby_cell(comp.cell, claimed_standby, edges)
+	if not portal_routes_changed and comp.task_kind == ACTION_IDLE \
+			and comp.target_stand_cell == standby_cell and not comp.path.is_empty():
 		claimed_standby[standby_cell] = true
 		return
 	comp.task_kind = ACTION_IDLE
@@ -1042,7 +1065,7 @@ func _assign_standby(comp: CompanionState, claimed_standby: Dictionary) -> void:
 		claimed_standby[standby_cell] = true
 		comp.target_stand_cell = standby_cell
 		comp.target_cell = standby_cell
-		var path: Array[Vector2i] = CrewNavigator.find_path(_grid, _ops, comp.cell, standby_cell)
+		var path := CrewNavigator.find_path(_grid, _ops, comp.cell, standby_cell, edges)
 		_set_companion_path(comp, path)
 	else:
 		comp.target_stand_cell = comp.cell
@@ -1133,6 +1156,23 @@ func _advance_companion_move(comp: CompanionState, delta: float) -> void:
 		if comp.path.is_empty() or remaining <= CrewTraits.TIME_EPSILON:
 			break
 		var next_cell: Vector2i = comp.path[0]
+		if portals != null:
+			var walking := CrewNavigator.get_neighbors(_grid, _ops, comp.cell).has(next_cell)
+			var edge := portals.partner_at(comp.cell) == next_cell
+			if edge and comp.portal_cooldown <= 0.0 and (not walking or float(portals.navigation_edges()[comp.cell].cost) < 1.0):
+				var entrance_pos := _cell_center(comp.cell)
+				var speed_to_entrance := maxf(_compute_move_speed(comp, comp.cell), 1.0)
+				var align_time := comp.world_pos.distance_to(entrance_pos) / speed_to_entrance
+				if align_time > remaining:
+					comp.world_pos = comp.world_pos.move_toward(entrance_pos, speed_to_entrance * remaining)
+					break
+				remaining -= align_time
+				_cross_portal(comp, next_cell)
+				continue
+			if not walking:
+				comp.path.clear()
+				_retarget_timer = 0.0
+				break
 		var target_pos: Vector2 = _cell_center(next_cell)
 		var speed: float = _compute_move_speed(comp, next_cell)
 		comp.last_move_speed = speed
@@ -1180,6 +1220,17 @@ func _advance_companion_move(comp: CompanionState, delta: float) -> void:
 				remaining = CrewTraits.consume_stun_time(comp.trait_runtime, remaining)
 			if comp.is_slip_stunned():
 				break
+
+
+func _cross_portal(comp: CompanionState, exit: Vector2i) -> void:
+	var entrance := comp.cell
+	comp.portal_cooldown = portals.cooldown_at(entrance)
+	comp.cell = exit
+	comp.world_pos = _cell_center(exit)
+	comp.path.remove_at(0)
+	CrewTraits.reset_wet_run_if_safe(comp.trait_runtime, comp.cell, _flood)
+	_sync_companion_pump_aura(comp)
+	portals.announce_crossing(entrance, exit)
 
 
 func _compute_move_speed(comp: CompanionState, next_cell: Vector2i) -> float:
@@ -1234,7 +1285,7 @@ func _pick_spawn_cell() -> Vector2i:
 	return CrewNavigator.find_nearest_standable_cell(_grid, _ops, Vector2i(5, 8))
 
 
-func _pick_standby_cell(from_cell: Vector2i, claimed_standby: Dictionary) -> Vector2i:
+func _pick_standby_cell(from_cell: Vector2i, claimed_standby: Dictionary, edges: Dictionary = {}) -> Vector2i:
 	var anchor: Vector2i = _get_anchor_cell()
 	if anchor.x < 0:
 		return from_cell if CrewNavigator.can_stand(_grid, _ops, from_cell) else Vector2i(-1, -1)
@@ -1247,7 +1298,7 @@ func _pick_standby_cell(from_cell: Vector2i, claimed_standby: Dictionary) -> Vec
 		# 梯井与梯子仅供通行；有地板时优先在地板待命，平台次之。
 		if CrewNavigator.is_ladder_cell(_grid, cell) or CrewNavigator.is_well_cell(_grid, _ops, cell):
 			continue
-		if not CrewNavigator.is_reachable(_grid, _ops, from_cell, cell):
+		if CrewNavigator.find_path(_grid, _ops, from_cell, cell, edges).is_empty():
 			continue
 		var dist: int = absi(cell.x - anchor.x) + absi(cell.y - anchor.y)
 		if _grid.is_platform(cell):
@@ -1285,6 +1336,7 @@ func export_state() -> Dictionary:
 			"action": String(comp.action), "progress": comp.action_progress, "task": String(comp.task_kind),
 			"target": [comp.target_cell.x, comp.target_cell.y], "stand": [comp.target_stand_cell.x, comp.target_stand_cell.y],
 			"compartment": comp.target_compartment_id, "speed": comp.last_move_speed,
+			"portal_cooldown": comp.portal_cooldown,
 			"streaks": CrewTraits.export_streaks(comp.trait_runtime),
 			"slips": comp.trait_runtime.slip_chips.map(func(chip: Dictionary) -> Array:
 				return [chip.wet_run_timer, chip.stun_remaining, chip.cooldown_remaining]),
@@ -1427,6 +1479,7 @@ func _restore_task(comp: CompanionState, entry: Dictionary) -> void:
 	comp.target_stand_cell = Vector2i(entry.stand[0], entry.stand[1])
 	comp.target_compartment_id = int(entry.compartment)
 	comp.last_move_speed = entry.speed
+	comp.portal_cooldown = maxf(float(entry.get("portal_cooldown", 0.0)), 0.0)
 	if comp.task_kind == ACTION_REPAIR and _hazards != null:
 		for hazard: Interactable in _hazards.get_active_hazards():
 			if hazard.get_cell() == comp.target_cell:

@@ -1,0 +1,20 @@
+{
+	"id": "gap_portal_1x1",
+	"display_name": "隙间短距传送门",
+	"short_name": "隙间传送门",
+	"size": [1, 1],
+	"wall_mounted": true,
+	"max_count": 2,
+	"cost": 22,
+	"spirit_jade_cost": 0,
+	"weight": 1,
+	"art_key": "gap_portal_1x1",
+	"color": "#7c468a",
+	"description": "墙挂 · 需成对建造 2 座以连通。可跨舱跨层，船长按 E 穿越，同伴自动择路。",
+	"portal_link": {
+		"enabled": true,
+		"group": "short_gap",
+		"cooldown_sec": 1.2,
+		"path_cost_cells": 1.0
+	}
+}

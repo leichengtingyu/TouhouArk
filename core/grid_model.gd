@@ -62,6 +62,8 @@ const REASON_BLOCKED_CELL: StringName = &"blocked_cell"
 const SLOT_FLOOR_SOLID: StringName = &"floor_solid"
 const SLOT_FLOOR_MAT: StringName = &"floor_mat"
 const SLOT_WALL_MOUNT: StringName = &"wall_mount"
+## 墙挂传送门与同格泵共存时，允许从泵前通行与落脚。
+const PORTAL_PUMP_ACCESS := "portal_pump_access"
 
 ## 槽位互斥表：同格哪些槽位不能共存。
 const SLOT_CONFLICTS: Dictionary = {
@@ -449,18 +451,19 @@ func get_occupant_id_in_slot(pos: Vector2i, slot_layer: StringName) -> int:
 
 ## 这一格能不能进：越界、VOID、舷窗、隔墙、楼板、舱壁、挑高开口、
 ## 或被阻挡型方块占住，都算阻挡。
-func is_blocked(pos: Vector2i) -> bool:
+func is_blocked(pos: Vector2i, preview_portal := false) -> bool:
 	if not is_in_bounds(pos):
 		return true
 	if not _is_placeable_type(get_cell_type(pos)):
 		return true
-	return has_blocking_occupant(pos)
+	return has_blocking_occupant(pos, preview_portal)
 
 
 ## 这一格上是否有阻挡型方块（不看格子类型）。
-func has_blocking_occupant(pos: Vector2i) -> bool:
+func has_blocking_occupant(pos: Vector2i, preview_portal := false) -> bool:
+	var pump_access := preview_portal or _allows_portal_pump_access(pos)
 	for occupant: Occupant in get_occupants_at(pos):
-		if occupant.blocking:
+		if occupant.blocking and not (pump_access and occupant.has_trait("powered_pump")):
 			return true
 	return false
 
@@ -470,9 +473,17 @@ func get_speed_multiplier(pos: Vector2i) -> float:
 	if is_blocked(pos):
 		return 0.0
 	var multiplier: float = 1.0
+	var pump_access := _allows_portal_pump_access(pos)
 	for occupant: Occupant in get_occupants_at(pos):
+		if pump_access and occupant.blocking and occupant.has_trait("powered_pump"):
+			continue
 		multiplier = minf(multiplier, occupant.speed_multiplier)
 	return multiplier
+
+
+func _allows_portal_pump_access(pos: Vector2i) -> bool:
+	var wall := get_occupant(get_occupant_id_in_slot(pos, SLOT_WALL_MOUNT))
+	return wall != null and wall.has_trait(PORTAL_PUMP_ACCESS)
 
 
 ## —— 坐标换算（给视觉层用）——

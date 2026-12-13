@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M4-3 羁绊、动态特质、大船编制与联锁复电 · 开发基线 29c6477（m4-ux4-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M4-3b 大船交通与跨层作业 · 开发基线 c7c6d86（m4-step3-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -9,6 +9,23 @@ Godot 4.7.2 stable · M4-3 羁绊、动态特质、大船编制与联锁复电 �
 - **阶段**　`core/game_cycle.gd` 管理 DAY → NIGHT → SUMMARY。白天操作见 `scenes/hud_day_actions.gd` 和 `scenes/build_controller.gd`，夜间危机与战报见 `entities/hazards/hazard_manager.gd`，修复契约见同目录 `interactable.gd`。
 - **模拟**　主场景 `_process()` 取 `get_effective_sim_dt(delta)`。正步长依次推进船员和积水，仅在 NIGHT 调用天气系统的 `tick()`。
 - **暂停**　事件弹窗打开时模拟步长归零。`_sync_modal_pause_state()` 同时控制周期、危机、玩家、建造输入和相机。新增独立处理帧的节点也要检查暂停与恢复。输入优先级为模态弹窗 → HUD 按钮 → 镜头 → 世界交互。
+
+## M4-3b 传送门卡带与船员寻路
+
+`data/blocks/general/` 的方块卡可声明 `portal_link`。缺省为禁用。启用的卡须有非空分组和可通行的方块定义。
+
+| 字段 | 类型与含义 |
+| --- | --- |
+| `enabled` | 布尔，默认为 false。 |
+| `group` | 字符串。去除首尾空白后，同组恰好两座且两端均可站立时配对。 |
+| `cooldown_sec` | 有限正数，默认 1.2。穿越后从入口卡取值，按角色分别计时。 |
+| `path_cost_cells` | 有限正数，默认 1.0。入口到出口的有向寻路边权重，每个普通寻路步长计 1。 |
+
+- 首张卡位于 `data/blocks/general/gap_portal_1x1.json`。蓝图与进阶抽屉提供墙挂 1×1 门，每船两座，每座 22 废料、0 奉纳玉、重量 1。墙挂能力所在格可同时放吸水垫或抽水泵。与原本阻挡通行的泵同格时，GridModel 允许角色接近和落脚，墙挂移除后恢复该泵原有碰撞。
+- `core/portal_network.gd` 从 GridModel 占格及 BlockCatalog 读取能力。建造、拆除、结构变化、家具被毁、撤销与读档重算双向边。正式存档与 F1 都用既有占格保存卡片 ID 和坐标，读档时立即从卡片重建配对。角色快照允许缺省冷却字段，旧档由零冷却开始。闪光随读档清除。
+- CrewNavigator 保留普通路径的 BFS。有配对时按等效步数做带权最短路。CrewSystem 在抢修、复电、舀水及集结时使用此路径，并在入口格复核出口与冷却后更新格位及舱内特质。边变化后重算，失效边不会进入移动插值。冷却结束后可在后续调度中再次使用传送门。
+- 船长停在入口时沿用 E 键提示。现有合闸、修补与舀水意图优先，传送需新一轮按下。夜间共享模拟步长推进角色冷却及紫金微光。独立 PortalOverlay 挂在既有 PowerOverlay 下，画出合法建造预览和已配对门的淡紫虚线，单门悬停显示配对要求。占位随开合换色，可从 `art_manifest.json → general_furniture` 读取可选 PNG。穿越复用 `event_open` 音效。
+- 专项场景为 `tests/test_m4_step3b_portal_selfcheck.tscn`，覆盖虚构卡、30 列船、跨三层作业、交互优先级、冷却、失效路径与两种存档。
 
 ## M4-3 羁绊与作业
 
@@ -183,7 +200,7 @@ Godot 4.7.2 stable · M4-3 羁绊、动态特质、大船编制与联锁复电 �
 - 方案 B 在 FloodSystem 内按电源原点 (y,x) 升序分配。以方块原点和 DeckInfo.index 计算包含边界的离散矩形。每台在运电源按 (绝对层差, 绝对水平距, y, x) 领取尚未供电的负载，最多分配 power_capacity 份容量。覆盖内满额，框外、超载、短路均停机。保留单舱一泵和合舱冗余规则。拓扑或故障变化重算，备用电源有空位就接管。
 - 路线 2 先查电源所在舱有效阈值加本机加成，再查仍通电的泵所在舱阈值。默认 65%，全船与舱级修饰仍由 ModifierStack 求值。天气周期冲击从按坐标排序的在运且无保护电源中用 weather_night 流抽一台，空集不抽。玩家在故障设备旁按住 E 1.2 秒，电源和局部电路分别保护 15 秒。同伴按卡片时长协助。
 - FloodSystem v2 由 export_state/import_state 与撤销快照共用。circuits 只存 [x,y,状态]，-1 为进水故障，-2 为雷击停机，正值为保护剩余秒。局部电路锚定该舱生效泵，合舱迁移并优先保留故障。旧版全局跳闸或保护迁移给已有电源，负载归属重算。is_power_tripped 汇总任一故障，get_sources 查询全部电源，get_fault_cells 供交互查找。
-- `scenes/power_overlay_view.gd` 是 GridView 的 Node2D 子节点，继承世界变换，不注册 GUI 输入。白昼悬停电源或选择电源、负载时绘制覆盖框，设备角标和读条独立显示。CrewNavigator 只通过梯井跨层。编制标签使用自身 StyleBoxFlat 底板，距卡片 8px 并忽略鼠标。
+- `scenes/power_overlay_view.gd` 是 GridView 的 Node2D 子节点，继承世界变换，不注册 GUI 输入。白昼悬停电源或选择电源、负载时绘制覆盖框，设备角标和读条独立显示。CrewNavigator 的常规路线通过梯井跨层。编制标签使用自身 StyleBoxFlat 底板，距卡片 8px 并忽略鼠标。
 
 ## 3c-fix 与 F1 测试现场 v1
 

@@ -1,6 +1,6 @@
 class_name CrewNavigator
 extends RefCounted
-## 确定性网格 BFS 寻路器（纯静态逻辑、零视图依赖、零角色硬编码）。
+## 确定性网格寻路（常规 BFS，含快捷边时按等效步数求最短路径）。
 ##
 ## 拓扑规则与 Player（entities/player/player.gd）及 M2DeckOps 100% 对齐：
 ## - 水平通行：同层相邻可站立 FLOOR / PLATFORM 之间通行，严格受 PARTITION / HULL_WALL / WINDOW / VOID 阻挡；
@@ -11,7 +11,7 @@ extends RefCounted
 
 
 ## 判断指定格是否允许角色站立。
-static func can_stand(grid: GridModel, ops: M2DeckOps, cell: Vector2i) -> bool:
+static func can_stand(grid: GridModel, ops: M2DeckOps, cell: Vector2i, preview_portal := false) -> bool:
 	if grid == null or not grid.is_in_bounds(cell):
 		return false
 	if grid.is_platform(cell):
@@ -19,7 +19,7 @@ static func can_stand(grid: GridModel, ops: M2DeckOps, cell: Vector2i) -> bool:
 	var cell_type: int = grid.get_cell_type(cell)
 	if cell_type != GridModel.CellType.FLOOR and cell_type != GridModel.CellType.LADDER:
 		return false
-	if grid.is_blocked(cell):
+	if grid.is_blocked(cell, preview_portal):
 		return false
 	if cell_type == GridModel.CellType.FLOOR:
 		# 梯子只提供通行，不能把未建列的空气格变为楼面。
@@ -89,7 +89,8 @@ static func find_path(
 	grid: GridModel,
 	ops: M2DeckOps,
 	from: Vector2i,
-	to: Vector2i
+	to: Vector2i,
+	portal_edges: Dictionary = {}
 ) -> Array[Vector2i]:
 	if grid == null:
 		return []
@@ -97,7 +98,7 @@ static func find_path(
 		return []
 	if from == to:
 		return [from]
-	return find_path_to_any(grid, ops, from, [to])
+	return find_path_to_any(grid, ops, from, [to], portal_edges)
 
 
 ## 确定性网格 BFS：查找从 from 到 targets 集合中任意合法格的最短路径；均不可达返回 []。
@@ -105,7 +106,8 @@ static func find_path_to_any(
 	grid: GridModel,
 	ops: M2DeckOps,
 	from: Vector2i,
-	targets: Array[Vector2i]
+	targets: Array[Vector2i],
+	portal_edges: Dictionary = {}
 ) -> Array[Vector2i]:
 	if grid == null or targets.is_empty():
 		return []
@@ -120,6 +122,8 @@ static func find_path_to_any(
 		return []
 	if target_set.has(from):
 		return [from]
+	if not portal_edges.is_empty():
+		return _find_weighted_path(grid, ops, from, target_set, portal_edges)
 
 	var queue: Array[Vector2i] = [from]
 	var head: int = 0
@@ -142,6 +146,52 @@ static func find_path_to_any(
 			queue.append(nxt)
 
 	return []
+
+
+static func _find_weighted_path(
+	grid: GridModel, ops: M2DeckOps, from: Vector2i, targets: Dictionary, edges: Dictionary
+) -> Array[Vector2i]:
+	var pending: Array[Vector2i] = [from]
+	var costs := {from: 0.0}
+	var parent := {}
+	while not pending.is_empty():
+		var best := 0
+		for i: int in range(1, pending.size()):
+			if costs[pending[i]] < costs[pending[best]]:
+				best = i
+		var current := pending[best]
+		pending.remove_at(best)
+		if targets.has(current):
+			return _reconstruct_path(parent, from, current)
+		var neighbors := get_neighbors(grid, ops, current)
+		var walking_count := neighbors.size()
+		var portal: Dictionary = edges.get(current, {})
+		if not portal.is_empty() and can_stand(grid, ops, portal.exit):
+			neighbors.append(portal.exit)
+		for i: int in neighbors.size():
+			var next := neighbors[i]
+			var cost: float = costs[current] + (1.0 if i < walking_count else float(portal.cost))
+			if cost >= float(costs.get(next, INF)):
+				continue
+			if not costs.has(next):
+				pending.append(next)
+			costs[next] = cost
+			parent[next] = current
+	return []
+
+
+static func path_cost(grid: GridModel, ops: M2DeckOps, path: Array[Vector2i], edges: Dictionary) -> float:
+	var cost := float(path.size() - 1)
+	if edges.is_empty():
+		return cost
+	for i: int in range(1, path.size()):
+		var from := path[i - 1]
+		var portal: Dictionary = edges.get(from, {})
+		if portal.get("exit") != path[i]:
+			continue
+		var walking := get_neighbors(grid, ops, from).has(path[i])
+		cost += (minf(1.0, portal.cost) if walking else float(portal.cost)) - 1.0
+	return cost
 
 
 ## 判断从 from 能否经合法拓扑到达 to。

@@ -483,6 +483,8 @@ func _check_furniture(cell: Vector2i, card: BlockDefinition) -> StringName:
 		return REASON_MAX_PER_SHIP
 	if reason != OK:
 		return reason
+	if card.portal_link.enabled and not CrewNavigator.can_stand(_grid, _ops, cell, card.wall_mounted):
+		return GridModel.REASON_BLOCKED_CELL
 	if _ops != null and card.slot_layer == GridModel.SLOT_FLOOR_SOLID and (card.blocking or _ops.furniture_step(card) > 0):
 		for i in card.size.y:
 			var row := cell.y + i * _ops.furniture_step(card)

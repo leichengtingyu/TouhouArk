@@ -12,6 +12,10 @@ extends Node
 ## 格子类型或占格数据发生变化（放置/移除方块、改格子类型）。
 signal grid_changed
 
+## 以当前占格对象为键，供独立的家具表现同步开合。
+signal portal_states_changed(states: Dictionary)
+signal portal_crossed(grid: GridModel, entrance: Vector2i, exit: Vector2i)
+
 ## 结构建造实际扣费并落地后派发。
 signal structure_built
 

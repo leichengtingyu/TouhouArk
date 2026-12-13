@@ -40,6 +40,7 @@ var _whitebox_override: bool = false
 var _use_whitebox_override: bool = false
 var _syncing_art: bool = false
 var _bound_grid_view: Node = null
+var _is_portal := false
 
 ## 断电表现用的原始色与原始文字（视图零状态：只按外部指令切换）。
 var _base_color: Color = Color.WHITE
@@ -99,11 +100,13 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 	_base_text = _label.text
 	_is_powered_device = definition.traits.has("powered_pump") or definition.id == &"pump_1x1"
 	_art_key = definition.art_key.strip_edges()
+	_is_portal = definition.portal_link.enabled
 
-	if definition.motif != "" or definition.wall_mounted or occupant.row_step < 0:
+	if definition.motif != "" or definition.wall_mounted or occupant.row_step < 0 or _is_portal:
 		ornament = preload("res://entities/blocks/furniture_ornament.gd").new()
 		add_child(ornament)
 		ornament.setup(definition, Rect2(top, pixel_size))
+		rebind_occupant(occupant)
 	else:
 		_setup_art_sprite(pixel_size)
 	if _art_sprite != null or ornament != null:
@@ -111,6 +114,11 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 		_label.visibility_changed.connect(_on_whitebox_child_visibility_changed)
 		_bind_grid_view_signals()
 		_sync_art_visibility()
+
+
+func rebind_occupant(occupant: GridModel.Occupant) -> void:
+	if _is_portal:
+		ornament.bind_portal(occupant)
 
 
 static func _get_art_library() -> CrewArtLibrary:

@@ -76,6 +76,9 @@ var _hazards: HazardManager = null
 ## 本帧的长按 E 是否已被更高优先级的交互（修补危机 / 塞钱箱合闸）接管。
 var _interaction_blocked := false
 var _interaction_consumed: bool = false
+var _interact_held := false
+var portals: PortalNetwork
+var portal_cooldown := 0.0
 ## 当前是否正在舀水（决定「舀水中」提示的显隐）。
 var _bailing: bool = false
 
@@ -164,6 +167,7 @@ func is_bailing() -> bool:
 func hold_interact(delta: float) -> void:
 	_interaction_consumed = false
 	repair_held.emit(delta)
+	_interact_held = true
 	if _interaction_consumed:
 		_bailing = false
 		if _flood != null:
@@ -221,6 +225,9 @@ func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
 			"cell": interact_cell,
 			"label": "[E] 舀水",
 		}
+	if _active and portals != null and not _is_moving and not _is_falling and portals.partner_at(_cell) != PortalNetwork.NO_CELL:
+		var label := "[E] 穿过隙间" if portal_cooldown <= 0.0 else "隙间冷却中"
+		return {"kind": &"portal", "cell": _cell, "label": label}
 	return {}
 
 
@@ -258,10 +265,32 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 					CrewTraits.complete_work(form_traits)
 				set_interaction_consumed(true)
 				return true
+		&"portal":
+			if _flood != null:
+				_flood.release_breaker_reset()
+			if not _interact_held and delta > 0.0 and not is_crew_slip_stunned() \
+					and (not simulation_clock.is_valid() or simulation_clock.call(1.0) > 0.0):
+				return _cross_portal()
 		_:
 			if _flood != null:
 				_flood.release_breaker_reset()
 	return false
+
+
+func _cross_portal() -> bool:
+	var entrance := _cell
+	var exit := portals.partner_at(entrance)
+	if portal_cooldown > 0.0 or exit == PortalNetwork.NO_CELL:
+		return false
+	portal_cooldown = portals.cooldown_at(entrance)
+	_target_cell = exit
+	_climb_hold_dir = 0
+	position = _cell_to_position(exit)
+	_set_cell(exit)
+	CrewTraits.reset_wet_run_if_safe(form_traits, exit, _flood)
+	set_interaction_consumed(true)
+	portals.announce_crossing(entrance, exit)
+	return true
 
 
 func _find_closest_reachable_hazard(
@@ -353,6 +382,7 @@ func set_active(active: bool) -> void:
 		_fall_velocity = Vector2.ZERO
 		_climb_hold_dir = 0
 		_bailing = false
+		_interact_held = false
 		_interaction_consumed = false
 		if _flood != null:
 			_flood.release_breaker_reset()
@@ -458,6 +488,8 @@ func _process(delta: float) -> void:
 
 ## 推进移动插值与交互状态。测试可直接调用它来手动驱动时间。
 func advance(delta: float) -> void:
+	if _active and delta > 0.0:
+		portal_cooldown = maxf(portal_cooldown - delta, 0.0)
 	CrewTraits.tick_streak(form_traits, delta)
 	if _grid != null:
 		if _is_falling:
@@ -467,6 +499,7 @@ func advance(delta: float) -> void:
 	if _active and not _interaction_blocked and _is_repair_key_pressed() and not is_crew_slip_stunned():
 		hold_interact(delta)
 	else:
+		_interact_held = false
 		_bailing = false
 		if _flood != null:
 			_flood.release_breaker_reset()
@@ -1061,6 +1094,7 @@ func export_state() -> Dictionary:
 		"target": [_target_cell.x, _target_cell.y], "moving": _is_moving, "climb": _is_climbing_move,
 		"fall": _is_falling, "landing": [_fall_target_cell.x, _fall_target_cell.y],
 		"velocity": [_fall_velocity.x, _fall_velocity.y], "speed": _move_speed,
+		"portal_cooldown": portal_cooldown,
 		"streaks": CrewTraits.export_streaks(form_traits),
 		"slips": form_traits.slip_chips.map(func(chip: Dictionary) -> Array:
 			return [chip.wet_run_timer, chip.stun_remaining, chip.cooldown_remaining]) if form_traits != null else []}
@@ -1076,6 +1110,8 @@ func import_state(data: Dictionary) -> void:
 	_fall_target_cell = Vector2i(data.landing[0], data.landing[1])
 	_fall_velocity = Vector2(data.velocity[0], data.velocity[1])
 	_move_speed = data.speed
+	portal_cooldown = maxf(float(data.get("portal_cooldown", 0.0)), 0.0)
+	_interact_held = false
 	CrewTraits.restore_streaks(form_traits, data.get("streaks", []))
 	var slips: Variant = data.get("slips", [])
 	if form_traits != null and slips is Array:

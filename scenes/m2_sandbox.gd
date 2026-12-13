@@ -23,6 +23,8 @@ var _hazards: HazardManager = null
 var _hud: SandboxHud = null
 var _camera: CameraRig = null
 var _undo_stack: BuildUndoStack = null
+var _portals := PortalNetwork.new()
+var _portal_overlay := preload("res://scenes/portal_overlay.gd").new()
 ## M2 Step 2 水电核心（纯逻辑，不进场景树）。
 var _flood: FloodSystem = null
 ## M2 Step 3b 数据驱动船员协同核心与渲染层（CrewLayer 位于 Player 之前，重叠时自机居前）。
@@ -104,6 +106,7 @@ func _ready() -> void:
 	_ops = M2DeckOps.new()
 	_ops.setup(_grid, config)
 	_ops.build_initial_world(config)
+	_portals.setup(_grid, _ops, catalog)
 
 	_view = GridView.new()
 	_view.name = "GridView"
@@ -167,12 +170,14 @@ func _ready() -> void:
 	_player.bind_deck_ops(_ops)
 	_player.bind_flood_system(_flood)
 	_player.bind_hazard_manager(_hazards)
+	_player.portals = _portals
 	_view.bind_deck_ops(_ops)
 	_view.bind_player(_player)
 	_view.bind_hazard_manager(_hazards)
 	_view.bind_crew_layer(_crew_layer)
 
 	_crew = CrewSystem.new()
+	_crew.portals = _portals
 	_crew.setup(_grid, _ops, _flood, _hazards, _player, crew_registry_override,
 		launch_captain_id, voyage.config.get("default_captain_id", ""), voyage.config.get("crew_slots", {}))
 	var bonus: Dictionary = _crew.get_captain_card().get("captain_start_bonus", {})
@@ -216,6 +221,8 @@ func _ready() -> void:
 	var overlay := preload("res://scenes/power_overlay_view.gd").new()
 	_view.add_child(overlay)
 	overlay.setup(_grid, _ops, _flood, _controller, _view)
+	overlay.add_child(_portal_overlay)
+	_portal_overlay.setup(_grid, _view, _controller, _portals)
 	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
 	_load_day_actions_config(config)
@@ -344,6 +351,7 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if new_phase != GameCycle.Phase.NIGHT:
 		night_speed_mult = 1.0
 		set_night_paused(false)
+		_portal_overlay.clear_flashes()
 	if new_phase == GameCycle.Phase.NIGHT:
 		next_weather = &""
 	_player.set_active(new_phase == GameCycle.Phase.NIGHT)
@@ -465,6 +473,8 @@ func _process(delta: float) -> void:
 	if sim_dt <= 0.0:
 		_sync_modal_pause_state()
 		return
+	if _cycle.phase == GameCycle.Phase.NIGHT:
+		_portal_overlay.advance(sim_dt)
 	if _crew != null:
 		_crew.advance(sim_dt)
 	if _flood != null:
@@ -920,6 +930,7 @@ func import_state(data: Dictionary) -> bool:
 	if not _undo_stack.restore_snapshot(data.ship) or not _cycle.deserialize(data.cycle):
 		restoring = false
 		return false
+	_portal_overlay.clear_flashes()
 	voyage.import_state(data.get("voyage", {}))
 	run_seed = int(data.get("run_seed", data.events.get("run_seed", run_seed)))
 	if not data.has("voyage"):
