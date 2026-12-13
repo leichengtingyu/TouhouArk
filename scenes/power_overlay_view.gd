@@ -1,5 +1,6 @@
 extends Node2D
 ## 与 GridView 共用局部坐标，绘制操作不会参与 GUI 命中。
+var decks: M2DeckOps
 var _grid: GridModel
 var _flood: FloodSystem
 var _controller: BuildController
@@ -7,6 +8,7 @@ var _view: GridView
 
 
 func setup(grid: GridModel, _ops: M2DeckOps, flood: FloodSystem, controller: BuildController, view: GridView) -> void:
+	decks = _ops
 	_grid = grid
 	_flood = flood
 	_controller = controller
@@ -43,6 +45,12 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if _flood == null:
 		return
+	if decks != null and _flood.get_phase() == GameCycle.Phase.DAY and _controller.get_mode() != BuildController.BuildMode.NONE and _controller.is_processing_unhandled_input():
+		for deck in decks.get_decks():
+			for x in decks.get_built_columns(deck.index):
+				for y in [deck.window_row, deck.floor_row]:
+					var rect := _grid.cell_to_world_rect(Vector2i(x,y))
+					draw_rect(rect, Color(1,0.95,0.76,0.12), false, 1)
 	var hover := _view.screen_to_grid()
 	var card := _controller.preview_card()
 	var sources := _flood.get_sources()

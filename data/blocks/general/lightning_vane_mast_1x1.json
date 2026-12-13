@@ -1,0 +1,28 @@
+{
+	"id": "lightning_vane_mast_1x1",
+	"display_name": "避雷风向桅",
+	"short_name": "风向桅",
+	"size": [
+		1,
+		1
+	],
+	"cost": 14,
+	"weight": 2,
+	"blocking": false,
+	"speed_multiplier": 1,
+	"art_key": "lightning_vane_mast_1x1",
+	"color": "#b63827",
+	"motif": "vane",
+	"description": "露天 · 全船跳闸阈值 +12 个百分点",
+	"open_sky_only": true,
+	"max_per_ship": 1,
+	"passive_modifiers": [
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "power_trip_threshold_pct",
+			"op": "ADD",
+			"value": 12
+		}
+	]
+}

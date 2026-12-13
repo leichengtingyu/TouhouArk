@@ -39,5 +39,92 @@
       "ink": "0f0a22", "foam": "ffe6cb"
     }
   },
+  "ecology": {
+    "colors": {
+      "ink": "2f2631",
+      "red": "b33b29",
+      "timber": "76442f",
+      "light": "ffdf99",
+      "paper": "ffefcf",
+      "deep": "031731a3",
+      "silt": "051a3079",
+      "rain": "c7e9ff66",
+      "flash": "ffebc888",
+      "glow": "ffd9b826"
+    },
+    "landmarks": {
+      "shapes": [
+        "gate",
+        "shrine",
+        "wreck",
+        "lantern"
+      ],
+      "spacing": 322,
+      "speed": -4,
+      "parallax": 0.13,
+      "scale": 0.9,
+      "offset": 0.42,
+      "band": 0,
+      "opacity": 0.83
+    },
+    "debris": {
+      "shapes": [
+        "plank",
+        "crate",
+        "charm",
+        "barrel"
+      ],
+      "spacing": 164,
+      "speed": 19,
+      "parallax": 0.7,
+      "scale": 1,
+      "offset": 0.15,
+      "band": 2,
+      "rock": 0.18,
+      "flutter": 12,
+      "frequency": 1.8,
+      "opacity": 0.96
+    },
+    "fish": {
+      "shapes": [
+        "catfish"
+      ],
+      "spacing": 1870,
+      "speed": 37,
+      "parallax": 0.42,
+      "scale": 1,
+      "offset": 0.39,
+      "depth": 0.5,
+      "sway": 18,
+      "frequency": 0.8
+    },
+    "ruins": {
+      "shapes": [
+        "anchor",
+        "beam"
+      ],
+      "spacing": 560,
+      "speed": -3,
+      "parallax": 0.88,
+      "scale": 1,
+      "offset": 0.52,
+      "depth": 0.91
+    },
+    "storm": {
+      "chips": [
+        "periodic_power_surge",
+        "periodic_hazard_burst"
+      ],
+      "climax": true,
+      "streaks_per_mpx": 74,
+      "speed": 422,
+      "slant": 0.32,
+      "length": 24,
+      "width": 1.2,
+      "interval": 13,
+      "duration": 0.92,
+      "location": 0.73
+    }
+  },
   "wood": { "outline": "241d28", "shadow": "543132", "plank": "955035", "grain": "d08b50", "brass": "f6cd7d", "lacquer": "ac3725" }
 }

@@ -37,6 +37,16 @@ var power_range_y: int = 0
 var power_capacity: int = 0
 var power_trip_threshold_bonus_pct: float = 0.0
 var consumes_power: bool = false
+var power_draw := 1
+var pump_rate_mult := 1.0
+var weight := -1.0 # 未指定时沿用旧船体重量表。
+var buoyancy_bonus := 0.0
+var span_stress_reduction := 0.0
+var wall_mounted := false
+var open_sky_only := false
+var outer_edge_only := false
+var bottom_deck_only := false
+var motif := ""
 
 
 ## 一行摘要，用于 HUD 与方块表面文字。

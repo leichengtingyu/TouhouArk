@@ -849,7 +849,10 @@ func _refresh_highlight() -> void:
 		BuildController.BuildMode.BUILD_HULL_WALL:
 			cells = _ops.get_buildable_hull_wall_cells()
 		BuildController.BuildMode.BUILD_UPPER:
-			cells = _ops.get_buildable_upper_cells()
+			for cell in _ops.get_buildable_upper_cells():
+				# 窗下空气仍可悬停试建，不常驻黄色高亮。
+				if _ops.has_floor_below(cell) and _grid.get_cell_type(cell + Vector2i.UP) != GridModel.CellType.WINDOW:
+					cells.append(cell)
 		BuildController.BuildMode.BUILD_PLATFORM:
 			cells = _ops.get_buildable_platform_cells()
 		BuildController.BuildMode.BUILD_PARTITION:

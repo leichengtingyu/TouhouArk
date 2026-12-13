@@ -6,6 +6,10 @@ const PATH := "res://data/sea_visual_config.json"
 const TONES := ["zenith", "paper", "cloud", "disc", "mist", "shoal", "ocean", "abyss", "ink", "foam"]
 const BANDS := ["far_wave", "mid_wave", "near_wave", "front_wave"]
 
+const ECOLOGY := preload("res://scenes/sea_ecology.gd")
+var scenery := ECOLOGY.new()
+var depths := ECOLOGY.new()
+var elapsed := 0.0
 var back := ColorRect.new()
 var front := ColorRect.new()
 var rules := ConfigLoader.load_dict(PATH)
@@ -44,6 +48,26 @@ static func valid_rules(data: Dictionary) -> bool:
 	for motion in data.chip_motion.values() + [data.default_motion]:
 		if not _numbers(motion, ["amplitude", "speed"]) or not data.palettes.has(motion.get("night_palette", "night")):
 			return false
+	var eco: Dictionary = data.get("ecology", {})
+	if not _tones_valid(eco.get("colors"), ["ink","red","timber","light","paper","deep","silt","rain","flash","glow"]):
+		return false
+	for key in ["landmarks","debris","fish","ruins"]:
+		if not _numbers(eco.get(key), ["spacing","speed","parallax","scale","offset"]):
+			return false
+		var group: Dictionary = eco[key]
+		if not group.get("shapes") is Array or group.spacing <= 0 or group.scale <= 0:
+			return false
+		if key in ["landmarks","debris"]:
+			if not _numbers(group, ["band","opacity"]) or group.band < 0 or group.band >= BANDS.size() or int(group.band) != group.band:
+				return false
+		elif not _numbers(group, ["depth"]):
+			return false
+	if not _numbers(eco.debris, ["rock","flutter","frequency"]) or not _numbers(eco.fish, ["sway","frequency"]):
+		return false
+	if not _numbers(eco.get("storm"), ["speed","streaks_per_mpx","slant","length","width","interval","duration","location"]):
+		return false
+	if not eco.storm.get("chips") is Array or not eco.storm.get("climax") is bool or eco.storm.duration <= 0 or eco.storm.interval <= eco.storm.duration:
+		return false
 	return _tones_valid(data.wood, ["outline", "shadow", "plank", "grain", "brass", "lacquer"])
 
 
@@ -92,6 +116,11 @@ func setup(game: Node) -> void:
 		rect.material = mat
 	back.z_index = GridView.ART_BACKDROP_Z + 1
 	front.z_index = GridView.ART_WALL_PILLAR_Z + 1
+	for layer in [scenery, depths]:
+		add_child(layer)
+		layer.setup(rules.ecology, layer == depths)
+	scenery.z_index = back.z_index + 1
+	depths.z_index = front.z_index
 	# 保留冻结视图的白盒开关和包围盒契约，静态图不再上屏。
 	var old: Sprite2D = game._view._art_backdrop
 	if old != null:
@@ -153,6 +182,7 @@ func _process(delta: float) -> void:
 	var dt: float = _game.get_effective_sim_dt(delta)
 	if dt > 0.0:
 		_blend(1.0 - exp(-dt / float(rules.transition_seconds)))
+		elapsed += dt
 		_drift += dt * float(rules.cloud_speed)
 		for i in BANDS.size():
 			var layer: Dictionary = rules.layers[i]
@@ -179,3 +209,12 @@ func _update_canvas() -> void:
 		var offset := world.position.x * float(layer.parallax)
 		rect.material.set_shader_parameter(BANDS[i], Vector4(offset, baseline, layer.wavelength, layer.amplitude * amplitude))
 	back.material.set_shader_parameter("drift", _drift)
+	var storm := false
+	var cycle: GameCycle = _game._cycle
+	if cycle.phase == GameCycle.Phase.NIGHT:
+		storm = rules.ecology.storm.climax and _game.voyage.climax(cycle.day_index)
+		for chip: Dictionary in _game._weather.get_active_card().get("chips", []):
+			if chip.type in rules.ecology.storm.chips:
+				storm = true
+	for layer in [scenery, depths]:
+		layer.update_sea(world, keel, elapsed, storm, self)

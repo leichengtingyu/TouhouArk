@@ -2,6 +2,12 @@
   "version": "2.0-final-spec",
   "fallback_to_whitebox": true,
   "debug_toggle_action": "F3",
+  "general_furniture": {
+    "kappa_twin_turbopump_2x1": "res://assets/sprites/blocks/general/kappa_twin_turbopump_2x1.png",
+    "keel_pillar_1x2": "res://assets/sprites/blocks/general/keel_pillar_1x2.png",
+    "lightning_vane_mast_1x1": "res://assets/sprites/blocks/general/lightning_vane_mast_1x1.png",
+    "outrigger_pontoon_1x1": "res://assets/sprites/blocks/general/outrigger_pontoon_1x1.png"
+  },
   "hull_ornaments": {
     "hull_bow_ornament": "res://assets/sprites/hull/hull_bow_ornament.png",
     "hull_stern_ornament": "res://assets/sprites/hull/hull_stern_ornament.png"

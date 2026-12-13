@@ -143,11 +143,13 @@ func register_block_meta(entry: Dictionary) -> void:
 	if id_str == "":
 		return
 	var bid: StringName = StringName(id_str)
+	if _ops != null:
+		_ops.register_furniture_cost(bid, maxi(int(entry.get("cost", 0)), 0))
 	_furniture_meta[bid] = {
 		"owner": BlockCatalog.owner(entry),
 		"cost": maxi(int(entry.get("cost", 0)), 0),
 		"spirit_jade_cost": maxi(int(entry.get("spirit_jade_cost", 0)), 0),
-		"max_per_ship": maxi(int(entry.get("max_per_ship", 0)), 0),
+		"max_per_ship": maxi(int(entry.get("max_per_ship", entry.get("max_count", 0))), 0),
 		"required_flag": str(entry.get("required_flag", "")).strip_edges(),
 	}
 
@@ -188,6 +190,8 @@ func _count_placed_block(block_id: StringName) -> int:
 func setup_m2(ops: M2DeckOps, economy: ScrapEconomy) -> void:
 	_ops = ops
 	_economy = economy
+	for id: StringName in _furniture_meta:
+		_ops.register_furniture_cost(id, _furniture_meta[id].cost)
 	# 视图按列独立判定船体内部：两座独立塔楼之间不再渲染出幽灵密室。
 	if _view != null:
 		_view.bind_deck_ops(ops)
@@ -463,28 +467,28 @@ func _on_selection_requested(block_id: StringName) -> void:
 	select_block(block_id)
 
 
-## 地面家具（floor_solid / floor_mat）的落位校验。
-##
-## - 多格家具只要求**最底行**（y_max）落在合法踩踏底行 y_bottom，且脚下有实体地板；
-## - 上半部分占用格只需是同层合法内部空间（舷窗 / 隔墙 / 梯子 / 楼板 / 舱壁由
-##   GridModel.check_placement 统一拒绝）。
-## - 墙面挂件（wall_mount）挂在背景墙上，不受此约束。
-func _check_ground_row(cell: Vector2i, definition: BlockDefinition) -> StringName:
-	if _ops == null:
-		return OK
-	if definition.slot_layer != GridModel.SLOT_FLOOR_SOLID and definition.slot_layer != GridModel.SLOT_FLOOR_MAT:
-		return OK
-	var bottom_row: int = cell.y + definition.size.y - 1
-	var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(bottom_row)
-	if deck == null or bottom_row != deck.floor_row:
-		return M2DeckOps.ERR_WRONG_ROW
-	for dy: int in range(definition.size.y):
-		var row_deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y + dy)
-		if row_deck == null or row_deck.index != deck.index:
-			return M2DeckOps.ERR_WRONG_ROW
-	if not _ops.has_floor_below(Vector2i(cell.x, bottom_row)):
-		return M2DeckOps.ERR_NO_SUPPORT
-	return OK
+func _anchor(cell: Vector2i, card: BlockDefinition) -> Vector2i:
+	if _ops != null and (card.open_sky_only or _ops.furniture_step(card) < 0):
+		return _ops.normalize_cell(cell)
+	return cell
+
+
+func _check_furniture(cell: Vector2i, card: BlockDefinition) -> StringName:
+	cell = _anchor(cell, card)
+	var reason := FurnitureSpace.check(_grid, _ops, cell, card)
+	if reason == &"open_sky":
+		return reason
+	var limit := int(_furniture_meta.get(card.id, {}).get("max_per_ship", 0))
+	if limit > 0 and _count_placed_block(card.id) >= limit:
+		return REASON_MAX_PER_SHIP
+	if reason != OK:
+		return reason
+	if _ops != null and card.slot_layer == GridModel.SLOT_FLOOR_SOLID and (card.blocking or _ops.furniture_step(card) > 0):
+		for i in card.size.y:
+			var row := cell.y + i * _ops.furniture_step(card)
+			if _actor_cell.y == row and _actor_cell.x >= cell.x and _actor_cell.x < cell.x + card.size.x:
+				return REASON_ACTOR_STANDING
+	return _check_furniture_constraints(cell, card)
 
 
 ## 悬停预览：算出语义状态、拦截原因与建造成本，再交给视图层上色。
@@ -579,6 +583,17 @@ func _preview_shape(cell: Vector2i) -> Dictionary:
 			var definition: BlockDefinition = _current_definition()
 			if definition != null:
 				size = definition.size
+				if _ops != null:
+					var box := FurnitureSpace.bounds(_anchor(cell, definition), size, _ops.furniture_step(definition))
+					origin = box.position
+					size = box.size
+		BuildMode.REMOVE:
+			var ids: Array = _removal_info_at(cell).get("occupant_ids", [])
+			if not ids.is_empty():
+				var occ := _grid.get_occupant(ids[0])
+				var box := FurnitureSpace.bounds(occ.origin, occ.size, occ.row_step)
+				origin = box.position
+				size = box.size
 		BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER, BuildMode.BUILD_PARTITION:
 			if _ops != null:
 				var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
@@ -670,13 +685,7 @@ func _check_current_mode(cell: Vector2i) -> StringName:
 			var definition: BlockDefinition = _current_definition()
 			if definition == null:
 				return GridModel.REASON_INVALID_SIZE
-			var row_reason: StringName = _check_ground_row(cell, definition)
-			if row_reason != OK:
-				return row_reason
-			var grid_reason: StringName = _grid.check_placement(cell, definition.size, definition.slot_layer)
-			if grid_reason != GridModel.REASON_OK:
-				return grid_reason
-			return _check_furniture_constraints(cell, definition)
+			return _check_furniture(cell, definition)
 
 
 func _check_furniture_constraints(cell: Vector2i, definition: BlockDefinition) -> StringName:
@@ -684,9 +693,6 @@ func _check_furniture_constraints(cell: Vector2i, definition: BlockDefinition) -
 		return OK
 	if not is_furniture_flag_unlocked(definition.id):
 		return REASON_FLAG_LOCKED
-	var max_per_ship: int = int((_furniture_meta.get(definition.id, {}) as Dictionary).get("max_per_ship", 0))
-	if max_per_ship > 0 and _count_placed_block(definition.id) >= max_per_ship:
-		return REASON_MAX_PER_SHIP
 	if definition.consumes_power and definition.traits.has(FloodSystem.PUMP_TRAIT):
 		var flood: FloodSystem = _resolve_flood_system()
 		if flood != null and flood.has_pump_in_compartment_at(cell):
@@ -705,30 +711,13 @@ func place_at(cell: Vector2i) -> bool:
 	if definition == null:
 		return false
 
-	var row_reason: StringName = _check_ground_row(cell, definition)
-	if row_reason != OK:
-		EventBus.placement_rejected.emit(row_reason, cell, definition.size)
-		return false
-
-	var reason: StringName = _grid.check_placement(cell, definition.size, definition.slot_layer)
-	if reason != GridModel.REASON_OK:
-		EventBus.placement_rejected.emit(reason, cell, definition.size)
-		return false
-
-	var constraint_reason: StringName = _check_furniture_constraints(cell, definition)
-	if constraint_reason != OK:
-		EventBus.placement_rejected.emit(constraint_reason, cell, definition.size)
-		return false
-
-	# 拆除模式下只走拆除管线，绝不触发家具放置扣费。
 	if _mode == BuildMode.REMOVE:
 		return false
-
-	# 地面实体不许盖在角色脚下。
-	if _ops != null and definition.slot_layer == GridModel.SLOT_FLOOR_SOLID:
-		if _actor_cell.x >= 0 and _cell_in_rect(cell, definition.size, _actor_cell):
-			EventBus.placement_rejected.emit(REASON_ACTOR_STANDING, cell, definition.size)
-			return false
+	cell = _anchor(cell, definition)
+	var reason := _check_furniture(cell, definition)
+	if reason != OK:
+		EventBus.placement_rejected.emit(reason, cell, definition.size)
+		return false
 
 	var cost: int = _furniture_cost(definition.id)
 	if _economy != null and cost > 0 and not _economy.can_afford(cost):
@@ -763,7 +752,8 @@ func place_at(cell: Vector2i) -> bool:
 		definition.speed_multiplier,
 		definition.id,
 		definition.slot_layer,
-		definition.traits
+		definition.traits,
+		_ops.furniture_step(definition) if _ops != null else 1
 	)
 	if occupant_id == GridModel.NO_OCCUPANT:
 		# 只有真的扣过钱才回滚：没有扣款就没有退款，绝不凭空加废料/奉纳玉。
@@ -977,6 +967,8 @@ func _try_build_upper_deck(cell: Vector2i) -> bool:
 func _removal_info_at(cell: Vector2i) -> Dictionary:
 	if _ops == null:
 		return {"type": &"none", "reason": M2DeckOps.ERR_NO_TARGET, "refund": 0, "cost": 0}
+	if _grid.get_occupant_id_in_slot(cell, GridModel.SLOT_WALL_MOUNT) != GridModel.NO_OCCUPANT:
+		return _ops.get_removal_info(cell)
 	for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
 		var definition: BlockDefinition = _catalog.get(occ.block_type)
 		if definition != null and definition.is_power_source:
@@ -1086,11 +1078,6 @@ func _on_player_cell_changed(cell: Vector2i) -> void:
 func _on_furniture_crushed(occupant_id: int, _cell: Vector2i) -> void:
 	if _view != null:
 		_view.remove_block_visual(occupant_id)
-
-
-## 目标矩形里是否包含某一格。
-func _cell_in_rect(origin: Vector2i, size: Vector2i, cell: Vector2i) -> bool:
-	return cell.x >= origin.x and cell.x < origin.x + size.x and cell.y >= origin.y and cell.y < origin.y + size.y
 
 
 func _furniture_cost(block_id: StringName) -> int:

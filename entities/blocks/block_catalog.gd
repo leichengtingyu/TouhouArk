@@ -6,6 +6,7 @@ extends RefCounted
 ## 只做“数据供给”，不碰网格、不碰节点表现；表现见 block_visual.gd。
 
 const DEFAULT_PATH: String = ConfigLoader.BLOCKS_DATA_PATH
+const GENERAL_DIR := "res://data/blocks/general"
 const SIGNATURE_DIR := "res://data/blocks/signature"
 
 
@@ -13,7 +14,7 @@ static func owner(entry: Dictionary) -> String:
 	return str(entry.get("required_crew_onboard", entry.get("owner_crew_id", entry.get("signature_for", "")))).strip_edges()
 
 
-static func furniture_data(path: String = DEFAULT_PATH, directory: String = SIGNATURE_DIR) -> Dictionary:
+static func furniture_data(path: String = DEFAULT_PATH, directory: String = SIGNATURE_DIR, general: String = GENERAL_DIR) -> Dictionary:
 	var data := ConfigLoader.load_dict(path)
 	if path != DEFAULT_PATH and directory == SIGNATURE_DIR:
 		return data
@@ -22,15 +23,23 @@ static func furniture_data(path: String = DEFAULT_PATH, directory: String = SIGN
 		for item: Dictionary in data.get(list, []):
 			seen[item.id] = true
 	var extras: Array = data.get("milestone_blocks", [])
-	for entry: Dictionary in CardLoader.load_card_entries(directory).cards:
-		if owner(entry).is_empty() or seen.has(entry.get("id", "")) or not entry.has("id"):
-			push_error("Invalid or duplicate signature card: %s" % entry)
-			continue
-		seen[entry.id] = true
-		entry.build_tab = "special"
-		if entry.get("size") is Array and entry["size"].size() == 2:
-			entry["size"] = {"x": entry["size"][0], "y": entry["size"][1]}
-		extras.append(entry)
+	for device: Dictionary in ConfigLoader.load_dict("res://data/m2_config.json").get("blocks_extra", []):
+		seen[device.id] = true
+	for folder in [general, directory]:
+		for entry: Dictionary in CardLoader.load_card_entries(folder).cards:
+			var id := str(entry.get("id", "")).strip_edges()
+			if id == "" or seen.has(id) or (folder == directory and owner(entry).is_empty()) or _parse(entry) == null:
+				push_error("Invalid or duplicate furniture card in %s: %s" % [folder, id])
+				continue
+			seen[id] = true
+			entry.build_tab = "special"
+			entry.general = folder == general
+			entry.id = id
+			if entry.general and not entry.has("motif"):
+				entry.motif = "plaque"
+			if entry.get("size") is Array and entry["size"].size() == 2:
+				entry["size"] = {"x": entry["size"][0], "y": entry["size"][1]}
+			extras.append(entry)
 	data.milestone_blocks = extras
 	return data
 
@@ -75,13 +84,9 @@ static func load_all(
 		var extra_definition: BlockDefinition = _parse(extra_source)
 		if extra_definition == null:
 			continue
-		if extra_source.has("slot_layer"):
-			extra_definition.slot_layer = StringName(str(extra_source["slot_layer"]))
-		if extra_source.has("traits"):
-			var extra_traits: Array[String] = []
-			for value: Variant in extra_source["traits"] as Array:
-				extra_traits.append(str(value))
-			extra_definition.traits = extra_traits
+		if result.has(extra_definition.id):
+			push_error("Duplicate block: %s" % extra_definition.id)
+			continue
 		result[extra_definition.id] = extra_definition
 
 	if result.is_empty():
@@ -119,19 +124,18 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	definition.id = StringName(id_text)
 	definition.display_name = str(entry.get("display_name", entry.get("name", id_text)))
 
-	var raw_size: Variant = entry.get("size", null)
-	if raw_size is Array and raw_size.size() == 2:
-		raw_size = {"x": raw_size[0], "y": raw_size[1]}
-	elif entry.has("width") or entry.has("height"):
+	var raw_size: Variant = entry.get("size", [1, 1])
+	if not entry.has("size") and (entry.has("width") or entry.has("height")):
 		raw_size = {"x": entry.get("width", 1), "y": entry.get("height", 1)}
-	if typeof(raw_size) == TYPE_DICTIONARY:
-		var size_dict: Dictionary = raw_size
-		definition.size = Vector2i(
-			clampi(int(size_dict.get("x", 1)), 1, MAX_SIZE),
-			clampi(int(size_dict.get("y", 1)), 1, MAX_SIZE)
-		)
-	else:
-		push_error("BlockCatalog: 方块 %s 缺少 size，已按 1×1 处理" % id_text)
+	elif raw_size is Array and raw_size.size() == 2:
+		raw_size = {"x": raw_size[0], "y": raw_size[1]}
+	if not raw_size is Dictionary:
+		return null
+	for key in ["x", "y"]:
+		var n: Variant = raw_size.get(key, 1)
+		if typeof(n) not in [TYPE_INT, TYPE_FLOAT] or n < 1 or n > MAX_SIZE or int(n) != n:
+			return null
+	definition.size = Vector2i(raw_size.get("x", 1), raw_size.get("y", 1))
 
 	definition.blocking = bool(entry.get("blocking", true))
 	definition.speed_multiplier = maxf(float(entry.get("speed_multiplier", 0.0)), 0.0)
@@ -139,7 +143,8 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	var color_text: String = str(entry.get("color", "#FFFFFF"))
 	definition.color = Color.html(color_text) if Color.html_is_valid(color_text) else Color.WHITE
 	definition.note = str(entry.get("note", ""))
-	for field: String in ["is_power_source", "consumes_power", "hide_from_build_bar"]:
+	for field: String in ["is_power_source", "consumes_power", "hide_from_build_bar",
+			"wall_mounted", "open_sky_only", "outer_edge_only", "bottom_deck_only"]:
 		if typeof(entry.get(field, false)) != TYPE_BOOL:
 			return null
 		definition.set(field, entry.get(field, false))
@@ -153,6 +158,28 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 			definition.set(field, int(n))
 		else:
 			return null
+	for field in ["weight", "buoyancy_bonus", "span_stress_reduction", "pump_rate_mult", "power_draw"]:
+		if not entry.has(field):
+			continue
+		var n: Variant = entry[field]
+		if typeof(n) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(n) or n < 0:
+			return null
+		if field == "power_draw":
+			if n < 1 or int(n) != n:
+				return null
+			definition.power_draw = int(n)
+		else:
+			definition.set(field, float(n))
+	if not entry.get("traits", []) is Array:
+		return null
+	_apply_override(definition, entry)
+	if definition.wall_mounted:
+		definition.slot_layer = GridModel.SLOT_WALL_MOUNT
+		definition.blocking = false
+		definition.speed_multiplier = 1.0
+	if definition.open_sky_only and not definition.traits.has("open_sky_only"):
+		definition.traits.append("open_sky_only")
+	definition.motif = str(entry.get("motif", ""))
 	definition.owner_crew_id = StringName(owner(entry))
 	definition.art_key = str(entry.get("sprite", entry.get("art_key", ""))).strip_edges()
 	var tab_str: String = str(entry.get("build_tab", "normal")).strip_edges()

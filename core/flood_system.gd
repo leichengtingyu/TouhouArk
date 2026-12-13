@@ -253,7 +253,7 @@ func get_config() -> Dictionary:
 
 func _publish_topology() -> void:
 	if _ops != null and _ops.physics != null:
-		_ops.physics.rebuild(_grid, _ops, _compartments, _stat_modifiers)
+		_ops.physics.rebuild(_grid, _ops, _compartments, _stat_modifiers, _catalog)
 	EventBus.compartment_topology_changed.emit(_compartments.size())
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
 
@@ -613,8 +613,12 @@ func _distribute() -> void:
 			if absi(a.x - p.x) != absi(b.x - p.x):
 				return absi(a.x - p.x) < absi(b.x - p.x)
 			return a.y < b.y if a.y != b.y else a.x < b.x)
-		for i: int in mini(card.power_capacity, candidates.size()):
-			_supply[candidates[i]] = p
+		var remaining := card.power_capacity
+		for cell in candidates:
+			var load_card: BlockDefinition = _loads[cell]
+			if load_card.power_draw <= remaining:
+				_supply[cell] = p
+				remaining -= load_card.power_draw
 
 
 func get_surge_candidates() -> Array[Vector2i]:
@@ -1236,7 +1240,9 @@ func get_compartment_effective_pump_drain_rate(compartment_id: int) -> float:
 	if compartment.effective_pump_cell.x < 0 or not is_pump_cell_effective(compartment.effective_pump_cell):
 		return 0.0
 	var eff_mult: float = get_compartment_pump_efficiency_multiplier(compartment_id)
-	return get_value("pump_drain_rate") * float(compartment.effective_pump_count) * eff_mult
+	var pump: BlockDefinition = _loads.get(compartment.effective_pump_cell)
+	var rate := pump.pump_rate_mult if pump != null else 1.0
+	return get_value("pump_drain_rate") * rate * float(compartment.effective_pump_count) * eff_mult
 
 
 func get_leak_cells() -> Array[Vector2i]:

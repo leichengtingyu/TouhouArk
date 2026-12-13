@@ -34,6 +34,7 @@ var block_id: StringName = &""
 var _rect: ColorRect = null
 var _label: Label = null
 var _art_sprite: Sprite2D = null
+var ornament: Node2D
 var _art_key: String = ""
 var _whitebox_override: bool = false
 var _use_whitebox_override: bool = false
@@ -56,15 +57,10 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 	occupant_id = occupant.id
 	block_id = definition.id
 
-	var pixel_size: Vector2 = Vector2(
-		float(occupant.size.x * cell_size),
-		float(occupant.size.y * cell_size)
-	)
-	position = Vector2(
-		float(occupant.origin.x * cell_size),
-		float(occupant.origin.y * cell_size)
-	)
-
+	position = Vector2(occupant.origin) * cell_size
+	var bounds := FurnitureSpace.bounds(occupant.origin, occupant.size, occupant.row_step)
+	var pixel_size := Vector2(bounds.size) * cell_size
+	var top := Vector2(bounds.position - occupant.origin) * cell_size
 	var full_size: Vector2 = pixel_size - Vector2(INSET * 2, INSET * 2)
 	var rect_position: Vector2 = Vector2(INSET, INSET)
 	var rect_size: Vector2 = full_size
@@ -78,14 +74,14 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 
 	_rect = ColorRect.new()
 	_rect.color = definition.color
-	_rect.position = rect_position
+	_rect.position = top + rect_position
 	_rect.size = rect_size
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_rect)
 
 	_label = Label.new()
 	_label.text = _build_text(occupant, definition)
-	_label.position = rect_position
+	_label.position = top + rect_position
 	_label.size = rect_size
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -104,8 +100,13 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 	_is_powered_device = definition.traits.has("powered_pump") or definition.id == &"pump_1x1"
 	_art_key = definition.art_key.strip_edges()
 
-	_setup_art_sprite(pixel_size)
-	if _art_sprite != null:
+	if definition.motif != "" or definition.wall_mounted or occupant.row_step < 0:
+		ornament = preload("res://entities/blocks/furniture_ornament.gd").new()
+		add_child(ornament)
+		ornament.setup(definition, Rect2(top, pixel_size))
+	else:
+		_setup_art_sprite(pixel_size)
+	if _art_sprite != null or ornament != null:
 		_rect.visibility_changed.connect(_on_whitebox_child_visibility_changed)
 		_label.visibility_changed.connect(_on_whitebox_child_visibility_changed)
 		_bind_grid_view_signals()
@@ -182,7 +183,7 @@ func _anchor_offset(anchor: String, art_size: Vector2) -> Vector2:
 
 
 func _enter_tree() -> void:
-	if _art_sprite == null:
+	if _art_sprite == null and ornament == null:
 		return
 	_bind_grid_view_signals()
 	if _rect != null:
@@ -230,12 +231,15 @@ func _sync_art_visibility() -> void:
 	if _syncing_art:
 		return
 	var has_art: bool = _art_sprite != null and is_instance_valid(_art_sprite) and _art_sprite.texture != null
-	if not has_art:
+	if not has_art and ornament == null:
 		return
 	_syncing_art = true
 	var whitebox: bool = _is_whitebox_active()
 	var show_art: bool = not whitebox
-	_art_sprite.visible = show_art
+	if ornament != null:
+		ornament.visible = show_art
+	else:
+		_art_sprite.visible = show_art
 	if _rect != null and is_instance_valid(_rect):
 		_rect.visible = not show_art
 	if _label != null and is_instance_valid(_label):
@@ -258,7 +262,7 @@ func has_art_sprite() -> bool:
 
 
 func is_art_shown() -> bool:
-	return has_art_sprite() and _art_sprite.visible
+	return ornament.visible if ornament != null else has_art_sprite() and _art_sprite.visible
 
 
 ## 白盒标签：墙挂件只显示名称；地面物体显示名称与占地尺寸。

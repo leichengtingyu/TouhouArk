@@ -13,6 +13,7 @@ var keel_span: Vector2
 var _scale: float
 var _wood := {}
 var _view: GridView
+var sill := Node2D.new()
 
 
 func setup(camera: CameraRig, grid: GridModel, view: GridView, wood: Dictionary) -> void:
@@ -21,6 +22,9 @@ func setup(camera: CameraRig, grid: GridModel, view: GridView, wood: Dictionary)
 	_view = view
 	_scale = grid.cell_size / UNIT
 	z_index = -1
+	add_child(sill)
+	sill.z_index = GridView.ART_WALL_PILLAR_Z - z_index
+	sill.draw.connect(_draw_sills)
 	for tone: String in wood:
 		_wood[tone] = Color.html(wood[tone])
 	var slots := ConfigLoader.load_dict("res://data/art_manifest.json").get("hull_ornaments", {}) as Dictionary
@@ -52,6 +56,35 @@ func refresh() -> void:
 			keel_span.x = minf(keel_span.x, x * _grid.cell_size)
 			keel_span.y = maxf(keel_span.y, (x + 1) * _grid.cell_size)
 	queue_redraw()
+	sill.queue_redraw()
+
+
+# 木框前沿包住窗下角，压在舷窗之上、前浪之下。悬挑时按实际窗格收口。
+func base_anchor(is_bow: bool) -> Vector2:
+	# bow / stern 保留整船取景边界，实际外饰随底层舷窗移动。
+	var x := keel_span.y + _grid.cell_size if is_bow else keel_span.x - _grid.cell_size
+	return Vector2(x, bow.y)
+
+
+func _draw_sills() -> void:
+	var row := roundi(bow.y / _grid.cell_size) - 2
+	for is_bow: bool in [true, false]:
+		var anchor := base_anchor(is_bow)
+		var side := 1 if is_bow else -1
+		var x := roundi(anchor.x / _grid.cell_size) - int(is_bow)
+		if _grid.get_cell_type(Vector2i(x,row)) != GridModel.CellType.WINDOW:
+			continue
+		sill.draw_set_transform(anchor, 0, Vector2(side,1) * _scale)
+		var frame := PackedVector2Array([Vector2(-65,-65),Vector2(-8,-65),Vector2(0,-70),Vector2(0,-122)])
+		var strut := PackedVector2Array([Vector2(-1,-96),Vector2(8,-81),Vector2(26,-71)])
+		for edge in [frame, strut]:
+			sill.draw_polyline(edge, _wood.outline, 10, true)
+			sill.draw_polyline(edge, _wood.plank, 7, true)
+			sill.draw_polyline(edge, _wood.grain, 2, true)
+		sill.draw_polyline([Vector2(-64,-61),Vector2(-8,-61),Vector2(25,-68)], _wood.lacquer, 4, true)
+		for p in [Vector2(-53,-65),Vector2(-7,-66),Vector2(0,-92),Vector2(0,-116)]:
+			sill.draw_circle(p, 3.4, _wood.outline)
+			sill.draw_circle(p, 1.9, _wood.brass)
 
 
 func _stroke(points: PackedVector2Array, color: Color, width: float) -> void:
@@ -70,8 +103,12 @@ func _pin(p: Vector2) -> void:
 
 
 func _side(is_bow: bool) -> void:
+	# 内侧压进龙骨两像素，避免缩放后露出背景。
+	draw_rect(Rect2(-UNIT-2,-UNIT,5,UNIT), _wood.plank)
 	var tip := Vector2(83, -106) if is_bow else Vector2(44, -91)
 	var shoulder := Vector2(54, -48) if is_bow else Vector2(35, -48)
+	_plank([Vector2(-19,-121),Vector2(0,-125),Vector2(6,-98),Vector2(15,-81),
+		Vector2(32,-70),Vector2(2,-51),Vector2(-22,-53)], _wood.shadow)
 	var rail := PackedVector2Array([Vector2(-64,-64), Vector2(0,-64), Vector2(25,-70), tip])
 	_plank([Vector2(-64,0), Vector2(-64,-64), Vector2(0,-64), Vector2(25,-70), tip,
 		shoulder, Vector2(26,-17), Vector2(-9,-3), Vector2(-35,0)], _wood.plank)
@@ -110,16 +147,9 @@ func _draw() -> void:
 	if _grid == null:
 		return
 	for is_bow: bool in [true, false]:
-		var anchor := bow if is_bow else stern
+		var anchor := base_anchor(is_bow)
 		var texture := bow_texture if is_bow else stern_texture
 		draw_set_transform(anchor, 0.0, Vector2(1 if is_bow else -1, 1) * _scale)
-		var reach := (bow.x - keel_span.y if is_bow else keel_span.x - stern.x) / _scale
-		if reach > UNIT:
-			# 悬挑时用横梁接回底层，留出上方可扩建的空格。
-			_plank([Vector2(-reach,-20), Vector2(-UNIT,-20), Vector2(-UNIT,0), Vector2(-reach,0)], _wood.shadow)
-			_stroke([Vector2(-reach,-16), Vector2(-UNIT,-16)], _wood.grain, 2.0)
-			for i in range(1, roundi(reach / UNIT)):
-				_pin(Vector2(-(i + 0.5) * UNIT, -9))
 		if texture != null:
 			# 两张 PNG 均按屏幕朝向绘制，底部预留 20/160 给入水部分。
 			draw_set_transform(anchor, 0.0, Vector2.ONE * _scale)

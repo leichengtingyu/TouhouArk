@@ -79,6 +79,7 @@ class Occupant:
 	var block_type: StringName = &""
 	var origin: Vector2i = Vector2i.ZERO
 	var size: Vector2i = Vector2i(1, 1)
+	var row_step := 1 # 旧卡逐行向下，贯通家具按实际甲板行距向上。
 	var blocking: bool = false
 	var speed_multiplier: float = 1.0
 	## 占格槽位层（M2 起支持同格正交槽位）。
@@ -281,18 +282,19 @@ func _is_placeable_type(type: int) -> bool:
 
 
 ## 校验一块 size 大小的占位能否放在 origin，返回 REASON_* 常量。
-func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID) -> StringName:
-	if size.x < 1 or size.y < 1:
+func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID, row_step := 1) -> StringName:
+	if size.x < 1 or size.y < 1 or row_step == 0:
 		return REASON_INVALID_SIZE
 	# 先整体判越界，避免异常大的 size 把循环拖成长跑。
 	if origin.x < 0 or origin.y < -top_extent:
 		return REASON_OUT_OF_BOUNDS
-	if origin.x + size.x > width or origin.y + size.y > height:
+	var last_row := origin.y + (size.y - 1) * row_step
+	if origin.x + size.x > width or origin.y >= height or last_row < -top_extent or last_row >= height:
 		return REASON_OUT_OF_BOUNDS
 
 	for dy: int in range(size.y):
 		for dx: int in range(size.x):
-			var pos: Vector2i = origin + Vector2i(dx, dy)
+			var pos: Vector2i = origin + Vector2i(dx, dy * row_step)
 			# 高架平台只允许人员通行：平台上不能压任何家具。
 			if _platforms.has(pos):
 				return REASON_BLOCKED_CELL
@@ -327,9 +329,10 @@ func place_occupant(
 	speed_multiplier: float,
 	block_type: StringName = &"",
 	slot_layer: StringName = SLOT_FLOOR_SOLID,
-	traits: Array[String] = []
+	traits: Array[String] = [],
+	row_step := 1
 ) -> int:
-	if check_placement(origin, size, slot_layer) != REASON_OK:
+	if check_placement(origin, size, slot_layer, row_step) != REASON_OK:
 		return NO_OCCUPANT
 
 	var occupant: Occupant = Occupant.new()
@@ -338,6 +341,7 @@ func place_occupant(
 	occupant.block_type = block_type
 	occupant.origin = origin
 	occupant.size = size
+	occupant.row_step = row_step
 	occupant.blocking = blocking
 	occupant.speed_multiplier = maxf(speed_multiplier, 0.0)
 	occupant.slot_layer = slot_layer
@@ -346,7 +350,7 @@ func place_occupant(
 
 	for dy: int in range(size.y):
 		for dx: int in range(size.x):
-			var pos: Vector2i = origin + Vector2i(dx, dy)
+			var pos: Vector2i = origin + Vector2i(dx, dy * row_step)
 			var slots: Dictionary = _slot_occupants.get(pos, {})
 			slots[slot_layer] = occupant.id
 			_slot_occupants[pos] = slots
@@ -363,7 +367,7 @@ func remove_occupant(occupant_id: int) -> bool:
 	var occupant: Occupant = _occupants[occupant_id]
 	for dy: int in range(occupant.size.y):
 		for dx: int in range(occupant.size.x):
-			var pos: Vector2i = occupant.origin + Vector2i(dx, dy)
+			var pos: Vector2i = occupant.origin + Vector2i(dx, dy * occupant.row_step)
 			if not is_in_bounds(pos):
 				continue
 			var slots: Dictionary = _slot_occupants.get(pos, {})
@@ -516,6 +520,7 @@ func serialize() -> Dictionary:
 			"block_type": str(occupant.block_type),
 			"origin": [occupant.origin.x, occupant.origin.y],
 			"size": [occupant.size.x, occupant.size.y],
+			"row_step": occupant.row_step,
 			"blocking": occupant.blocking,
 			"speed_multiplier": occupant.speed_multiplier,
 			"slot_layer": str(occupant.slot_layer),
@@ -612,6 +617,7 @@ func _restore_occupant(entry: Dictionary) -> void:
 		occupant.origin = Vector2i(int((raw_origin as Array)[0]), int((raw_origin as Array)[1]))
 	if typeof(raw_size) == TYPE_ARRAY and (raw_size as Array).size() >= 2:
 		occupant.size = Vector2i(int((raw_size as Array)[0]), int((raw_size as Array)[1]))
+	occupant.row_step = int(entry.get("row_step", 1))
 	occupant.blocking = bool(entry.get("blocking", false))
 	occupant.speed_multiplier = maxf(float(entry.get("speed_multiplier", 1.0)), 0.0)
 	occupant.slot_layer = StringName(str(entry.get("slot_layer", str(SLOT_FLOOR_SOLID))))
@@ -625,7 +631,7 @@ func _restore_occupant(entry: Dictionary) -> void:
 
 	for dy: int in range(occupant.size.y):
 		for dx: int in range(occupant.size.x):
-			var pos: Vector2i = occupant.origin + Vector2i(dx, dy)
+			var pos: Vector2i = occupant.origin + Vector2i(dx, dy * occupant.row_step)
 			if not is_in_bounds(pos):
 				continue
 			var slots: Dictionary = _slot_occupants.get(pos, {})

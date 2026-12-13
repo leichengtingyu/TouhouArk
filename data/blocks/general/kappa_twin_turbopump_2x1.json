@@ -1,0 +1,23 @@
+{
+	"id": "kappa_twin_turbopump_2x1",
+	"display_name": "河童双联涡轮泵",
+	"short_name": "双联泵",
+	"size": [
+		2,
+		1
+	],
+	"cost": 26,
+	"weight": 9,
+	"blocking": true,
+	"speed_multiplier": 0,
+	"art_key": "kappa_twin_turbopump_2x1",
+	"color": "#469c90",
+	"motif": "turbine",
+	"description": "平整双格 · 排水 ×2.5 · 用电 2",
+	"consumes_power": true,
+	"power_draw": 2,
+	"traits": [
+		"powered_pump"
+	],
+	"pump_rate_mult": 2.5
+}

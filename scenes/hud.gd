@@ -33,7 +33,7 @@ const ALERT_FONT_SIZE: int = 12
 const COLOR_ALERT_BG: Color = Color(0.62, 0.12, 0.10, 0.94)
 const COLOR_ALERT_BUFFER_BG: Color = Color(0.10, 0.32, 0.52, 0.94)
 const COLOR_ALERT_BUFFER_URGENT_BG: Color = Color(0.56, 0.28, 0.06, 0.94)
-const COLOR_ALERT_DAWN_SAFE_BG: Color = Color(0.10, 0.34, 0.38, 0.94)
+const COLOR_ALERT_DAWN_SAFE_BG: Color = Color("48332cee")
 const COLOR_ALERT_DAWN_DAMAGE_BG: Color = Color(0.58, 0.16, 0.10, 0.94)
 const ALERT_TRIPPED_TEXT: String = "电源跳闸或水泵短路！在故障设备旁按住 E 复位"
 const ALERT_BUFFER_TEXT: String = "过载保护缓冲最长 %.1fs，请降低故障舱水位"
@@ -130,6 +130,7 @@ var _day_actions: HudDayActions = null
 var drawer: SpecialBuildDrawer
 var _special_furniture_meta: Dictionary = {}
 var _dawn_jade_reward_text: String = ""
+var _dawn_details := ""
 ## 旧页签查询接口映射到左侧抽屉开合。
 var _grid: GridModel = null
 var _active_build_tab: String = "normal"
@@ -715,6 +716,7 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 		_dawn_flood_damaged = false
 		_dawn_recruit_notice_text = ""
 		_dawn_jade_reward_text = ""
+		_dawn_details = ""
 	refresh_special_furniture_buttons()
 	if new_phase == GameCycle.Phase.DAY:
 		# 新的一天开始：清掉昨天的战报与提示。
@@ -1047,6 +1049,8 @@ func _detail_text(detail: StringName) -> String:
 
 
 func _reason_text(reason: StringName, detail: StringName = &"") -> String:
+	if FurnitureSpace.MESSAGES.has(reason):
+		return FurnitureSpace.MESSAGES[reason]
 	var detail_text: String = _detail_text(detail)
 	if detail_text != "":
 		return detail_text
@@ -1224,7 +1228,9 @@ func _refresh_alert() -> void:
 			banner_lines.append(_dawn_jade_reward_text)
 		else:
 			banner_lines.append("高潮夜 · 未获奉纳玉" if peak_night else "普通夜 · 无奉纳玉奖励")
-		_alert_label.text = "\n".join(banner_lines)
+		_dawn_details = "\n".join(banner_lines)
+		# 结算条只留水电、抢修和同伴明细，奖励与个人战绩集中在战报卡。
+		_alert_label.text = "\n".join(banner_lines.slice(0, -1)) if banner_lines.size() > 1 else _dawn_details
 		var line_count: int = maxi(_alert_label.text.count("\n") + 1, 1)
 		_alert_label.offset_bottom = get_total_height() + ALERT_HEIGHT * float(line_count)
 		banner_col = COLOR_ALERT_DAWN_DAMAGE_BG if _dawn_flood_damaged else COLOR_ALERT_DAWN_SAFE_BG
@@ -1280,7 +1286,7 @@ func _on_overload_buffer_updated(seconds_left: float) -> void:
 func get_alert_text() -> String:
 	if _alert_label == null:
 		return ""
-	return _alert_label.text
+	return _dawn_details if _phase == GameCycle.Phase.SUMMARY and _dawn_details != "" else _alert_label.text
 
 
 ## 警示横幅当前是否显示（自检与调试用）。
@@ -1481,7 +1487,7 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		if build_tab != "special" and jade_cost <= 0 and req_flag == "":
 			continue
 		var scrap_cost: int = int(furniture_costs.get(id_str, entry.get("cost", 0)))
-		var max_per_ship: int = maxi(int(entry.get("max_per_ship", 0)), 0)
+		var max_per_ship: int = maxi(int(entry.get("max_per_ship", entry.get("max_count", 0))), 0)
 		var def: BlockDefinition = BlockCatalog.get_definition(_catalog, bid)
 		if def != null and def.hide_from_build_bar:
 			continue
@@ -1492,6 +1498,10 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var size_vec: Vector2i = def.size if def != null else BlockCatalog._parse(entry).size
 		var base_label := "%s  ·  %d 废料 + %d 玉" % [short_name, scrap_cost, jade_cost]
 
+		if entry.get("general", false):
+			base_label = "进阶  %s  %d×%d  ·  %d 废料" % [short_name, size_vec.x, size_vec.y, scrap_cost]
+			if jade_cost > 0:
+				base_label += " + %d 玉" % jade_cost
 		var btn: Button = _make_button(base_label, "", 22)
 		btn.name = "SpecialFurniture_%s" % id_str
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1600,7 +1610,7 @@ func refresh_special_furniture_buttons() -> void:
 			drawer.describe(btn, bid, meta, _crew_system, placed, at_cap)
 		btn.visible = is_special_tab and unlocked
 
-	_build_tab_special_btn.text = "  %s  蓝图  ·  %d   " % ["‹" if is_special_tab else "›", count]
+	_build_tab_special_btn.text = "  %s  蓝图与进阶  ·  %d   " % ["‹" if is_special_tab else "›", count]
 	if _special_tab_dot != null:
 		_special_tab_dot.visible = _special_tab_has_new_unlock and not is_special_tab
 	if _build_tab_normal_btn != null:

@@ -41,7 +41,7 @@ func surcharge(columns: Array[int], column: int) -> int:
 
 
 # 船体结构改变时重新归类。贯通中庭按一个水密舱处理。
-func rebuild(grid: GridModel, ops: M2DeckOps, rooms: Array, stack: ModifierStack) -> void:
+func rebuild(grid: GridModel, ops: M2DeckOps, rooms: Array, stack: ModifierStack, catalog: Dictionary = {}) -> void:
 	var draft: Dictionary = config.buoyancy_draft
 	var stress: Dictionary = config.span_stress
 	var left := grid.width
@@ -56,14 +56,25 @@ func rebuild(grid: GridModel, ops: M2DeckOps, rooms: Array, stack: ModifierStack
 		right = maxi(right, columns.back())
 		height = maxi(height, deck.index + 1)
 		_dry_weight += columns.size() * float(draft.deck_column_weight)
+	var flotation := 0.0
+	var relief := 0.0
 	for block in grid.get_all_occupants():
-		_dry_weight += float(draft.block_weights.get(String(block.block_type), draft.default_block_weight))
-	total_buoyancy = ops.get_built_columns(0).size() * float(draft.base_buoyancy_per_hull_cell)
+		var card: BlockDefinition = catalog.get(block.block_type)
+		var weight := float(draft.block_weights.get(String(block.block_type), draft.default_block_weight))
+		if card != null:
+			if card.weight >= 0:
+				weight = card.weight
+			flotation += card.buoyancy_bonus
+			relief += card.span_stress_reduction
+		_dry_weight += weight
+	total_buoyancy = ops.get_built_columns(0).size() * float(draft.base_buoyancy_per_hull_cell) + flotation
 	width = maxi(right - left + 1, 0)
 	excess = maxi(width - int(stress.safe_span_width), 0)
 	wave = 1.0
 	if excess > 0:
 		wave = minf(stress.max_outer_wave_mult, stress.first_outer_wave_mult + (excess - 1) * stress.wave_step)
+	# 仅抵消超宽附加压力，不改变基础进水。按原 WAVE 来源登记到各外缘舱。
+	wave = maxf(1.0, wave - relief)
 	outer_edge_compartments.clear()
 	bottom.clear()
 	var floor_row := ops.get_decks()[0].floor_row

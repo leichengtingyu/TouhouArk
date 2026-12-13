@@ -1,0 +1,109 @@
+extends Node2D
+## 按卡片的图案名绘制。所有坐标以局部图案画布为准，跨舱图案拉到真实层距。
+const INK := Color("241e29")
+const PAPER := Color("ffedbb")
+const GOLD := Color("edb954")
+var paint: Color
+var motif: String
+var extent: Vector2
+var texture: Texture2D
+static var slots := ConfigLoader.load_dict("res://data/art_manifest.json").get("general_furniture", {}) as Dictionary
+
+
+func setup(card: BlockDefinition, box: Rect2) -> void:
+	# 网格外框从上层落脚格开始。补到该层背景行顶端，保持下沿不动。
+	if card.size == Vector2i(1, 2) and box.position.y < 0:
+		box = box.grow_side(SIDE_TOP, box.size.x)
+	motif = card.motif
+	paint = card.color
+	var path: String = slots.get(card.art_key, "")
+	if path != "" and ResourceLoader.exists(path, "Texture2D"):
+		texture = load(path)
+	elif card.art_key != "":
+		texture = BlockVisual._get_art_library().get_texture(card.art_key)
+	# 挂件留在格子上沿，不遮挡贴底的机械与行走区域。
+	if card.wall_mounted:
+		box.position += box.size * Vector2(0.13, -0.38)
+		box.size *= Vector2(0.74, 0.38)
+	z_index = GridView.ART_WALL_PILLAR_Z + 1
+	position = box.position
+	extent = box.size
+
+
+func _line(points: PackedVector2Array, color := INK, width := 3.0) -> void:
+	draw_polyline(points, color, width, true)
+
+
+func _box(rect: Rect2, color: Color) -> void:
+	draw_rect(rect, color)
+	draw_rect(rect, INK, false, 2.5)
+
+
+func _disc(p: Vector2, r: float, color: Color) -> void:
+	draw_circle(p, r + 2, INK)
+	draw_circle(p, r, color)
+
+
+func _draw() -> void:
+	if texture:
+		draw_texture_rect(texture, Rect2(Vector2.ZERO, extent), false)
+		return
+	var canvas := Vector2(64, 64)
+	if motif == "turbine":
+		canvas.x = 128
+	elif motif == "pillar":
+		canvas.y = 256
+	draw_set_transform(Vector2.ZERO, 0, extent / canvas)
+	match motif:
+		"turbine":
+			var pipe := PackedVector2Array([Vector2(6,46), Vector2(6,20), Vector2(122,20), Vector2(122,45)])
+			_line(pipe, INK, 11)
+			_line(pipe, GOLD, 6)
+			_box(Rect2(9,32,110,24), paint.darkened(0.35))
+			_box(Rect2(5,55,118,6), GOLD)
+			for x in [35,93]:
+				var hub := Vector2(x,36)
+				_disc(hub, 23, paint)
+				_disc(hub, 18, INK)
+				for i in 6:
+					var a := Vector2.from_angle(i * TAU / 6)
+					_line([hub + a * 4, hub + a.rotated(0.55) * 12, hub + a.rotated(0.32) * 16], PAPER, 3.5)
+				_disc(hub, 4, GOLD)
+		"pillar":
+			_box(Rect2(20,2,24,252), paint)
+			for x in [24,31,39]:
+				_line([Vector2(x,12),Vector2(x+2,158),Vector2(x,240)], paint.lightened(0.38), 1.5)
+			for y in [7,60,124,195,249]:
+				_box(Rect2(9,y-5,46,10), GOLD)
+				for x in [14,50]:
+					draw_circle(Vector2(x,y), 2, INK)
+			for y in [30,160,216]:
+				_line([Vector2(20,y-9),Vector2(44,y+9)], INK, 5)
+				_line([Vector2(20,y+9),Vector2(44,y-9)], GOLD)
+		"vane":
+			# 风向标伸出两行高的舱顶，配重座仍然贴底。
+			_box(Rect2(29,-107,6,162), GOLD)
+			_box(Rect2(15,53,34,7), paint)
+			for y in [-64,0,42]:
+				_box(Rect2(25,y,14,6), paint)
+			draw_set_transform(Vector2(0,-1.75 * extent.y), 0, extent / canvas)
+			_line([Vector2(10,21),Vector2(57,21)], INK, 5)
+			draw_colored_polygon([Vector2(4,21),Vector2(21,12),Vector2(21,29)], INK)
+			_box(Rect2(45,15,12,12), paint)
+			_line([Vector2(40,32),Vector2(51,35),Vector2(48,39),Vector2(56,43)], PAPER, 4)
+			_disc(Vector2(32,7), 4, PAPER)
+			_line([Vector2(22,30),Vector2(13,40),Vector2(21,40),Vector2(11,50)], GOLD, 4)
+		"float":
+			_box(Rect2(5,20,54,14), paint.darkened(0.35))
+			for x in [16,48]:
+				_disc(Vector2(x,43), 13, paint)
+			draw_rect(Rect2(16,30,32,26), paint)
+			for y in [30,56]:
+				_line([Vector2(16,y),Vector2(48,y)])
+			_line([Vector2(9,39),Vector2(15,35),Vector2(50,35)], PAPER, 2)
+			for x in [16,41]:
+				_box(Rect2(x,26,7,32), GOLD)
+		_:
+			_box(Rect2(3,5,58,53), paint)
+			_box(Rect2(10,12,44,39), PAPER)
+			_line([Vector2(16,36),Vector2(32,20),Vector2(48,36)], INK, 5)

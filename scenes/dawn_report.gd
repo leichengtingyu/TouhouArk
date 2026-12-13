@@ -1,0 +1,105 @@
+extends Button
+## 保留 Button.text 作为整张卡的无障碍摘要。分栏内容独立排版。
+const INK := Color("342332")
+const RUST := Color("98382a")
+const GOLD := Color("ffdc78")
+var portrait := TextureRect.new()
+var close := Button.new()
+var fixed := Label.new()
+var restored := Label.new()
+var reward := Label.new()
+var payout := Label.new()
+var winner := Label.new()
+var actions := Label.new()
+
+
+func _label(node: Label, caption: String, box: Rect2, points: int, color := INK) -> void:
+	node.text = caption
+	node.position = box.position
+	node.size = box.size
+	node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	node.clip_text = true
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.add_theme_color_override("font_color", color)
+	node.add_theme_font_size_override("font_size", points)
+	add_child(node)
+
+
+func setup() -> void:
+	name = "DawnReport"
+	clip_text = true
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	custom_minimum_size = Vector2(752, 212)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	add_theme_color_override("font_color", Color.TRANSPARENT)
+	_label(Label.new(), "昨 夜 战 报", Rect2(0,12,752,44), 28, RUST)
+	_label(Label.new(), "堵漏清障", Rect2(21,78,110,31), 17)
+	_label(Label.new(), "复电", Rect2(131,78,110,31), 17)
+	_label(fixed, "", Rect2(21,108,110,66), 43, RUST)
+	_label(restored, "", Rect2(131,108,110,66), 43)
+	_label(reward, "", Rect2(252,83,208,40), 16, GOLD)
+	_label(payout, "", Rect2(252,123,208,47), 26, GOLD)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait.position = Vector2(480,86)
+	portrait.size = Vector2(78,86)
+	add_child(portrait)
+	_label(winner, "", Rect2(560,77,171,38), 18, RUST)
+	_label(actions, "", Rect2(560,116,171,62), 15)
+	close.text = "×"
+	close.flat = true
+	close.focus_mode = Control.FOCUS_NONE
+	close.add_theme_color_override("font_color", INK)
+	close.add_theme_color_override("font_hover_color", RUST)
+	close.add_theme_font_size_override("font_size", 25)
+	close.position = Vector2(689,12)
+	close.size = Vector2(44,42)
+	close.tooltip_text = "收起战报"
+	close.pressed.connect(hide)
+	add_child(close)
+
+
+func populate(game: Node, stats: Node, name_text: String, contribution: Dictionary) -> void:
+	fixed.text = str(stats.repairs)
+	restored.text = str(stats.resets)
+	var base := int(game.voyage.config.climax_rewards.survive_spirit_jade) if game.voyage.climax(game._cycle.day_index) else 0
+	reward.text = "船体受损" if game.voyage.night_damaged else "无伤奖励  +%d 玉" % stats.bonus
+	if base == 0 and stats.bonus == 0:
+		reward.text = "普通夜 · " + ("船体受损" if game.voyage.night_damaged else "无伤")
+	payout.text = "奉纳玉  +%d" % (base + stats.bonus)
+	winner.text = "MVP   " + name_text
+	actions.text = "修补 %d   复电 %d\n舀水 %d%%" % [contribution.repairs_completed, contribution.breakers_reset, roundi(contribution.water_bailed_pct)]
+	portrait.texture = null
+	if stats.mvp != &"":
+		var card: Dictionary = game._crew.get_registry().get_card(stats.mvp)
+		var art := str(card.get("art_key", stats.mvp))
+		for key in [art, art.trim_prefix("crew_"), str(stats.mvp)]:
+			portrait.texture = game._crew_art.get_texture(key + "_idle")
+			if portrait.texture:
+				break
+	else:
+		actions.text = "昨夜平静"
+
+
+func _draw() -> void:
+	draw_rect(Rect2(0,6,752,212), Color("1d162a68"))
+	draw_rect(Rect2(0,0,752,212), INK)
+	draw_rect(Rect2(3,3,746,206), Color("855035"))
+	draw_rect(Rect2(9,9,734,194), Color("f8e7c2"))
+	for y in range(14,199,5):
+		draw_line(Vector2(15,y),Vector2(737,y), Color("9262370a"), 1)
+	draw_rect(Rect2(14,14,724,184), Color("ad7743"), false, 1)
+	for x in [8,744]:
+		for y in [8,204]:
+			draw_circle(Vector2(x,y), 3, GOLD)
+	for x in [72,472]:
+		draw_line(Vector2(x,35),Vector2(x+208,35), RUST, 1.5)
+	draw_line(Vector2(26,62),Vector2(726,62), INK, 2)
+	draw_line(Vector2(131,85),Vector2(131,171), Color("ae8357"), 1)
+	draw_rect(Rect2(248,74,216,106), INK)
+	draw_rect(Rect2(253,79,206,96), GOLD, false, 1)
+	draw_circle(Vector2(519,130), 42, Color("e8c694"))
+	draw_arc(Vector2(519,130), 42, 0, TAU, 64, RUST, 2, true)

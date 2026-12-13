@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M4-UX3 动态海面与船体外饰 · 开发基线 78bf289（m4-ux2-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M4-UX4 家具空间协议与黎明战报 · 开发基线 c01a850（m4-ux3-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -10,14 +10,25 @@ Godot 4.7.2 stable · M4-UX3 动态海面与船体外饰 · 开发基线 78bf289
 - **模拟**　主场景 `_process()` 取 `get_effective_sim_dt(delta)`。正步长依次推进船员和积水，仅在 NIGHT 调用天气系统的 `tick()`。
 - **暂停**　事件弹窗打开时模拟步长归零。`_sync_modal_pause_state()` 同时控制周期、危机、玩家、建造输入和相机。新增独立处理帧的节点也要检查暂停与恢复。输入优先级为模态弹窗 → HUD 按钮 → 镜头 → 世界交互。
 
-## M4-UX3 动态海面与船体外饰
+## M4-UX4 家具与空间协议
+
+- M2 沙盒、HUD、建造和积水系统共用 `BlockCatalog.furniture_data()`。它保留内置卡和里程碑卡，再通过 CardLoader 按稳定顺序扫描 `res://data/blocks/general/` 与 `res://data/blocks/signature/` 的 JSON。单卡用 `id`，卡包用 `cards`。ID 不得与内置卡、blocks_extra 或其他目录重复。专属目录仍要求归属船员。M1 的 `load_all()` 无参调用仍只返回原三张基础卡。
+- 新通用卡随场景加载进入左侧「蓝图与进阶」滚动抽屉，显示尺寸、造价与效果。只需新增 JSON 并重新进入场景。可选 `art_key` 对应 `data/art_manifest.json → general_furniture` 的 PNG 路径。导入后由 `entities/blocks/furniture_ornament.gd` 绘制，缺图用 `color` 和 `motif`（turbine、pillar、vane、float 或默认木牌）。F3 切换白盒。贴图和占位图均不写入 GridView。
+- `size` 支持 [宽,高]、{x,y}，也可给 width、height，缺省地面 1×1。2×1 从左格向右检查两格甲板与各自脚下的支撑。1×2 从下层落脚格向上占用同列相邻甲板的落脚格。举例，y=8 与 y=5 共用一个实例 ID，中间过渡行和背景行不占格。预览框覆盖实际跨度。原 2×2 方块仍在同层按矩形落位。
+- `core/furniture_space.gd` 共用预览和点击判定。布尔芯片缺省均为 false。`wall_mounted` 强制使用 wall_mount 槽、无阻挡和减速，允许与地面物件共存，拆除先摘挂件。`bottom_deck_only` 限第 0 层。`outer_edge_only` 按放置时全船各层的最左、最右已建列判定，不含外推舷窗。`open_sky_only` 排除上方甲板、平台与承重结构，M2DeckOps 在后续加盖前反查下方设施。拒绝原因经原有 EventBus 传入鼠标提示。
+- `GridModel.Occupant.row_step` 为有符号行距，旧档缺省 +1，贯通卡为负的甲板周期。多格实例按 ID 计费、计重、分配供电、撤销与退款。任一占用格可拆除整件。正式槽、F1 和 Ctrl+Z 共用网格序列化与槽位重建。支撑多格设备的楼板不能先拆。
+- `weight` 覆盖旧重量表，`buoyancy_bonus` 直接加到总浮力，`span_stress_reduction` 从超宽外缘浪压倍率中扣减，最低 1.0。ShipPhysics 按实例汇总，原 WAVE 来源同步修正漏水及撞窗进水，拆除与恢复时重算。带电设备的 `power_draw` 默认为 1，每台电源按原优先级整份分配，不能跨电源拼接。`pump_rate_mult` 是生效泵相对标准排量的倍率，默认 1，另受原泵效修饰。全船跳闸阈值沿用 passive_modifiers 的 ship 作用域。
+- 新专项 `tests/test_ux4_furniture_atmosphere_selfcheck.tscn` 使用独立的临时卡片与正式槽文件，不覆盖玩家存档。
+
+## M4-UX3 / UX4 动态海面与船体外饰
 
 - `scenes/ukiyoe_sea_backdrop.gd` 以视口逆变换定位两个忽略鼠标的 ColorRect。`scenes/ukiyoe_sea.gdshader` 在 Z=-19 绘制和纸天色、流云、远岬和三层浪带，Z=14 的半透明前浪盖过龙骨，低于积水、角色和交互提示。旧背景精灵自身透明，保留 GridView 的边界查询和 F3 显隐信号。
 - `data/sea_visual_config.json` v1 经 ConfigLoader 读取，`valid_rules()` 校验。四个 layers 从远至近，above_keel、amplitude、wavelength 用世界像素，speed 用像素／模拟秒，可为负，parallax 为镜头平移系数。天气优先生效卡，其次预报卡。按 chip_motion 中的顺序取首个匹配芯片，未匹配用 default_motion。两者给出波幅和速度倍率。夜间默认 night，可由 night_palette 替换，航程终局夜优先用 finale。白昼和结算用 day。
 - `draft_lift_px` 按 ShipPhysics.tier.id 只抬升前浪，正常、重载、深吃水分别为 0、15、32 世界像素。天色、吃水、倍率按 transition_seconds 指数平滑。相位用 `get_effective_sim_dt()` 积分，暂停仍跟随镜头。读档时 `sync_state()` 直接对齐现场，视觉状态不写入存档。
 - `scenes/ship_hull_ornament.gd` 在 GridView 下以 Z=-1 绘制。复用 CameraRig 对 GridModel 的包围盒查询，左右下角含舷窗，右为船首，左为船尾。`grid_changed` 同步扩建、拆除、撤销及读档。上层悬挑时横梁接回底层。总览的 overview_padding_x 仅为外饰预留空间，不改变有效网格或碰撞边界。
 - `data/art_manifest.json → hull_ornaments` 的 `hull_bow_ornament`、`hull_stern_ornament` 分别指向可选 PNG。各自缺图时用 wood 配色程序化绘制。按屏幕朝向制作，建议透明画布 152×160 或等比倍图，船首锚点 (64,140)，船尾 (88,140)。登记并导入后重新进入场景生效。
-- `night_feedback.gd` 在结算横幅实际下沿留出 10px，按 F1 左缘或逻辑视口右缘排布战报。专项回归见 `tests/test_ux3_sea_hull_selfcheck.tscn`。
+- `sea_ecology.gd` 复用海面着色器的相位和波形。ecology.landmarks 与 debris 在船后随远浪、近浪运动，fish 与 ruins 在前浪上叠加深水剪影。每组 shapes 决定轮换图案，spacing 为世界像素间距，speed 为像素/模拟秒，parallax 为镜头系数，offset 为初始相位，配色和透明度见 colors。storm 按天气 chips 或高潮夜启用，streaks_per_mpx 控制雨丝密度，interval 和 duration 控制远景闪电周期与持续秒数。全层使用 get_effective_sim_dt，暂停只更新镜头。船体外挂另在窗前、浪后补绘窗台、斜撑与铆钉。
+- `night_feedback.gd` 在结算条下沿留出 10px，按 F1 左缘或逻辑视口右缘居中摆放 `dawn_report.gd`。结算条保留水电与同伴明细，卡片汇总修补、复电、无伤奖励、当夜奉纳玉总额和 MVP 头像与贡献。关闭按钮或「下一天」均可收起，事件模态仍优先。
 
 ## M4-UX2 交互与视听反馈
 
@@ -96,7 +107,7 @@ Godot 4.7.2 stable · M4-UX3 动态海面与船体外饰 · 开发基线 78bf289
 - `canvas.max_width` 是可建列数。GridModel 宽度另含两侧各一列舷窗，保留初始坐标。`max_height` 是甲板层数，M2DeckOps 从底层行与层距推导负行。CameraRig 按实际网格内非空船体、平台及占位包围盒与平移留白限位。
 - `core/ship_physics.gd` 由 M2DeckOps 持有。报价按目标层已建列的左右端点计算，向外新增时收取基础价加建成后超宽格数乘 `extra_scrap_per_cell`，内部补洞不加价。BuildController 预览和扣款共用报价，DeckRegistry 记录实付，拆除按原甲板退费率向下取整。
 - 全船跨度取各层最左至最右的闭区间。超宽第一格采用 `first_outer_wave_mult`，此后每格增加 `wave_step`，封顶于 `max_outer_wave_mult`。触达全船任一端点的水密舱均为外缘，同一舱只计一次。
-- `buoyancy_draft` 按底层已建列（每列一格底板）计算浮力。总重为各层已建列自重、每个占位实例的重量和各舱积水重量之和。`block_weights` 按方块 ID 覆盖默认重量。积水按舱内格数乘水位比例再乘满格水重。总重除以不低于 1 的浮力得到吃水比。`tiers` 从 0 起按 `min_ratio` 升序排列，等于阈值即进入新档。
+- `buoyancy_draft` 按底层已建列（每列一格底板）计算浮力。总重为各层已建列自重、每个占位实例的重量和各舱积水重量之和。卡片未指定 weight 时，`block_weights` 按方块 ID 覆盖默认重量。浮力另加各实例的 buoyancy_bonus。积水按舱内格数乘水位比例再乘满格水重。总重除以不低于 1 的浮力得到吃水比。`tiers` 从 0 起按 `min_ratio` 升序排列，等于阈值即进入新档。
 - FloodSystem 在拓扑变化和快照恢复后重算结构，发布水位前重算水重。只有换档或重建时才替换 ModifierStack 的 `ship.wave` 和 `ship.draft` 来源。破口、舷窗涌水按分舱生效，外缘和底舱的 MULT 增量相加。触及底层地板的分舱（含打通的中庭）另修正 `hazard.repair_seconds` 与 `crew.move_speed`，船长和同伴共享。独立上舱免底舱惩罚。
 - 正式存档、F1 和撤销共用原快照，不写入派生读数。恢复旧网格时向右扩容，已有第五层仍参与分舱及计重，禁止再加盖第五层。`scenes/ship_readout.gd` 在顶部居中显示档位、跨度和悬停实价。F1 显示分项倍率，物理自检见 `tests/test_ship_physics_selfcheck.tscn`。
 
@@ -127,7 +138,7 @@ Godot 4.7.2 stable · M4-UX3 动态海面与船体外饰 · 开发基线 78bf289
 
 ## 内容扩展入口
 
-**跨轨只读备忘**　第二批暂存镜像 `E:\TouhouArk_ArtStaging\wave2_pool\` 共 15 个目录，对应主工程 `data/` 和 `assets/`。暂存区 `milestone_recruit_<id>.json` 合入为 `data/events/milestone/crew_unlock/<id>.json`。通用家具目录 `data/blocks/general/` 将在 M4-UX4 由 `entities/blocks/block_catalog.gd` 补通自动扫描。主工程不读取暂存区。
+**跨轨只读备忘**　第二批暂存镜像 `E:\TouhouArk_ArtStaging\wave2_pool\` 共 15 个目录，对应主工程 `data/` 和 `assets/`。暂存区 `milestone_recruit_<id>.json` 合入为 `data/events/milestone/crew_unlock/<id>.json`。通用家具目录 `data/blocks/general/` 已由 `entities/blocks/block_catalog.gd` 接入自动扫描。主工程不读取暂存区。
 
 参数见 `data/m1_config.json`、`data/m2_config.json` 与 `core/config_loader.gd`。目录型卡包由 `core/card_loader.gd` 的 `load_card_entries()` 按相对路径字典序读取，检查跨文件重复 ID。
 
@@ -136,7 +147,7 @@ Godot 4.7.2 stable · M4-UX3 动态海面与船体外饰 · 开发基线 78bf289
 | 船员 | `data/crew/<card_id>.json`，一角一卡，共 8 张 | `core/crew_card_registry.gd` → CrewSystem 与通用词条。旧 `data/crew_cards.json` 已移除。 |
 | 事件 | `data/events/<pool>/<theme_pack>.json` | `core/event_card_registry.gd` → EventSystem。池名为 salvage、day_start、milestone。包格式为 `{"version":1,"cards":[...]}`。 |
 | 天气 | `data/weather_cards.json` | `core/weather_card_registry.gd` → `core/weather_system.gd`。天气和事件分别注入种子。 |
-| 家具 | `data/blocks_data.json` | `entities/blocks/` 下的 BlockCatalog、BlockDefinition 提供定义，BlockVisual 按 art_key 绘制。常规建造条见 `scenes/hud.gd`，专属家具见 `data/blocks/signature/` 与左侧蓝图抽屉。 |
+| 家具 | `data/blocks_data.json`、`data/blocks/{general,signature}/` | `entities/blocks/` 下的 BlockCatalog、BlockDefinition 提供定义，BlockVisual 按 art_key 绘制。常规建造条见 `scenes/hud.gd`，专属家具见 `data/blocks/signature/` 与左侧蓝图抽屉。 |
 
 新增内容优先组合已有参数、条件和原子效果。禁止按具体内容 ID 写业务分支。单包不超过 500 行。新增数据驱动系统用虚构卡验证从读取到执行与显示的完整路径。
 
@@ -144,7 +155,7 @@ Godot 4.7.2 stable · M4-UX3 动态海面与船体外饰 · 开发基线 78bf289
 
 - 方块卡由 `BlockCatalog` 解析。可选布尔字段 `is_power_source`、`consumes_power` 默认 false。非负整数 `power_range_x`、`power_range_y`、`power_capacity` 默认 0。非负数 `power_trip_threshold_bonus_pct` 默认 0.0。抽水能力仍由 powered_pump 词条声明，供电资格独立计算。
 - `m2_config.json` 的 build.normal_toolbar 决定数字键顺序。6 号基础配电箱用原塞钱箱贴图，12 废料、左右 3 格、上下 1 层、带 2 台。开局 (7,8) 即普通占格。白昼 X 经 BuildController 单独处理电源占格，绕开旧固定箱保护，原价退款并压入撤销栈。拆空及无电源入夜只提醒。特殊页应急蓄电柜 10 废料、左右 2 格、上下 1 层、带 3 台、每船 2 座，原舱级被动改成本机 +20 个百分点。
-- 方案 B 在 FloodSystem 内按电源原点 (y,x) 升序分配。以方块原点和 DeckInfo.index 计算包含边界的离散矩形。每台在运电源按 (绝对层差, 绝对水平距, y, x) 领取尚未供电的负载，最多 power_capacity 台。覆盖内满额，框外、超载、短路均停机。保留单舱一泵和合舱冗余规则。拓扑或故障变化重算，备用电源有空位就接管。
+- 方案 B 在 FloodSystem 内按电源原点 (y,x) 升序分配。以方块原点和 DeckInfo.index 计算包含边界的离散矩形。每台在运电源按 (绝对层差, 绝对水平距, y, x) 领取尚未供电的负载，最多分配 power_capacity 份容量。覆盖内满额，框外、超载、短路均停机。保留单舱一泵和合舱冗余规则。拓扑或故障变化重算，备用电源有空位就接管。
 - 路线 2 先查电源所在舱有效阈值加本机加成，再查仍通电的泵所在舱阈值。默认 65%，全船与舱级修饰仍由 ModifierStack 求值。天气周期冲击从按坐标排序的在运且无保护电源中用 weather_night 流抽一台，空集不抽。玩家在故障设备旁按住 E 1.2 秒，电源和局部电路分别保护 15 秒。同伴按卡片时长协助。
 - FloodSystem v2 由 export_state/import_state 与撤销快照共用。circuits 只存 [x,y,状态]，-1 为进水故障，-2 为雷击停机，正值为保护剩余秒。局部电路锚定该舱生效泵，合舱迁移并优先保留故障。旧版全局跳闸或保护迁移给已有电源，负载归属重算。is_power_tripped 汇总任一故障，get_sources 查询全部电源，get_fault_cells 供交互查找。
 - `scenes/power_overlay_view.gd` 是 GridView 的 Node2D 子节点，继承世界变换，不注册 GUI 输入。白昼悬停电源或选择电源、负载时绘制覆盖框，设备角标和读条独立显示。CrewNavigator 只通过梯井跨层。编制标签使用自身 StyleBoxFlat 底板，距卡片 8px 并忽略鼠标。

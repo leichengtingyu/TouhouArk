@@ -250,6 +250,28 @@ func get_refund_deck_rate() -> float:
 	return _refund_deck_rate
 
 
+func furniture_step(card: BlockDefinition) -> int:
+	# 旧 2×2 舱壁在单层内占满两行，单列纵向卡按相邻甲板计。
+	return -_row_period if card.size.x == 1 and card.size.y > 1 else 1
+
+
+func hull_edges() -> Vector2i:
+	var limits := Vector2i(_grid.width, -1)
+	for deck in _decks:
+		var columns := get_built_columns(deck.index)
+		if not columns.is_empty():
+			limits.x = mini(limits.x, columns.front())
+			limits.y = maxi(limits.y, columns.back())
+	return limits
+
+
+func _covers_open_sky(cell: Vector2i) -> bool:
+	for y in range(cell.y + 1, _grid.height):
+		if _grid.has_trait_at(Vector2i(cell.x, y), "open_sky_only"):
+			return true
+	return false
+
+
 ## 所有甲板的承重底行（玩家可行走的行）。
 func get_ground_rows() -> Array[int]:
 	var rows: Array[int] = []
@@ -766,6 +788,8 @@ func _check_transition_cell(cell: Vector2i) -> StringName:
 		return ERR_OUT_OF_BOUNDS
 	if not _slab_rows.has(cell.y):
 		return ERR_WRONG_ROW
+	if _covers_open_sky(cell):
+		return &"cannot_cover"
 	var cell_type: int = _grid.get_cell_type(cell)
 	# 可以在空过渡行建造，也可以顶替已有的默认楼板。
 	if cell_type != GridModel.CellType.VOID and cell_type != GridModel.CellType.DECK_SLAB:
@@ -826,6 +850,8 @@ func check_build_upper_deck(deck_index: int, column: int) -> StringName:
 
 	var top_cell: Vector2i = Vector2i(column, deck.window_row)
 	var bottom_cell: Vector2i = Vector2i(column, deck.floor_row)
+	if _covers_open_sky(bottom_cell):
+		return &"cannot_cover"
 	# 顶格允许是该层的外缘舷窗或已有室外梯子；底格允许是空的或已有室外梯子。
 	var top_type: int = _grid.get_cell_type(top_cell)
 	var bottom_type: int = _grid.get_cell_type(bottom_cell)
@@ -908,6 +934,8 @@ func apply_build_upper_deck(deck_index: int, column: int) -> bool:
 ## 要么直接贴着锚点（y_slab 行的梯子 / 舱室二层的梯井 / 挑高缺口旁的实体甲板），
 ## 要么接到同 y 行已有的平台链上。垂直贴着楼板 / 顶棚一律不算锚定：严禁凭空飘浮。
 func check_build_platform(cell: Vector2i) -> StringName:
+	if _grid.is_in_bounds(cell) and _covers_open_sky(cell):
+		return &"cannot_cover"
 	if not _grid.is_in_bounds(cell):
 		return ERR_OUT_OF_BOUNDS
 	if not _column_in_range(cell.x):
@@ -1025,22 +1053,20 @@ func get_removal_info(cell: Vector2i) -> Dictionary:
 	# 家具优先：这一格压着东西，拆的就是家具（100% 返还）。
 	var occupants: Array[GridModel.Occupant] = _grid.get_occupants_at(cell)
 	# 塞钱箱（总电闸）是开局固定设施：拆掉就再也合不了闸，一律拒绝。
-	for occupant: GridModel.Occupant in occupants:
-		if occupant.block_type == BREAKER_BOX_BLOCK_ID or occupant.has_trait(BREAKER_BOX_TRAIT):
-			info["type"] = REMOVE_NONE
+	if not occupants.is_empty():
+		# 先摘墙挂，再拆地面。一次操作对应一个实例、一次退款和一个撤销点。
+		var target := occupants.front() as GridModel.Occupant
+		for occupant in occupants:
+			if occupant.slot_layer == GridModel.SLOT_WALL_MOUNT:
+				target = occupant
+		if target.block_type == BREAKER_BOX_BLOCK_ID or target.has_trait(BREAKER_BOX_TRAIT):
 			info["reason"] = ERR_BREAKER_BOX
 			return info
-	if not occupants.is_empty():
-		var furniture_cost: int = 0
-		var occupant_ids: Array[int] = []
-		for occupant: GridModel.Occupant in occupants:
-			furniture_cost += _furniture_cost(occupant.block_type)
-			occupant_ids.append(occupant.id)
 		info["type"] = REMOVE_FURNITURE
 		info["reason"] = OK
-		info["cost"] = furniture_cost
-		info["refund"] = int(floor(float(furniture_cost)))
-		info["occupant_ids"] = occupant_ids
+		info["cost"] = _furniture_cost(target.block_type)
+		info["refund"] = get_furniture_refund(target.block_type)
+		info["occupant_ids"] = [target.id]
 		return info
 
 	# 高架平台：不承重，返还 80%；只要拆掉后没有悬空平台就放行。
@@ -1059,6 +1085,10 @@ func get_removal_info(cell: Vector2i) -> Dictionary:
 	# 层间过渡行：梯子 / 承重舱壁 / 默认楼板。
 	if _slab_rows.has(cell.y):
 		var slab_type: int = _grid.get_cell_type(cell)
+		for occ in _grid.get_occupants_at(cell + Vector2i.UP):
+			if occ.slot_layer != GridModel.SLOT_WALL_MOUNT and (occ.size.x > 1 or occ.row_step < 0):
+				info["reason"] = ERR_LOAD_BEARING
+				return info
 		if slab_type == GridModel.CellType.LADDER:
 			info["type"] = REMOVE_LADDER
 			info["cost"] = _cost_ladder
@@ -1318,6 +1348,11 @@ func _furniture_cost(block_type: StringName) -> int:
 
 
 ## 由 M2 配置注入家具成本表。
+func register_furniture_cost(id: StringName, cost: int) -> void:
+	if not _furniture_cost_cache.has(id):
+		_furniture_cost_cache[id] = cost
+
+
 func set_furniture_costs(costs: Dictionary) -> void:
 	_furniture_cost_cache = costs.duplicate()
 

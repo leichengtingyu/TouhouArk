@@ -1,0 +1,18 @@
+{
+	"id": "keel_pillar_1x2",
+	"display_name": "贯通龙骨柱",
+	"short_name": "龙骨柱",
+	"size": [
+		1,
+		2
+	],
+	"cost": 16,
+	"weight": 3,
+	"blocking": false,
+	"speed_multiplier": 1,
+	"art_key": "keel_pillar_1x2",
+	"color": "#b47141",
+	"motif": "pillar",
+	"description": "从下层向上贯通 · 外缘浪压 −0.12",
+	"span_stress_reduction": 0.12
+}

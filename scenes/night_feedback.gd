@@ -4,7 +4,7 @@ var host: Node
 var pause_button: Button
 var speed_button: Button
 var error := Label.new()
-var banner := Button.new()
+var banner := preload("res://scenes/dawn_report.gd").new()
 var barks := preload("res://scenes/crew_barks.gd").new()
 var repairs := 0
 var resets := 0
@@ -37,7 +37,9 @@ func setup(game: Node) -> void:
 		control.add_theme_stylebox_override("normal", style)
 		control.add_theme_color_override("font_color", Color.WHITE)
 	error.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.setup()
 	banner.pressed.connect(banner.hide)
+	hud._main_button.pressed.connect(banner.hide)
 	host._view.add_child(barks)
 	host._player.water_bailed.connect(captain_bail)
 	barks.rng.seed = hash(str(host.run_seed) + "/barks")
@@ -177,20 +179,26 @@ func report() -> void:
 		return
 	var crew: CrewSystem = host._crew
 	var best := 0.0
-	var captain_actions := repairs + resets
+	var captain := {"repairs_completed": repairs, "breakers_reset": resets, "water_bailed_pct": bailed}
+	var contribution := captain
+	mvp = &""
 	for member in crew.get_companions():
 		var stats := crew.get_night_contribution(member.card_id)
 		var actions := int(stats.repairs_completed) + int(stats.breakers_reset)
-		captain_actions -= actions
+		captain.repairs_completed -= int(stats.repairs_completed)
+		captain.breakers_reset -= int(stats.breakers_reset)
 		var score := actions + float(stats.water_bailed_pct) / 100.0
 		if score > best:
 			best = score
 			mvp = member.card_id
-	if captain_actions + bailed / 100.0 > best:
+			contribution = stats
+	if captain.repairs_completed + captain.breakers_reset + bailed / 100.0 > best:
+		contribution = captain
 		mvp = crew.get_captain_id()
 	var winner := str(crew.get_registry().get_card(mvp).get("name", mvp)) if mvp != &"" else "—"
 	var damage := "船体受损" if host.voyage.night_damaged else "无伤 · 奉纳玉 +%d" % bonus
 	banner.text = "昨夜战报   修补清障 %d   复电 %d   %s   MVP %s    ×" % [repairs, resets, damage, winner]
+	banner.populate(host, self, winner, contribution)
 	banner.reset_size()
 	banner.modulate.a = 1
 	remaining = 6.0
@@ -220,6 +228,8 @@ func _process(delta: float) -> void:
 		error.modulate.a = 1.0 if get_viewport().gui_get_hovered_control() == null else 0.0
 		_position_error()
 	if banner.visible:
+		if host._cycle.phase == GameCycle.Phase.DAY:
+			remaining = minf(remaining, 0.35)
 		remaining -= delta
 		_layout_report()
 		banner.modulate.a = clampf(remaining / 0.6, 0, 1)
