@@ -162,7 +162,7 @@ func _space() -> void:
 	var buoyancy := p.total_buoyancy
 	wave = p.wave
 	var mass: float = flood.get_compartment_at(BASE).cells.size() * p.config.buoyancy_draft.floodwater_weight_per_full_cell
-	flood.set_level_at(BASE, 100*(0.89*buoyancy-p.total_weight)/mass)
+	flood.set_level_at(BASE, 100*(0.74*buoyancy-p.total_weight)/mass)
 	check(p.tier.id == "heavy", "heavy")
 	check(ctl.place_at(Vector2i(14,8)) and p.total_buoyancy > buoyancy and p.wave < wave, "right edge lift and wave")
 	check(p.tier.id == "normal", "normal draft")

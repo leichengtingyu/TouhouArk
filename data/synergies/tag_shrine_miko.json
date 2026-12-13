@@ -1,0 +1,24 @@
+{
+	"id": "tag_shrine_miko",
+	"name": "巫女组",
+	"match_type": "tag",
+	"tag": "shrine_miko",
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "破口进水 −5%，黎明排水 +3 个百分点",
+			"modifiers": [
+				{
+					"stat_key": "leak_inflow_rate",
+					"op": "MULT",
+					"value": -0.05
+				},
+				{
+					"stat_key": "dawn_drain_ratio",
+					"op": "ADD",
+					"value": 0.03
+				}
+			]
+		}
+	]
+}

@@ -2,6 +2,7 @@
 	"id": "murasa",
 	"name": "村纱水蜜",
 	"short_tag": "村",
+	"tags": ["water_affinity", "outcast_abyss"],
 	"role_tags": ["companion"],
 	"is_default_captain": false,
 	"palette": {

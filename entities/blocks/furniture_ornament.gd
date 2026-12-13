@@ -55,6 +55,18 @@ func _draw() -> void:
 		canvas.y = 256
 	draw_set_transform(Vector2.ZERO, 0, extent / canvas)
 	match motif:
+		"copper_switch":
+			draw_set_transform(Vector2.ZERO, 0, extent / Vector2(88, 46))
+			_box(Rect2(2, 2, 84, 42), paint.darkened(0.32))
+			_box(Rect2(6, 5, 76, 35), paint)
+			for x in [12, 76]:
+				for y in [11, 34]:
+					_disc(Vector2(x, y), 2, GOLD)
+			_box(Rect2(21, 9, 25, 27), INK)
+			_line([Vector2(37, 31), Vector2(29, 15)], GOLD, 6)
+			_box(Rect2(21, 11, 18, 7), PAPER)
+			_line([Vector2(64, 8), Vector2(54, 23), Vector2(66, 21), Vector2(56, 36)], INK, 7)
+			_line([Vector2(64, 8), Vector2(54, 23), Vector2(66, 21), Vector2(56, 36)], GOLD, 3)
 		"turbine":
 			var pipe := PackedVector2Array([Vector2(6,46), Vector2(6,20), Vector2(122,20), Vector2(122,45)])
 			_line(pipe, INK, 11)

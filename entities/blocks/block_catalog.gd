@@ -173,6 +173,9 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	if not entry.get("traits", []) is Array:
 		return null
 	_apply_override(definition, entry)
+	if entry.get("interlock_reset_scope", "") not in ["", "ship"]:
+		return null
+	definition.interlock_reset_scope = entry.get("interlock_reset_scope", "")
 	if definition.wall_mounted:
 		definition.slot_layer = GridModel.SLOT_WALL_MOUNT
 		definition.blocking = false

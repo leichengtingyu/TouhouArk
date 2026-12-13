@@ -1,0 +1,27 @@
+{
+	"id": "pair_reiremi",
+	"name": "蕾灵组彩蛋",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"reimu",
+		"remilia"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "破口进水 −2%，跳闸线 +1 个百分点",
+			"modifiers": [
+				{
+					"stat_key": "leak_inflow_rate",
+					"op": "MULT",
+					"value": -0.02
+				},
+				{
+					"stat_key": "power_trip_threshold_pct",
+					"op": "ADD",
+					"value": 1
+				}
+			]
+		}
+	]
+}

@@ -174,7 +174,7 @@ func _ready() -> void:
 
 	_crew = CrewSystem.new()
 	_crew.setup(_grid, _ops, _flood, _hazards, _player, crew_registry_override,
-		launch_captain_id, voyage.config.get("default_captain_id", ""))
+		launch_captain_id, voyage.config.get("default_captain_id", ""), voyage.config.get("crew_slots", {}))
 	var bonus: Dictionary = _crew.get_captain_card().get("captain_start_bonus", {})
 	_economy.add_scrap(bonus.get("scrap", 0), &"captain_start")
 	_economy.add_spirit_jade(bonus.get("spirit_jade", 0), &"captain_start")
@@ -192,7 +192,7 @@ func _ready() -> void:
 	_hud.setup(catalog, _cycle)
 	_hud.enable_m2(config)
 	_hud.set_selected_block(_controller.get_selected_id())
-	_crew.configure_slots(config.get("crew_slots", {}))
+	_flood.capsize_crisis = is_capsize_crisis
 	_hud.bind_crew_system(_crew)
 	_hud.bind_crew_strip_view(_view)
 	_hud.bind_hazard_manager(_hazards)
@@ -376,7 +376,8 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 				_flood.was_power_restored_at_dawn(),
 				crew_report,
 				_economy.get_night_repair_scrap(),
-				_economy.get_night_repair_cap()
+				_economy.get_night_repair_cap(),
+				_flood.dawn_drain_ratio()
 			)
 		if previous_phase == GameCycle.Phase.NIGHT:
 			_evaluate_hazard_night_jade_reward()
@@ -964,13 +965,19 @@ func import_state(data: Dictionary) -> bool:
 	return true
 
 
+func is_capsize_crisis(ratio := -1.0) -> bool:
+	if ratio < 0:
+		ratio = water_ratio()
+	return voyage.run_state == "running" and _cycle.phase != GameCycle.Phase.SUMMARY and ratio >= voyage.config.sinking.flood_capsize_threshold
+
+
 func water_ratio() -> float:
 	return voyage.weighted(_flood.get_compartments())
 
 
 func _update_warning() -> void:
 	var ratio := water_ratio()
-	voyage_ui.warning.visible = voyage.run_state == "running" and _cycle.phase != GameCycle.Phase.SUMMARY and ratio >= voyage.config.sinking.flood_capsize_threshold
+	voyage_ui.warning.visible = is_capsize_crisis(ratio)
 	feedback.warning(voyage_ui.warning.visible)
 	if voyage_ui.warning.visible:
 		voyage_ui.warning.text = "倾覆危机   水位 %.1f%%   剩余 %.1f 秒" % [ratio * 100.0, voyage.remaining()]

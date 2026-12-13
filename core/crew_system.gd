@@ -158,9 +158,10 @@ var _retarget_timer: float = 0.0
 
 var _companions: Array[CompanionState] = []
 var _recruited_ids: Dictionary = {}
+var synergies := SynergySystem.new()
 ## 空槽随甲板重算，撤销扩建不遣散已登船成员。
-var _base_slots: int = 1
-var _max_slots: int = 3
+var _legacy_cell_slots := 0
+var _max_slots := 0
 var _thresholds: Array[int] = []
 var _restored_slots: int = 0
 ## 单同伴独立职责覆写：card_id (String) -> OVERRIDE_*
@@ -178,14 +179,15 @@ func setup(
 	player: Player = null,
 	registry: CrewCardRegistry = null,
 	captain_id: StringName = &"",
-	configured_captain_id: Variant = null
+	configured_captain_id: Variant = null,
+	slot_rules: Dictionary = {}
 ) -> bool:
 	if grid == null or ops == null:
 		push_error("CrewSystem: setup 需要有效的 GridModel 与 M2DeckOps")
 		return false
 	_grid = grid
 	_ops = ops
-	configure_slots({})
+	configure_slots(ConfigLoader.load_dict("res://data/voyage_config.json").crew_slots if slot_rules.is_empty() else slot_rules)
 	_flood = flood
 	_hazards = hazards
 	_player = player
@@ -213,12 +215,15 @@ func setup(
 	_stance_overrides.clear()
 	_night_contributions.clear()
 
+	synergies.load_cards()
+	refresh_synergies()
 	_connect_bus()
 	return true
 
 
 ## 断开所有 EventBus 订阅并清理光环修饰器（RefCounted 销毁前必须调用）。
 func dispose() -> void:
+	synergies.clear_effects()
 	forms.events = null
 	if _player != null and is_instance_valid(_player):
 		_player.apply_crew_card({})
@@ -442,6 +447,12 @@ func get_member_effective_stance(card_id: String) -> String:
 ## 显式设置阶段（测试或外部驱动用）。
 func set_phase(new_phase: int) -> void:
 	_phase = new_phase
+	if new_phase != GameCycle.Phase.NIGHT:
+		if _player != null:
+			CrewTraits.restore_streaks(_player.form_traits, [])
+		for member in _companions:
+			CrewTraits.restore_streaks(member.trait_runtime, [])
+	refresh_synergies()
 	if new_phase == GameCycle.Phase.NIGHT:
 		_retarget_timer = 0.0
 		_reset_night_contributions()
@@ -571,29 +582,47 @@ func build_dawn_contribution_summary() -> String:
 
 # —— 数据驱动招募判定 ——
 
+func refresh_synergies() -> void:
+	var ids := _recruited_ids.keys()
+	ids.push_front(_captain_id)
+	synergies.rebuild(_registry, ids, _flood, _ops.physics, _phase == GameCycle.Phase.NIGHT)
+
+
 func configure_slots(config: Dictionary) -> void:
-	_max_slots = clampi(int(config.get("max_slots", 3)), 1, 3)
-	_base_slots = clampi(int(config.get("base_slots", 1)), 1, _max_slots)
 	_thresholds.clear()
-	for threshold: Variant in config.get("unlock_deck_thresholds", [18, 30]):
-		if int(threshold) > 0:
+	_legacy_cell_slots = int(config.get("legacy_cell_slots", 0))
+	for i in int(config.get("base_slots", 0)):
+		_thresholds.append(0)
+	for threshold in config.get("unlock_deck_thresholds", []):
+		if int(threshold) >= 0:
 			_thresholds.append(int(threshold))
 	_thresholds.sort()
+	_max_slots = _thresholds.size()
 	_restored_slots = 0
 
 
-func get_unlocked_crew_slots() -> int:
-	var cells: int = _ops.get_total_deck_columns() * 2 if _ops != null else 0
-	var slots: int = _base_slots
-	for threshold: int in _thresholds:
-		if cells >= threshold:
-			slots += 1
+func get_unlocked_crew_slots(columns := -1) -> int:
+	if columns < 0:
+		columns = deck_columns()
+	var slots := 0
+	for threshold in _thresholds:
+		# 早期招募按上下两排计格，大船按每层实际可站立列计格。
+		if slot_progress(slots, columns) < threshold:
+			break
+		slots += 1
 	return mini(_max_slots, maxi(slots, maxi(_restored_slots, get_companion_count())))
 
 
+func deck_columns() -> int:
+	return _ops.get_total_deck_columns() if _ops != null else 0
+
+
+func slot_progress(slots: int, columns: int) -> int:
+	return columns * 2 if slots < _legacy_cell_slots else columns
+
+
 func get_next_slot_threshold(slots: int) -> int:
-	var index: int = slots - _base_slots
-	return _thresholds[index] if slots < _max_slots and index < _thresholds.size() else 0
+	return _thresholds[slots] if slots < _max_slots else 0
 
 
 func get_max_crew_slots() -> int:
@@ -646,6 +675,7 @@ func _spawn_companion(card: Dictionary) -> bool:
 	state.trait_runtime = CrewTraits.create_runtime(card_id, card.get("traits", []) as Array)
 	_companions.append(state)
 	_recruited_ids[card_id] = true
+	refresh_synergies()
 	_ensure_contribution_entry(card_id)
 	refresh_forms()
 	_sync_companion_pump_aura(state)
@@ -767,6 +797,7 @@ func advance(delta: float) -> void:
 
 	var any_resetting_breaker: bool = false
 	for comp: CompanionState in _companions:
+		CrewTraits.tick_streak(comp.trait_runtime, delta)
 		if _execute_companion(comp, delta):
 			if comp.action == ACTION_BREAKER and not comp.is_slip_stunned():
 				any_resetting_breaker = true
@@ -784,7 +815,7 @@ func _is_task_invalid(comp: CompanionState) -> bool:
 	if comp.task_kind == ACTION_REPAIR:
 		return comp.target_hazard == null or not is_instance_valid(comp.target_hazard) or comp.target_hazard.is_resolved()
 	if comp.task_kind == ACTION_BREAKER:
-		return _flood == null or _flood.circuit_state(comp.target_cell) >= 0
+		return _flood == null or not _flood.is_reset_target(comp.target_cell)
 	if comp.task_kind == ACTION_BAIL:
 		if _flood == null:
 			return true
@@ -914,7 +945,7 @@ func _try_assign_hazard(
 func _try_assign_breaker(comp: CompanionState) -> bool:
 	if _flood == null or not _flood.is_power_tripped():
 		return false
-	var breakers: Array[Vector2i] = _flood.get_fault_cells()
+	var breakers: Array[Vector2i] = _flood.get_breaker_cells()
 	if breakers.is_empty():
 		return false
 	var best_breaker: Vector2i = Vector2i(-1, -1)
@@ -1057,9 +1088,11 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 					comp.action = ACTION_REPAIR
 					var was_unresolved: bool = not target_h.is_resolved()
 					var dry_bonus: float = CrewTraits.get_dry_work_repair_bonus(comp.trait_runtime, comp.cell, _flood)
-					_hazards.repair_target(target_h, avail_dt, comp.get_repair_rate_mult() + dry_bonus)
+					var rate := CrewTraits.work_rate(comp.trait_runtime, comp.cell, _flood, &"repair", comp.get_repair_rate_mult() + dry_bonus)
+					_hazards.repair_target(target_h, avail_dt, rate)
 					var now_resolved: bool = not is_instance_valid(target_h) or target_h.is_resolved()
 					if was_unresolved and now_resolved:
+						CrewTraits.complete_work(comp.trait_runtime)
 						_record_repair_completed(comp.card_id, 1)
 					comp.action_progress = 1.0 if now_resolved else target_h.get_progress()
 					return true
@@ -1067,9 +1100,11 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 			if _flood != null and _flood.is_power_tripped() and _flood.is_at_breaker(comp.cell):
 				comp.action = ACTION_BREAKER
 				var faults_before := _flood.get_fault_cells().size()
-				_flood.advance_crew_breaker_reset(comp.cell, avail_dt, comp.get_breaker_reset_sec())
+				var duration := CrewTraits.reset_seconds(comp.trait_runtime, comp.cell, _flood, comp.get_breaker_reset_sec())
+				_flood.advance_crew_breaker_reset(comp.cell, avail_dt, duration)
 				var now_restored := _flood.get_fault_cells().size() < faults_before
 				if now_restored:
+					CrewTraits.complete_work(comp.trait_runtime)
 					_record_breaker_reset(comp.card_id, 1)
 				comp.action_progress = 1.0 if now_restored else _flood.get_crew_breaker_reset_progress()
 				return true
@@ -1077,7 +1112,8 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 			if _flood != null and _flood.get_level_at(comp.cell) > 0.0:
 				comp.action = ACTION_BAIL
 				var lv_before: float = _flood.get_level_at(comp.cell)
-				if _flood.crew_bail(comp.cell, avail_dt, comp.get_bail_rate_mult()):
+				var rate := CrewTraits.work_rate(comp.trait_runtime, comp.cell, _flood, &"bail", comp.get_bail_rate_mult())
+				if _flood.crew_bail(comp.cell, avail_dt, rate):
 					var lv_after: float = _flood.get_level_at(comp.cell)
 					var dropped: float = maxf(lv_before - lv_after, 0.0)
 					if dropped > 0.0:
@@ -1249,6 +1285,7 @@ func export_state() -> Dictionary:
 			"action": String(comp.action), "progress": comp.action_progress, "task": String(comp.task_kind),
 			"target": [comp.target_cell.x, comp.target_cell.y], "stand": [comp.target_stand_cell.x, comp.target_stand_cell.y],
 			"compartment": comp.target_compartment_id, "speed": comp.last_move_speed,
+			"streaks": CrewTraits.export_streaks(comp.trait_runtime),
 			"slips": comp.trait_runtime.slip_chips.map(func(chip: Dictionary) -> Array:
 				return [chip.wet_run_timer, chip.stun_remaining, chip.cooldown_remaining]),
 			"override_stance": get_member_override_stance(String(comp.card_id)),
@@ -1319,6 +1356,7 @@ func import_state(data: Dictionary) -> void:
 				if entry.has("override_stance"):
 					set_member_override_stance(cid_str, _normalize_override_stance(str(entry.get("override_stance", OVERRIDE_FOLLOW_GLOBAL))))
 	refresh_forms()
+	refresh_synergies()
 	_retarget_timer = float(data.get("retarget", 0.0))
 	for comp: CompanionState in _companions:
 		var stats: Dictionary = data.get("contributions", {}).get(String(comp.card_id), {})
@@ -1346,6 +1384,9 @@ func _on_power_or_topology_changed() -> void:
 
 
 func _on_compartment_topology_changed(_count: int) -> void:
+	refresh_synergies()
+	if _player != null:
+		_player.sync_crew_auras()
 	_sync_all_pump_auras()
 
 
@@ -1365,6 +1406,7 @@ func dismiss_companion(id: StringName) -> bool:
 	CrewTraits.clear_stat_aura(comp.trait_runtime, _flood)
 	_companions.erase(comp)
 	_recruited_ids.erase(id)
+	refresh_synergies()
 	forms.prefer_base.erase(String(id))
 	refresh_forms()
 	_stance_overrides.erase(String(id))
@@ -1374,6 +1416,7 @@ func dismiss_companion(id: StringName) -> bool:
 
 
 func _restore_task(comp: CompanionState, entry: Dictionary) -> void:
+	CrewTraits.restore_streaks(comp.trait_runtime, entry.get("streaks", []))
 	comp.world_pos = Vector2(entry.pos[0], entry.pos[1])
 	for point: Array in entry.path:
 		comp.path.append(Vector2i(point[0], point[1]))

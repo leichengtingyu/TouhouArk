@@ -3,6 +3,7 @@
 	"name": "博丽灵梦",
 	"short_tag": "灵",
 	"role_summary": "均衡抢修·快速合闸",
+	"tags": ["playable_cast", "shrine_miko", "scarlet_mist"],
 	"role_tags": ["captain_eligible", "companion"],
 	"is_default_captain": true,
 	"palette": {

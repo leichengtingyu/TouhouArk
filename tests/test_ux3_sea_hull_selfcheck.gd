@@ -117,7 +117,7 @@ func _draft() -> void:
 	check(game._ops.physics.tier.id == "normal" and is_equal_approx(sea.lift, rules.draft_lift_px.normal), "normal")
 	var last := base
 	for tier: String in ["heavy", "deep"]:
-		game._flood.set_level_at(Vector2i(4,8), 68 if tier == "heavy" else 96)
+		game._flood.set_level_at(Vector2i(4,8), 30 if tier == "heavy" else 96)
 		check(game._ops.physics.tier.id == tier, tier)
 		var target := base - float(rules.draft_lift_px[tier]) + float(rules.draft_lift_px.normal)
 		sea._process(0.1)

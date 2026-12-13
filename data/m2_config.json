@@ -1,5 +1,4 @@
 {
-	"crew_slots": { "base_slots": 1, "max_slots": 3, "unlock_deck_thresholds": [18, 30] },
 	"grid": {
 		"width": 16,
 		"height": 9,

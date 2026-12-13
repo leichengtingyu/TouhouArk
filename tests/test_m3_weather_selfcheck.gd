@@ -348,6 +348,8 @@ func _test_virtual_card_zero_code_decoupling() -> void:
 	_check("hazard_target_bias(bottom_deck=3.0) 显著提升底层目标命中次数 (%d > %d)" % [biased_bottom_hits, unbiased_bottom_hits],
 		biased_bottom_hits > unbiased_bottom_hits and biased_bottom_hits >= 38)
 
+	flood.drain_all() # 清除齐射灌水产生的物理吃水来源，保留待清理的天气来源。
+	_check("入结算前天气修饰仍在", flood.get_stat_modifier_stack().get_modifier_count() > 0)
 	# 切入 SUMMARY 与次日 DAY：全部修饰器与偏置彻底清零，无串夜残留
 	cycle.force_next_phase() # SUMMARY
 	_check("进入 SUMMARY 后天气停用且 ModifierStack / target_bias 彻底清零",

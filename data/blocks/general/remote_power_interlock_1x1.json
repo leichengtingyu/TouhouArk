@@ -1,0 +1,18 @@
+{
+	"id": "remote_power_interlock_1x1",
+	"display_name": "远程配电联锁盘",
+	"short_name": "联锁盘",
+	"size": [
+		1,
+		1
+	],
+	"wall_mounted": true,
+	"max_count": 2,
+	"cost": 18,
+	"weight": 1,
+	"art_key": "remote_power_interlock_1x1",
+	"color": "#b96139",
+	"motif": "copper_switch",
+	"interlock_reset_scope": "ship",
+	"description": "墙挂 · 在盘前或故障电源处合闸，全船同步复电。可与地面设备同格。"
+}

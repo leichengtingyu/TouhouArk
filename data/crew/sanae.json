@@ -2,6 +2,7 @@
 	"id": "sanae",
 	"name": "东风谷早苗",
 	"short_tag": "早",
+	"tags": ["playable_cast", "shrine_miko", "youkai_mountain"],
 	"role_tags": ["companion"],
 	"is_default_captain": false,
 	"palette": {
@@ -32,6 +33,5 @@
 		}
 	],
 	"title": "守矢神社风祝",
-	"role_summary": "防跳闸·排水风祝",
-	"tags": ["shrine", "wind"]
+	"role_summary": "防跳闸·排水风祝"
 }

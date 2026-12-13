@@ -1,0 +1,56 @@
+{
+	"id": "tag_playable_cast",
+	"name": "自机组",
+	"match_type": "tag",
+	"tag": "playable_cast",
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "抢修 +3%，移速 +2%",
+			"modifiers": [
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.03
+				},
+				{
+					"stat_key": "crew.move_speed",
+					"op": "MULT",
+					"value": 0.02
+				}
+			]
+		},
+		{
+			"count": 3,
+			"summary": "抢修 +5%，移速 +3%",
+			"modifiers": [
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.05
+				},
+				{
+					"stat_key": "crew.move_speed",
+					"op": "MULT",
+					"value": 0.03
+				}
+			]
+		},
+		{
+			"count": 4,
+			"summary": "抢修 +8%，移速 +5%",
+			"modifiers": [
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.08
+				},
+				{
+					"stat_key": "crew.move_speed",
+					"op": "MULT",
+					"value": 0.05
+				}
+			]
+		}
+	]
+}

@@ -170,7 +170,8 @@ func hold_interact(delta: float) -> void:
 			_flood.clear_manual_bail()
 	elif _flood != null:
 		var before := _flood.get_level_at(get_interaction_cell())
-		_bailing = _flood.manual_bail(get_interaction_cell(), delta * float(_crew_stats.get("bail_rate_mult", 1.0)))
+		var rate := CrewTraits.work_rate(form_traits, _cell, _flood, &"bail", _crew_stats.get("bail_rate_mult", 1.0))
+		_bailing = _flood.manual_bail(get_interaction_cell(), delta * rate)
 		if _bailing:
 			water_bailed.emit(before - _flood.get_level_at(get_interaction_cell()))
 		else:
@@ -230,22 +231,31 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 	var kind: StringName = intent.get("kind", &"none") as StringName
 	match kind:
 		&"breaker":
-			var duration := float(_crew_stats.get("breaker_reset_sec", 0.0))
-			if _flood != null and _flood.hold_breaker_reset_near(get_interaction_cell(), get_body_center(), delta, duration):
+			if _flood == null:
+				return false
+			var base := float(_crew_stats.get("breaker_reset_sec", _flood.get_value("breaker_reset_hold_sec")))
+			var duration := CrewTraits.reset_seconds(form_traits, _cell, _flood, base)
+			var before := _flood.get_fault_cells().size()
+			var held := _flood.hold_breaker_reset_near(get_interaction_cell(), get_body_center(), delta, duration)
+			if not held and get_interaction_cell() != _cell:
+				held = _flood.hold_breaker_reset_near(_cell, get_body_center(), delta, duration)
+			if held:
+				if _flood.get_fault_cells().size() < before:
+					CrewTraits.complete_work(form_traits)
 				set_interaction_consumed(true)
 				return true
-			if _flood != null and get_interaction_cell() != _cell and _flood.hold_breaker_reset_near(_cell, get_body_center(), delta, duration):
-				set_interaction_consumed(true)
-				return true
-			if _flood != null:
-				_flood.release_breaker_reset()
+			_flood.release_breaker_reset()
 		&"hazard":
 			if _flood != null:
 				_flood.release_breaker_reset()
 			var target_cell: Vector2i = intent.get("cell", get_interaction_cell()) as Vector2i
 			var rate := float(_crew_stats.get("repair_rate_mult", 1.0))
 			rate *= 1.0 + CrewTraits.get_dry_work_repair_bonus(form_traits, _cell, _flood)
+			rate = CrewTraits.work_rate(form_traits, _cell, _flood, &"repair", rate)
+			var before := active_hazards.get_repairs() if active_hazards != null else 0
 			if active_hazards != null and active_hazards.repair_near(target_cell, delta * rate):
+				if active_hazards.get_repairs() > before:
+					CrewTraits.complete_work(form_traits)
 				set_interaction_consumed(true)
 				return true
 		_:
@@ -448,6 +458,7 @@ func _process(delta: float) -> void:
 
 ## 推进移动插值与交互状态。测试可直接调用它来手动驱动时间。
 func advance(delta: float) -> void:
+	CrewTraits.tick_streak(form_traits, delta)
 	if _grid != null:
 		if _is_falling:
 			_advance_falling(delta)
@@ -1050,6 +1061,7 @@ func export_state() -> Dictionary:
 		"target": [_target_cell.x, _target_cell.y], "moving": _is_moving, "climb": _is_climbing_move,
 		"fall": _is_falling, "landing": [_fall_target_cell.x, _fall_target_cell.y],
 		"velocity": [_fall_velocity.x, _fall_velocity.y], "speed": _move_speed,
+		"streaks": CrewTraits.export_streaks(form_traits),
 		"slips": form_traits.slip_chips.map(func(chip: Dictionary) -> Array:
 			return [chip.wet_run_timer, chip.stun_remaining, chip.cooldown_remaining]) if form_traits != null else []}
 
@@ -1064,6 +1076,7 @@ func import_state(data: Dictionary) -> void:
 	_fall_target_cell = Vector2i(data.landing[0], data.landing[1])
 	_fall_velocity = Vector2(data.velocity[0], data.velocity[1])
 	_move_speed = data.speed
+	CrewTraits.restore_streaks(form_traits, data.get("streaks", []))
 	var slips: Variant = data.get("slips", [])
 	if form_traits != null and slips is Array:
 		for i: int in mini(form_traits.slip_chips.size(), slips.size()):

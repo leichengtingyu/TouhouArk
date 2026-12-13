@@ -1,0 +1,41 @@
+{
+	"id": "tag_scarlet_mist",
+	"name": "红魔乡原点",
+	"match_type": "tag",
+	"tag": "scarlet_mist",
+	"night_only": true,
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "夜间抢修 +3%，移速 +2%",
+			"modifiers": [
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.03
+				},
+				{
+					"stat_key": "crew.move_speed",
+					"op": "MULT",
+					"value": 0.02
+				}
+			]
+		},
+		{
+			"count": 3,
+			"summary": "夜间抢修 +5%，移速 +3%",
+			"modifiers": [
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.05
+				},
+				{
+					"stat_key": "crew.move_speed",
+					"op": "MULT",
+					"value": 0.03
+				}
+			]
+		}
+	]
+}

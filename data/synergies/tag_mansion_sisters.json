@@ -1,0 +1,40 @@
+{
+	"id": "tag_mansion_sisters",
+	"name": "觉蕾 / 姐姐组",
+	"match_type": "tag",
+	"tag": "mansion_sisters",
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "跳闸线 +3 个百分点，复电耗时 −5%",
+			"modifiers": [
+				{
+					"stat_key": "power_trip_threshold_pct",
+					"op": "ADD",
+					"value": 3
+				},
+				{
+					"stat_key": "crew.reset_seconds",
+					"op": "MULT",
+					"value": -0.05
+				}
+			]
+		},
+		{
+			"count": 4,
+			"summary": "跳闸线 +5 个百分点，复电耗时 −8%",
+			"modifiers": [
+				{
+					"stat_key": "power_trip_threshold_pct",
+					"op": "ADD",
+					"value": 5
+				},
+				{
+					"stat_key": "crew.reset_seconds",
+					"op": "MULT",
+					"value": -0.08
+				}
+			]
+		}
+	]
+}

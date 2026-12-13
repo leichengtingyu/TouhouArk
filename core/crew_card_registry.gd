@@ -121,6 +121,12 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 			if tag != "" and not role_tags.has(tag):
 				role_tags.append(tag)
 
+	var tags: Array[String] = []
+	if raw.get("tags") is Array:
+		for item: Variant in raw.tags:
+			if item is String and not item.strip_edges().is_empty() and not tags.has(item.strip_edges()):
+				tags.append(item.strip_edges())
+
 	var playable: Variant = raw.get("playable_captain", true)
 	if not playable is bool:
 		push_warning("CrewCardRegistry: playable_captain must be boolean for %s" % raw_id)
@@ -155,6 +161,7 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 		"name": display_name,
 		"short_tag": short_tag,
 		"role_tags": role_tags,
+		"tags": tags,
 		"playable_captain": playable,
 		"captain_start_bonus": bonus,
 		"role_summary": str(raw.get("role_summary", "")).strip_edges(),

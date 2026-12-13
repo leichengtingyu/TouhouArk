@@ -1,0 +1,31 @@
+{
+	"id": "tag_outcast_abyss",
+	"name": "异端与沉渊",
+	"match_type": "tag",
+	"tag": "outcast_abyss",
+	"scope": "bottom",
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "底舱进水 −5%",
+			"modifiers": [
+				{
+					"stat_key": "inflow",
+					"op": "MULT",
+					"value": -0.05
+				}
+			]
+		},
+		{
+			"count": 3,
+			"summary": "底舱进水 −8%",
+			"modifiers": [
+				{
+					"stat_key": "inflow",
+					"op": "MULT",
+					"value": -0.08
+				}
+			]
+		}
+	]
+}

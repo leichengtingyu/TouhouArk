@@ -2,6 +2,7 @@
 	"id": "satori",
 	"name": "古明地觉",
 	"short_tag": "觉",
+	"tags": ["mansion_sisters", "outcast_abyss"],
 	"role_tags": ["companion"],
 	"is_default_captain": false,
 	"palette": {
@@ -39,6 +40,5 @@
 		}
 	],
 	"title": "地灵殿之主",
-	"role_summary": "精准抢修·稳态监控",
-	"tags": ["underground", "mind"]
+	"role_summary": "精准抢修·稳态监控"
 }

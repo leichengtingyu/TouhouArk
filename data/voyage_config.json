@@ -1,5 +1,6 @@
 {
   "default_captain_id": "reimu",
+  "crew_slots": { "unlock_deck_thresholds": [0, 18, 30, 64, 84, 102, 114], "legacy_cell_slots": 3 },
   "modes": {
     "standard": {"target_victory_day": 9, "climax_interval_days": 3, "enable_victory": true},
     "endless": {"climax_interval_days": 3, "enable_victory": false}

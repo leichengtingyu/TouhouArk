@@ -3,6 +3,7 @@
   "fallback_to_whitebox": true,
   "debug_toggle_action": "F3",
   "general_furniture": {
+    "remote_power_interlock_1x1": "res://assets/sprites/blocks/general/remote_power_interlock_1x1.png",
     "kappa_twin_turbopump_2x1": "res://assets/sprites/blocks/general/kappa_twin_turbopump_2x1.png",
     "keel_pillar_1x2": "res://assets/sprites/blocks/general/keel_pillar_1x2.png",
     "lightning_vane_mast_1x1": "res://assets/sprites/blocks/general/lightning_vane_mast_1x1.png",

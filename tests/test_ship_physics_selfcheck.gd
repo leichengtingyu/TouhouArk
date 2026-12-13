@@ -63,7 +63,7 @@ func _run() -> void:
 		var id := flood.get_compartment_at(Vector2i(x, 8)).id
 		var factor := 1.0 if x == 15 else 1.6
 		check(is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(id), factor * flood.get_effective_leak_inflow_rate()), "wave scope %d" % x)
-		flood.set_level_at(Vector2i(x, 8), 75)
+		flood.set_level_at(Vector2i(x, 8), 36)
 	check(p.tier.id == "heavy" and label.text.contains("重载"), "wide heavy")
 	g.debug_panel.show()
 	g.debug_panel._process(0)
@@ -100,6 +100,7 @@ func _custom() -> void:
 	rules.span_stress.merge({"safe_span_width": 3, "extra_scrap_per_cell": 7, "first_outer_wave_mult": 1.21}, true)
 	rules.canvas = {"max_width": 11, "max_height": 2}
 	var d: Dictionary = rules.buoyancy_draft
+	d.base_buoyancy_per_hull_cell = 10 # 独立注入，保持边界样本的 40 浮力。
 	d.tiers[1].min_ratio = 0.5
 	d.tiers[2].min_ratio = 0.8
 	d.tiers[2].move_speed = 0.51

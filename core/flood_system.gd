@@ -118,6 +118,8 @@ var _breaker_cells: Array[Vector2i] = []
 ## 分舱生效抽水泵与超限冗余抽水泵索引（pump_origin -> true）。
 var _effective_pump_cells: Dictionary = {}
 var _redundant_pump_cells: Dictionary = {}
+var capsize_crisis: Callable
+var _interlocks: Array[Vector2i] = []
 ## 每分舱生效抽水泵效率修饰器栈（严格仅作用于唯一生效泵，不激活同舱超限冗余待机泵）。
 var _pump_modifiers: ModifierStack = ModifierStack.new()
 ## 全局水电数值修饰器栈（如天气卡带注入的跳闸阈值 / 漏水速率修正，跨拓扑重建持久保留）。
@@ -495,6 +497,7 @@ func bind_catalog(catalog: Dictionary) -> void:
 
 
 func _refresh_breaker_cells() -> void:
+	_interlocks.clear()
 	_sources.clear()
 	_loads.clear()
 	_breaker_cells.clear()
@@ -502,6 +505,8 @@ func _refresh_breaker_cells() -> void:
 		var card: BlockDefinition = _catalog.get(occ.block_type)
 		if card == null:
 			continue
+		if card.interlock_reset_scope == "ship":
+			_interlocks.append(occ.origin)
 		if card.is_power_source:
 			_sources[occ.origin] = card
 			_breaker_cells.append(occ.origin)
@@ -585,9 +590,9 @@ func _distribute() -> void:
 	_supply.clear()
 	_covered.clear()
 	_is_power_tripped = not get_fault_cells().is_empty()
-	if circuit_state(_target) >= 0:
+	if not is_reset_target(_target):
 		release_breaker_reset()
-	if circuit_state(_crew_target) >= 0:
+	if not is_reset_target(_crew_target):
 		release_crew_breaker_reset()
 	_overload_buffer_timer = 0.0
 	for timer: float in _circuits.values():
@@ -729,9 +734,23 @@ func was_power_restored_at_dawn() -> bool:
 	return _power_restored_at_dawn
 
 
+func active_interlocks() -> Array[Vector2i]:
+	var panels: Array[Vector2i] = []
+	for panel in _interlocks:
+		if circuit_state(panel) >= 0:
+			panels.append(panel)
+	return panels
+
+
+func is_reset_target(cell: Vector2i) -> bool:
+	return _is_power_tripped and (circuit_state(cell) < 0 or _interlocks.has(cell))
+
+
 func get_breaker_cells() -> Array[Vector2i]:
 	if _is_power_tripped:
-		return get_fault_cells()
+		var targets := get_fault_cells()
+		targets.append_array(active_interlocks())
+		return targets
 	var cells: Array[Vector2i] = _breaker_cells.duplicate()
 	if _overload_buffer_timer > 0:
 		for p: Vector2i in _circuits:
@@ -1226,7 +1245,8 @@ func remove_pump_modifiers_by_source(source_id: StringName) -> void:
 func get_compartment_pump_efficiency_multiplier(compartment_id: int) -> float:
 	if compartment_id < 0:
 		return 1.0
-	return maxf(_pump_modifiers.evaluate(1.0, pump_efficiency_stat_key(compartment_id)), 0.0)
+	var base := _stat_modifiers.evaluate(1.0, &"pump_efficiency")
+	return maxf(_pump_modifiers.evaluate(base, pump_efficiency_stat_key(compartment_id)), 0.0)
 
 
 ## 只读查询：指定分舱当前生效泵的实际原始排水速率（未除以 capacity_factor）。
@@ -1672,7 +1692,13 @@ func _reset_breaker(cell: Vector2i) -> void:
 		release_breaker_reset()
 	if _crew_target == cell:
 		release_crew_breaker_reset()
-	_circuits[cell] = maxf(get_value("overload_buffer_sec"), 0.0)
+	# 联锁仅由盘或故障电源发起。只给本次复位的设备加保护，整批只广播一次。
+	var panels := active_interlocks()
+	var linked := not panels.is_empty() and (panels.has(cell) or _sources.has(cell))
+	var protection := maxf(get_value("overload_buffer_sec"), 0.0)
+	for fault in get_fault_cells():
+		if linked or fault == cell:
+			_circuits[fault] = protection
 	_distribute()
 	EventBus.breaker_reset.emit()
 	EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
@@ -1866,6 +1892,10 @@ func get_phase() -> int:
 	return _phase
 
 
+func dawn_drain_ratio() -> float:
+	return clampf(_stat_modifiers.evaluate(get_value("dawn_drain_ratio"), &"dawn_drain_ratio"), 0.0, 1.0)
+
+
 ## 黎明结算：每个分舱排走 dawn_drain_ratio 比例的积水；
 ## 结算瞬间若仍有分舱水位 >= dawn_damage_threshold，额外扣 1 点船体耐久；
 ## 排水后若全船最高水位已降回 < 65%（总闸跳闸线以下），自动复位供电避免次日白昼死锁。
@@ -1880,7 +1910,7 @@ func apply_dawn_settlement() -> Dictionary:
 		if voyage_frozen:
 			return {"damaged": true, "drained": 0.0, "power_restored": false}
 
-	var ratio: float = clampf(get_value("dawn_drain_ratio"), 0.0, 1.0)
+	var ratio := dawn_drain_ratio()
 	var drained: float = 0.0
 	for compartment: Compartment in _compartments:
 		var before: float = compartment.level

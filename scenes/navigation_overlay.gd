@@ -99,7 +99,8 @@ func _build_captain_choices() -> void:
 	for card: Dictionary in registry.get_playable_captain_cards():
 		var choice := Button.new()
 		choice.name = "Captain_" + String(card.id)
-		choice.custom_minimum_size = Vector2(134, 128)
+		choice.custom_minimum_size = Vector2(226, 128)
+		choice.add_theme_font_size_override("font_size", 13)
 		choice.toggle_mode = true
 		choice.button_group = group
 		choice.button_pressed = card.id == _picked_captain
@@ -111,6 +112,9 @@ func _build_captain_choices() -> void:
 		var summary := _trait_summary(card)
 		var display_name := str(card.name) if portrait != null else "%s  %s" % [card.short_tag, card.name]
 		choice.text = "%s\n%s" % [display_name, summary]
+		var tags: String = _host._crew.synergies.tag_text(card)
+		if not tags.is_empty():
+			choice.text += "\n" + tags
 		choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		choice.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		choice.tooltip_text = choice.text
@@ -131,6 +135,7 @@ static func _trait_summary(card: Dictionary) -> String:
 		CrewTraits.TRAIT_WADING_SLIP_TIMER: "深水易滑",
 		CrewTraits.TRAIT_FLOOD_WADE_IMMUNITY: "免涉水减速",
 		CrewTraits.TRAIT_DRY_WORK_BONUS: "干舱快修",
+		CrewTraits.STREAK: "连修加速", CrewTraits.SURGE: "危急爆发", CrewTraits.GUARDIAN: "护电专精",
 		CrewTraits.TRAIT_WATER_PHOBIA_SLOW: "遇水减速",
 	}
 	var labels := PackedStringArray()

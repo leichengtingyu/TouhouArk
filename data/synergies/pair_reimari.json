@@ -1,0 +1,27 @@
+{
+	"id": "pair_reimari",
+	"name": "主角组彩蛋",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"reimu",
+		"marisa"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "抢修 +2%，移速 +1%",
+			"modifiers": [
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.02
+				},
+				{
+					"stat_key": "crew.move_speed",
+					"op": "MULT",
+					"value": 0.01
+				}
+			]
+		}
+	]
+}

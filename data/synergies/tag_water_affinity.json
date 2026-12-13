@@ -1,0 +1,40 @@
+{
+	"id": "tag_water_affinity",
+	"name": "水与冰之灵",
+	"match_type": "tag",
+	"tag": "water_affinity",
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "泵效、舀水效率 +5%",
+			"modifiers": [
+				{
+					"stat_key": "pump_efficiency",
+					"op": "MULT",
+					"value": 0.05
+				},
+				{
+					"stat_key": "crew.bail_speed",
+					"op": "MULT",
+					"value": 0.05
+				}
+			]
+		},
+		{
+			"count": 3,
+			"summary": "泵效、舀水效率 +8%",
+			"modifiers": [
+				{
+					"stat_key": "pump_efficiency",
+					"op": "MULT",
+					"value": 0.08
+				},
+				{
+					"stat_key": "crew.bail_speed",
+					"op": "MULT",
+					"value": 0.08
+				}
+			]
+		}
+	]
+}

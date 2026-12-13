@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## 职责边界：
 ## - 按数据卡 traits 数组中的 `type + 参数` 驱动差异化能力，任意角色卡与自机卡均可自由组合挂载；
-## - 本轮支持两类通用可复用参数化芯片：
+## - 光环按舱迁移，打滑和连修按模拟秒推进，危急爆发与护电专精按实际作业求值。
 ##   1) `compartment_pump_aura`：同舱生效泵增效光环（严格仅作用于 FloodSystem.is_pump_cell_effective() 唯一生效泵，
 ##      离开分舱 / 跳闸停电 / 无生效泵时立即移除修饰器，绝不激活同舱超限待机泵）；
 ##   2) `wading_slip_timer`：100% 确定性深水无垫打滑计时器（零 RNG，仅在夜间移动、水位 >= min_water_pct
@@ -14,6 +14,9 @@ const TRAIT_COMPARTMENT_PUMP_AURA: String = "compartment_pump_aura"
 const TRAIT_WADING_SLIP_TIMER: String = "wading_slip_timer"
 const TRAIT_COMPARTMENT_STAT_AURA: String = "compartment_stat_aura"
 const TRAIT_FLOOD_WADE_IMMUNITY: String = "flood_wade_immunity"
+const STREAK := "repair_streak_haste"
+const SURGE := "crisis_surge"
+const GUARDIAN := "power_guardian"
 const TRAIT_DRY_WORK_BONUS: String = "dry_work_bonus"
 const TRAIT_WATER_PHOBIA_SLOW: String = "water_phobia_slow"
 
@@ -30,6 +33,9 @@ const TIME_EPSILON: float = 0.00001
 class RuntimeState:
 	extends RefCounted
 
+	var streaks: Array[Dictionary] = []
+	var surges: Array[Dictionary] = []
+	var work := ModifierStack.new()
 	var owner_id: StringName = &""
 	var pump_aura_chips: Array[Dictionary] = []
 	var slip_chips: Array[Dictionary] = []
@@ -96,6 +102,17 @@ static func normalize_trait_entry(raw_entry: Variant) -> Dictionary:
 	normalized["type"] = trait_type
 
 	match trait_type:
+		STREAK:
+			if not _positive(merged_params, ["bonus_per_stack", "max_stacks", "decay_sec"]) or int(merged_params.max_stacks) != merged_params.max_stacks:
+				return {}
+		SURGE:
+			if not _positive(merged_params, ["repair_speed_mult", "bail_speed_mult"]) or not merged_params.get("trigger_on_capsize_crisis") is bool:
+				return {}
+			if not _is_valid_number(merged_params.get("flood_ratio_threshold")) or merged_params.flood_ratio_threshold < 0 or merged_params.flood_ratio_threshold > 1:
+				return {}
+		GUARDIAN:
+			if not _positive(merged_params, ["reset_speed_mult", "local_trip_threshold_bonus"]):
+				return {}
 		TRAIT_COMPARTMENT_PUMP_AURA:
 			var bonus_val: Variant = merged_params.get("pump_efficiency_bonus", DEFAULT_PUMP_EFFICIENCY_BONUS)
 			if not (bonus_val is int or bonus_val is float):
@@ -154,6 +171,13 @@ static func normalize_trait_entry(raw_entry: Variant) -> Dictionary:
 	return normalized
 
 
+static func _positive(params: Dictionary, keys: Array) -> bool:
+	for key in keys:
+		if not _is_valid_number(params.get(key)) or params[key] <= 0:
+			return false
+	return true
+
+
 static func _is_valid_number(v: Variant) -> bool:
 	if not (v is int or v is float):
 		return false
@@ -171,7 +195,18 @@ static func create_runtime(owner_id: StringName, raw_traits: Array) -> RuntimeSt
 		if norm.is_empty():
 			continue
 		var trait_type: String = str(norm.get("type", ""))
+		var source := StringName("work:%s:%d" % [owner_id, chip_index])
 		match trait_type:
+			STREAK:
+				norm.merge({"source": source, "stacks": 0, "remaining": 0.0}, true)
+				state.streaks.append(norm)
+			SURGE:
+				norm.source = source
+				state.surges.append(norm)
+			GUARDIAN:
+				state.work.set_modifier(source, &"reset", ModifierStack.Op.MULT, norm.reset_speed_mult - 1.0, -1)
+				state.stat_aura_chips.append({"source_id": source, "stat_key": FloodSystem.STAT_POWER_TRIP_THRESHOLD_PCT,
+					"op": "ADD", "value": norm.local_trip_threshold_bonus})
 			TRAIT_COMPARTMENT_PUMP_AURA:
 				var src_id: StringName = StringName("crew_pump_aura:%s:%d" % [String(owner_id), chip_index])
 				state.pump_aura_chips.append({
@@ -514,3 +549,68 @@ static func evaluate_water_phobia(runtime: RuntimeState, cell: Vector2i, flood: 
 				panic_pose = true
 	runtime.is_water_phobia_active = panic_pose
 	return mult
+
+
+static func complete_work(runtime: RuntimeState) -> void:
+	if runtime == null:
+		return
+	for chip in runtime.streaks:
+		chip.stacks = mini(chip.stacks + 1, chip.max_stacks)
+		chip.remaining = chip.decay_sec
+		_sync_streak(runtime, chip)
+
+
+static func tick_streak(runtime: RuntimeState, dt: float) -> void:
+	if runtime == null or dt <= 0:
+		return
+	for chip in runtime.streaks:
+		if chip.stacks > 0:
+			chip.remaining = maxf(0, chip.remaining - dt)
+			if chip.remaining <= TIME_EPSILON:
+				chip.stacks = 0
+				_sync_streak(runtime, chip)
+
+
+static func _sync_streak(runtime: RuntimeState, chip: Dictionary) -> void:
+	if chip.stacks > 0:
+		runtime.work.set_modifier(chip.source, &"repair", ModifierStack.Op.MULT, chip.stacks * chip.bonus_per_stack, -1)
+	else:
+		runtime.work.remove_source(chip.source)
+
+
+static func export_streaks(runtime: RuntimeState) -> Array:
+	if runtime == null:
+		return []
+	return runtime.streaks.map(func(chip: Dictionary) -> Array: return [chip.stacks, chip.remaining])
+
+
+static func restore_streaks(runtime: RuntimeState, saved: Array) -> void:
+	if runtime == null:
+		return
+	for i in runtime.streaks.size():
+		var chip := runtime.streaks[i]
+		var row: Array = saved[i] if i < saved.size() and saved[i] is Array and saved[i].size() == 2 else [0, 0]
+		chip.remaining = clampf(float(row[1]), 0, chip.decay_sec)
+		chip.stacks = clampi(int(row[0]), 0, chip.max_stacks) if chip.remaining > 0 else 0
+		_sync_streak(runtime, chip)
+
+
+# 每次作业按当前水位和倾覆判定求值，不缓存跨舱、跨帧的危机状态。
+static func work_rate(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem, action: StringName, base: float) -> float:
+	if runtime != null:
+		for chip in runtime.surges:
+			var active: bool = flood != null and flood.get_level_at(cell) / 100.0 >= chip.flood_ratio_threshold
+			if not active and chip.trigger_on_capsize_crisis and flood != null and flood.capsize_crisis.is_valid():
+				active = flood.capsize_crisis.call()
+			if active:
+				runtime.work.set_modifier(chip.source, &"repair", ModifierStack.Op.MULT, chip.repair_speed_mult - 1.0, -1)
+				runtime.work.set_modifier(chip.source, &"bail", ModifierStack.Op.MULT, chip.bail_speed_mult - 1.0, -1)
+			else:
+				runtime.work.remove_source(chip.source)
+		base = runtime.work.evaluate(base, action)
+	return flood.local_stat(cell, "crew.%s_speed" % action, base) if flood != null else base
+
+
+static func reset_seconds(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem, base: float) -> float:
+	var speed := runtime.work.evaluate(1.0, &"reset") if runtime != null else 1.0
+	return flood.local_stat(cell, "crew.reset_seconds", base) / maxf(speed, TIME_EPSILON)

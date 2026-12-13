@@ -229,6 +229,7 @@ func _test_six_special_furniture_and_rollback() -> void:
 	for id: StringName in [&"cirno", &"murasa"]:
 		var card := crew.get_registry().get_card(id)
 		card.traits = []
+		card.tags = [] # 隔离全船羁绊，精确测量家具自身加区。
 		crew.get_registry().register_card_override(card)
 		crew.recruit_companion(id)
 		crew.set_evolved(id, false)
@@ -400,6 +401,14 @@ func _test_four_new_trait_chips() -> void:
 	comp_l = flood.get_compartment_at(Vector2i(5, 8))
 	comp_r = flood.get_compartment_at(Vector2i(9, 8))
 	crew.configure_slots({"base_slots": 3})
+	# 使用独立船长隔离指定组合，清空样本标签隔离群体羁绊，保留原特质和精确倍率。
+	var registry := crew.get_registry()
+	registry.register_card_override({"id":"test_aura_captain", "name":"测试船长"})
+	crew.import_state({"captain_id":"test_aura_captain"})
+	for id in [&"murasa", &"cirno", &"remilia"]:
+		var fixture := crew.get_registry().get_card(id)
+		fixture.tags = []
+		crew.get_registry().register_card_override(fixture)
 	crew.recruit_companion(&"murasa")
 	crew.recruit_companion(&"cirno")
 	crew.recruit_companion(&"remilia")

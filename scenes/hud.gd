@@ -1168,18 +1168,20 @@ func set_dawn_flood_summary(
 	power_restored: bool = false,
 	crew_contribution_summary: String = "",
 	repair_scrap: int = 0,
-	repair_cap: int = -1
+	repair_cap: int = -1,
+	drain_ratio: float = FloodSystem.FLOOD_CONFIG.dawn_drain_ratio
 ) -> void:
 	_dawn_flood_damaged = flood_damaged
 	var pct: int = roundi(residual_max_level)
 	var power_text: String = "仍处跳闸停电"
 	if not power_tripped:
 		power_text = "供电已随黎明恢复" if power_restored else "供电正常"
+	var drained := roundi(drain_ratio * 100)
 	var base_flood_text: String = ""
 	if flood_damaged:
-		base_flood_text = "黎明水电结算：高水位 >=80%% 触发泡水扣 1 船体耐久！已排去 60%% 积水，残余最高 %d%%（%s）" % [pct, power_text]
+		base_flood_text = "黎明水电结算：高水位 >=80%% 触发泡水扣 1 船体耐久！已排去 %d%% 积水，残余最高 %d%%（%s）" % [drained, pct, power_text]
 	else:
-		base_flood_text = "黎明水电结算：未达 80%% 泡水红线（安全）· 已自动排去 60%% 积水，残余最高 %d%%（%s）" % [pct, power_text]
+		base_flood_text = "黎明水电结算：未达 80%% 泡水红线（安全）· 已自动排去 %d%% 积水，残余最高 %d%%（%s）" % [drained, pct, power_text]
 
 	if repair_cap >= 0:
 		base_flood_text += "\n抢修废料 %d/%d" % [repair_scrap, repair_cap]
@@ -1389,6 +1391,7 @@ func bind_crew_system(crew: CrewSystem) -> void:
 	if _crew_strip != null:
 		_crew_strip.bind_crew_system(crew)
 	if _event_modal != null and _crew_system != null:
+		_event_modal.synergies = _crew_system.synergies
 		_event_modal.bind_crew_registry(_crew_system.get_registry())
 
 
@@ -1408,6 +1411,7 @@ func _build_event_modal() -> void:
 	if _event_system != null:
 		_event_modal.bind_event_system(_event_system)
 	if _crew_system != null:
+		_event_modal.synergies = _crew_system.synergies
 		_event_modal.bind_crew_registry(_crew_system.get_registry())
 
 

@@ -1,6 +1,14 @@
-# AGENT.md — 《TouhouArk》 M2 阶段协作规范（核心机制扩展与东方雏形）
+# AGENT.md — 《TouhouArk》 工程协作规范（M4-3）
 
-## 1. 当前任务目标（仅限 M2：破板扩建、积水跳闸、多角色协同）
+## M4-3 扩展约定
+
+- 角色的 `tags` 与 `role_tags` 分开。羁绊卡放在 `data/synergies/`，只读镜像为 `wave2_pool/data/synergies/`。SynergySystem 按 tag 或 crew_pair 取最高达成档。未知成员使彩蛋休眠。来源按卡 ID 清除后重建，禁止将派生效果再写入存档。
+- 通用动态特质走 CrewTraits。repair_streak_haste 用模拟秒计时并保存层数，crisis_surge 按分舱水位或倾覆判定生效，power_guardian 的跳闸加成只随持有者所在舱移动。参数、作用域和单位见 ARCHITECTURE.md。
+- `data/voyage_config.json → crew_slots.unlock_deck_thresholds` 每项一个同伴槽，默认共 7 槽，加船长为 8 人。legacy_cell_slots 保留早期双排计格口径，扩展槽按实际甲板列数。新 UI 在 1280×720 验证满编、徽章、抽屉和建造条互不遮挡。
+- 墙挂联锁盘由 `data/blocks/general/` 扫描。wall_mounted 使用独立挂槽，interlock_reset_scope 为 ship 时由可用盘或故障电源启动全船复位。整次联锁只发一次 breaker_reset。缺图走 FurnitureOrnament，禁止修改 GridView。
+- 吃水浮力、档位与颜色取自 `data/ship_physics_config.json`，读数及悬停提示同源。专项为 `tests/test_m4_step3_synergy_roster_selfcheck.tscn`，仍须先导入再逐场执行全部自检。
+
+## 1. M2 历史任务目标（破板扩建、积水跳闸、多角色协同）
 在**继承 M1 封板底座（`m1-gate1`）且不破坏现有 291 项自动化自检**的前提下，在白盒阶段完成三大核心玩法扩展，跑通“开局一块破板 → 白天打捞扩建 → 黑夜多角色协作抗灾”的完整玩法骨架：
 
 1. **“开局一块破板”动态船体扩建与废料经济**：
@@ -52,7 +60,7 @@
 2. **事件卡三层结构**：采用 `data/events/<pool>/<theme_pack>.json`（L1 事件总仓 → L2 触发池 `salvage / day_start / milestone` → L3 主题包），全部卡包统一包裹为 `{ "version": 1, "cards": [ ... ] }`，经 `core/card_loader.gd` 按相对路径字典序确定性加载并拦截跨文件重复 `id`。
 3. **后续扩量分仓路径**：家具扩量切 `data/blocks/<category>.json`，角色扩量切 `data/crew/<card_id>.json`（允许单卡对象 `{ "id": "..." }`），统一经 `core/card_loader.gd` 读入。
 4. **美术目录域分层（严禁 `batch4+`）**：`assets/sprites/batch1~3/` 历史存量只读冻结、禁止修改或挪动；严禁新建 `batch4 / batch5` 等按时间批次命名的目录，新美术一律按业务域分层（如 `assets/sprites/events/{generic,special,weather}/`、`assets/sprites/blocks/{utility,milestone}/`、`assets/sprites/crew/<card_id>/`）。
-5. **跨轨合入备忘（只读）**：第二批资产镜像位于 `E:\TouhouArk_ArtStaging\wave2_pool\`，15 个目录与主工程 `data/` 和 `assets/` 对应。暂存区 `milestone_recruit_<id>.json` 合入时映射为 `data/events/milestone/crew_unlock/<id>.json`。`data/blocks/general/` 预留至 M4-UX4，由 `entities/blocks/block_catalog.gd` 补通自动扫描。本备忘不触发合入或加载。
+5. **跨轨合入备忘（只读）**：第二批资产镜像位于 `E:\TouhouArk_ArtStaging\wave2_pool\`，目录与主工程 `data/` 和 `assets/` 对应。暂存区 `milestone_recruit_<id>.json` 合入时映射为 `data/events/milestone/crew_unlock/<id>.json`。`data/blocks/general/` 已由 `entities/blocks/block_catalog.gd` 自动扫描。本备忘不触发合入或加载。
 6. **海面和船体外饰**：M4-UX3 通过独立节点接入 `data/sea_visual_config.json`。船首、船尾 PNG 路径仅登记在 `data/art_manifest.json` 的 `hull_ornaments` 中，缺图自动绘制木刻轮廓。保持 `core/grid_view.gd` 冻结，详见 ARCHITECTURE.md。
 
 ---
@@ -93,7 +101,7 @@
 ---
 
 ## 4. 状态交接规范（STATUS.md）
-- **开工前**：先读取根目录的 `STATUS.md`，确认当前所处的 M2 子步骤与已知事项，避免重复修改已跑通的模块。
+- **开工前**：先读取根目录的 `STATUS.md`，确认当前里程碑与子步骤与已知事项，避免重复修改已跑通的模块。
 - **收工前**：每次完成本轮编码后，主动更新根目录的 `STATUS.md`（严格控制在 20 行以内，防止膨胀），只保留四项：
   1. 当前所处里程碑与子步骤（如 `M2 Step 1`）
   2. 已创建/修改的核心文件清单
@@ -112,4 +120,4 @@
   3. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk res://tests/test_build_selfcheck.tscn`（期望 `38 passed, 0 failed`）
   4. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk res://tests/test_night_selfcheck.tscn`（期望 `44 passed, 0 failed`）
   5. `D:\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe --headless --path E:\TouhouArk res://tests/test_m1_e2e_smoke.tscn`（期望 `148 passed, 0 failed`）
-  6. 运行本轮新增的 M2 自检场景（如 `res://tests/test_m2_*.tscn`），确认全部 `0 failed` 且无解析报错后，再更新 `STATUS.md` 并交付。
+  6. 逐套运行其余全部 `res://tests/*.tscn` 自检场景，确认全部 `0 failed` 且无解析报错后，再更新 `STATUS.md` 并交付。

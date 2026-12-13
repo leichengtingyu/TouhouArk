@@ -43,6 +43,7 @@ var weight := -1.0 # 未指定时沿用旧船体重量表。
 var buoyancy_bonus := 0.0
 var span_stress_reduction := 0.0
 var wall_mounted := false
+var interlock_reset_scope := ""
 var open_sky_only := false
 var outer_edge_only := false
 var bottom_deck_only := false

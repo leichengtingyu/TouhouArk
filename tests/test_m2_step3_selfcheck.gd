@@ -1339,14 +1339,15 @@ func _test_crew_stances_antistack_and_whitebox() -> void:
 	crew.set_stance(CrewSystem.CrewStance.BAIL)
 	flood.set_level_at(Vector2i(3, 8), 45.0) # >= 30% 涉水减速
 	crew.place_companion_at(&"nitori", Vector2i(3, 8)) # 无防滑垫格
+	var draft_speed: float = sandbox._ops.physics.tier.move_speed
 	var wading_speed: float = crew._compute_move_speed(nitori, Vector2i(2, 8))
 	_check("积水 >= 30% 时同伴受到 0.65x 涉水减速",
-		absf(wading_speed - CrewSystem.BASE_MOVE_SPEED * 0.65) < 0.5)
+		absf(wading_speed / draft_speed - CrewSystem.BASE_MOVE_SPEED * 0.65) < 0.5)
 	crew.place_companion_at(&"nitori", Vector2i(4, 8)) # 踩在 mat_2x1 上
 	var mat_speed: float = crew._compute_move_speed(nitori, Vector2i(3, 8))
 	_check("同伴踩在 mat_2x1 吸水垫上免疫涉水减速（保持 1.0x）",
 		is_equal_approx(flood.get_wading_speed_multiplier(Vector2i(4, 8)), 1.0) \
-		and absf(mat_speed - CrewSystem.BASE_MOVE_SPEED) < 0.5)
+		and absf(mat_speed / draft_speed - CrewSystem.BASE_MOVE_SPEED) < 0.5)
 
 	var comp_info: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 8))
 	var lv_before: float = flood.get_level_at(Vector2i(4, 8))
@@ -1579,6 +1580,7 @@ func _test_step3c_virtual_card_dual_chips() -> void:
 		not kw_state.is_slip_stunned() and is_equal_approx(kw_state.get_slip_cooldown_remaining(), 3.0))
 
 	hazards.clear_all_hazards()
+	flood.drain_all() # 打滑与冷却已验证，恢复正常吃水测试原 3.5 秒抢修窗口。
 	crew.place_companion_at(&"test_kappa_witch", Vector2i(8, 8))
 	_check("在 (8,8) 生成破洞供 test_kappa_witch 修完", hazards.spawn_at(&"leak", Vector2i(8, 8)))
 	for _i: int in range(35):
@@ -2712,7 +2714,7 @@ func _test_slot_thresholds() -> void:
 		_check("扩建到 %d 格只更新空位" % cells, crew.get_free_crew_slots() == expected and crew.get_companion_count() == 0)
 	_check("28格仍为两槽", ops.get_total_deck_columns() == 14 and crew.get_unlocked_crew_slots() == 2)
 	ops.apply_build_upper_deck(1, 5)
-	_check("30格解锁第三槽", ops.get_total_deck_columns() == 15 and crew.get_max_crew_slots() == 3 and crew.get_free_crew_slots() == 3)
+	_check("30格解锁第三槽", ops.get_total_deck_columns() == 15 and crew.get_max_crew_slots() == 7 and crew.get_free_crew_slots() == 3)
 	for i: int in range(3):
 		_check("显式招募且拒绝重复", crew.recruit_companion(pool[i].id) and not crew.recruit_companion(pool[i].id))
 	_check("满编拒绝第四人", not crew.recruit_companion(pool[3].id) and crew.get_companion_count() == 3)

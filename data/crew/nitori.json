@@ -2,6 +2,7 @@
 	"id": "nitori",
 	"name": "河城荷取",
 	"short_tag": "荷",
+	"tags": ["youkai_mountain", "water_affinity"],
 	"role_tags": ["captain_eligible", "companion"],
 	"is_default_captain": false,
 	"palette": {

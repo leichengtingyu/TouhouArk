@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M4-UX4 家具空间协议与黎明战报 · 开发基线 c01a850（m4-ux3-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M4-3 羁绊、动态特质、大船编制与联锁复电 · 开发基线 29c6477（m4-ux4-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -9,6 +9,31 @@ Godot 4.7.2 stable · M4-UX4 家具空间协议与黎明战报 · 开发基线 c
 - **阶段**　`core/game_cycle.gd` 管理 DAY → NIGHT → SUMMARY。白天操作见 `scenes/hud_day_actions.gd` 和 `scenes/build_controller.gd`，夜间危机与战报见 `entities/hazards/hazard_manager.gd`，修复契约见同目录 `interactable.gd`。
 - **模拟**　主场景 `_process()` 取 `get_effective_sim_dt(delta)`。正步长依次推进船员和积水，仅在 NIGHT 调用天气系统的 `tick()`。
 - **暂停**　事件弹窗打开时模拟步长归零。`_sync_modal_pause_state()` 同时控制周期、危机、玩家、建造输入和相机。新增独立处理帧的节点也要检查暂停与恢复。输入优先级为模态弹窗 → HUD 按钮 → 镜头 → 世界交互。
+
+## M4-3 羁绊与作业
+
+### 名单与羁绊卡
+
+- `data/crew/<id>.json` 的 `tags` 是去重的羁绊标签，独立于招募用的 `role_tags`。CrewSystem 持有 `core/synergy_system.gd`，由 CardLoader 扫描 `data/synergies/*.json`。跨轨镜像为 `wave2_pool/data/synergies/`，运行时只加载主工程。
+- 单卡含 id、name、match_type 和 tiers。tag 模式提供 tag，按船长和同伴的唯一 ID 计数。crew_pair 模式提供 required_crew_ids，必须全部注册且在船，缺卡时整张休眠。tiers 按正整数 count 严格递增，双人彩蛋仅一档且人数等于名单长度。只取已达成的最高档。summary 供悬停显示，调整 modifiers 后须同步改写。
+- 每条修饰指定 stat_key、op、value。全船默认 scope 为 ship，支持 crew.move_speed、crew.repair_speed、crew.bail_speed、crew.reset_seconds、pump_efficiency、power_trip_threshold_pct、leak_inflow_rate 和 dawn_drain_ratio。跳闸线 ADD 用百分点，排水比 ADD 用小数。scope 为 outer 或 bottom 时，inflow 投射到对应分舱破口与舷窗进水键。night_only 仅在夜间写入。
+- 开局、增减成员、换阶段、拓扑重建和读档时，先按 `synergy:<id>` 撤销旧来源，再写入 FloodSystem 的 ModifierStack。存档保留名单，不缓存羁绊效果。选角与招募弹窗使用 tag 卡的 name。HudCrewStrip 上方的 SynergyBadges 优先显示已达成组合，再显示差一人的预告。
+- `tests/test_m4_step3_synergy_roster_selfcheck.tscn` 用临时卡包验证虚构标签、未来角色休眠、满编布局、正式槽读写和联锁。正式角色仅变动 tags。
+
+### 通用特质
+
+船长和同伴共用 CrewTraits.RuntimeState。参数可平铺或放在 params 内，倍率 1.2 表示提速 20%。个人作业速度先经个人 ModifierStack，再按分舱和全船修饰求值。
+
+| type | 参数与行为 |
+| --- | --- |
+| repair_streak_haste | 修补、清障、合闸成功时每次增加 bonus_per_stack，最多 max_stacks 层。每次成功重置 decay_sec 模拟秒，暂停冻结、倍速同步，黎明清零。快照中 streaks 按芯片顺序保存层数与剩余秒，缺省空。 |
+| crisis_surge | 角色所在舱水位比例达到 flood_ratio_threshold（0～1），或 trigger_on_capsize_crisis 为真且全船触发倾覆预警时，抢修和舀水分别应用 repair_speed_mult、bail_speed_mult。每次作业复核。 |
+| power_guardian | 复电耗时除以 reset_speed_mult。local_trip_threshold_bonus 以百分点加入所在分舱，沿用分舱光环的迁移和清理。 |
+
+### 联锁复电
+
+- 通用家具 `remote_power_interlock_1x1.json` 使用 wall_mounted 独立槽，造价 18、重 1、max_count 2。art_key 对应 art_manifest.general_furniture 可选 PNG，缺图由 FurnitureOrnament 的 copper_switch 图案绘制。
+- `interlock_reset_scope: "ship"` 在拓扑重建时登记设备原点。盘无需额外电源容量，按所在格电路状态判定可用，同格电路故障时暂停联锁。故障期间可用盘进入船长和 AI 的合闸目标集。任一可用盘或故障电源合闸时，所有故障电源和短路泵同时进入保护期，只派发一次 breaker_reset，音效与战报均计一次。独立修泵、无可用盘时仍单点复位。拆除、撤销、读档由网格与原 circuits 重建。
 
 ## M4-UX4 家具与空间协议
 
@@ -89,7 +114,7 @@ Godot 4.7.2 stable · M4-UX4 家具空间协议与黎明战报 · 开发基线 c
 
 第 2 日整备、第 7 日《文文。新闻》各 1 玉。打捞另得第 3 日「雾礁卡壳的旧货箱」、第 5 和 8 日「避雷漂流箱」各 1 玉。祈愿每次消耗 1 AP，按 `m2_config.json → day_actions.prayer_spirit_jade` 发放玉（默认 1），并按同段 `prayer_buffs` 施加当夜增益（跳闸阈值 +8 个百分点，泵效 +5%），次日黎明移除。卡池受天气、冷却、在船名单与选择影响。终局黎明到账的玉可带入无尽。
 
-专武成本按 8 张进化卡的 required_block_id 反查。荷取、琪露诺、蕾米莉亚、觉、早苗各 1 玉，灵梦、魔理沙、村纱各 2 玉，共 11 玉。另计招募每人 1～2 玉以及废料。在船最多为船长和 3 名同伴，默认船长专武 2 玉，加上 3 名各花 1 玉登船和 1 玉进化的同伴，最低需 8 玉和满额编制。
+专武成本按 8 张进化卡的 required_block_id 反查。荷取、琪露诺、蕾米莉亚、觉、早苗各 1 玉，灵梦、魔理沙、村纱各 2 玉，共 11 玉。另计招募每人 1～2 玉以及废料。以标准局 4 人为例，默认船长专武 2 玉，加上 3 名各花 1 玉登船和 1 玉进化的同伴，最低需 8 玉和 3 个同伴槽。
 
 样例达到最低 8 玉配装费用后，祈愿路线结余 6 / 9 玉，打捞路线结余 0 / 3 玉。祈愿提高了稳定筹玉的能力。打捞的取舍还包括卡片提供的废料、招募机会与临时效果。
 
@@ -109,7 +134,7 @@ Godot 4.7.2 stable · M4-UX4 家具空间协议与黎明战报 · 开发基线 c
 - 全船跨度取各层最左至最右的闭区间。超宽第一格采用 `first_outer_wave_mult`，此后每格增加 `wave_step`，封顶于 `max_outer_wave_mult`。触达全船任一端点的水密舱均为外缘，同一舱只计一次。
 - `buoyancy_draft` 按底层已建列（每列一格底板）计算浮力。总重为各层已建列自重、每个占位实例的重量和各舱积水重量之和。卡片未指定 weight 时，`block_weights` 按方块 ID 覆盖默认重量。浮力另加各实例的 buoyancy_bonus。积水按舱内格数乘水位比例再乘满格水重。总重除以不低于 1 的浮力得到吃水比。`tiers` 从 0 起按 `min_ratio` 升序排列，等于阈值即进入新档。
 - FloodSystem 在拓扑变化和快照恢复后重算结构，发布水位前重算水重。只有换档或重建时才替换 ModifierStack 的 `ship.wave` 和 `ship.draft` 来源。破口、舷窗涌水按分舱生效，外缘和底舱的 MULT 增量相加。触及底层地板的分舱（含打通的中庭）另修正 `hazard.repair_seconds` 与 `crew.move_speed`，船长和同伴共享。独立上舱免底舱惩罚。
-- 正式存档、F1 和撤销共用原快照，不写入派生读数。恢复旧网格时向右扩容，已有第五层仍参与分舱及计重，禁止再加盖第五层。`scenes/ship_readout.gd` 在顶部居中显示档位、跨度和悬停实价。F1 显示分项倍率，物理自检见 `tests/test_ship_physics_selfcheck.tscn`。
+- 正式存档、F1 和撤销共用原快照，不写入派生读数。恢复旧网格时向右扩容，已有第五层仍参与分舱及计重，禁止再加盖第五层。`scenes/ship_readout.gd` 在顶部居中显示档位、四舍五入的吃水百分比、跨度和建造预览实价。悬停读取总重、总浮力和各档阈值。默认每底列浮力 7，初始 11/28 约 39%，70% 起重载，95% 起深吃水。F1 显示分项倍率，物理自检见 `tests/test_ship_physics_selfcheck.tscn`。
 
 ## M4-1 船长与招募协议
 
@@ -138,7 +163,7 @@ Godot 4.7.2 stable · M4-UX4 家具空间协议与黎明战报 · 开发基线 c
 
 ## 内容扩展入口
 
-**跨轨只读备忘**　第二批暂存镜像 `E:\TouhouArk_ArtStaging\wave2_pool\` 共 15 个目录，对应主工程 `data/` 和 `assets/`。暂存区 `milestone_recruit_<id>.json` 合入为 `data/events/milestone/crew_unlock/<id>.json`。通用家具目录 `data/blocks/general/` 已由 `entities/blocks/block_catalog.gd` 接入自动扫描。主工程不读取暂存区。
+**跨轨只读备忘**　第二批暂存镜像 `E:\TouhouArk_ArtStaging\wave2_pool\` 对应主工程 `data/` 和 `assets/`。暂存区 `milestone_recruit_<id>.json` 合入为 `data/events/milestone/crew_unlock/<id>.json`。通用家具目录 `data/blocks/general/` 已由 `entities/blocks/block_catalog.gd` 接入自动扫描。主工程不读取暂存区。
 
 参数见 `data/m1_config.json`、`data/m2_config.json` 与 `core/config_loader.gd`。目录型卡包由 `core/card_loader.gd` 的 `load_card_entries()` 按相对路径字典序读取，检查跨文件重复 ID。
 
@@ -205,7 +230,7 @@ Godot 4.7.2 stable · M4-UX4 家具空间协议与黎明战报 · 开发基线 c
 共 13 个条件、7 个效果。事件级条件过滤抽卡池，选项级条件控制解锁，结算时重新求值。
 
 ### 编制、招募与高潮夜
-- `m2_config.json → crew_slots` 控制编制。初始 1 槽，全船甲板总列数 × 2 达 18、30 格分别升至 2、3 槽。船长另计。扩建、放家具、换日均不自动招募。撤销扩建会重算空槽，保留在船者。CrewSystem v2 保存 unlocked_slots 和名单，旧快照按甲板和名单恢复，超编按存档顺序最多保留 3 名有效同伴。
+- `data/voyage_config.json → crew_slots.unlock_deck_thresholds` 每项代表一个同伴槽，长度决定上限，船长另计。默认 [0,18,30,64,84,102,114]。legacy_cell_slots 指定前 3 槽沿用总列数 × 2，故开局 1 槽，9、15 列升至 2、3 槽。其余按全船各层实际甲板列数累计，最多 120 格。64、84 格达总编制 5、6 人，102、114 格达 7、8 人。编制区按下一槽口径显示进度。扩建仅开放空位，撤销保留在船者。CrewSystem v3 保存 unlocked_slots 和名单，旧档按甲板和名单恢复。F1 满额解锁与读档均遵守配置长度。
 - `data/events/milestone/crew_unlock/` 递归加载八份登船卡，全库 19 包、27 卡、25 个有效插图键。第 2 天航程整备优先级 100，访客 75～85，单日自动弹窗最多一次。船长也受 crew_not_onboard 排除。确认选项检查空槽、玉和废料，暂缓冷却 3 或 4 天，婉拒设置 declined_*。抽水泵来自 m2_config.json 的 blocks_extra。
 - `day_actions.hazard_night_jade_reward.min_weather_chips` 只过滤高潮夜候选天气，缺少合格卡时沿用原池。间隔和奖励统一见航程协议，奖励不再依赖天气芯片数。
 

@@ -24,6 +24,7 @@ const COLOR_DOT_BLOCKED: Color = Color(1.0, 0.56, 0.16, 1.0)
 const COLOR_LABEL_GLOBAL: Color = Color(0.92, 0.95, 1.0, 1.0)
 const COLOR_LABEL_LOCKED: Color = Color(1.0, 0.88, 0.40, 1.0)
 
+var badges := SynergyBadges.new()
 var _slots: Label = Label.new()
 var _crew_system: CrewSystem = null
 var _art_library: CrewArtLibrary = null
@@ -73,6 +74,7 @@ func _ready() -> void:
 	capsule.content_margin_bottom = 3
 	_slots.add_theme_stylebox_override("normal", capsule)
 	get_parent().add_child(_slots)
+	get_parent().add_child(badges)
 	_slots.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_slots.offset_left = STRIP_MARGIN_LEFT
 	EventBus.grid_changed.connect(_refresh_slots)
@@ -86,6 +88,8 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	EventBus.grid_changed.disconnect(_refresh_slots)
 	EventBus.hull_expanded.disconnect(_refresh_slots.unbind(2))
+	if is_instance_valid(badges):
+		badges.queue_free()
 	if is_instance_valid(_slots):
 		_slots.queue_free()
 	if EventBus.crew_member_override_changed.is_connected(_on_member_override_changed):
@@ -202,17 +206,20 @@ func is_card_art_shown(card_id: StringName) -> bool:
 
 
 func _refresh_slots() -> void:
+	badges.visible = _crew_system != null
 	_slots.visible = _crew_system != null
 	if _crew_system == null:
 		return
-	var unlocked: int = _crew_system.get_unlocked_crew_slots()
+	var columns := _crew_system.deck_columns()
+	var unlocked: int = _crew_system.get_unlocked_crew_slots(columns)
 	var next: int = _crew_system.get_next_slot_threshold(unlocked)
 	_slots.text = "编制 %d/%d" % [_crew_system.get_companion_count(), unlocked]
 	if next > 0:
-		_slots.text += " · %d格解锁下一槽" % next
+		_slots.text += " · 甲板 %d/%d 格解锁下一槽" % [_crew_system.slot_progress(unlocked, columns), next]
 	_slots.reset_size()
 	_slots.offset_bottom = offset_top - 8.0 if _crew_system.get_companion_count() > 0 else STRIP_MARGIN_BOTTOM
 	_slots.offset_top = _slots.offset_bottom - _slots.get_combined_minimum_size().y
+	badges.refresh(_crew_system.synergies.badges, _slots.offset_top - 4)
 
 
 func refresh() -> void:
@@ -228,6 +235,7 @@ func refresh() -> void:
 		visible = false
 		_clear_cards()
 		_roster_signature = ""
+		_refresh_slots()
 		return
 
 	visible = true
@@ -357,6 +365,7 @@ func _clear_cards() -> void:
 
 func _rebuild_cards(companions: Array[CrewSystem.CompanionState]) -> void:
 	_clear_cards()
+	_row.add_theme_constant_override("separation", 2 if companions.size() * (CARD_WIDTH + CARD_SEPARATION) > 260 else CARD_SEPARATION)
 	for comp: CrewSystem.CompanionState in companions:
 		var card_id: StringName = comp.card_id
 		var btn: Button = Button.new()

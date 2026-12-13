@@ -60,6 +60,12 @@ func _draw() -> void:
 		_draw_status(cell)
 	for cell: Vector2i in _flood.get_load_cells():
 		_draw_status(cell)
+	if _flood.is_power_tripped():
+		for panel in _flood.active_interlocks():
+			var progress := _flood.reset_progress_at(panel)
+			if progress > 0:
+				var origin := Vector2(panel) * _grid.cell_size
+				draw_rect(Rect2(origin, Vector2(_grid.cell_size * progress, 4)), Color("64ffb3"))
 
 
 func coverage_bounds(cell: Vector2i, card: BlockDefinition) -> Rect2i:

@@ -18,6 +18,7 @@ const ALLOWED_IMAGE_EXTS: Array[String] = ["png", "webp", "jpg", "jpeg"]
 
 var _event_system: EventSystem = null
 var _art_library: CrewArtLibrary = null
+var synergies: SynergySystem
 var _crew_registry: CrewCardRegistry = null
 var _bound_view: Node = null
 var _whitebox_mode: bool = false
@@ -416,6 +417,19 @@ func _render_card(card_data: Dictionary) -> void:
 		_title_label.text = str(card_data.get("title", ""))
 	if _body_label != null:
 		_body_label.text = str(card_data.get("body", ""))
+		if synergies != null and _crew_registry != null:
+			var guests := {}
+			for option: Dictionary in card_data.get("options", []):
+				if not option.get("visible", true):
+					continue
+				for effect: Dictionary in option.get("effects", []):
+					if effect.type == "recruit_crew":
+						var guest := _crew_registry.get_card(effect.params.card_id)
+						var tags := synergies.tag_text(guest)
+						if not tags.is_empty():
+							guests[guest.name] = tags
+			for guest_name in guests:
+				_body_label.text += "\n%s  ·  %s" % [guest_name, guests[guest_name]]
 	_refresh_text_theme_colors()
 	_refresh_illustration(str(card_data.get("illustration_key", "")))
 	_refresh_speaker_badge()

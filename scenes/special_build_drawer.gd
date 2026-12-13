@@ -12,7 +12,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_LEFT_WIDE)
 	offset_left = 8
 	offset_top = 150
-	offset_bottom = -174
+	offset_bottom = -222 # 编制、头像与两行羁绊徽章
 	offset_right = 344
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
