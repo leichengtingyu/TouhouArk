@@ -195,6 +195,23 @@ func report() -> void:
 	banner.modulate.a = 1
 	remaining = 6.0
 	banner.show()
+	_layout_report()
+
+
+func _layout_report() -> void:
+	var hud: SandboxHud = host._hud
+	var right := get_viewport().get_visible_rect().end.x
+	var panel: Control = host.debug_panel
+	if panel != null and panel.visible:
+		right = minf(right, panel.get_global_rect().position.x)
+	var bottom := SandboxHud.get_total_height()
+	if hud.is_alert_visible():
+		bottom = maxf(bottom, hud._alert_label.get_global_rect().end.y)
+	var left := hud.get_weather_label_rect().end.x if hud.is_weather_label_visible() else 0.0
+	if right - left < banner.size.x + 20.0:
+		bottom = maxf(bottom, hud.get_weather_label_rect().end.y)
+		left = 0.0
+	banner.position = Vector2((left + right - banner.size.x) * 0.5, bottom + 10.0)
 
 
 func _process(delta: float) -> void:
@@ -204,7 +221,7 @@ func _process(delta: float) -> void:
 		_position_error()
 	if banner.visible:
 		remaining -= delta
-		banner.position = Vector2((get_viewport().get_visible_rect().size.x - banner.size.x) * 0.65, 66)
+		_layout_report()
 		banner.modulate.a = clampf(remaining / 0.6, 0, 1)
 		if remaining <= 0:
 			banner.hide()

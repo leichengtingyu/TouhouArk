@@ -25,6 +25,7 @@ const CAMERA_CONFIG: Dictionary = {
 	"auto_fit_min_zoom": 0.55,
 	"max_zoom": 1.35,
 	"overview_max_zoom": 1.0,
+	"overview_padding_x": 0.0,
 	"follow_default_zoom": 1.10,
 	"zoom_step": 0.10,
 	"safe_margin_top": 80.0,
@@ -287,7 +288,7 @@ func compute_safe_overview_frame(
 	var safe_rect: Rect2 = compute_safe_viewport_rect(vp)
 
 	var raw_zoom: float = minf(
-		safe_rect.size.x / maxf(hull.size.x, 1.0),
+		safe_rect.size.x / maxf(hull.size.x + 2.0 * float(_config.overview_padding_x), 1.0),
 		safe_rect.size.y / maxf(hull.size.y, 1.0)
 	)
 	var auto_min: float = float(_config["auto_fit_min_zoom"])

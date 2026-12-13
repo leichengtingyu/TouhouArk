@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M4-UX2 交互与视听反馈 · 开发基线 18a7c0c（m4-ux1-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · M4-UX3 动态海面与船体外饰 · 开发基线 78bf289（m4-ux2-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -9,6 +9,15 @@ Godot 4.7.2 stable · M4-UX2 交互与视听反馈 · 开发基线 18a7c0c（m4-
 - **阶段**　`core/game_cycle.gd` 管理 DAY → NIGHT → SUMMARY。白天操作见 `scenes/hud_day_actions.gd` 和 `scenes/build_controller.gd`，夜间危机与战报见 `entities/hazards/hazard_manager.gd`，修复契约见同目录 `interactable.gd`。
 - **模拟**　主场景 `_process()` 取 `get_effective_sim_dt(delta)`。正步长依次推进船员和积水，仅在 NIGHT 调用天气系统的 `tick()`。
 - **暂停**　事件弹窗打开时模拟步长归零。`_sync_modal_pause_state()` 同时控制周期、危机、玩家、建造输入和相机。新增独立处理帧的节点也要检查暂停与恢复。输入优先级为模态弹窗 → HUD 按钮 → 镜头 → 世界交互。
+
+## M4-UX3 动态海面与船体外饰
+
+- `scenes/ukiyoe_sea_backdrop.gd` 以视口逆变换定位两个忽略鼠标的 ColorRect。`scenes/ukiyoe_sea.gdshader` 在 Z=-19 绘制和纸天色、流云、远岬和三层浪带，Z=14 的半透明前浪盖过龙骨，低于积水、角色和交互提示。旧背景精灵自身透明，保留 GridView 的边界查询和 F3 显隐信号。
+- `data/sea_visual_config.json` v1 经 ConfigLoader 读取，`valid_rules()` 校验。四个 layers 从远至近，above_keel、amplitude、wavelength 用世界像素，speed 用像素／模拟秒，可为负，parallax 为镜头平移系数。天气优先生效卡，其次预报卡。按 chip_motion 中的顺序取首个匹配芯片，未匹配用 default_motion。两者给出波幅和速度倍率。夜间默认 night，可由 night_palette 替换，航程终局夜优先用 finale。白昼和结算用 day。
+- `draft_lift_px` 按 ShipPhysics.tier.id 只抬升前浪，正常、重载、深吃水分别为 0、15、32 世界像素。天色、吃水、倍率按 transition_seconds 指数平滑。相位用 `get_effective_sim_dt()` 积分，暂停仍跟随镜头。读档时 `sync_state()` 直接对齐现场，视觉状态不写入存档。
+- `scenes/ship_hull_ornament.gd` 在 GridView 下以 Z=-1 绘制。复用 CameraRig 对 GridModel 的包围盒查询，左右下角含舷窗，右为船首，左为船尾。`grid_changed` 同步扩建、拆除、撤销及读档。上层悬挑时横梁接回底层。总览的 overview_padding_x 仅为外饰预留空间，不改变有效网格或碰撞边界。
+- `data/art_manifest.json → hull_ornaments` 的 `hull_bow_ornament`、`hull_stern_ornament` 分别指向可选 PNG。各自缺图时用 wood 配色程序化绘制。按屏幕朝向制作，建议透明画布 152×160 或等比倍图，船首锚点 (64,140)，船尾 (88,140)。登记并导入后重新进入场景生效。
+- `night_feedback.gd` 在结算横幅实际下沿留出 10px，按 F1 左缘或逻辑视口右缘排布战报。专项回归见 `tests/test_ux3_sea_hull_selfcheck.tscn`。
 
 ## M4-UX2 交互与视听反馈
 
@@ -117,6 +126,8 @@ Godot 4.7.2 stable · M4-UX2 交互与视听反馈 · 开发基线 18a7c0c（m4-
 | 打捞与选项结算 | `event_system.gd` | 主场景用 `build_event_context()` 构造上下文，调用 `trigger_pool()` 抽卡。选项结算查 `resolve_option()`，通过注入的经济、积水、危机、船员、天气和船体接口执行效果。弹窗见 `scenes/event_modal.gd`。 |
 
 ## 内容扩展入口
+
+**跨轨只读备忘**　第二批暂存镜像 `E:\TouhouArk_ArtStaging\wave2_pool\` 共 15 个目录，对应主工程 `data/` 和 `assets/`。暂存区 `milestone_recruit_<id>.json` 合入为 `data/events/milestone/crew_unlock/<id>.json`。通用家具目录 `data/blocks/general/` 将在 M4-UX4 由 `entities/blocks/block_catalog.gd` 补通自动扫描。主工程不读取暂存区。
 
 参数见 `data/m1_config.json`、`data/m2_config.json` 与 `core/config_loader.gd`。目录型卡包由 `core/card_loader.gd` 的 `load_card_entries()` 按相对路径字典序读取，检查跨文件重复 ID。
 

@@ -1,16 +1,15 @@
 # STATUS.md · TouhouArk 交接
 
 ## 当前里程碑
-- M4-UX2 交互与视听反馈，基线 18a7c0c（m4-ux1-clean），未提交、未打标签。
+- M4-UX3 动态海面与船体外饰，基线 78bf289（m4-ux2-clean），未提交、未打新标签。
 
 ## 核心文件
-- m2_sandbox、GameCycle、HazardManager、Player 共用夜间模拟时钟。night_feedback 接入顶栏、光标报错、黎明战报与音效。
-- BuildController、build_stroke、CameraRig、influence_overlay 接入连铺、右键取消、分舱与电网高亮。默认选中跳过隐藏卡，4 张访客卡修正发言人。
-- crew_barks、AudioManager、navigation_overlay 与 data/crew_barks.json、data/sfx_manifest.json、assets/audio/sfx/ 接入气泡和 8 个 WAV。
+- m2_sandbox 挂载 ukiyoe_sea_backdrop.gd、ukiyoe_sea.gdshader 和 ship_hull_ornament.gd。sea_visual_config.json 管理天色、天气芯片、浪带与吃水，art_manifest.json 预留两端 PNG。
+- camera_rig.gd 总览容纳船首船尾，night_feedback.gd 战报动态避开结算横幅和 F1。AGENT.md、ARCHITECTURE.md 同步 wave2_pool/ 只读约定。
 
 ## 自检与待验
-- Godot 4.7.2 无头导入及 18 套场景退出码均为 0。3418 passed，0 failed、0 SCRIPT ERROR、0 ERROR。
-- 既有 3347 项保留，test_ux2_feedback_selfcheck 净增 71 项。M1 和 M2 Step 1 的箱体用例显式选取原测试卡。
+- Godot 4.7.2 无头导入及 19 套场景退出码均为 0。3489 passed，0 failed、0 SCRIPT ERROR、0 ERROR。既有 3418 项保留，test_ux3_sea_hull_selfcheck 净增 71 项。
+- 已检查白昼、雷暴、深吃水和黎明战报截图。OpenGL 预览正常，Vulkan 可出图但本机缺 WeGame、Epic 覆盖层 JSON。
 
 ## 下一步
-- F5 实机确认夜间暂停与倍速、缩放下气泡及高亮、连铺手感、音量与混音，再由人类锁档。
+- 人工复核连续动画与海况过渡后锁档。M4-UX4 的通用家具扫描和 M4-3 留待后续。

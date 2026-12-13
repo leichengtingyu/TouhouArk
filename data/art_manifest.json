@@ -2,6 +2,10 @@
   "version": "2.0-final-spec",
   "fallback_to_whitebox": true,
   "debug_toggle_action": "F3",
+  "hull_ornaments": {
+    "hull_bow_ornament": "res://assets/sprites/hull/hull_bow_ornament.png",
+    "hull_stern_ornament": "res://assets/sprites/hull/hull_stern_ornament.png"
+  },
   "event_illustrations": {
     "evt_crew_reimu_arrival": "res://assets/sprites/events/evt_crew_reimu_arrival.png"
   },

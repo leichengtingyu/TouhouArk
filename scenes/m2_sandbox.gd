@@ -60,6 +60,8 @@ var debug_panel: PanelContainer
 var night_paused := false
 var night_speed_mult := 1.0
 var feedback := preload("res://scenes/night_feedback.gd").new()
+var hull := preload("res://scenes/ship_hull_ornament.gd").new()
+var sea := preload("res://scenes/ukiyoe_sea_backdrop.gd").new()
 var next_weather: StringName = &""
 
 
@@ -268,6 +270,9 @@ func _ready() -> void:
 	add_child(feedback)
 	feedback.setup(self)
 	_cycle.start()
+	_view.add_child(hull)
+	add_child(sea)
+	sea.setup(self)
 	_reset_day_actions_for_new_day()
 	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20 · 奉纳玉 0”，
 	# 不再停在 “--” 空值占位上。
@@ -944,6 +949,7 @@ func import_state(data: Dictionary) -> bool:
 	set_night_paused(data.paused)
 	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
 	_camera.snap_to_target()
+	sea.sync_state()
 	_refresh_highlight()
 	restoring = false
 	voyage.last_hull = _hazards.get_hull()

@@ -1,0 +1,125 @@
+shader_type canvas_item;
+render_mode unshaded;
+
+uniform vec4 zenith : source_color;
+uniform vec4 paper : source_color;
+uniform vec4 cloud : source_color;
+uniform vec4 disc : source_color;
+uniform vec4 mist : source_color;
+uniform vec4 shoal : source_color;
+uniform vec4 ocean : source_color;
+uniform vec4 abyss : source_color;
+uniform vec4 ink : source_color;
+uniform vec4 foam : source_color;
+
+uniform bool foreground;
+uniform float opacity;
+uniform float drift;
+uniform float grain;
+uniform vec2 extent;
+uniform vec4 phase;
+// x 镜头偏移、y 基线、z 波长、w 波幅（世界像素）
+uniform vec4 far_wave;
+uniform vec4 mid_wave;
+uniform vec4 near_wave;
+uniform vec4 front_wave;
+
+float hash21(vec2 p) {
+	vec3 a = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+	a += dot(a, a.yzx + 33.33);
+	return fract((a.x + a.y) * a.z);
+}
+
+float noise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x),
+	           mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1)), f.x), f.y);
+}
+
+float edge(float d) {
+	return 1.0 - smoothstep(-0.75, 0.75, d);
+}
+
+vec3 sky(vec2 p, vec2 uv) {
+	float height = max(extent.y * 0.35, far_wave.y);
+	float t = clamp(p.y / height, 0.0, 1.0);
+	vec3 col = mix(zenith.rgb, paper.rgb, smoothstep(0.0, 0.94, t));
+	// 日月不随相机缩放变形。横向云缕在圆盘前掠过。
+	vec2 q = (uv - vec2(0.207, 0.266)) * extent / extent.y;
+	float r = length(q) * 720.0;
+	col = mix(col, disc.rgb, 0.12 * edge(r - 53.0));
+	col = mix(col, disc.rgb, edge(r - 46.0));
+	vec2 c = vec2(q.x - drift, q.y) * vec2(4.7, 19.0);
+	float vapor = noise2(c) * 0.67 + noise2(c * vec2(2.3, 3.6)) * 0.33;
+	col = mix(col, cloud.rgb, 0.24 * smoothstep(0.34, 0.77, vapor)
+	                       + 0.35 * smoothstep(0.57, 0.63, vapor)
+	                       + 0.16 * smoothstep(0.69, 0.71, vapor));
+	// 两重远岬，前方留一线雾白。
+	float x = (p.x + far_wave.x) / 240.0;
+	float shore = noise2(vec2(x, 4.1)) + 0.28 * noise2(vec2(4.0*x, 6.3));
+	float h = far_wave.y - p.y;
+	col = mix(col, mist.rgb, 0.36 * edge(h - shore * 82.0));
+	col = mix(col, mist.rgb, 0.48 * edge(h - noise2(vec2(x*1.6 + 1.2, 2.2)) * 55.0));
+	return mix(col, paper.rgb, 0.48 * edge(h - 18.0));
+}
+
+// 同一相位雕出不对称浪脊、逐渐散开的版线和断续飞沫。
+vec4 breaker(vec2 p, vec4 band, float travel, vec3 top, vec3 base) {
+	float x = (p.x + band.x) / band.z;
+	float a = TAU * (x - travel);
+	float secondary = TAU * (0.62 * x + travel);
+	float roll = a + 0.53 * sin(a) - 0.36 * cos(a) + 0.24 * sin(secondary);
+	float swell = cos(roll) + 0.13 * sin(3.0 * roll) + 0.12 * sin(secondary);
+	float y = p.y - band.y;
+	float d = y + band.w * swell;
+	float curl = smoothstep(-0.4, 0.97, swell);
+	float teeth = sin(13.0*a + secondary) + 0.48 * sin(25.0*a + 1.3);
+	float lip = 2.6 + curl * (5.3 + teeth * 2.1) + sin(6.0*a);
+	float ridge = d + curl * teeth * 1.65;
+	float coverage = edge(-ridge);
+	vec3 col = mix(top, base, smoothstep(0.0, 58.0, d));
+	// 水下的弧线随深度变缓，错排成青海波纹。
+	float row = floor((y + 16.0) / 32.0);
+	vec2 tile = vec2(fract((p.x + band.x) / 75.0 + row*0.5 - travel) - 0.5, fract((y+16.0)/32.0) - 1.38);
+	float ring = length(tile * vec2(75.0, 32.0));
+	float rings = edge(abs(mod(ring, 5.0) - 2.5) - 0.55) * smoothstep(12.0, 23.0, ring) * edge(ring - 42.0);
+	col = mix(col, shoal.rgb, 0.39 * rings * smoothstep(18.0, 58.0, d));
+	float cut = y + band.w * swell * exp(-max(0.0, d) / 39.0);
+	float stripe = edge(abs(mod(cut + 0.8*sin(5.0*a), 6.0) - 3.0) - 0.65);
+	col = mix(col, foam.rgb, stripe * 0.40 * (1.0 - smoothstep(11.0, 49.0, d)));
+	col = mix(col, ink.rgb, edge(abs(d - lip - 3.0) - 1.35));
+	col = mix(col, foam.rgb, edge(d - lip - 2.0));
+	col = mix(col, ink.rgb, edge(ridge - 2.2));
+	float spray = length(vec2(sin(a * 8.0) * 5.5, d + 4.5 + 2.8 * sin(a * 5.0)));
+	float fleck = edge(spray - 2.15) * curl;
+	return vec4(mix(col, foam.rgb, fleck), max(coverage, fleck));
+}
+
+void fragment() {
+	vec2 p = UV * extent;
+	vec4 result;
+	if (foreground) {
+		if (p.y < front_wave.y - front_wave.w * 1.25 - 12.0) {
+			discard;
+		}
+		result = breaker(p, front_wave, phase.w, ocean.rgb, abyss.rgb);
+		result.a *= opacity;
+	} else {
+		vec3 col = sky(p, UV);
+		if (p.y > far_wave.y - far_wave.w * 1.25 - 12.0) {
+			vec4 far = breaker(p, far_wave, phase.x, mist.rgb, shoal.rgb);
+			vec4 mid = breaker(p, mid_wave, phase.y, shoal.rgb, ocean.rgb);
+			vec4 close = breaker(p, near_wave, phase.z, ocean.rgb, abyss.rgb);
+			col = mix(col, far.rgb, far.a);
+			col = mix(col, mid.rgb, mid.a);
+			col = mix(col, close.rgb, close.a);
+		}
+		result = vec4(col, 1.0);
+	}
+	float fiber = hash21(floor(FRAGCOORD.xy * vec2(0.19, 1.0)));
+	float dust = hash21(floor(FRAGCOORD.xy));
+	result.rgb += grain * (dust + 0.54 * fiber - 0.77);
+	COLOR = result;
+}

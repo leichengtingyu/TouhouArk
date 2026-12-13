@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "transition_seconds": 0.7,
+  "cloud_speed": 0.009,
+  "grain": 0.047,
+  "foreground_opacity": 0.68,
+  "layers": [
+    { "above_keel": 124, "amplitude": 10, "wavelength": 174, "speed":  8, "parallax": 0.18 },
+    { "above_keel":  81, "amplitude": 16, "wavelength": 263, "speed": -14, "parallax": 0.43 },
+    { "above_keel":  38, "amplitude": 14, "wavelength": 216, "speed": 22, "parallax": 0.72 },
+    { "above_keel":   0, "amplitude":  6, "wavelength": 151, "speed": 28, "parallax": 1.00 }
+  ],
+  "draft_lift_px": { "normal": 0, "heavy": 15, "deep": 32 },
+  "default_motion": { "amplitude": 1.0, "speed": 1.0 },
+  "chip_motion": {
+    "periodic_hazard_burst": { "amplitude": 1.95, "speed": 2.0 },
+    "periodic_power_surge": { "amplitude": 1.65, "speed": 1.85, "night_palette": "tempest" },
+    "hazard_target_bias": { "amplitude": 1.2, "speed": 1.15 }
+  },
+  "palettes": {
+    "day": {
+      "zenith": "d8bb8e", "paper": "fff0ce", "cloud": "fffbe8", "disc": "ce4934",
+      "mist": "709794", "shoal": "4597a5", "ocean": "1c6085", "abyss": "102d52",
+      "ink": "0c2940", "foam": "fff6d9"
+    },
+    "night": {
+      "zenith": "081632", "paper": "40617f", "cloud": "8197a6", "disc": "f8edbb",
+      "mist": "152e4d", "shoal": "275876", "ocean": "103251", "abyss": "07152e",
+      "ink": "040f23", "foam": "abd0d8"
+    },
+    "tempest": {
+      "zenith": "231631", "paper": "a84b62", "cloud": "422344", "disc": "ffb791",
+      "mist": "482b52", "shoal": "595182", "ocean": "283357", "abyss": "110e2b",
+      "ink": "0b0921", "foam": "ffd9d5"
+    },
+    "finale": {
+      "zenith": "251038", "paper": "ed6875", "cloud": "652354", "disc": "ffd493",
+      "mist": "64294d", "shoal": "825184", "ocean": "3a2d60", "abyss": "180e30",
+      "ink": "0f0a22", "foam": "ffe6cb"
+    }
+  },
+  "wood": { "outline": "241d28", "shadow": "543132", "plank": "955035", "grain": "d08b50", "brass": "f6cd7d", "lacquer": "ac3725" }
+}

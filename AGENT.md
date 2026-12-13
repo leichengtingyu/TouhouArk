@@ -52,6 +52,8 @@
 2. **事件卡三层结构**：采用 `data/events/<pool>/<theme_pack>.json`（L1 事件总仓 → L2 触发池 `salvage / day_start / milestone` → L3 主题包），全部卡包统一包裹为 `{ "version": 1, "cards": [ ... ] }`，经 `core/card_loader.gd` 按相对路径字典序确定性加载并拦截跨文件重复 `id`。
 3. **后续扩量分仓路径**：家具扩量切 `data/blocks/<category>.json`，角色扩量切 `data/crew/<card_id>.json`（允许单卡对象 `{ "id": "..." }`），统一经 `core/card_loader.gd` 读入。
 4. **美术目录域分层（严禁 `batch4+`）**：`assets/sprites/batch1~3/` 历史存量只读冻结、禁止修改或挪动；严禁新建 `batch4 / batch5` 等按时间批次命名的目录，新美术一律按业务域分层（如 `assets/sprites/events/{generic,special,weather}/`、`assets/sprites/blocks/{utility,milestone}/`、`assets/sprites/crew/<card_id>/`）。
+5. **跨轨合入备忘（只读）**：第二批资产镜像位于 `E:\TouhouArk_ArtStaging\wave2_pool\`，15 个目录与主工程 `data/` 和 `assets/` 对应。暂存区 `milestone_recruit_<id>.json` 合入时映射为 `data/events/milestone/crew_unlock/<id>.json`。`data/blocks/general/` 预留至 M4-UX4，由 `entities/blocks/block_catalog.gd` 补通自动扫描。本备忘不触发合入或加载。
+6. **海面和船体外饰**：M4-UX3 通过独立节点接入 `data/sea_visual_config.json`。船首、船尾 PNG 路径仅登记在 `data/art_manifest.json` 的 `hull_ornaments` 中，缺图自动绘制木刻轮廓。保持 `core/grid_view.gd` 冻结，详见 ARCHITECTURE.md。
 
 ---
 
