@@ -1,0 +1,70 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_sanae_parted_sea",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 10,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "浪墙裂开的风祝水路",
+			"body": "浪墙在眼前轰然向两侧劈开，中间露出一条笔直的平静水路。尽头站着迎风翻飞衣袂的早苗，她朝这边热情挥手，星光碎片绕着她打转。",
+			"illustration_key": "evt_enc_sanae_partsea",
+			"speaker_card_id": "sanae",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "sanae" } }
+			],
+			"options": [
+				{
+					"id": "grab_exposed_ship_timber",
+					"label": "趁浪墙分开迅速拾取裸露的沉船建材",
+					"effect_hint": "废料 +8",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 8 } },
+						{ "type": "emit_toast", "params": { "message": "抢拾裸露的沉船建材：废料 +8" } }
+					]
+				},
+				{
+					"id": "offer_incense_for_steady_wind",
+					"label": "添点香火料共唤今夜平稳顺风",
+					"effect_hint": "废料 -5 · 今夜全船进水速率 -15%",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 5 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -5 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": -0.15,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "香火共唤顺风：今夜全船进水速率 -15%" } }
+					]
+				},
+				{
+					"id": "rush_for_jade_in_the_gap",
+					"label": "冒着浪墙合拢的风险冲进深处取勾玉",
+					"effect_hint": "船体 -1 · 奉纳玉 +1（高风险换玉）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "emit_toast", "params": { "message": "抢出勾玉：奉纳玉 +1，船体耐久 -1" } }
+					]
+				}
+			]
+		}
+	]
+}

@@ -103,6 +103,9 @@ func _run() -> void:
 		var form: Dictionary = crew.forms.cards[StringName(guest)]
 		var id := StringName(form.required_block_id)
 		var block: BlockDefinition = hud._catalog[id]
+		if block.hide_from_build_bar:
+			id = StringName(form.alternate_block_ids.front())
+			block = hud._catalog[id]
 		check(modal.visible and not dialog.visible and game.get_effective_sim_dt(1) == 0, "paused")
 		check(modal.picture.texture != null and modal.details.text.contains(block.unlock_quote) and modal.details.text.contains(block.description), "details " + guest)
 		check(modal.details.text.contains(form.evolution_name) and modal.details.text.contains("%d 废料 + %d 奉纳玉" % [game._controller._furniture_cost(id), game._controller.get_furniture_jade_cost(id)]), "cost " + guest)

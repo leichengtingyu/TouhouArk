@@ -9,7 +9,7 @@ const FLOAT_ID := &"outrigger_pontoon_1x1"
 const WALL := &"probe_tide_clock"
 const BASE := Vector2i(8,8)
 const LOW := Vector2i(10,8)
-const HIGH := Vector2i(10,5)
+const HIGH := Vector2i(10,6)
 var passed := 0
 var failed := 0
 var game: Node
@@ -84,8 +84,8 @@ func _catalog() -> void:
 	check(probe != null and probe.size == Vector2i.ONE and not probe.blocking and probe.slot_layer == GridModel.SLOT_WALL_MOUNT, "injected wall")
 	for x in range(8,15):
 		check(ctl._try_expand_deck(Vector2i(x,8)), "extend " + str(x))
-	check(ctl._try_build_ladder(Vector2i(11,6)) and ctl._try_build_upper_deck(Vector2i(11,5)), "upper anchor")
-	check(ctl._try_build_upper_deck(HIGH) and ctl._try_build_upper_deck(Vector2i(9,5)), "upper columns")
+	check(ctl._try_build_upper_deck(Vector2i(11,6)) and ctl._try_build_ladder(Vector2i(11,7)), "upper anchor")
+	check(ctl._try_build_upper_deck(HIGH) and ctl._try_build_upper_deck(Vector2i(9,6)), "upper columns")
 
 
 func _pump() -> void:
@@ -133,27 +133,36 @@ func _pump() -> void:
 
 func _space() -> void:
 	_select(POST)
-	check(not ctl.place_at(Vector2i(12,8)), "missing upper")
+	check(ctl.definition_for(POST).structure_back, "pillar is structural")
+	check(ctl.get_preview_state(Vector2i(12,8)).state == 0, "one deck is sufficient")
 	var shape := ctl.get_preview_state(LOW)
-	check(shape.origin == HIGH and shape.size == Vector2i(1,4), "true vertical preview")
+	check(shape.origin == LOW + Vector2i.UP and shape.size == Vector2i(1,2), "single deck preview")
 	var wave := ops.physics.wave
 	check(ctl.place_at(LOW) and ops.physics.wave < wave, "stress relief")
 	var room := flood.get_compartment_at(BASE)
 	check(is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(room.id), flood.get_effective_leak_inflow_rate()*ops.physics.wave), "effective compartment wave")
 	var oid := grid.get_occupant_id_at(LOW)
-	check(oid > 0 and grid.get_occupant_id_at(HIGH) == oid and not grid.is_occupied(HIGH+Vector2i.DOWN), "two decks, no slab")
-	check(not ctl.remove_at(HIGH+Vector2i.DOWN), "cannot remove support")
-	check(ctl.remove_at(HIGH) and not grid.is_occupied(LOW) and is_equal_approx(ops.physics.wave,wave), "remove via upper")
-	check(ctl.request_undo() and grid.get_occupant_id_at(HIGH) == oid, "undo vertical")
+	check(oid > 0 and grid.get_occupant_id_at(LOW + Vector2i.UP) == oid and not grid.is_occupied(HIGH), "both cabin cells")
+	var slab := HIGH + Vector2i.DOWN
+	var support_type := grid.get_cell_type(slab)
+	var wall := grid.place_occupant(LOW, Vector2i.ONE, false, 1.0, WALL, GridModel.SLOT_WALL_MOUNT)
+	check(wall != GridModel.NO_OCCUPANT and ctl._removal_info_at(slab).occupant_ids == [oid],
+		"the pillar's hitbox selects it through a shared wall slot")
+	check(ctl.remove_at(slab) and grid.get_cell_type(slab) == support_type and grid.get_occupant(oid) == null
+		and grid.get_occupant_id_in_slot(LOW, GridModel.SLOT_WALL_MOUNT) == wall
+		and is_equal_approx(ops.physics.wave,wave), "remove pillar while preserving its support")
+	check(ctl.request_undo() and grid.get_occupant_id_at(LOW) == oid, "undo vertical")
+	grid.remove_occupant(wall)
+	game._view.remove_block_visual(wall)
 	_select(MAST)
-	var roof := Vector2i(9,5)
+	var roof := Vector2i(9,6)
 	check(not ctl.place_at(Vector2i(11,8)) and game.feedback.error.text.contains("露天"), "roof rejected")
-	check(not ctl.place_at(HIGH), "upper occupied")
+	check(ctl.get_preview_state(HIGH).state == 0, "upper free")
 	var threshold := flood.get_effective_power_trip_threshold_pct()
 	check(ctl.place_at(roof) and flood.get_effective_power_trip_threshold_pct() > threshold, "sky + trip threshold")
-	check(ops.apply_build_ladder(Vector2i(11,3)) and ops.apply_build_upper_deck(2,11) and ops.apply_build_upper_deck(2,10), "third layer")
+	check(ops.apply_build_upper_deck(2,11) and ops.apply_build_ladder(Vector2i(11,5)) and ops.apply_build_upper_deck(2,10), "third layer")
 	EventBus.grid_changed.emit()
-	check(not ctl._try_build_upper_deck(Vector2i(9,2)) and game.feedback.error.text.contains("不可加盖"), "no roof over mast")
+	check(not ctl._try_build_upper_deck(Vector2i(9,4)) and game.feedback.error.text.contains("不可加盖"), "no roof over mast")
 	_three_decks()
 	_select(FLOAT_ID)
 	check(not ctl.place_at(Vector2i(12,8)) and game.feedback.error.text.contains("外缘"), "inside rejected")
@@ -174,28 +183,28 @@ func _space() -> void:
 
 func _three_decks() -> void:
 	check(ops.physics.height == 3 and ops.physics.width >= 6, "three decks")
-	ctl._update_preview_at_cell(Vector2i(9,5))
+	ctl._update_preview_at_cell(Vector2i(9,6))
 	check(game.feedback.error.text == "已达全船建造上限", "limit before collision")
-	check(ctl.remove_at(Vector2i(9,5)), "remove vane")
+	check(ctl.remove_at(Vector2i(9,6)), "remove vane")
 	ctl._update_preview_at_cell(Vector2i(11,7))
 	check(game.feedback.error.text == "需顶部露天（上方有遮挡）", "sky hover")
 	check(ctl.request_undo(), "restore vane")
 	_select(POST)
-	check(not ctl.place_at(HIGH) and game.feedback.error.text.contains("重叠"), "shared deck")
-	var mid := Vector2i(11,5)
+	check(not ctl.place_at(LOW), "shared deck")
+	var mid := HIGH
 	check(ctl.get_preview_state(mid + Vector2i.UP).state == BuildController.PreviewState.OK, "upper cabin hover")
 	check(ctl.place_at(mid + Vector2i.UP), "cross transition")
 	var id := grid.get_occupant_id_at(mid)
-	check(id > 0 and grid.get_occupant_id_at(Vector2i(11,2)) == id and not grid.is_occupied(Vector2i(11,3)), "only feet")
+	check(id > 0 and grid.get_occupant_id_at(mid + Vector2i.UP) == id and not grid.is_occupied(mid + 2 * Vector2i.UP), "one story")
 	var art: Node2D = game._view._visuals[id].ornament
-	var top := art.position.y + mid.y * grid.cell_size
-	check(top == grid.cell_size and top + art.extent.y == 6*grid.cell_size, "ceiling to floor")
-	check(art.extent.y <= 2 * (mid.y-2) * grid.cell_size, "two deck limit")
+	var top := art.position.y + (mid.y - 1) * grid.cell_size
+	check(top == 5 * grid.cell_size and top + art.extent.y == 7 * grid.cell_size, "ceiling to floor")
+	check(art.extent.y == 2 * grid.cell_size, "two rows")
 	check(ctl.request_undo() and not grid.is_occupied(mid), "clear upper pair")
 	ctl.set_mode(BuildController.BuildMode.BUILD_UPPER)
 	var supported := true
 	for rect: ColorRect in game._view._highlight_rects:
-		supported = supported and ops.has_floor_below(grid.world_to_cell(rect.position))
+		supported = supported and ops.get_buildable_upper_cells().has(grid.world_to_cell(rect.position))
 	check(supported, "no floating highlight")
 	_select(POST)
 	check(game.hull.base_anchor(true).x == 16*grid.cell_size and game.hull.base_anchor(false).x == 3*grid.cell_size, "base ends")
@@ -207,14 +216,14 @@ func _save() -> void:
 	var expected := JSON.stringify(snapshot.ship.grid)
 	var physics := [ops.physics.total_buoyancy, ops.physics.wave, ops.physics.tier.id]
 	check(slot.write(snapshot) == OK, "formal save")
-	check(ctl.remove_at(HIGH) and ctl.remove_at(BASE) and ctl.remove_at(BASE), "alter ship")
+	check(ctl.remove_at(LOW) and ctl.remove_at(BASE) and ctl.remove_at(BASE), "alter ship")
 	var disk := slot.read()
 	check(disk.error == OK and game.import_state(disk.state), "restore formal slot")
 	check(JSON.stringify(grid.serialize()) == expected, "all cell types, IDs, slots, strides and metadata")
-	check(grid.get_occupants_at(BASE).size() == 2 and grid.get_occupant_id_at(HIGH) == grid.get_occupant_id_at(LOW), "rebuilt indices")
+	check(grid.get_occupants_at(BASE).size() == 2 and grid.get_occupant_id_at(LOW + Vector2i.UP) == grid.get_occupant_id_at(LOW), "rebuilt indices")
 	check(physics == [ops.physics.total_buoyancy, ops.physics.wave, ops.physics.tier.id], "recomputed physics")
 	check(game._economy.get_scrap() == snapshot.ship.economy.scrap and ctl.get_undo_stack().is_empty(), "ledger")
-	check(ctl.remove_at(HIGH) and game.import_state(snapshot) and JSON.stringify(grid.serialize()) == expected, "snapshot")
+	check(ctl.remove_at(LOW) and game.import_state(snapshot) and JSON.stringify(grid.serialize()) == expected, "snapshot")
 	DirAccess.remove_absolute(path)
 
 
@@ -229,7 +238,7 @@ func _dawn() -> void:
 	var bad := cfg.duplicate(true)
 	bad.ecology.debris.spacing = 0
 	check(not sea.valid_rules(bad), "reject zero spacing")
-	check(sea.scenery.rules.landmarks.shapes.size() == 4 and sea.scenery.rules.debris.shapes.size() == 4, "surface groups")
+	check(sea.scenery.rules.landmarks.shapes.size() == 4 and sea.props._pool.size() == 18, "surface groups")
 	check(sea.depths.rules.ruins.shapes.size() == 2 and sea.depths.colors.deep.a < 1, "deep groups")
 	game._weather.override_forecast(&"thunderstorm")
 	game._cycle.day_index = 3

@@ -1,0 +1,47 @@
+{
+  "id": "youmu",
+  "name": "魂魄妖梦",
+  "short_tag": "妖",
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#3E705F",
+    "accent": "#F2F7F3"
+  },
+  "art_key": "youmu",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.15,
+    "repair_rate_mult": 1.28,
+    "bail_rate_mult": 0.85,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 16,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "pump_efficiency",
+      "op": "MULT",
+      "value": -0.15
+    },
+    {
+      "type": "repair_streak_haste",
+      "bonus_per_stack": 0.05,
+      "max_stacks": 3,
+      "decay_sec": 18
+    }
+  ],
+  "title": "白玉楼庭师",
+  "role_summary": "高速抢修剑客",
+  "tags": [
+    "playable_cast"
+  ]
+}

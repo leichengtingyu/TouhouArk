@@ -13,7 +13,12 @@ var _details := Label.new()
 var _status := Label.new()
 var _actions := VBoxContainer.new()
 var _captain_picker := VBoxContainer.new()
-var _captain_options := HBoxContainer.new()
+const CAPTAIN_CARD_SIZE := Vector2(164, 126)
+const CAPTAIN_CARD_GAP := 8
+const CAPTAIN_MAX_COLUMNS := 7
+
+var _captain_scroll := ScrollContainer.new()
+var _captain_options := GridContainer.new()
 var _picked_captain: StringName
 var _confirmed_captain: StringName
 var _mode := ""
@@ -47,14 +52,15 @@ func setup(host: Node) -> void:
 	var picker_label := Label.new()
 	picker_label.text = "选择船长"
 	_captain_picker.add_child(picker_label)
-	var scroll := ScrollContainer.new()
-	scroll.name = "CaptainScroll"
-	scroll.custom_minimum_size = Vector2(720, 150)
-	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus = true
-	_captain_picker.add_child(scroll)
-	_captain_options.add_theme_constant_override("separation", 8)
-	scroll.add_child(_captain_options)
+	_captain_scroll.name = "CaptainScroll"
+	_captain_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_captain_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
+	_captain_scroll.follow_focus = true
+	_captain_picker.add_child(_captain_scroll)
+	_captain_options.add_theme_constant_override("h_separation", CAPTAIN_CARD_GAP)
+	_captain_options.add_theme_constant_override("v_separation", CAPTAIN_CARD_GAP)
+	_captain_scroll.add_child(_captain_options)
+	get_viewport().size_changed.connect(_layout_captain_choices)
 	_box.add_child(_actions)
 	_box.move_child(_status, -1)
 	_actions.add_theme_constant_override("separation", 8)
@@ -99,7 +105,7 @@ func _build_captain_choices() -> void:
 	for card: Dictionary in registry.get_playable_captain_cards():
 		var choice := Button.new()
 		choice.name = "Captain_" + String(card.id)
-		choice.custom_minimum_size = Vector2(226, 128)
+		choice.custom_minimum_size = CAPTAIN_CARD_SIZE
 		choice.add_theme_font_size_override("font_size", 13)
 		choice.toggle_mode = true
 		choice.button_group = group
@@ -109,17 +115,29 @@ func _build_captain_choices() -> void:
 		choice.expand_icon = true
 		choice.add_theme_constant_override("icon_max_width", 56)
 		choice.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-		var summary := _trait_summary(card)
 		var display_name := str(card.name) if portrait != null else "%s  %s" % [card.short_tag, card.name]
-		choice.text = "%s\n%s" % [display_name, summary]
 		var tags: String = _host._crew.synergies.tag_text(card)
-		if not tags.is_empty():
-			choice.text += "\n" + tags
+		choice.text = display_name if tags.is_empty() else display_name + "\n" + tags.replace(" · ", "\n")
 		choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		choice.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		choice.tooltip_text = choice.text
+		choice.tooltip_text = choice.text + "\n" + _trait_summary(card)
 		choice.pressed.connect(_choose_captain.bind(card.id))
 		_captain_options.add_child(choice)
+	_layout_captain_choices()
+
+
+func _layout_captain_choices() -> void:
+	var view_size := get_viewport().get_visible_rect().size
+	var scrollbar_width := _captain_scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	var stride := CAPTAIN_CARD_SIZE.x + CAPTAIN_CARD_GAP
+	var columns := clampi(floori((view_size.x - 32 - scrollbar_width + CAPTAIN_CARD_GAP) / stride), 1, CAPTAIN_MAX_COLUMNS)
+	var count := _captain_options.get_child_count()
+	columns = mini(columns, maxi(count, 1))
+	_captain_options.columns = columns
+	var rows := ceili(float(count) / columns)
+	var height := rows * (CAPTAIN_CARD_SIZE.y + CAPTAIN_CARD_GAP) - CAPTAIN_CARD_GAP
+	_captain_scroll.custom_minimum_size = Vector2(columns * stride - CAPTAIN_CARD_GAP + scrollbar_width,
+		clampf(height, CAPTAIN_CARD_SIZE.y, maxf(CAPTAIN_CARD_SIZE.y, view_size.y - 300)))
 
 
 func _choose_captain(id: StringName) -> void:

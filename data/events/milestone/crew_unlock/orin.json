@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_orin",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「这船要出事了吧？猫车先上！」",
+      "body": "甲板上忽然传来咕噜咕噜的轮声——一辆堆着草席卷的猫车被橘红双辫的猫耳少女推了上来，车轮下蹦着几朵钴蓝鬼火。她咧嘴笑着把车把往地上一顿：「既然都遇上了，猫车队就来帮你们搬木头抽水吧！」车轮边的幽灵骷髅一闪一闪，像在替她点头。",
+      "illustration_key": "evt_crew_orin_arrival",
+      "speaker_card_id": "orin",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 5
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 16
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_orin"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_orin",
+          "label": "声明全船活蹦乱跳，但急需猫车队帮忙搬木料抽水",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -9 · 火焰猫燐登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 9
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -9
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "orin"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "火焰猫燐推着猫车跳上甲板，扭头喊了声「随时开工！」"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_orin",
+          "label": "先缓一缓：让她把猫车停稳",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "火焰猫燐正蹲在猫车边跟蓝火骷髅商量路线，完全没听见你说话。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_orin",
+          "label": "礼貌婉拒：船上不收野猫",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_orin",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

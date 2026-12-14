@@ -14,8 +14,11 @@ func load_cards(path: String = "res://data/crew_evolutions") -> bool:
 		var form: Variant = entry.get("signature_evolution")
 		if id == &"" or loaded.has(id) or not form is Dictionary:
 			return false
-		if str(form.get("required_block_id", "")).is_empty():
+		if str(form.get("required_block_id", "")).is_empty() or not form.get("alternate_block_ids", []) is Array:
 			return false
+		for block_id: Variant in form.get("alternate_block_ids", []):
+			if not block_id is String or block_id.is_empty():
+				return false
 		if not form.get("min_stats", {}) is Dictionary:
 			return false
 		for value: Variant in form.get("min_stats", {}).values():
@@ -37,7 +40,8 @@ func available(crew: CrewSystem, id: StringName) -> bool:
 	if not cards.has(id) or not crew.is_onboard(id):
 		return false
 	var spec: Dictionary = cards[id]
-	if crew.count_built_blocks(StringName(spec.required_block_id)) == 0:
+	var required := required_blocks(spec)
+	if not required.any(func(block_id: String) -> bool: return crew.count_built_blocks(StringName(block_id)) > 0):
 		return false
 	var flag := str(spec.get("required_flag", ""))
 	if flag != "" and (events == null or not events.has_flag(flag)):
@@ -47,6 +51,10 @@ func available(crew: CrewSystem, id: StringName) -> bool:
 		if not stats.has(key) or stats[key] < spec.min_stats[key]:
 			return false
 	return true
+
+
+static func required_blocks(spec: Dictionary) -> Array:
+	return [spec.get("required_block_id", "")] + spec.get("alternate_block_ids", [])
 
 
 static func _matches(a: Dictionary, b: Dictionary) -> bool:

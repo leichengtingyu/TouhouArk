@@ -9,7 +9,7 @@ var line := Label.new()
 
 
 func _ready() -> void:
-	z_index = 60
+	z_index = Z_LAYER.BARK
 	add_child(line)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_color_override("font_color", Color("202737"))

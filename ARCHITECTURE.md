@@ -1,6 +1,6 @@
 # TouhouArk 架构导航
 
-Godot 4.7.2 stable · M4-3b 大船交通与跨层作业 · 开发基线 c7c6d86（m4-step3-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
+Godot 4.7.2 stable · Wave 2 内容合入与 Wave 2d 家具协议修正 · 开发基线 acf91c8（m4-step3b-clean）。工程红线见 [AGENT.md](AGENT.md)，进度与实机验收见 [STATUS.md](STATUS.md)。路径相对项目根目录。
 
 ## 入口与时序
 
@@ -35,7 +35,8 @@ Godot 4.7.2 stable · M4-3b 大船交通与跨层作业 · 开发基线 c7c6d86�
 - 单卡含 id、name、match_type 和 tiers。tag 模式提供 tag，按船长和同伴的唯一 ID 计数。crew_pair 模式提供 required_crew_ids，必须全部注册且在船，缺卡时整张休眠。tiers 按正整数 count 严格递增，双人彩蛋仅一档且人数等于名单长度。只取已达成的最高档。summary 供悬停显示，调整 modifiers 后须同步改写。
 - 每条修饰指定 stat_key、op、value。全船默认 scope 为 ship，支持 crew.move_speed、crew.repair_speed、crew.bail_speed、crew.reset_seconds、pump_efficiency、power_trip_threshold_pct、leak_inflow_rate 和 dawn_drain_ratio。跳闸线 ADD 用百分点，排水比 ADD 用小数。scope 为 outer 或 bottom 时，inflow 投射到对应分舱破口与舷窗进水键。night_only 仅在夜间写入。
 - 开局、增减成员、换阶段、拓扑重建和读档时，先按 `synergy:<id>` 撤销旧来源，再写入 FloodSystem 的 ModifierStack。存档保留名单，不缓存羁绊效果。选角与招募弹窗使用 tag 卡的 name。HudCrewStrip 上方的 SynergyBadges 优先显示已达成组合，再显示差一人的预告。
-- `tests/test_m4_step3_synergy_roster_selfcheck.tscn` 用临时卡包验证虚构标签、未来角色休眠、满编布局、正式槽读写和联锁。正式角色仅变动 tags。
+- 共 13 张羁绊卡（7 张标签、6 张双人）。Wave 2 增加妖铃组、秩序与颠覆、古明地姐妹、红魔姐妹，并可用蕾米、芙兰、觉、恋激活 `mansion_sisters` 四人档。旧羁绊读取器的门控支持昼夜和名单，按单卡选择作用域。秩序与颠覆采用夜间加成，舱水门槛由正邪的 `crisis_surge` 单独判定。觉与恋同船时，双人卡减少底舱进水，`mansion_sisters` 同时提供全船跳闸线加成。
+- `tests/test_m4_step3_synergy_roster_selfcheck.tscn` 用临时卡包验证虚构标签、未来角色休眠、满编布局、正式槽读写和联锁。Wave 2 专项覆盖新增双人卡的生效及注销、四人档和三张正式动态特质。
 
 ### 通用特质
 
@@ -52,22 +53,34 @@ Godot 4.7.2 stable · M4-3b 大船交通与跨层作业 · 开发基线 c7c6d86�
 - 通用家具 `remote_power_interlock_1x1.json` 使用 wall_mounted 独立槽，造价 18、重 1、max_count 2。art_key 对应 art_manifest.general_furniture 可选 PNG，缺图由 FurnitureOrnament 的 copper_switch 图案绘制。
 - `interlock_reset_scope: "ship"` 在拓扑重建时登记设备原点。盘无需额外电源容量，按所在格电路状态判定可用，同格电路故障时暂停联锁。故障期间可用盘进入船长和 AI 的合闸目标集。任一可用盘或故障电源合闸时，所有故障电源和短路泵同时进入保护期，只派发一次 breaker_reset，音效与战报均计一次。独立修泵、无可用盘时仍单点复位。拆除、撤销、读档由网格与原 circuits 重建。
 
+## 船舱、接缝与积水
+
+- `GridModel` 用 `logical_row(y)` 从船底向上编号，`cell_y(row)` 转回 Godot 画布。M1 静态布局与 M2 扩建共用 `ROWS_PER_DECK = 2`。M2 的 Row 0、1、2、3 分别对应 y 8、7、6、5。相机、拾取和绘制都使用同一个格矩形。
+- 白昼 Q 横向扩底舱，E 建上层，W 在下层接梯。梯子覆盖下层头格，必须有同列上舱。屋顶只有外壳封边。玩家和同伴共用 `CrewNavigator` 判断落脚与跨层通行。
+- 水平接缝键为上层脚格。上下同列均有舱时默认有楼板，`open_floors` 只记录开口。R 从接缝上下两侧均可拆装。承托普通家具时不能开洞，贯通家具跨过接缝时不能补板。梯子通行口保持水密。
+- 垂直接缝键为右侧脚格。Y 按鼠标所在格的左右半格就近吸附，X 在四分之一格内优先拆墙，右键轻点取消。每段隔墙跨一整层，独立于家具槽。`CabinEdgesView` 按船员中心距 0.48 格触发 0.15 秒收放，水路只查询 `bulkheads`。在 `assets/sprites/hull/thin_bulkhead_v.png` 放入透明 PNG，重新加载场景后自动取代 8 像素占位柱。路径由 `data/art_manifest.json` 的 `structure.thin_bulkhead_v` 指定。
+- `FloodSystem` 按四邻域 BFS 分舱。每格满水体积为 1，按逻辑行升序填满低行，剩余水量在同一行平分。重建前保留每格水量，合舱和分舱后重新分配。积水与水面均逐格绘制。单次结构操作通知 `compartments_changed`，建造、撤销和读档批量修改完成后统一广播 `grid_changed`。
+- `core/legacy_cabin_layout.gd` 只在恢复缺少 `edges` 的旧船时转换三行坐标和旧格型，重建船舱、梯口与开口，校正危机、船员和家具位置。新版快照包含楼板开口、薄墙、梯子三组键。
+- `core/z_layer.gd` 定义场景绘制顺序。舱壁 4、结构和梯梁 6、家具 10、隔墙 12、船员 15、积水 18、外壳及底龙骨 20、建造预览 30。龙骨从 Row 0 底边向下延伸 21 像素。交互与几何回归见 `tests/test_cabin_edges_selfcheck.tscn`。
+
 ## M4-UX4 家具与空间协议
 
 - M2 沙盒、HUD、建造和积水系统共用 `BlockCatalog.furniture_data()`。它保留内置卡和里程碑卡，再通过 CardLoader 按稳定顺序扫描 `res://data/blocks/general/` 与 `res://data/blocks/signature/` 的 JSON。单卡用 `id`，卡包用 `cards`。ID 不得与内置卡、blocks_extra 或其他目录重复。专属目录仍要求归属船员。M1 的 `load_all()` 无参调用仍只返回原三张基础卡。
 - 新通用卡随场景加载进入左侧「蓝图与进阶」滚动抽屉，显示尺寸、造价与效果。只需新增 JSON 并重新进入场景。可选 `art_key` 对应 `data/art_manifest.json → general_furniture` 的 PNG 路径。导入后由 `entities/blocks/furniture_ornament.gd` 绘制，缺图用 `color` 和 `motif`（turbine、pillar、vane、float 或默认木牌）。F3 切换白盒。贴图和占位图均不写入 GridView。
-- `size` 支持 [宽,高]、{x,y}，也可给 width、height，缺省地面 1×1。2×1 从左格向右检查两格甲板与各自脚下的支撑。1×2 从下层落脚格向上占用同列相邻甲板的落脚格。举例，y=8 与 y=5 共用一个实例 ID，中间过渡行和背景行不占格。预览框覆盖实际跨度。原 2×2 方块仍在同层按矩形落位。
-- `core/furniture_space.gd` 共用预览和点击判定。布尔芯片缺省均为 false。`wall_mounted` 强制使用 wall_mount 槽、无阻挡和减速，允许与地面物件共存，拆除先摘挂件。`bottom_deck_only` 限第 0 层。`outer_edge_only` 按放置时全船各层的最左、最右已建列判定，不含外推舷窗。`open_sky_only` 排除上方甲板、平台与承重结构，M2DeckOps 在后续加盖前反查下方设施。拒绝原因经原有 EventBus 传入鼠标提示。
-- `GridModel.Occupant.row_step` 为有符号行距，旧档缺省 +1，贯通卡为负的甲板周期。多格实例按 ID 计费、计重、分配供电、撤销与退款。任一占用格可拆除整件。正式槽、F1 和 Ctrl+Z 共用网格序列化与槽位重建。支撑多格设备的楼板不能先拆。
+- `size` 支持 [宽,高]、{x,y} 或独立的 width、height，缺省为 1×1。`span_decks` 是可选布尔值，默认为 false。单层家具以该层左上格为原点，`size` 指本层的列数和网格行数。芙兰水晶柜在初始层的 y=7、y=8 各占连续两格，四格共用一个实例 ID。64 像素网格下放置、绘制、拆除均使用 128×128 外框，256×256 贴图等比缩放，上方可继续加盖甲板。
+- 高于两格的家具从左下脚格向上连续占格，默认启用 `clears_internal_h_edges`，放置时移除占地内部的楼板。拆除后保留开口，可用 R 手动恢复。`span_decks` 保留旧卡兼容。
+- 家具默认归入 `Z_LAYER.FURNITURE`。结构柱通过 `structure_back` 进入结构层，1×2 精确顶满单层。墙挂卡的 `full_cell_art` 使用完整格矩形，`outline_glow` 可设置轮廓颜色、宽度和呼吸开关。贴图轮廓在初始化时从透明通道提取。
+- `core/furniture_space.gd` 共用预览和点击判定。`wall_mounted` 强制使用 wall_mount 槽、无阻挡和减速，允许与地面物件共存，拆除先摘挂件。`bottom_deck_only` 限第 0 层。`outer_edge_only` 按放置时全船各层的最左、最右已建列判定，不含外推舷窗。`open_sky_only` 排除上方甲板、平台与承重结构，M2DeckOps 在后续加盖前反查下方设施。拒绝原因经原有 EventBus 传入鼠标提示。
+- `GridModel.Occupant.row_step` 为有符号行距，旧档缺省 +1，贯通卡为 -1。多格实例按 ID 计费、计重、分配供电、撤销与退款。任一占用格可拆除整件。正式槽、F1 和 Ctrl+Z 共用网格序列化与槽位重建。支撑多格设备的楼板不能先拆。
 - `weight` 覆盖旧重量表，`buoyancy_bonus` 直接加到总浮力，`span_stress_reduction` 从超宽外缘浪压倍率中扣减，最低 1.0。ShipPhysics 按实例汇总，原 WAVE 来源同步修正漏水及撞窗进水，拆除与恢复时重算。带电设备的 `power_draw` 默认为 1，每台电源按原优先级整份分配，不能跨电源拼接。`pump_rate_mult` 是生效泵相对标准排量的倍率，默认 1，另受原泵效修饰。全船跳闸阈值沿用 passive_modifiers 的 ship 作用域。
 - 新专项 `tests/test_ux4_furniture_atmosphere_selfcheck.tscn` 使用独立的临时卡片与正式槽文件，不覆盖玩家存档。
 
 ## M4-UX3 / UX4 动态海面与船体外饰
 
-- `scenes/ukiyoe_sea_backdrop.gd` 以视口逆变换定位两个忽略鼠标的 ColorRect。`scenes/ukiyoe_sea.gdshader` 在 Z=-19 绘制和纸天色、流云、远岬和三层浪带，Z=14 的半透明前浪盖过龙骨，低于积水、角色和交互提示。旧背景精灵自身透明，保留 GridView 的边界查询和 F3 显隐信号。
+- `scenes/ukiyoe_sea_backdrop.gd` 以视口逆变换定位两个忽略鼠标的 ColorRect。`scenes/ukiyoe_sea.gdshader` 在 `Z_LAYER.SEA_BACK` 绘制和纸天色、流云、远岬和三层浪带，半透明前浪位于 `Z_LAYER.SEA_FRONT`，低于交互提示。旧背景精灵自身透明，保留 GridView 的边界查询和 F3 显隐信号。
 - `data/sea_visual_config.json` v1 经 ConfigLoader 读取，`valid_rules()` 校验。四个 layers 从远至近，above_keel、amplitude、wavelength 用世界像素，speed 用像素／模拟秒，可为负，parallax 为镜头平移系数。天气优先生效卡，其次预报卡。按 chip_motion 中的顺序取首个匹配芯片，未匹配用 default_motion。两者给出波幅和速度倍率。夜间默认 night，可由 night_palette 替换，航程终局夜优先用 finale。白昼和结算用 day。
 - `draft_lift_px` 按 ShipPhysics.tier.id 只抬升前浪，正常、重载、深吃水分别为 0、15、32 世界像素。天色、吃水、倍率按 transition_seconds 指数平滑。相位用 `get_effective_sim_dt()` 积分，暂停仍跟随镜头。读档时 `sync_state()` 直接对齐现场，视觉状态不写入存档。
-- `scenes/ship_hull_ornament.gd` 在 GridView 下以 Z=-1 绘制。复用 CameraRig 对 GridModel 的包围盒查询，左右下角含舷窗，右为船首，左为船尾。`grid_changed` 同步扩建、拆除、撤销及读档。上层悬挑时横梁接回底层。总览的 overview_padding_x 仅为外饰预留空间，不改变有效网格或碰撞边界。
+- `scenes/ship_hull_ornament.gd` 在 GridView 下以 `Z_LAYER.HULL_BACK` 绘制。复用 CameraRig 对 GridModel 的包围盒查询，左右下角含舷窗，右为船首，左为船尾。`grid_changed` 同步扩建、拆除、撤销及读档。上层悬挑时横梁接回底层。总览的 overview_padding_x 仅为外饰预留空间，不改变有效网格或碰撞边界。
 - `data/art_manifest.json → hull_ornaments` 的 `hull_bow_ornament`、`hull_stern_ornament` 分别指向可选 PNG。各自缺图时用 wood 配色程序化绘制。按屏幕朝向制作，建议透明画布 152×160 或等比倍图，船首锚点 (64,140)，船尾 (88,140)。登记并导入后重新进入场景生效。
 - `sea_ecology.gd` 复用海面着色器的相位和波形。ecology.landmarks 与 debris 在船后随远浪、近浪运动，fish 与 ruins 在前浪上叠加深水剪影。每组 shapes 决定轮换图案，spacing 为世界像素间距，speed 为像素/模拟秒，parallax 为镜头系数，offset 为初始相位，配色和透明度见 colors。storm 按天气 chips 或高潮夜启用，streaks_per_mpx 控制雨丝密度，interval 和 duration 控制远景闪电周期与持续秒数。全层使用 get_effective_sim_dt，暂停只更新镜头。船体外挂另在窗前、浪后补绘窗台、斜撑与铆钉。
 - `night_feedback.gd` 在结算条下沿留出 10px，按 F1 左缘或逻辑视口右缘居中摆放 `dawn_report.gd`。结算条保留水电与同伴明细，卡片汇总修补、复电、无伤奖励、当夜奉纳玉总额和 MVP 头像与贡献。关闭按钮或「下一天」均可收起，事件模态仍优先。
@@ -82,7 +95,7 @@ Godot 4.7.2 stable · M4-3b 大船交通与跨层作业 · 开发基线 c7c6d86�
 
 ### 建造与世界叠加层
 
-- BuildController 按 normal_toolbar 顺序选取首个可见常规块。工具键索引保留。左键首格沿用单击路径，结构工具和 passive_sponge 卡由 `build_stroke.gd` 对跨格运动插值并按一次按下去重。逐格复用放置检查、消费与撤销。右键从按下点移出 6 个逻辑像素后进入镜头拖动，否则释放时取消工具。
+- BuildController 按 normal_toolbar 顺序选取首个可见常规块。楼板、薄墙和拆除工具按单击处理。其余结构工具和 passive_sponge 卡由 `build_stroke.gd` 对跨格运动插值并按一次按下去重。逐格复用放置检查、消费与撤销。右键从按下点移出 6 个逻辑像素后进入镜头拖动，否则释放时取消工具。
 - `night_feedback.gd` 将 build_preview_changed、placement_rejected 的原因交给 HUD 译为鼠标旁提示。提示忽略鼠标，限制在视口内。`influence_overlay.gd` 作为 PowerOverlay 子节点读取 GridView 坐标。在已建功能块或合法预览处，电源取 FloodSystem.power_bounds，powered_pump 与有效的 compartment 被动取所在分舱 cells，按集合外缘描边。
 - 访客事件显式填写 speaker_card_id。插图优先按清单及事件目录索引解析，雾灯小舟使用 generic 下的 evt_bg_salvage_fog_lantern。
 
@@ -126,12 +139,12 @@ Godot 4.7.2 stable · M4-3b 大船交通与跨层作业 · 开发基线 c7c6d86�
 
 | 路线 | 白昼自动事件 | 祈愿 | 打捞 | 第 9 夜前普通 / 无伤 | 结算后普通 / 无伤 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 每日祈愿 | 2 | 9 | 0 | 13 / 15 | 14 / 17 |
-| 每日打捞 | 2 | 0 | 3 | 7 / 9 | 8 / 11 |
+| 每日祈愿 | 3 | 9 | 0 | 14 / 16 | 15 / 18 |
+| 每日打捞 | 3 | 0 | 4 | 9 / 11 | 10 / 13 |
 
-第 2 日整备、第 7 日《文文。新闻》各 1 玉。打捞另得第 3 日「雾礁卡壳的旧货箱」、第 5 和 8 日「避雷漂流箱」各 1 玉。祈愿每次消耗 1 AP，按 `m2_config.json → day_actions.prayer_spirit_jade` 发放玉（默认 1），并按同段 `prayer_buffs` 施加当夜增益（跳闸阈值 +8 个百分点，泵效 +5%），次日黎明移除。卡池受天气、冷却、在船名单与选择影响。终局黎明到账的玉可带入无尽。
+第 2、5、9 日的里程碑各发 1 玉。打捞另得第 3 日「雾礁卡壳的旧货箱」、第 5 和 8 日「避雷漂流箱」以及第 9 日深海鸟居各 1 玉。祈愿每次消耗 1 AP，按 `m2_config.json → day_actions.prayer_spirit_jade` 发放玉（默认 1），并按同段 `prayer_buffs` 施加当夜增益（跳闸阈值 +8 个百分点，泵效 +5%），次日黎明移除。卡池受天气、冷却、在船名单与选择影响。终局黎明到账的玉可带入无尽。
 
-专武成本按 8 张进化卡的 required_block_id 反查。荷取、琪露诺、蕾米莉亚、觉、早苗各 1 玉，灵梦、魔理沙、村纱各 2 玉，共 11 玉。另计招募每人 1～2 玉以及废料。以标准局 4 人为例，默认船长专武 2 玉，加上 3 名各花 1 玉登船和 1 玉进化的同伴，最低需 8 玉和 3 个同伴槽。
+专武成本按 14 张进化卡的 `required_block_id` 反查。另计招募每人 1～2 玉以及废料。以标准局 4 人为例，默认船长专武 2 玉，加上 3 名各花 1 玉登船和 1 玉进化的同伴，最低需 8 玉和 3 个同伴槽。
 
 样例达到最低 8 玉配装费用后，祈愿路线结余 6 / 9 玉，打捞路线结余 0 / 3 玉。祈愿提高了稳定筹玉的能力。打捞的取舍还包括卡片提供的废料、招募机会与临时效果。
 
@@ -140,7 +153,7 @@ Godot 4.7.2 stable · M4-3b 大船交通与跨层作业 · 开发基线 c7c6d86�
 - `scenes/voyage_session.gd` 协调主场景的新航行与正式槽位。`core/save_manager.gd` 处理独立的 `user://save_slot_1.json`，外层含 `schema_version: 1`、`meta`、JSON 文本 `payload` 和校验值 `sha256`。摘要含 day、voyage_mode、crew_count（含船长）、run_seed 和 saved_at_unix（秒）。M4-1 起另存 captain_id。同目录下按进程命名的临时文件写完后替换正式文件。缺失、损坏或版本不兼容时提供错误态，继续按钮置灰。
 - `payload` 复用沙盒 `export_state()/import_state()`。第 1 天开局和每日换日完成后自动保存，含胜利续航后的第 10 天。黎明快照保留本次晨间弹窗的待决选项，读档后原样继续。手动存读限可操作白昼。沉船可从同日槽恢复，退出终态冻结。回标题可继续正式槽。
 - 正常开局由场景入口生成有符号 64 位种子，统一注入天气和事件系统，夜间灾害继续由天气系统派生独立流。快照以十进制字符串保留种子、天气和灾害 RNG 状态，事件保留抽选序号。旧 F1 现场缺少顶层 run_seed 时沿用其事件种子。F1 可以输入指定种子并重开当前航程模式。
-- `scenes/navigation_overlay.gd` 提供标题、系统菜单和覆盖确认。正常启动显示标题，无头直载沿用原沙盒流程。Esc 遇到事件模态时交给事件层，有 F1 点选或建造工具时优先取消工具，随后才能开关菜单。菜单和标题暂停底层模拟及世界输入。
+- `scenes/navigation_overlay.gd` 提供标题、系统菜单和覆盖确认。14 位船长用多列网格显示头像、姓名和标签，1280×720 为 7 列 2 行，空间缩小时纵向滚动并跟随键盘焦点。正常启动显示标题，无头直载沿用原沙盒流程。Esc 遇到事件模态时交给事件层，有 F1 点选或建造工具时优先取消工具，随后才能开关菜单。菜单和标题暂停底层模拟及世界输入。
 - 无头自检通过挂树前设置 `formal_save_path` 注入临时路径，默认直载沙盒跳过正式槽。`launch_seed` 可显式锁定种子，`show_navigation` 可显式启用覆盖层以测试真实按钮。F1 现场槽继续使用自己的独立协议和路径。
 
 ## M4-2 画布、造价与分舱物理
@@ -172,10 +185,10 @@ Godot 4.7.2 stable · M4-3b 大船交通与跨层作业 · 开发基线 c7c6d86�
 
 | 问题 | 首查脚本 | 边界 |
 | --- | --- | --- |
-| 格子是否合法、舷窗在哪里 | `grid_model.gd`、`m2_deck_ops.gd` | GridModel 是唯一空间真源，左上为原点，向下为正。保留默认 `set_cell_type()` 对内圈 WINDOW 的拒绝逻辑。动态船体独立查询舷窗和漏水行，供危机系统初始化。 |
+| 格子是否合法、舷窗在哪里 | `grid_model.gd`、`m2_deck_ops.gd` | GridModel 是唯一空间真源，逻辑行从船底向上递增，画布 y 向下递增。保留默认 `set_cell_type()` 对内圈 WINDOW 的拒绝逻辑。动态船体独立查询舷窗和漏水行，供危机系统初始化。 |
 | 建造与撤销 | `scrap_economy.gd`、`build_undo_stack.gd` | 建造控制器接入网格、视图和方块目录。撤销时核对船体、废料、积水与视图刷新。 |
 | 水位、跳闸与设备被动 | `flood_system.gd` | 依赖网格、船体操作和 flood 配置。`flood.max_effective_dilution_cols` 默认 6，仅限制外部进水稀释，排水和水量守恒按真实舱容计算。 |
-| 招募、行动与寻路 | `crew_system.gd`、`crew_navigator.gd`、`crew_traits.gd` | 船员系统接入网格、船体、积水、危机和玩家。梯顶须有已建甲板或平台支撑，待命优先选地板，避免在梯井反复改道。 |
+| 招募、行动与寻路 | `crew_system.gd`、`crew_navigator.gd`、`crew_traits.gd` | 船员系统接入网格、船体、积水、危机和玩家。梯顶须有同列已建船舱，待命优先选地板，避免在梯井反复改道。 |
 | 打捞与选项结算 | `event_system.gd` | 主场景用 `build_event_context()` 构造上下文，调用 `trigger_pool()` 抽卡。选项结算查 `resolve_option()`，通过注入的经济、积水、危机、船员、天气和船体接口执行效果。弹窗见 `scenes/event_modal.gd`。 |
 
 ## 内容扩展入口
@@ -186,10 +199,11 @@ Godot 4.7.2 stable · M4-3b 大船交通与跨层作业 · 开发基线 c7c6d86�
 
 | 内容 | 当前数据源 | 读取与执行 |
 | --- | --- | --- |
-| 船员 | `data/crew/<card_id>.json`，一角一卡，共 8 张 | `core/crew_card_registry.gd` → CrewSystem 与通用词条。旧 `data/crew_cards.json` 已移除。 |
-| 事件 | `data/events/<pool>/<theme_pack>.json` | `core/event_card_registry.gd` → EventSystem。池名为 salvage、day_start、milestone。包格式为 `{"version":1,"cards":[...]}`。 |
+| 船员 | `data/crew/<card_id>.json` 与 `data/crew_evolutions/<card_id>.json` 各 14 张 | CrewCardRegistry、CrewForms、CrewSystem。选船长池 14 人，船长加同伴的实船满编仍为 8 人。 |
+| 事件 | `data/events/<pool>/` 共 71 份 JSON、92 张卡、70 张插图 | EventCardRegistry → EventSystem。池名为 salvage、day_start、milestone。主题包格式为 `{"version":1,"cards":[...]}`。 |
 | 天气 | `data/weather_cards.json` | `core/weather_card_registry.gd` → `core/weather_system.gd`。天气和事件分别注入种子。 |
-| 家具 | `data/blocks_data.json`、`data/blocks/{general,signature}/` | `entities/blocks/` 下的 BlockCatalog、BlockDefinition 提供定义，BlockVisual 按 art_key 绘制。常规建造条见 `scenes/hud.gd`，专属家具见 `data/blocks/signature/` 与左侧蓝图抽屉。 |
+| 家具 | `data/blocks_data.json`、`data/blocks/{general,signature}/`，专属目录共 11 张 | BlockCatalog、BlockDefinition 提供定义，BlockVisual 按 `art_key` 绘制。其余 3 位既有船员的专属进化依然引用里程碑家具。 |
+| 羁绊 | `data/synergies/` 共 13 张 | SynergySystem 按在船名单写入 ModifierStack。 |
 
 新增内容优先组合已有参数、条件和原子效果。禁止按具体内容 ID 写业务分支。单包不超过 500 行。新增数据驱动系统用虚构卡验证从读取到执行与显示的完整路径。
 
@@ -213,7 +227,7 @@ Godot 4.7.2 stable · M4-3b 大船交通与跨层作业 · 开发基线 c7c6d86�
 ## 表现与持久化
 
 - `core/grid_view.gd` 冻结，只读渲染。结构查询见 `core/deck_layout.gd`。新功能拆为独立类或子节点，避免向千行脚本追加子系统。
-- `entities/crew/crew_art_library.gd` 保留 `data/art_manifest.json` 的 51 条冻结登记，递归扫描 blocks 与 crew 目录。船员域图按 `crew/<card_id>/<art_key>_<pose>.png` 放置。事件弹窗由 `scenes/event_modal.gd` 递归扫描 `events/{generic,special,weather}/`，按文件 stem 查找卡面的 illustration_key。常规登船图位于 special。美术清单可显式指定插图路径。batch1～3 只读冻结。
+- `entities/crew/crew_art_library.gd` 读取 `data/art_manifest.json` 的 122 条 `sprites` 登记，并递归扫描 blocks 与 crew 目录。14 名船员的 70 个基础姿势均显式登记，旧资源沿用原文件名。70 张事件插图由 `event_illustrations` 显式登记，事件弹窗仍支持按文件名扫描扩展图。常规登船图位于 special。batch1～3 只读冻结。
 - 属性修正统一走 `core/modifier_stack.gd`，登记来源、ADD/MULT/OVERRIDE 和生命周期，保留卡片基础值。随机选择使用分域、可播种的 RandomNumberGenerator。
 - `core/` 下的 crew_system、event_system、weather_system、scrap_economy 和 modifier_stack 提供 `export_state()` / `import_state()`。F1 现场和正式槽共用沙盒状态快照，各有独立文件协议。实体和卡片依 ID 恢复，待选弹窗保留当时的选项快照，持久状态归逻辑层。
 

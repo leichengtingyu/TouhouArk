@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_koishi_drifting_black_phone",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "响个不停的漂流黑电话",
+      "body": "海面漂来一只缠着几枝湿润蔷薇的木匣，匣盖一开，里面的复古黑电话自己响了起来——铃声一声接一声，像有人在另一头等着你们接听。匣壁厚实，铜线还带着海水的咸味，木匣底压着一块防水木板。",
+      "illustration_key": "evt_bg_salvage_calm",
+      "speaker_card_id": "",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "koishi"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "dismantle_phone_box",
+          "label": "拔掉线，把木匣与铜线拆了当废料",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 7
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拆开漂流木匣，铜线与木料到手：废料 +7"
+              }
+            }
+          ]
+        },
+        {
+          "id": "answer_black_phone",
+          "label": "接起听筒，听完那句「我现在就在你背后哦」，顺手检查全船暗角电路",
+          "effect_hint": "废料 -4 · 今夜全船跳闸阈值 +12.0%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 4
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -4
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "power_trip_threshold_pct",
+                "op": "ADD",
+                "value": 12.0,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "听完那句「我现在就在你背后哦」，顺手把全船暗角电路都查了一遍：今夜跳闸阈值 +12.0%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "salvage_plank_for_hull",
+          "label": "取下匣中厚实的防水木板应急补船",
+          "effect_hint": "废料 -4 · 船体耐久 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 4
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -4
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "厚实木板补好船缝：船体耐久 +1"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

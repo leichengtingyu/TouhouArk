@@ -225,7 +225,7 @@ func _floor_columns(row: int) -> Array[int]:
 	var columns: Array[int] = []
 	for x: int in range(_grid.width):
 		var cell_type: int = _grid.get_cell_type(Vector2i(x, row))
-		if cell_type == GridModel.CellType.FLOOR or cell_type == GridModel.CellType.PARTITION:
+		if cell_type == GridModel.CellType.FLOOR:
 			columns.append(x)
 	return columns
 
@@ -265,21 +265,21 @@ func _test_power_network() -> void:
 	undo.setup(_grid, _ops, _economy, _flood, _view, _catalog, _controller)
 	_controller.bind_undo_stack(undo)
 	var old := Vector2i(7, 8)
-	var main := Vector2i(7, 5)
+	var main := Vector2i(7, 6)
 	var left := Vector2i(4, 8)
 	var right := Vector2i(10, 8)
-	var upper := Vector2i(4, 2)
-	var outer := Vector2i(11, 5)
-	var high := Vector2i(7, -1)
+	var upper := Vector2i(4, 4)
+	var outer := Vector2i(11, 6)
+	var high := Vector2i(7, 2)
 	var source := _grid.get_occupant_at(old).block_type
 	var overlay := preload("res://scenes/power_overlay_view.gd").new()
 	_view.add_child(overlay)
 	overlay.setup(_grid, _ops, _flood, _controller, _view)
 	var base_source: BlockDefinition = _flood.get_sources()[old]
 	var rect := overlay.coverage_bounds(old, base_source)
-	_check("一层电源上下 1 层仅绘制 y=4..8", base_source.power_range_y == 1 and rect.position.y == 4 and rect.end.y == 9 and not rect.has_point(upper))
-	for y: int in [2, 5]:
-		_grid.set_cell_type(Vector2i(4, y + 1), GridModel.CellType.DECK_SLAB)
+	_check("一层电源上下 1 层仅绘制 y=5..8", base_source.power_range_y == 1 and rect.position.y == 5 and rect.end.y == 9 and not rect.has_point(upper))
+	for y: int in [4, 6]:
+		_ops.get_registry().add_built_column(_grid.deck_index(y), 4)
 		_grid.set_cell_type(Vector2i(4, y), GridModel.CellType.FLOOR)
 		_grid.set_cell_type(Vector2i(4, y - 1), GridModel.CellType.FLOOR)
 	EventBus.grid_changed.emit()
@@ -294,9 +294,8 @@ func _test_power_network() -> void:
 		and _grid.get_occupant_at(old) == null and _flood.get_sources().is_empty())
 	_controller.set_mode(BuildController.BuildMode.FURNITURE)
 	# 隔离舱列，避免人为合舱改变单舱泵上限。
-	for pos: Vector2i in [main, left, right, upper, outer, high, Vector2i(3, 8), Vector2i(6, 5)]:
-		if pos.y < 8:
-			_grid.set_cell_type(pos + Vector2i.DOWN, GridModel.CellType.DECK_SLAB)
+	for pos: Vector2i in [main, left, right, upper, outer, high, Vector2i(3, 8), Vector2i(6, 6)]:
+		_ops.get_registry().add_built_column(_grid.deck_index(pos.y), pos.x)
 		_grid.set_cell_type(pos, GridModel.CellType.FLOOR)
 		_grid.set_cell_type(pos + Vector2i.UP, GridModel.CellType.FLOOR)
 	EventBus.grid_changed.emit()
@@ -425,79 +424,22 @@ func _test_config() -> void:
 # —— 水密分舱与容量归一化 ——
 
 func _test_compartments() -> void:
-	print("[step2 水密分舱]")
 	_rebuild_world()
-	_check("开局只有 1 个水密分舱", _flood.get_compartment_count() == 1)
-	var core: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
-	_check("核心破板属于同一个分舱", core != null)
-	_check("4 列 → 容量倍率 1.0", is_equal_approx(core.capacity_factor, 1.0))
-	_check("分舱总列数 4", core.total_columns == 4)
-	_check("分舱格数 8（4 列 × 2 行）", core.cells.size() == 8)
-	_check("未建区域不属于任何分舱", _flood.get_compartment_at(Vector2i(1, 1)) == null)
-	_check("拓扑信号已广播", _topology_changes > 0)
-
-	_set_scrap(4000)
-	for x: int in [3, 2, 8, 9]:
-		_controller._try_expand_deck(Vector2i(x, 8))
-	var wide: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
-	_check("扩建到 8 列仍是 1 个分舱", _flood.get_compartment_count() == 1)
-	_check("8 列 → 容量倍率 2.0", is_equal_approx(wide.capacity_factor, 2.0))
-
-	# 舱内隔墙把同一层左右两侧彻底隔断。
-	_grid.set_cell_type(Vector2i(5, 7), GridModel.CellType.PARTITION)
-	_grid.set_cell_type(Vector2i(5, 8), GridModel.CellType.PARTITION)
-	EventBus.grid_changed.emit()
-	_check("隔墙把底层分成 2 个水密舱", _flood.get_compartment_count() == 2)
-	var left: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 8))
-	var right: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(6, 8))
-	_check("隔墙左右分属不同分舱", left != null and right != null and left.id != right.id)
-	_check("隔墙格本身不属于任何分舱", _flood.get_compartment_at(Vector2i(5, 8)) == null)
-	_check("左舱 3 列 → 倍率 0.75", is_equal_approx(left.capacity_factor, 0.75))
-	_check("右舱 4 列 → 倍率 1.0", is_equal_approx(right.capacity_factor, 1.0))
-
-	# 真实合拢入口生成的隔墙同样隔断（走 M2DeckOps 正式建造入口）。
-	_rebuild_world()
-	_set_scrap(4000)
-	_ops.apply_build_ladder(Vector2i(4, 6))
-	_ops.apply_build_upper_deck(1, 4)
-	_ops.apply_build_ladder(Vector2i(7, 6))
-	_ops.apply_build_upper_deck(1, 7)
-	_ops.apply_build_upper_deck(1, 5)
-	EventBus.grid_changed.emit()
-	_check("合拢前全船 3 个分舱（底层 1 + 二层 2）", _flood.get_compartment_count() == 3)
-	_ops.apply_build_upper_deck(1, 6)
-	EventBus.grid_changed.emit()
-	_check("合拢列长出舱内隔墙", _grid.get_cell_type(Vector2i(6, 5)) == GridModel.CellType.PARTITION)
-	_check("合拢后全船仍是 3 个分舱（二层被隔墙一分为二）", _flood.get_compartment_count() == 3)
-	_check("隔墙两侧分属不同分舱",
-		_flood.get_compartment_at(Vector2i(5, 5)).id != _flood.get_compartment_at(Vector2i(7, 5)).id)
-
-	# 垂直水密：楼板 / 舱壁隔离上下两层。
-	_rebuild_world()
-	_set_scrap(4000)
-	_controller._try_build_ladder(Vector2i(4, 6))
-	_controller._try_build_upper_deck(Vector2i(4, 5))
-	_controller._try_build_upper_deck(Vector2i(5, 5))
-	var lower: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 8))
-	var upper: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 5))
-	_check("楼板隔离上下两层", lower != null and upper != null and lower.id != upper.id)
-	_check("二层 2 列 → 倍率 0.75", is_equal_approx(upper.capacity_factor, 0.75))
-	_check("梯井建立下溢链接", upper.lower_ids.has(lower.id))
-	_check("楼板格不属于任何分舱", _flood.get_compartment_at(Vector2i(5, 6)) == null)
-
-	_controller._try_build_hull_wall(Vector2i(6, 6))
-	_check("承重舱壁同样垂直水密", _flood.get_compartment_at(Vector2i(6, 6)) == null)
-	_check("舱壁不合并上下层", _flood.get_compartment_count() == 2)
-
-	# 挑高开口把上下两层合并成同一个大水密舱，总列数叠加。
-	_check("拆楼板打通挑高", _controller._try_remove_m2(Vector2i(5, 6)))
-	_check("挑高开口格生效", _grid.get_cell_type(Vector2i(5, 6)) == GridModel.CellType.ATRIUM_OPEN)
-	_check("挑高合并后只剩 1 个分舱", _flood.get_compartment_count() == 1)
-	var merged: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
-	_check("合并后总列数叠加（4 + 2 = 6）", merged.total_columns == 6)
-	_check("6 列 → 容量倍率 1.5", is_equal_approx(merged.capacity_factor, 1.5))
-	_check("开口格属于合并后的分舱", _flood.get_compartment_at(Vector2i(5, 6)) != null)
-	_check("合并后梯井链接失效", merged.lower_ids.is_empty())
+	_set_scrap(5000)
+	var a := Vector2i(4, 8)
+	var b := Vector2i(5, 8)
+	_check("初始一舱", _flood.get_compartment_count() == 1 and _flood.get_compartment_at(a).cells.size() == 8)
+	_check("加墙", _controller._try_build_partition(b))
+	_check("两舱完整保留格", _flood.get_compartment_count() == 2 and _flood.get_compartment_at(a).cells.size() == 2)
+	_check("上下半格都隔水", _flood.get_compartment_at(a + Vector2i.UP) != _flood.get_compartment_at(b + Vector2i.UP))
+	_check("拆墙合舱", _controller.remove_partition(b) and _flood.get_compartment_count() == 1)
+	for x in [4, 7]:
+		_check("上层独立舱", _controller._try_build_upper_deck(Vector2i(x, 6)))
+	_check("三舱", _flood.get_compartment_count() == 3)
+	_check("梯子不连水", _controller._try_build_ladder(a) and _flood.get_compartment_count() == 3)
+	_check("打通左舱", _controller._try_toggle_floor(Vector2i(4, 6)) and _flood.get_compartment_count() == 2)
+	_check("只有左侧共享水体", _flood.get_compartment_at(a) == _flood.get_compartment_at(Vector2i(4, 5))
+		and _flood.get_compartment_at(a) != _flood.get_compartment_at(Vector2i(7, 6)))
 
 
 func _test_capacity_clamp() -> void:
@@ -511,7 +453,7 @@ func _test_capacity_clamp() -> void:
 		_controller._try_build_upper_deck(Vector2i(x, 5))
 	_check("底层 8 列", _floor_columns(8).size() == 8)
 	_check("二层 8 列", _floor_columns(5).size() == 8)
-	_check("拆楼板合并上下两层", _controller._try_remove_m2(Vector2i(3, 6)))
+	_check("拆楼板合并上下两层", _controller._try_toggle_floor(Vector2i(3, 6)))
 	var merged: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
 	_check("合并后总列数 16", merged.total_columns == 16)
 	_check("16 列 → 容量倍率钳制到上限 2.5", is_equal_approx(merged.capacity_factor, 2.5))
@@ -521,10 +463,8 @@ func _test_capacity_clamp() -> void:
 	_set_scrap(4000)
 	for x: int in [3, 2, 8, 9]:
 		_controller._try_expand_deck(Vector2i(x, 8))
-	_grid.set_cell_type(Vector2i(4, 7), GridModel.CellType.PARTITION)
-	_grid.set_cell_type(Vector2i(4, 8), GridModel.CellType.PARTITION)
-	_grid.set_cell_type(Vector2i(6, 7), GridModel.CellType.PARTITION)
-	_grid.set_cell_type(Vector2i(6, 8), GridModel.CellType.PARTITION)
+	_ops.apply_build_partition(Vector2i(5, 8))
+	_ops.apply_build_partition(Vector2i(6, 8))
 	EventBus.grid_changed.emit()
 	var single: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
 	_check("隔墙夹出 1 列分舱", single != null and single.total_columns == 1)
@@ -532,53 +472,30 @@ func _test_capacity_clamp() -> void:
 
 
 func _test_ladder_overflow() -> void:
-	print("[step2 梯井下溢]")
 	_rebuild_world()
-	_set_scrap(4000)
-	_controller._try_build_ladder(Vector2i(4, 6))
-	_controller._try_build_upper_deck(Vector2i(4, 5))
-	var upper: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 5))
-	var lower: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 8))
-
-	_flood.set_level_at(Vector2i(4, 5), 50.0)
-	_flood.add_raw_water(Vector2i(4, 5), 3.0)
-	_check("水位 < 85% 时梯井保持上下分舱独立", is_equal_approx(lower.level, 0.0))
-	_check("上层正常蓄水", upper.level > 50.0)
-
-	_flood.set_level_at(Vector2i(4, 5), 85.0)
-	_flood.add_raw_water(Vector2i(4, 5), 4.0)
-	_check("上层 >= 85% 时不再上涨", is_equal_approx(upper.level, 85.0))
-	_check("多余水量经梯井下溢到正下方分舱", is_equal_approx(lower.level, 4.0))
+	_set_scrap(5000)
+	var upper := Vector2i(4, 6)
+	_check("二层与梯子", _controller._try_build_upper_deck(upper) and _controller._try_build_ladder(upper + Vector2i.DOWN))
+	_flood.set_level_at(upper, 99.0)
+	_flood.add_raw_water(upper, 100)
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_flood.advance(10.0)
+	_check("梯口无下渗或溢流", _flood.get_level_at(upper) == 100 and _flood.get_level_at(Vector2i(4, 8)) == 0)
 
 
 func _test_water_conservation() -> void:
-	print("[step2 重新分舱水量守恒]")
 	_rebuild_world()
-	_flood.set_phase(GameCycle.Phase.NIGHT)
-	_flood.set_level_at(Vector2i(5, 8), 60.0)
-	var before_raw: float = _flood.get_compartment_at(Vector2i(5, 8)).level * _flood.get_compartment_at(Vector2i(5, 8)).capacity_factor
-	_check("分舱原始水量 60", is_equal_approx(before_raw, 60.0))
+	_set_scrap(5000)
+	var a := Vector2i(4, 8)
+	var b := Vector2i(6, 8)
+	_flood.add_cell_volume(a, 3)
+	_controller._try_build_partition(b)
+	_check("分舱守恒", _flood.get_compartment_at(a).volume() == 1.5 and _flood.get_compartment_at(b).volume() == 1.5)
+	_controller.remove_partition(b)
+	_check("合舱守恒", _flood.get_compartment_at(a).volume() == 3)
+	_controller._try_expand_deck(Vector2i(8, 8))
+	_check("扩舱守恒", is_equal_approx(_flood.get_compartment_at(a).volume(), 3))
 
-	# 黑夜中紧急加装隔墙，触发重新分舱。
-	_grid.set_cell_type(Vector2i(5, 7), GridModel.CellType.PARTITION)
-	_grid.set_cell_type(Vector2i(5, 8), GridModel.CellType.PARTITION)
-	EventBus.grid_changed.emit()
-	var left: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 8))
-	var right: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(6, 8))
-	var after_raw: float = left.level * left.capacity_factor + right.level * right.capacity_factor
-	_check("重新分舱后水量守恒（不消失不翻倍）", is_equal_approx(after_raw, before_raw))
-	_check("按原格子比例迁移（左 2 格 / 右 4 格）",
-		is_equal_approx(left.level * left.capacity_factor, 20.0) and is_equal_approx(right.level * right.capacity_factor, 40.0))
-
-	# 拆掉隔墙重新合并：水量同样守恒。
-	_grid.set_cell_type(Vector2i(5, 7), GridModel.CellType.FLOOR)
-	_grid.set_cell_type(Vector2i(5, 8), GridModel.CellType.FLOOR)
-	EventBus.grid_changed.emit()
-	var merged: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
-	_check("合并后水量守恒", is_equal_approx(merged.level * merged.capacity_factor, before_raw))
-
-
-# —— 进水与防撞联动 ——
 
 func _test_inflow() -> void:
 	print("[step2 进水来源]")
@@ -773,7 +690,7 @@ func _test_flood_immunity() -> void:
 	_rebuild_world()
 	_set_scrap(900)
 	_controller.set_phase(GameCycle.Phase.DAY)
-	_check("架梯子 (4,6)", _controller._try_build_ladder(Vector2i(4, 6)))
+	_check("架梯子", _ops.apply_build_upper_deck(1, 4) and _controller._try_build_ladder(Vector2i(4, 7)))
 	_check("舱内二层平台 (5,7)", _controller._try_build_platform(Vector2i(5, 7)))
 	_check("连续平台 (6,7)", _controller._try_build_platform(Vector2i(6, 7)))
 	_player.set_active(true)
@@ -943,394 +860,64 @@ func _test_view_layer() -> void:
 	_controller._try_build_ladder(Vector2i(4, 6))
 	_controller._try_build_upper_deck(Vector2i(4, 5))
 	_controller._try_build_upper_deck(Vector2i(5, 5))
-	_check("拆楼板打通挑高", _controller._try_remove_m2(Vector2i(5, 6)))
-	_check("挑高开口格已生效", _grid.get_cell_type(Vector2i(5, 6)) == GridModel.CellType.ATRIUM_OPEN)
-	_check("挑高开口不套独立内框线", not _frame_visible(Vector2i(5, 6)))
-	_check("挑高开口底色与舱内背景一致", _cell_color(Vector2i(5, 6)) == GridView.COLOR_INTERIOR)
+	_check("拆楼板打通挑高", _controller._try_toggle_floor(Vector2i(5, 6)))
+	_check("挑高开口格已生效", _grid.open_floors.has(Vector2i(5, 6)))
+	_check("开口没有梁", not _view.has_floor_beam_at(Vector2i(5, 6)))
 	_check("普通舱内格仍保留内框线", _frame_visible(Vector2i(5, 7)))
 
 
 # —— M2 Step 2b：梯井爬梯手感微调 ——
 
 func _test_ladder_feel() -> void:
-	print("[step2b 梯口跨层与顺滑连步爬梯]")
-	# 1. 站在层间过渡行 LADDER 上按左右键：邻格为 DECK_SLAB 且其正上方有可站立地板时自动跨上。
 	_rebuild_world()
-	_set_scrap(4000)
-	_check("架左侧梯子 (4,6)", _controller._try_build_ladder(Vector2i(4, 6)))
-	_check("建二层甲板 (4,5)", _controller._try_build_upper_deck(Vector2i(4, 5)))
-	_check("建二层甲板 (5,5)", _controller._try_build_upper_deck(Vector2i(5, 5)))
-	_check("(5,6) 是默认楼板 DECK_SLAB", _grid.get_cell_type(Vector2i(5, 6)) == GridModel.CellType.DECK_SLAB)
-	_check("(5,5) 是上层地板 FLOOR", _grid.get_cell_type(Vector2i(5, 5)) == GridModel.CellType.FLOOR)
-
+	_set_scrap(5000)
+	_controller._try_build_upper_deck(Vector2i(5, 6))
+	_controller._try_build_ladder(Vector2i(5, 7))
 	_player.set_active(true)
-	_check("单步走到梯子列 (4,8)", _player.try_move(Vector2i(-1, 0)))
-	_player.advance(2.0)
-	_check("单步进入梯井 (4,7)（兼容现有单步行为）", _player.try_move(Vector2i(0, -1)))
-	_player.advance(2.0)
-	_check("单步停在梯井 (4,7)", _player.get_grid_cell() == Vector2i(4, 7))
-	_check("单步爬上过渡行梯子 (4,6)", _player.try_move(Vector2i(0, -1)))
-	_player.advance(2.0)
-	_check("位于过渡行梯子 (4,6)", _player.get_grid_cell() == Vector2i(4, 6))
+	for y in [7, 6]:
+		_check("逐格爬升", _player.try_move(Vector2i.UP))
+		_player.advance(1.0)
+		_check("逐格落点", _player.get_grid_cell() == Vector2i(5, y))
+	_check("拒绝上天", not _player.try_move(Vector2i.UP))
+	_check("未扩建区不可横移", not _player.try_move(Vector2i.LEFT))
+	for y in [7, 8]:
+		_check("逐格下降", _player.try_move(Vector2i.DOWN))
+		_player.advance(1.0)
+		_check("下梯落点", _player.get_grid_cell() == Vector2i(5, y))
 
-	# 负向：左侧 (3,6) 是 VOID，按左键不得跨出。
-	_check("邻格为 VOID 时按左键拒绝", not _player.try_move(Vector2i(-1, 0)))
-	_check("仍停在梯子 (4,6)", _player.get_grid_cell() == Vector2i(4, 6))
-
-	# 正向（向右）：右侧 (5,6) 是 DECK_SLAB，上方 (5,5) 可站立 → 自动协助跨上 (5,5)。
-	_check("梯子格按右键协助跨上邻侧 DECK_SLAB 上方地板", _player.try_move(Vector2i(1, 0)))
-	_player.advance(2.0)
-	_check("落点到达上层地板 (5,5)", _player.get_grid_cell() == Vector2i(5, 5))
-
-	# 正向（向左）：在右侧梯子 (7,6) 按左键协助跨上左侧 (6,5)。
-	_rebuild_world()
-	_set_scrap(4000)
-	_controller._try_build_ladder(Vector2i(7, 6))
-	_controller._try_build_upper_deck(Vector2i(7, 5))
-	_controller._try_build_upper_deck(Vector2i(6, 5))
-	_check("(6,6) 是 DECK_SLAB", _grid.get_cell_type(Vector2i(6, 6)) == GridModel.CellType.DECK_SLAB)
-	_player.set_active(true)
-	_player.try_move(Vector2i(1, 0))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(1, 0))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_check("位于右侧梯子 (7,6)", _player.get_grid_cell() == Vector2i(7, 6))
-	_check("右侧梯子按左键协助跨上 (6,5)", _player.try_move(Vector2i(-1, 0)))
-	_player.advance(2.0)
-	_check("落点到达上层地板 (6,5)", _player.get_grid_cell() == Vector2i(6, 5))
-
-	# 2. 正上方为阻挡家具 / 隔墙 / 虚空，或邻格是 HULL_WALL 时拒绝；正上方为 PLATFORM 时允许。
-	_rebuild_world()
-	_set_scrap(4000)
-	_controller._try_build_ladder(Vector2i(4, 6))
-	_controller._try_build_upper_deck(Vector2i(4, 5))
-	_controller._try_build_upper_deck(Vector2i(5, 5))
-	_check("在 (5,5) 放置阻挡防撞箱", _place_block(&"crate_1x1", Vector2i(5, 5)))
-	_player.set_active(true)
-	_player.try_move(Vector2i(-1, 0))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_check("位于 (4,6)", _player.get_grid_cell() == Vector2i(4, 6))
-	_check("上层格被阻挡箱占住时拒绝跨上", not _player.try_move(Vector2i(1, 0)))
-
-	# 拆除防撞箱后改放隔墙 PARTITION：同样拒绝。
-	_controller.set_phase(GameCycle.Phase.DAY)
-	_controller._try_remove_m2(Vector2i(5, 5))
-	_grid.set_cell_type(Vector2i(5, 5), GridModel.CellType.PARTITION)
-	_check("上层格是隔墙 PARTITION 时拒绝跨上", not _player.try_move(Vector2i(1, 0)))
-
-	# 邻格是 HULL_WALL（非 DECK_SLAB）且上方是 FLOOR：拒绝跨上。
-	_grid.set_cell_type(Vector2i(5, 5), GridModel.CellType.FLOOR)
-	_grid.set_cell_type(Vector2i(5, 6), GridModel.CellType.HULL_WALL)
-	_check("邻格是 HULL_WALL 而非 DECK_SLAB 时拒绝跨上", not _player.try_move(Vector2i(1, 0)))
-
-	# 邻格是 DECK_SLAB，上方是 VOID（无上层地板也无 PLATFORM）：拒绝跨上。
-	_grid.set_cell_type(Vector2i(5, 6), GridModel.CellType.DECK_SLAB)
-	_grid.set_cell_type(Vector2i(5, 5), GridModel.CellType.VOID)
-	_check("DECK_SLAB 上方为 VOID 时拒绝跨上", not _player.try_move(Vector2i(1, 0)))
-
-	# 邻格是 DECK_SLAB，上方铺有 PLATFORM：允许跨上该 PLATFORM。
-	_grid.set_platform(Vector2i(5, 5), true)
-	_check("DECK_SLAB 上方有合法 PLATFORM 时协助跨上", _player.try_move(Vector2i(1, 0)))
-	_player.advance(2.0)
-	_check("落点到达上层 PLATFORM (5,5)", _player.get_grid_cell() == Vector2i(5, 5))
-
-	# 3. 持续按住上下方向键顺滑连步爬梯（跨多层无停顿 + 顶底钳制 + 中途松开 + 平台不误连步）。
-	_rebuild_world()
-	_set_scrap(4000)
-	_controller._try_build_ladder(Vector2i(4, 6))
-	_controller._try_build_upper_deck(Vector2i(4, 5))
-	_controller._try_build_ladder(Vector2i(4, 3))
-	_controller._try_build_upper_deck(Vector2i(4, 2))
-	_player.set_active(true)
-	_player.try_move(Vector2i(-1, 0))
-	_player.advance(2.0)
-	_check("站在双层梯井底部 (4,8)", _player.get_grid_cell() == Vector2i(4, 8))
-
-	# 按住上键，以 60fps 小步推进：必须逐帧顺滑上升、依次经过各格直达 Deck 2 (4,2)。
-	_player.set_climb_hold(-1)
-	var visited_up: Array[Vector2i] = [_player.get_grid_cell()]
-	var stalled_frames: int = 0
-	for _frame: int in range(200):
-		var before_y: float = _player.position.y
-		_player.advance(0.016)
-		var cell_now: Vector2i = _player.get_grid_cell()
-		if visited_up[visited_up.size() - 1] != cell_now:
-			visited_up.append(cell_now)
-		if cell_now == Vector2i(4, 2) and not _player.is_moving():
-			break
-		if _player.position.y >= before_y - 0.01:
-			stalled_frames += 1
-	_check("按住上键连步直达 Deck 2 (4,2)", _player.get_grid_cell() == Vector2i(4, 2))
-	_check("连步爬梯过程逐帧顺滑无卡顿帧", stalled_frames == 0)
-	_check("依次经过梯井与梯子全路径",
-		visited_up == [
-			Vector2i(4, 8), Vector2i(4, 7), Vector2i(4, 6),
-			Vector2i(4, 5), Vector2i(4, 4), Vector2i(4, 3), Vector2i(4, 2)
-		])
-	_player.advance(0.5)
-	_check("到达顶层后继续按住上键保持钳制在 (4,2)", _player.get_grid_cell() == Vector2i(4, 2) and not _player.is_moving())
-
-	# 按住下键连步下楼：从 Deck 2 直达 Deck 0 (4,8)。
-	_player.set_climb_hold(1)
-	_player.advance(3.0)
-	_check("按住下键连步直达 Deck 0 (4,8)", _player.get_grid_cell() == Vector2i(4, 8) and not _player.is_moving())
-
-	# 中途松开上键：完成当前步后停在该格，不再继续连步。
-	_player.set_climb_hold(-1)
-	_player.advance(0.1)
-	_check("开始连步后处于移动中", _player.is_moving())
-	_player.set_climb_hold(0)
-	_player.advance(2.0)
-	_check("中途松开上键后停在梯井 (4,7)", _player.get_grid_cell() == Vector2i(4, 7) and not _player.is_moving())
-
-	# 站在舱内高架平台上按住下键：不把平台落穿当成自动连步爬梯。
-	_controller.set_phase(GameCycle.Phase.DAY)
-	_check("在 (5,7) 铺高架平台", _controller._try_build_platform(Vector2i(5, 7)))
-	_check("从梯井 (4,7) 水平踏上平台 (5,7)", _player.try_move(Vector2i(1, 0)))
-	_player.advance(2.0)
-	_check("站在平台 (5,7)", _player.get_grid_cell() == Vector2i(5, 7))
-	_player.set_climb_hold(1)
-	_player.advance(1.0)
-	_check("高架平台上按住下键不自动连步落穿", _player.get_grid_cell() == Vector2i(5, 7))
-	_player.set_climb_hold(0)
-	_check("平台单步落穿仍兼容", _player.try_move(Vector2i(0, 1)))
-	_player.advance(2.0)
-	_check("单步落穿到 (5,8)", _player.get_grid_cell() == Vector2i(5, 8))
-
-	# 冻结时自动清空持续爬梯状态。
-	_player.try_move(Vector2i(-1, 0))
-	_player.advance(2.0)
-	_player.set_climb_hold(-1)
-	_player.set_active(false)
-	_player.advance(1.0)
-	_check("冻结状态下按住上键不移动", _player.get_grid_cell() == Vector2i(4, 8))
-
-
-# —— M2 Step 2b-1：y_slab 连爬无卡顿、梯口楼层吸附、半空离梯自然下落 ——
 
 func _test_ladder_2b1_feel() -> void:
-	print("[step2b-1 y_slab 跨层与梯口吸附/离梯闭环]")
-
-	# 1. 经过 y_slab 夹层 + 旁侧挑高开口/承重舱壁时，W/S 连续跨越多层匀速无卡顿。
 	_rebuild_world()
-	_set_scrap(4000)
-	_check("架设一层梯子 (4,6)", _controller._try_build_ladder(Vector2i(4, 6)))
-	_check("加盖二层 (4,5)", _controller._try_build_upper_deck(Vector2i(4, 5)))
-	_check("加盖二层 (5,5)", _controller._try_build_upper_deck(Vector2i(5, 5)))
-	_check("加盖二层 (6,5)", _controller._try_build_upper_deck(Vector2i(6, 5)))
-	_check("拆 (5,6) 打通挑高开口", _controller._try_remove_m2(Vector2i(5, 6)))
-	_check("架设二层梯子 (4,3)", _controller._try_build_ladder(Vector2i(4, 3)))
-	_check("加盖三层 (4,2)", _controller._try_build_upper_deck(Vector2i(4, 2)))
-	_check("加盖三层 (5,2)", _controller._try_build_upper_deck(Vector2i(5, 2)))
-	_check("加盖三层 (6,2)", _controller._try_build_upper_deck(Vector2i(6, 2)))
-	_check("(6,3) 改建为承重舱壁 HULL_WALL", _controller._try_build_hull_wall(Vector2i(6, 3)))
-	_check("(5,6) 确认为 ATRIUM_OPEN", _grid.get_cell_type(Vector2i(5, 6)) == GridModel.CellType.ATRIUM_OPEN)
-	_check("(6,3) 确认为 HULL_WALL", _grid.get_cell_type(Vector2i(6, 3)) == GridModel.CellType.HULL_WALL)
-
+	_set_scrap(5000)
+	for deck in [1, 2, 3]:
+		_ops.apply_build_upper_deck(deck, 5)
+		_check("连续梯段", _ops.apply_build_ladder(Vector2i(5, _ops.get_decks()[deck - 1].window_row)))
 	_player.set_active(true)
-	_player.try_move(Vector2i(-1, 0))
-	_player.advance(2.0)
-	_check("位于底层梯列 (4,8)", _player.get_grid_cell() == Vector2i(4, 8))
-
 	_player.set_climb_hold(-1)
-	var up_stalls: int = 0
-	for _frame: int in range(200):
-		var prev_y: float = _player.position.y
-		_player.advance(0.016)
-		if _player.get_grid_cell() == Vector2i(4, 2) and not _player.is_moving():
-			break
-		if _player.position.y >= prev_y - 0.01:
-			up_stalls += 1
-	_check("旁侧有挑高与舱壁时 W 连续跨层直达三层 (4,2)", _player.get_grid_cell() == Vector2i(4, 2))
-	_check("连续上爬经过 y_slab 无任何卡顿帧", up_stalls == 0)
-
+	_player.try_move(Vector2i.UP)
+	for i in 120:
+		_player.advance(0.05)
+	_check("连续爬梯到最高已建层", _player.get_grid_cell() == Vector2i(5, 2))
 	_player.set_climb_hold(1)
-	var down_stalls: int = 0
-	for _frame: int in range(200):
-		var prev_y: float = _player.position.y
-		_player.advance(0.016)
-		if _player.get_grid_cell() == Vector2i(4, 8) and not _player.is_moving():
-			break
-		if _player.position.y <= prev_y + 0.01:
-			down_stalls += 1
-	_player.set_climb_hold(0)
-	_check("按住 S 连续跨层下梯直达一层 (4,8)", _player.get_grid_cell() == Vector2i(4, 8))
-	_check("连续下爬经过 y_slab 无任何卡顿帧", down_stalls == 0)
-
-	# 2. 梯口楼层吸附容错（偏移约 0.3–0.4 格时按 A/D 自动吸附到目标地板平面并横向迈出）。
-	_rebuild_world()
-	_set_scrap(4000)
-	_controller._try_build_ladder(Vector2i(4, 6))
-	_controller._try_build_upper_deck(Vector2i(4, 5))
-	_controller._try_build_upper_deck(Vector2i(5, 5))
-	_controller._try_build_upper_deck(Vector2i(6, 5))
-	_player.set_active(true)
-	_player.try_move(Vector2i(-1, 0))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_check("停在过渡行梯子 (4,6)", _player.get_grid_cell() == Vector2i(4, 6))
-
-	# 2a. 向二层上爬中途距 (4,5) 约 0.35 格时按右键（D）：触发楼层吸附并走到 (5,5)。
-	_check("开始向上爬往二层 (4,5)", _player.try_move(Vector2i(0, -1)))
-	_player.advance(0.19)
-	var offset_to_deck1: float = (_player.position.y - _player._cell_to_position(Vector2i(4, 5)).y) / float(_grid.cell_size)
-	_check("偏移处于 0.3~0.4 格容差区间", offset_to_deck1 >= 0.30 and offset_to_deck1 <= 0.40)
-	_check("偏移 0.35 格时按右键触发楼层吸附", _player.try_move(Vector2i(1, 0)))
-	_player.advance(2.0)
-	_check("吸附并走出到达二层地板 (5,5)", _player.get_grid_cell() == Vector2i(5, 5) and not _player.is_moving())
-	_check("吸附后脚部准确对齐二层地板平面", is_equal_approx(_player.position.y, _player._cell_to_position(Vector2i(5, 5)).y))
-	_check("切回行走状态后可继续右行到 (6,5)", _player.try_move(Vector2i(1, 0)))
-	_player.advance(2.0)
-	_check("顺利走到 (6,5)", _player.get_grid_cell() == Vector2i(6, 5))
-
-	# 2b. 向一层下爬中途距 (4,8) 约 0.35 格时按右键：吸附落回一层地板 (5,8)。
-	_player.try_move(Vector2i(-1, 0))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(-1, 0))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, 1))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, 1))
-	_player.advance(2.0)
-	_check("位于一层梯井 (4,7)", _player.get_grid_cell() == Vector2i(4, 7))
-	_check("开始向下爬往一层 (4,8)", _player.try_move(Vector2i(0, 1)))
-	_player.advance(0.19)
-	var offset_to_deck0: float = (_player._cell_to_position(Vector2i(4, 8)).y - _player.position.y) / float(_grid.cell_size)
-	_check("距一层地板偏移处于 0.3~0.4 格区间", offset_to_deck0 >= 0.30 and offset_to_deck0 <= 0.40)
-	_check("距一层 0.35 格时按右键触发楼层吸附", _player.try_move(Vector2i(1, 0)))
-	_player.advance(2.0)
-	_check("吸附并走出到达一层地板 (5,8)", _player.get_grid_cell() == Vector2i(5, 8) and not _player.is_moving())
-	_check("吸附后脚部准确对齐一层地板平面", is_equal_approx(_player.position.y, _player._cell_to_position(Vector2i(5, 8)).y))
-
-	# 2c. 吸附方向正对隔墙 PARTITION 时拒绝穿墙且保持继续爬梯响应。
-	_controller.set_phase(GameCycle.Phase.DAY)
-	_grid.set_cell_type(Vector2i(5, 5), GridModel.CellType.PARTITION)
-	_player.try_move(Vector2i(-1, 0))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_check("开始上爬靠近隔墙行", _player.try_move(Vector2i(0, -1)))
-	_player.advance(0.19)
-	_check("吸附方向正对隔墙 PARTITION 时拒绝穿墙", not _player.try_move(Vector2i(1, 0)))
-	_player.advance(2.0)
-	_check("被隔墙拒绝后仍继续爬达 (4,5)", _player.get_grid_cell() == Vector2i(4, 5))
-
-	# 3. 半空/非楼层格（挑高梯井格与 y_slab 旁邻挑高开口）按 A/D 脱离下落，不再僵死。
-	_rebuild_world()
-	_set_scrap(4000)
-	_controller._try_build_ladder(Vector2i(4, 6))
-	_controller._try_build_upper_deck(Vector2i(4, 5))
-	_controller._try_build_upper_deck(Vector2i(5, 5))
-	_controller._try_remove_m2(Vector2i(5, 6))
-	_player.set_active(true)
-	_player.try_move(Vector2i(-1, 0))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_check("停在挑高梯井半空 (4,7)", _player.get_grid_cell() == Vector2i(4, 7))
-
-	# 3a. 左侧 (3,7) 是船体最外缘舷窗 WINDOW 且 (3,8) 是 VOID：拒绝穿窗且不掉进海里，仍可继续爬梯。
-	_check("半空左侧正对实心舷窗 WINDOW 时拒绝穿墙", not _player.try_move(Vector2i(-1, 0)))
-	_check("被舷窗阻挡后仍停在梯井 (4,7)", _player.get_grid_cell() == Vector2i(4, 7))
-	_check("被阻挡后仍可即时向上爬到 (4,6)", _player.try_move(Vector2i(0, -1)))
-	_player.advance(2.0)
-	_check("到达 y_slab 梯格 (4,6)", _player.get_grid_cell() == Vector2i(4, 6))
-
-	# 3b. 在 y_slab 梯格 (4,6) 旁邻挑高开口 (5,6) 按右键：主动松梯脱离并自然落回底层地板 (5,8)。
-	_check("y_slab 旁邻挑高开口按右键主动松梯脱离", _player.try_move(Vector2i(1, 0)))
-	_check("进入离梯重力下落状态", _player.is_falling() and _player.is_moving())
-	var fall_frames: int = 0
-	var moved_right_while_falling: bool = false
-	var moved_down_while_falling: bool = false
-	var init_pos: Vector2 = _player.position
-	for _frame: int in range(180):
-		_player.advance(0.016)
-		fall_frames += 1
-		if _player.position.x > init_pos.x + 1.0:
-			moved_right_while_falling = true
-		if _player.position.y > init_pos.y + 1.0:
-			moved_down_while_falling = true
-		if not _player.is_falling() and not _player.is_moving():
-			break
-	_check("下落过程中先产生轻度横向位移并受重力下坠", moved_right_while_falling and moved_down_while_falling)
-	_check("从 y_slab 脱离后自然落回底层地板 (5,8)", _player.get_grid_cell() == Vector2i(5, 8) and fall_frames < 180)
-	_check("落地后站稳且位置精确对齐地板", _player.is_on_solid_cell() and is_equal_approx(_player.position.y, _player._cell_to_position(Vector2i(5, 8)).y))
-	_check("落地后可立即向左走回梯底 (4,8)", _player.try_move(Vector2i(-1, 0)))
-	_player.advance(2.0)
-	_check("回到梯底 (4,8) 并可重新起爬", _player.get_grid_cell() == Vector2i(4, 8) and _player.try_move(Vector2i(0, -1)))
-	_player.advance(2.0)
-	_check("重新爬回梯井 (4,7)", _player.get_grid_cell() == Vector2i(4, 7))
-
-	# 3c. 在挑高半空梯井 (4,7) 按右键：直接松梯落回下方地板 (5,8)，绝不僵停在半空。
-	_check("在挑高半空梯井 (4,7) 按右键脱离梯子", _player.try_move(Vector2i(1, 0)))
-	_check("进入重力下落状态", _player.is_falling())
-	_player.advance(2.0)
-	_check("半空梯井脱离后顺利落回地板 (5,8)", _player.get_grid_cell() == Vector2i(5, 8) and not _player.is_falling())
-
-	# 3d. y_slab 旁邻为承重舱壁 HULL_WALL 时拒绝横穿，但上下爬梯保持即时响应。
-	_rebuild_world()
-	_set_scrap(4000)
-	_controller._try_build_ladder(Vector2i(4, 6))
-	_controller._try_build_upper_deck(Vector2i(4, 5))
-	_controller._try_build_upper_deck(Vector2i(5, 5))
-	_check("在 (5,6) 改建承重舱壁 HULL_WALL", _controller._try_build_hull_wall(Vector2i(5, 6)))
-	_player.set_active(true)
-	_player.try_move(Vector2i(-1, 0))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_player.try_move(Vector2i(0, -1))
-	_player.advance(2.0)
-	_check("停在 y_slab 梯格 (4,6)", _player.get_grid_cell() == Vector2i(4, 6))
-	_check("旁邻为承重舱壁 HULL_WALL 时拒绝穿墙", not _player.try_move(Vector2i(1, 0)))
-	_check("被 HULL_WALL 拒绝后仍可即时上爬二层 (4,5)", _player.try_move(Vector2i(0, -1)))
-	_player.advance(2.0)
-	_check("顺利上达二层 (4,5)", _player.get_grid_cell() == Vector2i(4, 5))
-	_player.set_active(false)
+	_player.try_move(Vector2i.DOWN)
+	for i in 120:
+		_player.advance(0.05)
+	_check("连续下降到底舱", _player.get_grid_cell() == Vector2i(5, 8))
 
 
-## M2 Step 2b-2 —— 覆盖室外梯子建上层后的分舱合并与水位守恒验证。
 func _test_upper_over_ladder_flood_merge() -> void:
-	print("[step2b-2 覆盖梯子建上层后的分舱合并与水位迁移]")
 	_rebuild_world()
-	_set_scrap(4000)
-	_controller._try_build_ladder(Vector2i(4, 6))
-	_controller._try_build_upper_deck(Vector2i(4, 5))
-	_controller._try_build_ladder(Vector2i(6, 6))
-	_controller._try_build_upper_deck(Vector2i(6, 5))
-	_flood.set_level_at(Vector2i(4, 5), 40.0)
-	var before_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 5))
-	var before_raw: float = before_comp.level * before_comp.capacity_factor
-	_check("扩建前 (4,5) 与 (6,5) 属于不同分舱", before_comp.id != _flood.get_compartment_at(Vector2i(6, 5)).id)
-
-	# 在中间列 (5,6) 先有梯子（并模拟室外梯占位 (5,4..5)），再扩建上层 (5,5)。
-	_controller._try_build_ladder(Vector2i(5, 6))
-	_grid.set_cell_type(Vector2i(5, 4), GridModel.CellType.LADDER)
-	_grid.set_cell_type(Vector2i(5, 5), GridModel.CellType.LADDER)
-	_check("中间列允许上层扩建覆盖已有梯子", _controller._try_build_upper_deck(Vector2i(5, 5)))
-	_check("新建列仍保留过渡梯 (5,6)", _grid.is_ladder(Vector2i(5, 6)))
-	# 因为 (5,4..5) 原本有梯子，未生成隔墙，三列直接合拢为同一二层分舱且总水量守恒。
-	var comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 5))
-	_check("覆盖梯子后 (4,5)(5,5)(6,5) 合并进同一分舱", comp != null and comp.total_columns == 3)
-	_check("合并后各列水位一致且总水量守恒",
-		is_equal_approx(_flood.get_level_at(Vector2i(4, 5)), _flood.get_level_at(Vector2i(6, 5))) \
-		and is_equal_approx(comp.level * comp.capacity_factor, before_raw))
+	_set_scrap(5000)
+	var p := Vector2i(5, 6)
+	_check("先扩舱", _controller._try_build_upper_deck(p))
+	_check("上层注水", _flood.get_compartment_at(p) != null)
+	_flood.add_cell_volume(p, 1.5)
+	_check("搭梯不合舱", _controller._try_build_ladder(p + Vector2i.DOWN) and _flood.get_compartment_count() == 2)
+	_check("开板才合舱", _controller._try_toggle_floor(p) and _flood.get_compartment_count() == 1)
+	_check("重力下落", not _flood.get_compartment_at(p).fills().has(p))
+	_check("补板无凭空回水", _controller._try_toggle_floor(p) and _flood.get_level_at(p) == 0.0)
 
 
-## M2 Step 2b-3 —— 破窗贴图修复/黎明复原同步 + 凹字形外舷窗与内化墙逻辑一致校验。
 func _test_broken_window_sync_and_exterior_adjacency() -> void:
 	print("[step2b-3 破窗复原与外舷窗邻接判定]")
 	_rebuild_world()
@@ -1368,21 +955,21 @@ func _test_broken_window_sync_and_exterior_adjacency() -> void:
 	_controller._try_build_ladder(Vector2i(8, 6))
 	_controller._try_build_upper_deck(Vector2i(7, 5))
 	_controller._try_build_upper_deck(Vector2i(8, 5))
-	# 模拟凹字形内侧临海墙窗口 (5,4)：左邻实体 (4,4)，右邻空天 VOID (6,4)。
-	_grid.set_cell_type(Vector2i(5, 4), GridModel.CellType.WINDOW)
+	# 模拟凹字形内侧临海墙窗口 (5,5)：左邻实体 (4,4)，右邻空天 VOID (6,4)。
+	_grid.set_cell_type(Vector2i(5, 5), GridModel.CellType.WINDOW)
 	_view.refresh_cells()
-	_check("凹字形内侧临海墙 (5,4) 保持 porthole_window", _view.get_cell_art_key(Vector2i(5, 4)) == "porthole_window")
+	_check("凹字形内侧临海墙 (5,5) 保持 porthole_window", _view.get_cell_art_key(Vector2i(5, 5)) == "porthole_window")
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
-	_check("凹字形内侧临海窗 (5,4) 逻辑可刷撞窗", _hazards.spawn_at(&"window_threat", Vector2i(5, 4)))
+	_check("凹字形内侧临海窗 (5,5) 逻辑可刷撞窗", _hazards.spawn_at(&"window_threat", Vector2i(5, 5)))
 	_hazards.clear_all_hazards()
-	_check("clear_all_hazards 后 (5,4) 立即复原完好窗", not _view.is_cell_broken_window(Vector2i(5, 4)))
+	_check("clear_all_hazards 后 (5,5) 立即复原完好窗", not _view.is_cell_broken_window(Vector2i(5, 5)))
 
-	# 右翼合拢包夹 (6,4..5) 后，原本的 (5,4) 若仍是 WINDOW 标记，视觉退化为 hull_wall 且逻辑拒绝破窗。
-	_grid.set_cell_type(Vector2i(6, 4), GridModel.CellType.FLOOR)
+	# 右翼合拢包夹 (6,4..5) 后，原本的 (5,5) 若仍是 WINDOW 标记，视觉退化为 内部木墙 且逻辑拒绝破窗。
 	_grid.set_cell_type(Vector2i(6, 5), GridModel.CellType.FLOOR)
+	_grid.set_cell_type(Vector2i(6, 6), GridModel.CellType.FLOOR)
 	_view.refresh_cells()
-	_check("左右被实体船舱包夹后 (5,4) 视觉转为 hull_wall", _view.get_cell_art_key(Vector2i(5, 4)) == "hull_wall")
-	_check("左右被包夹的内化窗 (5,4) 逻辑拒绝刷撞窗", not _hazards.spawn_at(&"window_threat", Vector2i(5, 4)))
+	_check("左右被实体船舱包夹后 (5,5) 视觉转为纯木背板", _view.get_cell_art_key(Vector2i(5, 5)) == GridView.ART_DECK_FLOOR_KEY)
+	_check("左右被包夹的内化窗 (5,5) 逻辑拒绝刷撞窗", not _hazards.spawn_at(&"window_threat", Vector2i(5, 5)))
 
 	# 正式扩建吞并旧外窗 (3,7)：旧窗变 FLOOR，不再允许刷撞窗。
 	_rebuild_world()
@@ -1395,7 +982,7 @@ func _test_broken_window_sync_and_exterior_adjacency() -> void:
 	_check("扩建包入的旧外窗 (3,7) 不再允许刷撞窗", not _hazards.spawn_at(&"window_threat", Vector2i(3, 7)))
 
 
-## P0 热修 —— 跳闸按住 E 连续合闸（修后不松手/边界容错/防舀水抢占）+ >=65% 积水可见 + ATRIUM_OPEN 左上角标签定位。
+## P0 热修 —— 跳闸按住 E 连续合闸（修后不松手/边界容错/防舀水抢占）+ >=65% 积水可见 + 楼板开口 左上角标签定位。
 func _test_p0_power_water_atrium_hotfix() -> void:
 	print("[p0 水电闭环热修]")
 	_rebuild_world()
@@ -1449,15 +1036,15 @@ func _test_p0_power_water_atrium_hotfix() -> void:
 	_check("停电遮罩已激活", _view.is_power_outage_shown())
 	_check("停电瞬间积水层 Z-index 高于停电遮罩", _view.get_water_layer_z() > _view.get_outage_layer_z())
 	_check("合闸警示与读条层 Z-index 高于水位与遮罩", _view.get_breaker_layer_z() > _view.get_water_layer_z() and _view.get_breaker_layer_z() > _view.get_outage_layer_z())
-	_check("白盒玩家 Z-index 高于水位与停电遮罩", _player.z_index > _view.get_water_layer_z())
+	_check("白盒玩家低于水位", _player.z_index < _view.get_water_layer_z())
 	_check("停电瞬间底层积水矩形依然可见", _view.has_visible_water_rect(comp_id))
 	_check("停电瞬间水面高光线依然可见", _view.has_visible_water_surface_line(comp_id))
-	var h_70: float = (_view._water_rects[comp_id][0] as ColorRect).size.y
+	var h_70: float = (_view._water_rects[comp_id][_flood.get_compartment_by_id(comp_id).cells.find(Vector2i(4, 7))] as ColorRect).size.y
 	_flood.set_level_at(Vector2i(5, 8), 80.0)
-	var h_80: float = (_view._water_rects[comp_id][0] as ColorRect).size.y
+	var h_80: float = (_view._water_rects[comp_id][_flood.get_compartment_by_id(comp_id).cells.find(Vector2i(4, 7))] as ColorRect).size.y
 	_check("水位从 70% 涨向 80% 时水面高度持续上升", h_80 > h_70)
 
-	# 4. 左上角改建为 ATRIUM_OPEN 挑高合并后（含上层遮盖），水位 % 标签仍可见且锚定在真实舱室左上角。
+	# 4. 左上角改建为 楼板开口 挑高合并后（含上层遮盖），水位 % 标签仍可见且锚定在真实舱室左上角。
 	_controller.set_phase(GameCycle.Phase.DAY)
 	_hazards.set_phase(GameCycle.Phase.DAY)
 	for x: int in [3, 2, 8, 9]:
@@ -1468,8 +1055,8 @@ func _test_p0_power_water_atrium_hotfix() -> void:
 	_controller._try_build_ladder(Vector2i(7, 3))
 	for x: int in [4, 5, 6, 7]:
 		_controller._try_build_upper_deck(Vector2i(x, 2))
-	_check("把分舱左上角 (4,6) 改建为 ATRIUM_OPEN 挑高", _controller._try_remove_m2(Vector2i(4, 6)))
-	_check("(4,6) 确认为 ATRIUM_OPEN", _grid.get_cell_type(Vector2i(4, 6)) == GridModel.CellType.ATRIUM_OPEN)
+	_check("把分舱左上角 (4,6) 改建为 楼板开口 挑高", _controller._try_toggle_floor(Vector2i(4, 6)))
+	_check("(4,6) 确认为 楼板开口", _grid.open_floors.has(Vector2i(4, 6)))
 
 	var merged_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 6))
 	_check("挑高合并后分舱包含 (4,6)", merged_comp != null)
@@ -1760,34 +1347,32 @@ func _test_n3_pump_rebalance_and_compartment_limit() -> void:
 
 	# 3. 独立分舱互不影响，各自可装 1 台；合并含双泵的分舱不崩不删泵，但禁止再新增泵。
 	_set_scrap(4000)
-	_check("N3 架梯子 (4,6)", _controller._try_build_ladder(Vector2i(4, 6)))
 	_check("N3 建二层左舱 (4,5)(5,5)",
-		_controller._try_build_upper_deck(Vector2i(4, 5)) and _controller._try_build_upper_deck(Vector2i(5, 5)))
-	_check("N3 架右侧梯子 (7,6)", _controller._try_build_ladder(Vector2i(7, 6)))
+		_controller._try_build_upper_deck(Vector2i(4, 6)) and _controller._try_build_upper_deck(Vector2i(5, 6)))
 	_check("N3 建二层右舱 (7,5) 并由 (6,5) 合拢生成隔墙",
-		_controller._try_build_upper_deck(Vector2i(7, 5)) and _controller._try_build_upper_deck(Vector2i(6, 5)))
-	_check("N3 二层合拢列 (6,5) 为隔墙 PARTITION", _grid.get_cell_type(Vector2i(6, 5)) == GridModel.CellType.PARTITION)
+		_controller._try_build_upper_deck(Vector2i(7, 6)) and _controller._try_build_upper_deck(Vector2i(6, 6)))
+	_check("N3 二层合拢列 (6,5) 为隔墙 PARTITION", _controller._try_build_partition(Vector2i(7, 6)))
 
-	_check("N3 独立二层左舱 (5,5) 可安装 1 台抽水泵", _place_block(&"pump_1x1", Vector2i(5, 5)))
-	_check("N3 独立二层左舱禁止再装第 2 台 (4,5)", not _place_block(&"pump_1x1", Vector2i(4, 5)))
-	_check("N3 隔墙另一侧独立二层右舱 (7,5) 可各自安装 1 台抽水泵", _place_block(&"pump_1x1", Vector2i(7, 5)))
+	_check("N3 独立二层左舱 (5,5) 可安装 1 台抽水泵", _place_block(&"pump_1x1", Vector2i(5, 6)))
+	_check("N3 独立二层左舱禁止再装第 2 台 (4,5)", not _place_block(&"pump_1x1", Vector2i(4, 6)))
+	_check("N3 隔墙另一侧独立二层右舱 (7,5) 可各自安装 1 台抽水泵", _place_block(&"pump_1x1", Vector2i(7, 6)))
 
-	_flood.set_level_at(Vector2i(5, 5), 30.0)
-	_flood.set_level_at(Vector2i(7, 5), 30.0)
-	var left_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 5))
-	var right_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(7, 5))
-	var raw_total_before: float = left_comp.level * left_comp.capacity_factor + right_comp.level * right_comp.capacity_factor
+	_flood.set_level_at(Vector2i(5, 6), 30.0)
+	_flood.set_level_at(Vector2i(7, 6), 30.0)
+	var left_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 6))
+	var right_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(7, 6))
+	var raw_total_before: float = left_comp.volume() + right_comp.volume()
 
 	# 打通隔墙 (6,5) 合并两个含泵分舱：不崩溃、不强拆已建泵，水位守恒，且合并后禁止新增泵。
 	_flood.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_check("N3-fix 合并前左右独立分舱各自 1 台泵均生效",
-		_flood.is_pump_cell_effective(Vector2i(5, 5)) \
-		and _flood.is_pump_cell_effective(Vector2i(7, 5)) \
-		and not _flood.is_pump_cell_redundant(Vector2i(5, 5)) \
-		and not _flood.is_pump_cell_redundant(Vector2i(7, 5)))
-	_check("三泵超载优先同层与正上方，左泵待机", _flood.power_status(Vector2i(5, 5)) == "超载" and _flood.get_compartment_net_rate(left_comp.id) == 0)
-	_check("补建电源消除超载", _place_block(M2DeckOps.BREAKER_BOX_BLOCK_ID, Vector2i(4, 5)))
+		_flood.is_pump_cell_effective(Vector2i(5, 6)) \
+		and _flood.is_pump_cell_effective(Vector2i(7, 6)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(5, 6)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(7, 6)))
+	_check("三泵超载优先同层与正上方，左泵待机", _flood.power_status(Vector2i(5, 6)) == "超载" and _flood.get_compartment_net_rate(left_comp.id) == 0)
+	_check("补建电源消除超载", _place_block(M2DeckOps.BREAKER_BOX_BLOCK_ID, Vector2i(4, 6)))
 	var left_rate_before: float = _flood.get_compartment_net_rate(left_comp.id)
 	var right_rate_before: float = _flood.get_compartment_net_rate(right_comp.id)
 	_check("N3-fix 合并前左右两舱均按各自单泵 -2.0/capacity 独立抽水",
@@ -1796,61 +1381,60 @@ func _test_n3_pump_rebalance_and_compartment_limit() -> void:
 
 	_controller.set_phase(GameCycle.Phase.DAY)
 	_hazards.set_phase(GameCycle.Phase.DAY)
-	_check("N3 拆除隔墙 (6,5) 合并两分舱", _controller._try_remove_m2(Vector2i(6, 5)))
-	var merged: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(6, 5))
+	_check("N3 拆除隔墙 (6,5) 合并两分舱", _controller.remove_partition(Vector2i(7, 6)))
+	var merged: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(6, 6))
 	_check("N3 合并含双泵分舱保留全部 2 台已建泵且不崩溃", merged != null and merged.pump_count == 2)
-	_check("N3 合并后水量守恒", is_equal_approx(merged.level * merged.capacity_factor, raw_total_before))
-	_check("N3 合并后的双泵分舱禁止继续新增抽水泵 (6,5)", not _place_block(&"pump_1x1", Vector2i(6, 5)))
+	_check("N3 合并后水量守恒", is_equal_approx(merged.volume(), raw_total_before))
+	_check("N3 合并后的双泵分舱禁止继续新增抽水泵 (6,5)", not _place_block(&"pump_1x1", Vector2i(6, 6)))
 
 	# N3-fix：合并后生效泵数严格封顶 1 台（同层 x 较小者 (5,5) 生效，(7,5) 冗余待机）。
 	_check("N3-fix 合并后生效泵数严格封顶为 1 台", _flood.get_compartment_effective_pump_count(merged.id) == 1)
 	_check("N3-fix 合并后恰好只有 1 台生效（同层 x 较小者 (5,5) 生效，(7,5) 冗余待机）",
-		_flood.is_pump_cell_effective(Vector2i(5, 5)) \
-		and not _flood.is_pump_cell_effective(Vector2i(7, 5)) \
-		and _flood.is_pump_cell_redundant(Vector2i(7, 5)) \
-		and _flood.get_compartment_effective_pump_cell(merged.id) == Vector2i(5, 5))
+		_flood.is_pump_cell_effective(Vector2i(5, 6)) \
+		and not _flood.is_pump_cell_effective(Vector2i(7, 6)) \
+		and _flood.is_pump_cell_redundant(Vector2i(7, 6)) \
+		and _flood.get_compartment_effective_pump_cell(merged.id) == Vector2i(5, 6))
 
 	_flood.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
-	_flood.set_level_at(Vector2i(5, 5), 40.0)
+	_flood.set_level_at(Vector2i(5, 6), 40.0)
 	var expected_cap_drain: float = -2.0 / merged.capacity_factor
 	_check("N3-fix 合并舱净排水速率封顶为单泵 -2.0/capacity（而非双泵 -4.0）",
 		is_equal_approx(_flood.get_compartment_net_rate(merged.id), expected_cap_drain))
 	_flood.advance(2.0)
 	_check("N3-fix 合并舱推进 2.0s 仅按单泵速率排水",
-		is_equal_approx(_flood.get_level_at(Vector2i(5, 5)), 40.0 + expected_cap_drain * 2.0))
+		is_equal_approx(_flood.get_level_at(Vector2i(5, 6)), 40.0 + expected_cap_drain * 2.0))
 
-	_check("N3-fix 合并舱刷出 1 个破洞 (4,5)", _hazards.spawn_at(&"leak", Vector2i(4, 5)))
+	_check("N3-fix 合并舱刷出 1 个破洞 (4,5)", _hazards.spawn_at(&"leak", Vector2i(4, 6)))
 	var expected_net_with_leak: float = 0.5 / merged.capacity_factor
 	_check("N3-fix 合并双泵舱遇 1 破洞仍按 +0.5/capacity 净上涨（不会被双泵压死在 0%）",
 		is_equal_approx(_flood.get_compartment_net_rate(merged.id), expected_net_with_leak))
-	var lv_before_leak_step: float = _flood.get_level_at(Vector2i(5, 5))
+	var lv_before_leak_step: float = _flood.get_level_at(Vector2i(5, 6))
 	_flood.advance(2.0)
 	_check("N3-fix 推进 2.0s 水位按 +0.5/capacity 真实上涨",
-		is_equal_approx(_flood.get_level_at(Vector2i(5, 5)), lv_before_leak_step + expected_net_with_leak * 2.0))
+		is_equal_approx(_flood.get_level_at(Vector2i(5, 6)), lv_before_leak_step + expected_net_with_leak * 2.0))
 
 	# 补建隔墙重新隔回两分舱后，两台泵全部自动恢复生效。
 	_hazards.clear_all_hazards()
-	_grid.set_cell_type(Vector2i(6, 4), GridModel.CellType.PARTITION)
-	_grid.set_cell_type(Vector2i(6, 5), GridModel.CellType.PARTITION)
+	_ops.apply_build_partition(Vector2i(7, 6))
 	EventBus.grid_changed.emit()
 	_check("N3-fix 重新补建隔墙后两台泵全部自动恢复生效",
-		_flood.is_pump_cell_effective(Vector2i(5, 5)) \
-		and _flood.is_pump_cell_effective(Vector2i(7, 5)) \
-		and not _flood.is_pump_cell_redundant(Vector2i(5, 5)) \
-		and not _flood.is_pump_cell_redundant(Vector2i(7, 5)))
+		_flood.is_pump_cell_effective(Vector2i(5, 6)) \
+		and _flood.is_pump_cell_effective(Vector2i(7, 6)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(5, 6)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(7, 6)))
 
 	# 跨层挑高合并确定性优先级验证：底层 y=8 既有泵 (6,8) 优先于二层 y=5 泵 (5,5) 成为唯一生效泵。
 	_controller.set_phase(GameCycle.Phase.DAY)
 	_hazards.set_phase(GameCycle.Phase.DAY)
-	_check("N3-fix 拆楼板 (5,6) 合并底层与二层左舱", _controller._try_remove_m2(Vector2i(5, 6)))
+	_check("N3-fix 拆楼板 (6,6) 合并底层与二层左舱", _controller._try_toggle_floor(Vector2i(6, 6)))
 	var atrium_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(6, 8))
 	_check("N3-fix 跨层挑高合并优先选择更深楼层 y=8 的泵 (6,8) 生效，二层 (5,5) 待机",
 		atrium_comp != null \
 		and atrium_comp.pump_count == 2 \
 		and atrium_comp.effective_pump_count == 1 \
 		and _flood.is_pump_cell_effective(Vector2i(6, 8)) \
-		and not _flood.is_pump_cell_effective(Vector2i(5, 5)))
+		and not _flood.is_pump_cell_effective(Vector2i(5, 6)))
 
 
 ## BUILD_PARTITION 分舱水位守恒与双泵分舱自动复工回归。
@@ -1865,7 +1449,7 @@ func _test_build_partition_flood_and_pump_recovery() -> void:
 	_flood.set_phase(GameCycle.Phase.NIGHT)
 	_flood.set_level_at(Vector2i(4, 8), 40.0)
 	var wide_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 8))
-	var raw_before: float = wide_comp.level * wide_comp.capacity_factor
+	var raw_before: float = wide_comp.volume()
 	_check("含水大通舱分舱前为 1 个分舱且水位 40%", _flood.get_compartment_count() == 1 and is_equal_approx(wide_comp.level, 40.0))
 
 	_controller.set_phase(GameCycle.Phase.DAY)
@@ -1874,7 +1458,7 @@ func _test_build_partition_flood_and_pump_recovery() -> void:
 	var left_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(4, 8))
 	var right_comp: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(6, 8))
 	_check("左右分舱各自独立且 id 不同", left_comp != null and right_comp != null and left_comp.id != right_comp.id)
-	var raw_after: float = left_comp.level * left_comp.capacity_factor + right_comp.level * right_comp.capacity_factor
+	var raw_after: float = left_comp.volume() + right_comp.volume()
 	_check("分舱后两侧保有原舱积水且总水量严格守恒（无清零无暴涨）",
 		left_comp.level > 0.0 and left_comp.level < 100.0 \
 		and right_comp.level > 0.0 and right_comp.level < 100.0 \
@@ -1890,25 +1474,26 @@ func _test_build_partition_flood_and_pump_recovery() -> void:
 	_rebuild_world()
 	_set_scrap(4000)
 	_controller._try_build_ladder(Vector2i(4, 6))
-	_controller._try_build_upper_deck(Vector2i(4, 5))
-	_controller._try_build_upper_deck(Vector2i(5, 5))
+	_controller._try_build_upper_deck(Vector2i(4, 6))
+	_controller._try_build_upper_deck(Vector2i(5, 6))
 	_controller._try_build_ladder(Vector2i(7, 6))
-	_controller._try_build_upper_deck(Vector2i(7, 5))
-	_controller._try_build_upper_deck(Vector2i(6, 5))
+	_controller._try_build_upper_deck(Vector2i(7, 6))
+	_controller._try_build_upper_deck(Vector2i(6, 6))
+	_controller._try_build_partition(Vector2i(6, 6))
 	_check("二层左泵 (5,5) 与右泵 (7,5) 放置成功",
-		_place_block(&"pump_1x1", Vector2i(5, 5)) and _place_block(&"pump_1x1", Vector2i(7, 5)))
-	_check("打通 (6,5) 合并为含 2 台泵的大通舱", _controller._try_remove_m2(Vector2i(6, 5)))
+		_place_block(&"pump_1x1", Vector2i(5, 6)) and _place_block(&"pump_1x1", Vector2i(7, 6)))
+	_check("打通 (6,5) 合并为含 2 台泵的大通舱", _controller.remove_partition(Vector2i(6, 6)))
 	_check("合并后左泵 (5,5) 生效、右泵 (7,5) 超限待机",
-		_flood.is_pump_cell_effective(Vector2i(5, 5)) \
-		and not _flood.is_pump_cell_effective(Vector2i(7, 5)) \
-		and _flood.is_pump_cell_redundant(Vector2i(7, 5)))
+		_flood.is_pump_cell_effective(Vector2i(5, 6)) \
+		and not _flood.is_pump_cell_effective(Vector2i(7, 6)) \
+		and _flood.is_pump_cell_redundant(Vector2i(7, 6)))
 
-	_check("在两泵之间 (6,5) 用 BUILD_PARTITION 砌墙隔开", _controller._try_build_partition(Vector2i(6, 5)))
+	_check("在两泵之间 (6,5) 用 BUILD_PARTITION 砌墙隔开", _controller._try_build_partition(Vector2i(6, 6)))
 	_check("砌墙隔开后两台泵立刻全部变为 is_pump_cell_effective() == true",
-		_flood.is_pump_cell_effective(Vector2i(5, 5)) \
-		and _flood.is_pump_cell_effective(Vector2i(7, 5)) \
-		and not _flood.is_pump_cell_redundant(Vector2i(5, 5)) \
-		and not _flood.is_pump_cell_redundant(Vector2i(7, 5)))
+		_flood.is_pump_cell_effective(Vector2i(5, 6)) \
+		and _flood.is_pump_cell_effective(Vector2i(7, 6)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(5, 6)) \
+		and not _flood.is_pump_cell_redundant(Vector2i(7, 6)))
 
 
 func _check(label: String, condition: bool) -> void:

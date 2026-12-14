@@ -1,0 +1,78 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_cirno_ice_delivery",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 10,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "贴脸突袭的冰砖外卖",
+			"body": "冰雾还没散，一张脸就贴到了栏杆外——琪露诺连人带翅膀挤在舷边，死命举着一块冻着海鱼和干木板的巨大蓝冰砖往船上塞，笑得像这趟送货稳赚。",
+			"illustration_key": "evt_enc_cirno_iceblock",
+			"speaker_card_id": "cirno",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "cirno" } }
+			],
+			"options": [
+				{
+					"id": "crack_ice_for_planks",
+					"label": "敲开冰砖取走冻得结实的干木板",
+					"effect_hint": "废料 +7",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 7 } },
+						{ "type": "emit_toast", "params": { "message": "敲开冰砖取出干木板：废料 +7" } }
+					]
+				},
+				{
+					"id": "stuff_ice_into_hold",
+					"label": "把大冰砖直接塞进底舱给渗水降温结冰",
+					"effect_hint": "今夜全船进水速率 -16% · 今夜全船泵效 -10%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": -0.16,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": -0.1,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "冰砖镇进底舱：今夜进水速率 -16%，泵效 -10%" } }
+					]
+				},
+				{
+					"id": "coax_another_ice_cargo",
+					"label": "哄她再冻一船冰木板（容易刮伤船舷）",
+					"effect_hint": "船体 -1 · 废料 +13（高收益硬代价）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "add_scrap", "params": { "amount": 13 } },
+						{ "type": "emit_toast", "params": { "message": "又得一船冰料：废料 +13，船舷刮伤耐久 -1" } }
+					]
+				}
+			]
+		}
+	]
+}

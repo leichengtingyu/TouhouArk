@@ -1,0 +1,102 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_quartet_scarlet_komeiji",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 1,
+			"unique_per_run": true,
+			"cooldown_days": 4,
+			"title": "破云而来的西洋洋馆海上茶会",
+			"body": "破云晚霞里漂来一座纯西洋的哥特洋馆凉亭浮台：蕾米与觉在蕾丝茶桌前举杯相视而笑，芙兰在拱门檐下挥手大笑，恋恋在锻铁护栏上晃着腿举帽致意——这场海上茶会，够船长震惊很久。",
+			"illustration_key": "evt_enc_quartet_scarlet_komeiji",
+			"speaker_card_id": "",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "remilia" } },
+				{ "type": "crew_not_onboard", "params": { "card_id": "flandre" } },
+				{ "type": "crew_not_onboard", "params": { "card_id": "satori" } },
+				{ "type": "crew_not_onboard", "params": { "card_id": "koishi" } }
+			],
+			"options": [
+				{
+					"id": "accept_the_whole_bounty",
+					"label": "收下两大家族海上茶会大方赠出的整船西洋厚礼",
+					"effect_hint": "废料 +18 · 船体耐久 +1（SSR 厚礼）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 18 } },
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{ "type": "emit_toast", "params": { "message": "两大豪门的厚重回礼：废料 +18，船体耐久 +1" } }
+					]
+				},
+				{
+					"id": "accept_the_sea_calming_token",
+					"label": "恭敬敬茶留念，接下两对姐妹合赠的镇海信物",
+					"effect_hint": "奉纳玉 +1 · 废料 +6（SSR 节点）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "add_scrap", "params": { "amount": 6 } },
+						{ "type": "emit_toast", "params": { "message": "两对姐妹合赠的镇海信物：奉纳玉 +1，废料 +6" } }
+					]
+				},
+				{
+					"id": "drink_the_house_blend",
+					"label": "受邀共饮这杯千载难逢的双家特调红茶",
+					"effect_hint": "2 天内全船进水速率 -16% · 2 天内全船泵效 +14% · 2 天内全船修补耗时 -0.35s · 2 天内全船跳闸阈值 +12.0%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": -0.16,
+								"duration_days": 2
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.14,
+								"duration_days": 2
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.35,
+								"duration_days": 2
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 12,
+								"duration_days": 2
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "双家特调红茶：2 天内进水速率 -16%、泵效 +14%、修补提速、跳闸阈值 +12%" } }
+					]
+				}
+			]
+		}
+	]
+}

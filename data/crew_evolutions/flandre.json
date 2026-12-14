@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "flandre",
+      "signature_evolution": {
+        "required_block_id": "flandre_crystal_cabinet_2x2",
+        "evolution_name": "四重存在之翼",
+        "evolution_summary": "彩晶大壁柜让芙兰学会「把破坏力用在破洞上」：分舱电路跳闸负修正被直接转正，所在分舱进水再降一截，干燥舱抢修 +30%。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "power_trip_threshold_pct",
+            "op": "ADD",
+            "value": 14.0
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.20
+          },
+          {
+            "type": "dry_work_bonus",
+            "max_water_pct": 25.0,
+            "repair_speed_bonus": 0.30
+          }
+        ]
+      }
+    }
+  ]
+}

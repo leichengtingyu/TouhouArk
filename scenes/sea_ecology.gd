@@ -48,7 +48,6 @@ func _draw() -> void:
 		if storm:
 			_weather()
 		_group(rules.landmarks)
-		_group(rules.debris)
 
 
 func _group(group: Dictionary) -> void:
@@ -62,7 +61,6 @@ func _group(group: Dictionary) -> void:
 		var shape: String = group.shapes[posmod(i, group.shapes.size())]
 		var x := start + i * spacing
 		var y: float
-		var tilt := 0.0
 		if underwater:
 			y = lerpf(maxf(keel, 0), world.size.y, group.depth)
 			if shape == "catfish":
@@ -71,12 +69,7 @@ func _group(group: Dictionary) -> void:
 				continue
 		else:
 			y = surface(x, group.band)
-			if group.has("rock"):
-				var phase: float = time * group.frequency + i
-				tilt = group.rock * sin(phase)
-				if shape == "charm":
-					y -= group.flutter * (1 + sin(phase))
-		draw_set_transform(Vector2(x,y), tilt, Vector2.ONE * group.scale)
+		draw_set_transform(Vector2(x,y), 0.0, Vector2.ONE * group.scale)
 		_shape(shape, group.get("opacity", 1.0))
 	draw_set_transform(Vector2.ZERO)
 
@@ -129,26 +122,6 @@ func _shape(shape: String, opacity: float) -> void:
 			draw_rect(Rect2(15,-36,8,14),gold)
 			for y in [-39,-20]:
 				draw_rect(Rect2(13,y,12,3),ink)
-		"plank":
-			draw_line(Vector2(-25,-2),Vector2(25,-6),ink,8)
-			draw_line(Vector2(-24,-3),Vector2(24,-7),wood,5)
-			draw_line(Vector2(-19,-4),Vector2(13,-7),gold,1)
-		"crate":
-			draw_colored_polygon([Vector2(-12,0),Vector2(-16,-17),Vector2(9,-24),Vector2(14,0)],wood)
-			_stroke([Vector2(-12,0),Vector2(-16,-17),Vector2(9,-24),Vector2(14,0)],ink,3)
-			draw_line(Vector2(-10,0),Vector2(8,-21),gold,2)
-			draw_line(Vector2(-13,-16),Vector2(11,-2),ink,2)
-		"barrel":
-			draw_circle(Vector2(10,-6),10,ink)
-			draw_rect(Rect2(-13,-16,24,19),wood)
-			draw_circle(Vector2(-12,-6),10,ink)
-			draw_circle(Vector2(-12,-6),7,wood)
-			for x in [-1,9]:
-				draw_line(Vector2(x,-16),Vector2(x,1),ink,3)
-			draw_line(Vector2(-16,-10),Vector2(-9,-12),gold,1.5)
-		"charm":
-			_stroke([Vector2(-13,-3),Vector2(-5,-10),Vector2(3,-7),Vector2(11,-14)],paper,8)
-			_stroke([Vector2(-7,-9),Vector2(-4,-8),Vector2(0,-9),Vector2(3,-6)],red,2)
 		"anchor":
 			var s: Color = colors.silt
 			draw_arc(Vector2(-10,-41),6,0,TAU,24,s,4,true)
@@ -162,7 +135,7 @@ func _shape(shape: String, opacity: float) -> void:
 			draw_line(Vector2(-58,-38),Vector2(21,-21),colors.silt,3)
 		"catfish":
 			_fish()
-	if not underwater and shape != "charm":
+	if not underwater:
 		draw_line(Vector2(-24,1),Vector2(21,1),paper,2)
 		draw_line(Vector2(-9,4),Vector2(33,4),paper,1)
 

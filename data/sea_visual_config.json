@@ -68,22 +68,15 @@
       "opacity": 0.83
     },
     "debris": {
-      "shapes": [
-        "plank",
-        "crate",
-        "charm",
-        "barrel"
-      ],
       "spacing": 164,
       "speed": 19,
-      "parallax": 0.7,
-      "scale": 1,
+      "parallax": 1.0,
       "offset": 0.15,
-      "band": 2,
-      "rock": 0.18,
-      "flutter": 12,
-      "frequency": 1.8,
-      "opacity": 0.96
+      "band": 3,
+      "rock": 0.157,
+      "bob": 2.5,
+      "immersion": 4.0,
+      "frequency": 1.8
     },
     "fish": {
       "shapes": [

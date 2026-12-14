@@ -57,8 +57,8 @@ func _anchors(first: int, last: int, label: String) -> void:
 func _geometry() -> void:
 	_anchors(4, 7, "initial")
 	var view: GridView = game._view
-	check(game.hull.bow_texture == null and game.hull.stern_texture == null and game.hull.visible, "procedural pair")
-	check(game.sea.back.z_index < game.hull.z_index and game.hull.z_index < 0 and game.sea.front.z_index > 0, "depth order")
+	check(game.hull.bow_texture != null and game.hull.stern_texture != null and game.hull.visible, "registered bow and stern textures")
+	check(game.sea.back.z_index < game.hull.z_index and game.hull.z_index == Z_LAYER.HULL_BACK and game.sea.front.z_index > 0, "depth order")
 	check(view._art_backdrop.self_modulate.a == 0 and game.sea.visible, "static art suppressed")
 	view.set_art_whitebox_mode(true)
 	check(not game.sea.visible and not game.hull.visible, "F3 off")
@@ -89,11 +89,12 @@ func _geometry() -> void:
 	check(game.import_state(saved), "load short ship")
 	_anchors(4, 7, "loaded")
 	var ops: M2DeckOps = game._ops
-	var built := ops.apply_build_ladder(Vector2i(6,6))
+	var built := true
 	for x in range(6, 12):
 		built = ops.apply_build_upper_deck(1, x) and built
+	built = ops.apply_build_ladder(Vector2i(6,7)) and built
 	EventBus.grid_changed.emit()
-	check(built and game.hull.bow == Vector2(13,9) * game._grid.cell_size, "overhanging upper deck")
+	check(built and game.hull.bow == Vector2(12,9) * game._grid.cell_size, "overhanging upper deck")
 	check(game.hull.keel_span == Vector2(4,8) * game._grid.cell_size, "joins narrower keel")
 	check(game.import_state(saved), "restore after overhang")
 

@@ -1,0 +1,79 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "daily_murasa_hull_tap",
+			"pool": "day_start",
+			"priority": 15,
+			"weight": 35,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "幽灵船长的“手痒难耐”",
+			"body": "村纱蹲在底舱里敲着木板听声，另一只手拎着没底的木杓笑得直摆手。她说这船板的吃水线薄得能听见海水的抱怨——她手痒，很想自己动手补一补。",
+			"illustration_key": "evt_daily_murasa_hull",
+			"speaker_card_id": "",
+			"conditions": [
+				{ "type": "crew_onboard", "params": { "card_id": "murasa" } }
+			],
+			"options": [
+				{
+					"id": "reinforce_weak_waterline",
+					"label": "按她指出的吃水线薄弱点应急加固",
+					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 4 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{ "type": "emit_toast", "params": { "message": "吃水线加固完毕：船体耐久 +1" } }
+					]
+				},
+				{
+					"id": "learn_fast_drain",
+					"label": "请她传授老水手的快速排水手法",
+					"effect_hint": "今夜全船泵效 +12% · 今夜全船跳闸阈值 -6.0%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.12,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": -6,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "排水手法学上手：今夜泵效 +12%，跳闸阈值 -6%" } }
+					]
+				},
+				{
+					"id": "store_ropes_and_wedges",
+					"label": "把她顺手捞上来的绳索和木楔收进仓库",
+					"effect_hint": "废料 +4",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 4 } },
+						{ "type": "emit_toast", "params": { "message": "绳索木楔入库：废料 +4" } }
+					]
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "orin_cat_cart_2x1",
+      "unlock_quote": "装满货就跑，排水也快。一车两用，谁也别想拦住阿燐送货。",
+      "name": "阿燐的猫车",
+      "display_name": "阿燐的猫车",
+      "short_name": "猫车",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        2,
+        1
+      ],
+      "art_key": "orin_cat_cart_2x1",
+      "blocking": true,
+      "speed_multiplier": 0.0,
+      "color": "#B07A3C",
+      "description": "所在分舱排水效率 +15% · 修补耗时 -0.25s（需火焰猫燐在船，每船限 1 座）",
+      "cost": 14,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "orin",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.15
+        },
+        {
+          "scope": "compartment",
+          "target": "hazard",
+          "stat_key": "repair_seconds",
+          "op": "ADD",
+          "value": -0.25
+        }
+      ],
+      "note": "阿燐的猫车：暖桧木手推车，翠绿藤蔓垫布上五花大绑着红麻绳草席卷，钴蓝鬼火飘在车沿，扶手末端挂着绯红大蝴蝶结与小铜铃，炭黑铁箍独轮结实耐用。为她专门腾出的 2×1 横向舱位——推着装满货的猫车来回跑，排水又快、修补又顺手，不占抽水泵配额，每船限造 1 座。"
+    }
+  ]
+}

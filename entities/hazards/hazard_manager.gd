@@ -369,10 +369,6 @@ func _spawn_at_with_cap(kind: StringName, cell: Vector2i, cap: int, immediate_br
 	if _has_hazard_at(cell):
 		return false
 
-	# 撞窗威胁只能落在真正的舷窗格上：舱内隔墙 PARTITION 绝不是舷窗。
-	if kind == &"window_threat" and _grid.get_cell_type(cell) != GridModel.CellType.WINDOW:
-		push_warning("HazardManager: %s 不是舷窗格，拒绝刷撞窗威胁" % cell)
-		return false
 	# 而且必须是船体最外缘的舷窗：内侧凹陷处的残余舷窗一律不刷。
 	if kind == &"window_threat" and not _is_outermost_window(cell):
 		push_warning("HazardManager: %s 不是船体最外缘舷窗，拒绝刷撞窗威胁" % cell)
@@ -947,11 +943,7 @@ func _is_hull_cell(cell: Vector2i) -> bool:
 		return false
 	var cell_type: int = _grid.get_cell_type(cell)
 	return cell_type == GridModel.CellType.FLOOR \
-		or cell_type == GridModel.CellType.PARTITION \
-		or cell_type == GridModel.CellType.LADDER \
-		or cell_type == GridModel.CellType.DECK_SLAB \
-		or cell_type == GridModel.CellType.HULL_WALL \
-		or cell_type == GridModel.CellType.ATRIUM_OPEN
+		or cell_type == GridModel.CellType.LADDER
 
 
 ## 这一扇舷窗是不是有效外缘舷窗（左右邻接判定）：
@@ -960,6 +952,8 @@ func _is_hull_cell(cell: Vector2i) -> bool:
 func _is_outermost_window(cell: Vector2i) -> bool:
 	if _grid == null or not _grid.is_in_bounds(cell):
 		return false
+	if _ops != null and _ops.has_inset_window(cell):
+		return true
 	if _grid.get_cell_type(cell) != GridModel.CellType.WINDOW:
 		return false
 	var left: Vector2i = cell + Vector2i(-1, 0)
@@ -1096,7 +1090,7 @@ func export_state() -> Dictionary:
 		"rng": str(_rng.state), "serial": _hazard_serial}
 
 
-func import_state(data: Dictionary) -> void:
+func import_state(data: Dictionary, legacy_windows := false) -> void:
 	clear_all_hazards()
 	_phase = int(data.phase)
 	_running = data.running
@@ -1108,7 +1102,16 @@ func import_state(data: Dictionary) -> void:
 	_rng.state = int(data.rng)
 	_hazard_serial = maxi(0, int(data.serial) - data.active.size())
 	for entry: Array in data.active:
-		if _spawn_at_with_cap(StringName(entry[0]), Vector2i(entry[1], entry[2]), data.active.size()):
+		var kind := StringName(entry[0])
+		var cell := Vector2i(entry[1], entry[2])
+		if kind == &"window_threat" and legacy_windows and not _is_outermost_window(cell):
+			for side in [Vector2i.LEFT, Vector2i.RIGHT]:
+				if _ops != null and _ops.has_inset_window(cell + side):
+					cell += side
+					break
+			if not _is_outermost_window(cell):
+				continue
+		if _spawn_at_with_cap(kind, cell, data.active.size()):
 			var hazard: Interactable = _active.back()
 			hazard.repair(entry[3])
 			_ages[hazard.get_instance_id()] = entry[4]

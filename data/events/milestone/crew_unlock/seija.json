@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_seija",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "“谅你也不敢上这艘破船。”",
+      "body": "一艘绑满杂物与红黑箭头旗布的古怪小木舟顺着暮色海浪靠了过来。鬼人正邪双脚稳踩船头，一手抓着迎风飘扬的红黑箭头「闪避布」，一手朝远海上的博丽方舟挑衅地招手，嘴边挂着欠揍的笑：\n“这艘船要造反？我最擅长把一切翻个底朝天——上不上来，随你。不过先说好，我修东西的时候，你们最好别站在旁边。”",
+      "illustration_key": "evt_crew_seija_arrival",
+      "speaker_card_id": "seija",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 5
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 18
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "seija"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_seija"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_seija",
+          "label": "激将：谅你也不敢上这艘破船？",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 鬼人正邪登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "seija"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "鬼人正邪跳上甲板，哼着反调宣布效忠。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_seija",
+          "label": "先晾着她，改天再吵",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "正邪翻了个白眼：“随便你们。”"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_seija",
+          "label": "礼貌婉拒：船上容不下逆反的人",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_seija",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

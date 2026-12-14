@@ -1,0 +1,68 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_marisa_wave_comet",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 10,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "贴浪超低空的黑白彗星",
+			"body": "黑白魔女骑着木扫帚贴海面斜冲而过，扫帚尾在身后犁开一道炸裂的白浪。她回头咧嘴大笑，怀里抱满发着微光的古董杂物与干木料。",
+			"illustration_key": "evt_enc_marisa_skim",
+			"speaker_card_id": "marisa",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "marisa" } }
+			],
+			"options": [
+				{
+					"id": "catch_dropped_timber",
+					"label": "顺手接住她怀里掉出的干燥硬木",
+					"effect_hint": "废料 +8",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 8 } },
+						{ "type": "emit_toast", "params": { "message": "接住掉落的干硬木：废料 +8" } }
+					]
+				},
+				{
+					"id": "dive_into_wake",
+					"label": "冲进她激起的尾浪抢捞整捆金属件",
+					"effect_hint": "船体 -1 · 废料 +14（高收益硬代价）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "add_scrap", "params": { "amount": 14 } },
+						{ "type": "emit_toast", "params": { "message": "尾浪里抢出整捆金属件：废料 +14，船体耐久 -1" } }
+					]
+				},
+				{
+					"id": "borrow_hearth_heat",
+					"label": "借她一点迷你八卦炉余热烘干线路",
+					"effect_hint": "今夜全船跳闸阈值 +12.0%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 12,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "八卦炉余热烘干线路：今夜全船跳闸阈值 +12%" } }
+					]
+				}
+			]
+		}
+	]
+}

@@ -98,7 +98,7 @@ func _run_day(day: int) -> void:
 	_check("处于白昼", _cycle.phase == GameCycle.Phase.DAY)
 	_check("天数为 %d" % day, _cycle.day_index == day)
 	_check("白昼倒计时已重置", _cycle.time_left > 0.0)
-	_check("玩家冻结在出生点", _player.get_grid_cell() == Vector2i(SPAWN_COLUMN, 2) and not _player.is_active())
+	_check("玩家冻结在出生点", _player.get_grid_cell() == Vector2i(SPAWN_COLUMN, 3) and not _player.is_active())
 	# 每天在下层甲板放一个阻挡箱，位置逐日错开，互不覆盖。
 	_check("白昼可以建造", _controller.place_at(Vector2i(day, 5)))
 	_check("方块占格已写入", _grid.is_occupied(Vector2i(day, 5)))
@@ -114,12 +114,12 @@ func _run_night(day: int) -> void:
 
 	# 走到梯子列
 	_walk_to_column(6)
-	_check("走到梯子列", _player.get_grid_cell() == Vector2i(6, 2))
+	_check("走到梯子列", _player.get_grid_cell() == Vector2i(6, 3))
 
 	# 下到下层甲板
 	_check("下到梯子格", _player.try_move(Vector2i(0, 1)))
 	_player.advance(2.0)
-	_check("在梯子格 (6,3)", _player.get_grid_cell() == Vector2i(6, 3))
+	_check("在梯子格 (6,4)", _player.get_grid_cell() == Vector2i(6, 4))
 	_check("换到下层地面", _player.try_move(Vector2i(0, 1)))
 	_player.advance(4.0)
 	_check("在下层地面 (6,5)", _player.get_grid_cell() == Vector2i(6, 5))
@@ -139,20 +139,20 @@ func _run_night(day: int) -> void:
 	_check("回到梯子列", _player.get_grid_cell().x == 6)
 	_check("爬回梯子格", _player.try_move(Vector2i(0, -1)))
 	_player.advance(2.0)
-	_check("回到梯子格", _player.get_grid_cell() == Vector2i(6, 3))
+	_check("回到梯子格", _player.get_grid_cell() == Vector2i(6, 4))
 	_check("回到上层地面", _player.try_move(Vector2i(0, -1)))
 	_player.advance(4.0)
-	_check("在上层地面", _player.get_grid_cell() == Vector2i(6, 2))
+	_check("在上层地面", _player.get_grid_cell() == Vector2i(6, 3))
 
 	# 修复一个漏水
-	_check("在玩家旁边生成漏水", _hazards.spawn_at(&"leak", Vector2i(7, 2)))
+	_check("在玩家旁边生成漏水", _hazards.spawn_at(&"leak", Vector2i(7, 3)))
 	_check("能修到漏水", _hazards.repair_near(_player.get_grid_cell(), 1.0))
 	_check("修满后漏水清除", _hazards.repair_near(_player.get_grid_cell(), 3.0))
 	_check("本夜修复计数为 1", _hazards.get_repairs() == 1)
 
 	# 撞窗威胁超时爆发
 	var hull_before: int = _hazards.get_hull()
-	_check("生成撞窗威胁", _hazards.spawn_at(&"window_threat", Vector2i(0, 1)))
+	_check("生成撞窗威胁", _hazards.spawn_at(&"window_threat", Vector2i(0, 2)))
 	_hazards.advance(_hazards.get_breach_seconds() + 1.0)
 	_check("撞窗超时爆发扣船体", _hazards.get_hull() == hull_before - 1)
 
@@ -178,9 +178,9 @@ func _run_summary(day: int) -> void:
 	_check("进入下一天白昼", _cycle.phase == GameCycle.Phase.DAY)
 	_check("天数递增到 %d" % (day + 1), _cycle.day_index == day + 1)
 	_check("残留危机已清场", _hazards.get_active_count() == 0)
-	_check("玩家已复位并冻结", _player.get_grid_cell() == Vector2i(SPAWN_COLUMN, 2) and not _player.is_active())
+	_check("玩家已复位并冻结", _player.get_grid_cell() == Vector2i(SPAWN_COLUMN, 3) and not _player.is_active())
 	# 新一天在上层甲板放一个方块（与下层甲板逐日错开，互不覆盖）。
-	_check("白昼建造恢复", _controller.place_at(Vector2i(7 + day, 2)))
+	_check("白昼建造恢复", _controller.place_at(Vector2i(7 + day, 3)))
 	_check("新的一天战报已清除", not _hud.get_status_text().contains("本夜修复"))
 
 

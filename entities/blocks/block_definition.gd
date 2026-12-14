@@ -9,6 +9,13 @@ var id: StringName = &""
 var display_name: String = ""
 ## 占地尺寸（格）。1×1 / 2×1 / 2×2 等。
 var size: Vector2i = Vector2i(1, 1)
+var clears_internal_h_edges := false
+var structure_back := false
+var full_cell_art := false
+var outline_glow: Dictionary = {}
+var span_decks := false
+## Optional number of supported deck rows when the card size describes the visible sprite.
+var deck_span := 0
 ## 是否阻挡通行。
 var blocking: bool = false
 ## 通行速度倍率（1.0 = 原速，0.5 = 减速）。
@@ -62,3 +69,7 @@ func describe() -> String:
 	return "%s（%d×%d）" % [display_name, size.x, size.y]
 
 var owner_crew_id: StringName = &""
+
+
+func occupied_size() -> Vector2i:
+	return size

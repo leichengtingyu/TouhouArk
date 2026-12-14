@@ -1,0 +1,80 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_remilia_crimson_skiff",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 10,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "暗红破云下的黑帆小艇",
+			"body": "云层裂开一道血红的夕照，远处的海雾里静泊着一艘拉黑帆的红木小艇。艇首的深红洋伞下只露出一对猩红的眼，声音懒懒地飘过来说，今晚的运气可以谈。",
+			"illustration_key": "evt_enc_remilia_skiff",
+			"speaker_card_id": "remilia",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "remilia" } }
+			],
+			"options": [
+				{
+					"id": "take_spare_hardwood",
+					"label": "收下红魔馆小艇丢弃的冗余硬木箱",
+					"effect_hint": "废料 +7",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 7 } },
+						{ "type": "emit_toast", "params": { "message": "收下小艇丢弃的硬木箱：废料 +7" } }
+					]
+				},
+				{
+					"id": "offer_materials_for_fate",
+					"label": "献上建材换大小姐随口一句“今晚好命运”",
+					"effect_hint": "废料 -6 · 今夜全船修补耗时 -0.35s · 今夜全船进水速率 -10%",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 6 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -6 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.35,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": -0.1,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "献上建材换一句好命运：今夜修补提速，进水速率 -10%" } }
+					]
+				},
+				{
+					"id": "grab_ruby_case",
+					"label": "顶着威压打捞艇尾挂着的红宝石匣",
+					"effect_hint": "船体 -1 · 奉纳玉 +1（高风险换玉）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "emit_toast", "params": { "message": "打捞红宝石匣：奉纳玉 +1，船体耐久 -1" } }
+					]
+				}
+			]
+		}
+	]
+}

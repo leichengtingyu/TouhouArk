@@ -4,6 +4,8 @@
 	"short_name": "隙间传送门",
 	"size": [1, 1],
 	"wall_mounted": true,
+	"full_cell_art": true,
+	"outline_glow": { "color": "#C44BFF", "width": 2.5, "pulse": true },
 	"max_count": 2,
 	"cost": 22,
 	"spirit_jade_cost": 0,

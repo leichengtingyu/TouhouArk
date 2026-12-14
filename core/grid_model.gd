@@ -9,34 +9,13 @@ extends RefCounted
 ## - FLOOR  ：地板，可站立、可占格。
 ## - LADDER ：梯子，可攀爬、可占格。
 ## - WINDOW ：舷窗边界，只允许出现在网格最外圈，不可进入、不可占格。
-## - PARTITION：舱内隔墙（M2 起）。两段独立甲板合拢时在接缝处生成，
-##              阻挡角色水平通行与后续水位扩散，但不是舷窗，危机系统不会在它上面刷撞窗。
-## - DECK_SLAB：层间过渡行的默认楼板（M2 Step 1.7）。承重、阻挡上下通行、垂直水密。
-## - HULL_WALL：层间过渡行的承重舱壁（M2 Step 1.7）。承重、不可攀爬、垂直水密。
-## - ATRIUM_OPEN：拆掉 DECK_SLAB 后的挑高开口（M2 Step 1.7）。不承重、上下打通。
-##
-## 高架平台（PLATFORM）不是格子类型，而是一层“表面覆盖”：
-## 它可以盖在空气格（VOID / ATRIUM_OPEN）或甲板格上，不改变底下那一格的结构语义，
-## 因此不会把甲板列从承重图里抹掉，也不承担任何垂直承重。
-##
-## 存储约定（M2 Step 1.7 起）：
-## - 稀疏 Dictionary（Vector2i → 值），因此支持 y < 0 的向上加盖（Deck 3 / Deck 4）。
-## - 画布范围仍是 width × height；top_extent 表示画布上方额外允许的负行数。
-##
-## 设计约束：
-## - 只存“格子类型 + 占格记录 + 平台覆盖”，不持有任何节点，也不发信号；
-##   视觉层只读这里的数据，换贴图不影响判定逻辑。
-## - 越界保护：查询越界一律按“不可通行”处理，修改越界一律返回 false。
+## M2 用从船底向上的逻辑 Row。Godot cell.y 保持向下，边以所在层的接缝格为键。
 
 enum CellType {
 	VOID = 0,
 	FLOOR = 1,
 	LADDER = 2,
 	WINDOW = 3,
-	PARTITION = 4,
-	DECK_SLAB = 5,
-	HULL_WALL = 6,
-	ATRIUM_OPEN = 7,
 }
 
 ## 空占位标记。占格 id 从 1 开始递增，0 表示“这一格没有方块”。
@@ -94,6 +73,55 @@ class Occupant:
 		return traits.has(trait_name)
 
 
+const ROWS_PER_DECK := 2
+var base_y: int
+# H 边键为上层脚格，双层相邻时隐式 solid。V 边键为右侧脚格。梯子键为下层头格。
+var open_floors := {}
+var bulkheads := {}
+var ladders := {}
+
+
+func cell_y(row: int) -> int:
+	return base_y - row
+
+
+func logical_row(y: int) -> int:
+	return base_y - y
+
+
+func deck_index(y: int) -> int:
+	return floori(float(logical_row(y)) / ROWS_PER_DECK)
+
+
+func floor_cell(cell: Vector2i) -> Vector2i:
+	return Vector2i(cell.x, cell_y(deck_index(cell.y) * ROWS_PER_DECK))
+
+
+func has_cabin(foot: Vector2i) -> bool:
+	return foot == floor_cell(foot) and get_cell_type(foot) == CellType.FLOOR \
+		and get_cell_type(foot + Vector2i.UP) == CellType.FLOOR
+
+
+func has_h_edge(foot: Vector2i) -> bool:
+	return has_cabin(foot) and has_cabin(foot + Vector2i.DOWN * ROWS_PER_DECK)
+
+
+func has_v_edge(seam: Vector2i) -> bool:
+	return has_cabin(seam) and has_cabin(seam + Vector2i.LEFT)
+
+
+func prune_edges() -> void:
+	for foot: Vector2i in open_floors.keys():
+		if not has_h_edge(foot):
+			open_floors.erase(foot)
+	for seam: Vector2i in bulkheads.keys():
+		if not has_v_edge(seam):
+			bulkheads.erase(seam)
+	for head: Vector2i in ladders.keys():
+		if not has_h_edge(head + Vector2i.UP):
+			ladders.erase(head)
+
+
 var width: int = 0
 var height: int = 0
 var cell_size: int = 0
@@ -117,6 +145,7 @@ var _next_occupant_id: int = 1
 ## 建一张 width × height 的空网格（全部 VOID）。非法尺寸会被钳制并报错。
 ## 不传参数时保持 M1 默认（12×6、64 像素），确保 M1 回归行为不变。
 func _init(p_width: int = 12, p_height: int = 6, p_cell_size: int = 64) -> void:
+	base_y = p_height - 1
 	width = clampi(p_width, MIN_DIMENSION, MAX_DIMENSION)
 	height = clampi(p_height, MIN_DIMENSION, MAX_DIMENSION)
 	cell_size = clampi(p_cell_size, MIN_CELL_SIZE, MAX_CELL_SIZE)
@@ -212,6 +241,9 @@ func fill(type: CellType) -> void:
 		push_error("GridModel: fill() 不接受 WINDOW，舷窗请用 set_cell_type() 逐格放置")
 		return
 	_platforms.clear()
+	ladders.clear()
+	open_floors.clear()
+	bulkheads.clear()
 	if type == CellType.VOID:
 		_cell_types.clear()
 		return
@@ -221,21 +253,13 @@ func fill(type: CellType) -> void:
 
 
 func is_ladder(pos: Vector2i) -> bool:
-	return get_cell_type(pos) == CellType.LADDER
+	return ladders.has(pos) or get_cell_type(pos) == CellType.LADDER
 
 
-## 这一格是不是舱内隔墙（PARTITION）。
-func is_partition(pos: Vector2i) -> bool:
-	return get_cell_type(pos) == CellType.PARTITION
-
-
-## 这一格是不是空气格（VOID 或挑高开口）。
 func is_air_cell(pos: Vector2i) -> bool:
-	var cell_type: int = get_cell_type(pos)
-	return cell_type == CellType.VOID or cell_type == CellType.ATRIUM_OPEN
+	return get_cell_type(pos) == CellType.VOID
 
 
-## 统计整张网格里某种格子类型的数量（给动态船体上限等纯数据查询用）。
 func count_cells_of_type(type: CellType) -> int:
 	var total: int = 0
 	for value: Variant in _cell_types.values():
@@ -284,7 +308,8 @@ func _is_placeable_type(type: int) -> bool:
 
 
 ## 校验一块 size 大小的占位能否放在 origin，返回 REASON_* 常量。
-func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID, row_step := 1) -> StringName:
+func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID,
+		row_step := 1, ignore_id := NO_OCCUPANT) -> StringName:
 	if size.x < 1 or size.y < 1 or row_step == 0:
 		return REASON_INVALID_SIZE
 	# 先整体判越界，避免异常大的 size 把循环拖成长跑。
@@ -300,7 +325,7 @@ func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = 
 			# 高架平台只允许人员通行：平台上不能压任何家具。
 			if _platforms.has(pos):
 				return REASON_BLOCKED_CELL
-			if _has_conflicting_slot(pos, slot_layer):
+			if _has_conflicting_slot(pos, slot_layer, size.x > 1 and row_step < 0, ignore_id):
 				return REASON_OCCUPIED
 			if not _is_placeable_type(get_cell_type(pos)):
 				return REASON_BLOCKED_CELL
@@ -312,13 +337,19 @@ func can_place(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_F
 
 
 ## 这一格上是否已经有与 slot_layer 互斥的占位。
-func _has_conflicting_slot(pos: Vector2i, slot_layer: StringName) -> bool:
+func _has_conflicting_slot(pos: Vector2i, slot_layer: StringName, exclusive: bool, ignore_id: int) -> bool:
 	if not is_in_bounds(pos):
 		return true
 	var conflicts: Array = SLOT_CONFLICTS.get(slot_layer, [slot_layer])
 	var slots: Dictionary = _slot_occupants.get(pos, {})
 	for key: Variant in slots:
-		if conflicts.has(StringName(key)):
+		var id := int(slots[key])
+		if id == ignore_id:
+			continue
+		if exclusive or conflicts.has(StringName(key)):
+			return true
+		var occupant := get_occupant(id)
+		if occupant != null and occupant.size.x > 1 and occupant.row_step < 0:
 			return true
 	return false
 
@@ -349,16 +380,21 @@ func place_occupant(
 	occupant.slot_layer = slot_layer
 	occupant.traits = traits.duplicate()
 	_occupants[occupant.id] = occupant
-
-	for dy: int in range(size.y):
-		for dx: int in range(size.x):
-			var pos: Vector2i = origin + Vector2i(dx, dy * row_step)
-			var slots: Dictionary = _slot_occupants.get(pos, {})
-			slots[slot_layer] = occupant.id
-			_slot_occupants[pos] = slots
-			if not _cell_occupants.has(pos):
-				_cell_occupants[pos] = occupant.id
+	_index_occupant(occupant)
 	return occupant.id
+
+
+## 改变占格并保留实例 ID。新外框非法时保留原占格。
+func relayout_occupant(occupant: Occupant, origin: Vector2i, row_step: int) -> bool:
+	if occupant == null or get_occupant(occupant.id) != occupant:
+		return false
+	if check_placement(origin, occupant.size, occupant.slot_layer, row_step, occupant.id) != REASON_OK:
+		return false
+	_unindex_occupant(occupant)
+	occupant.origin = origin
+	occupant.row_step = row_step
+	_index_occupant(occupant)
+	return true
 
 
 ## 移除一条占格记录并释放它占的所有格子。id 不存在返回 false。
@@ -367,13 +403,19 @@ func remove_occupant(occupant_id: int) -> bool:
 		return false
 
 	var occupant: Occupant = _occupants[occupant_id]
+	_unindex_occupant(occupant)
+	_occupants.erase(occupant_id)
+	return true
+
+
+func _unindex_occupant(occupant: Occupant) -> void:
 	for dy: int in range(occupant.size.y):
 		for dx: int in range(occupant.size.x):
 			var pos: Vector2i = occupant.origin + Vector2i(dx, dy * occupant.row_step)
 			if not is_in_bounds(pos):
 				continue
 			var slots: Dictionary = _slot_occupants.get(pos, {})
-			if int(slots.get(occupant.slot_layer, NO_OCCUPANT)) == occupant_id:
+			if int(slots.get(occupant.slot_layer, NO_OCCUPANT)) == occupant.id:
 				slots.erase(occupant.slot_layer)
 			# 重建这一格的主占位（任意槽位的第一个）。
 			var primary: int = NO_OCCUPANT
@@ -388,8 +430,6 @@ func remove_occupant(occupant_id: int) -> bool:
 				_slot_occupants.erase(pos)
 			else:
 				_slot_occupants[pos] = slots
-	_occupants.erase(occupant_id)
-	return true
 
 
 ## 这一格上的占格 id；越界或空格返回 NO_OCCUPANT。
@@ -449,8 +489,7 @@ func get_occupant_id_in_slot(pos: Vector2i, slot_layer: StringName) -> int:
 
 ## —— 阻挡与通行速度 ——
 
-## 这一格能不能进：越界、VOID、舷窗、隔墙、楼板、舱壁、挑高开口、
-## 或被阻挡型方块占住，都算阻挡。
+## 格型和家具的通行检查。楼板支撑由 CrewNavigator 判定，水密隔墙允许通行。
 func is_blocked(pos: Vector2i, preview_portal := false) -> bool:
 	if not is_in_bounds(pos):
 		return true
@@ -545,6 +584,9 @@ func serialize() -> Dictionary:
 		"top_extent": top_extent,
 		"allow_interior_windows": allow_interior_windows,
 		"cell_types": types,
+		"base_y": base_y,
+		"edges": [open_floors, bulkheads, ladders].map(func(edges: Dictionary) -> Array:
+			return edges.keys().map(func(p: Vector2i) -> Array: return [p.x, p.y])),
 		"platforms": platform_list,
 		"occupants": occupant_list,
 		"next_occupant_id": _next_occupant_id,
@@ -583,6 +625,9 @@ func deserialize(data: Dictionary) -> bool:
 	_cell_occupants.clear()
 	_slot_occupants.clear()
 	_platforms.clear()
+	ladders.clear()
+	open_floors.clear()
+	bulkheads.clear()
 	_occupants.clear()
 
 	var type_list: Array = raw_types as Array
@@ -591,9 +636,19 @@ func deserialize(data: Dictionary) -> bool:
 		for x: int in range(width):
 			var value: int = int(type_list[index])
 			index += 1
-			if value != CellType.VOID:
+			if value in [CellType.FLOOR, CellType.LADDER, CellType.WINDOW]:
 				_cell_types[Vector2i(x, y)] = value
 
+	base_y = int(data.get("base_y", height - 1))
+	var edge_sets := [open_floors, bulkheads, ladders]
+	var raw_edges: Variant = data.get("edges", [])
+	if raw_edges is Array:
+		for i in mini(3, raw_edges.size()):
+			if raw_edges[i] is Array:
+				for pair: Variant in raw_edges[i]:
+					if pair is Array and pair.size() == 2 and typeof(pair[0]) in [TYPE_FLOAT, TYPE_INT] and typeof(pair[1]) in [TYPE_FLOAT, TYPE_INT]:
+						edge_sets[i][Vector2i(int(pair[0]), int(pair[1]))] = true
+	prune_edges()
 	var raw_platforms: Variant = data.get("platforms", [])
 	if typeof(raw_platforms) == TYPE_ARRAY:
 		for value: Variant in raw_platforms as Array:
@@ -639,7 +694,10 @@ func _restore_occupant(entry: Dictionary) -> void:
 			restored_traits.append(str(value))
 	occupant.traits = restored_traits
 	_occupants[occupant.id] = occupant
+	_index_occupant(occupant)
 
+
+func _index_occupant(occupant: Occupant) -> void:
 	for dy: int in range(occupant.size.y):
 		for dx: int in range(occupant.size.x):
 			var pos: Vector2i = occupant.origin + Vector2i(dx, dy * occupant.row_step)

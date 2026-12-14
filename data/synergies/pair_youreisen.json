@@ -1,0 +1,27 @@
+{
+	"id": "pair_youreisen",
+	"name": "妖铃组",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"youmu",
+		"reisen"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "抢修 +3%，复电耗时 −4%",
+			"modifiers": [
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.03
+				},
+				{
+					"stat_key": "crew.reset_seconds",
+					"op": "MULT",
+					"value": -0.04
+				}
+			]
+		}
+	]
+}

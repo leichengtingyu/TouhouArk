@@ -33,9 +33,9 @@ func _ready() -> void:
 	_grid = GridModel.from_config(config)
 	DeckLayout.build(_grid)
 	_ground_rows = DeckLayout.get_ground_rows(_grid)
-	_check("地面行是 2 与 5", _ground_rows[0] == 2 and _ground_rows[1] == 5)
+	_check("地面行是 3 与 5", _ground_rows[0] == 3 and _ground_rows[1] == 5)
 	_check("梯子列是 6", DeckLayout.get_ladder_column(_grid) == 6)
-	_check("梯子行是 3", DeckLayout.get_ladder_row(_grid) == 3)
+	_check("梯子行是 4", DeckLayout.get_ladder_row(_grid) == 4)
 	_check("舷窗有 4 格", DeckLayout.get_window_cells(_grid).size() == 4)
 
 	_test_player()
@@ -51,26 +51,26 @@ func _test_player() -> void:
 	var player: Player = Player.new()
 	add_child(player)
 	player.setup(_grid, Vector2i(2, _ground_rows[0]))
-	_check("出生在上层地面", player.get_grid_cell() == Vector2i(2, 2))
+	_check("出生在上层地面", player.get_grid_cell() == Vector2i(2, 3))
 
 	player.set_active(true)
 	_check("右移成功", player.try_move(Vector2i(1, 0)))
 	player.advance(2.0)
-	_check("右移后落在 (3,2)", player.get_grid_cell() == Vector2i(3, 2))
+	_check("右移后落在 (3,3)", player.get_grid_cell() == Vector2i(3, 3))
 
 	# 减速方块：移动速度按 get_speed_multiplier 缩放
-	_grid.place_occupant(Vector2i(4, 2), Vector2i(1, 1), false, 0.5, &"mat_2x1")
+	_grid.place_occupant(Vector2i(4, 3), Vector2i(1, 1), false, 0.5, &"mat_2x1")
 	_check("能踩上减速方块", player.try_move(Vector2i(1, 0)))
 	_check("减速后速度减半", is_equal_approx(player.get_move_speed(), 110.0))
 	player.advance(4.0)
-	_check("减速方块上可以停留", player.get_grid_cell() == Vector2i(4, 2))
-	_grid.remove_occupant(_grid.get_occupant_id_at(Vector2i(4, 2)))
+	_check("减速方块上可以停留", player.get_grid_cell() == Vector2i(4, 3))
+	_grid.remove_occupant(_grid.get_occupant_id_at(Vector2i(4, 3)))
 
 	# 阻挡方块：夜里真的会挡路
-	_grid.place_occupant(Vector2i(5, 2), Vector2i(1, 1), true, 0.0, &"crate_1x1")
+	_grid.place_occupant(Vector2i(5, 3), Vector2i(1, 1), true, 0.0, &"crate_1x1")
 	_check("阻挡方块挡路", not player.try_move(Vector2i(1, 0)))
-	_check("被挡住时留在原地", player.get_grid_cell() == Vector2i(4, 2))
-	_grid.remove_occupant(_grid.get_occupant_id_at(Vector2i(5, 2)))
+	_check("被挡住时留在原地", player.get_grid_cell() == Vector2i(4, 3))
+	_grid.remove_occupant(_grid.get_occupant_id_at(Vector2i(5, 3)))
 
 	# 梯子：在梯子列上下切换两层地面
 	player.reset_to_spawn()
@@ -81,19 +81,19 @@ func _test_player() -> void:
 		player.try_move(Vector2i(1, 0))
 		player.advance(2.0)
 		guard += 1
-	_check("走到梯子列", player.get_grid_cell() == Vector2i(6, 2))
+	_check("走到梯子列", player.get_grid_cell() == Vector2i(6, 3))
 	_check("按下进入梯子格", player.try_move(Vector2i(0, 1)))
 	player.advance(2.0)
-	_check("在梯子格 (6,3)", player.get_grid_cell() == Vector2i(6, 3))
+	_check("在梯子格 (6,4)", player.get_grid_cell() == Vector2i(6, 4))
 	_check("按下换到下层地面", player.try_move(Vector2i(0, 1)))
 	player.advance(4.0)
 	_check("到达下层地面 (6,5)", player.get_grid_cell() == Vector2i(6, 5))
 	_check("上爬回到梯子格", player.try_move(Vector2i(0, -1)))
 	player.advance(2.0)
-	_check("回到梯子格 (6,3)", player.get_grid_cell() == Vector2i(6, 3))
+	_check("回到梯子格 (6,4)", player.get_grid_cell() == Vector2i(6, 4))
 	_check("上爬回到上层地面", player.try_move(Vector2i(0, -1)))
 	player.advance(4.0)
-	_check("回到上层地面 (6,2)", player.get_grid_cell() == Vector2i(6, 2))
+	_check("回到上层地面 (6,3)", player.get_grid_cell() == Vector2i(6, 3))
 
 	# 非黑夜阶段冻结
 	player.set_active(false)

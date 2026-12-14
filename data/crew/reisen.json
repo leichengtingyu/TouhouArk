@@ -1,0 +1,53 @@
+{
+  "id": "reisen",
+  "name": "铃仙·优昙华院·因幡",
+  "short_tag": "铃",
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#303340",
+    "accent": "#C69DCF"
+  },
+  "art_key": "reisen",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.12,
+    "repair_rate_mult": 1.06,
+    "bail_rate_mult": 0.95,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 16,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "leak_inflow_rate",
+      "op": "MULT",
+      "value": -0.12
+    },
+    {
+      "type": "wading_slip_timer",
+      "min_water_pct": 30,
+      "trigger_sec": 3,
+      "stun_sec": 0.6,
+      "cooldown_sec": 4
+    },
+    {
+      "type": "power_guardian",
+      "local_trip_threshold_bonus": 10,
+      "reset_speed_mult": 1.12
+    }
+  ],
+  "title": "永远亭药师学徒",
+  "role_summary": "波长镇定药师",
+  "tags": [
+    "playable_cast"
+  ]
+}

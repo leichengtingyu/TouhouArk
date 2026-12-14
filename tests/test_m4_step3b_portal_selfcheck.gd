@@ -7,7 +7,7 @@ const OTHER := &"test_other_gate"
 const MATE := &"marisa"
 const START := Vector2i(5, 8)
 const ENTRANCE := Vector2i(2, 8)
-const EXIT := Vector2i(29, 2)
+const EXIT := Vector2i(29, 4)
 const AI_START := Vector2i(4, 8)
 const STEP := 0.05
 
@@ -81,10 +81,10 @@ func _build_ship() -> void:
 	_check(_ops.get_built_columns(0).size() == 30, "30-column deck")
 	for deck: int in [1, 2]:
 		var ladder_x := 24
-		var row: int = _ops.get_decks()[deck - 1].slab_row
-		_check(_ops.apply_build_ladder(Vector2i(ladder_x, row)), "ladder to deck %d" % deck)
+		var row: int = _ops.get_decks()[deck - 1].window_row
 		for x: int in range(ladder_x, 31):
 			_ops.apply_build_upper_deck(deck, x)
+		_check(_ops.apply_build_ladder(Vector2i(ladder_x, row)), "ladder to deck %d" % deck)
 	EventBus.grid_changed.emit()
 	_check(_ops.get_deck_at_row(EXIT.y).index == 2 and CrewNavigator.is_reachable(_grid, _ops, ENTRANCE, EXIT), "third deck has a conventional route")
 	_check(_place(M2DeckOps.BREAKER_BOX_BLOCK_ID, EXIT), "power source shares exit floor")
@@ -172,7 +172,9 @@ func _fictional_cards() -> void:
 	var edges := _portals.navigation_edges()
 	_check(edges.get(a, {}).get("cost") == 5.5 and edges.get(b, {}).get("cost") == 5.5 and _portals.partner_at(a) == b, "custom edge cost in both directions")
 	_check(CrewNavigator.find_path(_grid, _ops, a, b, edges).size() == 4, "expensive shortcut loses to three walking steps")
-	_check(_ops.apply_build_partition(a + Vector2i.RIGHT), "place bulkhead between same-floor endpoints")
+	var divider := a + Vector2i.RIGHT
+	_check(_ops.apply_build_partition(divider) and _grid.place_occupant(divider, Vector2i.ONE, true, 0.0) > 0,
+		"fixture separates same-floor endpoints")
 	EventBus.grid_changed.emit()
 	_check(_flood.get_compartment_at(a) != _flood.get_compartment_at(b) and not CrewNavigator.is_reachable(_grid, _ops, a, b)
 		and CrewNavigator.find_path(_grid, _ops, a, b, _portals.navigation_edges()) == [a, b], "same-floor shortcut reconnects separated compartments")

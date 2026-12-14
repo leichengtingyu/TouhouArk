@@ -17,7 +17,7 @@ func setup(grid: GridModel, _ops: M2DeckOps, flood: FloodSystem, controller: Bui
 	var influence := preload("res://scenes/influence_overlay.gd").new()
 	add_child(influence)
 	influence.setup(grid, flood, controller, view)
-	z_index = 38
+	z_index = Z_LAYER.POWER
 	EventBus.flood_updated.connect(_sync_outage)
 	EventBus.breaker_tripped.connect(_sync_outage)
 	EventBus.breaker_reset.connect(_sync_outage)

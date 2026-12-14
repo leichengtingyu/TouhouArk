@@ -206,8 +206,8 @@ func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
 	print("ECON prayer=", prayer, " perfect=", perfect, " before_final=", pre_final, " total=", econ.get_spirit_jade(), " ledger=", ledger)
 	check("nine days", g.voyage.run_state == "victory" and g.voyage.survived_days == 9)
 	check("climax income", g.voyage.jade_earned == (6 if perfect else 3))
-	var expected_before := 13 if prayer else 7
-	var expected_after := 14 if prayer else 8
+	var expected_before := 14 if prayer else 9
+	var expected_after := 15 if prayer else 10
 	check("nine-day economy before and after finale", pre_final == expected_before + (2 if perfect else 0)
 		and econ.get_spirit_jade() == expected_after + (3 if perfect else 0))
 

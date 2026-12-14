@@ -1,0 +1,27 @@
+{
+	"id": "pair_remiflan",
+	"name": "红魔姐妹",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"remilia",
+		"flandre"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "破口进水 −4%，抢修 +2%",
+			"modifiers": [
+				{
+					"stat_key": "leak_inflow_rate",
+					"op": "MULT",
+					"value": -0.04
+				},
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.02
+				}
+			]
+		}
+	]
+}

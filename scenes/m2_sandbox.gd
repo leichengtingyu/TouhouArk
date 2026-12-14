@@ -1,13 +1,6 @@
 
 extends Node2D
-## M2 白盒场景：12×9 画布 + 4×2 核心破板 + 动态扩建 + 废料经济 + 建造工具栏。
-##
-## 运行：编辑器按 F5（project.godot 已把本场景设为 run/main_scene）。
-## 配置：m1_config.json 作底（昼夜时长 / 危机参数），m2_config.json 覆盖（M2 画布 / 甲板 / 经济）。
-##
-## 本轮（M2 Step 1.7）范围：层间过渡行四态、承重舱壁、打通挑高大厅、
-## 无跳跃高架平台、向上动态加盖至 5 层与视图自适应。
-## M2 Step 2 之前不涉及多角色 AI 与水体表现。
+## 船舱、角色、灾害与白昼建造的场景入口。尺寸由基础配置与航程规则决定。
 
 const M2_CONFIG_PATH: String = "res://data/m2_config.json"
 const M1_CONFIG_PATH: String = ConfigLoader.M1_CONFIG_PATH
@@ -104,7 +97,7 @@ func _ready() -> void:
 	_grid.allow_interior_windows = true
 
 	_ops = M2DeckOps.new()
-	_ops.setup(_grid, config)
+	_ops.setup(_grid, config, true)
 	_ops.build_initial_world(config)
 	_portals.setup(_grid, _ops, catalog)
 
@@ -142,7 +135,7 @@ func _ready() -> void:
 
 	_hazards = HazardManager.new()
 	_hazards.name = "HazardManager"
-	_hazards.z_index = 31
+	_hazards.z_index = Z_LAYER.HAZARD
 	add_child(_hazards)
 	_hazards.setup(config, _grid, true, _ops.get_window_cells(), _ops.get_leak_rows())
 	# 船体上限随甲板列数动态增长（为后期巨舰扩容留足上限）。
@@ -520,7 +513,8 @@ func _on_companion_recruited(card_id: StringName, _display_name: String) -> void
 	var state: CrewSystem.CompanionState = _crew.get_companion(card_id)
 	if state == null:
 		return
-	blueprints.recruited(card_id, _event_system.is_modal_open())
+	if not restoring:
+		blueprints.recruited(card_id, _event_system.is_modal_open())
 	var actor: CompanionActor = CompanionActor.new()
 	actor.name = "Companion_%s" % str(card_id)
 	_crew_layer.add_child(actor)
@@ -830,6 +824,8 @@ func _on_build_mode_changed(_mode: int) -> void:
 
 
 func _on_grid_changed() -> void:
+	if _player != null and _cycle != null and _cycle.phase == GameCycle.Phase.DAY:
+		_player.settle_for_new_day()
 	_refresh_highlight()
 	_fit_view()
 	if _hazards != null and _ops != null:
@@ -857,17 +853,10 @@ func _refresh_highlight() -> void:
 			cells = _ops.get_expandable_cells()
 		BuildController.BuildMode.BUILD_LADDER:
 			cells = _ops.get_buildable_ladder_cells()
-		BuildController.BuildMode.BUILD_HULL_WALL:
-			cells = _ops.get_buildable_hull_wall_cells()
 		BuildController.BuildMode.BUILD_UPPER:
-			for cell in _ops.get_buildable_upper_cells():
-				# 窗下空气仍可悬停试建，不常驻黄色高亮。
-				if _ops.has_floor_below(cell) and _grid.get_cell_type(cell + Vector2i.UP) != GridModel.CellType.WINDOW:
-					cells.append(cell)
+			cells = _ops.get_buildable_upper_cells()
 		BuildController.BuildMode.BUILD_PLATFORM:
 			cells = _ops.get_buildable_platform_cells()
-		BuildController.BuildMode.BUILD_PARTITION:
-			cells = _ops.get_buildable_partition_cells()
 		_:
 			cells = []
 	_view.set_highlight_cells(cells)
@@ -930,6 +919,9 @@ func import_state(data: Dictionary) -> bool:
 	if not _undo_stack.restore_snapshot(data.ship) or not _cycle.deserialize(data.cycle):
 		restoring = false
 		return false
+	if not data.ship.grid.has("edges"):
+		data = data.duplicate(true)
+		preload("res://core/legacy_cabin_layout.gd").migrate_actors(data, _grid, _ops, _player)
 	_portal_overlay.clear_flashes()
 	voyage.import_state(data.get("voyage", {}))
 	run_seed = int(data.get("run_seed", data.events.get("run_seed", run_seed)))
@@ -944,7 +936,7 @@ func import_state(data: Dictionary) -> bool:
 	for actor: CompanionActor in _companion_actors.values():
 		actor.queue_free()
 	_companion_actors.clear()
-	_hazards.import_state(data.hazards)
+	_hazards.import_state(data.hazards, int(data.ship.deck_ops.get("flush_hull_version", 0)) < FlushHullLayout.VERSION)
 	_crew.set_phase(_cycle.phase)
 	_event_system.import_state(data.events)
 	_crew.import_state(data.crew)

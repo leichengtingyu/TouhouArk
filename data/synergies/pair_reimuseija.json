@@ -1,0 +1,28 @@
+{
+	"id": "pair_reimuseija",
+	"name": "秩序与颠覆",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"reimu",
+		"seija"
+	],
+	"night_only": true,
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "夜间抢修、舀水 +3%",
+			"modifiers": [
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.03
+				},
+				{
+					"stat_key": "crew.bail_speed",
+					"op": "MULT",
+					"value": 0.03
+				}
+			]
+		}
+	]
+}

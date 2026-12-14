@@ -34,6 +34,72 @@
       "power_trip": [
         "电路交给我"
       ]
+    },
+    "youmu": {
+      "repair": [
+        "一刀封缝"
+      ],
+      "power_trip": [
+        "电路断了"
+      ],
+      "heavy_flood": [
+        "让我来斩"
+      ]
+    },
+    "reisen": {
+      "repair": [
+        "缝隙稳住了"
+      ],
+      "power_trip": [
+        "波长乱了"
+      ],
+      "heavy_flood": [
+        "别慌，跟着我"
+      ]
+    },
+    "seija": {
+      "repair": [
+        "反着就对了"
+      ],
+      "power_trip": [
+        "又倒过来了"
+      ],
+      "heavy_flood": [
+        "逆流正好"
+      ]
+    },
+    "koishi": {
+      "repair": [
+        "缝缝消失啦"
+      ],
+      "power_trip": [
+        "灯去哪了"
+      ],
+      "heavy_flood": [
+        "水追上来啦"
+      ]
+    },
+    "flandre": {
+      "repair": [
+        "轻轻补好了"
+      ],
+      "power_trip": [
+        "啪的一声"
+      ],
+      "heavy_flood": [
+        "水晶别碎呀"
+      ]
+    },
+    "orin": {
+      "repair": [
+        "爪子压住啦"
+      ],
+      "power_trip": [
+        "灯灭了喵"
+      ],
+      "heavy_flood": [
+        "先把水舀走"
+      ]
     }
   }
 }

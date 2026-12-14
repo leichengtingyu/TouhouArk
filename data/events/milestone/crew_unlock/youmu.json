@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_youmu",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "“白玉楼庭师，前来报到。”",
+      "body": "一艘飘着樱瓣的古朴木舟顺着浪尖靠了过来。魂魄妖梦双脚稳稳站在船头，左手轻按腰间的白楼剑，右手握着一把撑在船帮上的长木桨，身旁紧贴着一团圆润的半灵。她神色郑重地望向这边的方舟：\n“白玉楼庭师魂魄妖梦，前来报到。船上若要修修补补、劈柴挑水，尽管交给我；只是……若当真有鬼怪出没，还请先告知我一声。”",
+      "illustration_key": "evt_crew_youmu_arrival",
+      "speaker_card_id": "youmu",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 4
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 16
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_youmu"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_youmu",
+          "label": "聘她做甲板专属抢修剑士",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -8 · 魂魄妖梦登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "youmu"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "魂魄妖梦抱着木桨稳稳登船了！"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_youmu",
+          "label": "先请她在舷边歇着，改天再议",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "妖梦点头应下：“无妨，我明日再来。”"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_youmu",
+          "label": "礼貌婉拒：船上暂时不缺修缮人手",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_youmu",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

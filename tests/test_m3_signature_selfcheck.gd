@@ -22,7 +22,7 @@ func _ready() -> void:
 	game._economy.add_scrap(300, ScrapEconomy.REASON_EVENT)
 	game._economy.add_spirit_jade(20)
 	ctl.set_mode(BuildController.BuildMode.FURNITURE)
-	check("eight forms", crew.forms.cards.size() == 8)
+	check("fourteen forms", crew.forms.cards.size() == 14)
 	for id: StringName in crew.forms.cards:
 		var key := StringName(crew.forms.cards[id].required_block_id)
 		check("owner + cost " + str(id), ctl._catalog[key].owner_crew_id == id and ctl.get_furniture_jade_cost(key) > 0)
@@ -32,19 +32,21 @@ func _ready() -> void:
 	for id: StringName in [&"reimu", &"marisa", &"remilia", &"satori"]:
 		if not crew.is_onboard(id):
 			check("recruit", crew.recruit_companion(id))
-		var key := StringName(crew.forms.cards[id].required_block_id)
+		var spec: Dictionary = crew.forms.cards[id]
+		var key := StringName(spec.required_block_id)
+		if ctl.definition_for(key).hide_from_build_bar:
+			check("old card absent from drawer", game._hud.get_special_furniture_button(key) == null)
+			key = StringName(spec.alternate_block_ids.front())
 		ctl.select_block(key)
 		var jade: int = game._economy.get_spirit_jade()
 		check("place " + str(key), ctl.place_at(cell))
 		check("cost", game._economy.get_spirit_jade() == jade - ctl.get_furniture_jade_cost(key))
 		var button: Button = game._hud.get_special_furniture_button(key)
 		var visual: BlockVisual = game._view._visuals[game._grid.get_occupant_id_at(cell)]
-		for step: int in 3:
-			if step > 0:
-				game.debug_panel.toggle_signature()
-			var folder := "signature_v1" if step == 1 else "signature"
-			var tex: Texture2D = load("res://assets/sprites/blocks/%s/%s.png" % [folder, key])
-			check(folder, visual._art_sprite.texture == tex and button.icon == tex)
+		var tex: Texture2D = load("res://assets/sprites/blocks/signature/%s.png" % key)
+		check("world uses current signature texture", visual._art_sprite.texture == tex)
+		check("drawer uses current signature texture", button != null and button.icon == tex)
+		check("archival version is a separate resource", game._crew_art.get_texture(str(key) + "_v1") != tex)
 		var card := crew.get_captain_card() if id == crew.get_captain_id() else crew.get_companion(id).card
 		check("active", card.get("form_id", "") != "")
 		check("remove", ctl.remove_at(cell))

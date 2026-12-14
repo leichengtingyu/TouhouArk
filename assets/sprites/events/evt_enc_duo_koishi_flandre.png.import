@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://orbdldx7nmvm"
-path="res://.godot/imported/evt_crew_reimu_arrival.png-e2b5d3a66382628214a212dd1c57f0c8.ctex"
+uid="uid://dbw7ndi7n5noq"
+path="res://.godot/imported/evt_enc_duo_koishi_flandre.png-8eddc3c90959033cf04d7813867f49e2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/events/special/evt_crew_reimu_arrival.png"
-dest_files=["res://.godot/imported/evt_crew_reimu_arrival.png-e2b5d3a66382628214a212dd1c57f0c8.ctex"]
+source_file="res://assets/sprites/events/evt_enc_duo_koishi_flandre.png"
+dest_files=["res://.godot/imported/evt_enc_duo_koishi_flandre.png-8eddc3c90959033cf04d7813867f49e2.ctex"]
 
 [params]
 

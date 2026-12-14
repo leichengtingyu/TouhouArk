@@ -3,7 +3,7 @@
 		"width": 16,
 		"height": 9,
 		"cell_size": 64,
-		"top_extent": 6
+		"top_extent": 1
 	},
 	"initial": {
 		"initial_scrap": 20,
@@ -16,7 +16,7 @@
 	},
 	"decks": {
 		"base_floor_row": 8,
-		"row_period": 3,
+		"row_period": 2,
 		"max_decks": 5
 	},
 	"day_timer_enabled": false,
@@ -25,7 +25,6 @@
 		"expand_deck_horizontal": 10,
 		"build_ladder": 8,
 		"build_upper_deck": 12,
-		"build_hull_wall": 5,
 		"build_platform": 3,
 		"build_partition": 3,
 		"furniture": {
@@ -64,16 +63,12 @@
 	},
 	"flood": {
 		"max_effective_dilution_cols": 6,
-		"pump_drain_rate": 2.0,
-		"gravity_seepage_enabled": true,
-		"gravity_seepage_threshold_pct": 30.0,
-		"gravity_seepage_rate_pct_per_sec": 1.0
+		"pump_drain_rate": 2.0
 	},
 	"refund": {
 		"furniture": 1.0,
 		"deck": 0.8,
 		"ladder": 0.8,
-		"hull_wall": 0.8,
 		"platform": 0.8
 	},
 	"night_reward": {
@@ -110,6 +105,7 @@
 	"blocks_extra": [
 		{
 			"id": "wall_gear_1x1",
+			"art_key": "wall_gear",
 			"display_name": "墙挂件",
 			"hide_from_build_bar": true,
 			"size": { "x": 1, "y": 1 },
@@ -122,6 +118,7 @@
 		},
 		{
 			"id": "pump_1x1",
+			"state_art": {"on": "water_pump_on", "off": "water_pump_off"},
 			"display_name": "抽水泵",
 			"size": { "x": 1, "y": 1 },
 			"blocking": true,
@@ -135,7 +132,7 @@
 		{
 			"id": "donation_box_1x1",
 			"display_name": "基础配电箱", "short_name": "配电箱",
-			"art_key": "saisen_box",
+			"state_art": {"on": "saisen_box"},
 			"cost": 12,
 			"is_power_source": true,
 			"power_range_x": 3, "power_range_y": 1,

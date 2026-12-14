@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "koishi_rose_hatstand_1x1",
+      "unlock_quote": "帽子先生和恋之瞳都锁在柜子里。人在半梦半醒间，水好像也进得慢些了……大概。",
+      "name": "地底蔷薇帽架柜",
+      "display_name": "地底蔷薇帽架柜",
+      "short_name": "帽架柜",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "koishi_rose_hatstand_1x1",
+      "blocking": true,
+      "speed_multiplier": 0.0,
+      "color": "#3E7A4E",
+      "description": "所在分舱破洞进水 -15% · 修补耗时 -0.20s（需古明地恋在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "koishi",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.15
+        },
+        {
+          "scope": "compartment",
+          "target": "hazard",
+          "stat_key": "repair_seconds",
+          "op": "ADD",
+          "value": -0.20
+        }
+      ],
+      "note": "地底蔷薇帽架柜：暖桧木柜身衬墨绿与浅粉蔷薇织布，下层抽屉亮黄镶边配紫心拉手，上层稳稳架着黑黄蝴蝶结的「帽子先生」，台面还摆着复古黑电话与紧闭的恋之瞳摆件。古明地恋把帽子和电话都收进了这个柜子——所在分舱进水更慢、修得更快，不占抽水泵配额，每船限造 1 座。"
+    }
+  ]
+}

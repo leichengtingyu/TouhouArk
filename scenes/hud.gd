@@ -290,9 +290,7 @@ func enable_m2(config: Dictionary) -> void:
 	var cost_expand: int = ConfigLoader.get_int(build, "expand_deck_horizontal", 10)
 	var cost_ladder: int = ConfigLoader.get_int(build, "build_ladder", 8)
 	var cost_upper: int = ConfigLoader.get_int(build, "build_upper_deck", 12)
-	var cost_hull_wall: int = ConfigLoader.get_int(build, "build_hull_wall", 5)
 	var cost_platform: int = ConfigLoader.get_int(build, "build_platform", 3)
-	var cost_partition: int = ConfigLoader.get_int(build, "build_partition", 3)
 
 	_panel.offset_bottom = get_total_height()
 
@@ -358,9 +356,11 @@ func enable_m2(config: Dictionary) -> void:
 	_add_tool_button("扩建%d起·%s" % [cost_expand, key_labels[0]], BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
 	_add_tool_button("梯子%d·%s" % [cost_ladder, key_labels[1]], BuildController.BuildMode.BUILD_LADDER, "hud_icon_ladder")
 	_add_tool_button("上层%d起·%s" % [cost_upper, key_labels[2]], BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
-	_add_tool_button("承重舱壁%d·%s" % [cost_hull_wall, key_labels[3]], BuildController.BuildMode.BUILD_HULL_WALL)
-	_add_tool_button("高架平台%d·%s" % [cost_platform, key_labels[4]], BuildController.BuildMode.BUILD_PLATFORM)
-	_add_tool_button("隔墙%d·%s" % [cost_partition, key_labels[5]], BuildController.BuildMode.BUILD_PARTITION, "hud_icon_partition")
+	_add_tool_button("楼板·%s" % key_labels[3], BuildController.BuildMode.TOGGLE_FLOOR)
+	_tool_buttons[BuildController.BuildMode.TOGGLE_FLOOR].tooltip_text = "点击上下舱之间的接缝，拆开或补回楼板"
+	_add_tool_button("薄墙%d·%s" % [int(build.get("build_partition", 3)), key_labels[5]], BuildController.BuildMode.BUILD_PARTITION)
+	_tool_buttons[BuildController.BuildMode.BUILD_PARTITION].tooltip_text = "薄水密隔墙 · 人可通行，水不通过。用拆除工具点击接缝拆下"
+	_add_tool_button("平台%d·%s" % [cost_platform, key_labels[4]], BuildController.BuildMode.BUILD_PLATFORM)
 	_add_tool_button("拆除[%s]" % key_labels[6], BuildController.BuildMode.REMOVE)
 
 	_undo_button = _make_button("撤销 [Ctrl+Z]", "hud_icon_undo", HUD_TOOLBAR_ICON_SIZE)
@@ -489,34 +489,6 @@ func get_main_button_right_edge() -> float:
 	if _main_button == null:
 		return 0.0
 	return _main_button.get_global_rect().end.x
-
-
-## 工具栏是否已经挂上「承重舱壁」与「高架平台」按钮（自检用）。
-func has_structure_buttons() -> bool:
-	if _toolbar_row == null:
-		return false
-	var found_wall: bool = false
-	var found_platform: bool = false
-	for child: Node in _toolbar_row.get_children():
-		var button: Button = child as Button
-		if button == null:
-			continue
-		if button.text.contains("承重舱壁"):
-			found_wall = true
-		if button.text.contains("高架平台"):
-			found_platform = true
-	return found_wall and found_platform
-
-
-## 工具栏是否已经挂上「隔墙」按钮（自检用）。
-func has_partition_button() -> bool:
-	if _toolbar_row == null:
-		return false
-	for child: Node in _toolbar_row.get_children():
-		var button: Button = child as Button
-		if button != null and button.text.contains("隔墙"):
-			return true
-	return false
 
 
 ## 修船按钮可用性：只有白昼、船体未满、废料够时才亮。
@@ -1043,8 +1015,6 @@ func _detail_text(detail: StringName) -> String:
 	match detail:
 		M2DeckOps.DETAIL_PLATFORM_CHAIN:
 			return "需先拆除相连的高架平台"
-		M2DeckOps.DETAIL_PARTITION_ABOVE:
-			return "需先拆除上方的舱内隔墙"
 	return ""
 
 
@@ -1060,7 +1030,7 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 		GridModel.REASON_OCCUPIED:
 			return "已被占用"
 		GridModel.REASON_BLOCKED_CELL:
-			return "该格不可放置（虚空 / 舷窗 / 隔墙 / 平台）"
+			return "该格不可放置（虚空 / 舷窗 / 平台）"
 		GridModel.REASON_INVALID_SIZE:
 			return "尺寸非法"
 		M2DeckOps.ERR_NO_SUPPORT:
@@ -1468,7 +1438,6 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 	if _toolbar_row == null or not _special_furniture_meta.is_empty():
 		return
 
-	EventBus.signature_art_changed.connect(_refresh_signature_icons)
 	var blocks_data: Dictionary = BlockCatalog.furniture_data()
 	var entries: Array = []
 	for list_key: String in ["blocks", "milestone_blocks"]:
@@ -1536,13 +1505,6 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 			"details": btn.tooltip_text, "title": full_title, "effect": desc_text,
 			"quote": def.unlock_quote if def != null else "",
 		}
-
-
-func _refresh_signature_icons() -> void:
-	for id: StringName in _special_furniture_meta:
-		var key: String = _special_furniture_meta[id].art_key
-		if _art_lib != null and _art_lib.has_entry(key):
-			_furniture_buttons[id].icon = _art_lib.get_texture(key)
 
 
 func set_build_tab(tab_name: String) -> void:

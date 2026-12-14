@@ -1,0 +1,90 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_duo_satori_koishi",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 5,
+			"unique_per_run": true,
+			"cooldown_days": 4,
+			"title": "镜海迷雾里的西洋栈台漫步",
+			"body": "雾海平静如镜，水面倒映着栈台上的两点身影。觉俯身替恋恋扶正那顶歪掉的宽檐黑帽，恋恋仰头笑得天真，只管把一片淡蓝微光的水泡吹向这边。",
+			"illustration_key": "evt_enc_duo_satori_koishi",
+			"speaker_card_id": "satori",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "satori" } },
+				{ "type": "crew_not_onboard", "params": { "card_id": "koishi" } }
+			],
+			"options": [
+				{
+					"id": "salvage_by_her_reading",
+					"label": "按觉读出的暗流方向，稳稳捞起恋恋踢过来的雕花浮木",
+					"effect_hint": "废料 +10",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 10 } },
+						{ "type": "emit_toast", "params": { "message": "照觉读出的暗流捞起雕花浮木：废料 +10" } }
+					]
+				},
+				{
+					"id": "reinforce_their_platform",
+					"label": "送几块结实干木帮姐妹俩加固脚下西洋浮台",
+					"effect_hint": "废料 -4 · 船体耐久 +1 · 2 天内全船进水速率 -10%",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 4 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": -0.1,
+								"duration_days": 2
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "加固姐妹俩的浮台：船体耐久 +1，2 天内进水速率 -10%" } }
+					]
+				},
+				{
+					"id": "tune_the_ship_rhythm",
+					"label": "伴着静谧雾海理顺全船今明两夜的水电节拍",
+					"effect_hint": "2 天内全船泵效 +12% · 2 天内全船跳闸阈值 +8.0%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.12,
+								"duration_days": 2
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 8,
+								"duration_days": 2
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "静谧雾海理顺节拍：2 天内泵效 +12%，跳闸阈值 +8%" } }
+					]
+				}
+			]
+		}
+	]
+}

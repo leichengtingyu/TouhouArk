@@ -1,26 +1,6 @@
 class_name FloodSystem
 extends RefCounted
-## 分层水密分舱、积水排水与分布式供电的纯逻辑核心（零渲染依赖）。
-##
-## 职责边界：
-## - 只读 GridModel（格子类型 / 平台覆盖 / 占格数据）与 M2DeckOps（层行几何），
-##   绝不修改网格数据；渲染全部由 GridView / HUD 订阅信号完成。
-## - 全部水电数值收敛在常量字典 FLOOD_CONFIG，setup() 支持外部覆盖（调参用）。
-## - 跨模块通信一律走 EventBus 信号；船体耐久扣减通过 dawn_damage_requested 交给 HazardManager。
-##
-## 水密分舱规则：
-## - 水平：PARTITION（隔）把同一层左右两侧彻底隔断；
-## - 垂直：DECK_SLAB（板）与 HULL_WALL（壁）隔离上下两层；
-## - 挑高：ATRIUM_OPEN（拆楼板后的开口）让上下两层合并成同一个大水密舱，总列数叠加；
-## - 梯井：LADDER（梯）平时上下分舱独立，上层水位 >= deep_water_threshold 时
-##   继续涌入的水量向正下方相邻分舱溢流；
-## - 高架平台 PLATFORM 不隔断水体，只给站在上面的角色提供防淹免疫。
-##
-## 容量归一化：以 4 列宽船舱为 1.0 容量单位，
-## capacity_factor = clamp(total_columns / 4.0, 0.75, 2.5)；
-## 实际水位百分比变化量 = 原始水量变化 / capacity_factor。
-
-## 全部水电数值（默认值）。setup() 的 overrides 可按 key 覆盖。
+## 分舱内以格为体积单位。保留水电、泵和 UI 使用的满舱百分比接口。
 const FLOOD_CONFIG: Dictionary = {
 	"hole_leak_rate": 2.5,
 	"window_surge_amount": 20.0,
@@ -67,12 +47,6 @@ const MIN_POWER_TRIP_THRESHOLD_PCT: float = 20.0
 const MAX_POWER_TRIP_THRESHOLD_PCT: float = 95.0
 const MIN_LEAK_INFLOW_RATE: float = 0.5
 
-## 重力下渗默认参数（与 FLOOD_CONFIG 保持独立以保持基础表契约）。
-const DEFAULT_GRAVITY_SEEPAGE_ENABLED: bool = true
-const DEFAULT_GRAVITY_SEEPAGE_THRESHOLD_PCT: float = 30.0
-const DEFAULT_GRAVITY_SEEPAGE_RATE_PCT_PER_SEC: float = 1.0
-
-## 黎明结算请求扣减船体耐久（由场景接到 HazardManager.apply_flood_damage）。
 signal dawn_damage_requested(amount: int)
 
 
@@ -81,7 +55,7 @@ class Compartment:
 	extends RefCounted
 
 	var id: int = 0
-	## 舱内格（各层上半行 + 承重底行 + 挑高开口格）。
+	## 按真实舱格统计容量，接缝不占体积。
 	var cells: Array[Vector2i] = []
 	## 每列的纵向跨度：x -> Vector2i(min_row, max_row)。
 	var column_spans: Dictionary = {}
@@ -97,8 +71,28 @@ class Compartment:
 	## 当前生效的抽水泵数量（强制上限 1 台）与唯一生效泵格。
 	var effective_pump_count: int = 0
 	var effective_pump_cell: Vector2i = Vector2i(-1, -1)
-	## 梯井下溢目标分舱 id。
-	var lower_ids: Array[int] = []
+	## 按画布 y 分组，先填充逻辑行号最小的一行。
+	var rows := {}
+	var bottom_up: Array[int] = []
+
+
+	func volume() -> float:
+		return level * cells.size() / 100.0
+
+
+	func fills() -> Dictionary:
+		var remaining := volume()
+		var result := {}
+		for y in bottom_up:
+			if remaining <= 0.0:
+				break
+			var row: Array = rows[y]
+			var fill := minf(remaining / row.size(), 1.0)
+			for cell: Vector2i in row:
+				result[cell] = fill
+			remaining -= row.size()
+		return result
+
 	var min_row: int = 0
 	var max_row: int = 0
 
@@ -141,10 +135,6 @@ var _pending_raw: float = 0.0
 var _phase: int = GameCycle.Phase.DAY
 ## 露天顶棚暴雨渗漏来源：source_id (StringName) -> inflow_per_sec (float)
 var _exposed_roof_inflow_sources: Dictionary = {}
-## 上层超阈值沿梯井重力下渗配置。
-var _gravity_seepage_enabled: bool = DEFAULT_GRAVITY_SEEPAGE_ENABLED
-var _gravity_seepage_threshold_pct: float = DEFAULT_GRAVITY_SEEPAGE_THRESHOLD_PCT
-var _gravity_seepage_rate_pct_per_sec: float = DEFAULT_GRAVITY_SEEPAGE_RATE_PCT_PER_SEC
 ## 已注册家具被动修饰器元数据（block_id -> Array[Dictionary]）与当前生效 source_id 跟踪。
 var _furniture_specs: Dictionary = {}
 var _furniture_stat_sources: Array[StringName] = []
@@ -181,6 +171,7 @@ func setup(grid: GridModel, ops: M2DeckOps, overrides: Dictionary = {}) -> bool:
 	if grid == null:
 		push_error("FloodSystem: setup 需要有效的 GridModel")
 		return false
+	dispose()
 	_grid = grid
 	_ops = ops
 	var cfg := ConfigLoader.load_dict("res://data/m2_config.json")
@@ -188,24 +179,12 @@ func setup(grid: GridModel, ops: M2DeckOps, overrides: Dictionary = {}) -> bool:
 	extras.append_array(BlockCatalog.furniture_data().get("milestone_blocks", []))
 	_catalog = BlockCatalog.load_all(BlockCatalog.DEFAULT_PATH, cfg.get("blocks", {}), extras)
 
-	_gravity_seepage_enabled = bool(overrides.get("gravity_seepage_enabled", DEFAULT_GRAVITY_SEEPAGE_ENABLED))
-	_gravity_seepage_threshold_pct = clampf(
-		float(overrides.get("gravity_seepage_threshold_pct", DEFAULT_GRAVITY_SEEPAGE_THRESHOLD_PCT)),
-		0.0,
-		100.0
-	)
-	_gravity_seepage_rate_pct_per_sec = maxf(
-		float(overrides.get("gravity_seepage_rate_pct_per_sec", DEFAULT_GRAVITY_SEEPAGE_RATE_PCT_PER_SEC)),
-		0.0
-	)
 	_exposed_roof_inflow_sources.clear()
 
 	_config = FLOOD_CONFIG.duplicate()
 	for key: Variant in overrides.keys():
 		var key_str: String = str(key)
-		if key_str == "gravity_seepage_enabled" \
-			or key_str == "gravity_seepage_threshold_pct" \
-			or key_str == "gravity_seepage_rate_pct_per_sec":
+		if key_str.begins_with("gravity_seepage_"):
 			continue
 		if not _config.has(key):
 			push_warning("FloodSystem: 未知配置项 %s，已忽略" % [key])
@@ -220,6 +199,8 @@ func setup(grid: GridModel, ops: M2DeckOps, overrides: Dictionary = {}) -> bool:
 
 ## 断开所有 EventBus 订阅（RefCounted 不会自动清理，销毁前必须显式调用）。
 func dispose() -> void:
+	if _ops != null and _ops.compartments_changed.is_connected(rebuild_topology):
+		_ops.compartments_changed.disconnect(rebuild_topology)
 	if EventBus.hazard_spawned.is_connected(_on_hazard_spawned):
 		EventBus.hazard_spawned.disconnect(_on_hazard_spawned)
 	if EventBus.hazard_resolved.is_connected(_on_hazard_resolved):
@@ -231,6 +212,8 @@ func dispose() -> void:
 
 
 func _connect_bus() -> void:
+	if _ops != null and not _ops.compartments_changed.is_connected(rebuild_topology):
+		_ops.compartments_changed.connect(rebuild_topology)
 	if not EventBus.hazard_spawned.is_connected(_on_hazard_spawned):
 		EventBus.hazard_spawned.connect(_on_hazard_spawned)
 	if not EventBus.hazard_resolved.is_connected(_on_hazard_resolved):
@@ -268,15 +251,15 @@ func _publish_flood() -> void:
 
 ## 重新扫描全船已建舱室格，划分连通的水密分舱，并按原格子比例守恒迁移已有水量。
 func rebuild_topology() -> void:
-	var snapshot: Array[Dictionary] = []
-	for compartment: Compartment in _compartments:
-		snapshot.append({
-			"raw": compartment.level * compartment.capacity_factor,
-			"cells": compartment.cells.duplicate(),
-		})
-
+	var wet := {}
+	for room in _compartments:
+		wet.merge(room.fills())
 	_build_compartments()
-	_restore_water(snapshot)
+	for room in _compartments:
+		var volume := 0.0
+		for p in room.cells:
+			volume += float(wet.get(p, 0.0))
+		room.level = clampf(100.0 * volume / room.cells.size(), 0.0, 100.0)
 	var previous_timer := _overload_buffer_timer
 	_refresh_breaker_cells()
 	if previous_timer != _overload_buffer_timer:
@@ -293,75 +276,28 @@ func _build_compartments() -> void:
 	if _grid == null or _ops == null:
 		return
 
-	var decks: Array[M2DeckOps.DeckInfo] = _ops.get_decks()
-	if decks.is_empty():
-		return
-
-	# 1) 每层按连续舱室列切段：隔墙列与未建缺口都会断开连续性。
-	var node_cells: Array = []
-	var node_columns: Array = []
-	var node_at: Dictionary = {}
-	var parents: Array[int] = []
-
-	for deck: M2DeckOps.DeckInfo in decks:
-		var columns: Array[int] = _cabin_columns(deck)
-		var run: Array[int] = []
-		for column: int in columns:
-			if not run.is_empty() and column != run[run.size() - 1] + 1:
-				_append_node(deck, run, node_cells, node_columns, node_at, parents)
-				run = []
-			run.append(column)
-		if not run.is_empty():
-			_append_node(deck, run, node_cells, node_columns, node_at, parents)
-
-	if node_cells.is_empty():
-		return
-
-	# 2) 垂直方向：挑高开口合并上下分舱，梯井记录下溢链接。
-	var atrium_cells: Array[Vector2i] = []
-	var ladder_links: Array = []
-	for index: int in range(decks.size() - 1):
-		var lower: M2DeckOps.DeckInfo = decks[index]
-		var upper: M2DeckOps.DeckInfo = decks[index + 1]
-		for x: int in range(_grid.width):
-			var lower_node: int = int(node_at.get(Vector2i(x, lower.index), -1))
-			var upper_node: int = int(node_at.get(Vector2i(x, upper.index), -1))
-			if lower_node < 0 or upper_node < 0:
+	for deck in _ops.get_decks():
+		for x in _ops.get_built_columns(deck.index):
+			var start := Vector2i(x, deck.floor_row)
+			if _cell_index.has(start) or not _grid.has_cabin(start):
 				continue
-			var slab_type: int = _grid.get_cell_type(Vector2i(x, lower.slab_row))
-			if slab_type == GridModel.CellType.ATRIUM_OPEN:
-				var root_a: int = _find_root(parents, lower_node)
-				var root_b: int = _find_root(parents, upper_node)
-				if root_a != root_b:
-					parents[root_b] = root_a
-				atrium_cells.append(Vector2i(x, lower.slab_row))
-			elif slab_type == GridModel.CellType.LADDER:
-				ladder_links.append([upper_node, lower_node])
-
-	# 3) 合并成最终分舱。
-	var root_to_compartment: Dictionary = {}
-	for index: int in range(node_cells.size()):
-		var root: int = _find_root(parents, index)
-		if not root_to_compartment.has(root):
-			var created: Compartment = Compartment.new()
-			created.id = _compartments.size()
-			_compartments.append(created)
-			root_to_compartment[root] = created
-		var compartment: Compartment = root_to_compartment[root]
-		var cells: Array = node_cells[index]
-		for value: Variant in cells:
-			_append_cell(compartment, value as Vector2i)
-		var columns: Array = node_columns[index]
-		compartment.total_columns += columns.size()
-
-	for cell: Vector2i in atrium_cells:
-		var root: int = _find_root(parents, int(node_at.get(Vector2i(cell.x, _deck_index_at_row(cell.y + 1)), -1)))
-		if root < 0 or not root_to_compartment.has(root):
-			continue
-		_append_cell(root_to_compartment[root] as Compartment, cell)
-
-	# 4) 派生属性：列跨度、容量倍率、抽水泵数量。
-	for compartment: Compartment in _compartments:
+			var room := Compartment.new()
+			room.id = _compartments.size()
+			_compartments.append(room)
+			_append_cell(room, start)
+			var head := 0
+			while head < room.cells.size():
+				var p := room.cells[head]
+				head += 1
+				for offset in M2DeckOps.NEIGHBOR_OFFSETS:
+					var q := p + offset
+					if not _cell_index.has(q) and _water_connected(p, q):
+						_append_cell(room, q)
+			room.bottom_up.assign(room.rows.keys())
+			room.bottom_up.sort()
+			room.bottom_up.reverse()
+	for compartment in _compartments:
+		compartment.total_columns = compartment.cells.size() >> 1
 		compartment.capacity_factor = clampf(
 			float(compartment.total_columns) / CAPACITY_BASE_COLUMNS, CAPACITY_MIN, CAPACITY_MAX
 		)
@@ -384,68 +320,31 @@ func _build_compartments() -> void:
 			for pump_idx: int in range(1, pump_cells.size()):
 				_redundant_pump_cells[pump_cells[pump_idx]] = true
 
-	# 5) 梯井下溢链接（上层分舱 -> 正下方相邻分舱）。
-	for link: Variant in ladder_links:
-		var pair: Array = link as Array
-		var upper_root: int = _find_root(parents, int(pair[0]))
-		var lower_root: int = _find_root(parents, int(pair[1]))
-		if upper_root == lower_root:
-			continue
-		if not root_to_compartment.has(upper_root) or not root_to_compartment.has(lower_root):
-			continue
-		var upper_compartment: Compartment = root_to_compartment[upper_root]
-		var lower_compartment: Compartment = root_to_compartment[lower_root]
-		if not upper_compartment.lower_ids.has(lower_compartment.id):
-			upper_compartment.lower_ids.append(lower_compartment.id)
-
 	_refresh_furniture_passive_modifiers()
 
 
-## 某一层实际属于舱室的列：上半行与承重底行都必须是地板（隔墙列不算）。
-func _cabin_columns(deck: M2DeckOps.DeckInfo) -> Array[int]:
-	var columns: Array[int] = []
-	for x: int in range(_grid.width):
-		var top: int = _grid.get_cell_type(Vector2i(x, deck.window_row))
-		var bottom: int = _grid.get_cell_type(Vector2i(x, deck.floor_row))
-		if top == GridModel.CellType.FLOOR and bottom == GridModel.CellType.FLOOR:
-			columns.append(x)
-	return columns
+func _water_connected(a: Vector2i, b: Vector2i) -> bool:
+	if not _ops.is_built_column_at(b):
+		return false
+	if a.y == b.y:
+		var seam := _grid.floor_cell(Vector2i(maxi(a.x, b.x), a.y))
+		return not _grid.bulkheads.has(seam)
+	return _grid.deck_index(a.y) == _grid.deck_index(b.y) \
+		or _grid.open_floors.has(Vector2i(a.x, mini(a.y, b.y)))
 
 
-func _append_node(
-	deck: M2DeckOps.DeckInfo,
-	run: Array[int],
-	node_cells: Array,
-	node_columns: Array,
-	node_at: Dictionary,
-	parents: Array[int]
-) -> void:
-	var index: int = node_cells.size()
-	var cells: Array[Vector2i] = []
-	var columns: Array[Vector2i] = []
-	for column: int in run:
-		cells.append(Vector2i(column, deck.window_row))
-		cells.append(Vector2i(column, deck.floor_row))
-		columns.append(Vector2i(column, deck.index))
-		node_at[Vector2i(column, deck.index)] = index
-	node_cells.append(cells)
-	node_columns.append(columns)
-	parents.append(index)
+func _append_cell(room: Compartment, cell: Vector2i) -> void:
+	_cell_index[cell] = room.id
+	room.cells.append(cell)
+	if not room.rows.has(cell.y):
+		room.rows[cell.y] = []
+	room.rows[cell.y].append(cell)
 
 
-func _append_cell(compartment: Compartment, cell: Vector2i) -> void:
-	if _cell_index.has(cell):
-		return
-	_cell_index[cell] = compartment.id
-	compartment.cells.append(cell)
-
-
-func _find_root(parents: Array[int], index: int) -> int:
-	var current: int = index
-	while parents[current] != current:
-		parents[current] = parents[parents[current]]
-		current = parents[current]
-	return current
+func add_cell_volume(cell: Vector2i, volume: float) -> void:
+	var room := get_compartment_at(cell)
+	if room != null and volume > 0.0:
+		set_level_at(cell, 100.0 * (room.volume() + volume) / room.cells.size())
 
 
 func _deck_index_at_row(row: int) -> int:
@@ -645,41 +544,6 @@ func trip_source(cell: Vector2i) -> bool:
 
 
 ## 按原格子比例把旧分舱的水量迁到新分舱：水量既不凭空消失也不翻倍。
-func _restore_water(snapshot: Array[Dictionary]) -> void:
-	var raw_by_id: Dictionary = {}
-	for entry: Dictionary in snapshot:
-		var raw: float = float(entry["raw"])
-		if raw <= 0.0:
-			continue
-		var surviving: Array[Vector2i] = []
-		var cells: Array = entry["cells"]
-		for value: Variant in cells:
-			var cell: Vector2i = value as Vector2i
-			if _cell_index.has(cell):
-				surviving.append(cell)
-		if surviving.is_empty():
-			_pending_raw += raw
-			continue
-		var share: float = raw / float(surviving.size())
-		for cell: Vector2i in surviving:
-			var id: int = int(_cell_index[cell])
-			raw_by_id[id] = float(raw_by_id.get(id, 0.0)) + share
-
-	if _pending_raw > 0.0 and not _compartments.is_empty():
-		var largest: Compartment = _compartments[0]
-		for compartment: Compartment in _compartments:
-			if compartment.total_columns > largest.total_columns:
-				largest = compartment
-		raw_by_id[largest.id] = float(raw_by_id.get(largest.id, 0.0)) + _pending_raw
-		_pending_raw = 0.0
-
-	for compartment: Compartment in _compartments:
-		var raw: float = float(raw_by_id.get(compartment.id, 0.0))
-		compartment.level = clampf(raw / compartment.capacity_factor, 0.0, 100.0)
-
-
-# —— 查询 ——
-
 func get_compartments() -> Array[Compartment]:
 	return _compartments
 
@@ -1104,35 +968,9 @@ func is_compartment_roof_exposed(compartment_id: int) -> bool:
 
 
 func _is_column_covered_above(col_x: int, top_row: int) -> bool:
-	var upper_floor_row: int = top_row - 2
-	var upper_window_row: int = top_row - 3
-	if _ops != null:
-		var decks: Array[M2DeckOps.DeckInfo] = _ops.get_decks()
-		var matched_idx: int = -1
-		for i: int in range(decks.size()):
-			if decks[i].window_row == top_row or decks[i].slab_row == top_row:
-				matched_idx = i
-				break
-		if matched_idx >= 0:
-			if matched_idx + 1 >= decks.size():
-				return false
-			upper_floor_row = decks[matched_idx + 1].floor_row
-			upper_window_row = decks[matched_idx + 1].window_row
-	return _is_upper_cover_cell(Vector2i(col_x, upper_floor_row)) \
-		and _is_upper_cover_cell(Vector2i(col_x, upper_window_row))
+	return _grid.has_cabin(Vector2i(col_x, top_row - 1))
 
 
-func _is_upper_cover_cell(cell: Vector2i) -> bool:
-	if _grid == null or not _grid.is_in_bounds(cell):
-		return false
-	var ct: int = _grid.get_cell_type(cell)
-	return ct == GridModel.CellType.FLOOR \
-		or ct == GridModel.CellType.PARTITION \
-		or ct == GridModel.CellType.LADDER \
-		or ct == GridModel.CellType.ATRIUM_OPEN
-
-
-## 注册/刷新露天顶棚暴雨渗漏来源。
 func set_exposed_roof_inflow(source_id: StringName, inflow_per_sec: float) -> void:
 	if source_id == &"":
 		return
@@ -1173,18 +1011,6 @@ func get_exposed_roof_inflow_rate(compartment_id: int) -> float:
 	for val: Variant in _exposed_roof_inflow_sources.values():
 		total += maxf(float(val), 0.0)
 	return total
-
-
-func is_gravity_seepage_enabled() -> bool:
-	return _gravity_seepage_enabled
-
-
-func get_gravity_seepage_threshold_pct() -> float:
-	return _gravity_seepage_threshold_pct
-
-
-func get_gravity_seepage_rate_pct_per_sec() -> float:
-	return _gravity_seepage_rate_pct_per_sec
 
 
 ## 局部电磁脉冲跳闸接口：在指定有电分舱触发跳闸，严格尊重合闸后 15s 过载保护缓冲期。
@@ -1457,11 +1283,7 @@ func _is_window_contiguous_hull_cell(cell: Vector2i) -> bool:
 		return false
 	var ct: int = _grid.get_cell_type(cell)
 	return ct == GridModel.CellType.FLOOR \
-		or ct == GridModel.CellType.PARTITION \
 		or ct == GridModel.CellType.LADDER \
-		or ct == GridModel.CellType.DECK_SLAB \
-		or ct == GridModel.CellType.HULL_WALL \
-		or ct == GridModel.CellType.ATRIUM_OPEN \
 		or ct == GridModel.CellType.WINDOW
 
 
@@ -1484,29 +1306,8 @@ func _add_inflow(compartment: Compartment, raw: float) -> void:
 func _add_raw(compartment: Compartment, raw: float) -> void:
 	if compartment == null or raw <= 0.0:
 		return
-	var deep_threshold: float = get_value("deep_water_threshold")
-	if compartment.level >= deep_threshold and not compartment.lower_ids.is_empty():
-		_overflow_down(compartment, raw)
-		return
+	compartment.level = minf(100.0, compartment.level + raw / compartment.capacity_factor)
 
-	var room: float = (100.0 - compartment.level) * compartment.capacity_factor
-	if raw <= room:
-		compartment.level = clampf(compartment.level + raw / compartment.capacity_factor, 0.0, 100.0)
-		return
-
-	compartment.level = 100.0
-	var excess: float = raw - room
-	if excess > 0.0 and not compartment.lower_ids.is_empty():
-		_overflow_down(compartment, excess)
-
-
-func _overflow_down(compartment: Compartment, raw: float) -> void:
-	var share: float = raw / float(compartment.lower_ids.size())
-	for id: int in compartment.lower_ids:
-		_add_raw(get_compartment_by_id(id), share)
-
-
-# —— 排水 ——
 
 ## 主角手动舀水：按 manual_bail_rate * delta / capacity_factor 降低所在分舱水位。
 ## 返回是否真的舀到了水（分舱水位 > 0）。
@@ -1599,18 +1400,6 @@ func _compute_compartment_inflow_raw_rates() -> Dictionary:
 			if roof_rate > 0.0:
 				raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + _scaled_inflow(compartment, roof_rate)
 	# 考虑上层分舱 >= deep_water_threshold 时经梯井向正下方分舱溢流的原始进水速率。
-	var deep_threshold: float = get_value("deep_water_threshold")
-	var sorted_comps: Array[Compartment] = _compartments.duplicate()
-	sorted_comps.sort_custom(func(a: Compartment, b: Compartment) -> bool: return a.min_row < b.min_row)
-	for compartment: Compartment in sorted_comps:
-		var incoming: float = float(raw_inflows.get(compartment.id, 0.0))
-		if incoming <= 0.0:
-			continue
-		if compartment.level >= deep_threshold and not compartment.lower_ids.is_empty():
-			raw_inflows[compartment.id] = 0.0
-			var share: float = incoming / float(compartment.lower_ids.size())
-			for lower_id: int in compartment.lower_ids:
-				raw_inflows[lower_id] = float(raw_inflows.get(lower_id, 0.0)) + share
 	return raw_inflows
 
 
@@ -1772,8 +1561,6 @@ func advance(delta: float) -> void:
 		compartment.level = maxf(compartment.level - raw / compartment.capacity_factor, 0.0)
 		changed = true
 
-	if _phase == GameCycle.Phase.NIGHT and _apply_gravity_seepage(delta):
-		changed = true
 
 	if _manual_bail_timer > 0.0:
 		_manual_bail_timer = maxf(_manual_bail_timer - delta, 0.0)
@@ -1813,66 +1600,6 @@ func advance(delta: float) -> void:
 		_publish_flood()
 
 
-func _apply_gravity_seepage(delta: float) -> bool:
-	if not _gravity_seepage_enabled or _gravity_seepage_rate_pct_per_sec <= 0.0 or delta <= 0.0:
-		return false
-	if _compartments.size() <= 1:
-		return false
-
-	var sorted_comps: Array[Compartment] = _compartments.duplicate()
-	sorted_comps.sort_custom(func(a: Compartment, b: Compartment) -> bool:
-		if a.min_row != b.min_row:
-			return a.min_row < b.min_row
-		return a.id < b.id
-	)
-
-	var moved_any: bool = false
-	for upper: Compartment in sorted_comps:
-		if upper.lower_ids.is_empty():
-			continue
-		if upper.level <= _gravity_seepage_threshold_pct + 0.00001:
-			continue
-		if get_compartment_effective_pump_drain_rate(upper.id) > 0.0:
-			continue
-
-		var targets: Array[Compartment] = []
-		for lower_id: int in upper.lower_ids:
-			var target: Compartment = get_compartment_by_id(lower_id)
-			if target != null and target.level < 100.0 - 0.00001:
-				targets.append(target)
-		if targets.is_empty():
-			continue
-
-		var drop_pct: float = minf(
-			_gravity_seepage_rate_pct_per_sec * delta,
-			upper.level - _gravity_seepage_threshold_pct
-		)
-		var raw_wanted: float = drop_pct * upper.capacity_factor
-		if raw_wanted <= 0.00001:
-			continue
-
-		var raw_absorbed_total: float = 0.0
-		var share_raw: float = raw_wanted / float(targets.size())
-		for target: Compartment in targets:
-			var room_raw: float = maxf((100.0 - target.level) * target.capacity_factor, 0.0)
-			var transfer_raw: float = minf(share_raw, room_raw)
-			if transfer_raw <= 0.00001:
-				continue
-			target.level = clampf(target.level + transfer_raw / target.capacity_factor, 0.0, 100.0)
-			raw_absorbed_total += transfer_raw
-
-		if raw_absorbed_total > 0.00001:
-			upper.level = maxf(
-				upper.level - raw_absorbed_total / upper.capacity_factor,
-				_gravity_seepage_threshold_pct
-			)
-			moved_any = true
-	return moved_any
-
-
-# —— 阶段与黎明结算 ——
-
-## 阶段切换：进入黑夜重新分舱；进入结算执行黎明排水与泡水损伤。
 func set_phase(new_phase: int) -> void:
 	_phase = new_phase
 	_surged_windows.clear()
@@ -2057,7 +1784,7 @@ func restore_snapshot(data: Dictionary) -> void:
 
 	var raw_comps: Variant = data.get("compartments", [])
 	if raw_comps is Array:
-		var level_by_id: Dictionary = {}
+		var level_by_cell := {}
 		for entry_var: Variant in raw_comps as Array:
 			if not (entry_var is Dictionary):
 				continue
@@ -2071,11 +1798,13 @@ func restore_snapshot(data: Dictionary) -> void:
 					var pair: Array = pair_var as Array
 					var cell: Vector2i = Vector2i(int(pair[0]), int(pair[1]))
 					if _cell_index.has(cell):
-						var comp_id: int = int(_cell_index[cell])
-						level_by_id[comp_id] = saved_level
-						break
+						level_by_cell[cell] = saved_level
+		# 旧墙消失时可能有多舱合并。按有效格数加权，避免后读到的舱覆盖先前水量。
 		for compartment: Compartment in _compartments:
-			compartment.level = float(level_by_id.get(compartment.id, 0.0))
+			var total := 0.0
+			for p in compartment.cells:
+				total += float(level_by_cell.get(p, 0.0))
+			compartment.level = total / compartment.cells.size()
 
 	_publish_topology()
 

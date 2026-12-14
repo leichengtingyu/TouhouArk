@@ -15,17 +15,13 @@ extends Node2D
 
 const INSET: int = 2
 const FONT_SIZE: int = 11
+const FURNITURE_ART_Z: int = Z_LAYER.FURNITURE
 ## 地面物体只占占地范围的下半区域（贴底）。
 const GROUND_HEIGHT_RATIO: float = 0.58
 ## 墙面挂件贴在右上角：只占宽度与高度的一部分。
 const WALL_MOUNT_WIDTH_RATIO: float = 0.58
 const WALL_MOUNT_HEIGHT_RATIO: float = 0.40
 ## Batch 3 方块id -> 美术清单键映射（缺图自动回退白盒）。
-const ART_BLOCK_KEYS: Dictionary = {
-	&"wall_gear_1x1": "wall_gear",
-	&"bulkhead_2x2": "bulkhead",
-}
-
 static var _shared_art_library: CrewArtLibrary = null
 
 var occupant_id: int = 0
@@ -59,7 +55,7 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 	block_id = definition.id
 
 	position = Vector2(occupant.origin) * cell_size
-	var bounds := FurnitureSpace.bounds(occupant.origin, occupant.size, occupant.row_step)
+	var bounds := FurnitureSpace.visual_bounds(occupant.origin, occupant.size, occupant.row_step)
 	var pixel_size := Vector2(bounds.size) * cell_size
 	var top := Vector2(bounds.position - occupant.origin) * cell_size
 	var full_size: Vector2 = pixel_size - Vector2(INSET * 2, INSET * 2)
@@ -74,6 +70,7 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 			rect_position = Vector2(INSET, INSET + full_size.y - rect_size.y)
 
 	_rect = ColorRect.new()
+	_rect.z_index = Z_LAYER.STRUCTURE_BACK if definition.structure_back else FURNITURE_ART_Z
 	_rect.color = definition.color
 	_rect.position = top + rect_position
 	_rect.size = rect_size
@@ -81,6 +78,7 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 	add_child(_rect)
 
 	_label = Label.new()
+	_label.z_index = _rect.z_index
 	_label.text = _build_text(occupant, definition)
 	_label.position = top + rect_position
 	_label.size = rect_size
@@ -98,17 +96,17 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 
 	_base_color = definition.color
 	_base_text = _label.text
-	_is_powered_device = definition.traits.has("powered_pump") or definition.id == &"pump_1x1"
+	_is_powered_device = definition.traits.has("powered_pump")
 	_art_key = definition.art_key.strip_edges()
 	_is_portal = definition.portal_link.enabled
 
-	if definition.motif != "" or definition.wall_mounted or occupant.row_step < 0 or _is_portal:
+	if not definition.outline_glow.is_empty() or definition.motif != "" or definition.wall_mounted or occupant.row_step < 0 or _is_portal:
 		ornament = preload("res://entities/blocks/furniture_ornament.gd").new()
 		add_child(ornament)
-		ornament.setup(definition, Rect2(top, pixel_size))
+		ornament.setup(definition, Rect2(top, pixel_size), occupant.row_step < 0)
 		rebind_occupant(occupant)
 	else:
-		_setup_art_sprite(pixel_size)
+		_setup_art_sprite(pixel_size, definition.owner_crew_id != &"")
 	if _art_sprite != null or ornament != null:
 		_rect.visibility_changed.connect(_on_whitebox_child_visibility_changed)
 		_label.visibility_changed.connect(_on_whitebox_child_visibility_changed)
@@ -128,13 +126,7 @@ static func _get_art_library() -> CrewArtLibrary:
 	return _shared_art_library
 
 
-func _refresh_signature() -> void:
-	_art_sprite.texture = _get_art_library().get_texture(_art_key)
-
-
-func _setup_art_sprite(pixel_size: Vector2) -> void:
-	if _art_key.is_empty():
-		_art_key = str(ART_BLOCK_KEYS.get(block_id, ""))
+func _setup_art_sprite(pixel_size: Vector2, signature: bool) -> void:
 	if _art_key.is_empty():
 		return
 	var lib: CrewArtLibrary = _get_art_library()
@@ -146,16 +138,15 @@ func _setup_art_sprite(pixel_size: Vector2) -> void:
 	_art_sprite = Sprite2D.new()
 	_art_sprite.name = "Art_" + _art_key
 	_art_sprite.texture = tex
-	EventBus.signature_art_changed.connect(_refresh_signature)
 	_art_sprite.centered = false
 	var art_scale: Vector2 = lib.get_scale(_art_key)
-	if lib.is_domain_entry(_art_key):
+	if signature or lib.is_domain_entry(_art_key):
 		var tex_size: Vector2 = tex.get_size()
 		if tex_size.x > 0.0 and tex_size.y > 0.0:
 			var fit_scale: float = minf(pixel_size.x / tex_size.x, pixel_size.y / tex_size.y)
 			art_scale = Vector2(fit_scale, fit_scale)
 	_art_sprite.scale = art_scale
-	_art_sprite.z_index = lib.get_z_index(_art_key)
+	_art_sprite.z_index = FURNITURE_ART_Z
 	var art_size: Vector2 = tex.get_size() * art_scale
 	var anchor: String = lib.get_anchor(_art_key)
 	_art_sprite.position = _anchor_pivot(anchor, pixel_size) - _anchor_offset(anchor, art_size)

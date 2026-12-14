@@ -1,0 +1,78 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_flandre_crystal_wave",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 10,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "把浪头捏成七彩碎晶的少女",
+			"body": "浪谷底部忽然亮起一片七彩碎光，芙兰朵露悬在浪尖上，用八色结晶羽翼把迎面巨浪震成了漫天晶屑。她回头冲这边咧嘴一笑，手里那根黑铁尖杖还滴着水。",
+			"illustration_key": "evt_enc_flandre_prism",
+			"speaker_card_id": "flandre",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "flandre" } }
+			],
+			"options": [
+				{
+					"id": "grab_shattered_red_planks",
+					"label": "趁她玩腻前，赶紧捞起被震碎的整齐沉船红木板",
+					"effect_hint": "废料 +8",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 8 } },
+						{ "type": "emit_toast", "params": { "message": "捞起震碎的红木板：废料 +8" } }
+					]
+				},
+				{
+					"id": "ask_her_to_shatter_more",
+					"label": "鼓起勇气请她再“捏碎”远处那截大沉船残骸",
+					"effect_hint": "船体 -1 · 废料 +14（高收益硬代价）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "add_scrap", "params": { "amount": 14 } },
+						{ "type": "emit_toast", "params": { "message": "又被震碎一截：废料 +14，船体耐久 -1" } }
+					]
+				},
+				{
+					"id": "ride_her_crystal_sparks",
+					"label": "借她结晶羽翼迸出的躁动星火催快手脚",
+					"effect_hint": "今夜全船修补耗时 -0.40s · 今夜全船跳闸阈值 -6.0%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.4,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": -6,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "星火催快手脚：今夜修补提速，跳闸阈值 -6%" } }
+					]
+				}
+			]
+		}
+	]
+}

@@ -45,7 +45,7 @@ func describe(button: Button, id: StringName, meta: Dictionary, crew: CrewSystem
 		var owner: String = crew.get_registry().get_card(meta.owner).get("name", "")
 		details += "\n需 %s 在船" % owner
 		var form: Dictionary = crew.forms.cards.get(meta.owner, {})
-		if StringName(form.get("required_block_id", "")) == id:
+		if CrewForms.required_blocks(form).has(str(id)):
 			tag = "进化 · " + str(form.get("evolution_name", ""))
 			var requirements := PackedStringArray(["建成" + str(meta.title)])
 			for stat: String in form.get("min_stats", {}):

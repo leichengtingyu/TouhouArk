@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_reisen",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "“永远亭药师，前来应聘！”",
+      "body": "一艘结实的古朴木舟顺着晨雾靠了过来。铃仙·优昙华院·因幡双脚稳踩船头，一手扶着船帮，一手礼貌地举起一只红釉玻璃药瓶朝这边挥手；身旁稳稳放着一只印着弯月剪影、扎着麻绳的永远亭行商木药箱。她神色认真又略显紧张地望向方舟：\n“永远亭药师学徒铃仙，前来报到。船上若要安神定压、稳一稳水下的电路，我都能出力；只是……若真有鬼怪出没，还请先知会我一声。”",
+      "illustration_key": "evt_crew_reisen_arrival",
+      "speaker_card_id": "reisen",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 4
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 16
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_reisen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_reisen",
+          "label": "聘她做随船药师兼波长稳压员",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -9 · 铃仙登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 9
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -9
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "reisen"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "铃仙抱着药箱稳稳登船了！"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_reisen",
+          "label": "先请她在舷边歇着，改天再议",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "铃仙点头应下：“那我明日再来。”"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_reisen",
+          "label": "礼貌婉拒：船上暂时不缺药师",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_reisen",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

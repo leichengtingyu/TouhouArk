@@ -2,27 +2,8 @@ class_name Player
 extends Node2D
 ## 白盒玩家：格子步进 + 平滑插值移动，纯色矩形占位。
 ##
-## 站位约定：
-## - 可行走地面 = 各层甲板的下排（M2DeckOps.get_ground_rows()）；
-## - 甲板上排是头顶净空，不作为地面。
-## - 梯子格在层间过渡行，在上下两层地面之间按上下方向键攀爬切换。
-## - 高架平台（M2 Step 1.7）：零跳跃设计。角色在梯子上经过对应 y 行时，
-##   按左右方向键即可直接水平走上紧邻梯子的平台，并沿连续平台通行，
-##   也可以随时水平走回梯子。不引入任何跳跃物理。
-## - 高架平台是半透栈道（M2 Step 1.7e / 1.7f）：站在平台上按 S 可以单向落穿到
-##   正下方的可行走格；按 W 可以沿平台栈道向上穿梭，或从层间开口的平台上到
-##   已建上层甲板。向上跨层仍然只认 LADDER 列。
-## - 梯子只连紧邻的甲板底行，爬不到没有实体甲板的露天顶棚。
-## - 梯井（M2 Step 1.7c）贯通舱室上半格（y_slab + 1）与过渡层（y_slab）：
-##   角色可以停在梯井格，再水平踏上舱内二层的高架平台。
-## - 梯口辅助跨层与持续爬梯（M2 Step 2b）：
-##   站在层间过渡行的 LADDER 格上按左右键时，若邻格是 DECK_SLAB 且其正上方有可站立的
-##   上层地板（或高架平台），自动协助跨上该上层格；按住上下方向键持续爬梯时顺滑连步。
-##
-## 移动规则：
-## - 目标格必须可站立（地板 / 梯子 / 高架平台）且未被阻挡；阻挡型方块真的会挡路。
-## - 经过减速方块时按 GridModel.get_speed_multiplier() 缩放移动速度。
-## - 只有 NIGHT 阶段可操作，DAY / SUMMARY 阶段冻结。
+## 同伴与玩家共用 CrewNavigator 的站位和垂直邻接判定。
+## 梯子覆盖下层头格，通向上层脚格。平台与梯子同高时可水平进出。
 
 signal water_bailed(drop: float)
 signal repair_held(delta: float)
@@ -50,7 +31,7 @@ var _grid: GridModel = null
 ## M2 的甲板算法规：用来判断甲板底行脚下有没有实体地板。未接入时保持纯 M1 行为。
 var _ops: M2DeckOps = null
 var _ground_rows: Array[int] = []
-## 可通行梯子所在的行（层间过渡行）。
+## 可通行梯子所在的行（下层头格）。
 var _ladder_rows: Array[int] = []
 var _spawn_cell: Vector2i = Vector2i.ZERO
 var _cell: Vector2i = Vector2i.ZERO
@@ -127,7 +108,7 @@ func setup_with_layout(
 		float(grid.cell_size) * BODY_RATIO.y
 	)
 	# 确保白盒玩家节点与美术立绘同层级（Z = 20），始终处于积水与停电遮罩之上。
-	z_index = 20
+	z_index = Z_LAYER.CREW
 	_build_visual()
 	position = _cell_to_position(_cell)
 	EventBus.player_cell_changed.emit(_cell)
@@ -412,8 +393,13 @@ func is_falling() -> bool:
 
 ## 回到出生点并停下（进入白昼时用）。
 func reset_to_spawn() -> void:
-	_set_cell(_spawn_cell)
-	_target_cell = _spawn_cell
+	var target := _spawn_cell
+	if _ops != null and not _can_stand(target):
+		target = CrewNavigator.find_nearest_standable_cell(_grid, _ops, _cell)
+		if target.x < 0:
+			return
+	_set_cell(target)
+	_target_cell = target
 	_is_moving = false
 	_is_climbing_move = false
 	_is_falling = false
@@ -424,16 +410,9 @@ func reset_to_spawn() -> void:
 
 ## 当前所在格是否仍是甲板 / 梯子 / 高架平台（极端异常掉进虚空时返回 false）。
 func is_on_solid_cell() -> bool:
-	if _grid == null or not _grid.is_in_bounds(_cell):
-		return false
-	if _grid.is_platform(_cell):
-		return true
-	var cell_type: int = _grid.get_cell_type(_cell)
-	return cell_type == GridModel.CellType.FLOOR or cell_type == GridModel.CellType.LADDER
+	return _can_stand(_cell)
 
 
-## 进入新白昼时的站位处理：主角只在首次开局出生，日常切入白昼保持原地不动；
-## 只有极端异常掉进虚空格时才兜底复位。返回是否发生了兜底复位。
 func settle_for_new_day() -> bool:
 	if is_on_solid_cell():
 		return false
@@ -724,9 +703,9 @@ func _is_on_ladder_context() -> bool:
 
 ## 在梯子 / 梯井 / 攀爬途中按下 A/D：
 ## 1. 若目标列存在纵向距离 <= LADDER_FLOOR_SNAP_TOLERANCE 的可站立楼层/平台，平滑吸附并走出；
-## 2. 否则若贴近 y_slab 梯口且邻侧 DECK_SLAB 上方或 ATRIUM_OPEN 上方平台可站立，协助跨上；
+
 ## 3. 否则若横向非实心墙阻挡且下方存在可达地板/平台，松梯脱离并以轻度横向初速度下落；
-## 4. 正对实心外墙/隔墙/阻挡物或船外虚空时拒绝迈出，保持梯上即时攀爬响应。
+## 4. 正对实心外墙/阻挡物或船外虚空时拒绝迈出，保持梯上即时攀爬响应。
 func _try_ladder_horizontal_exit(dir_x: int) -> bool:
 	var col: int = _current_col_int()
 	var target_col: int = col + dir_x
@@ -740,17 +719,12 @@ func _try_ladder_horizontal_exit(dir_x: int) -> bool:
 	if best_snap.x == target_col:
 		return _begin_step_to(best_snap, false)
 
-	# 2. 层间过渡行梯口跨上（允许从 y_slab 梯格顺滑跨上邻侧 DECK_SLAB 上方地板或平台）。
+
 	var cur_row: int = roundi(row_f)
 	if absf(float(cur_row) - row_f) <= LADDER_FLOOR_SNAP_TOLERANCE:
 		var side: Vector2i = Vector2i(target_col, cur_row)
 		if _grid.is_in_bounds(side) and (_grid.is_platform(side) or _is_ladder_cell(side)) and _can_stand(side):
 			return _begin_step_to(side, false)
-		var step_up: Vector2i = _ladder_step_up_target_from(Vector2i(col, cur_row), dir_x)
-		if step_up != Vector2i(col, cur_row) and _can_stand(step_up):
-			return _begin_step_to(step_up, false)
-
-	# 3. 半空/非楼层格主动离梯：非实心墙阻挡且下方有可达地板/平台时，松梯下落。
 	if _has_horizontal_exit_barrier(target_col, row_f):
 		return false
 
@@ -783,15 +757,12 @@ func _find_floor_snap_target(target_col: int, row_f: float) -> Vector2i:
 	return best_cell
 
 
-## 判断这一格是否属于实心墙体/不可横穿障碍（舷窗、隔墙、楼板、舱壁或阻挡型家具）。
+## 判断这一格是否属于实心墙体/不可横穿障碍（舷窗、未建船舱或阻挡型家具）。
 func _is_horizontal_barrier(cell: Vector2i) -> bool:
 	if not _grid.is_in_bounds(cell):
 		return true
 	var cell_type: int = _grid.get_cell_type(cell)
-	if cell_type == GridModel.CellType.WINDOW \
-		or cell_type == GridModel.CellType.PARTITION \
-		or cell_type == GridModel.CellType.HULL_WALL \
-		or cell_type == GridModel.CellType.DECK_SLAB:
+	if cell_type == GridModel.CellType.WINDOW or (_ops != null and not _ops.is_built_column_at(cell)):
 		return true
 	return _grid.has_blocking_occupant(cell)
 
@@ -807,7 +778,7 @@ func _has_horizontal_exit_barrier(target_col: int, row_f: float) -> bool:
 
 
 ## 半空松梯后沿目标列向下探测最近的可站立落点（FLOOR 承重底行或 PLATFORM）。
-## 若先撞到实心楼板/舱壁/隔墙/阻挡物，或直达网格底部仍只有虚空，返回 (-1, 0)。
+## 若先撞到船壳或阻挡物，或直达网格底部仍只有虚空，返回 (-1, 0)。
 func _find_detach_landing_cell(target_col: int, row_f: float) -> Vector2i:
 	var start_row: int = maxi(floori(row_f + 0.5), -_grid.top_extent)
 	for r: int in range(start_row, _grid.height):
@@ -830,207 +801,33 @@ func _is_landing_surface(cell: Vector2i) -> bool:
 	return false
 
 
-## 水平方向的目标格：优先按同高度规则横移，否则在层间过渡行梯子格上尝试协助跨上邻侧上层格。
 func _horizontal_target(direction: Vector2i) -> Vector2i:
-	var side: Vector2i = _cell + direction
-	if _can_step_sideways(_cell, side):
-		return side
-	if direction.y == 0:
-		return _ladder_step_up_target(signi(direction.x))
-	return _cell
+	var side := _cell + direction
+	return side if CrewNavigator.get_neighbors(_grid, _ops, _cell).has(side) else _cell
 
 
-## 站在层间过渡行的 LADDER 格上按左右方向键时：
-## 若左右邻格是 DECK_SLAB（或铺了上层平台的 ATRIUM_OPEN）且其正上方一格可站立，
-## 自动协助跨上该上层格。
-func _ladder_step_up_target(step_x: int) -> Vector2i:
-	return _ladder_step_up_target_from(_cell, step_x)
-
-
-func _ladder_step_up_target_from(origin: Vector2i, step_x: int) -> Vector2i:
-	if step_x == 0 or not _ladder_rows.has(origin.y) or not _is_ladder_cell(origin):
-		return origin
-	var side: Vector2i = Vector2i(origin.x + step_x, origin.y)
-	if not _grid.is_in_bounds(side):
-		return origin
-	var side_type: int = _grid.get_cell_type(side)
-	if side_type != GridModel.CellType.DECK_SLAB and side_type != GridModel.CellType.ATRIUM_OPEN:
-		return origin
-	var upper: Vector2i = Vector2i(side.x, side.y - 1)
-	if not _can_stand(upper):
-		return origin
-	if _grid.is_platform(upper):
-		return upper
-	if side_type == GridModel.CellType.DECK_SLAB and _grid.get_cell_type(upper) == GridModel.CellType.FLOOR and _is_ground_row(upper.y):
-		return upper
-	return origin
-
-
-## 水平方向能不能迈步。
-## - 站在高架平台上：只能沿同 y 行的连续平台通行，或水平走回紧邻的梯子 / 梯井格；
-## - 站在梯子格上：只有迈向紧邻的高架平台才放行（零跳跃，不引入跳跃物理）；
-## - 站在梯井格上：只有迈向紧邻的高架平台才放行；
-## - 站在地面行上：保持 M1 行为。
-func _can_step_sideways(from: Vector2i, to: Vector2i) -> bool:
-	if not _grid.is_in_bounds(to):
-		return false
-	if _grid.is_platform(from):
-		return _grid.is_platform(to) or _is_ladder_cell(to) or _is_well_cell(to)
-	if _grid.get_cell_type(from) == GridModel.CellType.LADDER:
-		return _grid.is_platform(to)
-	if _is_well_cell(from):
-		return _grid.is_platform(to)
-	return _is_ground_row(from.y)
-
-
-## 垂直方向的目标格（一次一格，绝不跨层跳）。
-## - 站在高架平台上：单向半透栈道 —— 向上永远穿不过去（上行只认 LADDER 列），
-##   向下可以按 S 落穿到正下方的可行走格；
-## - 站在梯子格上：上 = y-1（上层甲板底行，必须真的站得住，爬不到露天顶棚）；
-##   下 = 先落到梯井格（y_slab + 1），没有梯井格才直落下层甲板底行；
-## - 站在梯井格上：上 = 梯子，下 = 甲板底行；
-## - 站在地面上：上 = 先进梯井格（没有梯井格才直上过渡行梯子），下 = 紧邻过渡行梯子。
 func _vertical_target(direction: Vector2i) -> Vector2i:
-	# 高架平台是半透栈道：向下能落穿；向上只能沿平台栈道或踏上已建上层甲板。
-	if _grid.is_platform(_cell):
-		if direction.y > 0:
-			var fall: Vector2i = _fall_through_target()
-			if fall != _cell:
-				return fall
-		else:
-			var up: Vector2i = _platform_up_target()
-			if up != _cell:
-				return up
-		if not _is_ladder_column(_cell.x):
-			return _cell
-
-	if _is_ladder_cell(_cell):
-		if direction.y < 0:
-			var up: Vector2i = Vector2i(_cell.x, _cell.y - 1)
-			if _is_ground_row(up.y) and _can_stand(up) and not _blocks_upward_platform(up):
-				return up
-			return _cell
-		var well: Vector2i = Vector2i(_cell.x, _cell.y + 1)
-		if _is_well_cell(well) and _can_stand(well):
-			return well
-		var down: Vector2i = Vector2i(_cell.x, _cell.y + 2)
-		if _is_ground_row(down.y) and _can_stand(down):
-			return down
-		return _cell
-
-	if _is_well_cell(_cell):
-		var next: Vector2i = Vector2i(_cell.x, _cell.y + direction.y)
-		if _is_ladder_cell(next) or _is_ground_row(next.y):
-			if _can_stand(next) and not _blocks_upward_platform(next):
-				return next
-		return _cell
-
-	if direction.y < 0:
-		var well_up: Vector2i = Vector2i(_cell.x, _cell.y - 1)
-		if _is_well_cell(well_up) and _can_stand(well_up) and not _blocks_upward_platform(well_up):
-			return well_up
-		var ladder_up: Vector2i = Vector2i(_cell.x, _cell.y - 2)
-		if _ladder_rows.has(ladder_up.y) and _is_ladder_cell(ladder_up):
-			return ladder_up
-		return _cell
-	var ladder_down: Vector2i = Vector2i(_cell.x, _cell.y + 1)
-	if _ladder_rows.has(ladder_down.y) and _is_ladder_cell(ladder_down):
-		return ladder_down
-	return _cell
+	var target := _cell + Vector2i(0, signi(direction.y))
+	return target if CrewNavigator.get_neighbors(_grid, _ops, _cell).has(target) else _cell
 
 
-## 穿过半透平台向下的落点：同列往下最多 2 格，取第一块真正站得住的地面。
-## 已建舱室底行（y_bottom）与铺着 PLATFORM 的格子都算有效落点。
-## 没有站得住的落点就不动 —— 绝不掉进虚空。
-func _fall_through_target() -> Vector2i:
-	for dy: int in range(1, 3):
-		var probe: Vector2i = Vector2i(_cell.x, _cell.y + dy)
-		if not _grid.is_in_bounds(probe):
-			return _cell
-		if _can_stand(probe):
-			return probe
-	return _cell
-
-
-## 站在高架平台上按 W：沿平台栈道向上穿梭。
-## - 正上方 1 格就是另一个 PLATFORM：直接踏上（平台栈道）；
-## - 脚下是层间开口 y_slab 上的 PLATFORM，正上方是已建上层甲板的实体承重底行：
-##   踏上二层地板（非挑高缺口 ATRIUM_OPEN、非未建露天屋顶）。
-## 其余情况一律不动：向上跨层仍然只认 LADDER 列。
-func _platform_up_target() -> Vector2i:
-	var up: Vector2i = Vector2i(_cell.x, _cell.y - 1)
-	if not _grid.is_in_bounds(up):
-		return _cell
-	if _grid.is_platform(up):
-		return up
-	if _ops == null or not _ops.is_slab_row(_cell.y):
-		return _cell
-	var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(up.y)
-	if deck == null or deck.floor_row != up.y:
-		return _cell
-	if _grid.get_cell_type(up) != GridModel.CellType.FLOOR:
-		return _cell
-	return up
-
-
-## 向上攀爬的唯一通道是 LADDER 列：
-## 非梯子列的角色即便正下方压着半透平台，也不许直接上到栈道上。
-func _blocks_upward_platform(target: Vector2i) -> bool:
-	if not _grid.is_platform(target):
-		return false
-	return not _is_ladder_column(_cell.x)
-
-
-## 这一列是不是梯子列（该列的过渡行上有梯子）。
 func _is_ladder_column(column: int) -> bool:
 	for row: int in _ladder_rows:
-		if _grid.get_cell_type(Vector2i(column, row)) == GridModel.CellType.LADDER:
+		if _grid.is_ladder(Vector2i(column, row)):
 			return true
 	return false
 
 
-## 这一格是不是梯井格：正上方 (x, y - 1) 是过渡行梯子。
-## 梯井在空间上同时贯通舱室上半格（y_slab + 1）与过渡层（y_slab），
-## 角色可以停在这一格，再水平踏上相邻的高架平台。仅 M2 生效。
 func _is_well_cell(cell: Vector2i) -> bool:
-	if _grid == null or _ops == null:
-		return false
-	if not _grid.is_in_bounds(cell):
-		return false
-	if not _ladder_rows.has(cell.y - 1):
-		return false
-	return _grid.get_cell_type(Vector2i(cell.x, cell.y - 1)) == GridModel.CellType.LADDER
+	return CrewNavigator.is_well_cell(_grid, _ops, cell)
 
 
-## 这一格是不是梯子格。
 func _is_ladder_cell(cell: Vector2i) -> bool:
-	if _grid == null or not _grid.is_in_bounds(cell):
-		return false
-	return _grid.get_cell_type(cell) == GridModel.CellType.LADDER
+	return CrewNavigator.is_ladder_cell(_grid, cell)
 
 
-## 目标格能不能站人：必须是地板 / 梯子 / 高架平台，且没被阻挡型方块占住。
-## 地板还必须落在地面行上，并且脚下有实体地板（挑高开口上方是空的）。
 func _can_stand(cell: Vector2i) -> bool:
-	if _grid == null or not _grid.is_in_bounds(cell):
-		return false
-	if _grid.is_platform(cell):
-		return not _grid.has_blocking_occupant(cell)
-	var cell_type: int = _grid.get_cell_type(cell)
-	if cell_type != GridModel.CellType.FLOOR and cell_type != GridModel.CellType.LADDER:
-		return false
-	if _grid.is_blocked(cell):
-		return false
-	if cell_type == GridModel.CellType.FLOOR:
-		# 梯井格（舱室上半格）允许停留：脚下是甲板底行，可以从这一格水平踏上平台。
-		if _is_well_cell(cell):
-			return true
-		if not _is_ground_row(cell.y):
-			return false
-		# 脚下必须有站得住的表面：实体地板，或者玩家自己铺的半透平台。
-		if _ops != null and not _ops.has_stand_surface_below(cell):
-			return false
-	return true
+	return CrewNavigator.can_stand(_grid, _ops, cell)
 
 
 ## 这一格上的移动速度倍率（高架平台恒为原速）。

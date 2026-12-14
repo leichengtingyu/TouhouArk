@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "seija_cheat_chest_1x1",
+      "unlock_quote": "规矩要反着来，抢修才更快。这柜子连同舱的水一起反着走——谁说的，反的就是对的。",
+      "name": "天邪鬼反则道具柜",
+      "display_name": "天邪鬼反则道具柜",
+      "short_name": "反则柜",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "seija_cheat_chest_1x1",
+      "blocking": true,
+      "speed_multiplier": 0.0,
+      "color": "#8C5A3C",
+      "description": "所在分舱破洞进水 -15% · 修补耗时 -0.25s（需鬼人正邪在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "seija",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.15
+        },
+        {
+          "scope": "compartment",
+          "target": "hazard",
+          "stat_key": "repair_seconds",
+          "op": "ADD",
+          "value": -0.25
+        }
+      ],
+      "note": "反着装的道具柜：暖桧木柜身衬红黑箭头闪避布，深蓝黑抽屉配蓝紫拉手。鬼人正邪把船舱的规矩也一并翻转了——所在分舱进水更慢、修得更快，不占抽水泵配额，每船限造 1 座。"
+    }
+  ]
+}

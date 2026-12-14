@@ -3,15 +3,15 @@ extends Node2D
 ## 通用船员实体外壳（零角色硬编码，完全由角色卡 palette / short_tag / art_key 与词条运行态驱动）。
 ##
 ## 视觉与层级规范：
-## - 本体位于 z_index = 20，且场景树中置于 Player 之前（重叠时自机始终居前）；
-## - 头顶状态气泡位于绝对 z_index = 22（高于积水 17 / 停电遮罩 16 / 角色 20，低于水位标签 32 与合闸条 35）；
+## - 本体位于 Z_LAYER.CREW，且场景树中置于 Player 之前（重叠时自机始终居前）；
+## - 头顶状态气泡位于 Z_LAYER.BUBBLE。
 ## - 内聚渲染两类轻量词条状态反馈（绝不污染 core/grid_view.gd）：
 ##   1) 生效泵增效光环：柔和青蓝微环 + 紧凑动态 `泵+X%` 微标（离开分舱或停电立即消失）；
 ##   2) 深水打滑硬直态：身体轻微倾斜晃动 + 头顶喜剧气泡 `滑倒!`（硬直结束立即复原）；
 ## - 同时兼容美术态与 F3 白盒态；绑定 CrewArtLibrary 后按 `<art_key>_<姿势后缀>` 约定自动切换正式立绘，缺图自动回退白盒。
 
-const BODY_Z_INDEX: int = 20
-const BUBBLE_Z_INDEX: int = 22
+const BODY_Z_INDEX: int = Z_LAYER.CREW
+const BUBBLE_Z_INDEX: int = Z_LAYER.BUBBLE
 const BODY_RATIO: Vector2 = Vector2(0.68, 0.86)
 const REFERENCE_VISUAL_HEIGHT_RATIO: float = 50.0 / 64.0
 const BUBBLE_WIDTH: float = 48.0

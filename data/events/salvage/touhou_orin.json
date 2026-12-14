@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_orin_burning_cat_cart_wheel",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "冒着蓝火的漂流「猫车轮」",
+      "body": "海面漂来一只焦了边却依旧结实的硬木独轮，旁边压着一卷绑红绳的防水草席，几朵暖烘烘又不烫手的蓝色鬼火绕着它打转。轮轴上还挂着半截烧焦的麻绳，像是从谁的猫车上掉下来的。",
+      "illustration_key": "evt_bg_salvage_calm",
+      "speaker_card_id": "",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "salvage_cat_cart_wheel",
+          "label": "拆走结实的铁箍独轮、红绳与干木条收料",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 7
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "独轮、铁箍与干木条拆解完毕：废料 +7"
+              }
+            }
+          ]
+        },
+        {
+          "id": "reuse_wheel_for_pulley",
+          "label": "用这只耐烧硬木轮和鬼火余温改造今晚的甲板搬运滑轮",
+          "effect_hint": "废料 -3 · 今夜全船修补耗时 -0.35s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 3
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -3
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "硬木轮改造成甲板滑轮，鬼火余温烘着木轴：今夜修补提速"
+              }
+            }
+          ]
+        },
+        {
+          "id": "use_mat_and_plank",
+          "label": "拆下防水草席与厚木车板应急堵漏补船",
+          "effect_hint": "废料 -4 · 船体耐久 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 4
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -4
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "草席与厚木车板堵住漏口：船体耐久 +1"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "daily_satori_mind_read",
+			"pool": "day_start",
+			"priority": 15,
+			"weight": 35,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "室内拖鞋与觉之瞳的读心预警",
+			"body": "甲板还带着夜里的湿气，觉穿着室内拖鞋站在边上，安抚一只刚落下来的海鸥。她抬手按住胸前微微发亮的第三只眼，说自己“听见”了电路深处将要出事的声音。",
+			"illustration_key": "evt_daily_satori_deck",
+			"speaker_card_id": "",
+			"conditions": [
+				{ "type": "crew_onboard", "params": { "card_id": "satori" } }
+			],
+			"options": [
+				{
+					"id": "preempt_circuit_fault",
+					"label": "顺着她的读心预感提前排查电路隐患",
+					"effect_hint": "废料 -5 · 今夜全船跳闸阈值 +12.0%",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 5 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -5 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 12,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "按预感提前换线：今夜全船跳闸阈值 +12%" } }
+					]
+				},
+				{
+					"id": "give_her_and_gull_a_board",
+					"label": "给她和海鸥腾块干木板，顺手捡回海鸥叼来的杂物",
+					"effect_hint": "废料 +4",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 4 } },
+						{ "type": "emit_toast", "params": { "message": "干木板铺好，杂物也捡了回来：废料 +4" } }
+					]
+				},
+				{
+					"id": "accept_her_flood_shift",
+					"label": "采纳她的直觉强行重排防洪分工",
+					"effect_hint": "今夜全船修补耗时 -0.30s · 今夜全船泵效 -8%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.3,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": -0.08,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "按觉的直觉重排分工：今夜修补提速，泵效 -8%" } }
+					]
+				}
+			]
+		}
+	]
+}

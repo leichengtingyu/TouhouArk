@@ -40,6 +40,8 @@ func _boot() -> void:
 	ctl = game._controller
 	flood = game._flood
 	ops = game._ops
+	# 保留历史分舱夹具，用来校验局部电力效果。
+	ops.flush_layout = null
 	game._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
 
 
@@ -78,8 +80,8 @@ func _draft() -> void:
 
 func _cards() -> void:
 	var data := crew.synergies
-	check(data.cards.size() == 9 and data.labels.size() == 7, "9 cards")
-	check(data.cards.filter(func(c): return c.match_type == "crew_pair").size() == 2, "2 pairs")
+	check(data.cards.size() == 13 and data.labels.size() == 7, "13 cards")
+	check(data.cards.filter(func(c): return c.match_type == "crew_pair").size() == 6, "6 pairs")
 	var original := {
 		"reimu": [],
 		"marisa": [{"type":"wading_slip_timer","min_water_pct":30,"trigger_sec":3,"stun_sec":0.6,"cooldown_sec":4}],
@@ -151,19 +153,18 @@ func _roster() -> void:
 		built = ops.apply_expand_deck(0, x) and built
 	var boundaries := {63:3, 64:4, 83:4, 84:5, 101:5, 102:6, 113:6, 114:7}
 	for deck in range(1, 4):
-		built = ops.apply_build_ladder(Vector2i(1, ops.get_decks()[deck-1].slab_row)) and built
 		for x in range(1, 31):
 			built = ops.apply_build_upper_deck(deck, x) and built
+			if x == 1:
+				built = ops.apply_build_ladder(Vector2i(x, ops.get_decks()[deck-1].window_row)) and built
 			var n := ops.get_total_deck_columns()
 			if boundaries.has(n):
 				check(crew.get_unlocked_crew_slots() == boundaries[n], "threshold %d" % n)
 	EventBus.grid_changed.emit()
 	check(built and ops.get_total_deck_columns() == 120 and crew.get_free_crew_slots() == 7, "full hull")
-	var ids := []
-	for card in crew.get_registry().get_all_cards():
-		if card.id != crew.get_captain_id():
-			check(crew.recruit_companion(card.id), "onboard " + str(card.id))
-			ids.append(card.id)
+	var ids := [&"cirno", &"marisa", &"murasa", &"nitori", &"remilia", &"sanae", &"satori"]
+	for id: StringName in ids:
+		check(crew.recruit_companion(id), "onboard " + str(id))
 	check(not crew.has_free_crew_slot() and crew.get_companion_count() == 7, "full roster")
 	check(game.session.save_formal() and game.session.formal_slot().meta.crew_count == 8, "save eight")
 	check(crew.dismiss_companion(ids.front()) and game.session.load_formal(), "load eight")
@@ -179,7 +180,7 @@ func _roster() -> void:
 	var strip := hud.get_crew_strip()
 	var area := strip.get_global_rect()
 	var badges := strip.badges.get_global_rect()
-	check(get_viewport().get_visible_rect().size == Vector2(1280,720) and strip.get_card_count() == 7 and strip.badges.get_child_count() == 9, "full UI")
+	check(get_viewport().get_visible_rect().size == Vector2(1280,720) and strip.get_card_count() == 7 and strip.badges.get_child_count() == 12, "full UI")
 	for id in ids:
 		check(area.encloses(strip.get_card_button(id).get_global_rect()), "contained " + str(id))
 	for region in [area, badges, strip._slots.get_global_rect()]:

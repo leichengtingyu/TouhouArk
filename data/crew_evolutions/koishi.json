@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "koishi",
+      "signature_evolution": {
+        "required_block_id": "koishi_rose_hatstand_1x1",
+        "evolution_name": "无意识之蔷薇",
+        "evolution_summary": "地底蔷薇帽架柜让恋把「无意识」用在正处：分舱泵效率的负修正被直接抹平并转正，所在分舱进水再降一截，干燥舱抢修 +30%。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "pump_efficiency",
+            "op": "MULT",
+            "value": 0.10
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.22
+          },
+          {
+            "type": "dry_work_bonus",
+            "max_water_pct": 25.0,
+            "repair_speed_bonus": 0.3
+          }
+        ]
+      }
+    }
+  ]
+}

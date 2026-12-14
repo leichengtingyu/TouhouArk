@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "youmu_sword_rack_1x1",
+      "unlock_quote": "刀要常磨，刃才不钝。白玉楼的刀都搁在这儿，谁来抢修都顺手几分。",
+      "name": "白玉楼樱木刀架",
+      "display_name": "白玉楼樱木刀架",
+      "short_name": "刀架",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "youmu_sword_rack_1x1",
+      "blocking": true,
+      "speed_multiplier": 0.0,
+      "color": "#C9A265",
+      "description": "所在分舱修补耗时 -0.5s（需魂魄妖梦在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "youmu",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "hazard",
+          "stat_key": "repair_seconds",
+          "op": "ADD",
+          "value": -0.5
+        }
+      ],
+      "note": "白玉楼庭师的樱木刀架：暖桧木架身衬深青绿织锦，磨刀石与庭师剪一应俱全。妖梦把全船抢修工具磨得极利，所在分舱修补更快，不占抽水泵配额，每船限造 1 座。"
+    }
+  ]
+}

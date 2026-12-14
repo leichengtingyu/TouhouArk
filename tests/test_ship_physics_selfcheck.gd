@@ -49,9 +49,12 @@ func _run() -> void:
 		expanded = ops.apply_expand_deck(0, x) and expanded
 	check(expanded and not ops.apply_expand_deck(0, 31) and not ops.apply_expand_deck(0, 0), "both horizontal limits")
 	for i in range(1, 4):
-		check(ops.apply_build_ladder(Vector2i(4, ops.get_decks()[i-1].slab_row)) and ops.apply_build_upper_deck(i, 4), "tier %d" % i)
+		check(ops.apply_build_upper_deck(i, 4) and ops.apply_build_ladder(Vector2i(4, ops.get_decks()[i-1].window_row)), "tier %d" % i)
 	check(not ops.apply_build_upper_deck(4, 4), "fifth blocked")
-	check(ops.apply_build_partition(Vector2i(10, 8)) and ops.apply_build_partition(Vector2i(20, 8)), "three rooms")
+	# Scope the wave factor with a historical compartment fixture.
+	for x in [10, 20]:
+		check(ops.apply_build_partition(Vector2i(x, 8)), "room divider %d" % x)
+	check(g._grid.bulkheads.size() == 2, "three rooms")
 	EventBus.grid_changed.emit()
 	check(p.width == 30 and p.height == 4 and p.excess == 22 and is_equal_approx(p.wave, 1.6), "full hull cap")
 	var cam: CameraRig = g._camera
@@ -113,12 +116,12 @@ func _custom() -> void:
 	ops.build_initial_world(cfg)
 	check(ops.get_deck_column_range().y == 11 and ops.get_decks().size() == 2, "injected bounds")
 	check(ops.get_cost_expand(8) == 24 and ops.get_cost_upper(1, 4) == 12, "per deck stress")
-	check(ops.apply_build_ladder(Vector2i(4, 6)) and ops.apply_build_upper_deck(1, 4), "upper room")
+	check(ops.apply_build_upper_deck(1, 4) and ops.apply_build_ladder(Vector2i(4, 7)), "upper room")
 	var f := FloodSystem.new()
 	f.setup(grid, ops)
 	var p := ops.physics
 	var low := Vector2i(5, 8)
-	var high := Vector2i(4, 5)
+	var high := Vector2i(4, 6)
 	check(p.total_weight == 10 and p.total_buoyancy == 40 and p.tier.id == "normal", "dry")
 	check(is_equal_approx(p.wave, 1.21), "injected wave")
 	var ballast := grid.place_occupant(low, Vector2i.ONE, false, 1, &"ballast")
@@ -171,12 +174,13 @@ func _legacy(g: Node) -> void:
 	ops.setup(grid, cfg)
 	ops.build_initial_world(cfg)
 	for i in range(1, 5):
-		ops.apply_build_ladder(Vector2i(4, ops.get_decks()[i-1].slab_row))
 		ops.apply_build_upper_deck(i, 4)
+		ops.apply_build_ladder(Vector2i(4, ops.get_decks()[i-1].window_row))
 	var state: Dictionary = g.export_state()
 	state.ship.grid = grid.export_snapshot()
 	state.ship.deck_ops = ops.export_snapshot()
 	state.ship.flood.compartments = []
 	check(g.import_state(state), "legacy restore")
-	check(g._ops.physics.height == 5 and g._flood.get_compartment_at(Vector2i(4, -4)) != null, "legacy fifth retained")
+	check(g._ops.physics.height == 5 and g._flood.get_compartment_at(Vector2i(4, 0)) != null, "legacy fifth retained")
+	check(g._view._cell_positions.has(Vector2i(4, -1)), "legacy fifth upper row rendered")
 	check(not g._ops.apply_build_upper_deck(4, 5) and g._ops.get_deck_column_range().y == 30, "legacy upgrade")

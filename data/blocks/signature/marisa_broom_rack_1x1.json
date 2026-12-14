@@ -9,6 +9,8 @@
 			"short_name": "整备架",
 			"category": "special",
 			"build_tab": "special",
+			"hide_from_build_bar": true,
+			"limit_group": "marisa_broom_rack",
 			"size": [1, 1],
 			"art_key": "marisa_broom_rack_1x1",
 			"blocking": true,

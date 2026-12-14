@@ -1,0 +1,70 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_youmu_cleaved_wave",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 10,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "一刀两断的凝滞浪墙",
+			"body": "一道雪白剑气斜劈到底，扑上来的巨浪被齐齐斩成两半，水珠与碎木凝在半空。断浪后头，妖梦正收刀回眸，身旁的半灵被刀风吹得拉成长条。",
+			"illustration_key": "evt_enc_youmu_slashwave",
+			"speaker_card_id": "youmu",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "youmu" } }
+			],
+			"options": [
+				{
+					"id": "collect_squared_timber",
+					"label": "捡起被她切得方方正正的标准木料",
+					"effect_hint": "废料 +8",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 8 } },
+						{ "type": "emit_toast", "params": { "message": "捡走切得方正的标准木料：废料 +8" } }
+					]
+				},
+				{
+					"id": "ask_for_emergency_wedges",
+					"label": "请她顺手削一批应急快修木楔",
+					"effect_hint": "废料 -4 · 今夜全船修补耗时 -0.40s",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 4 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.4,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "削好一批快修木楔：今夜全船修补提速" } }
+					]
+				},
+				{
+					"id": "grab_hardwood_in_the_wake",
+					"label": "跟着刀风余波抢捞浪后整排硬木",
+					"effect_hint": "船体 -1 · 废料 +13（高收益硬代价）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "add_scrap", "params": { "amount": 13 } },
+						{ "type": "emit_toast", "params": { "message": "抢到整排硬木：废料 +13，船体耐久 -1" } }
+					]
+				}
+			]
+		}
+	]
+}

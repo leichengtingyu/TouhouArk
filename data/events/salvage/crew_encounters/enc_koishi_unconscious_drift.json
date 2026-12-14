@@ -1,0 +1,69 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_koishi_unconscious_drift",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 10,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "漂到船边才被察觉的帽子先生",
+			"body": "船舷边的浪把一顶宽檐黑帽和它的主人一起送到了跟前——古明地恋仰面漂在微光的水流里，胸前闭合的第三只眼静静浮着一圈紫色心形细丝，全然没察觉自己已经靠上了方舟。",
+			"illustration_key": "evt_enc_koishi_drift",
+			"speaker_card_id": "koishi",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "koishi" } }
+			],
+			"options": [
+				{
+					"id": "salvage_carved_planks",
+					"label": "趁她还没漂走，顺手捞起她身旁蹭过来的雕花浮木",
+					"effect_hint": "废料 +7",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 7 } },
+						{ "type": "emit_toast", "params": { "message": "捞起雕花浮木：废料 +7" } }
+					]
+				},
+				{
+					"id": "offer_board_and_listen",
+					"label": "递块干木板帮她垫好帽子，顺便听她随口指了处漏水缝",
+					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 4 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{ "type": "emit_toast", "params": { "message": "顺手补上那道缝：船体耐久 +1" } }
+					]
+				},
+				{
+					"id": "bask_in_the_empty_mind",
+					"label": "感受这股奇妙的“无意识放空”气场",
+					"effect_hint": "今夜全船进水速率 -14%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": -0.14,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "那股放空的气场：今夜全船进水速率 -14%" } }
+					]
+				}
+			]
+		}
+	]
+}

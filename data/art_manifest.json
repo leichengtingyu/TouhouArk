@@ -2,6 +2,13 @@
   "version": "2.0-final-spec",
   "fallback_to_whitebox": true,
   "debug_toggle_action": "F3",
+  "structure": {
+    "thin_bulkhead_v": "res://assets/sprites/hull/thin_bulkhead_v.png",
+    "platform": "catwalk_platform", "ladder_top": "ladder_top", "ladder_mid": "ladder_mid", "ladder_bottom": "ladder_bottom",
+    "keel": "hull_keel", "wall": "deck_floor", "window": "porthole_window",
+    "broken_window": "porthole_window_broken", "leak": "hull_leak_hole"
+  },
+  "fallback_poses": {"idle": "reimu_idle", "run": "reimu_run", "hammer": "reimu_hammer", "panic": "reimu_panic", "bail": "reimu_bail"},
   "general_furniture": {
     "gap_portal_1x1": "res://assets/sprites/blocks/general/gap_portal_1x1.png",
     "remote_power_interlock_1x1": "res://assets/sprites/blocks/general/remote_power_interlock_1x1.png",
@@ -15,470 +22,218 @@
     "hull_stern_ornament": "res://assets/sprites/hull/hull_stern_ornament.png"
   },
   "event_illustrations": {
-    "evt_crew_reimu_arrival": "res://assets/sprites/events/evt_crew_reimu_arrival.png"
+    "evt_crew_reimu_arrival": "res://assets/sprites/events/evt_crew_reimu_arrival.png",
+    "evt_bg_salvage_torii": "res://assets/sprites/events/generic/evt_bg_salvage_torii.png",
+    "evt_bg_salvage_whirlpool": "res://assets/sprites/events/generic/evt_bg_salvage_whirlpool.png",
+    "evt_crew_flandre_arrival": "res://assets/sprites/events/special/evt_crew_flandre_arrival.png",
+    "evt_crew_koishi_arrival": "res://assets/sprites/events/special/evt_crew_koishi_arrival.png",
+    "evt_crew_orin_arrival": "res://assets/sprites/events/special/evt_crew_orin_arrival.png",
+    "evt_crew_reisen_arrival": "res://assets/sprites/events/special/evt_crew_reisen_arrival.png",
+    "evt_crew_seija_arrival": "res://assets/sprites/events/special/evt_crew_seija_arrival.png",
+    "evt_crew_youmu_arrival": "res://assets/sprites/events/special/evt_crew_youmu_arrival.png",
+    "evt_daily_cirno_ice": "res://assets/sprites/events/special/evt_daily_cirno_ice.png",
+    "evt_daily_murasa_hull": "res://assets/sprites/events/special/evt_daily_murasa_hull.png",
+    "evt_daily_reimu_box": "res://assets/sprites/events/special/evt_daily_reimu_box.png",
+    "evt_daily_reisen_med": "res://assets/sprites/events/special/evt_daily_reisen_med.png",
+    "evt_daily_remilia_tea": "res://assets/sprites/events/special/evt_daily_remilia_tea.png",
+    "evt_daily_sanae_plan": "res://assets/sprites/events/special/evt_daily_sanae_plan.png",
+    "evt_daily_satori_deck": "res://assets/sprites/events/special/evt_daily_satori_deck.png",
+    "evt_daily_seija_flip": "res://assets/sprites/events/special/evt_daily_seija_flip.png",
+    "evt_daily_youmu_wood": "res://assets/sprites/events/special/evt_daily_youmu_wood.png",
+    "evt_milestone_day5_stormbelt": "res://assets/sprites/events/special/evt_milestone_day5_stormbelt.png",
+    "evt_milestone_day9_abyss": "res://assets/sprites/events/special/evt_milestone_day9_abyss.png",
+    "evt_special_ad_gates": "res://assets/sprites/events/special/evt_special_ad_gates.png",
+    "evt_special_kourindou_box": "res://assets/sprites/events/special/evt_special_kourindou_box.png",
+    "evt_special_moriya_flyer": "res://assets/sprites/events/special/evt_special_moriya_flyer.png",
+    "evt_easter_quartet_banquet_a": "res://assets/sprites/events/evt_easter_quartet_banquet_a.png",
+    "evt_easter_quartet_banquet_b": "res://assets/sprites/events/evt_easter_quartet_banquet_b.png",
+    "evt_enc_cirno_iceblock": "res://assets/sprites/events/evt_enc_cirno_iceblock.png",
+    "evt_enc_duo_koishi_flandre": "res://assets/sprites/events/evt_enc_duo_koishi_flandre.png",
+    "evt_enc_duo_remilia_flandre": "res://assets/sprites/events/evt_enc_duo_remilia_flandre.png",
+    "evt_enc_duo_remilia_satori": "res://assets/sprites/events/evt_enc_duo_remilia_satori.png",
+    "evt_enc_duo_satori_koishi": "res://assets/sprites/events/evt_enc_duo_satori_koishi.png",
+    "evt_enc_flandre_prism": "res://assets/sprites/events/evt_enc_flandre_prism.png",
+    "evt_enc_koishi_drift": "res://assets/sprites/events/evt_enc_koishi_drift.png",
+    "evt_enc_marisa_skim": "res://assets/sprites/events/evt_enc_marisa_skim.png",
+    "evt_enc_murasa_anchor": "res://assets/sprites/events/evt_enc_murasa_anchor.png",
+    "evt_enc_nitori_dive": "res://assets/sprites/events/evt_enc_nitori_dive.png",
+    "evt_enc_quartet_scarlet_komeiji": "res://assets/sprites/events/evt_enc_quartet_scarlet_komeiji.png",
+    "evt_enc_reimu_basin": "res://assets/sprites/events/evt_enc_reimu_basin.png",
+    "evt_enc_reimu_fly": "res://assets/sprites/events/evt_enc_reimu_fly.png",
+    "evt_enc_reisen_medbox": "res://assets/sprites/events/evt_enc_reisen_medbox.png",
+    "evt_enc_remilia_skiff": "res://assets/sprites/events/evt_enc_remilia_skiff.png",
+    "evt_enc_sanae_partsea": "res://assets/sprites/events/evt_enc_sanae_partsea.png",
+    "evt_enc_satori_porthole": "res://assets/sprites/events/evt_enc_satori_porthole.png",
+    "evt_enc_seija_upsidedown": "res://assets/sprites/events/evt_enc_seija_upsidedown.png",
+    "evt_enc_swap_remilia_koishi": "res://assets/sprites/events/evt_enc_swap_remilia_koishi.png",
+    "evt_enc_swap_satori_flandre": "res://assets/sprites/events/evt_enc_swap_satori_flandre.png",
+    "evt_enc_youmu_slashwave": "res://assets/sprites/events/evt_enc_youmu_slashwave.png",
+    "evt_bg_deck_dawn": "res://assets/sprites/events/generic/evt_bg_deck_dawn.png",
+    "evt_bg_salvage_calm": "res://assets/sprites/events/generic/evt_bg_salvage_calm.png",
+    "evt_bg_salvage_raft": "res://assets/sprites/events/generic/evt_bg_salvage_raft.png",
+    "evt_bg_salvage_fog_lantern": "res://assets/sprites/events/generic/evt_bg_salvage_fog_lantern.png",
+    "evt_special_big_fat_fish": "res://assets/sprites/events/special/evt_special_big_fat_fish.png",
+    "evt_weather_thunder_crate": "res://assets/sprites/events/weather/evt_weather_thunder_crate.png",
+    "evt_weather_wave_wreck": "res://assets/sprites/events/weather/evt_weather_wave_wreck.png",
+    "evt_weather_reef_mist": "res://assets/sprites/events/weather/evt_weather_reef_mist.png",
+    "evt_crew_cirno_arrival": "res://assets/sprites/events/special/evt_crew_cirno_arrival.png",
+    "evt_crew_marisa_arrival": "res://assets/sprites/events/special/evt_crew_marisa_arrival.png",
+    "evt_crew_murasa_arrival": "res://assets/sprites/events/special/evt_crew_murasa_arrival.png",
+    "evt_crew_nitori_arrival": "res://assets/sprites/events/special/evt_crew_nitori_arrival.png",
+    "evt_crew_remilia_arrival": "res://assets/sprites/events/special/evt_crew_remilia_arrival.png",
+    "evt_crew_sanae_arrival": "res://assets/sprites/events/special/evt_crew_sanae_arrival.png",
+    "evt_crew_satori_arrival": "res://assets/sprites/events/special/evt_crew_satori_arrival.png",
+    "evt_daily_marisa_stash": "res://assets/sprites/events/special/evt_daily_marisa_stash.png",
+    "evt_daily_nitori_pump": "res://assets/sprites/events/special/evt_daily_nitori_pump.png",
+    "evt_milestone_day2_voyage": "res://assets/sprites/events/special/evt_milestone_day2_voyage.png",
+    "evt_special_red_tub": "res://assets/sprites/events/special/evt_special_red_tub.png",
+    "evt_special_seawater_filter": "res://assets/sprites/events/special/evt_special_seawater_filter.png",
+    "evt_touhou_bunbunmaru": "res://assets/sprites/events/special/evt_touhou_bunbunmaru.png",
+    "evt_touhou_cirno_ice": "res://assets/sprites/events/special/evt_touhou_cirno_ice.png",
+    "evt_touhou_murasa_ladle": "res://assets/sprites/events/special/evt_touhou_murasa_ladle.png",
+    "evt_touhou_remilia_water": "res://assets/sprites/events/special/evt_touhou_remilia_water.png"
   },
   "sprites": {
-    "sanae_bail": {
-      "texture": "res://assets/sprites/crew/sanae/sanae_bail.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "sanae_idle": {
-      "texture": "res://assets/sprites/crew/sanae/sanae_idle.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "sanae_panic": {
-      "texture": "res://assets/sprites/crew/sanae/sanae_panic.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "sanae_walk": {
-      "texture": "res://assets/sprites/crew/sanae/sanae_walk.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "sanae_work": {
-      "texture": "res://assets/sprites/crew/sanae/sanae_work.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "sanae_moriya_shrine_1x1": {
-      "texture": "res://assets/sprites/blocks/signature/sanae_moriya_shrine_1x1.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 0
-    },
-    "evt_crew_sanae_arrival": {
-      "texture": "res://assets/sprites/events/special/evt_crew_sanae_arrival.png",
-      "grid_span": [1, 1],
-      "scale": [1, 1],
-      "anchor": "center",
-      "z_index": 0
-    },
-    "marisa_broom_rack_1x1": {
-      "texture": "res://assets/sprites/blocks/signature/marisa_broom_rack_1x1.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 0
-    },
-    "marisa_broom_rack_1x1_v1": {
-      "texture": "res://assets/sprites/blocks/signature_v1/marisa_broom_rack_1x1.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 0
-    },
-    "reimu_yinyang_altar_1x1": {
-      "texture": "res://assets/sprites/blocks/signature/reimu_yinyang_altar_1x1.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 0
-    },
-    "reimu_yinyang_altar_1x1_v1": {
-      "texture": "res://assets/sprites/blocks/signature_v1/reimu_yinyang_altar_1x1.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 0
-    },
-    "remilia_parasol_stand_1x1": {
-      "texture": "res://assets/sprites/blocks/signature/remilia_parasol_stand_1x1.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 0
-    },
-    "remilia_parasol_stand_1x1_v1": {
-      "texture": "res://assets/sprites/blocks/signature_v1/remilia_parasol_stand_1x1.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 0
-    },
-    "satori_third_eye_desk_1x1": {
-      "texture": "res://assets/sprites/blocks/signature/satori_third_eye_desk_1x1.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 0
-    },
-    "satori_third_eye_desk_1x1_v1": {
-      "texture": "res://assets/sprites/blocks/signature_v1/satori_third_eye_desk_1x1.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 0
-    },
-    "deck_floor": {
-      "texture": "res://assets/sprites/batch1/deck_floor.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 10
-    },
-    "hull_wall": {
-      "texture": "res://assets/sprites/batch1/hull_wall.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 0
-    },
-    "hull_keel": {
-      "texture": "res://assets/sprites/batch1/hull_keel.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 0
-    },
-    "deck_roof": {
-      "texture": "res://assets/sprites/batch1/deck_roof.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 10
-    },
-    "porthole_window": {
-      "texture": "res://assets/sprites/batch1/porthole_window.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 0
-    },
-    "porthole_window_broken": {
-      "texture": "res://assets/sprites/batch2/porthole_window_broken.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 0
-    },
-    "anti_slip_mat": {
-      "texture": "res://assets/sprites/batch1/anti_slip_mat.png",
-      "grid_span": [2, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 12
-    },
-    "catwalk_platform": {
-      "texture": "res://assets/sprites/batch1/catwalk_platform.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 10
-    },
-    "saisen_box": {
-      "texture": "res://assets/sprites/batch1/saisen_box.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 15
-    },
-    "crash_crate": {
-      "texture": "res://assets/sprites/batch1/crash_crate.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 14
-    },
-    "wall_partition": {
-      "texture": "res://assets/sprites/batch1/wall_partition.png",
-      "grid_span": [1, 2],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 11
-    },
-    "ladder_top": {
-      "texture": "res://assets/sprites/batch1/ladder_top.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 12
-    },
-    "ladder_mid": {
-      "texture": "res://assets/sprites/batch1/ladder_mid.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 12
-    },
-    "ladder_bottom": {
-      "texture": "res://assets/sprites/batch1/ladder_bottom.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 12
-    },
-    "atrium_wall": {
-      "texture": "res://assets/sprites/batch1/atrium_wall.png",
-      "grid_span": [1, 2],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 0
-    },
-    "water_pump_on": {
-      "texture": "res://assets/sprites/batch2/water_pump_on.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 15
-    },
-    "water_pump_off": {
-      "texture": "res://assets/sprites/batch2/water_pump_off.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 15
-    },
-    "hull_leak_hole": {
-      "texture": "res://assets/sprites/batch2/hull_leak_hole.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 30
-    },
-    "reimu_idle": {
-      "texture": "res://assets/sprites/batch1/reimu_idle.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "reimu_run": {
-      "texture": "res://assets/sprites/batch1/reimu_run.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "reimu_hammer": {
-      "texture": "res://assets/sprites/batch1/reimu_hammer.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "reimu_panic": {
-      "texture": "res://assets/sprites/batch1/reimu_panic.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "reimu_bail": {
-      "texture": "res://assets/sprites/batch1/reimu_bail.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "nitori_idle": {
-      "texture": "res://assets/sprites/batch2/nitori_idle.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "nitori_walk": {
-      "texture": "res://assets/sprites/batch2/nitori_walk.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "nitori_work": {
-      "texture": "res://assets/sprites/batch2/nitori_work.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "nitori_panic": {
-      "texture": "res://assets/sprites/batch2/nitori_panic.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "nitori_bail": {
-      "texture": "res://assets/sprites/batch2/nitori_bail.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "marisa_idle": {
-      "texture": "res://assets/sprites/batch2/marisa_idle.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "marisa_walk": {
-      "texture": "res://assets/sprites/batch2/marisa_walk.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "marisa_work": {
-      "texture": "res://assets/sprites/batch2/marisa_work.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "marisa_slip": {
-      "texture": "res://assets/sprites/batch2/marisa_slip.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "marisa_bail": {
-      "texture": "res://assets/sprites/batch2/marisa_bail.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 20
-    },
-    "hull_side": {
-      "texture": "res://assets/sprites/batch3/hull_side.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 0
-    },
-    "hull_side_porthole": {
-      "texture": "res://assets/sprites/batch3/hull_side_porthole.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 0
-    },
-    "hull_end_cap": {
-      "texture": "res://assets/sprites/batch3/hull_end_cap.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 0
-    },
-    "hull_waterline_foam": {
-      "texture": "res://assets/sprites/batch3/hull_waterline_foam.png",
-      "grid_span": [2, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 18
-    },
-    "wall_gear": {
-      "texture": "res://assets/sprites/batch3/wall_gear.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 5
-    },
-    "bulkhead": {
-      "texture": "res://assets/sprites/batch3/bulkhead.png",
-      "grid_span": [2, 2],
-      "scale": [0.5, 0.5],
-      "anchor": "bottom_center",
-      "z_index": 14
-    },
-    "hud_panel_paper": {
-      "texture": "res://assets/sprites/batch3/hud_panel_paper.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_scrap": {
-      "texture": "res://assets/sprites/batch3/hud_icon_scrap.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_hull": {
-      "texture": "res://assets/sprites/batch3/hud_icon_hull.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_power": {
-      "texture": "res://assets/sprites/batch3/hud_icon_power.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_water": {
-      "texture": "res://assets/sprites/batch3/hud_icon_water.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_crew_stance": {
-      "texture": "res://assets/sprites/batch3/hud_icon_crew_stance.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_undo": {
-      "texture": "res://assets/sprites/batch3/hud_icon_undo.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_floor": {
-      "texture": "res://assets/sprites/batch3/hud_icon_floor.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_partition": {
-      "texture": "res://assets/sprites/batch3/hud_icon_partition.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_ladder": {
-      "texture": "res://assets/sprites/batch3/hud_icon_ladder.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_window": {
-      "texture": "res://assets/sprites/batch3/hud_icon_window.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    },
-    "hud_icon_pump": {
-      "texture": "res://assets/sprites/batch3/hud_icon_pump.png",
-      "grid_span": [1, 1],
-      "scale": [0.5, 0.5],
-      "anchor": "center",
-      "z_index": 50
-    }
+    "sanae_bail": {"texture": "res://assets/sprites/crew/sanae/sanae_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "sanae_idle": {"texture": "res://assets/sprites/crew/sanae/sanae_idle.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "sanae_panic": {"texture": "res://assets/sprites/crew/sanae/sanae_panic.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "sanae_walk": {"texture": "res://assets/sprites/crew/sanae/sanae_walk.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "sanae_work": {"texture": "res://assets/sprites/crew/sanae/sanae_work.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "sanae_moriya_shrine_1x1": {"texture": "res://assets/sprites/blocks/signature/sanae_moriya_shrine_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "evt_crew_sanae_arrival": {"texture": "res://assets/sprites/events/special/evt_crew_sanae_arrival.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "center", "z_index": 0},
+    "marisa_broom_rack_1x1": {"texture": "res://assets/sprites/blocks/signature/marisa_broom_rack_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "marisa_broom_rack_1x1_v1": {"texture": "res://assets/sprites/blocks/signature_v1/marisa_broom_rack_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "reimu_yinyang_altar_1x1": {"texture": "res://assets/sprites/blocks/signature/reimu_yinyang_altar_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "reimu_yinyang_altar_1x1_v1": {"texture": "res://assets/sprites/blocks/signature_v1/reimu_yinyang_altar_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "remilia_parasol_stand_1x1": {"texture": "res://assets/sprites/blocks/signature/remilia_parasol_stand_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "remilia_parasol_stand_1x1_v1": {"texture": "res://assets/sprites/blocks/signature_v1/remilia_parasol_stand_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "satori_third_eye_desk_1x1": {"texture": "res://assets/sprites/blocks/signature/satori_third_eye_desk_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "satori_third_eye_desk_1x1_v1": {"texture": "res://assets/sprites/blocks/signature_v1/satori_third_eye_desk_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "deck_floor": {"texture": "res://assets/sprites/batch1/deck_floor.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 10},
+    "hull_keel": {"texture": "res://assets/sprites/batch1/hull_keel.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 0},
+    "deck_roof": {"texture": "res://assets/sprites/batch1/deck_roof.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 10},
+    "porthole_window": {"texture": "res://assets/sprites/batch1/porthole_window.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 0},
+    "porthole_window_broken": {"texture": "res://assets/sprites/batch2/porthole_window_broken.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 0},
+    "anti_slip_mat": {"texture": "res://assets/sprites/batch1/anti_slip_mat.png", "grid_span": [2, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 12},
+    "catwalk_platform": {"texture": "res://assets/sprites/batch1/catwalk_platform.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 10},
+    "saisen_box": {"texture": "res://assets/sprites/batch1/saisen_box.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 15},
+    "crash_crate": {"texture": "res://assets/sprites/batch1/crash_crate.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 14},
+    "ladder_top": {"texture": "res://assets/sprites/batch1/ladder_top.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 12},
+    "ladder_mid": {"texture": "res://assets/sprites/batch1/ladder_mid.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 12},
+    "ladder_bottom": {"texture": "res://assets/sprites/batch1/ladder_bottom.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 12},
+    "water_pump_on": {"texture": "res://assets/sprites/batch2/water_pump_on.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 15},
+    "water_pump_off": {"texture": "res://assets/sprites/batch2/water_pump_off.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 15},
+    "hull_leak_hole": {"texture": "res://assets/sprites/batch2/hull_leak_hole.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 30},
+    "reimu_idle": {"texture": "res://assets/sprites/batch1/reimu_idle.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "reimu_run": {"texture": "res://assets/sprites/batch1/reimu_run.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "reimu_hammer": {"texture": "res://assets/sprites/batch1/reimu_hammer.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "reimu_panic": {"texture": "res://assets/sprites/batch1/reimu_panic.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "reimu_bail": {"texture": "res://assets/sprites/batch1/reimu_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "nitori_idle": {"texture": "res://assets/sprites/batch2/nitori_idle.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "nitori_walk": {"texture": "res://assets/sprites/batch2/nitori_walk.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "nitori_work": {"texture": "res://assets/sprites/batch2/nitori_work.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "nitori_panic": {"texture": "res://assets/sprites/batch2/nitori_panic.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "nitori_bail": {"texture": "res://assets/sprites/batch2/nitori_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "marisa_idle": {"texture": "res://assets/sprites/batch2/marisa_idle.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "marisa_walk": {"texture": "res://assets/sprites/batch2/marisa_walk.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "marisa_work": {"texture": "res://assets/sprites/batch2/marisa_work.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "marisa_slip": {"texture": "res://assets/sprites/batch2/marisa_slip.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "marisa_bail": {"texture": "res://assets/sprites/batch2/marisa_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "hull_side": {"texture": "res://assets/sprites/batch3/hull_side.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 0},
+    "hull_side_porthole": {"texture": "res://assets/sprites/batch3/hull_side_porthole.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 0},
+    "hull_end_cap": {"texture": "res://assets/sprites/batch3/hull_end_cap.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 0},
+    "hull_waterline_foam": {"texture": "res://assets/sprites/batch3/hull_waterline_foam.png", "grid_span": [2, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 18},
+    "wall_gear": {"texture": "res://assets/sprites/batch3/wall_gear.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 5},
+    "bulkhead": {"texture": "res://assets/sprites/batch3/bulkhead.png", "grid_span": [2, 2], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 14},
+    "hud_panel_paper": {"texture": "res://assets/sprites/batch3/hud_panel_paper.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_scrap": {"texture": "res://assets/sprites/batch3/hud_icon_scrap.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_hull": {"texture": "res://assets/sprites/batch3/hud_icon_hull.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_power": {"texture": "res://assets/sprites/batch3/hud_icon_power.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_water": {"texture": "res://assets/sprites/batch3/hud_icon_water.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_crew_stance": {"texture": "res://assets/sprites/batch3/hud_icon_crew_stance.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_undo": {"texture": "res://assets/sprites/batch3/hud_icon_undo.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_floor": {"texture": "res://assets/sprites/batch3/hud_icon_floor.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_partition": {"texture": "res://assets/sprites/batch3/hud_icon_partition.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_ladder": {"texture": "res://assets/sprites/batch3/hud_icon_ladder.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_window": {"texture": "res://assets/sprites/batch3/hud_icon_window.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "hud_icon_pump": {"texture": "res://assets/sprites/batch3/hud_icon_pump.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "center", "z_index": 50},
+    "youmu_idle": {"texture": "res://assets/sprites/crew/youmu/youmu_idle.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "youmu_walk": {"texture": "res://assets/sprites/crew/youmu/youmu_walk.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "youmu_work": {"texture": "res://assets/sprites/crew/youmu/youmu_work.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "youmu_panic": {"texture": "res://assets/sprites/crew/youmu/youmu_panic.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "youmu_bail": {"texture": "res://assets/sprites/crew/youmu/youmu_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "youmu_sword_rack_1x1": {"texture": "res://assets/sprites/blocks/signature/youmu_sword_rack_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "reisen_idle": {"texture": "res://assets/sprites/crew/reisen/reisen_idle.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "reisen_walk": {"texture": "res://assets/sprites/crew/reisen/reisen_walk.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "reisen_work": {"texture": "res://assets/sprites/crew/reisen/reisen_work.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "reisen_panic": {"texture": "res://assets/sprites/crew/reisen/reisen_panic.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "reisen_bail": {"texture": "res://assets/sprites/crew/reisen/reisen_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "reisen_medicine_cabinet_1x1": {"texture": "res://assets/sprites/blocks/signature/reisen_medicine_cabinet_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "seija_idle": {"texture": "res://assets/sprites/crew/seija/seija_idle.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "seija_walk": {"texture": "res://assets/sprites/crew/seija/seija_walk.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "seija_work": {"texture": "res://assets/sprites/crew/seija/seija_work.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "seija_panic": {"texture": "res://assets/sprites/crew/seija/seija_panic.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "seija_bail": {"texture": "res://assets/sprites/crew/seija/seija_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "seija_cheat_chest_1x1": {"texture": "res://assets/sprites/blocks/signature/seija_cheat_chest_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "koishi_idle": {"texture": "res://assets/sprites/crew/koishi/koishi_idle.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "koishi_walk": {"texture": "res://assets/sprites/crew/koishi/koishi_walk.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "koishi_work": {"texture": "res://assets/sprites/crew/koishi/koishi_work.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "koishi_panic": {"texture": "res://assets/sprites/crew/koishi/koishi_panic.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "koishi_bail": {"texture": "res://assets/sprites/crew/koishi/koishi_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "koishi_rose_hatstand_1x1": {"texture": "res://assets/sprites/blocks/signature/koishi_rose_hatstand_1x1.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "flandre_idle": {"texture": "res://assets/sprites/crew/flandre/flandre_idle.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "flandre_walk": {"texture": "res://assets/sprites/crew/flandre/flandre_walk.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "flandre_work": {"texture": "res://assets/sprites/crew/flandre/flandre_work.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "flandre_panic": {"texture": "res://assets/sprites/crew/flandre/flandre_panic.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "flandre_bail": {"texture": "res://assets/sprites/crew/flandre/flandre_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "flandre_crystal_cabinet_2x2": {"texture": "res://assets/sprites/blocks/signature/flandre_crystal_cabinet_2x2.png", "grid_span": [2, 2], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "orin_idle": {"texture": "res://assets/sprites/crew/orin/orin_idle.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "orin_walk": {"texture": "res://assets/sprites/crew/orin/orin_walk.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "orin_work": {"texture": "res://assets/sprites/crew/orin/orin_work.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "orin_panic": {"texture": "res://assets/sprites/crew/orin/orin_panic.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "orin_bail": {"texture": "res://assets/sprites/crew/orin/orin_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},
+    "orin_cat_cart_2x1": {"texture": "res://assets/sprites/blocks/signature/orin_cat_cart_2x1.png", "grid_span": [2, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 0},
+    "cirno_idle": {"texture": "res://assets/sprites/crew/cirno/cirno_idle.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "cirno_walk": {"texture": "res://assets/sprites/crew/cirno/cirno_walk.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "cirno_work": {"texture": "res://assets/sprites/crew/cirno/cirno_work.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "cirno_bail": {"texture": "res://assets/sprites/crew/cirno/cirno_bail.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "cirno_panic": {"texture": "res://assets/sprites/crew/cirno/cirno_panic.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "murasa_idle": {"texture": "res://assets/sprites/crew/murasa/murasa_idle.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "murasa_walk": {"texture": "res://assets/sprites/crew/murasa/murasa_walk.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "murasa_work": {"texture": "res://assets/sprites/crew/murasa/murasa_work.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "murasa_bail": {"texture": "res://assets/sprites/crew/murasa/murasa_bail.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "murasa_panic": {"texture": "res://assets/sprites/crew/murasa/murasa_panic.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "remilia_idle": {"texture": "res://assets/sprites/crew/remilia/remilia_idle.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "remilia_walk": {"texture": "res://assets/sprites/crew/remilia/remilia_walk.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "remilia_work": {"texture": "res://assets/sprites/crew/remilia/remilia_work.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "remilia_bail": {"texture": "res://assets/sprites/crew/remilia/remilia_bail.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "remilia_panic": {"texture": "res://assets/sprites/crew/remilia/remilia_panic.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "satori_idle": {"texture": "res://assets/sprites/crew/satori/satori_idle.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "satori_walk": {"texture": "res://assets/sprites/crew/satori/satori_walk.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "satori_work": {"texture": "res://assets/sprites/crew/satori/satori_work.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "satori_bail": {"texture": "res://assets/sprites/crew/satori/satori_bail.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "satori_panic": {"texture": "res://assets/sprites/crew/satori/satori_panic.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
+    "marisa_broom_rack_1x2": {"texture": "res://assets/sprites/blocks/signature/marisa_broom_rack_1x2.png", "grid_span": [1, 2], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 14},
+    "cirno_fumo_icemaker_2x4": {"texture": "res://assets/sprites/blocks/signature/cirno_fumo_icemaker_2x4.png", "grid_span": [2, 4], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 14}
+  },
+  "sea_props": {
+    "sea_prop_barrel": {"texture": "res://assets/sprites/sea_props/sea_prop_barrel.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_brass_buoy": {"texture": "res://assets/sprites/sea_props/sea_prop_brass_buoy.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_broken_oar": {"texture": "res://assets/sprites/sea_props/sea_prop_broken_oar.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_crate": {"texture": "res://assets/sprites/sea_props/sea_prop_crate.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_frozen_frog": {"texture": "res://assets/sprites/sea_props/sea_prop_frozen_frog.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_glass_floats": {"texture": "res://assets/sprites/sea_props/sea_prop_glass_floats.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_kappa_toolbox": {"texture": "res://assets/sprites/sea_props/sea_prop_kappa_toolbox.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_lantern_buoy": {"texture": "res://assets/sprites/sea_props/sea_prop_lantern_buoy.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_lifebuoy_rope": {"texture": "res://assets/sprites/sea_props/sea_prop_lifebuoy_rope.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_message_bottle": {"texture": "res://assets/sprites/sea_props/sea_prop_message_bottle.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_mini_gap_bob": {"texture": "res://assets/sprites/sea_props/sea_prop_mini_gap_bob.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_mini_torii_drift": {"texture": "res://assets/sprites/sea_props/sea_prop_mini_torii_drift.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_plank_bundle": {"texture": "res://assets/sprites/sea_props/sea_prop_plank_bundle.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_red_basin": {"texture": "res://assets/sprites/sea_props/sea_prop_red_basin.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_saisen_drift": {"texture": "res://assets/sprites/sea_props/sea_prop_saisen_drift.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_sake_gourd": {"texture": "res://assets/sprites/sea_props/sea_prop_sake_gourd.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_teacup_saucer": {"texture": "res://assets/sprites/sea_props/sea_prop_teacup_saucer.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
+    "sea_prop_umbrella_karakasa": {"texture": "res://assets/sprites/sea_props/sea_prop_umbrella_karakasa.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121}
   }
 }

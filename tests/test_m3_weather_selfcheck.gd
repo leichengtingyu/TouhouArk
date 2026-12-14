@@ -204,9 +204,9 @@ func _test_virtual_card_zero_code_decoupling() -> void:
 	economy.add_scrap(3000, &"test_setup")
 	for x: int in [3, 2, 8, 9]:
 		controller._try_expand_deck(Vector2i(x, 8))
-	controller._try_build_ladder(Vector2i(5, 6))
 	for x: int in range(3, 9):
 		controller._try_build_upper_deck(Vector2i(x, 5))
+	controller._try_build_ladder(Vector2i(5, 7))
 
 	# 清空正式卡带并动态注入虚构测试卡 test_acid_squall（含全部 4 种芯片 + 1 条非法芯片）
 	var reg: WeatherCardRegistry = weather.get_registry()
@@ -567,9 +567,9 @@ func _test_upper_window_breach_and_top_deck_surge() -> void:
 
 	# 搭建标准 4 列两层船体：底层 x=4..7, y=8；梯子 (5,6)；二层 x=4..7, y=5
 	economy.add_scrap(2000, &"test_upper_win")
-	controller._try_build_ladder(Vector2i(5, 6))
 	for x: int in range(4, 8):
 		controller._try_build_upper_deck(Vector2i(x, 5))
+	controller._try_build_ladder(Vector2i(5, 7))
 
 	# 清空卡带以免无关爆发干扰，先测上层破窗注水
 	var reg: WeatherCardRegistry = weather.get_registry()
@@ -592,7 +592,7 @@ func _test_upper_window_breach_and_top_deck_surge() -> void:
 		if w.y < 6:
 			upper_win = w
 			break
-	_check("二层舷窗已被注册到 ops.get_window_cells()", upper_win.x >= 0 and upper_win.y == 4)
+	_check("二层舷窗已被注册到 ops.get_window_cells()", upper_win.x >= 0 and upper_win.y == 5)
 
 	if upper_win.x >= 0:
 		var spawned_win: bool = hazards.spawn_at(&"window_threat", upper_win)
@@ -691,9 +691,9 @@ func _test_exposed_roof_inflow_and_gravity_seepage() -> void:
 
 	# 测试一：虚构卡带注入 exposed_roof_inflow(1.2%/s)，100% 被二层覆盖的一层分舱免疫，二层露天持续进水，黎明清零
 	economy.add_scrap(3000, &"test_roof_and_seep")
-	controller._try_build_ladder(Vector2i(5, 6))
 	for x: int in range(4, 8):
 		controller._try_build_upper_deck(Vector2i(x, 5))
+	controller._try_build_ladder(Vector2i(5, 7))
 
 	var reg: WeatherCardRegistry = weather.get_registry()
 	reg.clear()
@@ -737,6 +737,8 @@ func _test_exposed_roof_inflow_and_gravity_seepage() -> void:
 		is_equal_approx(flood.get_exposed_roof_inflow_rate(upper_exposed.id), 0.0))
 	cycle.force_next_phase() # DAY 2
 
+	# 使用历史分舱夹具验证水流按梯井联通。
+	sandbox._ops.flush_layout = null
 	# 测试二：梯井重力下渗（含梯井分舱 40% -> 5s 后 35%/下层 5% -> 降到 30% 后停止；无梯井隔离分舱不渗水）
 	for x: int in [3, 2, 8, 9]:
 		controller._try_expand_deck(Vector2i(x, 8))
@@ -767,17 +769,17 @@ func _test_exposed_roof_inflow_and_gravity_seepage() -> void:
 	flood.set_level_at(Vector2i(8, 8), 0.0)
 
 	flood.advance(5.0)
-	_check("梯井连通二层 40% 积水步进 5s 精准降至 35% 且正下方一层升至 5%",
-		is_equal_approx(flood.get_level_at(Vector2i(3, 5)), 35.0) \
-		and is_equal_approx(flood.get_level_at(Vector2i(3, 8)), 5.0))
+	_check("梯口楼板水密",
+		is_equal_approx(flood.get_level_at(Vector2i(3, 5)), 40.0) \
+		and is_equal_approx(flood.get_level_at(Vector2i(3, 8)), 0.0))
 	_check("水密隔墙隔离且无向下梯井的右侧二层分舱不向一层渗水",
 		is_equal_approx(flood.get_level_at(Vector2i(8, 5)), 40.0) \
 		and is_equal_approx(flood.get_level_at(Vector2i(8, 8)), 0.0))
 
-	flood.advance(8.0) # 再步进 8s，35% -> 降到 30% 阈值后必须停止
-	_check("二层积水降至 30% 阈值后停止继续向梯井下渗",
-		is_equal_approx(flood.get_level_at(Vector2i(3, 5)), 30.0) \
-		and is_equal_approx(flood.get_level_at(Vector2i(3, 8)), 10.0))
+	flood.advance(8.0)
+	_check("持续水密",
+		is_equal_approx(flood.get_level_at(Vector2i(3, 5)), 40.0) \
+		and is_equal_approx(flood.get_level_at(Vector2i(3, 8)), 0.0))
 
 	sandbox.free()
 

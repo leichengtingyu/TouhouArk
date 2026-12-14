@@ -1,6 +1,6 @@
 class_name BuildController
 extends Node
-## 建造交互：M1 的家具放置/拆除 + M2 的动态扩建（横向扩建 / 架梯 / 承重舱壁 /
+## 建造交互：M1 的家具放置/拆除 + M2 的动态扩建（横向扩建 / 架梯 / 楼板 / 薄墙 /
 ## 加盖上层 / 高架平台）与白昼无损拆除。
 ##
 ## 职责边界：
@@ -20,11 +20,11 @@ enum BuildMode {
 	BUILD_UPPER = 3,
 	## M2：白昼拆除模式（家具 100% 返还，扩建甲板 80% 返还）。
 	REMOVE = 4,
-	## M2 Step 1.7：架设承重舱壁 1×1。
-	BUILD_HULL_WALL = 5,
+	## M2 Step 1.7：切换层间楼板。
+	TOGGLE_FLOOR = 5,
 	## M2 Step 1.7：铺设高架平台 1×1。
 	BUILD_PLATFORM = 6,
-	## M2：建造舱内水密隔墙 1×2。
+	## M2：在两列之间安装整层水密隔墙。
 	BUILD_PARTITION = 7,
 	## 3a-fix：默认无工具态（右键轻点或再次按 X 退出工具）。
 	NONE = 8,
@@ -48,7 +48,7 @@ const TOOL_MODES: Array = [
 	BuildMode.EXPAND_DECK,
 	BuildMode.BUILD_LADDER,
 	BuildMode.BUILD_UPPER,
-	BuildMode.BUILD_HULL_WALL,
+	BuildMode.TOGGLE_FLOOR,
 	BuildMode.BUILD_PLATFORM,
 	BuildMode.BUILD_PARTITION,
 	BuildMode.REMOVE,
@@ -147,6 +147,7 @@ func register_block_meta(entry: Dictionary) -> void:
 		_ops.register_furniture_cost(bid, maxi(int(entry.get("cost", 0)), 0))
 	_furniture_meta[bid] = {
 		"owner": BlockCatalog.owner(entry),
+		"limit_group": StringName(entry.get("limit_group", id_str)),
 		"cost": maxi(int(entry.get("cost", 0)), 0),
 		"spirit_jade_cost": maxi(int(entry.get("spirit_jade_cost", 0)), 0),
 		"max_per_ship": maxi(int(entry.get("max_per_ship", entry.get("max_count", 0))), 0),
@@ -175,15 +176,13 @@ func is_furniture_flag_unlocked(block_id: StringName) -> bool:
 func _count_placed_block(block_id: StringName) -> int:
 	if _grid == null:
 		return 0
-	var seen: Dictionary = {}
-	var full: Rect2i = _grid.get_full_bounds()
-	for y: int in range(full.position.y, full.position.y + full.size.y):
-		for x: int in range(full.size.x):
-			var cell: Vector2i = Vector2i(full.position.x + x, y)
-			for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
-				if occ.block_type == block_id:
-					seen[occ.id] = true
-	return seen.size()
+	var group: StringName = _furniture_meta.get(block_id, {}).get("limit_group", block_id)
+	var total := 0
+	for occupant: GridModel.Occupant in _grid.get_all_occupants():
+		var other: StringName = _furniture_meta.get(occupant.block_type, {}).get("limit_group", occupant.block_type)
+		if other == group:
+			total += 1
+	return total
 
 
 ## 接入 M2 的甲板算法规与废料经济。
@@ -241,15 +240,7 @@ func refresh_preview_after_undo() -> void:
 	if _mode == BuildMode.NONE or not _has_mouse_hover:
 		_view.hide_preview()
 		return
-	var cell: Vector2i = _mouse_cell()
-	if not _grid.is_in_bounds(cell):
-		_view.hide_preview()
-		return
-	if _mode == BuildMode.FURNITURE and _current_definition() == null:
-		_view.hide_preview()
-		return
-	var preview: Dictionary = get_preview_state(cell)
-	_view.set_preview(preview["origin"], preview["size"], int(preview["state"]))
+	_update_preview_at_cell(_mouse_cell())
 
 
 func _resolve_flood_system() -> FloodSystem:
@@ -335,7 +326,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _fallback_right_pressed:
 			if motion_event.position.distance_to(_fallback_right_press_pos) > CameraRig.RIGHT_DRAG_THRESHOLD_PX:
 				_fallback_right_dragged = true
-		var hover := _view.viewport_point_to_grid(motion_event.position)
+		var hover := pick_target(motion_event.position)
 		if not (motion_event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 			stroke.clear()
 		if stroke.visited.is_empty() or stroke.visited.has(hover):
@@ -349,10 +340,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			stroke.clear()
 			if not mouse_event.pressed:
 				return
-			var cell: Vector2i = _view.viewport_point_to_grid(mouse_event.position)
+			var cell := pick_target(mouse_event.position)
 			_update_preview_at_cell(cell)
 			var card := preview_card()
-			if (_mode in TOOL_MODES and _mode != BuildMode.REMOVE) or (card != null and card.traits.has("passive_sponge")):
+			if (_mode in TOOL_MODES and _mode not in [BuildMode.REMOVE, BuildMode.TOGGLE_FLOOR, BuildMode.BUILD_PARTITION]) or (card != null and card.traits.has("passive_sponge")):
 				stroke.begin(cell)
 			_build_at(cell)
 			return
@@ -396,8 +387,8 @@ func _build_at(cell: Vector2i) -> void:
 			_try_build_ladder(cell)
 		BuildMode.BUILD_UPPER:
 			_try_build_upper_deck(cell)
-		BuildMode.BUILD_HULL_WALL:
-			_try_build_hull_wall(cell)
+		BuildMode.TOGGLE_FLOOR:
+			_try_toggle_floor(cell)
 		BuildMode.BUILD_PLATFORM:
 			_try_build_platform(cell)
 		BuildMode.BUILD_PARTITION:
@@ -455,8 +446,31 @@ func _current_definition() -> BlockDefinition:
 
 ## 鼠标所在格。统一走 GridView.screen_to_grid()，
 ## 交互层不持有任何窗口像素偏移，后续挂 Camera2D 平移 / 缩放零返工。
+var _remove_seam := Vector2i(-1, -1)
+
+
+func pick_target(point: Vector2) -> Vector2i:
+	var local := _view.viewport_point_to_local(point)
+	var cell := _grid.world_to_cell(local)
+	_remove_seam = Vector2i(-1, -1)
+	if _ops == null:
+		return cell
+	if _mode == BuildMode.BUILD_LADDER:
+		return _ops.ladder_head(cell)
+	if _mode == BuildMode.TOGGLE_FLOOR:
+		return cell if cell == _grid.floor_cell(cell) else cell + Vector2i.UP
+	var local_x := local.x / _grid.cell_size - cell.x
+	var seam := _grid.floor_cell(cell) + Vector2i(int(local_x >= 0.5), 0)
+	if _mode == BuildMode.BUILD_PARTITION:
+		return seam
+	if _mode == BuildMode.REMOVE and minf(local_x, 1.0 - local_x) <= 0.25 and _grid.bulkheads.has(seam):
+		_remove_seam = seam
+		return seam
+	return cell
+
+
 func _mouse_cell() -> Vector2i:
-	return _view.screen_to_grid()
+	return pick_target(get_viewport().get_mouse_position()) if is_inside_tree() else _view.screen_to_grid()
 
 
 ## HUD 工具栏请求切换家具。
@@ -467,14 +481,7 @@ func _on_selection_requested(block_id: StringName) -> void:
 	select_block(block_id)
 
 
-func _anchor(cell: Vector2i, card: BlockDefinition) -> Vector2i:
-	if _ops != null and (card.open_sky_only or _ops.furniture_step(card) < 0):
-		return _ops.normalize_cell(cell)
-	return cell
-
-
 func _check_furniture(cell: Vector2i, card: BlockDefinition) -> StringName:
-	cell = _anchor(cell, card)
 	var reason := FurnitureSpace.check(_grid, _ops, cell, card)
 	if reason == &"open_sky":
 		return reason
@@ -485,8 +492,8 @@ func _check_furniture(cell: Vector2i, card: BlockDefinition) -> StringName:
 		return reason
 	if card.portal_link.enabled and not CrewNavigator.can_stand(_grid, _ops, cell, card.wall_mounted):
 		return GridModel.REASON_BLOCKED_CELL
-	if _ops != null and card.slot_layer == GridModel.SLOT_FLOOR_SOLID and (card.blocking or _ops.furniture_step(card) > 0):
-		for i in card.size.y:
+	if _ops != null and card.slot_layer == GridModel.SLOT_FLOOR_SOLID and (card.blocking or (_ops.furniture_step(card) > 0 and not card.structure_back)):
+		for i in card.occupied_size().y:
 			var row := cell.y + i * _ops.furniture_step(card)
 			if _actor_cell.y == row and _actor_cell.x >= cell.x and _actor_cell.x < cell.x + card.size.x:
 				return REASON_ACTOR_STANDING
@@ -507,7 +514,7 @@ func _update_preview_at_cell(cell: Vector2i) -> void:
 		_view.hide_preview()
 		_emit_preview(PreviewState.OK, cell, OK, M2DeckOps.DETAIL_NONE)
 		return
-	if not _grid.is_in_bounds(cell):
+	if not _grid.is_in_bounds(cell) and _mode != BuildMode.BUILD_PARTITION:
 		_view.hide_preview()
 		_emit_preview(PreviewState.BAD, cell, GridModel.REASON_OUT_OF_BOUNDS, M2DeckOps.DETAIL_NONE)
 		return
@@ -516,7 +523,11 @@ func _update_preview_at_cell(cell: Vector2i) -> void:
 		return
 
 	var preview: Dictionary = get_preview_state(cell)
-	_view.set_preview(preview["origin"], preview["size"], int(preview["state"]))
+	var removing := _mode == BuildMode.REMOVE and cell == _remove_seam and _grid.bulkheads.has(cell)
+	if _mode in [BuildMode.TOGGLE_FLOOR, BuildMode.BUILD_PARTITION] or removing:
+		_view.set_edge_preview(cell, _mode != BuildMode.TOGGLE_FLOOR, preview.state, removing)
+	else:
+		_view.set_preview(preview["origin"], preview["size"], int(preview["state"]))
 	_emit_preview(
 		int(preview["state"]),
 		cell,
@@ -586,14 +597,15 @@ func _preview_shape(cell: Vector2i) -> Dictionary:
 			if definition != null:
 				size = definition.size
 				if _ops != null:
-					var box := FurnitureSpace.bounds(_anchor(cell, definition), size, _ops.furniture_step(definition))
+					var anchor := FurnitureSpace.placement_origin(_ops, cell, definition)
+					var box := FurnitureSpace.visual_bounds(anchor, definition.occupied_size(), _ops.furniture_step(definition))
 					origin = box.position
 					size = box.size
 		BuildMode.REMOVE:
 			var ids: Array = _removal_info_at(cell).get("occupant_ids", [])
 			if not ids.is_empty():
 				var occ := _grid.get_occupant(ids[0])
-				var box := FurnitureSpace.bounds(occ.origin, occ.size, occ.row_step)
+				var box := FurnitureSpace.visual_bounds(occ.origin, occ.size, occ.row_step)
 				origin = box.position
 				size = box.size
 		BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER, BuildMode.BUILD_PARTITION:
@@ -614,8 +626,8 @@ func _mode_cost(cell: Vector2i) -> int:
 			return _ops.get_cost_expand(cell.x)
 		BuildMode.BUILD_LADDER:
 			return _ops.get_cost_ladder()
-		BuildMode.BUILD_HULL_WALL:
-			return _ops.get_cost_hull_wall()
+		BuildMode.TOGGLE_FLOOR:
+			return 0
 		BuildMode.BUILD_PLATFORM:
 			return _ops.get_cost_platform()
 		BuildMode.BUILD_PARTITION:
@@ -661,10 +673,10 @@ func _check_current_mode(cell: Vector2i) -> StringName:
 			if _ops == null:
 				return M2DeckOps.ERR_WRONG_ROW
 			return _ops.check_build_ladder(cell)
-		BuildMode.BUILD_HULL_WALL:
+		BuildMode.TOGGLE_FLOOR:
 			if _ops == null:
 				return M2DeckOps.ERR_WRONG_ROW
-			return _ops.check_build_hull_wall(cell)
+			return _ops.check_floor_toggle(cell)
 		BuildMode.BUILD_PLATFORM:
 			if _ops == null:
 				return M2DeckOps.ERR_WRONG_ROW
@@ -687,7 +699,7 @@ func _check_current_mode(cell: Vector2i) -> StringName:
 			var definition: BlockDefinition = _current_definition()
 			if definition == null:
 				return GridModel.REASON_INVALID_SIZE
-			return _check_furniture(cell, definition)
+			return _check_furniture(FurnitureSpace.placement_origin(_ops, cell, definition), definition)
 
 
 func _check_furniture_constraints(cell: Vector2i, definition: BlockDefinition) -> StringName:
@@ -715,7 +727,7 @@ func place_at(cell: Vector2i) -> bool:
 
 	if _mode == BuildMode.REMOVE:
 		return false
-	cell = _anchor(cell, definition)
+	cell = FurnitureSpace.placement_origin(_ops, cell, definition)
 	var reason := _check_furniture(cell, definition)
 	if reason != OK:
 		EventBus.placement_rejected.emit(reason, cell, definition.size)
@@ -749,7 +761,7 @@ func place_at(cell: Vector2i) -> bool:
 
 	var occupant_id: int = _grid.place_occupant(
 		cell,
-		definition.size,
+		definition.occupied_size() if _ops != null else definition.size,
 		definition.blocking,
 		definition.speed_multiplier,
 		definition.id,
@@ -769,6 +781,8 @@ func place_at(cell: Vector2i) -> bool:
 	_push_undo_snapshot(undo_snap)
 	var occupant: GridModel.Occupant = _grid.get_occupant(occupant_id)
 	if occupant != null:
+		if _ops != null and definition.clears_internal_h_edges:
+			_ops.clear_internal_edges(occupant, false)
 		_view.add_block_visual(occupant, definition)
 
 	EventBus.block_placed.emit(definition.id, cell, occupant_id)
@@ -865,7 +879,7 @@ func _try_expand_deck(cell: Vector2i) -> bool:
 	var column: int = cell.x
 	return _pay_and_apply(
 		_ops.get_cost_expand(column),
-		func() -> bool: return _ops.apply_expand_deck(deck_index, column),
+		func() -> bool: return _ops.apply_expand_deck(deck_index, column, false),
 		cell,
 		Vector2i(1, 2),
 		"扩建甲板"
@@ -889,21 +903,15 @@ func _try_build_ladder(cell: Vector2i) -> bool:
 	)
 
 
-func _try_build_hull_wall(cell: Vector2i) -> bool:
-	if not _enabled or _ops == null or _economy == null:
+func _try_toggle_floor(cell: Vector2i) -> bool:
+	if not _enabled or _ops == null:
 		return false
-	var reason: StringName = _ops.check_build_hull_wall(cell)
-	if reason != M2DeckOps.OK:
-		EventBus.placement_rejected.emit(reason, cell, Vector2i(1, 1))
+	var reason := _ops.check_floor_toggle(cell)
+	if reason != OK:
+		EventBus.placement_rejected.emit(reason, cell, Vector2i.ONE)
 		return false
-	var target: Vector2i = cell
-	return _pay_and_apply(
-		_ops.get_cost_hull_wall(),
-		func() -> bool: return _ops.apply_build_hull_wall(target),
-		cell,
-		Vector2i(1, 1),
-		"建造舱壁"
-	)
+	return _pay_and_apply(0, func() -> bool: return _ops.toggle_floor(cell, false),
+		cell, Vector2i.ONE, "补回楼板" if _grid.open_floors.has(cell) else "拆开楼板")
 
 
 func _try_build_platform(cell: Vector2i) -> bool:
@@ -933,7 +941,7 @@ func _try_build_partition(cell: Vector2i) -> bool:
 	var target: Vector2i = cell
 	return _pay_and_apply(
 		_ops.get_cost_partition(),
-		func() -> bool: return _ops.apply_build_partition(target),
+		func() -> bool: return _ops.apply_build_partition(target, false),
 		cell,
 		Vector2i(1, 2),
 		"建造隔墙"
@@ -956,19 +964,21 @@ func _try_build_upper_deck(cell: Vector2i) -> bool:
 	var column: int = cell.x
 	return _pay_and_apply(
 		_ops.get_cost_upper(deck_index, column),
-		func() -> bool: return _ops.apply_build_upper_deck(deck_index, column),
+		func() -> bool: return _ops.apply_build_upper_deck(deck_index, column, false),
 		cell,
 		Vector2i(1, 2),
 		"加盖上层"
 	)
 
 
-## M2 拆除管线：家具 100%、扩建甲板 80%、梯子 / 承重舱壁 / 高架平台 80%，
+## M2 拆除管线：家具 100%、扩建甲板 80%、梯子 / 高架平台 80%，
 ## 拆楼板打通挑高返还 0。
 ## 悬停预览与左键点击都走 _removal_info_at()，保证判定完全一致。
 func _removal_info_at(cell: Vector2i) -> Dictionary:
 	if _ops == null:
 		return {"type": &"none", "reason": M2DeckOps.ERR_NO_TARGET, "refund": 0, "cost": 0}
+	if cell == _remove_seam and _grid.bulkheads.has(cell):
+		return {"type": M2DeckOps.REMOVE_PARTITION, "reason": OK, "refund": 0, "cost": 0}
 	if _grid.get_occupant_id_in_slot(cell, GridModel.SLOT_WALL_MOUNT) != GridModel.NO_OCCUPANT:
 		return _ops.get_removal_info(cell)
 	for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
@@ -976,7 +986,31 @@ func _removal_info_at(cell: Vector2i) -> Dictionary:
 		if definition != null and definition.is_power_source:
 			return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.OK,
 				"occupant_ids": [occ.id], "refund": _furniture_cost(occ.block_type), "source": true}
+	var target := _cross_deck_removal_target(cell)
+	if target != null:
+		return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.OK,
+			"occupant_ids": [target.id], "refund": _ops.get_furniture_refund(target.block_type), "remove_by_id": true}
 	return _ops.get_removal_info(cell)
+
+
+func _cross_deck_removal_target(cell: Vector2i) -> GridModel.Occupant:
+	if _grid.is_occupied(cell):
+		return null
+	for deck: M2DeckOps.DeckInfo in _ops.get_decks():
+		var foot := Vector2i(cell.x, deck.floor_row)
+		for occ: GridModel.Occupant in _grid.get_occupants_at(foot):
+			var card: BlockDefinition = _catalog.get(occ.block_type)
+			if occ.row_step < 0 and card != null \
+					and FurnitureSpace.visual_bounds(occ.origin, occ.size, occ.row_step).has_point(cell):
+				return occ
+	return null
+
+
+func remove_partition(seam: Vector2i) -> bool:
+	if not _grid.bulkheads.has(seam):
+		return false
+	_remove_seam = seam
+	return _try_remove_m2(seam)
 
 
 func _try_remove_m2(cell: Vector2i) -> bool:
@@ -1008,10 +1042,13 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 
 	var undo_snap: Dictionary = _capture_undo_snapshot(_removal_action_label(removal_type))
 	var applied: Dictionary = info
-	if info.get("source", false):
+	if removal_type == M2DeckOps.REMOVE_PARTITION:
+		applied.removed = _ops.remove_partition(cell, false)
+		_remove_seam = Vector2i(-1, -1)
+	elif info.get("source", false) or info.get("remove_by_id", false):
 		applied["removed"] = _grid.remove_occupant(occupant_ids[0])
 	else:
-		applied = _ops.apply_remove_at(cell)
+		applied = _ops.apply_remove_at(cell, false)
 	if StringName(applied["reason"]) != M2DeckOps.OK:
 		return false
 	# 只有真的拆掉了东西才允许动账：
@@ -1026,10 +1063,6 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 		EventBus.block_removed.emit(block_id, origin, occupant_ids[0] if not occupant_ids.is_empty() else 0)
 	elif removal_type == M2DeckOps.REMOVE_LADDER:
 		EventBus.block_removed.emit(&"ladder", origin, 0)
-	elif removal_type == M2DeckOps.REMOVE_HULL_WALL:
-		EventBus.block_removed.emit(&"hull_wall", origin, 0)
-	elif removal_type == M2DeckOps.REMOVE_SLAB:
-		EventBus.block_removed.emit(&"deck_slab", origin, 0)
 	elif removal_type == M2DeckOps.REMOVE_PLATFORM:
 		EventBus.block_removed.emit(&"platform", origin, 0)
 	elif removal_type == M2DeckOps.REMOVE_PARTITION:
@@ -1154,10 +1187,6 @@ func _removal_action_label(removal_type: StringName) -> String:
 			return "拆除甲板"
 		M2DeckOps.REMOVE_LADDER:
 			return "拆除梯子"
-		M2DeckOps.REMOVE_HULL_WALL:
-			return "拆除舱壁"
-		M2DeckOps.REMOVE_SLAB:
-			return "打通楼板"
 		M2DeckOps.REMOVE_PLATFORM:
 			return "拆除平台"
 		M2DeckOps.REMOVE_PARTITION:

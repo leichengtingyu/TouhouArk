@@ -153,7 +153,7 @@ func _probe_round_trip(g: Node) -> void:
 	ctl.select_block(&"reimu_yinyang_altar_1x1")
 	_check("place signature and evolve captain", ctl.place_at(cell) and crew.get_captain_card().get("form_id", "") != "")
 	crew.unlock_all_slots()
-	_check("eight available cards and three recruited companions", crew.get_registry().get_all_cards().size() == 8
+	_check("fourteen available cards and three recruited companions", crew.get_registry().get_all_cards().size() == 14
 		and crew.recruit_companion(&"marisa") and crew.recruit_companion(&"sanae") and crew.recruit_companion(&"nitori"))
 	c.force_next_phase()
 	c.advance(c.time_left)

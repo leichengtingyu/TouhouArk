@@ -1,0 +1,73 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_duo_remilia_flandre",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 5,
+			"unique_per_run": true,
+			"cooldown_days": 4,
+			"title": "深红蕾丝洋伞下的暴雨拉锯战",
+			"body": "暴雨里，一柄撑开的深红天鹅绒大伞罩住整条暗红小艇。蕾米莉亚一手举伞一手拽住妹妹的裙摆，芙兰朵露则探出黄铜栏杆去戳炸开的浪花，八色晶翼在雨幕里泛着微弱彩光。",
+			"illustration_key": "evt_enc_duo_remilia_flandre",
+			"speaker_card_id": "remilia",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "remilia" } },
+				{ "type": "crew_not_onboard", "params": { "card_id": "flandre" } }
+			],
+			"options": [
+				{
+					"id": "accept_the_bundle_of_redwood",
+					"label": "收下大小姐为替妹妹赔礼抛过来的整捆红木料",
+					"effect_hint": "废料 +10",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 10 } },
+						{ "type": "emit_toast", "params": { "message": "赔礼的整捆红木料：废料 +10" } }
+					]
+				},
+				{
+					"id": "help_build_a_rain_shelter",
+					"label": "赶紧递几块厚木板帮她们搭个临时挡雨篷",
+					"effect_hint": "废料 -5 · 船体耐久 +1 · 2 天内全船修补耗时 -0.25s",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 5 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -5 } },
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.25,
+								"duration_days": 2
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "临时挡雨篷搭好：船体耐久 +1，2 天内修补提速" } }
+					]
+				},
+				{
+					"id": "catch_the_crystal_case",
+					"label": "冒着被余波擦伤的风险接住芙兰抛来的结晶匣",
+					"effect_hint": "船体 -1 · 奉纳玉 +1 · 废料 +4（高风险换玉）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "add_scrap", "params": { "amount": 4 } },
+						{ "type": "emit_toast", "params": { "message": "结晶匣接住了：奉纳玉 +1，废料 +4，船体耐久 -1" } }
+					]
+				}
+			]
+		}
+	]
+}

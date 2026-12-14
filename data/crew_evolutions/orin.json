@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "orin",
+      "signature_evolution": {
+        "required_block_id": "orin_cat_cart_2x1",
+        "evolution_name": "地狱轮祸·极速猫车",
+        "evolution_summary": "猫车让阿燐学会把阴火用在抽水与抢修上：分舱跳闸负修正被直接转正，排水效率再提升一档，干燥舱抢修 +25%。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "power_trip_threshold_pct",
+            "op": "ADD",
+            "value": 12.0
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "pump_efficiency",
+            "op": "MULT",
+            "value": 0.25
+          },
+          {
+            "type": "dry_work_bonus",
+            "max_water_pct": 25.0,
+            "repair_speed_bonus": 0.25
+          }
+        ]
+      }
+    }
+  ]
+}

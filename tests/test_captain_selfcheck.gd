@@ -21,7 +21,7 @@ func _run() -> void:
 	var registry := CrewCardRegistry.new()
 	_check("official cards load", registry.load_from_file())
 	var cards := registry.get_playable_captain_cards()
-	_check("all eight official cards are playable", cards.size() == 8)
+	_check("all fourteen official cards are playable", cards.size() == 14)
 	var baseline := _boot(registry, DEFAULT_ID)
 	var ship: Dictionary = baseline._grid.serialize()
 	var scrap: int = baseline._economy.get_scrap()
@@ -78,14 +78,15 @@ func _run() -> void:
 		and _button(nav, "Captain_test_passenger") == null and _button(nav, "Captain_reimu").button_pressed
 		and _button(nav, "Captain_reimu").icon != null)
 	var bounds := get_viewport().get_visible_rect()
-	_check("captain row can scroll and leaves both mode buttons visible",
-		scroll.get_h_scroll_bar().visible and bounds.encloses(scroll.get_global_rect())
+	_check("captain grid leaves both mode buttons visible",
+		nav._captain_options.columns > 1 and bounds.encloses(scroll.get_global_rect())
 		and bounds.encloses(standard.get_global_rect()) and bounds.encloses(endless.get_global_rect())
 		and scroll.get_global_rect().end.y <= standard.get_global_rect().position.y)
 	var fixture := _button(nav, "Captain_" + String(TEST_ID))
 	fixture.grab_focus()
 	await get_tree().process_frame
-	_check("keyboard focus can reveal the last captain", scroll.scroll_horizontal > 0)
+	_check("keyboard focus reveals the last captain", fixture.has_focus()
+		and scroll.get_global_rect().encloses(fixture.get_global_rect()))
 	fixture.pressed.emit()
 	standard.pressed.emit()
 	await get_tree().scene_changed

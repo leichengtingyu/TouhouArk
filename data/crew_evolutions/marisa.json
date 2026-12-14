@@ -5,6 +5,7 @@
 			"card_id": "marisa",
 			"signature_evolution": {
 				"required_block_id": "marisa_broom_rack_1x1",
+				"alternate_block_ids": ["marisa_broom_rack_1x2"],
 				"evolution_name": "星尘极速",
 				"evolution_summary": "整备架驯服魔理沙的涉水打滑短板：深水不再踉跄，湿舱也能抢修。",
 				"remove_trait_types": [ "wading_slip_timer" ],

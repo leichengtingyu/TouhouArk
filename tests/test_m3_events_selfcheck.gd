@@ -102,8 +102,8 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	print("[m3.2a.1 事件卡 Schema 校验与非法芯片容错]")
 	var reg: EventCardRegistry = EventCardRegistry.new()
 	_check("成功加载 res://data/events 目录卡包", reg.load_from_file())
-	_check("三层目录共加载 19 个主题子包且全量正式卡为 27 张",
-		reg.get_loaded_files().size() == 19 and reg.get_card_count() == 27 and reg.get_last_load_errors().is_empty())
+	_check("三层目录共加载 71 个主题包且全量正式卡为 92 张",
+		reg.get_loaded_files().size() == 71 and reg.get_card_count() == 92 and reg.get_last_load_errors().is_empty())
 
 	var seen_pools: Dictionary = {}
 	var all_valid: bool = true
@@ -129,7 +129,7 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 				if not EventCardRegistry.is_allowed_effect_type(str((ef_var as Dictionary).get("type", ""))):
 					all_valid = false
 
-	_check("27 张正式卡池分布覆盖 day_start/salvage/milestone 且全部白名单合法",
+	_check("92 张正式卡池分布覆盖 day_start/salvage/milestone 且全部白名单合法",
 		all_valid \
 		and seen_pools.has("day_start") \
 		and seen_pools.has("salvage") \
@@ -1216,13 +1216,14 @@ func _test_m3_step2b_milestone_furniture_and_phantom_card() -> void:
 	ops.apply_expand_deck(0, 8)
 	ops.apply_expand_deck(0, 9)
 	ops.apply_expand_deck(0, 10)
+	# 为滤水器的舱域效果构造历史双分舱夹具。
 	ops.apply_build_partition(Vector2i(8, 8))
 	flood.rebuild_topology()
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
 	controller.select_block(&"pump_1x1")
-	_check("左舱放置抽水泵 (5,8)", controller.place_at(Vector2i(5, 8)))
+	_check("左舱放置抽水泵 (6,8)", controller.place_at(Vector2i(6, 8)))
 	flood.rebuild_topology()
-	var comp_left: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 8))
+	var comp_left: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(6, 8))
 	var comp_right: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(9, 8))
 	_check("左右双水密分舱就绪", comp_left != null and comp_right != null and comp_left.id != comp_right.id)
 
@@ -1412,8 +1413,8 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 		if (not valid_layers.has(layer) and explicit_art.get(key) != path) or texture == null:
 			printerr("插图分层或加载错误: %s" % path)
 			all_indexed_art_ok = false
-	_check("25 张插图均来自分层目录或显式登记、可加载且零未声明重名",
-		index.size() == 25 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
+	_check("70 张插图均来自分层目录或显式登记、可加载且零未声明重名",
+		index.size() == 70 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
 
 	var seen_layers: Dictionary = {}
 	var all_art_ok: bool = true
@@ -1433,7 +1434,7 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 			seen_layers["weather"] = true
 		elif ipath.contains("/special/"):
 			seen_layers["special"] = true
-	_check("27 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
+	_check("92 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
 		all_art_ok and seen_layers.has("generic") and seen_layers.has("weather") and seen_layers.has("special"))
 
 	# 独立弹窗使用专属事件的显式发言人。
@@ -1852,7 +1853,7 @@ func _test_recruit_cards() -> void:
 			and crew.has_recruited(member) and econ.get_spirit_jade() == 2 - price)
 		tested += 1
 		sandbox.free()
-	_check("八位访客逐卡实测", tested == 8)
+	_check("十四位访客逐卡实测", tested == 14)
 
 	var sandbox: Node = _spawn_sandbox()
 	var crew: CrewSystem = sandbox.get("_crew")

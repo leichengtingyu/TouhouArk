@@ -21,7 +21,7 @@ func setup(camera: CameraRig, grid: GridModel, view: GridView, wood: Dictionary)
 	_grid = grid
 	_view = view
 	_scale = grid.cell_size / UNIT
-	z_index = -1
+	z_index = Z_LAYER.HULL_BACK
 	add_child(sill)
 	sill.z_index = GridView.ART_WALL_PILLAR_Z - z_index
 	sill.draw.connect(_draw_sills)

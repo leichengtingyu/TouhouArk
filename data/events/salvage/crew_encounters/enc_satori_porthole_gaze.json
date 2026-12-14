@@ -1,0 +1,69 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_satori_porthole_gaze",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 10,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "圆舷窗外的镜海读心者",
+			"body": "圆舷窗玻璃挂满水珠，窗外雾里的海面平得像镜子。觉盘坐在一块宽漂流木上，胸前第三只眼微微发亮，几根淡粉细丝垂进水里，荡开一圈圈粉色涟漪。",
+			"illustration_key": "evt_enc_satori_porthole",
+			"speaker_card_id": "satori",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "satori" } }
+			],
+			"options": [
+				{
+					"id": "salvage_by_her_reading",
+					"label": "顺着她读出的暗流位置稳妥捞取漂木",
+					"effect_hint": "废料 +7",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 7 } },
+						{ "type": "emit_toast", "params": { "message": "照她读出的暗流位置捞到漂木：废料 +7" } }
+					]
+				},
+				{
+					"id": "patch_the_hidden_hull_wound",
+					"label": "按她提前指出的船体暗伤应急修补",
+					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 4 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{ "type": "emit_toast", "params": { "message": "提前补上暗伤：船体耐久 +1" } }
+					]
+				},
+				{
+					"id": "trust_her_storm_timing",
+					"label": "听从她对今夜风暴节奏的精准预判",
+					"effect_hint": "今夜全船修补耗时 -0.35s",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.35,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "按她的预判排班：今夜全船修补提速" } }
+					]
+				}
+			]
+		}
+	]
+}

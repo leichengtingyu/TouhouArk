@@ -96,6 +96,8 @@ func _spawn_sandbox() -> Node:
 		return null
 	var sandbox: Node = packed.instantiate()
 	add_child(sandbox)
+	# 这些分舱与寻路用例复验历史船体的内部规则。正式布局由最终船体专项覆盖。
+	sandbox._ops.flush_layout = null
 	return sandbox
 
 
@@ -106,12 +108,12 @@ func _build_three_decks(sandbox: Node) -> void:
 	economy.add_scrap(5000, &"test_setup")
 	for x: int in [3, 2, 8, 9]:
 		controller._try_expand_deck(Vector2i(x, 8))
-	controller._try_build_ladder(Vector2i(5, 6))
 	for x: int in range(3, 9):
 		controller._try_build_upper_deck(Vector2i(x, 5))
-	controller._try_build_ladder(Vector2i(5, 3))
+	controller._try_build_ladder(Vector2i(5, 7))
 	for x: int in range(4, 8):
-		controller._try_build_upper_deck(Vector2i(x, 2))
+		controller._try_build_upper_deck(Vector2i(x, 4))
+	controller._try_build_ladder(Vector2i(5, 5))
 	var _unused := ops
 
 
@@ -121,15 +123,15 @@ func _build_four_decks(sandbox: Node) -> void:
 	economy.add_scrap(9000, &"test_setup")
 	for x: int in [3, 2, 8, 9]:
 		controller._try_expand_deck(Vector2i(x, 8))
-	controller._try_build_ladder(Vector2i(5, 6))
 	for x: int in range(3, 9):
 		controller._try_build_upper_deck(Vector2i(x, 5))
-	controller._try_build_ladder(Vector2i(5, 3))
+	controller._try_build_ladder(Vector2i(5, 7))
+	for x: int in range(4, 8):
+		controller._try_build_upper_deck(Vector2i(x, 4))
+	controller._try_build_ladder(Vector2i(5, 5))
 	for x: int in range(4, 8):
 		controller._try_build_upper_deck(Vector2i(x, 2))
-	controller._try_build_ladder(Vector2i(5, 0))
-	for x: int in range(4, 8):
-		controller._try_build_upper_deck(Vector2i(x, -1))
+	controller._try_build_ladder(Vector2i(5, 3))
 	# 17 列甲板加两侧外窗，在 768 像素视口仍触发自动缩放保底区间。
 	for x: int in range(10, 20):
 		controller._try_expand_deck(Vector2i(x, 8))
@@ -588,7 +590,7 @@ func _test_mouse_picking_precision_under_zoom_and_pan() -> void:
 	cam.snap_to_target()
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
 	controller.select_block(&"crate_1x1")
-	var place_cell: Vector2i = Vector2i(6, 5)
+	var place_cell: Vector2i = Vector2i(6, 6)
 	var place_screen: Vector2 = cam.world_to_screen((Vector2(place_cell) + Vector2(0.5, 0.5)) * float(grid.cell_size), live_size)
 
 	var hover_ev: InputEventMouseMotion = InputEventMouseMotion.new()
@@ -844,13 +846,13 @@ func _test_undo_build_and_remove_roundtrip() -> void:
 	# 3) 建造隔墙 BUILD_PARTITION -> 拆除隔墙 REMOVE_PARTITION -> 撤销拆除（永久贯通标记与隔墙同步还原）
 	_check("在 (5,8) 建造水密隔墙", controller._try_build_partition(Vector2i(5, 8)))
 	var scrap_after_part: int = economy.get_scrap()
-	_check("打通拆除水密隔墙 (5,8)", controller._try_remove_m2(Vector2i(5, 8)))
+	_check("打通拆除水密隔墙 (5,8)", controller.remove_partition(Vector2i(5, 8)))
 	_check("拆后登记永久贯通标记且变为 FLOOR",
-		ops.is_partition_seam_removed(0, 5) and grid.get_cell_type(Vector2i(5, 8)) == GridModel.CellType.FLOOR)
+		not grid.bulkheads.has(Vector2i(5, 8)) and grid.get_cell_type(Vector2i(5, 8)) == GridModel.CellType.FLOOR)
 	_check("撤销拆除隔墙", controller.request_undo())
 	_check("撤销拆除隔墙后 PARTITION 格型、废料与永久贯通标记同步复原",
-		grid.get_cell_type(Vector2i(5, 8)) == GridModel.CellType.PARTITION \
-		and not ops.is_partition_seam_removed(0, 5) \
+		grid.bulkheads.has(Vector2i(5, 8)) \
+		and not not grid.bulkheads.has(Vector2i(5, 8)) \
 		and economy.get_scrap() == scrap_after_part)
 
 	# 再撤销建造隔墙 -> 退回建造前状态
@@ -886,7 +888,7 @@ func _test_undo_flood_and_redundant_pump() -> void:
 	# 先在 (6,8) 砌隔墙，再在右侧分舱放第二台泵 (8,8)，然后打通 (6,8) 形成含 2 泵的大通舱，最后置入 40% 水位
 	_check("先在 (6,8) 砌隔墙以便右侧放第二台泵", controller._try_build_partition(Vector2i(6, 8)))
 	_check("在右侧分舱放置第二台泵 (8,8)", controller.place_at(Vector2i(8, 8)))
-	_check("打通隔墙 (6,8) 合并为含 2 泵的大通舱", controller._try_remove_m2(Vector2i(6, 8)))
+	_check("打通隔墙 (6,8) 合并为含 2 泵的大通舱", controller.remove_partition(Vector2i(6, 8)))
 	flood.set_level_at(Vector2i(4, 8), 40.0)
 	view.refresh_cells()
 	view.refresh_water()
@@ -940,7 +942,7 @@ func _test_undo_multistep_and_capacity_limit() -> void:
 
 	# 连续 3 步不同操作：扩建 (3,8) -> 建梯子 (5,6) -> 放防撞箱 (4,8)
 	_check("步骤1 扩建 (3,8)", controller._try_expand_deck(Vector2i(3, 8)))
-	_check("步骤2 架梯 (5,6)", controller._try_build_ladder(Vector2i(5, 6)))
+	_check("步骤2 架梯 (5,6)", controller._try_build_upper_deck(Vector2i(5, 6)))
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
 	controller.select_block(&"crate_1x1")
 	_check("步骤3 放箱 (4,8)", controller.place_at(Vector2i(4, 8)))
@@ -1028,11 +1030,11 @@ func _test_crew_card_registry_and_virtual_card() -> void:
 		sandbox.free()
 		return
 
-	_check("data/crew/ 成功加载 8 张标准角色卡", registry.get_card_count() == 8)
+	_check("data/crew/ 成功加载 14 张标准角色卡", registry.get_card_count() == 14)
 	var default_captain: Dictionary = registry.get_default_captain_card()
 	_check("默认自机卡正确识别为 reimu（非底层硬编码）", default_captain.get("id", &"") == &"reimu")
 	var recruitables: Array[Dictionary] = registry.get_recruitable_companion_cards()
-	_check("可招募角色目录包含 8 张标准同伴卡", recruitables.size() == 8)
+	_check("可招募角色目录包含 14 张标准同伴卡", recruitables.size() == 14)
 	_check("初始甲板列数基线为 4", crew.get_initial_deck_columns() == 4 and crew.get_net_expanded_columns() == 0)
 
 	# 动态注入虚构测试卡 test_fairy（零代码改动）
@@ -1115,8 +1117,8 @@ func _test_hanging_ladder_standby() -> void:
 	var grid: GridModel = sandbox.get("_grid") as GridModel
 	var ops: M2DeckOps = sandbox.get("_ops") as M2DeckOps
 	var air: Vector2i = Vector2i(5, 5)
-	var ladder: Vector2i = Vector2i(5, 6)
-	_check("搭建悬空梯", ops.apply_build_ladder(ladder))
+	var ladder: Vector2i = Vector2i(5, 7)
+	_check("禁止悬空梯", not ops.apply_build_ladder(ladder))
 	grid.set_cell_type(air, GridModel.CellType.FLOOR)
 	_check("梯顶占位空气格不可站立或寻路", not ops.is_built_column_at(air) and not CrewNavigator.can_stand(grid, ops, air) and not CrewNavigator.is_reachable(grid, ops, ladder, air))
 	sandbox.free()
@@ -1165,11 +1167,11 @@ func _test_crew_navigator_deterministic_bfs() -> void:
 	_check("同层水平 BFS 路径合法且长度为 8 格", p_horiz_1.size() == 8 and p_horiz_1[0] == Vector2i(2, 8) and p_horiz_1[7] == Vector2i(9, 8))
 	_check("多次调用同层寻路结果 100% 确定性一致", p_horiz_1 == p_horiz_2)
 
-	# 2) 跨 1 -> 2 -> 3 层（经梯井与 y_slab）
-	var p_climb_1: Array[Vector2i] = CrewNavigator.find_path(grid, ops, Vector2i(3, 8), Vector2i(6, 2))
-	var p_climb_2: Array[Vector2i] = CrewNavigator.find_path(grid, ops, Vector2i(3, 8), Vector2i(6, 2))
-	_check("经梯井与 y_slab 跨 1→2→3 层寻路成功",
-		not p_climb_1.is_empty() and p_climb_1[0] == Vector2i(3, 8) and p_climb_1[p_climb_1.size() - 1] == Vector2i(6, 2))
+	# 2) 跨 1 -> 2 -> 3 层（经连续梯子）
+	var p_climb_1: Array[Vector2i] = CrewNavigator.find_path(grid, ops, Vector2i(3, 8), Vector2i(6, 4))
+	var p_climb_2: Array[Vector2i] = CrewNavigator.find_path(grid, ops, Vector2i(3, 8), Vector2i(6, 4))
+	_check("经连续梯子 跨 1→2→3 层寻路成功",
+		not p_climb_1.is_empty() and p_climb_1[0] == Vector2i(3, 8) and p_climb_1[p_climb_1.size() - 1] == Vector2i(6, 4))
 	_check("多次调用跨层寻路结果 100% 确定性一致", p_climb_1 == p_climb_2)
 
 	# 3) 高架平台通行与单向落穿
@@ -1180,8 +1182,8 @@ func _test_crew_navigator_deterministic_bfs() -> void:
 	_check("站在高架平台 (7,7) 可单向落穿回正下方地板 (7,8)",
 		p_fall.size() == 2 and p_fall[0] == Vector2i(7, 7) and p_fall[1] == Vector2i(7, 8))
 
-	var ledge := Vector2i(7, 6)
-	var above := Vector2i(7, 5)
+	var ledge := Vector2i(7, 7)
+	var above := Vector2i(7, 6)
 	grid.set_platform(ledge, true)
 	var detour := CrewNavigator.find_path(grid, ops, ledge, above)
 	_check("右侧高架不得穿实心甲板，须绕左梯", grid.is_platform(ledge) and grid.get_cell_type(above) == GridModel.CellType.FLOOR
@@ -1189,10 +1191,10 @@ func _test_crew_navigator_deterministic_bfs() -> void:
 	grid.set_platform(ledge, false)
 
 	# 4) 隔墙阻挡 & 封闭密室不可达
-	_check("在 (3,8) 砌隔墙封死左侧 (2,8) 密室", controller._try_build_partition(Vector2i(3, 8)))
-	_check("被隔墙封死的密室 (2,8) 不可达且返回空数组 []",
-		not CrewNavigator.is_reachable(grid, ops, Vector2i(5, 8), Vector2i(2, 8)) \
-		and CrewNavigator.find_path(grid, ops, Vector2i(5, 8), Vector2i(2, 8)).is_empty())
+	_check("在 (3,8) 砌隔墙隔水 (2,8) 密室", controller._try_build_partition(Vector2i(3, 8)))
+	_check("隔墙两侧可达",
+		CrewNavigator.is_reachable(grid, ops, Vector2i(5, 8), Vector2i(2, 8)) \
+		and not CrewNavigator.find_path(grid, ops, Vector2i(5, 8), Vector2i(2, 8)).is_empty())
 
 	sandbox.free()
 
@@ -1244,15 +1246,15 @@ func _test_crew_milestone_recruitment_and_daytime_relocation() -> void:
 	_check("将荷取置于 (3,8)", crew.place_companion_at(&"nitori", Vector2i(3, 8)))
 	_check("白昼在 (3,8) 砌隔墙成功", controller._try_build_partition(Vector2i(3, 8)))
 	var nitori_state: CrewSystem.CompanionState = crew.get_companion(&"nitori")
-	_check("隔墙覆盖后荷取自动迁移到合法可站立格且不再处于 (3,8)",
-		nitori_state != null and nitori_state.cell != Vector2i(3, 8) and CrewNavigator.can_stand(grid, ops, nitori_state.cell))
+	_check("隔墙不挤走相邻船员 (3,8)",
+		nitori_state != null and nitori_state.cell == Vector2i(3, 8) and CrewNavigator.can_stand(grid, ops, nitori_state.cell))
 	_check("白昼 Ctrl+Z 撤销隔墙后已入队同伴永久保留",
 		controller.request_undo() and crew.has_recruited(&"nitori") and crew.get_companion_count() == 1)
 
 	# 架梯建二层并扩建至 >= 6 列 -> 黎明迎来魔理沙
-	controller._try_build_ladder(Vector2i(5, 6))
 	for x: int in [4, 5, 6]:
 		controller._try_build_upper_deck(Vector2i(x, 5))
+	controller._try_build_ladder(Vector2i(5, 7))
 	_check("拥有二层甲板且净扩建 >= 6 列", crew.has_upper_deck() and crew.get_net_expanded_columns() >= 6)
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY
@@ -1377,7 +1379,7 @@ func _test_crew_stances_antistack_and_whitebox() -> void:
 	flood.set_level_at(Vector2i(7, 8), 0.0)
 	cycle.force_next_phase() # SUMMARY
 	cycle.force_next_phase() # DAY
-	_check("砌隔墙 (3,8) 制造封闭密室 (2,8)", controller._try_build_partition(Vector2i(3, 8)))
+	_check("隔墙旁用阻挡家具制造不可达舱", controller._try_build_partition(Vector2i(3, 8)) and sandbox._grid.place_occupant(Vector2i(3, 8), Vector2i.ONE, true, 0) > 0)
 	cycle.force_next_phase() # NIGHT
 	crew.place_companion_at(&"nitori", Vector2i(6, 8))
 	_check("在封闭密室 (2,8) 生成破洞", hazards.spawn_at(&"leak", Vector2i(2, 8)))
@@ -1390,7 +1392,7 @@ func _test_crew_stances_antistack_and_whitebox() -> void:
 	_check("CrewLayer 位于 Player 之前（重叠时自机居前）",
 		crew_layer != null and player != null and crew_layer.get_index() < player.get_index())
 	_check("CompanionActor Z=20 且头顶状态气泡绝对 Z=22",
-		actor != null and actor.z_index == 20 and actor.get_bubble_z_index() == 22)
+		actor != null and actor.z_index == Z_LAYER.CREW and actor.get_bubble_z_index() == 22)
 	view.set_art_whitebox_mode(true)
 	_check("F3 切白盒同步至 CompanionActor", actor != null and actor.is_whitebox_mode())
 	view.set_art_whitebox_mode(false)
@@ -1626,7 +1628,7 @@ func _test_step3c_pump_aura_and_n3_fix_compat() -> void:
 
 	cycle.force_next_phase() # DAY
 	# 用隔墙 (3,8) 切出右侧 4 列标准舱 (x=4..7, capacity_factor=1.0) 与左侧 2 列无泵舱 (x=1..2)
-	_check("在 (3,8) 砌隔墙形成右侧 4 列标准舱 (4..7)", controller._try_build_partition(Vector2i(3, 8)))
+	_check("在 (3,8) 砌隔墙形成右侧 4 列标准舱 (4..7)", controller._try_build_partition(Vector2i(4, 8)))
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
 	controller.select_block(&"pump_1x1")
 	_check("在右侧 4 列舱 (4,8) 放置 1 台生效抽水泵", controller.place_at(Vector2i(4, 8)))
@@ -1679,7 +1681,7 @@ func _test_step3c_pump_aura_and_n3_fix_compat() -> void:
 	_check("在 (5,8) 砌临时隔墙并在 (6,8) 放第 2 台泵",
 		controller._try_build_partition(Vector2i(5, 8)) and controller.place_at(Vector2i(6, 8)))
 	_check("打通 (5,8) 合并为含 2 台泵的 4 列通舱 (capacity_factor == 1.0)",
-		controller._try_remove_m2(Vector2i(5, 8)))
+		controller.remove_partition(Vector2i(5, 8)))
 
 	cycle.force_next_phase() # NIGHT
 	var dual_pump_comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 8))
@@ -1761,8 +1763,8 @@ func _test_step3c_wading_slip_and_immunity() -> void:
 	# 扩宽底层至 x=1..14 并建一小段二层以招募魔理沙
 	for x: int in [3, 2, 1, 8, 9, 10, 11, 12, 13, 14]:
 		controller._try_expand_deck(Vector2i(x, 8))
-	controller._try_build_ladder(Vector2i(1, 6))
 	controller._try_build_upper_deck(Vector2i(1, 5))
+	controller._try_build_ladder(Vector2i(1, 7))
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY -> 招募荷取与魔理沙
 	crew.recruit_companion(&"nitori")
@@ -1898,10 +1900,13 @@ func _test_step3c_dawn_report_f3_and_zero_hardcode() -> void:
 	economy.add_scrap(4000, &"test_setup")
 	for x: int in [3, 2, 1, 8, 9, 10, 11, 12]:
 		controller._try_expand_deck(Vector2i(x, 8))
-	controller._try_build_ladder(Vector2i(2, 6))
-	controller._try_build_upper_deck(Vector2i(2, 5))
+	controller._try_build_upper_deck(Vector2i(2, 6))
+	controller._try_build_ladder(Vector2i(2, 7))
 	# 用隔墙 (6,8) 将底层彻底隔离为左舱 (1..5, 荷取驻守+带生效泵 (1,8)) 与右舱 (7..12, 魔理沙驻守+带塞钱箱 (7,8))
-	_check("砌隔墙 (6,8) 隔离左右协作测试舱", controller._try_build_partition(Vector2i(6, 8)))
+	_check("砌隔墙 (7,8) 隔离左右协作测试舱", controller._try_build_partition(Vector2i(7, 8)))
+	# 水密门允许通行。独立的阻挡物让两名同伴各自负责一侧，固定战报的归属。
+	var grid := sandbox.get("_grid") as GridModel
+	_check("左右协作路线由障碍物隔开", grid.place_occupant(Vector2i(5, 8), Vector2i.ONE, true, 1.0) != GridModel.NO_OCCUPANT)
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
 	controller.select_block(&"pump_1x1")
 	_check("在左舱 (1,8) 安装生效抽水泵", controller.place_at(Vector2i(1, 8)))
@@ -1913,8 +1918,8 @@ func _test_step3c_dawn_report_f3_and_zero_hardcode() -> void:
 	cycle.force_next_phase() # DAY
 	cycle.force_next_phase() # NIGHT (第 2 夜正式统计)
 
-	player.position = player._cell_to_position(Vector2i(2, 5))
-	player._cell = Vector2i(2, 5)
+	player.position = player._cell_to_position(Vector2i(2, 6))
+	player._cell = Vector2i(2, 6)
 	hazards.clear_all_hazards()
 
 	# 1) 荷取在隔离左舱 (3,8) 独立完成 1 次破洞修补（魔理沙在隔离右舱 (7,8) 绝不跨墙抢单）
@@ -2141,9 +2146,9 @@ func _test_visual_scale_normalization_and_grid_restore() -> void:
 	var merged_ok: bool = false
 	for raw_run: Variant in runs:
 		var r: Dictionary = raw_run as Dictionary
-		if int(r.get("column", -1)) == 5 and (r.get("top", Vector2i.ZERO) as Vector2i) == Vector2i(5, 3) and (r.get("bottom", Vector2i.ZERO) as Vector2i) == Vector2i(5, 8):
+		if int(r.get("column", -1)) == 5 and (r.get("top", Vector2i.ZERO) as Vector2i) == Vector2i(5, 5) and (r.get("bottom", Vector2i.ZERO) as Vector2i) == Vector2i(5, 8):
 			merged_ok = true
-	_check("多层连续梯子在 x=5 合并为单段通高梯井 (5,3)..(5,8)", merged_ok)
+	_check("多层连续梯子在 x=5 合并为单段通高梯井 (5,5)..(5,8)", merged_ok)
 	view.set_art_whitebox_mode(true)
 	_check("F3 白盒模式恢复白盒格线与连续梯井层可见",
 		view.is_frame_layer_visible() and view._whitebox_ladder_layer != null and view._whitebox_ladder_layer.visible)

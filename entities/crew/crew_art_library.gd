@@ -14,14 +14,6 @@ const DOMAIN_SPRITE_DIRS: Array[String] = [
 ]
 const ALLOWED_IMAGE_EXTS: Array[String] = ["png", "webp", "jpg", "jpeg"]
 
-static var legacy_signature := false
-
-
-static func set_legacy_signature(enabled: bool) -> void:
-	legacy_signature = enabled
-	EventBus.signature_art_changed.emit()
-
-
 var _entries: Dictionary = {}
 var _domain_entries: Dictionary = {}
 var _duplicate_warnings: Array[String] = []
@@ -153,8 +145,6 @@ func has_entry(key: String) -> bool:
 func get_texture(key: String) -> Texture2D:
 	if key.begins_with("res://"):
 		return load(key) as Texture2D if ResourceLoader.exists(key) else null
-	if legacy_signature and has_entry(key + "_v1"):
-		key += "_v1"
 	var entry: Dictionary = _get_entry_dict(key)
 	if entry.is_empty():
 		return null

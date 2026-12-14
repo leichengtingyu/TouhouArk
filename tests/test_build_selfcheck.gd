@@ -30,7 +30,7 @@ func _ready() -> void:
 
 	var grid: GridModel = GridModel.from_config(config)
 	_check("船舱结构搭建成功", DeckLayout.build(grid))
-	var upper_row: int = DeckLayout.get_upper_deck_row()
+	var upper_row: int = DeckLayout.get_upper_deck_row(grid)
 	var lower_row: int = DeckLayout.get_lower_deck_row(grid)
 	var ladder_column: int = DeckLayout.get_ladder_column(grid)
 	_check("上层地板是 FLOOR", grid.get_cell_type(Vector2i(3, upper_row)) == GridModel.CellType.FLOOR)

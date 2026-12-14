@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "cirno_fumo_icemaker_2x4",
+      "unlock_quote": "为了给一只毛绒玩偶制冷，我把两层甲板都凿穿了……才不是闲得慌呢。",
+      "name": "BAKA 制冷器",
+      "display_name": "BAKA 制冷器（跨层 Fumo 制冷机组）",
+      "short_name": "制冷器",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        2,
+        4
+      ],
+      "art_key": "cirno_fumo_icemaker_2x4",
+      "blocking": true,
+      "speed_multiplier": 0,
+      "color": "#8FD4E6",
+      "description": "全船抽水效率 +15% · 所在分舱跳闸阈值 +15 个百分点（需琪露诺在船，每船限 1 座）",
+      "cost": 24,
+      "spirit_jade_cost": 3,
+      "max_per_ship": 1,
+      "required_crew_onboard": "cirno",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.15
+        },
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 15
+        }
+      ],
+      "span_decks": true,
+      "deck_span": 2
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "salvage_thinking_big_fish",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 25,
+			"unique_per_run": true,
+			"cooldown_days": 3,
+			"title": "捞到一只正在“深度思考”的大肥鱼？！",
+			"body": "海面浮起一张渔网，兜着一条圆滚滚的巨型大肥鱼。它周身泛着淡蓝灵光，一脸深沉认真，像是在替这艘船筹划什么了不起的改造方案，还煞有介事地吐出一串水泡。",
+			"illustration_key": "evt_special_big_fat_fish",
+			"speaker_card_id": "",
+			"conditions": [
+				{ "type": "min_day", "params": { "day": 3 } }
+			],
+			"options": [
+				{
+					"id": "listen_and_release",
+					"label": "听完它的“架构优化建议”再放生",
+					"effect_hint": "2 天内全船泵效 +12% · 2 天内全船跳闸阈值 +8.0%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.12,
+								"duration_days": 2
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 8,
+								"duration_days": 2
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "听完大肥鱼的方案：2 天内泵效 +12%，跳闸阈值 +8%" } }
+					]
+				},
+				{
+					"id": "take_spitting_timber",
+					"label": "礼貌谢绝建议，顺走它嘴里吐出的深海木料",
+					"effect_hint": "废料 +13 · 船体 -1（它不太高兴）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 13 } },
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "emit_toast", "params": { "message": "顺走深海木料：废料 +13，船体耐久 -1" } }
+					]
+				},
+				{
+					"id": "ask_for_condensed_jade",
+					"label": "请它顺便吐一颗深海凝结的灵玉当“算力费”",
+					"effect_hint": "废料 -8 · 奉纳玉 +1",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 8 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -8 } },
+						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "emit_toast", "params": { "message": "深海灵玉到手：奉纳玉 +1，废料 -8" } }
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_red_or_blue_gate",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 25,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "“选红门还是蓝门？”的劣质漂流瓶",
+			"body": "海面上漂着两扇红蓝相间的木门浮标，门板泡得发胀，一扇门框上只有一个粗箭头，另一扇上只有一个小小的水泵简笔画。船长盯着这两扇门，总觉得这是某种廉价的广告陷阱。",
+			"illustration_key": "evt_special_ad_gates",
+			"speaker_card_id": "",
+			"conditions": [
+				{ "type": "min_day", "params": { "day": 2 } }
+			],
+			"options": [
+				{
+					"id": "ram_the_red_gate",
+					"label": "头铁撞进“红门”（高风险强掠）",
+					"effect_hint": "船体 -1 · 废料 +16（高收益硬代价）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "add_scrap", "params": { "amount": 16 } },
+						{ "type": "emit_toast", "params": { "message": "撞开红门：废料 +16，船体耐久 -1" } }
+					]
+				},
+				{
+					"id": "take_the_blue_gate",
+					"label": "稳妥穿过“蓝门”（实用防洪）",
+					"effect_hint": "2 天内全船进水速率 -12%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "ADD",
+								"value": -0.12,
+								"duration_days": 2
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "穿门而过：2 天内全船进水速率 -12%" } }
+					]
+				},
+				{
+					"id": "burn_both_doors",
+					"label": "根本不选门，直接把两扇木门拆了当柴火！",
+					"effect_hint": "废料 +9",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 9 } },
+						{ "type": "emit_toast", "params": { "message": "两扇门拆成柴火：废料 +9" } }
+					]
+				}
+			]
+		}
+	]
+}

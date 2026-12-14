@@ -1,0 +1,56 @@
+{
+  "id": "seija",
+  "name": "鬼人正邪",
+  "short_tag": "邪",
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#2F2E2D",
+    "accent": "#A82524"
+  },
+  "art_key": "seija",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.16,
+    "repair_rate_mult": 1.22,
+    "bail_rate_mult": 0.95,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 18,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "leak_inflow_rate",
+      "op": "MULT",
+      "value": -0.18
+    },
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "power_trip_threshold_pct",
+      "op": "ADD",
+      "value": -10
+    },
+    {
+      "type": "crisis_surge",
+      "flood_ratio_threshold": 0.65,
+      "trigger_on_capsize_crisis": true,
+      "repair_speed_mult": 1.12,
+      "bail_speed_mult": 1.08
+    }
+  ],
+  "title": "下克上的天邪鬼",
+  "role_summary": "逆流反骨突击手",
+  "tags": [
+    "playable_cast",
+    "outcast_abyss"
+  ]
+}

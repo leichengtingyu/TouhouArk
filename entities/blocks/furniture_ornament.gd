@@ -7,15 +7,16 @@ var paint: Color
 var motif: String
 var extent: Vector2
 var texture: Texture2D
+var _stretch_center := false
 var _portal: GridModel.Occupant
 var _portal_open := false
+var glow: Dictionary
+var phase := 0.0
+var contours: Array[PackedVector2Array] = []
 static var slots := ConfigLoader.load_dict("res://data/art_manifest.json").get("general_furniture", {}) as Dictionary
 
 
-func setup(card: BlockDefinition, box: Rect2) -> void:
-	# 网格外框从上层落脚格开始。补到该层背景行顶端，保持下沿不动。
-	if card.size == Vector2i(1, 2) and box.position.y < 0:
-		box = box.grow_side(SIDE_TOP, box.size.x)
+func setup(card: BlockDefinition, box: Rect2, crosses_decks: bool) -> void:
 	motif = card.motif
 	paint = card.color
 	var path: String = slots.get(card.art_key, "")
@@ -24,12 +25,29 @@ func setup(card: BlockDefinition, box: Rect2) -> void:
 	elif card.art_key != "":
 		texture = BlockVisual._get_art_library().get_texture(card.art_key)
 	# 挂件留在格子上沿，不遮挡贴底的机械与行走区域。
-	if card.wall_mounted:
-		box.position += box.size * Vector2(0.13, -0.38)
+	glow = card.outline_glow
+	set_process(glow.get("pulse", false))
+	if card.wall_mounted and not card.full_cell_art:
+		box.position += box.size * Vector2(0.13, 0.08)
 		box.size *= Vector2(0.74, 0.38)
-	z_index = GridView.ART_WALL_PILLAR_Z + 1
+	_stretch_center = crosses_decks and texture != null and not is_equal_approx(
+		texture.get_size().aspect(), box.size.aspect())
+	z_index = Z_LAYER.STRUCTURE_BACK if card.structure_back else Z_LAYER.FURNITURE
 	position = box.position
 	extent = box.size
+	if texture and not glow.is_empty():
+		# 只在实例初始化时提取可见轮廓。呼吸帧复用路径，不逐帧读取贴图。
+		var mask := BitMap.new()
+		mask.create_from_image_alpha(texture.get_image(), 0.3)
+		var ratio := extent / Vector2(mask.get_size())
+		for polygon in mask.opaque_to_polygons(Rect2i(Vector2i.ZERO, mask.get_size()), 1.0):
+			if polygon.size() < 3:
+				continue
+			var outline := PackedVector2Array()
+			for p in polygon:
+				outline.append(p * ratio)
+			outline.append(outline[0])
+			contours.append(outline)
 
 
 func bind_portal(occupant: GridModel.Occupant) -> void:
@@ -58,10 +76,42 @@ func _disc(p: Vector2, r: float, color: Color) -> void:
 	draw_circle(p, r, color)
 
 
+func _draw_stretched_center(tint: Color) -> void:
+	# Preserve the top and base at the width scale. The middle takes the extra deck height.
+	var source := texture.get_size()
+	var cap := floorf(source.y * 0.25)
+	if cap < 1.0:
+		draw_texture_rect(texture, Rect2(Vector2.ZERO, extent), false, tint)
+		return
+	var height := minf(cap * extent.x / source.x, extent.y * 0.25)
+	draw_texture_rect_region(texture, Rect2(0, 0, extent.x, height), Rect2(0, 0, source.x, cap), tint)
+	draw_texture_rect_region(texture, Rect2(0, height, extent.x, extent.y - 2 * height),
+		Rect2(0, cap, source.x, source.y - 2 * cap), tint)
+	draw_texture_rect_region(texture, Rect2(0, extent.y - height, extent.x, height),
+		Rect2(0, source.y - cap, source.x, cap), tint)
+
+
+func _process(delta: float) -> void:
+	phase = fmod(phase + delta * PI, TAU)
+	queue_redraw()
+
+
 func _draw() -> void:
+	if not glow.is_empty():
+		var ink := Color.html(glow.color)
+		ink.a *= 0.75 + 0.25 * sin(phase)
+		var width := clampf(float(glow.get("width", 2.5)), 2.0, 3.0)
+		if contours.is_empty():
+			draw_rect(Rect2(Vector2.ZERO, extent).grow(width * 0.5), ink, false, width, true)
+		for contour in contours:
+			# 内半侧由随后绘制的贴图覆盖，露出的外沿宽度为 width。
+			draw_polyline(contour, ink, 2.0 * width, true)
 	if texture:
 		var tint := Color.WHITE if _portal == null or _portal_open else Color("786981")
-		draw_texture_rect(texture, Rect2(Vector2.ZERO, extent), false, tint)
+		if _stretch_center:
+			_draw_stretched_center(tint)
+		else:
+			draw_texture_rect(texture, Rect2(Vector2.ZERO, extent), false, tint)
 		return
 	if _portal != null:
 		_draw_portal()

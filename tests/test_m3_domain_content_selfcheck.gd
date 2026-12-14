@@ -49,10 +49,10 @@ func _test_domain_sprites_and_block_visual() -> void:
 	print("[m3.3b.1 域级贴图索引与 BlockVisual 多格真图渲染]")
 	var lib: CrewArtLibrary = CrewArtLibrary.new()
 	var manifest_count: int = lib.load_from_manifest()
-	_check("保留 66 条 art_manifest 基线且无重名覆盖告警",
-		manifest_count == 66 and lib.get_entry_count() == 66 and lib.get_duplicate_warnings().is_empty())
-	_check("域级目录共索引 26 张贴图（6 家具 + 20 角色）",
-		lib.get_domain_entry_count() == 26)
+	var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
+	_check("加载所有显式贴图且无重名覆盖告警",
+		manifest_count == manifest.sprites.size() and lib.get_entry_count() == manifest_count and lib.get_duplicate_warnings().is_empty())
+	_check("域级目录索引通用家具和早期里程碑贴图", lib.get_domain_entry_count() == 12)
 
 	var expected_keys: Array[String] = [
 		"big_fat_fish_pot", "palanquin_anchor", "seawater_filter", "shrine_bell",
@@ -88,8 +88,9 @@ func _test_domain_sprites_and_block_visual() -> void:
 	vis_anchor.setup(occ_anchor, anchor_def, 64)
 	var anchor_sp: Sprite2D = vis_anchor.get_node_or_null("Art_palanquin_anchor") as Sprite2D
 	var anchor_rendered_size: Vector2 = anchor_sp.texture.get_size() * anchor_sp.scale if (anchor_sp != null and anchor_sp.texture != null) else Vector2.ZERO
-	_check("2x1 镇流锚 BlockVisual 按 128x64 比例渲染真图（非压扁成 1x1）",
-		anchor_sp != null and is_equal_approx(anchor_rendered_size.x, 128.0) and is_equal_approx(anchor_rendered_size.y, 64.0))
+	_check("2x1 镇流锚的方形原图居中贴底，保持两格占地",
+		anchor_sp != null and anchor_rendered_size.is_equal_approx(Vector2(64.0, 64.0))
+		and anchor_sp.position.is_equal_approx(Vector2(32.0, 0.0)))
 
 	var occ_freezer: GridModel.Occupant = GridModel.Occupant.new()
 	occ_freezer.id = 9002
@@ -137,9 +138,9 @@ func _test_domain_crew_poses(lib: CrewArtLibrary) -> void:
 			actor.sync_from_state()
 			var key := "%s_%s" % [art_key, pose]
 			_check("域级船员姿势 %s 解析并显示原图" % key,
-				(lib.has_entry(key) and not lib.is_domain_entry(key) if art_key == "sanae" else lib.is_domain_entry(key)) and actor.is_art_shown() and actor.get_art_pose_key() == key)
+				lib.has_entry(key) and actor.is_art_shown() and actor.get_art_pose_key() == key)
 		actor.free()
-	_check("船员目录的五套域级立绘均已检验", loaded and checked == 5)
+	_check("船员目录的十一套域级立绘均已检验", loaded and checked == 11)
 
 
 # —— 2. 建造栏双页签、图标/Tooltip、暖金提示点与防点击失效守卫 ——
@@ -296,8 +297,8 @@ func _test_crew_migration_recruitment_and_full_strip() -> void:
 		not FileAccess.file_exists("res://data/crew_cards.json"))
 
 	var reg: CrewCardRegistry = CrewCardRegistry.new()
-	_check("CrewCardRegistry 从 res://data/crew 加载 8 张角色卡且零错误",
-		reg.load_from_file() and reg.get_loaded_files().size() == 8 and reg.get_card_count() == 8 and reg.get_last_load_errors().is_empty())
+	_check("CrewCardRegistry 从 res://data/crew 加载 14 张角色卡且零错误",
+		reg.load_from_file() and reg.get_loaded_files().size() == 14 and reg.get_card_count() == 14 and reg.get_last_load_errors().is_empty())
 
 	var sandbox: Node = _spawn_sandbox()
 	if sandbox == null:

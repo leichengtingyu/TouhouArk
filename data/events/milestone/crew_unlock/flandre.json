@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_flandre",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「这艘船……可以让我捏一下吗？」",
+      "body": "暮色里漂来一艘结实的敞篷木舟，船上没有人划桨，只有一只系着红缎带的木礼盒，和一个坐在船头、正在把手指捏成「きゅっ」的浅金发少女。她脚边那根黑色扭曲的魔杖不知为何正戳在甲板上。\n「啊——新玩具！」她转过头，翠红眸子里映着远海帆影，\"船长船长，这艘船的破洞，可以让我来捏碎吗？\"",
+      "illustration_key": "evt_crew_flandre_arrival",
+      "speaker_card_id": "flandre",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 6
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 18
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_flandre"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_flandre",
+          "label": "签下「只准敲破洞、不准捏船体」的玩具约定",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 芙兰朵露登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "flandre"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "芙兰朵露跳上甲板，认真签下了那份「只准敲破洞」的约定。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_flandre",
+          "label": "先缓缓：让她把玩具船玩明白再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "芙兰朵露正低头研究那艘小木舟，完全没听见你说话。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_flandre",
+          "label": "礼貌婉拒：红魔馆的人还是别上这艘船",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_flandre",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

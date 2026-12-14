@@ -1,0 +1,79 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "daily_seija_reverse_mod",
+			"pool": "day_start",
+			"priority": 15,
+			"weight": 35,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "天邪鬼的“反着接”改装",
+			"body": "正邪把自己倒挂在舱梁上坏笑，宣称水泵这样接才是她的“正道”。她面前的管道果真接得上下颠倒，铜件还泛着刚拆下来的新光。",
+			"illustration_key": "evt_daily_seija_flip",
+			"speaker_card_id": "",
+			"conditions": [
+				{ "type": "crew_onboard", "params": { "card_id": "seija" } }
+			],
+			"options": [
+				{
+					"id": "provoke_her_to_patch",
+					"label": "故意激将：“你肯定不敢老老实实修补船缝吧！”",
+					"effect_hint": "废料 -3 · 船体耐久 +1",
+					"conditions": [
+						{ "type": "min_scrap", "params": { "amount": 3 } }
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": -3 } },
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{ "type": "emit_toast", "params": { "message": "被激将的鬼人认真补缝：船体耐久 +1" } }
+					]
+				},
+				{
+					"id": "bet_on_reverse_circuit",
+					"label": "顺着她的“反向电路”赌一把极端超频",
+					"effect_hint": "今夜全船跳闸阈值 +18.0% · 今夜全船泵效 -12%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 18,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": -0.12,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "反向超频启动：今夜跳闸阈值 +18%，泵效 -12%" } }
+					]
+				},
+				{
+					"id": "collect_her_loose_copper",
+					"label": "趁她得意忘形，把她拆下来炫耀的铜件全收走",
+					"effect_hint": "废料 +4",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 4 } },
+						{ "type": "emit_toast", "params": { "message": "铜件全被收走：废料 +4" } }
+					]
+				}
+			]
+		}
+	]
+}

@@ -19,7 +19,6 @@ var _mode := Label.new()
 var _weather_list := OptionButton.new()
 var _crew_list := OptionButton.new()
 var _event_list := OptionButton.new()
-var _art_button: Button
 var _pause: Button
 var _seed_input := LineEdit.new()
 var tool := Tool.NONE
@@ -78,9 +77,6 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	row = _row()
 	_button(row, "+100 废料", economy.add_scrap.bind(100, ScrapEconomy.REASON_EVENT))
 	_button(row, "+10 奉纳玉", economy.add_spirit_jade.bind(10))
-	CrewArtLibrary.set_legacy_signature(false)
-	_art_button = _button(_body, "专武贴图 · v2 现行正立面", toggle_signature)
-	_art_button.name = "SignatureArt"
 	row = _row()
 	_button(row, "补满 AP", host.refill_ap)
 	_button(row, "解锁满额编制槽", _unlock)
@@ -217,11 +213,6 @@ func _manage(recruit: bool) -> void:
 	elif not _crew.dismiss_companion(id):
 		_status.text = "该同伴不在船上"
 	_host.refresh_roster()
-
-
-func toggle_signature() -> void:
-	CrewArtLibrary.set_legacy_signature(not CrewArtLibrary.legacy_signature)
-	_art_button.text = "专武贴图 · v1 旧版对照" if CrewArtLibrary.legacy_signature else "专武贴图 · v2 现行正立面"
 
 
 func _toggle_form(captain: bool) -> void:

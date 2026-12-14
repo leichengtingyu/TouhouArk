@@ -1,0 +1,131 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "milestone_stormbelt_outer_sea",
+			"pool": "milestone",
+			"priority": 100,
+			"weight": 100,
+			"unique_per_run": true,
+			"cooldown_days": 3,
+			"title": "驶入风暴带：外海整备令",
+			"body": "乌云集压到海面，方舟驶进外海的风暴带，巨浪一层层拍上船舷，甲板的灯火被吹得摇摇晃晃。船长知道接下来没有回头路——趁浪还没压垮龙骨，该备的全得备齐。",
+			"illustration_key": "evt_milestone_day5_stormbelt",
+			"speaker_card_id": "",
+			"conditions": [
+				{ "type": "min_day", "params": { "day": 5 } }
+			],
+			"options": [
+				{
+					"id": "mass_expansion_prep",
+					"label": "集中整备扩建建材",
+					"effect_hint": "废料 +14",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 14 } },
+						{ "type": "emit_toast", "params": { "message": "扩建建材整备完毕：废料 +14" } }
+					]
+				},
+				{
+					"id": "unseal_seabed_jade",
+					"label": "启封船底应急镇海玉",
+					"effect_hint": "奉纳玉 +1（单局唯一节点）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "emit_toast", "params": { "message": "船底镇海玉启封：奉纳玉 +1" } }
+					]
+				},
+				{
+					"id": "reinforce_against_storm",
+					"label": "全面加固船体迎战风暴",
+					"effect_hint": "船体耐久 +1 · 2 天内全船修补耗时 -0.30s",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": 1 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.3,
+								"duration_days": 2
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "迎风暴加固：船体耐久 +1，2 天内修补提速" } }
+					]
+				}
+			]
+		},
+		{
+			"id": "milestone_abyss_before_battle",
+			"pool": "milestone",
+			"priority": 100,
+			"weight": 100,
+			"unique_per_run": true,
+			"cooldown_days": 3,
+			"title": "深海异变海域：方舟决战前夜",
+			"body": "海面泛起妖异的紫红极光，汹涌的浪墙在船头碎成白沫，挂着素白御札的多层方舟迎着光破浪前行。越往深处，洋面下的动静越不对劲，像有什么庞大的东西正等着这场决战。",
+			"illustration_key": "evt_milestone_day9_abyss",
+			"speaker_card_id": "",
+			"conditions": [
+				{ "type": "min_day", "params": { "day": 9 } }
+			],
+			"options": [
+				{
+					"id": "empty_the_storehouse",
+					"label": "倾尽库藏储备备战决战",
+					"effect_hint": "废料 +16",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 16 } },
+						{ "type": "emit_toast", "params": { "message": "库藏倒空备战：废料 +16" } }
+					]
+				},
+				{
+					"id": "condense_voyage_jade",
+					"label": "凝聚航程灵力化作奉纳玉",
+					"effect_hint": "奉纳玉 +1（单局唯一节点）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
+						{ "type": "emit_toast", "params": { "message": "航程灵力凝成奉纳玉：+1" } }
+					]
+				},
+				{
+					"id": "raise_sea_ward_barrier",
+					"label": "展开全船镇海防洪大结界",
+					"effect_hint": "船体耐久 +2 · 2 天内全船跳闸阈值 +12.0%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": 2 } },
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 12,
+								"duration_days": 2
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "镇海结界展开：船体耐久 +2，2 天内跳闸阈值 +12%" } }
+					]
+				}
+			]
+		}
+	]
+}

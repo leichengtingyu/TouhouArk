@@ -145,6 +145,8 @@ func undo() -> bool:
 
 func restore_snapshot(entry: Dictionary) -> bool:
 
+	if _ops != null and entry.has("grid") and entry.get("deck_ops", {}).has("registry"):
+		entry = preload("res://core/legacy_cabin_layout.gd").migrate_ship(entry, _grid, _catalog)
 	var grid_data: Dictionary = entry.get("grid", {}) as Dictionary
 	if not _grid.restore_snapshot(grid_data):
 		return false
@@ -153,6 +155,7 @@ func restore_snapshot(entry: Dictionary) -> bool:
 		var ops_data: Dictionary = entry.get("deck_ops", {}) as Dictionary
 		if not _ops.restore_snapshot(ops_data):
 			return false
+		_restore_furniture_layouts()
 
 	if _economy != null:
 		var econ_data: Dictionary = entry.get("economy", {}) as Dictionary
@@ -184,6 +187,21 @@ func restore_snapshot(entry: Dictionary) -> bool:
 
 
 	return true
+
+
+func _restore_furniture_layouts() -> void:
+	for occupant: GridModel.Occupant in _grid.get_all_occupants():
+		if occupant.row_step >= 0:
+			continue
+		var card := BlockCatalog.get_definition(_catalog, occupant.block_type)
+		if card != null and card.clears_internal_h_edges:
+			_ops.clear_internal_edges(occupant, false)
+			continue
+		if card == null or card.span_decks or card.size != occupant.size or card.slot_layer != occupant.slot_layer:
+			continue
+		var origin := FurnitureSpace.placement_origin(_ops, occupant.origin, card)
+		if FurnitureSpace.check(_grid, _ops, origin, card, occupant.id) == GridModel.REASON_OK:
+			_grid.relayout_occupant(occupant, origin, 1)
 
 
 func _sync_view_block_visuals() -> void:

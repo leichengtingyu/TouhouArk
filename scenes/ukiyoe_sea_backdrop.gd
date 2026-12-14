@@ -9,6 +9,7 @@ const BANDS := ["far_wave", "mid_wave", "near_wave", "front_wave"]
 const ECOLOGY := preload("res://scenes/sea_ecology.gd")
 var scenery := ECOLOGY.new()
 var depths := ECOLOGY.new()
+var props := preload("res://scenes/sea_props.gd").new()
 var elapsed := 0.0
 var back := ColorRect.new()
 var front := ColorRect.new()
@@ -51,18 +52,23 @@ static func valid_rules(data: Dictionary) -> bool:
 	var eco: Dictionary = data.get("ecology", {})
 	if not _tones_valid(eco.get("colors"), ["ink","red","timber","light","paper","deep","silt","rain","flash","glow"]):
 		return false
-	for key in ["landmarks","debris","fish","ruins"]:
+	for key in ["landmarks","fish","ruins"]:
 		if not _numbers(eco.get(key), ["spacing","speed","parallax","scale","offset"]):
 			return false
 		var group: Dictionary = eco[key]
 		if not group.get("shapes") is Array or group.spacing <= 0 or group.scale <= 0:
 			return false
-		if key in ["landmarks","debris"]:
+		if key in ["landmarks"]:
 			if not _numbers(group, ["band","opacity"]) or group.band < 0 or group.band >= BANDS.size() or int(group.band) != group.band:
 				return false
 		elif not _numbers(group, ["depth"]):
 			return false
-	if not _numbers(eco.debris, ["rock","flutter","frequency"]) or not _numbers(eco.fish, ["sway","frequency"]):
+	var drift: Variant = eco.get("debris")
+	if not _numbers(drift, ["spacing", "speed", "parallax", "offset", "band", "bob", "frequency", "rock", "immersion"]):
+		return false
+	if drift.spacing <= 0 or int(drift.band) != drift.band or drift.band < 0 or drift.band >= BANDS.size():
+		return false
+	if not _numbers(eco.fish, ["sway","frequency"]):
 		return false
 	if not _numbers(eco.get("storm"), ["speed","streaks_per_mpx","slant","length","width","interval","duration","location"]):
 		return false
@@ -114,13 +120,16 @@ func setup(game: Node) -> void:
 		mat.set_shader_parameter("opacity", rules.foreground_opacity)
 		mat.set_shader_parameter("grain", rules.grain)
 		rect.material = mat
-	back.z_index = GridView.ART_BACKDROP_Z + 1
-	front.z_index = GridView.ART_WALL_PILLAR_Z + 1
+	back.z_index = Z_LAYER.SEA_BACK
+	front.z_index = Z_LAYER.SEA_FRONT
 	for layer in [scenery, depths]:
 		add_child(layer)
 		layer.setup(rules.ecology, layer == depths)
-	scenery.z_index = back.z_index + 1
+	scenery.z_index = Z_LAYER.SCENERY
 	depths.z_index = front.z_index
+	add_child(props)
+	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
+	props.setup(rules.ecology.debris, ConfigLoader.get_dict(manifest, "sea_props"), scenery.surface)
 	# 保留冻结视图的白盒开关和包围盒契约，静态图不再上屏。
 	var old: Sprite2D = game._view._art_backdrop
 	if old != null:
@@ -218,3 +227,4 @@ func _update_canvas() -> void:
 				storm = true
 	for layer in [scenery, depths]:
 		layer.update_sea(world, keel, elapsed, storm, self)
+	props.update_sea(world, elapsed, _game.run_seed)

@@ -1,0 +1,23 @@
+{
+	"id": "pair_satorikoishi",
+	"name": "古明地姐妹",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"satori",
+		"koishi"
+	],
+	"scope": "bottom",
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "底舱破口与涌浪进水 −3%",
+			"modifiers": [
+				{
+					"stat_key": "inflow",
+					"op": "MULT",
+					"value": -0.03
+				}
+			]
+		}
+	]
+}

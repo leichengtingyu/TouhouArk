@@ -1,0 +1,68 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "enc_murasa_breaching_anchor",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 10,
+			"unique_per_run": false,
+			"cooldown_days": 4,
+			"title": "破水而出的深海黑铁锚",
+			"body": "砰的一声闷响，海面炸开一圈白浪，一只缠着粗铁链的黑铁巨锚破水而出。村纱单脚踩在锚钩上，拎着没底的木杓，仰头朝上大笑。",
+			"illustration_key": "evt_enc_murasa_anchor",
+			"speaker_card_id": "murasa",
+			"conditions": [
+				{ "type": "crew_not_onboard", "params": { "card_id": "murasa" } }
+			],
+			"options": [
+				{
+					"id": "unload_caught_timber",
+					"label": "趁锚链收起前卸下缠住的旧木料",
+					"effect_hint": "废料 +8",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "add_scrap", "params": { "amount": 8 } },
+						{ "type": "emit_toast", "params": { "message": "卸下锚链缠住的旧木料：废料 +8" } }
+					]
+				},
+				{
+					"id": "hang_whole_chain",
+					"label": "强行把整副沉重铁链挂回船尾",
+					"effect_hint": "船体 -1 · 废料 +14（高收益硬代价）",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{ "type": "add_scrap", "params": { "amount": 14 } },
+						{ "type": "emit_toast", "params": { "message": "整副铁链挂上船尾：废料 +14，船体耐久 -1" } }
+					]
+				},
+				{
+					"id": "ask_for_a_scoop",
+					"label": "请她顺手舀走一杓邪门积水运气",
+					"effect_hint": "今夜全船泵效 +14%",
+					"conditions": [
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.14,
+								"duration_days": 1
+							}
+						},
+						{ "type": "emit_toast", "params": { "message": "一杓积水带走晦气：今夜全船泵效 +14%" } }
+					]
+				}
+			]
+		}
+	]
+}

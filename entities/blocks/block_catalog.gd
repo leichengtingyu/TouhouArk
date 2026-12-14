@@ -144,10 +144,20 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	definition.color = Color.html(color_text) if Color.html_is_valid(color_text) else Color.WHITE
 	definition.note = str(entry.get("note", ""))
 	for field: String in ["is_power_source", "consumes_power", "hide_from_build_bar",
-			"wall_mounted", "open_sky_only", "outer_edge_only", "bottom_deck_only"]:
+			"structure_back", "full_cell_art", "wall_mounted", "open_sky_only", "outer_edge_only", "bottom_deck_only", "span_decks"]:
 		if typeof(entry.get(field, false)) != TYPE_BOOL:
 			return null
 		definition.set(field, entry.get(field, false))
+	definition.clears_internal_h_edges = definition.size.y > GridModel.ROWS_PER_DECK or entry.get("clears_internal_h_edges", false) == true
+	var glow: Variant = entry.get("outline_glow", {})
+	if glow is Dictionary and Color.html_is_valid(str(glow.get("color", ""))):
+		definition.outline_glow = glow.duplicate()
+	var deck_span: Variant = entry.get("deck_span", 0)
+	if typeof(deck_span) not in [TYPE_INT, TYPE_FLOAT] or deck_span < 0 or deck_span > definition.size.y or int(deck_span) != deck_span:
+		return null
+	if deck_span > 0 and (not definition.span_decks or deck_span < 2):
+		return null
+	definition.deck_span = int(deck_span)
 	for field: String in ["power_range_x", "power_range_y", "power_capacity", "power_trip_threshold_bonus_pct"]:
 		var n: Variant = entry.get(field, 0)
 		if typeof(n) not in [TYPE_INT, TYPE_FLOAT] or n < 0:
@@ -215,3 +225,12 @@ static func _parse_portal_link(raw: Variant, definition: BlockDefinition) -> boo
 			return false
 		link.set(field, float(value))
 	return not link.enabled or (link.group != &"" and not definition.blocking)
+
+
+static func state_art() -> Dictionary:
+	var result := {}
+	var data := furniture_data()
+	for entry: Dictionary in data.blocks + data.milestone_blocks + ConfigLoader.load_dict("res://data/m2_config.json").blocks_extra:
+		if entry.has("state_art"):
+			result[StringName(entry.id)] = entry.state_art
+	return result

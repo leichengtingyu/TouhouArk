@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "reisen_medicine_cabinet_1x1",
+      "unlock_quote": "水压一乱，电就爱跳闸。药香一起，底舱也安分些——至少跳闸来得没那么勤。",
+      "name": "永远亭药香柜",
+      "display_name": "永远亭药香柜",
+      "short_name": "药香柜",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "reisen_medicine_cabinet_1x1",
+      "blocking": true,
+      "speed_multiplier": 0.0,
+      "color": "#3A3550",
+      "description": "所在分舱破洞进水 -12% · 跳闸阈值 +12%（需铃仙在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "reisen",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.12
+        },
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 12.0
+        }
+      ],
+      "note": "永远亭的百子药香柜：暖桧木柜身衬深青绿织锦与珊瑚粉桌巾，红瓶与弯月徽饰一应俱全。铃仙以波长把所在分舱的水压与电路一起安抚，破洞进水更慢、也更不容易跳闸，不占抽水泵配额，每船限造 1 座。"
+    }
+  ]
+}

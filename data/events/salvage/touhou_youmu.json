@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_youmu_hakugyokurou_toolbox",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "漂流的白玉楼修枝工具箱",
+      "body": "海面漂来一只刻着樱花纹的古朴木箱，箱盖没有上锁。掀开一看：磨得极锋利的修枝木工刀、细如脂膏的磨刀石，还有一卷上等樱木备料。箱底压着一张字条：“若捡到的人肯替我保养它们，樱木与钢件尽管拿去用。”",
+      "illustration_key": "evt_bg_salvage_calm",
+      "speaker_card_id": "",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "dismantle_toolbox",
+          "label": "拆解工具箱，收拢樱木与钢件",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 7
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拆解白玉楼工具箱，回收樱木与钢件：废料 +7"
+              }
+            }
+          ]
+        },
+        {
+          "id": "sharpen_all_tools",
+          "label": "用细磨刀石趁夜打磨全船抢修工具",
+          "effect_hint": "废料 -3 · 今夜全船修补耗时 -0.35s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 3
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -3
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "磨刀石磨过一遍：今夜全船修补提速"
+              }
+            }
+          ]
+        },
+        {
+          "id": "patch_hull_with_wood",
+          "label": "挑出厚实樱木板应急加固船缝",
+          "effect_hint": "废料 -4 · 船体耐久 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 4
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -4
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "樱木板应急补缝：船体耐久 +1"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

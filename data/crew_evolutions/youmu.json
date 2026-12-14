@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "youmu",
+      "signature_evolution": {
+        "required_block_id": "youmu_sword_rack_1x1",
+        "evolution_name": "人鬼一闪",
+        "evolution_summary": "樱木刀架让妖梦再进一步：所在分舱泵效率 -15% 的负修正被抹平，干燥舱抢修 +30%，并获得深水涉水免疫——洪水里也能拔刀抢修。",
+        "remove_trait_types": [
+          "compartment_stat_aura"
+        ],
+        "add_or_replace_traits": [
+          {
+            "type": "flood_wade_immunity"
+          },
+          {
+            "type": "dry_work_bonus",
+            "max_water_pct": 20.0,
+            "repair_speed_bonus": 0.3
+          }
+        ]
+      }
+    }
+  ]
+}

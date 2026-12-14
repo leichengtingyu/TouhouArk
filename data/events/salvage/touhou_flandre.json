@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_flandre_dungeon_toy_box",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "漂流的红魔馆「地下室玩具箱」",
+      "body": "海面漂来一只精巧的木玩具箱，箱身留着半边焦痕，系着一条被海水泡得发暗的红缎带。撬开箱盖，里面散落着发光的七彩魔晶碎屑、一块厚实的防火硬木板，还有几根弯折的黄铜铰链零件——红魔馆地下室的箱子，居然一路漂到了这儿。",
+      "illustration_key": "evt_bg_salvage_calm",
+      "speaker_card_id": "",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "dismantle_toy_box",
+          "label": "拆解未受损的红木盒体与黄铜铰链收料",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 7
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "红木盒体与黄铜件拆解完毕：废料 +7"
+              }
+            }
+          ]
+        },
+        {
+          "id": "grind_crystal_shards",
+          "label": "收集箱内七彩魔晶碎屑打磨全船抢修锤",
+          "effect_hint": "废料 -3 · 今夜全船修补耗时 -0.35s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 3
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -3
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "魔晶碎屑磨成全船抢修锤：今夜修补提速"
+              }
+            }
+          ]
+        },
+        {
+          "id": "use_fireproof_plank",
+          "label": "拆下箱底加厚防火硬木板应急补船",
+          "effect_hint": "废料 -4 · 船体耐久 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 4
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -4
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "防火硬木板补好船缝：船体耐久 +1"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

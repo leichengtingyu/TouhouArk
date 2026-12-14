@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "flandre_crystal_cabinet_2x2",
+      "unlock_quote": "水晶灯一挂，谁的锤子都得悠着点。不过——破洞进水少了，补起来可快得很哦！",
+      "name": "红魔地下室彩晶大壁柜",
+      "display_name": "红魔地下室彩晶大壁柜",
+      "short_name": "彩晶大壁柜",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        2,
+        2
+      ],
+      "art_key": "flandre_crystal_cabinet_2x2",
+      "blocking": true,
+      "speed_multiplier": 0.0,
+      "color": "#8E2233",
+      "description": "所在分舱修补耗时 -0.35s · 破洞进水 -12%（需芙兰朵露在船，每船限 1 座）",
+      "cost": 16,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "flandre",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "hazard",
+          "stat_key": "repair_seconds",
+          "op": "ADD",
+          "value": -0.35
+        },
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.12
+        }
+      ],
+      "note": "红魔地下室彩晶大壁柜：单舱暖桧木大立柜，深绯红丝绒满铺背板、绯红镶金门板配金色心形拉手，顶梁垂着七彩菱形水晶吊灯，中层摆着莱瓦汀黑杖、白瓷红茶具与一只打了补丁的泰迪熊。为芙兰朵露专门腾出的 2×2 大舱位——占地方，但抢修与堵漏都极给力，不占抽水泵配额，每船限造 1 座。"
+    }
+  ]
+}

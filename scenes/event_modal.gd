@@ -50,7 +50,7 @@ func _ready() -> void:
 	name = "EventModal"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	z_index = 100
+	z_index = Z_LAYER.MODAL
 	visible = false
 
 	rebuild_illustration_index()
