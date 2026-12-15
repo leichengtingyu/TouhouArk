@@ -114,6 +114,8 @@ var _hud_icons: Dictionary = {}
 var _alert_icon: TextureRect = null
 ## M3 Step 1 天气预告标签与预警横幅。
 var _weather_label: Label = null
+var _difficulty_label: Label = null
+var _difficulty_id: String = "normal"
 var voyage_frozen := false
 var voyage_title := ""
 var peak_night: bool = false
@@ -247,6 +249,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 
 	_build_alert_banner()
 	_build_weather_badge()
+	_build_difficulty_badge()
 	_build_camera_capsule()
 	_build_crew_strip()
 	_build_day_actions()
@@ -361,6 +364,8 @@ func enable_m2(config: Dictionary) -> void:
 	_add_tool_button("薄墙%d·%s" % [int(build.get("build_partition", 3)), key_labels[5]], BuildController.BuildMode.BUILD_PARTITION)
 	_tool_buttons[BuildController.BuildMode.BUILD_PARTITION].tooltip_text = "薄水密隔墙 · 人可通行，水不通过。用拆除工具点击接缝拆下"
 	_add_tool_button("平台%d·%s" % [cost_platform, key_labels[4]], BuildController.BuildMode.BUILD_PLATFORM)
+	_add_tool_button("挑台%d·%s" % [ConfigLoader.get_int(build, "build_cantilever", 4), key_labels[7]],
+		BuildController.BuildMode.CANTILEVER)
 	_add_tool_button("拆除[%s]" % key_labels[6], BuildController.BuildMode.REMOVE)
 
 	_undo_button = _make_button("撤销 [Ctrl+Z]", "hud_icon_undo", HUD_TOOLBAR_ICON_SIZE)
@@ -730,6 +735,11 @@ func _on_build_mode_changed(mode: int) -> void:
 	_refresh_toolbar_highlights()
 
 
+## 场景初始化/读档后同步当前工具态显示（不改玩法状态）。
+func sync_build_mode(mode: int) -> void:
+	_on_build_mode_changed(mode)
+
+
 func _refresh_toolbar_highlights() -> void:
 	for mode_key: Variant in _tool_buttons.keys():
 		var m: int = int(mode_key)
@@ -1057,6 +1067,14 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 			return "不能建在船体最外侧边界上"
 		M2DeckOps.ERR_LADDER_WELL:
 			return "不能建在梯井列上"
+		M2DeckOps.ERR_CANTILEVER_LIMIT:
+			return "外部挑台已达单侧最大格数"
+		M2DeckOps.ERR_CANTILEVER_CHAIN:
+			return "请从外侧向内侧拆除挑台"
+		M2DeckOps.ERR_CANTILEVER_DEPENDENCY:
+			return "请先拆除外侧挑台或外挂"
+		M2DeckOps.ERR_CANTILEVER_SUPPORT:
+			return "外部挑台必须紧贴船体外缘"
 		BuildController.REASON_ACTOR_STANDING:
 			return "角色正站在此处"
 		BuildController.REASON_COMPARTMENT_HAS_PUMP:
@@ -1571,9 +1589,11 @@ func refresh_special_furniture_buttons() -> void:
 		var max_per_ship: int = int(meta.get("max_per_ship", 0))
 		var placed: int = _count_placed_block_on_grid(bid)
 		var at_cap: bool = (max_per_ship > 0 and placed >= max_per_ship)
-		btn.disabled = at_cap
+		var card: BlockDefinition = _catalog.get(bid)
+		var locked := _grid != null and card != null and _grid.is_exclusive_locked(card)
+		btn.disabled = at_cap or locked
 		if unlocked:
-			drawer.describe(btn, bid, meta, _crew_system, placed, at_cap)
+			drawer.describe(btn, bid, meta, _crew_system, placed, at_cap, locked)
 		btn.visible = is_special_tab and unlocked
 
 	_build_tab_special_btn.text = "  %s  蓝图与进阶  ·  %d   " % ["‹" if is_special_tab else "›", count]
@@ -1780,6 +1800,62 @@ func _layout_weather_badge() -> void:
 		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 12.0)
 	_weather_label.position = Vector2(ROW_SIDE_MARGIN, base_top)
 	_weather_label.size = _weather_label.get_combined_minimum_size()
+	_layout_difficulty_badge()
+
+
+func _build_difficulty_badge() -> void:
+	if _difficulty_label != null:
+		return
+	_difficulty_label = _make_label("")
+	_difficulty_label.name = "DifficultyLabel"
+	_difficulty_label.clip_text = false
+	_difficulty_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	_difficulty_label.add_theme_font_size_override("font_size", 13)
+	_difficulty_label.add_theme_color_override("font_color", Color(0.86, 0.92, 1.0))
+	var badge_sb := StyleBoxFlat.new()
+	badge_sb.bg_color = Color(0.10, 0.13, 0.19, 0.88)
+	badge_sb.border_color = Color(0.42, 0.54, 0.70, 0.78)
+	badge_sb.set_border_width_all(1)
+	badge_sb.set_corner_radius_all(3)
+	badge_sb.content_margin_left = 7.0
+	badge_sb.content_margin_right = 7.0
+	badge_sb.content_margin_top = 1.0
+	badge_sb.content_margin_bottom = 1.0
+	_difficulty_label.add_theme_stylebox_override("normal", badge_sb)
+	add_child(_difficulty_label)
+	set_difficulty(_difficulty_id)
+
+
+func _layout_difficulty_badge() -> void:
+	if _difficulty_label == null:
+		return
+	var base_top: float = get_total_height() + 2.0
+	if _alert_label != null and _alert_label.visible:
+		base_top = maxf(base_top, _alert_label.get_rect().end.y + 12.0)
+	if _weather_warning_label != null and _weather_warning_label.visible:
+		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 12.0)
+	_difficulty_label.size = _difficulty_label.get_combined_minimum_size()
+	var viewport_width: float = get_viewport().get_visible_rect().size.x if is_inside_tree() else 1280.0
+	_difficulty_label.position = Vector2(
+		maxf(ROW_SIDE_MARGIN, viewport_width - _difficulty_label.size.x - ROW_SIDE_MARGIN), base_top)
+
+
+func set_difficulty(id: String) -> void:
+	_difficulty_id = Difficulty.normalize_id(id)
+	if _difficulty_label == null:
+		return
+	_difficulty_label.text = "难度 · " + Difficulty.display_name(_difficulty_id)
+	_difficulty_label.tooltip_text = "%s（%s）" % [
+		Difficulty.display_name(_difficulty_id), Difficulty.summary(_difficulty_id)]
+	_layout_difficulty_badge()
+
+
+func get_difficulty_text() -> String:
+	return _difficulty_label.text if _difficulty_label != null else ""
+
+
+func get_difficulty_id() -> String:
+	return _difficulty_id
 
 
 func _refresh_weather_label() -> void:

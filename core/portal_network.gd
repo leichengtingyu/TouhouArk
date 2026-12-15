@@ -87,9 +87,9 @@ func partner_at(cell: Vector2i) -> Vector2i:
 	return exit
 
 
-func preview_partner(group: StringName, candidate: Vector2i, wall_mounted := true) -> Vector2i:
+func preview_partner(group: StringName, candidate: Vector2i) -> Vector2i:
 	var members: Array = _groups.get(group, [])
-	if members.size() != 1 or not CrewNavigator.can_stand(_grid, _ops, candidate, wall_mounted):
+	if members.size() != 1 or not CrewNavigator.can_stand(_grid, _ops, candidate):
 		return NO_CELL
 	var partner: Vector2i = members[0].origin
 	if partner == candidate or not has_endpoint(partner) or not CrewNavigator.can_stand(_grid, _ops, partner):

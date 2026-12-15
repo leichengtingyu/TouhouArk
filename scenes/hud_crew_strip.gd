@@ -602,6 +602,7 @@ func _on_card_pressed(card_id: StringName) -> void:
 	if _crew_system == null:
 		return
 	_crew_system.cycle_member_override_stance(String(card_id))
+	EventBus.crew_member_selected.emit(card_id)
 	refresh()
 
 

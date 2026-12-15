@@ -1,5 +1,8 @@
 {
 	"id": "gap_portal_1x1",
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "light",
 	"display_name": "隙间短距传送门",
 	"short_name": "隙间传送门",
 	"size": [1, 1],

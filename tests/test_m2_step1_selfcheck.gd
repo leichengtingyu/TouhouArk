@@ -2,8 +2,8 @@
 extends Node
 ## M2 Step 1 / 1.5 / 1.6 / 1.7 专项自检：
 ## 废料经济 + 4×2 破板开局 + 动态扩建 + 舷窗外推 + 白昼无损拆建 +
-## 状态机与数值漏洞修缮 + 舱内隔墙 PARTITION + 动态高上限船体 + 双轨修船 + 序列化接口 +
-## 图连通性拆除校验 + 层间四态（楼板 / 梯子 / 承重舱壁 / 挑高开口）+
+## 状态机与数值漏洞修缮 + 零占格水密门 + 动态高上限船体 + 双轨修船 + 序列化接口 +
+## 图连通性拆除校验 + 层间楼板开合与梯子前置校验 +
 ## 无跳跃高架平台 + 5 层动态加盖与视图自适应。
 ##
 ## 用法：godot --headless --path <项目目录> res://tests/test_m2_step1_selfcheck.tscn
@@ -339,7 +339,7 @@ func _test_ladder_and_upper() -> void:
 	var head := Vector2i(4, 7)
 	var foot := Vector2i(4, 6)
 	var before := _economy.get_scrap()
-	_check("无舱不能搭梯", _ops.check_build_ladder(head) == &"expand_above" and not _controller._try_build_ladder(head))
+	_check("无舱不能搭梯", _ops.check_build_ladder(foot) == M2DeckOps.ERR_NOT_INTERIOR and not _controller._try_build_ladder(foot))
 	_check("拒绝搭梯不扣款", _economy.get_scrap() == before)
 	_check("先扩建上层", _controller._try_build_upper_deck(foot))
 	_check("未搭梯不可达", not CrewNavigator.is_reachable(_grid, _ops, Vector2i(4, 8), foot))
@@ -347,8 +347,9 @@ func _test_ladder_and_upper() -> void:
 	_check("梯子与楼板独立", _grid.is_ladder(head) and _ops.has_floor_below(foot))
 	_check("楼板与梯子扣费", _economy.get_scrap() == before - 20)
 	_check("不可重复架梯", not _controller._try_build_ladder(head))
-	_check("禁止向未建三楼延伸", not _controller._try_build_ladder(foot))
-	_check("禁止上屋顶", not CrewNavigator.can_stand(_grid, _ops, Vector2i(4, 4)))
+	_check("最顶层舱内可单独建梯", _controller._try_build_ladder(foot))
+	_check("顶层梯子打通露天顶甲板", CrewNavigator.can_stand(_grid, _ops, Vector2i(4, 4))
+		and CrewNavigator.is_reachable(_grid, _ops, Vector2i(4, 8), Vector2i(4, 4)))
 
 
 func _test_removal() -> void:
@@ -542,6 +543,7 @@ func _test_leak_deck_scope() -> void:
 	_check("架梯子 (4,6)", _controller._try_build_ladder(Vector2i(4, 7)))
 	_check("加盖 Deck2", _controller._try_build_upper_deck(Vector2i(4, 4)))
 	_check("架梯子 (4,3)", _controller._try_build_ladder(Vector2i(4, 5)))
+	var upper_leak_row: int = _ops.get_decks()[2].floor_row
 
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	var leak_seen: int = 0
@@ -553,7 +555,7 @@ func _test_leak_deck_scope() -> void:
 			var hazard: Interactable = item
 			if hazard.get_kind() == &"leak":
 				leak_seen += 1
-				_check("漏水只出现在底层 y=8", hazard.get_cell().y == 8)
+				_check("漏水只出现在底层 y=8 或结构承重开放的高层", hazard.get_cell().y == 8 or hazard.get_cell().y == upper_leak_row)
 			else:
 				_check("撞窗威胁在外缘舷窗格", _ops.get_window_cells().has(hazard.get_cell()))
 				if _grid.deck_index(hazard.get_cell().y) > 0:
@@ -1063,7 +1065,8 @@ func _test_cabin_edges() -> void:
 			_check("连续侧向扩建 %d,%d" % [x,i], _ops.apply_build_upper_deck(i, x))
 		_check("搭梯 %d" % i, _ops.apply_build_ladder(Vector2i(5, deck.floor_row + 1)))
 		_check("上层可达 %d" % i, CrewNavigator.is_reachable(_grid, _ops, Vector2i(5, 8), Vector2i(14, deck.floor_row)))
-	_check("顶部无梯", not _ops.apply_build_ladder(Vector2i(5, 0)))
+	_check("顶舱梯子连通露天顶甲板", _ops.apply_build_ladder(Vector2i(5, 0))
+		and CrewNavigator.is_reachable(_grid, _ops, Vector2i(5, 8), Vector2i(5, -2)))
 	_check("最高舱无外部平台", not _ops.apply_build_platform(Vector2i(3, -1)))
 	_check("无悬空孤岛", _ops.find_airborne_cells().is_empty())
 	_check("拒绝第六层", not _ops.apply_build_upper_deck(5, 5))
@@ -1079,14 +1082,17 @@ func _test_cabin_edges() -> void:
 	_check("拆家具再拆板", _controller.remove_at(foot) and _controller._try_toggle_floor(foot))
 	_check("缺板禁止站立", not CrewNavigator.can_stand(_grid, _ops, foot))
 	_check("缺板禁止地面家具", not _controller.place_at(foot))
-	_check("高架平台可通行", _controller._try_build_platform(foot) and CrewNavigator.can_stand(_grid, _ops, foot))
-	_check("平台不承重", not _controller.place_at(foot))
-	_check("拆平台补板", _controller._try_remove_m2(foot) and _controller._try_toggle_floor(foot))
-	_check("恢复承重", _ops.has_floor_below(foot))
+	_check("拆板位平台成为透水栈桥", _controller._try_build_platform(foot)
+		and _grid.is_platform(foot) and CrewNavigator.can_stand(_grid, _ops, foot)
+		and not _ops.has_floor_below(foot))
+	_check("拆板位平台只承轻型1×1", _controller.place_at(foot) and _grid.is_occupied(foot))
+	_check("清空设施后可拆平台", _controller.remove_at(foot)
+		and _controller._try_build_platform(foot) and not _grid.is_platform(foot))
+	_check("拆平台补板恢复承重", _controller._try_toggle_floor(foot) and _ops.has_floor_below(foot))
 	_check("窗行和脚行同层", _ops.normalize_cell(foot + Vector2i.UP) == foot)
 	var seam := Vector2i(5, 8)
 	_check("外边界禁止薄墙", not _controller._try_build_partition(seam + Vector2i.LEFT))
-	_check("整层原子操作", _controller._try_build_partition(seam + Vector2i.UP) and not _controller._try_build_partition(seam))
+	_check("整层原子操作", _controller._try_build_partition(seam + Vector2i.UP) and _ops.check_build_partition(seam) == M2DeckOps.ERR_OCCUPIED)
 	_check("墙不占格", not _grid.is_occupied(seam) and _grid.bulkheads.size() == 1)
 	_controller.select_block(&"mat_2x1")
 	_check("家具不能穿墙", not _controller.place_at(seam + Vector2i.LEFT))

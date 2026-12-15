@@ -113,8 +113,9 @@ func _test_seam() -> void:
 
 
 func _test_water() -> void:
-	_check("先扩舱后架梯", not ctl._try_build_ladder(Vector2i(4, 7)) and ctl._try_build_upper_deck(UPPER) and ctl._try_build_ladder(Vector2i(4, 7)))
-	_check("无屋顶路径", not CrewNavigator.can_stand(grid, ops, Vector2i(4, 4)))
+	_check("底舱未加盖也能架梯", ctl._try_build_ladder(Vector2i(4, 7)))
+	_check("上层建成后原梯自动连通", ctl._try_build_upper_deck(UPPER) and CrewNavigator.is_reachable(grid, ops, Vector2i(4, 8), UPPER))
+	_check("无顶层梯子时屋顶不可达", not CrewNavigator.is_reachable(grid, ops, Vector2i(4, 8), Vector2i(4, 4)))
 	_check("架梯保留楼板水密", flood.get_compartment_count() == 2)
 	_check("下层隔离", ctl._try_build_partition(SEAM))
 	ctl.set_mode(BuildController.BuildMode.TOGGLE_FLOOR)
@@ -159,10 +160,10 @@ func _test_furniture(cards: Dictionary) -> void:
 	ctl.select_block(&"keel_pillar_1x2")
 	if ctl.place_at(LEFT):
 		var pillar: BlockVisual = view._visuals[grid.get_occupant_id_at(LEFT)]
-		_check("龙骨柱 128px 对齐", pillar.ornament.z_index == Z_LAYER.STRUCTURE_BACK and pillar.position + pillar.ornament.position == Vector2(320, 448) and pillar.ornament.extent == Vector2(64, 128))
+		_check("龙骨柱 128px 对齐", pillar.ornament.z_index == Z_LAYER.STRUCTURE_BACK and is_equal_approx(pillar.ornament.extent.x, 64 * 0.86) and pillar.ornament.extent.y == 128 and pillar.position.y + pillar.ornament.position.y + pillar.ornament.extent.y == 576 - CabinEdgesView.FLOOR_SURFACE_INSET)
 	else:
 		_check("龙骨柱放置", false)
-	_check("底龙骨置于脚下", view.edges.keel_rect(5) == Rect2(320, 576, 64, 21) and view.edges.keel != null)
+	_check("底龙骨置于脚下", view.edges.keel_rect(5) == Rect2(320, 576, 64, 24) and view.edges.keel != null)
 	ctl.select_block(&"gap_portal_1x1")
 	if ctl.place_at(SEAM):
 		var portal: BlockVisual = view._visuals[grid.get_occupant_id_at(SEAM)]

@@ -67,7 +67,7 @@ func preview_or_hover_partner(cell: Vector2i) -> Vector2i:
 	var card := _controller.preview_card()
 	if _controller.is_processing_unhandled_input() and card != null and card.portal_link.enabled \
 			and _controller.get_preview_state(cell).state != BuildController.PreviewState.BAD:
-		return _portals.preview_partner(card.portal_link.group, cell, card.wall_mounted)
+		return _portals.preview_partner(card.portal_link.group, cell)
 	return PortalNetwork.NO_CELL
 
 

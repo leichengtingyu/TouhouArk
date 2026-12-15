@@ -67,6 +67,10 @@ const ACTION_BREAKER: StringName = &"breaker"
 const RETARGET_INTERVAL_SEC: float = 0.25
 ## AUTO 模式下触发舀水的最低水位阈值（%）。
 const AUTO_BAIL_THRESHOLD: float = 20.0
+## 白昼无任务时的轻度巡舱节奏与移速。
+const DAY_PATROL_WAIT_SEC: float = 1.2
+const DAY_PATROL_RETRY_SEC: float = 0.8
+const DAY_PATROL_SPEED_MULT: float = 0.62
 ## 基准移动速度（与 Player.BASE_SPEED 保持一致）。
 const BASE_MOVE_SPEED: float = 220.0
 const SNAPSHOT_VERSION: int = 3
@@ -100,6 +104,7 @@ class CompanionState:
 	var trait_runtime: CrewTraits.RuntimeState = null
 	var same_cell_slot_index: int = 0
 	var same_cell_slot_count: int = 1
+	var patrol_wait: float = 0.0
 
 	func get_stat(key: String, fallback: float) -> float:
 		var stats: Dictionary = card.get("stats", {}) as Dictionary
@@ -171,6 +176,7 @@ var _restored_slots: int = 0
 var _stance_overrides: Dictionary = {}
 ## 当夜同伴协作贡献统计：card_id (StringName) -> Dictionary
 var _night_contributions: Dictionary = {}
+var _day_patrol_serial: int = 0
 
 
 ## 初始化船员协同核心。若不传 registry，默认从 res://data/crew/ 加载。
@@ -462,6 +468,7 @@ func set_phase(new_phase: int) -> void:
 		relocate_displaced_companions()
 		_sync_all_pump_auras()
 	else:
+		_retarget_timer = 0.0
 		for comp: CompanionState in _companions:
 			comp.path.clear()
 			comp.action = ACTION_IDLE
@@ -469,6 +476,7 @@ func set_phase(new_phase: int) -> void:
 			comp.task_kind = ACTION_IDLE
 			comp.target_hazard = null
 			comp.target_compartment_id = -1
+			comp.patrol_wait = 0.0
 			CrewTraits.clear_transient_slip_state(comp.trait_runtime)
 		if _flood != null:
 			_flood.release_crew_breaker_reset()
@@ -788,10 +796,18 @@ func advance(delta: float) -> void:
 		_retarget_timer = 0.0
 		relocate_displaced_companions()
 	for comp: CompanionState in _companions:
-		if comp.portal_cooldown > 0.0 and _phase == GameCycle.Phase.NIGHT:
+		if comp.portal_cooldown > 0.0 and _phase in [GameCycle.Phase.NIGHT, GameCycle.Phase.DAY]:
 			comp.portal_cooldown = maxf(comp.portal_cooldown - delta, 0.0)
-	if _phase != GameCycle.Phase.NIGHT or _companions.is_empty():
+	if _phase != GameCycle.Phase.NIGHT and _phase != GameCycle.Phase.DAY:
 		_sync_all_pump_auras()
+		return
+	if _companions.is_empty():
+		_sync_all_pump_auras()
+		return
+	if _phase == GameCycle.Phase.DAY and not _day_has_work():
+		_advance_day_patrol(delta)
+		_sync_all_pump_auras()
+		refresh_same_cell_slots()
 		return
 
 	_retarget_timer -= delta
@@ -820,6 +836,102 @@ func advance(delta: float) -> void:
 	refresh_same_cell_slots()
 
 
+## 白昼是否存在需要同伴收尾的残留任务（破洞/积水/跳闸）。
+func _day_has_work() -> bool:
+	if _hazards != null and not _hazards.get_active_hazards().is_empty():
+		return true
+	if _flood == null:
+		return false
+	if _flood.is_power_tripped():
+		return true
+	for room: FloodSystem.Compartment in _flood.get_compartments():
+		if room.level > 0.01:
+			return true
+	return false
+
+
+## 白昼无任务：同伴在可达舱室间轻度巡舱，沿用现有寻路/移动与防扎堆规则。
+func _advance_day_patrol(delta: float) -> void:
+	var claimed: Dictionary = {}
+	for comp: CompanionState in _companions:
+		if not comp.path.is_empty() or comp.patrol_wait > 0.0:
+			continue
+		var target: Vector2i = _pick_day_patrol_cell(comp, claimed)
+		if target.x >= 0:
+			claimed[target] = true
+			var edges := _portal_edges(comp)
+			var path := CrewNavigator.find_path(_grid, _ops, comp.cell, target, edges)
+			comp.task_kind = ACTION_IDLE
+			comp.target_hazard = null
+			comp.target_compartment_id = -1
+			comp.target_stand_cell = target
+			comp.target_cell = target
+			_set_companion_path(comp, path)
+			comp.patrol_wait = DAY_PATROL_WAIT_SEC
+		else:
+			comp.patrol_wait = DAY_PATROL_RETRY_SEC
+	_advance_day_patrol_step(delta)
+
+
+func _advance_day_patrol_step(delta: float) -> void:
+	for comp: CompanionState in _companions:
+		CrewTraits.tick_streak(comp.trait_runtime, delta)
+		if comp.path.is_empty():
+			comp.patrol_wait = maxf(comp.patrol_wait - delta, 0.0)
+			if comp.task_kind != ACTION_IDLE:
+				comp.task_kind = ACTION_IDLE
+				comp.target_hazard = null
+				comp.target_compartment_id = -1
+		_execute_companion(comp, delta)
+
+
+## 选择一名同伴的巡舱目标：按离当前格距离排序，跳过其他同伴/玩家占格，按序列确定性轮换。
+func _pick_day_patrol_cell(comp: CompanionState, claimed: Dictionary) -> Vector2i:
+	if _grid == null or _ops == null or comp == null:
+		return Vector2i(-1, -1)
+	var occupied: Dictionary = claimed.duplicate()
+	for other: CompanionState in _companions:
+		if other == comp:
+			continue
+		occupied[other.cell] = true
+		if other.target_stand_cell.x >= 0:
+			occupied[other.target_stand_cell] = true
+	if _player != null and is_instance_valid(_player):
+		occupied[_player.get_grid_cell()] = true
+	var full: Rect2i = _grid.get_full_bounds()
+	var candidates: Array[Vector2i] = []
+	for y: int in range(full.position.y, full.position.y + full.size.y):
+		for x: int in range(full.position.x, full.position.x + full.size.x):
+			var probe := Vector2i(x, y)
+			if occupied.has(probe) or probe == comp.cell:
+				continue
+			if not CrewNavigator.can_stand(_grid, _ops, probe):
+				continue
+			if CrewNavigator.is_ladder_cell(_grid, probe) or CrewNavigator.is_well_cell(_grid, _ops, probe):
+				continue
+			candidates.append(probe)
+	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		var da: int = absi(a.x - comp.cell.x) + absi(a.y - comp.cell.y)
+		var db: int = absi(b.x - comp.cell.x) + absi(b.y - comp.cell.y)
+		if da != db:
+			return da < db
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x)
+	var reachable: Array[Vector2i] = []
+	for candidate: Vector2i in candidates:
+		var path := CrewNavigator.find_path(_grid, _ops, comp.cell, candidate, _portal_edges(comp))
+		if path.size() >= 2:
+			reachable.append(candidate)
+		if reachable.size() >= 8:
+			break
+	if reachable.is_empty():
+		return Vector2i(-1, -1)
+	_day_patrol_serial += 1
+	var pick: int = (absi(String(comp.card_id).hash()) + _day_patrol_serial) % reachable.size()
+	return reachable[pick]
+
+
 func _is_task_invalid(comp: CompanionState) -> bool:
 	if comp.task_kind == ACTION_IDLE:
 		return true
@@ -836,6 +948,7 @@ func _is_task_invalid(comp: CompanionState) -> bool:
 
 
 func _assign_tasks(portal_routes_changed := false) -> void:
+	var auto_bail_threshold: float = 0.001 if _phase == GameCycle.Phase.DAY else AUTO_BAIL_THRESHOLD
 	var player_hazard_cell: Vector2i = Vector2i(-1, -1)
 	var player_at_breaker: bool = false
 	if _player != null:
@@ -878,7 +991,7 @@ func _assign_tasks(portal_routes_changed := false) -> void:
 				if not assigned:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
 				if not assigned:
-					assigned = _try_assign_bail(comp, AUTO_BAIL_THRESHOLD, claimed_compartments)
+					assigned = _try_assign_bail(comp, auto_bail_threshold, claimed_compartments)
 			CrewStance.REPAIR:
 				assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
 				if not assigned and not breaker_assigned and not player_at_breaker:
@@ -1156,8 +1269,8 @@ func _advance_companion_move(comp: CompanionState, delta: float) -> void:
 		if comp.path.is_empty() or remaining <= CrewTraits.TIME_EPSILON:
 			break
 		var next_cell: Vector2i = comp.path[0]
+		var walking: bool = CrewNavigator.get_neighbors(_grid, _ops, comp.cell).has(next_cell)
 		if portals != null:
-			var walking := CrewNavigator.get_neighbors(_grid, _ops, comp.cell).has(next_cell)
 			var edge := portals.partner_at(comp.cell) == next_cell
 			if edge and comp.portal_cooldown <= 0.0 and (not walking or float(portals.navigation_edges()[comp.cell].cost) < 1.0):
 				var entrance_pos := _cell_center(comp.cell)
@@ -1173,6 +1286,10 @@ func _advance_companion_move(comp: CompanionState, delta: float) -> void:
 				comp.path.clear()
 				_retarget_timer = 0.0
 				break
+		elif not walking:
+			comp.path.clear()
+			_retarget_timer = 0.0
+			break
 		var target_pos: Vector2 = _cell_center(next_cell)
 		var speed: float = _compute_move_speed(comp, next_cell)
 		comp.last_move_speed = speed
@@ -1235,7 +1352,8 @@ func _cross_portal(comp: CompanionState, exit: Vector2i) -> void:
 
 func _compute_move_speed(comp: CompanionState, next_cell: Vector2i) -> float:
 	var tile_mult: float = 1.0
-	if _grid != null and not _grid.is_platform(next_cell):
+	if _grid != null and not _grid.is_platform(next_cell) and not _grid.is_cantilever(next_cell) \
+			and not (_ops != null and _ops.is_roof_cell(next_cell)):
 		tile_mult = _grid.get_speed_multiplier(next_cell)
 	var wading_mult: float = 1.0
 	if _flood != null:
@@ -1244,6 +1362,8 @@ func _compute_move_speed(comp: CompanionState, next_cell: Vector2i) -> float:
 			wading_mult = _flood.get_wading_speed_multiplier(comp.cell)
 	var phobia_mult: float = CrewTraits.evaluate_water_phobia(comp.trait_runtime, comp.cell, _flood)
 	var speed := BASE_MOVE_SPEED * comp.get_move_speed_mult() * tile_mult * wading_mult * phobia_mult
+	if _phase == GameCycle.Phase.DAY and comp.task_kind == ACTION_IDLE and not comp.path.is_empty():
+		speed *= DAY_PATROL_SPEED_MULT
 	return maxf(_flood.local_stat(comp.cell, "crew.move_speed", speed) if _flood != null else speed, 1.0)
 
 

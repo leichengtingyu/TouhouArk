@@ -21,6 +21,8 @@ func write(state: Dictionary) -> Error:
 	}
 	if state.crew.has("captain_id"):
 		meta["captain_id"] = state.crew.captain_id
+	if state.has("difficulty_id"):
+		meta["difficulty_id"] = Difficulty.normalize_id(str(state.difficulty_id))
 	var payload := _ascii_json(JSON.stringify(state, "", true, true))
 	var envelope := {"schema_version": SCHEMA_VERSION, "meta": meta, "payload": payload, "sha256": payload.sha256_text()}
 	var temp := "%s.tmp.%d" % [_path, OS.get_process_id()]
@@ -90,6 +92,8 @@ static func _ascii_json(source: String) -> String:
 static func _valid_day_state(state: Dictionary, meta: Dictionary) -> bool:
 	if state.get("version") != 1 or not state.has_all(["run_seed", "report", "surged", "start_hull", "next_weather", "paused"]):
 		return false
+	if not valid_exclusive_locks(state.get("permanent_run_exclusive_locks", {})):
+		return false
 	for key: String in ["voyage", "ship", "cycle", "crew", "weather", "events", "actions", "hazards", "player"]:
 		if not state.get(key) is Dictionary or state[key].is_empty():
 			return false
@@ -136,7 +140,20 @@ static func _valid_day_state(state: Dictionary, meta: Dictionary) -> bool:
 		and (not meta.has("captain_id") or (meta.captain_id is String and meta.captain_id == state.crew.get("captain_id")))
 		and state.crew.get("roster") is Array and meta.get("crew_count") == state.crew.roster.size() + 1
 		and _positive_integer(meta.get("saved_at_unix"))
+		and (not state.has("difficulty_id") or (state.difficulty_id is String
+			and Difficulty.order().has(state.difficulty_id)))
+		and (not meta.has("difficulty_id") or (meta.difficulty_id is String
+			and (not state.has("difficulty_id") or meta.difficulty_id == state.difficulty_id)))
 	)
+
+
+static func valid_exclusive_locks(locks: Variant) -> bool:
+	if not locks is Dictionary:
+		return false
+	for key: Variant in locks:
+		if not key is String or key.is_empty() or not locks[key] is String or locks[key].is_empty():
+			return false
+	return true
 
 
 static func _positive_integer(value: Variant) -> bool:

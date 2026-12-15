@@ -65,7 +65,8 @@ func setup() -> void:
 func populate(game: Node, stats: Node, name_text: String, contribution: Dictionary) -> void:
 	fixed.text = str(stats.repairs)
 	restored.text = str(stats.resets)
-	var base := int(game.voyage.config.climax_rewards.survive_spirit_jade) if game.voyage.climax(game._cycle.day_index) else 0
+	var base := int(game.voyage.climax_reward(game._cycle.day_index, not game.voyage.night_damaged).get("base", 0)) \
+		if game.voyage.climax(game._cycle.day_index) else 0
 	reward.text = "船体受损" if game.voyage.night_damaged else "无伤奖励  +%d 玉" % stats.bonus
 	if base == 0 and stats.bonus == 0:
 		reward.text = "普通夜 · " + ("船体受损" if game.voyage.night_damaged else "无伤")

@@ -3,6 +3,8 @@
   "cards": [
     {
       "id": "marisa_broom_rack_1x2",
+      "passable": true,
+      "blocks_water": false,
       "unlock_quote": "扫帚挂高点，出事时抓起来就能飞。抢修也得讲速度啊！",
       "name": "八卦炉扫帚整备架",
       "display_name": "八卦炉扫帚整备架",
@@ -14,8 +16,7 @@
         2
       ],
       "art_key": "marisa_broom_rack_1x2",
-      "blocking": true,
-      "speed_multiplier": 0,
+      "speed_multiplier": 1.0,
       "color": "#E8C43A",
       "description": "所在分舱抢修时间 -0.5 秒（约 -17%）· 同舱移动 +10%。需魔理沙在船，每船限 1 座",
       "cost": 14,

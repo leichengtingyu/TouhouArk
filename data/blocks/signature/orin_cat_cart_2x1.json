@@ -3,6 +3,8 @@
   "cards": [
     {
       "id": "orin_cat_cart_2x1",
+      "passable": true,
+      "blocks_water": false,
       "unlock_quote": "装满货就跑，排水也快。一车两用，谁也别想拦住阿燐送货。",
       "name": "阿燐的猫车",
       "display_name": "阿燐的猫车",
@@ -14,8 +16,7 @@
         1
       ],
       "art_key": "orin_cat_cart_2x1",
-      "blocking": true,
-      "speed_multiplier": 0.0,
+      "speed_multiplier": 1.0,
       "color": "#B07A3C",
       "description": "所在分舱排水效率 +15% · 修补耗时 -0.25s（需火焰猫燐在船，每船限 1 座）",
       "cost": 14,

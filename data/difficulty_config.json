@@ -1,0 +1,61 @@
+{
+	"version": 1,
+	"default": "normal",
+	"order": ["easy", "normal", "hard", "lunatic"],
+	"easy": {
+		"display_name": "安澜观光",
+		"short_name": "安澜",
+		"starting_resource_mult": 1.35,
+		"hazard_rate_mult": 0.70,
+		"leak_rate_mult": 0.75,
+		"sink_pressure_mult": 0.80,
+		"night_duration_mult": 0.85,
+		"endless_slope_mult": 0.75,
+		"endless_cap": 1.45,
+		"reward_mult": 0.80,
+		"day9_base_orbs": 1,
+		"day9_no_damage_bonus_orbs": 0
+	},
+	"normal": {
+		"display_name": "常世航程",
+		"short_name": "常世",
+		"starting_resource_mult": 1.00,
+		"hazard_rate_mult": 1.00,
+		"leak_rate_mult": 1.00,
+		"sink_pressure_mult": 1.00,
+		"night_duration_mult": 1.00,
+		"endless_slope_mult": 1.00,
+		"endless_cap": 1.80,
+		"reward_mult": 1.00,
+		"day9_base_orbs": 1,
+		"day9_no_damage_bonus_orbs": 1
+	},
+	"hard": {
+		"display_name": "巨涛警戒",
+		"short_name": "巨涛",
+		"starting_resource_mult": 0.90,
+		"hazard_rate_mult": 1.25,
+		"leak_rate_mult": 1.25,
+		"sink_pressure_mult": 1.15,
+		"night_duration_mult": 1.10,
+		"endless_slope_mult": 1.20,
+		"endless_cap": 2.10,
+		"reward_mult": 1.35,
+		"day9_base_orbs": 2,
+		"day9_no_damage_bonus_orbs": 1
+	},
+	"lunatic": {
+		"display_name": "怒海狂澜",
+		"short_name": "怒海",
+		"starting_resource_mult": 0.80,
+		"hazard_rate_mult": 1.55,
+		"leak_rate_mult": 1.45,
+		"sink_pressure_mult": 1.30,
+		"night_duration_mult": 1.20,
+		"endless_slope_mult": 1.45,
+		"endless_cap": 2.50,
+		"reward_mult": 1.75,
+		"day9_base_orbs": 3,
+		"day9_no_damage_bonus_orbs": 1
+	}
+}

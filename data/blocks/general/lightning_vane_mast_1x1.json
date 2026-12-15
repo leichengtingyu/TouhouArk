@@ -1,5 +1,8 @@
 {
 	"id": "lightning_vane_mast_1x1",
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
 	"display_name": "避雷风向桅",
 	"short_name": "风向桅",
 	"size": [
@@ -8,13 +11,13 @@
 	],
 	"cost": 14,
 	"weight": 2,
-	"blocking": false,
 	"speed_multiplier": 1,
 	"art_key": "lightning_vane_mast_1x1",
 	"color": "#b63827",
 	"motif": "vane",
 	"description": "露天 · 全船跳闸阈值 +12 个百分点",
 	"open_sky_only": true,
+	"placement_zone": ["roof", "cantilever"],
 	"max_per_ship": 1,
 	"passive_modifiers": [
 		{

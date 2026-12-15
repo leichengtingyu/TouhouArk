@@ -16,6 +16,7 @@ const BODY_RATIO: Vector2 = Vector2(0.68, 0.86)
 const REFERENCE_VISUAL_HEIGHT_RATIO: float = 50.0 / 64.0
 const BUBBLE_WIDTH: float = 48.0
 const BUBBLE_HEIGHT: float = 16.0
+const BUBBLE_STACK_STEP: float = 18.0
 const AURA_BADGE_OFFSET_Y: float = -30.0
 const PROGRESS_HEIGHT: float = 4.0
 const AURA_RING_PADDING: float = 4.0
@@ -61,6 +62,10 @@ var _slot_count: int = 1
 var _manual_slot_override: bool = false
 ## 停电惊慌态标记：由场景按水电核心状态驱动，仅影响立绘姿势选择。
 var _panic: bool = false
+var _hovered: bool = false
+var _selected: bool = false
+var _bubble_base_y: float = -30.0
+var _bubble_stack_level: int = 0
 
 var _bubble_root: Node2D = null
 var _bubble_bg: Panel = null
@@ -120,6 +125,52 @@ func get_bubble_z_index() -> int:
 
 func get_bubble_text() -> String:
 	return _bubble_label.text if _bubble_label != null else ""
+
+
+## 头顶状态气泡当前是否显示（空闲且未悬停/未选中时隐藏）。
+func is_bubble_visible() -> bool:
+	return _bubble_root != null and _bubble_root.visible
+
+
+## 该同伴当前是否应常驻显示气泡（非空闲、打滑或被打断）。
+func wants_bubble() -> bool:
+	if _state == null:
+		return false
+	return _state.is_slip_stunned() or _state.action != CrewSystem.ACTION_IDLE
+
+
+func get_bubble_stack_level() -> int:
+	return _bubble_stack_level
+
+
+func get_bubble_offset_y() -> float:
+	return _bubble_root.position.y if _bubble_root != null else 0.0
+
+
+## 由场景根据鼠标悬停状态调用；空闲时悬停仍展示“待命”。
+func set_hovered(value: bool) -> void:
+	if _hovered == value:
+		return
+	_hovered = value
+	sync_from_state()
+
+
+## 由场景根据 HUD 船员卡选中状态调用。
+func set_selected(value: bool) -> void:
+	if _selected == value:
+		return
+	_selected = value
+	sync_from_state()
+
+
+## 多名执行任务的同伴靠近重叠时，由场景分配垂直错位层级（0 = 最靠近头顶）。
+func set_bubble_stack_level(level: int) -> void:
+	var clamped: int = maxi(level, 0)
+	if clamped == _bubble_stack_level:
+		return
+	_bubble_stack_level = clamped
+	if _bubble_root != null:
+		_bubble_root.position = Vector2(0.0, _bubble_base_y - float(_bubble_stack_level) * BUBBLE_STACK_STEP)
 
 
 func is_whitebox_mode() -> bool:
@@ -247,6 +298,18 @@ func _compute_same_cell_offset_x() -> float:
 	return clampf(centered * step, -max_half, max_half)
 
 
+## 鼠标悬停身体时临时显示空闲气泡（不改变任何逻辑状态）。
+func _process(_delta: float) -> void:
+	if _state == null or _bubble_root == null or not is_inside_tree():
+		return
+	var local_mouse: Vector2 = global_transform.affine_inverse() * get_global_mouse_position()
+	var hovered: bool = absf(local_mouse.x) <= _body_size.x * 0.55 \
+		and local_mouse.y >= -_body_size.y * 0.70 \
+		and local_mouse.y <= _body_size.y * 0.55
+	if hovered != _hovered:
+		set_hovered(hovered)
+
+
 ## 从 CrewSystem.CompanionState 同步位置、词条微环/微标、打滑硬直喜剧表现与头顶状态气泡。
 func sync_from_state() -> void:
 	if _state == null:
@@ -293,6 +356,11 @@ func sync_from_state() -> void:
 			"font_color",
 			Color(1.0, 0.92, 0.56, 1.0) if stunned else Color(0.96, 0.98, 1.0, 1.0)
 		)
+	# 空闲/待命默认隐藏；悬停、选中、打滑或执行主动任务时显示。
+	var show_bubble: bool = stunned or _state.action != CrewSystem.ACTION_IDLE or _hovered or _selected
+	if _bubble_root != null:
+		_bubble_root.visible = show_bubble
+		_bubble_root.position = Vector2(0.0, _bubble_base_y - float(_bubble_stack_level) * BUBBLE_STACK_STEP)
 
 	var show_progress: bool = (not stunned) and (
 		_state.action == CrewSystem.ACTION_REPAIR \
@@ -300,7 +368,7 @@ func sync_from_state() -> void:
 		or _state.action == CrewSystem.ACTION_BAIL
 	)
 	if _progress_bg != null:
-		_progress_bg.visible = show_progress
+		_progress_bg.visible = show_progress and show_bubble
 	if _progress_fill != null and show_progress:
 		var ratio: float = clampf(_state.action_progress, 0.0, 1.0)
 		_progress_fill.size.x = (BUBBLE_WIDTH - 4.0) * ratio
@@ -374,7 +442,8 @@ func _build_visual() -> void:
 	_bubble_root.name = "StatusBubble"
 	_bubble_root.z_as_relative = false
 	_bubble_root.z_index = BUBBLE_Z_INDEX
-	_bubble_root.position = Vector2(0.0, -half.y - BUBBLE_HEIGHT - 6.0)
+	_bubble_base_y = -half.y - BUBBLE_HEIGHT - 6.0
+	_bubble_root.position = Vector2(0.0, _bubble_base_y)
 	add_child(_bubble_root)
 
 	_bubble_bg = Panel.new()

@@ -4,12 +4,20 @@ extends Node2D
 const SLIDE_TIME := 0.15
 const RADIUS := 0.48
 const THICKNESS := 8.0
-const KEEL_HEIGHT := 21.0
+const KEEL_HEIGHT := 24.0
+## 精准裁切 hull_keel 贴图中的深色重木与重型铁箍有效段；左右两端护角不进入裁切。
+## 只取中央单道铁箍与两侧深木，彻底避开贴图两端的斜向铁质护角。
+const KEEL_CROP_LEFT := 46.0
+const KEEL_CROP_WIDTH := 38.0
+const KEEL_CROP_TOP := 64.0
+const FLOOR_SURFACE_INSET := 6.0
+const KEEL_TINT_DEFAULT := Color("e0c9a6")
 var grid: GridModel
 var texture: Texture2D
 var keel: Texture2D
 var openings := {}
 var trim := Node2D.new()
+var _keel_tint: Color = KEEL_TINT_DEFAULT
 
 
 func setup(model: GridModel, slots: Dictionary, entries: Dictionary) -> void:
@@ -27,6 +35,16 @@ func setup(model: GridModel, slots: Dictionary, entries: Dictionary) -> void:
 		if source != null and not source.is_empty():
 			texture = ImageTexture.create_from_image(source)
 	keel = entries.get(slots.keel, {}).get("texture")
+
+
+## 由海面配置传入的暗暖木色调制，使底龙骨与船首/船尾暗木船壳融合。
+func set_keel_tint(color: Color) -> void:
+	_keel_tint = color
+	trim.queue_redraw()
+
+
+func get_keel_tint() -> Color:
+	return _keel_tint
 
 
 func refresh(show_art: bool) -> void:
@@ -87,10 +105,16 @@ func keel_rect(x: int) -> Rect2:
 	return Rect2(x * grid.cell_size, (grid.cell_y(0) + 1) * grid.cell_size, grid.cell_size, KEEL_HEIGHT)
 
 
+## 当前底龙骨贴图裁切段（自检与调参用）。
+func keel_crop_rect() -> Rect2:
+	var crop_height: float = KEEL_CROP_WIDTH * KEEL_HEIGHT / float(maxi(grid.cell_size, 1))
+	return Rect2(KEEL_CROP_LEFT, KEEL_CROP_TOP, KEEL_CROP_WIDTH, crop_height)
+
+
 func _draw_trim() -> void:
 	for x in grid.width:
 		if keel and grid.has_cabin(Vector2i(x, grid.cell_y(0))):
-			trim.draw_texture_rect(keel, keel_rect(x), false)
+			trim.draw_texture_rect_region(keel, keel_rect(x), keel_crop_rect(), _keel_tint)
 		for y in range(-grid.top_extent, grid.height):
 			var cell := Vector2i(x, y)
 			if grid.get_cell_type(cell) != GridModel.CellType.FLOOR or not grid.is_air_cell(cell + Vector2i.UP):

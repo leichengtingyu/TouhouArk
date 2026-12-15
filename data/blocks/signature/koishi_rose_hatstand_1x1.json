@@ -3,6 +3,9 @@
   "cards": [
     {
       "id": "koishi_rose_hatstand_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "weight_class": "light",
       "unlock_quote": "帽子先生和恋之瞳都锁在柜子里。人在半梦半醒间，水好像也进得慢些了……大概。",
       "name": "地底蔷薇帽架柜",
       "display_name": "地底蔷薇帽架柜",
@@ -14,8 +17,7 @@
         1
       ],
       "art_key": "koishi_rose_hatstand_1x1",
-      "blocking": true,
-      "speed_multiplier": 0.0,
+      "speed_multiplier": 1.0,
       "color": "#3E7A4E",
       "description": "所在分舱破洞进水 -15% · 修补耗时 -0.20s（需古明地恋在船，每船限 1 座）",
       "cost": 12,

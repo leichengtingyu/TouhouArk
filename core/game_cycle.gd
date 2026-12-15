@@ -48,11 +48,14 @@ func _ready() -> void:
 
 
 ## 从 m1_config.json 的 "cycle" 段读取各阶段时长。应在 start() 之前调用。
-func setup(config: Dictionary) -> void:
+## night_scale 仅用于难度相对倍率；1.0 时严格沿用配置原值。
+func setup(config: Dictionary, night_scale: float = 1.0) -> void:
 	var cycle: Dictionary = ConfigLoader.get_dict(config, "cycle")
 	day_duration = _sanitize_duration(ConfigLoader.get_float(cycle, "day_seconds", 0.0), "day_seconds")
 	night_duration = _sanitize_duration(ConfigLoader.get_float(cycle, "night_seconds", 0.0), "night_seconds")
 	summary_duration = _sanitize_duration(ConfigLoader.get_float(cycle, "summary_seconds", 0.0), "summary_seconds")
+	if not is_equal_approx(night_scale, 1.0):
+		night_duration = _sanitize_duration(night_duration * maxf(night_scale, MIN_DURATION), "night_seconds")
 
 
 ## 设置白昼是否自动倒计时推进。关闭后白昼不会自动进入黑夜（由外部手动切换）。

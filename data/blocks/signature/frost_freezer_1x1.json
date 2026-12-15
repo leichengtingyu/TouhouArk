@@ -1,0 +1,39 @@
+{
+	"id": "frost_freezer_1x1",
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"exclusive_group": "ice_core_specialty",
+	"exclusive_lock_mode": "permanent_run",
+	"unlock_quote": "把水冻起来就不会漏啦！……抽水泵也冻住了？",
+	"required_crew_onboard": "cirno",
+	"display_name": "凝霜冰柜",
+	"short_name": "冰柜",
+	"build_tab": "special",
+	"art_key": "frost_freezer",
+	"size": { "x": 1, "y": 1 },
+	"speed_multiplier": 1.0,
+	"color": "#7EC8E3",
+	"cost": 7,
+	"spirit_jade_cost": 1,
+	"max_per_ship": 1,
+	"required_flag": "",
+	"description": "所在分舱进水 -25% · 泵效 -15%（需琪露诺在船，限 1 座）",
+	"passive_modifiers": [
+		{
+			"scope": "compartment",
+			"target": "flood",
+			"stat_key": "leak_inflow_rate",
+			"op": "MULT",
+			"value": -0.25
+		},
+		{
+			"scope": "compartment",
+			"target": "flood",
+			"stat_key": "pump_efficiency",
+			"op": "MULT",
+			"value": -0.15
+		}
+	],
+	"note": "冒着寒气的笨蛋冰柜：冻住破洞减缓进水，但也会冻僵同舱水泵。"
+}

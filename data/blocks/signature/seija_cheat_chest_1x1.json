@@ -3,6 +3,9 @@
   "cards": [
     {
       "id": "seija_cheat_chest_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "weight_class": "light",
       "unlock_quote": "规矩要反着来，抢修才更快。这柜子连同舱的水一起反着走——谁说的，反的就是对的。",
       "name": "天邪鬼反则道具柜",
       "display_name": "天邪鬼反则道具柜",
@@ -14,8 +17,7 @@
         1
       ],
       "art_key": "seija_cheat_chest_1x1",
-      "blocking": true,
-      "speed_multiplier": 0.0,
+      "speed_multiplier": 1.0,
       "color": "#8C5A3C",
       "description": "所在分舱破洞进水 -15% · 修补耗时 -0.25s（需鬼人正邪在船，每船限 1 座）",
       "cost": 12,

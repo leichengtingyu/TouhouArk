@@ -3,6 +3,9 @@
   "cards": [
     {
       "id": "reisen_medicine_cabinet_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "weight_class": "heavy",
       "unlock_quote": "水压一乱，电就爱跳闸。药香一起，底舱也安分些——至少跳闸来得没那么勤。",
       "name": "永远亭药香柜",
       "display_name": "永远亭药香柜",
@@ -14,8 +17,7 @@
         1
       ],
       "art_key": "reisen_medicine_cabinet_1x1",
-      "blocking": true,
-      "speed_multiplier": 0.0,
+      "speed_multiplier": 1.0,
       "color": "#3A3550",
       "description": "所在分舱破洞进水 -12% · 跳闸阈值 +12%（需铃仙在船，每船限 1 座）",
       "cost": 12,

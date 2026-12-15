@@ -10,10 +10,35 @@
 		"default_block_weight": 1,
 		"block_weights": { "bulkhead_2x2": 4, "donation_box_1x1": 3, "pump_1x1": 2 },
 		"floodwater_weight_per_full_cell": 5,
+		"dry_ratio_min": 0.18,
+		"dry_ratio_limit": 0.55,
+		"full_flood_ratio": 1.12,
 		"tiers": [
 			{ "id": "normal", "label": "正常", "color": "a9efdb", "min_ratio": 0, "inflow": 1, "repair_seconds": 1, "move_speed": 1 },
-			{ "id": "heavy", "label": "重载", "color": "ffcc62", "min_ratio": 0.70, "inflow": 1.12, "repair_seconds": 1.1, "move_speed": 0.92 },
-			{ "id": "deep", "label": "深吃水", "color": "ff8179", "min_ratio": 0.95, "inflow": 1.35, "repair_seconds": 1.3, "move_speed": 0.75 }
+			{ "id": "heavy", "label": "重载", "color": "ffcc62", "min_ratio": 0.58, "inflow": 1.12, "repair_seconds": 1.1, "move_speed": 0.92 },
+			{ "id": "deep", "label": "深吃水", "color": "ff8179", "min_ratio": 0.79, "inflow": 1.35, "repair_seconds": 1.3, "move_speed": 0.75 },
+			{ "id": "critical", "label": "濒沉", "color": "f1585b", "min_ratio": 1.0, "inflow": 1.5, "repair_seconds": 1.45, "move_speed": 0.68 }
 		]
+	},
+	"structural_support": {
+		"exempt_floor_count": 2,
+		"required_per_column": 1.0,
+		"undersupported_hole_weight": 1.45,
+		"supported_hole_weight": 0.85,
+		"upper_floor_leak_candidates": true,
+		"badge": "结构欠支",
+		"warning": "高层结构欠支：风浪破洞风险上升，建议在下层增设承重柱",
+		"stable": "结构稳固",
+		"removed_warning": "上层结构支撑已不足",
+		"preview_shortfall": "扩建后高层结构欠支",
+		"preview_stable": "结构稳固"
+	},
+	"draft_sink": {
+		"height_fraction": 0.40,
+		"min_px": 42,
+		"max_px": 136
+	},
+	"cantilever": {
+		"max_cells": 2
 	}
 }

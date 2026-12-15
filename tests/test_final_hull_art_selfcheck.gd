@@ -26,7 +26,7 @@ func _run() -> void:
 	_grid = _game._grid
 	_ops = _game._ops
 	_view = _game._view
-	_check(not _ops.apply_build_ladder(Vector2i(7, 7)), "no ladder without cabin")
+	_check(not _ops.apply_build_ladder(Vector2i(7, 5)), "no ladder in unbuilt cabin")
 	for x in range(7, 3, -1):
 		_check(_ops.apply_build_upper_deck(1, x), "upper structural column %d" % x)
 	_check(_ops.apply_build_ladder(Vector2i(7, 7)), "ladder after cabin")
@@ -139,13 +139,17 @@ func _test_furniture() -> void:
 
 func _test_props() -> void:
 	var props: Node2D = _game.sea.props
-	_check(props._pool.size() == 18 and props.z_index == 17 and _game.sea.front.z_index == Z_LAYER.SEA_FRONT, "all drift cards load below front foam")
-	var injected := preload("res://scenes/sea_props.gd").new()
-	var entries: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json").sea_props
-	var example: Dictionary = entries.values().front().duplicate()
-	injected.setup(_game.sea.rules.ecology.debris, {"fixture_only": example}, _game.sea.scenery.surface)
-	_check(injected._pool.size() == 1 and injected._pool[0].rect.position.y == -121, "virtual manifest entry uses the same bottom-center loading path")
-	injected.free()
+	_check(props._pool.size() == 18 and props.z_index == Z_LAYER.SEA_BACK and props._front.z_index == Z_LAYER.SEA_FRONT, "all PNGs auto-discovered across four wave lines")
+	for band in 4:
+		var prior_end := -INF
+		for item: Dictionary in props.visible_props(band):
+			var x: float = item.position.x
+			_check(item.rect.position.y == -121 and is_equal_approx(item.position.y, _game.sea.scenery.surface(x, band)), "fixed waterline pivot on band %d" % band)
+			_check(x - item.half_width >= prior_end, "scaled prop extents do not overlap")
+			prior_end = x + item.half_width
+			if band == 3:
+				var world_x: float = x + props._world.position.x
+				_check(world_x + item.half_width <= props._hull_span.x or world_x - item.half_width >= props._hull_span.y, "front prop stays outboard")
 	_view.set_art_whitebox_mode(true)
 	_check(not props.is_visible_in_tree() and not _view._art_cell_sprites[LEFT].visible, "F3 hides world art")
 	_view.set_art_whitebox_mode(false)

@@ -1,5 +1,8 @@
 {
 	"id": "outrigger_pontoon_1x1",
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
 	"display_name": "外挂防浪浮筒",
 	"short_name": "防浪浮筒",
 	"size": [
@@ -8,13 +11,12 @@
 	],
 	"cost": 12,
 	"weight": 1,
-	"blocking": false,
 	"speed_multiplier": 1,
 	"art_key": "outrigger_pontoon_1x1",
 	"color": "#de7a39",
 	"motif": "float",
 	"description": "两侧外缘 · 浮力 +14 · 浪压 −0.08",
-	"outer_edge_only": true,
+	"placement_zone": ["external_mount"],
 	"buoyancy_bonus": 14,
 	"span_stress_reduction": 0.08,
 	"max_per_ship": 2

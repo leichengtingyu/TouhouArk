@@ -3,6 +3,9 @@
   "cards": [
     {
       "id": "sanae_moriya_shrine_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "weight_class": "light",
       "unlock_quote": "海上也能参拜守矢神社！电路安稳的奇迹，就从这一舱开始吧。",
       "name": "守矢风祝祈雨龛",
       "display_name": "守矢风祝祈雨龛",
@@ -11,8 +14,7 @@
       "build_tab": "special",
       "size": [1, 1],
       "art_key": "sanae_moriya_shrine_1x1",
-      "blocking": true,
-      "speed_multiplier": 0.0,
+      "speed_multiplier": 1.0,
       "color": "#2F6DB5",
       "description": "所在分舱跳闸阈值 +15%（需东风谷早苗在船，每船限 1 座）",
       "cost": 12,

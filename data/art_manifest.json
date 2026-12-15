@@ -215,25 +215,5 @@
     "satori_panic": {"texture": "res://assets/sprites/crew/satori/satori_panic.png", "grid_span": [1, 1], "scale": [1, 1], "anchor": "bottom_center", "z_index": 0},
     "marisa_broom_rack_1x2": {"texture": "res://assets/sprites/blocks/signature/marisa_broom_rack_1x2.png", "grid_span": [1, 2], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 14},
     "cirno_fumo_icemaker_2x4": {"texture": "res://assets/sprites/blocks/signature/cirno_fumo_icemaker_2x4.png", "grid_span": [2, 4], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 14}
-  },
-  "sea_props": {
-    "sea_prop_barrel": {"texture": "res://assets/sprites/sea_props/sea_prop_barrel.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_brass_buoy": {"texture": "res://assets/sprites/sea_props/sea_prop_brass_buoy.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_broken_oar": {"texture": "res://assets/sprites/sea_props/sea_prop_broken_oar.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_crate": {"texture": "res://assets/sprites/sea_props/sea_prop_crate.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_frozen_frog": {"texture": "res://assets/sprites/sea_props/sea_prop_frozen_frog.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_glass_floats": {"texture": "res://assets/sprites/sea_props/sea_prop_glass_floats.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_kappa_toolbox": {"texture": "res://assets/sprites/sea_props/sea_prop_kappa_toolbox.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_lantern_buoy": {"texture": "res://assets/sprites/sea_props/sea_prop_lantern_buoy.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_lifebuoy_rope": {"texture": "res://assets/sprites/sea_props/sea_prop_lifebuoy_rope.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_message_bottle": {"texture": "res://assets/sprites/sea_props/sea_prop_message_bottle.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_mini_gap_bob": {"texture": "res://assets/sprites/sea_props/sea_prop_mini_gap_bob.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_mini_torii_drift": {"texture": "res://assets/sprites/sea_props/sea_prop_mini_torii_drift.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_plank_bundle": {"texture": "res://assets/sprites/sea_props/sea_prop_plank_bundle.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_red_basin": {"texture": "res://assets/sprites/sea_props/sea_prop_red_basin.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_saisen_drift": {"texture": "res://assets/sprites/sea_props/sea_prop_saisen_drift.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_sake_gourd": {"texture": "res://assets/sprites/sea_props/sea_prop_sake_gourd.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_teacup_saucer": {"texture": "res://assets/sprites/sea_props/sea_prop_teacup_saucer.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121},
-    "sea_prop_umbrella_karakasa": {"texture": "res://assets/sprites/sea_props/sea_prop_umbrella_karakasa.png", "anchor": "bottom_center", "scale": [0.5, 0.5], "z_index": 17, "waterline_y": 121}
   }
 }

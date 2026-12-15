@@ -10,6 +10,8 @@ var _ops: M2DeckOps = null
 var _economy: ScrapEconomy = null
 var _cycle: GameCycle = null
 var _view: GridView = null
+var _water_fx: Node2D = null
+var _support_overlay: Node2D = null
 var _controller: BuildController = null
 var _player: Player = null
 var _hazards: HazardManager = null
@@ -67,6 +69,7 @@ var run_seed: int
 ## Before entering the tree, a caller can provide a seed, path and starting mode.
 var launch_seed: Variant = null
 var launch_captain_id: StringName = &""
+var launch_difficulty_id: String = ""
 var crew_registry_override: CrewCardRegistry
 var formal_save_path := ""
 var show_navigation := false
@@ -79,6 +82,10 @@ func _ready() -> void:
 	var interactive := DisplayServer.get_name() != "headless" and get_parent() == get_tree().root
 	if not _auto_day_events_override_set and is_inside_tree():
 		_auto_day_events_enabled = (get_parent() == get_tree().root)
+	var resolved_difficulty: String = Difficulty.normalize_id(
+		launch_difficulty_id if launch_difficulty_id.strip_edges() != "" else Difficulty.default_id())
+	voyage.set_difficulty(resolved_difficulty)
+	var starting_resource_mult: float = Difficulty.mult(resolved_difficulty, "starting_resource_mult")
 	var config: Dictionary = _load_config()
 	var block_overrides: Dictionary = config.get("blocks", {}) as Dictionary
 	var block_extras: Array = (config.get("blocks_extra", []) as Array).duplicate(true)
@@ -95,9 +102,13 @@ func _ready() -> void:
 	_grid = GridModel.from_config(config)
 	# M2 的舷窗开在画布内部（甲板外缘），不是 M1 那种最外圈边界。
 	_grid.allow_interior_windows = true
+	# 分舱 BFS 在 FloodSystem.setup 时就要读到卡带的水密字段。
+	_grid.block_rules = catalog
 
 	_ops = M2DeckOps.new()
 	_ops.setup(_grid, config, true)
+	if _ops.physics != null:
+		_ops.physics.set_sink_pressure_mult(Difficulty.mult(resolved_difficulty, "sink_pressure_mult"))
 	_ops.build_initial_world(config)
 	_portals.setup(_grid, _ops, catalog)
 
@@ -124,14 +135,14 @@ func _ready() -> void:
 	_cycle = GameCycle.new()
 	_cycle.name = "GameCycle"
 	add_child(_cycle)
-	_cycle.setup(config)
+	_cycle.setup(config, Difficulty.mult(resolved_difficulty, "night_duration_mult"))
 	# M2 默认手动白昼：自由规划建筑，按“进入黑夜”再开夜。
 	_cycle.set_day_timer_enabled(bool(config.get("day_timer_enabled", false)))
 
 	_economy = ScrapEconomy.new()
 	_economy.name = "ScrapEconomy"
 	add_child(_economy)
-	_economy.setup(config, true, _cycle)
+	_economy.setup(config, true, _cycle, starting_resource_mult)
 
 	_hazards = HazardManager.new()
 	_hazards.name = "HazardManager"
@@ -140,6 +151,7 @@ func _ready() -> void:
 	_hazards.setup(config, _grid, true, _ops.get_window_cells(), _ops.get_leak_rows())
 	# 船体上限随甲板列数动态增长（为后期巨舰扩容留足上限）。
 	_hazards.bind_hull_ops(_ops)
+	_apply_difficulty_runtime()
 
 	_crew_layer = Node2D.new()
 	_crew_layer.name = "CrewLayer"
@@ -165,17 +177,32 @@ func _ready() -> void:
 	_player.bind_hazard_manager(_hazards)
 	_player.portals = _portals
 	_view.bind_deck_ops(_ops)
+	var exterior_decks := preload("res://scenes/exterior_deck_view.gd").new()
+	exterior_decks.name = "ExteriorDeckView"
+	_view.add_child(exterior_decks)
+	exterior_decks.setup(_grid, _ops)
 	_view.bind_player(_player)
 	_view.bind_hazard_manager(_hazards)
 	_view.bind_crew_layer(_crew_layer)
+	_water_fx = preload("res://scenes/cabin_water_fx.gd").new()
+	_water_fx.name = "CabinWaterFX"
+	_view.add_child(_water_fx)
+	_water_fx.setup(_grid, _view, _flood, _player, _crew_layer)
+	_water_fx.set_environment_source(_water_fx_environment)
+	_water_fx.set_wading_source(_water_fx_wading_cells)
 
 	_crew = CrewSystem.new()
 	_crew.portals = _portals
 	_crew.setup(_grid, _ops, _flood, _hazards, _player, crew_registry_override,
 		launch_captain_id, voyage.config.get("default_captain_id", ""), voyage.config.get("crew_slots", {}))
 	var bonus: Dictionary = _crew.get_captain_card().get("captain_start_bonus", {})
-	_economy.add_scrap(bonus.get("scrap", 0), &"captain_start")
-	_economy.add_spirit_jade(bonus.get("spirit_jade", 0), &"captain_start")
+	var start_mult: float = Difficulty.mult(voyage.difficulty_id, "starting_resource_mult")
+	_economy.add_scrap(
+		roundi(float(bonus.get("scrap", 0)) * start_mult) if not is_equal_approx(start_mult, 1.0) else int(bonus.get("scrap", 0)),
+		&"captain_start")
+	_economy.add_spirit_jade(
+		roundi(float(bonus.get("spirit_jade", 0)) * start_mult) if not is_equal_approx(start_mult, 1.0) else int(bonus.get("spirit_jade", 0)),
+		&"captain_start")
 
 	_controller = BuildController.new()
 	_controller.name = "BuildController"
@@ -183,6 +210,11 @@ func _ready() -> void:
 	_controller.setup(_grid, _view, catalog)
 	_controller.setup_m2(_ops, _economy)
 	_controller.set_phase(_cycle.phase)
+	# 白昼默认无工具态：左键用于角色点击寻路；选中/切换建造工具后才优先建造。
+	var default_tool_id: StringName = _controller.get_selected_id()
+	_controller.set_mode(BuildController.BuildMode.NONE)
+	if default_tool_id != &"":
+		_controller.select_block(default_tool_id)
 
 	_hud = SandboxHud.new()
 	_hud.name = "Hud"
@@ -190,12 +222,17 @@ func _ready() -> void:
 	_hud.setup(catalog, _cycle)
 	_hud.enable_m2(config)
 	_hud.set_selected_block(_controller.get_selected_id())
+	_hud.sync_build_mode(_controller.get_mode())
 	_flood.capsize_crisis = is_capsize_crisis
 	_hud.bind_crew_system(_crew)
 	_hud.bind_crew_strip_view(_view)
 	_hud.bind_hazard_manager(_hazards)
 	_hud.bind_grid(_grid)
 	_hud.add_child(ShipReadout.new(_ops.physics, _controller))
+	_support_overlay = preload("res://scenes/structural_support_overlay.gd").new()
+	_support_overlay.name = "StructuralSupportOverlay"
+	_view.add_child(_support_overlay)
+	_support_overlay.setup(_grid, _ops, _view, _controller)
 
 	_weather = WeatherSystem.new()
 	run_seed = int(config.get("weather_seed", WeatherSystem.DEFAULT_RUN_SEED)) if launch_seed == null else int(launch_seed)
@@ -231,6 +268,7 @@ func _ready() -> void:
 		add_child(_camera)
 	# 确保 CameraRig 在子节点末位，优先于 BuildController 处理右键拖拽与缩放阈值。
 	move_child(_camera, get_child_count() - 1)
+	_camera.top_level = true
 	_camera.setup(_grid, _player)
 
 	_undo_stack = BuildUndoStack.new()
@@ -250,9 +288,11 @@ func _ready() -> void:
 	EventBus.event_modal_opened.connect(_on_event_modal_opened)
 	EventBus.event_modal_closed.connect(_on_event_modal_closed)
 	EventBus.compartment_topology_changed.connect(_on_compartment_topology_changed)
+	EventBus.crew_member_selected.connect(_on_crew_member_selected)
 	if _hud.get_day_actions() != null:
 		_hud.get_day_actions().salvage_requested.connect(perform_day_salvage)
 		_hud.get_day_actions().prayer_requested.connect(perform_day_prayer)
+	_hud.set_difficulty(resolved_difficulty)
 
 	_refresh_highlight()
 	_fit_view()
@@ -271,6 +311,7 @@ func _ready() -> void:
 	feedback.setup(self)
 	_cycle.start()
 	_view.add_child(hull)
+	sea.top_level = true
 	add_child(sea)
 	sea.setup(self)
 	_reset_day_actions_for_new_day()
@@ -284,12 +325,86 @@ func _ready() -> void:
 
 
 ## m1_config 作底，m2_config 覆盖。
+func apply_draft_offset(offset: float) -> void:
+	position.y += offset - _camera.draft_offset
+	_camera.set_draft_offset(offset)
+
+
+## 舱内水面的环境能量：风暴天气、船体摇晃与吃水越深，波纹越活跃。
+func _water_fx_environment() -> float:
+	var energy: float = 0.0
+	if _weather != null and _weather.is_active():
+		energy += 0.45
+	if _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT:
+		energy += 0.20
+	if _ops != null and _ops.physics != null:
+		var physics: ShipPhysics = _ops.physics
+		energy += clampf((physics.wave - 1.0) / 0.6, 0.0, 1.0) * 0.45
+		energy += clampf(physics.flood_fraction, 0.0, 1.0) * 0.35
+	return clampf(energy, 0.0, 1.0)
+
+
+## 蹚水格：主角与同伴所在的格子会局部增强波纹。
+func _water_fx_wading_cells() -> Array:
+	var cells: Array = []
+	if _grid == null:
+		return cells
+	if _player != null and is_instance_valid(_player):
+		cells.append(_grid.world_to_cell(_player.get_body_center()))
+	if _crew_layer != null and is_instance_valid(_crew_layer):
+		for actor in _crew_layer.get_children():
+			if actor is CompanionActor:
+				cells.append(_grid.world_to_cell(actor.position))
+	return cells
+
+
+func _on_crew_member_selected(card_id: StringName) -> void:
+	for id: Variant in _companion_actors.keys():
+		var actor: CompanionActor = _companion_actors[id] as CompanionActor
+		if actor != null and is_instance_valid(actor):
+			actor.set_selected(id as StringName == card_id)
+
+
 func _load_config() -> Dictionary:
 	var config: Dictionary = ConfigLoader.load_dict(M1_CONFIG_PATH)
 	var m2_config: Dictionary = ConfigLoader.load_dict(M2_CONFIG_PATH)
 	config.merge(m2_config, true)
 	ShipPhysics.configure(config)
 	return config
+
+
+func get_difficulty_id() -> String:
+	return voyage.difficulty_id
+
+
+## 局内/读档切换难度：只刷新相对倍率与物理压力，不重发初始资源、不改已存档的夜晚时长。
+func apply_difficulty(id: String) -> void:
+	voyage.set_difficulty(id)
+	_apply_difficulty_runtime()
+
+
+func _apply_difficulty_runtime() -> void:
+	if voyage == null:
+		return
+	var id: String = voyage.difficulty_id
+	if _flood != null:
+		_flood.remove_stat_modifiers_by_source(&"difficulty")
+		var leak_mult: float = Difficulty.mult(id, "leak_rate_mult")
+		if not is_equal_approx(leak_mult, 1.0):
+			_flood.set_stat_modifier(&"difficulty", FloodSystem.STAT_LEAK_INFLOW_RATE,
+				ModifierStack.Op.MULT, leak_mult - 1.0)
+	if _hazards != null:
+		_hazards.remove_stat_modifiers_by_source(&"difficulty")
+		var hazard_mult: float = Difficulty.mult(id, "hazard_rate_mult")
+		if not is_equal_approx(hazard_mult, 1.0):
+			_hazards.set_stat_modifier(&"difficulty", &"spawn_rate_mult",
+				ModifierStack.Op.MULT, hazard_mult - 1.0)
+	if _ops != null and _ops.physics != null:
+		_ops.physics.set_sink_pressure_mult(Difficulty.mult(id, "sink_pressure_mult"))
+		if _flood != null:
+			_ops.physics.update_water(_flood.get_compartments(), _flood.get_stat_modifier_stack())
+	if _hud != null:
+		_hud.set_difficulty(id)
 
 
 ## 主沙盒运行态由 CameraRig 统一接管视口适配与缩放，GridView 与 HazardManager 保持 1:1 世界坐标。
@@ -347,7 +462,15 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 		_portal_overlay.clear_flashes()
 	if new_phase == GameCycle.Phase.NIGHT:
 		next_weather = &""
-	_player.set_active(new_phase == GameCycle.Phase.NIGHT)
+	if new_phase == GameCycle.Phase.DAY:
+		_player.set_active(false)
+		_player.set_day_controllable(true)
+	elif new_phase == GameCycle.Phase.NIGHT:
+		_player.set_day_controllable(false)
+		_player.set_active(true)
+	else:
+		_player.set_active(false)
+		_player.set_day_controllable(false)
 	if new_phase == GameCycle.Phase.NIGHT:
 		_controller.warn_if_no_power()
 		# 白天点选生成的破口在 FloodSystem 入夜清表后重新登记。
@@ -472,6 +595,8 @@ func _process(delta: float) -> void:
 		_crew.advance(sim_dt)
 	if _flood != null:
 		_flood.advance(sim_dt)
+		if _water_fx != null and is_instance_valid(_water_fx):
+			_water_fx.advance(sim_dt)
 		if _cycle.phase != GameCycle.Phase.SUMMARY and voyage.tick(water_ratio(), sim_dt):
 			_finish("game_over", "capsized")
 			return
@@ -486,6 +611,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_event_modal_open():
 		if is_inside_tree() and get_viewport() != null:
 			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		if (_cycle == null or _cycle.phase != GameCycle.Phase.DAY or _navigation_blocked
+				or _controller == null or _player == null
+				or _controller.get_mode() != BuildController.BuildMode.NONE):
+			return
+		if debug_panel != null and debug_panel.tool != debug_panel.Tool.NONE:
+			return
+		var target: Vector2i = _controller.pick_target(event.position)
+		var path: Array[Vector2i] = CrewNavigator.find_path(
+			_grid, _ops, _player.get_grid_cell(), target)
+		if path.size() > 1 and _player.set_day_path(path):
+			if is_inside_tree() and get_viewport() != null:
+				get_viewport().set_input_as_handled()
 		return
 	if _crew == null or not (event is InputEventKey):
 		return
@@ -538,8 +677,35 @@ func _sync_companion_actors() -> void:
 				actor.set_same_cell_slot(state.same_cell_slot_index, state.same_cell_slot_count)
 			actor.set_panic(_flood != null and _flood.is_power_tripped())
 			actor.sync_from_state()
+	_layout_bubble_stacks()
 	if _hud != null:
 		_hud.refresh_crew_strip()
+
+
+## 靠近重叠且正在显示气泡的同伴，按可见气泡做轻量垂直错位避让。
+func _layout_bubble_stacks() -> void:
+	var entries: Array[Dictionary] = []
+	for card_id: Variant in _companion_actors.keys():
+		var actor: CompanionActor = _companion_actors[card_id] as CompanionActor
+		if actor == null or not is_instance_valid(actor):
+			continue
+		actor.set_bubble_stack_level(0)
+		if actor.is_bubble_visible():
+			entries.append({"actor": actor, "x": actor.position.x, "y": actor.position.y, "level": 0})
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if not is_equal_approx(float(a["y"]), float(b["y"])):
+			return float(a["y"]) < float(b["y"])
+		return float(a["x"]) < float(b["x"]))
+	for i in entries.size():
+		var current: Dictionary = entries[i]
+		var level: int = 0
+		for j in range(i):
+			var other: Dictionary = entries[j]
+			if absf(float(other["x"]) - float(current["x"])) < CompanionActor.BUBBLE_WIDTH \
+					and absf(float(other["y"]) - float(current["y"])) < float(_grid.cell_size) * 0.8:
+				level = maxi(level, int(other["level"]) + 1)
+		current["level"] = level
+		(current["actor"] as CompanionActor).set_bubble_stack_level(level)
 
 
 func get_companion_actor(card_id: StringName) -> CompanionActor:
@@ -720,9 +886,9 @@ func _evaluate_hazard_night_jade_reward() -> void:
 	voyage.survived_days += 1
 	if not voyage.climax(_cycle.day_index):
 		return
-	var rewards: Dictionary = voyage.config.climax_rewards
-	var base := int(rewards.survive_spirit_jade)
-	var bonus := 0 if voyage.night_damaged else int(rewards.no_damage_bonus_spirit_jade)
+	var reward: Dictionary = voyage.climax_reward(_cycle.day_index, not voyage.night_damaged)
+	var base := int(reward.get("base", 0))
+	var bonus := int(reward.get("bonus", 0))
 	_economy.add_spirit_jade(base + bonus, &"hazard_night_reward")
 	voyage.jade_earned += base + bonus
 	feedback.bonus = bonus
@@ -761,6 +927,8 @@ func _exit_tree() -> void:
 	_clear_prayer_buffs()
 	if EventBus.compartment_topology_changed.is_connected(_on_compartment_topology_changed):
 		EventBus.compartment_topology_changed.disconnect(_on_compartment_topology_changed)
+	if EventBus.crew_member_selected.is_connected(_on_crew_member_selected):
+		EventBus.crew_member_selected.disconnect(_on_crew_member_selected)
 	if EventBus.event_modal_opened.is_connected(_on_event_modal_opened):
 		EventBus.event_modal_opened.disconnect(_on_event_modal_opened)
 	if EventBus.event_modal_closed.is_connected(_on_event_modal_closed):
@@ -821,6 +989,8 @@ func _on_player_repair_held(delta: float) -> void:
 
 func _on_build_mode_changed(_mode: int) -> void:
 	_refresh_highlight()
+	if _player != null and _mode != BuildController.BuildMode.NONE:
+		_player.clear_day_path()
 
 
 func _on_grid_changed() -> void:
@@ -857,6 +1027,8 @@ func _refresh_highlight() -> void:
 			cells = _ops.get_buildable_upper_cells()
 		BuildController.BuildMode.BUILD_PLATFORM:
 			cells = _ops.get_buildable_platform_cells()
+		BuildController.BuildMode.CANTILEVER:
+			cells = _ops.get_buildable_cantilever_cells()
 		_:
 			cells = []
 	_view.set_highlight_cells(cells)
@@ -894,7 +1066,9 @@ func export_state() -> Dictionary:
 	weather.run_seed = str(weather.run_seed)
 	events.run_seed = str(events.run_seed)
 	weather.rng_state = str(weather.rng_state)
-	return {"version": 1, "run_seed": str(run_seed), "voyage": voyage.export_state(), "ship": _undo_stack.capture_snapshot("debug"), "cycle": _cycle.serialize(),
+	return {"version": 1, "run_seed": str(run_seed), "difficulty_id": voyage.difficulty_id,
+		"voyage": voyage.export_state(), "ship": _undo_stack.capture_snapshot("debug"), "cycle": _cycle.serialize(),
+		"permanent_run_exclusive_locks": _grid.permanent_run_exclusive_locks.duplicate(),
 		"report": _hud.export_report(), "crew": _crew.export_state(), "weather": weather, "events": events,
 		"actions": export_day_actions_state(), "hazards": _hazards.export_state(), "player": _player.export_state(),
 		"start_hull": _night_start_hull, "surged": _flood.export_surged_windows(),
@@ -912,6 +1086,17 @@ func import_state(data: Dictionary) -> bool:
 		return false
 	if not data.ship.has_all(["grid", "deck_ops", "economy", "flood"]) or not data.cycle.has_all(["phase", "day_index"]):
 		return false
+	if not preload("res://core/save_manager.gd").valid_exclusive_locks(data.get("permanent_run_exclusive_locks", {})):
+		return false
+	var voyage_data: Variant = data.get("voyage", {})
+	var fallback_difficulty: String = "normal"
+	if voyage_data is Dictionary:
+		fallback_difficulty = str((voyage_data as Dictionary).get("difficulty_id", "normal"))
+	var loaded_difficulty: String = Difficulty.normalize_id(
+		str(data.get("difficulty_id", fallback_difficulty)))
+	voyage.set_difficulty(loaded_difficulty)
+	if _ops != null and _ops.physics != null:
+		_ops.physics.set_sink_pressure_mult(Difficulty.mult(loaded_difficulty, "sink_pressure_mult"))
 	# 直接还原各子系统，避免广播阶段切换导致重抽、黎明扣血或重复发奖。
 	_hazards.clear_all_hazards()
 	_player.set_active(false)
@@ -919,11 +1104,17 @@ func import_state(data: Dictionary) -> bool:
 	if not _undo_stack.restore_snapshot(data.ship) or not _cycle.deserialize(data.cycle):
 		restoring = false
 		return false
+	# 旧档外挂件可能仍挂在旧版船舷格：读取后自动对齐到新的舷侧挂槽。
+	if _ops.reconcile_external_mounts() > 0:
+		_view.sync_block_visual_positions()
+		_view.refresh_cells()
+	_grid.permanent_run_exclusive_locks = data.get("permanent_run_exclusive_locks", {}).duplicate()
 	if not data.ship.grid.has("edges"):
 		data = data.duplicate(true)
 		preload("res://core/legacy_cabin_layout.gd").migrate_actors(data, _grid, _ops, _player)
 	_portal_overlay.clear_flashes()
 	voyage.import_state(data.get("voyage", {}))
+	voyage.set_difficulty(loaded_difficulty)
 	run_seed = int(data.get("run_seed", data.events.get("run_seed", run_seed)))
 	if not data.has("voyage"):
 		voyage.survived_days = _cycle.day_index - 1 + int(_cycle.phase == GameCycle.Phase.SUMMARY)
@@ -932,6 +1123,7 @@ func import_state(data: Dictionary) -> bool:
 	_undo_stack.clear()
 	_controller.set_phase(_cycle.phase)
 	_view.set_phase(_cycle.phase)
+	_hud.sync_build_mode(_controller.get_mode())
 	_flood.restore_phase(_cycle.phase, data.surged)
 	for actor: CompanionActor in _companion_actors.values():
 		actor.queue_free()
@@ -940,8 +1132,18 @@ func import_state(data: Dictionary) -> bool:
 	_crew.set_phase(_cycle.phase)
 	_event_system.import_state(data.events)
 	_crew.import_state(data.crew)
-	_player.set_active(_cycle.phase == GameCycle.Phase.NIGHT)
+	if _cycle.phase == GameCycle.Phase.DAY:
+		_player.set_active(false)
+		_player.set_day_controllable(true)
+	elif _cycle.phase == GameCycle.Phase.NIGHT:
+		_player.set_day_controllable(false)
+		_player.set_active(true)
+	else:
+		_player.set_active(false)
+		_player.set_day_controllable(false)
 	_player.import_state(data.player)
+	if not data.ship.grid.has("platform_edges") and not _player.is_moving():
+		_player.settle_for_new_day()
 	_hud.refresh_crew_strip()
 	refresh_roster()
 	_sync_night_pressure_context()
@@ -951,12 +1153,15 @@ func import_state(data: Dictionary) -> bool:
 	_night_start_hull = int(data.start_hull)
 	next_weather = StringName(data.next_weather)
 	import_day_actions_state(data.actions)
+	_apply_difficulty_runtime()
 	feedback.restore_stats(data.get("night_stats", {}))
 	night_speed_mult = 2.0 if _cycle.phase == GameCycle.Phase.NIGHT and data.get("night_speed") == 2.0 else 1.0
 	set_night_paused(data.paused)
 	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
 	_camera.snap_to_target()
 	sea.sync_state()
+	if _water_fx != null and is_instance_valid(_water_fx):
+		_water_fx.sync_now()
 	_refresh_highlight()
 	restoring = false
 	voyage.last_hull = _hazards.get_hull()

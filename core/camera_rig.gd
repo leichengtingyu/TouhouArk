@@ -35,6 +35,9 @@ const CAMERA_CONFIG: Dictionary = {
 	"smooth_speed": 10.0,
 	"pan_clamp_padding": 160.0,
 	"follow_sea_margin": 192.0,
+	## 深吃水底边安全留白：船体与龙骨整体下降时，镜头只下跟到船底仍高于该留白。
+	"draft_bottom_reserve": 80.0,
+	"draft_bottom_extent": 0.0,
 }
 
 var _config: Dictionary = CAMERA_CONFIG.duplicate(true)
@@ -56,6 +59,7 @@ var _target_position: Vector2 = Vector2.ZERO
 var _target_zoom: float = 1.0
 var _last_emitted_zoom: float = -1.0
 var _signals_connected: bool = false
+var _draft_dirty: bool = false
 
 
 func _ready() -> void:
@@ -222,6 +226,14 @@ func get_target_zoom() -> float:
 	return _target_zoom
 
 
+## 船体吃水下降位移变化时由场景调用；下一帧重新计算安全框与底边约束。
+func set_draft_offset(offset: float) -> void:
+	if is_equal_approx(offset, draft_offset):
+		return
+	draft_offset = offset
+	_draft_dirty = true
+
+
 ## 网格拓扑变化时刷新总览安全框（如果玩家没有手动锁定或处于总览模式）。
 func on_hull_changed() -> void:
 	if _mode == Mode.OVERVIEW:
@@ -230,6 +242,9 @@ func on_hull_changed() -> void:
 
 
 ## 扫描已建船体世界包围盒（覆盖所有已建甲板、龙骨、最外侧舷窗、顶檐、梯子、隔墙、平台与占格物体）。
+var draft_offset := 0.0
+
+
 func compute_hull_world_bounds() -> Rect2:
 	if _grid == null:
 		var vp: Vector2 = _resolve_viewport_size()
@@ -244,6 +259,7 @@ func compute_hull_world_bounds() -> Rect2:
 			var cell: Vector2i = Vector2i(x, y)
 			if _grid.get_cell_type(cell) == GridModel.CellType.VOID \
 					and not _grid.is_platform(cell) \
+					and not _grid.is_cantilever(cell) \
 					and not _grid.is_occupied(cell):
 				continue
 			found = true
@@ -299,6 +315,7 @@ func compute_safe_overview_frame(
 	var delta_screen: Vector2 = safe_center_screen - vp * 0.5
 	var hull_center: Vector2 = hull.position + hull.size * 0.5
 	var target_center: Vector2 = hull_center - delta_screen / maxf(target_zoom, 0.01)
+	target_center = _clamp_bottom_safety(target_center, target_zoom, hull, vp)
 
 	return {
 		"center": target_center,
@@ -328,7 +345,7 @@ func compute_follow_frame(viewport_size: Vector2 = Vector2.ZERO) -> Dictionary:
 				float(_grid.cell_size) * Player.BODY_RATIO.x * 0.5,
 				float(_grid.cell_size) * Player.BODY_RATIO.y * 0.5
 			)
-		var player_pos: Vector2 = _player.global_position if _player.is_inside_tree() else _player.position
+		var player_pos: Vector2 = _player.global_position - Vector2(0, draft_offset) if _player.is_inside_tree() else _player.position
 		focus_world = player_pos + half_body
 
 	var safe_center_screen: Vector2 = safe_rect.position + safe_rect.size * 0.5
@@ -353,6 +370,7 @@ func compute_follow_frame(viewport_size: Vector2 = Vector2.ZERO) -> Dictionary:
 		desired_center.y = clampf(desired_center.y, min_cy, max_cy)
 	else:
 		desired_center.y = (sea_rect.position.y + sea_rect.end.y) * 0.5 - delta_screen.y / maxf(target_zoom, 0.01)
+	desired_center = _clamp_bottom_safety(desired_center, target_zoom, hull, vp)
 
 	return {
 		"center": desired_center,
@@ -363,9 +381,24 @@ func compute_follow_frame(viewport_size: Vector2 = Vector2.ZERO) -> Dictionary:
 	}
 
 
+## 底边安全：深吃水时船体父节点整体向下位移，镜头同步下跟，
+## 保证 1 楼地板、底层船员与龙骨仍停留在底部工具栏之上。
+func _clamp_bottom_safety(center: Vector2, zoom_value: float, hull: Rect2, vp: Vector2) -> Vector2:
+	if draft_offset <= 0.001:
+		return center
+	var reserve: float = maxf(float(_config.get("draft_bottom_reserve", 80.0)), 0.0)
+	var extent: float = maxf(float(_config.get("draft_bottom_extent", 0.0)), 0.0)
+	var safe_zoom: float = maxf(zoom_value, 0.01)
+	var required_y: float = hull.end.y + draft_offset + extent - vp.y * 0.5 / safe_zoom + reserve / safe_zoom
+	if center.y < required_y:
+		center.y = required_y
+	return center
+
+
 ## 立即瞬移对齐目标中心与缩放（用于首帧初始化与无头自检）。
 func snap_to_target() -> void:
 	_recompute_target()
+	_draft_dirty = false
 	position = _target_position
 	zoom = Vector2(_target_zoom, _target_zoom)
 	if is_inside_tree():
@@ -376,8 +409,9 @@ func snap_to_target() -> void:
 ## 推进平滑插值（由 _process 驱动，也可在无头自检里手动步进）。
 ## 使用倒数缩放 1/z 与位置同权线性插值，确保指针锚点缩放过渡全程零抖动。
 func step(delta: float) -> void:
-	if _mode == Mode.FOLLOW:
+	if _mode == Mode.FOLLOW or _draft_dirty:
 		_recompute_target()
+		_draft_dirty = false
 	var smooth: float = maxf(float(_config["smooth_speed"]), 0.01)
 	var weight: float = 1.0 - exp(-smooth * maxf(delta, 0.0))
 	position = position.lerp(_target_position, weight)

@@ -23,6 +23,6 @@ func inset_windows(window_row: int, floor_row: int) -> Array[Vector2i]:
 		return cells
 	for x in range(left, right + 1, maxi(right - left, 1)):
 		var cell := Vector2i(x, window_row)
-		if _grid.get_cell_type(cell) == GridModel.CellType.FLOOR and not _grid.is_platform(cell):
+		if _grid.get_cell_type(cell) == GridModel.CellType.FLOOR:
 			cells.append(cell)
 	return cells

@@ -79,7 +79,7 @@ func _build_world() -> void:
 	_controller = BuildController.new()
 	add_child(_controller)
 	_controller.setup(_grid, _view, _catalog)
-	_controller.select_block(&"crate_1x1")  # 本场景要求逐列放置单格阻挡箱。
+	_controller.select_block(&"crate_1x1")
 	_controller.set_phase(_cycle.phase)
 
 	_hud = SandboxHud.new()
@@ -99,10 +99,13 @@ func _run_day(day: int) -> void:
 	_check("天数为 %d" % day, _cycle.day_index == day)
 	_check("白昼倒计时已重置", _cycle.time_left > 0.0)
 	_check("玩家冻结在出生点", _player.get_grid_cell() == Vector2i(SPAWN_COLUMN, 3) and not _player.is_active())
-	# 每天在下层甲板放一个阻挡箱，位置逐日错开，互不覆盖。
-	_check("白昼可以建造", _controller.place_at(Vector2i(day, 5)))
-	_check("方块占格已写入", _grid.is_occupied(Vector2i(day, 5)))
-	_check("方块视觉已同步", _view.has_block_visual(_grid.get_occupant_id_at(Vector2i(day, 5))))
+	# 第 1 天放 2×2 水密壁作为寻路阻断样本，之后放可通行的 1×1 防撞箱验证建造链路。
+	var place_cell: Vector2i = Vector2i(1, 4) if day == 1 else Vector2i(7 + day, 5)
+	var place_block: StringName = &"bulkhead_2x2" if day == 1 else &"crate_1x1"
+	_controller.select_block(place_block)
+	_check("白昼可以建造", _controller.place_at(place_cell))
+	_check("方块占格已写入", _grid.is_occupied(place_cell))
+	_check("方块视觉已同步", _view.has_block_visual(_grid.get_occupant_id_at(place_cell)))
 
 
 func _run_night(day: int) -> void:
@@ -131,7 +134,7 @@ func _run_night(day: int) -> void:
 			break
 		_player.advance(2.0)
 		walk_guard += 1
-	_check("被自建阻挡箱挡住", not _player.try_move(Vector2i(-1, 0)))
+	_check("被自建阻挡墙挡住", not _player.try_move(Vector2i(-1, 0)))
 	_check("阻挡来自占格数据", _grid.is_blocked(_player.get_grid_cell() + Vector2i(-1, 0)))
 
 	# 走回梯子列再爬上去
@@ -180,6 +183,7 @@ func _run_summary(day: int) -> void:
 	_check("残留危机已清场", _hazards.get_active_count() == 0)
 	_check("玩家已复位并冻结", _player.get_grid_cell() == Vector2i(SPAWN_COLUMN, 3) and not _player.is_active())
 	# 新一天在上层甲板放一个方块（与下层甲板逐日错开，互不覆盖）。
+	_controller.select_block(&"crate_1x1")
 	_check("白昼建造恢复", _controller.place_at(Vector2i(7 + day, 3)))
 	_check("新的一天战报已清除", not _hud.get_status_text().contains("本夜修复"))
 

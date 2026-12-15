@@ -698,7 +698,36 @@ func get_cell_bias_weight(cell: Vector2i, kind: StringName) -> float:
 		var zone: String = str(bias.get("zone", ""))
 		if _cell_matches_zone(cell, kind, zone):
 			weight *= float(bias.get("weight_multiplier", 1.0))
+	if kind == &"leak":
+		weight *= _structural_leak_multiplier(cell)
 	return maxf(weight, 0.0)
+
+
+## 高层结构承重对破洞抽取的倍率：仅读卡带聚合结果，不判断具体方块 ID。
+func _structural_leak_multiplier(cell: Vector2i) -> float:
+	if _ops == null or _ops.physics == null:
+		return 1.0
+	var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
+	if deck == null:
+		return 1.0
+	return maxf(_ops.physics.get_support_hole_weight_multiplier(deck.index), 0.0)
+
+
+## 破洞候选行：底层甲板 + 配置开放的高层甲板（第 3 层及以上）。
+func _candidate_leak_rows() -> Array[int]:
+	var rows: Array[int] = _leak_rows.duplicate()
+	if _ops == null or _ops.physics == null:
+		return rows
+	var rules: Dictionary = _ops.physics.get_support_config()
+	if not bool(rules.get("upper_floor_leak_candidates", true)):
+		return rows
+	var exempt: int = _ops.physics.get_exempt_floor_count()
+	for deck: M2DeckOps.DeckInfo in _ops.get_decks():
+		if deck.index < exempt or _ops.get_built_columns(deck.index).is_empty():
+			continue
+		if not rows.has(deck.floor_row):
+			rows.append(deck.floor_row)
+	return rows
 
 
 func _cell_matches_zone(cell: Vector2i, kind: StringName, zone: String) -> bool:
@@ -887,7 +916,7 @@ func _resolve(hazard: Interactable, outcome: StringName) -> void:
 func _gather_leak_pool() -> Dictionary:
 	var free_cells: Array[Vector2i] = []
 	var crushable: Array[Vector2i] = []
-	for row: int in _leak_rows:
+	for row: int in _candidate_leak_rows():
 		for x: int in range(1, _grid.width - 1):
 			var cell: Vector2i = Vector2i(x, row)
 			if _grid.get_cell_type(cell) != GridModel.CellType.FLOOR:
@@ -994,7 +1023,7 @@ func _sum_candidate_weights(candidates: Array[Vector2i], kind: StringName) -> fl
 func _pick_weighted_cell(candidates: Array[Vector2i], kind: StringName, rng: RandomNumberGenerator) -> Vector2i:
 	if candidates.is_empty():
 		return Vector2i(-1, -1)
-	if _target_biases.is_empty():
+	if not _uses_weighted_pick(candidates, kind):
 		return candidates[rng.randi_range(0, candidates.size() - 1)]
 	var total: float = _sum_candidate_weights(candidates, kind)
 	if total <= 0.0:
@@ -1006,6 +1035,18 @@ func _pick_weighted_cell(candidates: Array[Vector2i], kind: StringName, rng: Ran
 		if acc >= roll:
 			return cell
 	return candidates[candidates.size() - 1]
+
+
+## 没有任何区域/结构倍率时维持旧的均匀抽选（不改变既有随机序列）。
+func _uses_weighted_pick(candidates: Array[Vector2i], kind: StringName) -> bool:
+	if not _target_biases.is_empty():
+		return true
+	if kind != &"leak":
+		return false
+	for cell: Vector2i in candidates:
+		if not is_equal_approx(_structural_leak_multiplier(cell), 1.0):
+			return true
+	return false
 
 
 func _is_cell_free(cell: Vector2i) -> bool:

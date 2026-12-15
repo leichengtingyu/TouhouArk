@@ -1,5 +1,10 @@
 {
 	"id": "keel_pillar_1x2",
+	"passable": true,
+	"blocks_water": false,
+	"occludes_porthole": true,
+	"art_width_ratio": 0.86,
+	"art_contrast": 0.88,
 	"display_name": "雕花龙骨柱",
 	"short_name": "龙骨柱",
 	"size": [
@@ -8,12 +13,12 @@
 	],
 	"cost": 16,
 	"weight": 3,
-	"blocking": false,
 	"speed_multiplier": 1,
 	"art_key": "keel_pillar_1x2",
 	"structure_back": true,
 	"color": "#b47141",
 	"motif": "pillar",
-	"description": "单层满高 · 外缘浪压 −0.12",
-	"span_stress_reduction": 0.12
+	"description": "单层满高 · 外缘浪压 −0.12 · 结构支撑 +3",
+	"span_stress_reduction": 0.12,
+	"structural_support": 3
 }

@@ -28,6 +28,8 @@ enum BuildMode {
 	BUILD_PARTITION = 7,
 	## 3a-fix：默认无工具态（右键轻点或再次按 X 退出工具）。
 	NONE = 8,
+	## M4：和风悬造挑台（船舷外侧水平外挑，完全排除在室内分舱之外）。
+	CANTILEVER = 9,
 }
 
 ## 悬停预览框的三种语义状态。
@@ -43,7 +45,7 @@ enum PreviewState {
 const SELECTION_KEYS: Array = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 static var selection_ids: Array = ConfigLoader.load_dict("res://data/m2_config.json")["build"]["normal_toolbar"].map(func(id: String) -> StringName: return StringName(id))
 ## 建造工具的快捷键（白昼专用；主角移动键只在黑夜生效，互不冲突）。
-const TOOL_KEYS: Array = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_X]
+const TOOL_KEYS: Array = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_X, KEY_B]
 const TOOL_MODES: Array = [
 	BuildMode.EXPAND_DECK,
 	BuildMode.BUILD_LADDER,
@@ -52,8 +54,9 @@ const TOOL_MODES: Array = [
 	BuildMode.BUILD_PLATFORM,
 	BuildMode.BUILD_PARTITION,
 	BuildMode.REMOVE,
+	BuildMode.CANTILEVER,
 ]
-const TOOL_KEY_LABELS: Array = ["Q", "W", "E", "R", "T", "Y", "X"]
+const TOOL_KEY_LABELS: Array = ["Q", "W", "E", "R", "T", "Y", "X", "B"]
 const OK: StringName = &"ok"
 const REASON_NO_SCRAP: StringName = &"not_enough_scrap"
 const REASON_NO_SPIRIT_JADE: StringName = &"not_enough_spirit_jade"
@@ -94,6 +97,7 @@ var _undo_stack: BuildUndoStack = null
 ## 绑定网格、视图与方块目录。
 func setup(grid: GridModel, view: GridView, catalog: Dictionary) -> void:
 	_grid = grid
+	_grid.block_rules = catalog
 	_view = view
 	_catalog = catalog
 
@@ -362,6 +366,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _paint_cell(cell: Vector2i) -> void:
+	if _mode == BuildMode.BUILD_PLATFORM and _grid.is_platform(_ops.platform_target(cell)):
+		return
 	_update_preview_at_cell(cell)
 	if get_preview_state(cell).state == PreviewState.OK:
 		_build_at(cell)
@@ -391,6 +397,8 @@ func _build_at(cell: Vector2i) -> void:
 			_try_toggle_floor(cell)
 		BuildMode.BUILD_PLATFORM:
 			_try_build_platform(cell)
+		BuildMode.CANTILEVER:
+			_try_build_cantilever(cell)
 		BuildMode.BUILD_PARTITION:
 			_try_build_partition(cell)
 		BuildMode.REMOVE:
@@ -446,26 +454,44 @@ func _current_definition() -> BlockDefinition:
 
 ## 鼠标所在格。统一走 GridView.screen_to_grid()，
 ## 交互层不持有任何窗口像素偏移，后续挂 Camera2D 平移 / 缩放零返工。
-var _remove_seam := Vector2i(-1, -1)
+var _remove_edge_cell := Vector2i(-1, -1)
+var _remove_edge_kind: StringName
 
 
 func pick_target(point: Vector2) -> Vector2i:
 	var local := _view.viewport_point_to_local(point)
 	var cell := _grid.world_to_cell(local)
-	_remove_seam = Vector2i(-1, -1)
+	_remove_edge_kind = &""
 	if _ops == null:
 		return cell
 	if _mode == BuildMode.BUILD_LADDER:
 		return _ops.ladder_head(cell)
+	if _mode == BuildMode.BUILD_PLATFORM:
+		return cell
 	if _mode == BuildMode.TOGGLE_FLOOR:
 		return cell if cell == _grid.floor_cell(cell) else cell + Vector2i.UP
 	var local_x := local.x / _grid.cell_size - cell.x
 	var seam := _grid.floor_cell(cell) + Vector2i(int(local_x >= 0.5), 0)
 	if _mode == BuildMode.BUILD_PARTITION:
 		return seam
-	if _mode == BuildMode.REMOVE and minf(local_x, 1.0 - local_x) <= 0.25 and _grid.bulkheads.has(seam):
-		_remove_seam = seam
-		return seam
+	if _mode == BuildMode.REMOVE:
+		var line_y := roundi(local.y / _grid.cell_size)
+		var horizontal := Vector2i(cell.x, line_y - 1)
+		var dx := absf(local.x / _grid.cell_size - seam.x)
+		var dy := absf(local.y / _grid.cell_size - line_y)
+		var wall := dx <= 0.25 and _grid.bulkheads.has(seam)
+		if dy <= 0.25 and (not wall or dy < dx):
+			if _grid.is_platform(horizontal):
+				_remove_edge_kind = M2DeckOps.REMOVE_PLATFORM
+			elif _grid.has_h_edge(horizontal) and not _grid.open_floors.has(horizontal):
+				_remove_edge_kind = M2DeckOps.REMOVE_FLOOR
+			if _remove_edge_kind != &"":
+				_remove_edge_cell = horizontal
+				return horizontal
+		if wall:
+			_remove_edge_kind = M2DeckOps.REMOVE_PARTITION
+			_remove_edge_cell = seam
+			return seam
 	return cell
 
 
@@ -482,6 +508,8 @@ func _on_selection_requested(block_id: StringName) -> void:
 
 
 func _check_furniture(cell: Vector2i, card: BlockDefinition) -> StringName:
+	if _grid.is_exclusive_locked(card):
+		return &"permanent_exclusive_lock"
 	var reason := FurnitureSpace.check(_grid, _ops, cell, card)
 	if reason == &"open_sky":
 		return reason
@@ -490,9 +518,9 @@ func _check_furniture(cell: Vector2i, card: BlockDefinition) -> StringName:
 		return REASON_MAX_PER_SHIP
 	if reason != OK:
 		return reason
-	if card.portal_link.enabled and not CrewNavigator.can_stand(_grid, _ops, cell, card.wall_mounted):
+	if card.portal_link.enabled and not CrewNavigator.can_stand(_grid, _ops, cell):
 		return GridModel.REASON_BLOCKED_CELL
-	if _ops != null and card.slot_layer == GridModel.SLOT_FLOOR_SOLID and (card.blocking or (_ops.furniture_step(card) > 0 and not card.structure_back)):
+	if _ops != null and card.slot_layer == GridModel.SLOT_FLOOR_SOLID and (not card.passable or (_ops.furniture_step(card) > 0 and not card.structure_back)):
 		for i in card.occupied_size().y:
 			var row := cell.y + i * _ops.furniture_step(card)
 			if _actor_cell.y == row and _actor_cell.x >= cell.x and _actor_cell.x < cell.x + card.size.x:
@@ -510,6 +538,8 @@ func _update_preview() -> void:
 func _update_preview_at_cell(cell: Vector2i) -> void:
 	if _grid == null or _view == null:
 		return
+	if _mode == BuildMode.BUILD_PLATFORM and _ops != null:
+		cell = _ops.platform_target(cell)
 	if not _enabled or _mode == BuildMode.NONE:
 		_view.hide_preview()
 		_emit_preview(PreviewState.OK, cell, OK, M2DeckOps.DETAIL_NONE)
@@ -523,9 +553,13 @@ func _update_preview_at_cell(cell: Vector2i) -> void:
 		return
 
 	var preview: Dictionary = get_preview_state(cell)
-	var removing := _mode == BuildMode.REMOVE and cell == _remove_seam and _grid.bulkheads.has(cell)
-	if _mode in [BuildMode.TOGGLE_FLOOR, BuildMode.BUILD_PARTITION] or removing:
-		_view.set_edge_preview(cell, _mode != BuildMode.TOGGLE_FLOOR, preview.state, removing)
+	var edge := _picked_removal_edge(cell)
+	if edge != &"" or _mode in [BuildMode.TOGGLE_FLOOR, BuildMode.BUILD_PARTITION, BuildMode.BUILD_PLATFORM]:
+		var vertical := edge == M2DeckOps.REMOVE_PARTITION or _mode == BuildMode.BUILD_PARTITION
+		var removing := edge != &"" or (_mode == BuildMode.BUILD_PARTITION and _grid.bulkheads.has(cell)) \
+			or (_mode == BuildMode.BUILD_PLATFORM and _grid.is_platform(cell)) \
+			or (_mode == BuildMode.TOGGLE_FLOOR and _grid.has_h_edge(cell) and not _grid.open_floors.has(cell))
+		_view.set_edge_preview(cell, vertical, preview.state, removing)
 	else:
 		_view.set_preview(preview["origin"], preview["size"], int(preview["state"]))
 	_emit_preview(
@@ -541,6 +575,8 @@ func _update_preview_at_cell(cell: Vector2i) -> void:
 ## - 琥珀黄（PreviewState.NO_SCRAP）：位置与结构完全合法，但当前废料不足；
 ## - 红色（PreviewState.BAD）：结构违规、越界或被占用。
 func get_preview_state(cell: Vector2i) -> Dictionary:
+	if _mode == BuildMode.BUILD_PLATFORM and _ops != null:
+		cell = _ops.platform_target(cell)
 	var shape: Dictionary = _preview_shape(cell)
 	var result: Dictionary = {
 		"state": PreviewState.BAD,
@@ -584,7 +620,52 @@ func get_preview_state(cell: Vector2i) -> Dictionary:
 			result["reason"] = REASON_NO_SPIRIT_JADE
 	else:
 		result["state"] = PreviewState.OK
+	result["support_warning"] = get_support_preview_warning(cell)
 	return result
+
+
+## 扩建/拆除预览的温和结构承重预警（只预览，不阻断任何建造）。
+func get_support_preview_warning(cell: Vector2i) -> String:
+	if _grid == null or _ops == null or _ops.physics == null or not _grid.is_in_bounds(cell):
+		return ""
+	var physics: ShipPhysics = _ops.physics
+	var rules: Dictionary = physics.get_support_config()
+	if rules.is_empty():
+		return ""
+	match _mode:
+		BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER:
+			var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
+			if deck == null or deck.index < physics.get_exempt_floor_count():
+				return ""
+			if _ops.get_built_columns(deck.index).has(cell.x):
+				return ""
+			var per_column: float = maxf(float(rules.get("required_per_column", 1.0)), 0.0)
+			var predicted_required: float = physics.get_required_support(deck.index) + per_column
+			if predicted_required > physics.get_provided_support(deck.index) + 0.0001:
+				return physics.get_preview_shortfall_text()
+		BuildMode.REMOVE:
+			var info: Dictionary = _removal_info_at(cell)
+			if StringName(info.get("type", &"")) != M2DeckOps.REMOVE_FURNITURE:
+				return ""
+			var ids: Array = info.get("occupant_ids", [])
+			if ids.is_empty():
+				return ""
+			var occupant: GridModel.Occupant = _grid.get_occupant(int(ids[0]))
+			if occupant == null:
+				return ""
+			var card: BlockDefinition = _catalog.get(occupant.block_type)
+			if card == null or card.structural_support <= 0.0:
+				return ""
+			var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(occupant.origin.y)
+			if deck == null:
+				return ""
+			var upper_floor: int = deck.index + 1
+			if physics.is_floor_undersupported(upper_floor):
+				return ""
+			var predicted_provided: float = physics.get_provided_support(upper_floor) - card.structural_support
+			if physics.get_required_support(upper_floor) > predicted_provided + 0.0001:
+				return physics.get_removed_support_warning()
+	return ""
 
 
 ## 当前模式下预览框的落点与尺寸。
@@ -608,7 +689,10 @@ func _preview_shape(cell: Vector2i) -> Dictionary:
 				var box := FurnitureSpace.visual_bounds(occ.origin, occ.size, occ.row_step)
 				origin = box.position
 				size = box.size
-		BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER, BuildMode.BUILD_PARTITION:
+			elif _ops != null and _grid.ladders.has(_ops.ladder_head(cell)) and _picked_removal_edge(cell) == &"":
+				origin = _ops.ladder_head(cell)
+				size = Vector2i(1, 2)
+		BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER, BuildMode.BUILD_PARTITION, BuildMode.BUILD_LADDER:
 			if _ops != null:
 				var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
 				if deck != null:
@@ -629,7 +713,9 @@ func _mode_cost(cell: Vector2i) -> int:
 		BuildMode.TOGGLE_FLOOR:
 			return 0
 		BuildMode.BUILD_PLATFORM:
-			return _ops.get_cost_platform()
+			return 0 if _grid.is_platform(_ops.platform_target(cell)) else _ops.get_cost_platform()
+		BuildMode.CANTILEVER:
+			return _ops.get_cost_cantilever()
 		BuildMode.BUILD_PARTITION:
 			return _ops.get_cost_partition()
 		BuildMode.BUILD_UPPER:
@@ -680,11 +766,16 @@ func _check_current_mode(cell: Vector2i) -> StringName:
 		BuildMode.BUILD_PLATFORM:
 			if _ops == null:
 				return M2DeckOps.ERR_WRONG_ROW
-			return _ops.check_build_platform(cell)
+			var head := _ops.platform_target(cell)
+			return _ops.platform_removal(head).reason if _grid.is_platform(head) else _ops.check_build_platform(head)
+		BuildMode.CANTILEVER:
+			if _ops == null:
+				return M2DeckOps.ERR_WRONG_ROW
+			return _ops.check_build_cantilever(cell)
 		BuildMode.BUILD_PARTITION:
 			if _ops == null:
 				return M2DeckOps.ERR_WRONG_ROW
-			return _ops.check_build_partition(cell)
+			return OK if _grid.bulkheads.has(cell) else _ops.check_build_partition(cell)
 		BuildMode.BUILD_UPPER:
 			if _ops == null:
 				return M2DeckOps.ERR_WRONG_ROW
@@ -700,6 +791,18 @@ func _check_current_mode(cell: Vector2i) -> StringName:
 			if definition == null:
 				return GridModel.REASON_INVALID_SIZE
 			return _check_furniture(FurnitureSpace.placement_origin(_ops, cell, definition), definition)
+
+
+func _is_exterior_placement(card: BlockDefinition, cell: Vector2i) -> bool:
+	if card == null or _grid == null or _ops == null:
+		return false
+	if card.allows_zone("roof") and _ops.is_roof_cell(cell):
+		return true
+	if card.allows_zone("external_mount") and _ops.is_external_mount_cell(cell):
+		return true
+	if card.allows_zone("cantilever") and _grid.is_cantilever(cell):
+		return true
+	return false
 
 
 func _check_furniture_constraints(cell: Vector2i, definition: BlockDefinition) -> StringName:
@@ -767,7 +870,8 @@ func place_at(cell: Vector2i) -> bool:
 		definition.id,
 		definition.slot_layer,
 		definition.traits,
-		_ops.furniture_step(definition) if _ops != null else 1
+		_ops.furniture_step(definition) if _ops != null else 1,
+		_is_exterior_placement(definition, cell)
 	)
 	if occupant_id == GridModel.NO_OCCUPANT:
 		# 只有真的扣过钱才回滚：没有扣款就没有退款，绝不凭空加废料/奉纳玉。
@@ -778,6 +882,8 @@ func place_at(cell: Vector2i) -> bool:
 		EventBus.placement_rejected.emit(GridModel.REASON_OCCUPIED, cell, definition.size)
 		return false
 
+	if definition.exclusive_lock_mode == "permanent_run":
+		_grid.permanent_run_exclusive_locks[definition.exclusive_group] = str(definition.id)
 	_push_undo_snapshot(undo_snap)
 	var occupant: GridModel.Occupant = _grid.get_occupant(occupant_id)
 	if occupant != null:
@@ -917,7 +1023,10 @@ func _try_toggle_floor(cell: Vector2i) -> bool:
 func _try_build_platform(cell: Vector2i) -> bool:
 	if not _enabled or _ops == null or _economy == null:
 		return false
-	var reason: StringName = _ops.check_build_platform(cell)
+	var head := _ops.platform_target(cell)
+	if _grid.is_platform(head):
+		return _try_remove_m2(head, M2DeckOps.REMOVE_PLATFORM)
+	var reason: StringName = _ops.check_build_platform(head)
 	if reason != M2DeckOps.OK:
 		EventBus.placement_rejected.emit(reason, cell, Vector2i(1, 1))
 		return false
@@ -931,9 +1040,27 @@ func _try_build_platform(cell: Vector2i) -> bool:
 	)
 
 
+func _try_build_cantilever(cell: Vector2i) -> bool:
+	if not _enabled or _ops == null or _economy == null:
+		return false
+	var reason: StringName = _ops.check_build_cantilever(cell)
+	if reason != M2DeckOps.OK:
+		EventBus.placement_rejected.emit(reason, cell, Vector2i(1, 1))
+		return false
+	return _pay_and_apply(
+		_ops.get_cost_cantilever(),
+		func() -> bool: return _ops.apply_build_cantilever(cell),
+		cell,
+		Vector2i(1, 1),
+		"挑出外部挑台"
+	)
+
+
 func _try_build_partition(cell: Vector2i) -> bool:
 	if not _enabled or _ops == null or _economy == null:
 		return false
+	if _grid.bulkheads.has(_ops.normalize_cell(cell)):
+		return remove_partition(_ops.normalize_cell(cell))
 	var reason: StringName = _ops.check_build_partition(cell)
 	if reason != M2DeckOps.OK:
 		EventBus.placement_rejected.emit(reason, cell, Vector2i(1, 2))
@@ -974,11 +1101,23 @@ func _try_build_upper_deck(cell: Vector2i) -> bool:
 ## M2 拆除管线：家具 100%、扩建甲板 80%、梯子 / 高架平台 80%，
 ## 拆楼板打通挑高返还 0。
 ## 悬停预览与左键点击都走 _removal_info_at()，保证判定完全一致。
-func _removal_info_at(cell: Vector2i) -> Dictionary:
+func _picked_removal_edge(cell: Vector2i) -> StringName:
+	return _remove_edge_kind if _mode == BuildMode.REMOVE and cell == _remove_edge_cell else &""
+
+
+func _removal_info_at(cell: Vector2i, edge: StringName = &"") -> Dictionary:
 	if _ops == null:
 		return {"type": &"none", "reason": M2DeckOps.ERR_NO_TARGET, "refund": 0, "cost": 0}
-	if cell == _remove_seam and _grid.bulkheads.has(cell):
-		return {"type": M2DeckOps.REMOVE_PARTITION, "reason": OK, "refund": 0, "cost": 0}
+	if edge == &"":
+		edge = _picked_removal_edge(cell)
+	match edge:
+		M2DeckOps.REMOVE_PARTITION:
+			return {"type": edge, "reason": OK if _grid.bulkheads.has(cell) else M2DeckOps.ERR_NO_TARGET, "refund": 0, "cost": 0}
+		M2DeckOps.REMOVE_FLOOR:
+			var reason := M2DeckOps.ERR_NO_TARGET if _grid.open_floors.has(cell) else _ops.check_floor_toggle(cell)
+			return {"type": edge, "reason": reason, "refund": 0, "cost": 0}
+		M2DeckOps.REMOVE_PLATFORM:
+			return _ops.platform_removal(cell)
 	if _grid.get_occupant_id_in_slot(cell, GridModel.SLOT_WALL_MOUNT) != GridModel.NO_OCCUPANT:
 		return _ops.get_removal_info(cell)
 	for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
@@ -1009,14 +1148,13 @@ func _cross_deck_removal_target(cell: Vector2i) -> GridModel.Occupant:
 func remove_partition(seam: Vector2i) -> bool:
 	if not _grid.bulkheads.has(seam):
 		return false
-	_remove_seam = seam
-	return _try_remove_m2(seam)
+	return _try_remove_m2(seam, M2DeckOps.REMOVE_PARTITION)
 
 
-func _try_remove_m2(cell: Vector2i) -> bool:
+func _try_remove_m2(cell: Vector2i, edge: StringName = &"") -> bool:
 	if not _enabled or _ops == null:
 		return false
-	var info: Dictionary = _removal_info_at(cell)
+	var info: Dictionary = _removal_info_at(cell, edge)
 	if StringName(info["reason"]) != M2DeckOps.OK:
 		var reject_reason: StringName = StringName(info["reason"])
 		EventBus.placement_rejected.emit(reject_reason, cell, Vector2i(1, 1))
@@ -1040,11 +1178,30 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 				block_id = first.block_type
 				origin = first.origin
 
+	# 拆掉带结构支撑的卡带前记录旧欠支楼层，落地后若新增欠支则给非阻塞提示。
+	var removed_support: float = 0.0
+	var shortfall_before: Array[int] = []
+	if removal_type == M2DeckOps.REMOVE_FURNITURE:
+		for value: Variant in occupant_ids:
+			var removed: GridModel.Occupant = _grid.get_occupant(int(value))
+			if removed == null:
+				continue
+			var removed_card: BlockDefinition = _catalog.get(removed.block_type)
+			if removed_card != null:
+				removed_support = maxf(removed_support, removed_card.structural_support)
+	if removed_support > 0.0 and _ops != null and _ops.physics != null:
+		shortfall_before = _ops.physics.get_structural_shortfall_floors()
+
 	var undo_snap: Dictionary = _capture_undo_snapshot(_removal_action_label(removal_type))
 	var applied: Dictionary = info
 	if removal_type == M2DeckOps.REMOVE_PARTITION:
 		applied.removed = _ops.remove_partition(cell, false)
-		_remove_seam = Vector2i(-1, -1)
+	elif removal_type == M2DeckOps.REMOVE_FLOOR:
+		applied.removed = _ops.toggle_floor(cell, false)
+	elif removal_type == M2DeckOps.REMOVE_PLATFORM:
+		applied.removed = _ops.remove_platform(cell)
+	elif removal_type == M2DeckOps.REMOVE_CANTILEVER:
+		applied.removed = _ops.remove_cantilever(cell)
 	elif info.get("source", false) or info.get("remove_by_id", false):
 		applied["removed"] = _grid.remove_occupant(occupant_ids[0])
 	else:
@@ -1055,6 +1212,7 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 	# 悬停 / 点击外缘舷窗 / 点空格一律不产生任何废料。
 	if not bool(applied.get("removed", false)):
 		return false
+	_remove_edge_kind = &""
 	_push_undo_snapshot(undo_snap)
 
 	if removal_type == M2DeckOps.REMOVE_FURNITURE:
@@ -1065,6 +1223,8 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 		EventBus.block_removed.emit(&"ladder", origin, 0)
 	elif removal_type == M2DeckOps.REMOVE_PLATFORM:
 		EventBus.block_removed.emit(&"platform", origin, 0)
+	elif removal_type == M2DeckOps.REMOVE_CANTILEVER:
+		EventBus.block_removed.emit(&"cantilever", origin, 0)
 	elif removal_type == M2DeckOps.REMOVE_PARTITION:
 		EventBus.block_removed.emit(&"partition", origin, 0)
 	else:
@@ -1087,6 +1247,14 @@ func _try_remove_m2(cell: Vector2i) -> bool:
 			_economy.add_spirit_jade(jade_refund, ScrapEconomy.REASON_REFUND)
 
 	EventBus.grid_changed.emit()
+	if removed_support > 0.0 and _ops != null and _ops.physics != null:
+		var introduced_shortfall: bool = false
+		for floor_index: int in _ops.physics.get_structural_shortfall_floors():
+			if not shortfall_before.has(floor_index):
+				introduced_shortfall = true
+				break
+		if introduced_shortfall:
+			EventBus.event_toast.emit(_ops.physics.get_removed_support_warning(), &"")
 	if info.get("source", false):
 		warn_if_no_power()
 	return true
@@ -1131,6 +1299,7 @@ func _furniture_refund(block_id: StringName) -> int:
 
 func _on_grid_changed() -> void:
 	if _view != null:
+		_view.sync_block_visual_positions()
 		_view.refresh_cells()
 
 
@@ -1189,8 +1358,12 @@ func _removal_action_label(removal_type: StringName) -> String:
 			return "拆除梯子"
 		M2DeckOps.REMOVE_PLATFORM:
 			return "拆除平台"
+		M2DeckOps.REMOVE_CANTILEVER:
+			return "拆除外部挑台"
 		M2DeckOps.REMOVE_PARTITION:
 			return "拆除隔墙"
+		M2DeckOps.REMOVE_FLOOR:
+			return "拆开楼板"
 	return "拆除结构"
 
 

@@ -19,8 +19,12 @@ const CAPTAIN_MAX_COLUMNS := 7
 
 var _captain_scroll := ScrollContainer.new()
 var _captain_options := GridContainer.new()
+var _difficulty_row := HBoxContainer.new()
+var _difficulty_picker := OptionButton.new()
 var _picked_captain: StringName
 var _confirmed_captain: StringName
+var _picked_difficulty: String = "normal"
+var _confirmed_difficulty: String = "normal"
 var _mode := ""
 var _seed: Variant
 var _launching := false
@@ -61,6 +65,15 @@ func setup(host: Node) -> void:
 	_captain_options.add_theme_constant_override("v_separation", CAPTAIN_CARD_GAP)
 	_captain_scroll.add_child(_captain_options)
 	get_viewport().size_changed.connect(_layout_captain_choices)
+	_box.add_child(_difficulty_row)
+	var difficulty_label := Label.new()
+	difficulty_label.text = "难度"
+	_difficulty_row.add_child(difficulty_label)
+	_difficulty_picker.name = "DifficultyPicker"
+	_difficulty_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_difficulty_picker.custom_minimum_size.y = 30
+	_difficulty_picker.item_selected.connect(_choose_difficulty_index)
+	_difficulty_row.add_child(_difficulty_picker)
 	_box.add_child(_actions)
 	_box.move_child(_status, -1)
 	_actions.add_theme_constant_override("separation", 8)
@@ -70,10 +83,16 @@ func is_title() -> bool:
 	return _page == Page.TITLE
 
 
+func is_confirm() -> bool:
+	return _page == Page.CONFIRM
+
+
 func show_title() -> void:
 	_open(Page.TITLE, ProjectSettings.get_setting("application/config/name"))
 	var slot: Dictionary = _host.session.formal_slot()
+	_picked_difficulty = Difficulty.normalize_id(_host.voyage.difficulty_id)
 	_build_captain_choices()
+	_build_difficulty_choices()
 	if slot.error == OK:
 		var meta: Dictionary = slot.meta
 		var captain: Dictionary = _host._crew.get_registry().get_card(StringName(meta.get("captain_id", "")))
@@ -82,6 +101,8 @@ func show_title() -> void:
 		_details.text = "第 %d 天 · %s · 在船 %d 人" % [meta.day, _mode_name(meta.voyage_mode), meta.crew_count]
 		if not captain.is_empty():
 			_details.text += "\n船长  " + str(captain.name)
+		_details.text += "\n难度  " + Difficulty.display_name(
+			str(slot.meta.get("difficulty_id", slot.state.get("difficulty_id", "normal"))))
 	else:
 		_status.text = _slot_notice(slot.error)
 	_button("继续航行", _continue, slot.error != OK).name = "ContinueVoyage"
@@ -126,6 +147,30 @@ func _build_captain_choices() -> void:
 	_layout_captain_choices()
 
 
+func _build_difficulty_choices() -> void:
+	_difficulty_picker.clear()
+	var ids: Array[String] = Difficulty.order()
+	if not ids.has(_picked_difficulty):
+		_picked_difficulty = Difficulty.default_id()
+	for id: String in ids:
+		_difficulty_picker.add_item("%s · %s" % [Difficulty.display_name(id), Difficulty.summary(id)])
+		_difficulty_picker.set_item_metadata(_difficulty_picker.item_count - 1, id)
+	_difficulty_picker.select(maxi(ids.find(_picked_difficulty), 0))
+	_difficulty_picker.tooltip_text = "难度只改变相对倍率；常世航程为 1.00× 工程基线。"
+
+
+func _choose_difficulty_index(index: int) -> void:
+	if index < 0 or index >= _difficulty_picker.item_count:
+		return
+	var picked: String = str(_difficulty_picker.get_item_metadata(index))
+	_picked_difficulty = Difficulty.normalize_id(picked)
+
+
+func _choose_difficulty(id: String) -> void:
+	_picked_difficulty = Difficulty.normalize_id(id)
+	_build_difficulty_choices()
+
+
 func _layout_captain_choices() -> void:
 	var view_size := get_viewport().get_visible_rect().size
 	var scrollbar_width := _captain_scroll.get_v_scroll_bar().get_combined_minimum_size().x
@@ -137,7 +182,7 @@ func _layout_captain_choices() -> void:
 	var rows := ceili(float(count) / columns)
 	var height := rows * (CAPTAIN_CARD_SIZE.y + CAPTAIN_CARD_GAP) - CAPTAIN_CARD_GAP
 	_captain_scroll.custom_minimum_size = Vector2(columns * stride - CAPTAIN_CARD_GAP + scrollbar_width,
-		clampf(height, CAPTAIN_CARD_SIZE.y, maxf(CAPTAIN_CARD_SIZE.y, view_size.y - 300)))
+		clampf(height, CAPTAIN_CARD_SIZE.y, maxf(CAPTAIN_CARD_SIZE.y, view_size.y - 350)))
 
 
 func _choose_captain(id: StringName) -> void:
@@ -189,7 +234,8 @@ func show_menu() -> void:
 	_button("关闭菜单", close_overlay).grab_focus()
 
 
-func request_new(mode: String, seed: Variant = null, captain_id: StringName = &"") -> void:
+func request_new(mode: String, seed: Variant = null, captain_id: StringName = &"",
+		difficulty_id: String = "") -> void:
 	if _launching:
 		return
 	var chosen: StringName = captain_id
@@ -197,17 +243,24 @@ func request_new(mode: String, seed: Variant = null, captain_id: StringName = &"
 		chosen = _picked_captain if _page == Page.TITLE else _host._crew.get_captain_id()
 	if chosen == &"":
 		return
+	var chosen_difficulty: String = difficulty_id
+	if chosen_difficulty.strip_edges() == "":
+		chosen_difficulty = _picked_difficulty if _page == Page.TITLE else _host.voyage.difficulty_id
+	chosen_difficulty = Difficulty.normalize_id(chosen_difficulty)
 	var slot: Dictionary = _host.session.formal_slot()
 	if _page != Page.MENU and slot.error != OK:
-		_launch(mode, seed, chosen)
+		_launch(mode, seed, chosen, chosen_difficulty)
 		return
 	_previous = _page
 	_mode = mode
 	_seed = seed
 	_confirmed_captain = chosen
+	_confirmed_difficulty = chosen_difficulty
 	_open(Page.CONFIRM, "开始新航行？")
 	var captain: Dictionary = _host._crew.get_registry().get_card(chosen)
-	_details.text = "%s · 船长 %s" % [_mode_name(mode), captain.get("name", chosen)]
+	_details.text = "%s · 船长 %s\n难度  %s · %s" % [
+		_mode_name(mode), captain.get("name", chosen),
+		Difficulty.display_name(chosen_difficulty), Difficulty.summary(chosen_difficulty)]
 	if slot.error == OK:
 		_details.text += "\n第 1 天的自动存档将覆盖现有存档。"
 	_button("确认开始", _confirm_new).name = "ConfirmNew"
@@ -215,12 +268,12 @@ func request_new(mode: String, seed: Variant = null, captain_id: StringName = &"
 
 
 func _confirm_new() -> void:
-	_launch(_mode, _seed, _confirmed_captain)
+	_launch(_mode, _seed, _confirmed_captain, _confirmed_difficulty)
 
 
-func _launch(mode: String, seed: Variant, captain_id: StringName) -> void:
+func _launch(mode: String, seed: Variant, captain_id: StringName, difficulty_id: String = "") -> void:
 	_launching = true
-	_host.session.start_new_voyage(mode, seed, captain_id)
+	_host.session.start_new_voyage(mode, seed, captain_id, difficulty_id)
 
 
 func show_launch_error() -> void:
@@ -241,6 +294,7 @@ func _cancel_confirm() -> void:
 func _open(page: Page, heading: String) -> void:
 	_page = page
 	_captain_picker.visible = page == Page.TITLE
+	_difficulty_row.visible = page == Page.TITLE
 	for button in _actions.get_children():
 		_actions.remove_child(button)
 		button.queue_free()

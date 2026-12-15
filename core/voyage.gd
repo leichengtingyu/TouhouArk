@@ -2,6 +2,7 @@ extends RefCounted
 
 var config := ConfigLoader.load_dict("res://data/voyage_config.json")
 var voyage_mode := "standard"
+var difficulty_id: String = "normal"
 var has_won_standard := false
 var capsize_timer := 0.0
 var run_state := "running"
@@ -10,6 +11,12 @@ var survived_days := 0
 var jade_earned := 0
 var night_damaged := false
 var last_hull := -1
+var _difficulty_profile: Dictionary = {}
+
+
+func set_difficulty(id: String) -> void:
+	difficulty_id = Difficulty.normalize_id(id)
+	_difficulty_profile = Difficulty.profile(difficulty_id)
 
 
 func target() -> int:
@@ -34,9 +41,47 @@ func pressure(day: int) -> float:
 	if voyage_mode != "endless" or day <= target():
 		return 1.0
 	var curve: Dictionary = config.endless_scaling
+	var slope: float = 1.0
+	var cap: float = float(curve.get("max_mult", 1.8))
+	if not _difficulty_profile.is_empty() and difficulty_id != "normal":
+		slope = Difficulty.mult(difficulty_id, "endless_slope_mult")
+		var raw_cap: Variant = _difficulty_profile.get("endless_cap", null)
+		if typeof(raw_cap) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(raw_cap)):
+			cap = maxf(float(raw_cap), 1.0)
 	var periods := ceili(float(day - target()) / interval())
-	var rate := 1.0 + periods * float(curve.step_mult)
-	return minf(curve.max_mult, rate * float(curve.climax_mult if climax(day) else 1.0))
+	var rate := 1.0 + periods * float(curve.step_mult) * slope
+	return minf(cap, rate * float(curve.climax_mult if climax(day) else 1.0))
+
+
+## 当夜高潮/终局奉纳玉奖励。Normal 严格沿用 voyage_config.climax_rewards 基线；
+## 非 Normal 的普通高潮夜按 reward_mult 相对缩放，标准第 9 天改用 day9_* 绝对锚点。
+func climax_reward(day: int, no_damage: bool) -> Dictionary:
+	var rewards: Dictionary = config.climax_rewards
+	var base_cfg: int = maxi(int(rewards.get("survive_spirit_jade", 0)), 0)
+	var bonus_cfg: int = maxi(int(rewards.get("no_damage_bonus_spirit_jade", 0)), 0)
+	if difficulty_id == "normal" or _difficulty_profile.is_empty():
+		return {"base": base_cfg, "bonus": bonus_cfg if no_damage else 0}
+	var base: int = base_cfg
+	var bonus: int = bonus_cfg if no_damage else 0
+	if day == 9 and voyage_mode == "standard":
+		base = Difficulty.orbs(difficulty_id, "day9_base_orbs", base_cfg)
+		bonus = Difficulty.orbs(difficulty_id, "day9_no_damage_bonus_orbs", bonus_cfg) if no_damage else 0
+	else:
+		var reward_mult: float = Difficulty.mult(difficulty_id, "reward_mult")
+		base = _scale_reward(base_cfg, reward_mult)
+		bonus = _scale_reward(bonus_cfg, reward_mult) if no_damage else 0
+	return {"base": base, "bonus": bonus}
+
+
+static func _scale_reward(value: int, reward_mult: float) -> int:
+	if value <= 0:
+		return 0
+	if is_equal_approx(reward_mult, 1.0):
+		return value
+	var raw: float = float(value) * maxf(reward_mult, 0.0)
+	if reward_mult < 1.0:
+		return maxi(floori(raw), 0)
+	return maxi(ceili(raw), 0)
 
 
 static func weighted(compartments: Array) -> float:
@@ -64,13 +109,14 @@ func tick(ratio: float, dt: float) -> bool:
 
 
 func export_state() -> Dictionary:
-	return {"voyage_mode": voyage_mode, "has_won_standard": has_won_standard,
+	return {"voyage_mode": voyage_mode, "difficulty_id": difficulty_id, "has_won_standard": has_won_standard,
 		"capsize_timer": capsize_timer, "run_state": run_state, "end_reason": end_reason,
 		"survived_days": survived_days, "jade_earned": jade_earned, "night_damaged": night_damaged}
 
 
 func import_state(data: Dictionary) -> void:
 	voyage_mode = data.get("voyage_mode", "standard")
+	set_difficulty(str(data.get("difficulty_id", "normal")))
 	has_won_standard = data.get("has_won_standard", false)
 	capsize_timer = data.get("capsize_timer", 0.0)
 	run_state = data.get("run_state", "running")

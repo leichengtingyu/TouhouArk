@@ -3,6 +3,9 @@
   "cards": [
     {
       "id": "youmu_sword_rack_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "weight_class": "light",
       "unlock_quote": "刀要常磨，刃才不钝。白玉楼的刀都搁在这儿，谁来抢修都顺手几分。",
       "name": "白玉楼樱木刀架",
       "display_name": "白玉楼樱木刀架",
@@ -14,8 +17,7 @@
         1
       ],
       "art_key": "youmu_sword_rack_1x1",
-      "blocking": true,
-      "speed_multiplier": 0.0,
+      "speed_multiplier": 1.0,
       "color": "#C9A265",
       "description": "所在分舱修补耗时 -0.5s（需魂魄妖梦在船，每船限 1 座）",
       "cost": 12,

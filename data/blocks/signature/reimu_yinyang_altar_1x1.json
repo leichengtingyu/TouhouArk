@@ -3,6 +3,9 @@
 	"cards": [
 		{
 			"id": "reimu_yinyang_altar_1x1",
+			"passable": true,
+			"blocks_water": false,
+			"weight_class": "light",
 			"unlock_quote": "这次阴阳玉替你堵漏。至于赛钱，你知道该往哪儿投吧？",
 			"name": "博丽阴阳玉座",
 			"display_name": "博丽阴阳玉座",
@@ -11,8 +14,7 @@
 			"build_tab": "special",
 			"size": [1, 1],
 			"art_key": "reimu_yinyang_altar_1x1",
-			"blocking": true,
-			"speed_multiplier": 0.0,
+			"speed_multiplier": 1.0,
 			"color": "#D94A4A",
 			"description": "所在分舱破洞进水速率 -10%（同舱堵漏，与应急蓄电柜 / 镇浪风铃错位）。需博丽灵梦在船，每船限 1 座",
 			"cost": 12,

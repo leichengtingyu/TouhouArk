@@ -135,6 +135,9 @@ signal crew_stance_cycle_requested
 ## 单同伴独立职责覆写变更（M2 Step 4b）。
 signal crew_member_override_changed(card_id: StringName, override_stance: String)
 
+## HUD 船员卡被点击/选中（仅用于表现层：空闲船员的待命气泡与提示）。
+signal crew_member_selected(card_id: StringName)
+
 ## —— M2 Step 3c 词条芯片与黎明协作战报 ——
 
 ## 船员触发确定性深水打滑硬直。

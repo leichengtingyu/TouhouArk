@@ -575,7 +575,7 @@ func _refresh_platforms() -> void:
 		var cell_size: float = float(_grid.cell_size)
 		rect.position = Vector2(
 			float(cell.x) * cell_size + float(CELL_INSET * 2),
-			float(cell.y) * cell_size + cell_size * (1.0 - PLATFORM_HEIGHT_RATIO)
+			float(cell.y + 1) * cell_size
 		)
 		rect.size = Vector2(
 			cell_size - float(CELL_INSET * 4),
@@ -648,6 +648,8 @@ func set_preview(cell: Vector2i, size: Vector2i, state: int) -> void:
 		float(size.x * _grid.cell_size),
 		float(size.y * _grid.cell_size)
 	)
+	if _ops != null and _ops.has_floor_below(cell + Vector2i(0, size.y - 1)):
+		_preview.size.y -= CabinEdgesView.FLOOR_SURFACE_INSET
 	_preview_state = state
 	var border_color: Color = PREVIEW_BORDER_BAD
 	match state:
@@ -687,6 +689,19 @@ func hide_preview() -> void:
 ## 某个 occupant_id 是否已有视觉实例。
 func has_block_visual(occupant_id: int) -> bool:
 	return _visuals.has(occupant_id)
+
+
+## 占格实例被重排（如舷侧外挂槽随扩建外移）后，把既有视觉实例同步到新格坐标。
+func sync_block_visual_positions() -> void:
+	if _grid == null:
+		return
+	var cell_size: float = float(_grid.cell_size)
+	for key: Variant in _visuals.keys():
+		var visual: BlockVisual = _visuals[key] as BlockVisual
+		var occupant: GridModel.Occupant = _grid.get_occupant(int(key))
+		if visual == null or occupant == null or not is_instance_valid(visual):
+			continue
+		visual.position = Vector2(occupant.origin) * cell_size
 
 
 ## —— 屏幕坐标 → 网格坐标（唯一入口）——
@@ -2397,10 +2412,11 @@ func _refresh_platform_art() -> void:
 					_art_layer.add_child(sprite)
 					_art_platform_sprites[cell] = sprite
 			if sprite != null and is_instance_valid(sprite):
-				# 平台在游戏里是逐格放置的，占位一律按 1×1 格算。
+				# 木板顶面贴层内 H 边，支架落在边线下方。
 				var entry: Dictionary = _art_entries[ART_PLATFORM_KEY]
 				var anchor: String = entry["anchor"]
 				_place_art_sprite(sprite, ART_PLATFORM_KEY, _rect_anchor_point(anchor, _cell_footprint(cell, Vector2i.ONE)))
+				sprite.position.y += _grid.cell_size * 0.26
 				sprite.z_index = Z_LAYER.STRUCTURE_BACK
 		else:
 			if sprite != null and is_instance_valid(sprite):
@@ -2973,7 +2989,7 @@ func _refresh_readability_overlays() -> void:
 			if _grid.is_platform(cell):
 				var plat_rect: Rect2 = Rect2(
 					float(x) * cell_size + 2.0,
-					float(y + 1) * cell_size - 12.0,
+					float(y + 1) * cell_size,
 					cell_size - 4.0,
 					5.0
 				)
@@ -3037,8 +3053,8 @@ func _should_soften_bottom_seam(cell: Vector2i) -> bool:
 func _is_exterior_boundary_neighbor(cell: Vector2i, neighbor: Vector2i) -> bool:
 	if not _grid.is_in_bounds(neighbor):
 		return true
-	if _grid.is_platform(cell) or _grid.is_platform(neighbor):
-		return false
+	if _ops != null and _ops.is_built_column_at(cell):
+		return not _ops.is_built_column_at(neighbor)
 	var n_type: int = _grid.get_cell_type(neighbor)
 	return n_type == GridModel.CellType.VOID or n_type == GridModel.CellType.WINDOW
 
@@ -3329,7 +3345,7 @@ func _update_feedback_visuals() -> void:
 	var cell_size: float = float(_grid.cell_size)
 	var player: Player = _resolve_player()
 
-	# 1. 涉水减速判定（>=30% 水位且未踩在 mat_2x1 或 PLATFORM 免疫格上）。
+	# 1. 涉水减速判定（水位达到阈值且未踩在防滑垫或平台上）。
 	_wading_active = false
 	_bailing_active = false
 	if player != null and player.is_active() and _flood != null:

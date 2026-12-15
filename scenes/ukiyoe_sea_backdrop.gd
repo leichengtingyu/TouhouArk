@@ -10,6 +10,8 @@ const ECOLOGY := preload("res://scenes/sea_ecology.gd")
 var scenery := ECOLOGY.new()
 var depths := ECOLOGY.new()
 var props := preload("res://scenes/sea_props.gd").new()
+var glass := ColorRect.new()
+var _mask := preload("res://scenes/cabin_sea_mask.gd").new()
 var elapsed := 0.0
 var back := ColorRect.new()
 var front := ColorRect.new()
@@ -25,7 +27,6 @@ var _phase := Vector4.ZERO
 var _drift := 0.0
 var _weather_id: StringName
 var _motion: Dictionary
-var _base_lift: float
 
 
 static func valid_rules(data: Dictionary) -> bool:
@@ -36,10 +37,13 @@ static func valid_rules(data: Dictionary) -> bool:
 	for layer in data.layers:
 		if not _numbers(layer, ["wavelength", "amplitude", "speed", "above_keel", "parallax"]) or layer.wavelength <= 0:
 			return false
-	for key in ["draft_lift_px", "palettes", "chip_motion", "wood", "default_motion"]:
+	for key in ["palettes", "chip_motion", "wood", "default_motion"]:
 		if not data.get(key) is Dictionary:
 			return false
-	if data.draft_lift_px.is_empty() or not _numbers(data.draft_lift_px, data.draft_lift_px.keys()):
+	var draft_marks_cfg: Variant = data.get("draft_marks", {})
+	if not draft_marks_cfg is Dictionary:
+		return false
+	if not draft_marks_cfg.is_empty() and not _numbers(draft_marks_cfg, ["long", "short", "outline_width", "color_width"]):
 		return false
 	if not data.palettes.has_all(["day", "night", "finale"]):
 		return false
@@ -63,10 +67,20 @@ static func valid_rules(data: Dictionary) -> bool:
 				return false
 		elif not _numbers(group, ["depth"]):
 			return false
-	var drift: Variant = eco.get("debris")
-	if not _numbers(drift, ["spacing", "speed", "parallax", "offset", "band", "bob", "frequency", "rock", "immersion"]):
+	var debris: Variant = eco.get("debris")
+	if not debris is Array or debris.size() != BANDS.size():
 		return false
-	if drift.spacing <= 0 or int(drift.band) != drift.band or drift.band < 0 or drift.band >= BANDS.size():
+	for lane in debris:
+		if not _numbers(lane, ["spacing", "speed", "scale", "opacity"]) or lane.spacing <= 0 or lane.scale <= 0:
+			return false
+	var props_cfg: Variant = data.get("props", {})
+	if not props_cfg is Dictionary:
+		return false
+	if not _numbers(props_cfg, ["max_concurrent", "min_gap"]) or props_cfg.max_concurrent < 0 or props_cfg.min_gap < 0:
+		return false
+	if props_cfg.has("roof_margin") and (not _numbers(props_cfg, ["roof_margin"]) or props_cfg.roof_margin < 0):
+		return false
+	if int(props_cfg.max_concurrent) != props_cfg.max_concurrent:
 		return false
 	if not _numbers(eco.fish, ["sway","frequency"]):
 		return false
@@ -99,37 +113,42 @@ static func _tones_valid(source: Variant, keys: Array) -> bool:
 func setup(game: Node) -> void:
 	add_child(back)
 	add_child(front)
+	add_child(glass)
 	if not valid_rules(rules):
 		push_error("Invalid sea visual config: " + PATH)
 		hide()
 		set_process(false)
 		return
 	_game = game
-	game.hull.setup(game._camera, game._grid, game._view, rules.wood)
-	_base_lift = rules.draft_lift_px.values().front()
+	game.hull.setup(game._camera, game._grid, game._view, rules.wood, rules.get("draft_marks", {}))
+	if game._view.edges != null:
+		game._view.edges.set_keel_tint(Color.html(str(rules.wood.get("keel_tint", "e0c9a6"))))
 	for key: String in rules.palettes:
 		var tones := {}
 		for tone: String in TONES:
 			tones[tone] = Color.html(rules.palettes[key][tone])
 		_palettes[key] = tones
-	for rect in [back, front]:
+	for rect in [back, front, glass]:
 		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var mat := ShaderMaterial.new()
 		mat.shader = SHADER
 		mat.set_shader_parameter("foreground", rect == front)
+		mat.set_shader_parameter("portholes", rect == glass)
 		mat.set_shader_parameter("opacity", rules.foreground_opacity)
 		mat.set_shader_parameter("grain", rules.grain)
 		rect.material = mat
 	back.z_index = Z_LAYER.SEA_BACK
 	front.z_index = Z_LAYER.SEA_FRONT
+	glass.z_index = Z_LAYER.HULL_BACK
 	for layer in [scenery, depths]:
 		add_child(layer)
 		layer.setup(rules.ecology, layer == depths)
 	scenery.z_index = Z_LAYER.SCENERY
-	depths.z_index = front.z_index
+	depths.z_index = Z_LAYER.SCENERY
 	add_child(props)
-	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
-	props.setup(rules.ecology.debris, ConfigLoader.get_dict(manifest, "sea_props"), scenery.surface)
+	props.setup(rules.ecology.debris, scenery.surface, preload("res://scenes/sea_props.gd").DIRECTORY, rules.get("props", {}))
+	EventBus.grid_changed.connect(_refresh_mask)
+	_refresh_mask()
 	# 保留冻结视图的白盒开关和包围盒契约，静态图不再上屏。
 	var old: Sprite2D = game._view._art_backdrop
 	if old != null:
@@ -137,6 +156,14 @@ func setup(game: Node) -> void:
 		old.visibility_changed.connect(_sync_visibility)
 	_sync_visibility()
 	sync_state()
+
+
+func _refresh_mask() -> void:
+	_mask.rebuild(_game._grid, _game._ops)
+	for rect in [front, glass]:
+		rect.material.set_shader_parameter("cabin_mask", _mask.texture)
+		rect.material.set_shader_parameter("cabin_mask_size", _mask.texture.get_size())
+		rect.material.set_shader_parameter("cabin_cell_size", float(_game._grid.cell_size))
 
 
 func _sync_visibility() -> void:
@@ -166,7 +193,7 @@ func _blend(weight: float) -> void:
 	if cycle.phase == GameCycle.Phase.NIGHT:
 		palette = "finale" if _game.voyage.finale(cycle.day_index) else _motion.get("night_palette", "night")
 	var physics: ShipPhysics = _game._ops.physics
-	var target: float = rules.draft_lift_px.get(physics.tier.id, _base_lift)
+	var target: float = physics.get_max_sink_px() * physics.flood_fraction
 	lift = lerpf(lift, target, weight)
 	amplitude = lerpf(amplitude, _motion.amplitude, weight)
 	speed = lerpf(speed, _motion.speed, weight)
@@ -176,6 +203,7 @@ func _blend(weight: float) -> void:
 		_colors[key] = current.lerp(tone, weight)
 		back.material.set_shader_parameter(key, _colors[key])
 		front.material.set_shader_parameter(key, _colors[key])
+		glass.material.set_shader_parameter(key, _colors[key])
 
 
 ## 仅新航行和恢复现场时立即定位；正常天气、阶段、吃水变化走连续插值。
@@ -200,24 +228,33 @@ func _process(delta: float) -> void:
 
 
 func _update_canvas() -> void:
+	_game.apply_draft_offset(lift)
 	var screen := get_viewport_rect()
 	var world := get_canvas_transform().affine_inverse() * screen
 	position = world.position
 	back.size = world.size
 	front.size = world.size
+	glass.size = world.size
+	var model: GridModel = _game._grid
+	var cabin_origin: Vector2 = _game._view.global_position - world.position - Vector2(0, model.top_extent * model.cell_size)
+	for rect in [front, glass]:
+		rect.material.set_shader_parameter("cabin_origin", cabin_origin)
 	var keel: float = _game.hull.bow.y - world.position.y
-	for rect in [back, front]:
+	for rect in [back, front, glass]:
 		rect.material.set_shader_parameter("extent", world.size)
 		rect.material.set_shader_parameter("phase", _phase)
 	for i in BANDS.size():
 		var layer: Dictionary = rules.layers[i]
 		var rect := front if i == BANDS.size() - 1 else back
 		var baseline := keel - float(layer.above_keel)
-		if rect == front:
-			baseline -= lift
 		var offset := world.position.x * float(layer.parallax)
-		rect.material.set_shader_parameter(BANDS[i], Vector4(offset, baseline, layer.wavelength, layer.amplitude * amplitude))
+		var wave := Vector4(offset, baseline, layer.wavelength, layer.amplitude * amplitude)
+		rect.material.set_shader_parameter(BANDS[i], wave)
+		glass.material.set_shader_parameter(BANDS[i], wave)
+	# 圆舷窗背海严格使用第 4 前浪水线，不再被 1~3 号背景远浪穿透。
+	glass.material.set_shader_parameter("porthole_wave", glass.material.get_shader_parameter("front_wave"))
 	back.material.set_shader_parameter("drift", _drift)
+	glass.material.set_shader_parameter("drift", _drift)
 	var storm := false
 	var cycle: GameCycle = _game._cycle
 	if cycle.phase == GameCycle.Phase.NIGHT:
@@ -225,6 +262,11 @@ func _update_canvas() -> void:
 		for chip: Dictionary in _game._weather.get_active_card().get("chips", []):
 			if chip.type in rules.ecology.storm.chips:
 				storm = true
+	var hull: Rect2 = _game._camera.compute_hull_world_bounds()
+	var margin: float = _game.hull.REACH * model.cell_size / 64.0
 	for layer in [scenery, depths]:
 		layer.update_sea(world, keel, elapsed, storm, self)
-	props.update_sea(world, elapsed, _game.run_seed)
+	var roof_margin: float = float(rules.props.get("roof_margin", 4.0))
+	var roof_limit_local: float = hull.position.y + lift - world.position.y + roof_margin
+	props.update_sea(world, elapsed, _game.run_seed,
+		Vector2(hull.position.x - margin, hull.end.x + margin), roof_limit_local)

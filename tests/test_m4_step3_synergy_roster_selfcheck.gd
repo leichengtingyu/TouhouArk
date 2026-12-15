@@ -70,9 +70,9 @@ func _draft() -> void:
 	var p := ops.physics
 	var label: Label = game._hud.get_node("ShipReadout")
 	check(p.width == 4 and p.total_weight == 11 and p.total_buoyancy == 28 and p.tier.id == "normal", "dry")
-	check(label.text.contains("吃水 正常 39% · 跨度 4") and label.mouse_filter == Control.MOUSE_FILTER_STOP, "readout")
-	check(label.tooltip_text.contains("11.0") and label.tooltip_text.contains("28.0") and label.tooltip_text.contains("70%") and label.tooltip_text.contains("95%"), "thresholds")
-	for item in [[21, "normal"], [22, "heavy"], [38, "heavy"], [40, "deep"]]:
+	check(label.text.contains("吃水 正常 28% · 深度 1 · 跨度 4") and label.mouse_filter == Control.MOUSE_FILTER_STOP, "readout")
+	check(label.tooltip_text.contains("11.0") and label.tooltip_text.contains("28.0") and label.tooltip_text.contains("58%") and label.tooltip_text.contains("79%") and label.tooltip_text.contains("100%"), "thresholds")
+	for item in [[21, "normal"], [36, "heavy"], [60, "heavy"], [70, "deep"], [90, "critical"]]:
 		flood.set_level_at(START, item[0])
 		check(p.tier.id == item[1] and label.text.contains("%d%%" % roundi(p.load_ratio * 100)) and label.modulate == Color(p.tier.color), "draft " + str(item[0]))
 	flood.drain_all()

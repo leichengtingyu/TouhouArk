@@ -3,6 +3,9 @@
 	"cards": [
 		{
 			"id": "remilia_parasol_stand_1x1",
+			"passable": true,
+			"blocks_water": false,
+			"weight_class": "light",
 			"unlock_quote": "把伞架安在这里。趁我喝完这杯红茶，应该就能修好了吧？",
 			"name": "红魔防潮阳伞座",
 			"display_name": "红魔防潮阳伞座",
@@ -11,8 +14,7 @@
 			"build_tab": "special",
 			"size": [1, 1],
 			"art_key": "remilia_parasol_stand_1x1",
-			"blocking": true,
-			"speed_multiplier": 0.0,
+			"speed_multiplier": 1.0,
 			"color": "#A41623",
 			"description": "所在分舱抢修时间 -0.75 秒（约 -25%）。需蕾米莉亚在船，每船限 1 座",
 			"cost": 12,

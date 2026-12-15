@@ -2,32 +2,36 @@
 	"blocks": [
 		{
 			"id": "crate_1x1",
+			"passable": true,
+			"blocks_water": false,
+			"weight_class": "light",
 			"state_art": {"on": "crash_crate"},
 			"hide_from_build_bar": true,
 			"display_name": "1×1 阻挡箱",
 			"size": { "x": 1, "y": 1 },
-			"blocking": true,
-			"speed_multiplier": 0.0,
+			"speed_multiplier": 1.0,
 			"color": "#8C6D53",
-			"note": "祖传腌菜桶：占一格，谁也别想从这儿过去。"
+			"note": "防撞箱：摆在过道上不再堵死寻路，仍可抵消邻格破窗灌水。"
 		},
 		{
 			"id": "mat_2x1",
+			"passable": true,
+			"blocks_water": false,
 			"state_art": {"on": "anti_slip_mat"},
 			"display_name": "2×1 减速垫",
 			"size": { "x": 2, "y": 1 },
-			"blocking": false,
 			"speed_multiplier": 0.5,
 			"color": "#C9A227",
 			"note": "黏糊糊的甲板垫：能走，就是走得慢。"
 		},
 		{
 			"id": "bulkhead_2x2",
+			"passable": false,
+			"blocks_water": true,
 			"art_key": "bulkhead",
 			"hide_from_build_bar": true,
 			"display_name": "2×2 大型阻挡墙",
 			"size": { "x": 2, "y": 2 },
-			"blocking": true,
 			"speed_multiplier": 0.0,
 			"color": "#5B6B7A",
 			"note": "临时舱壁：占四格，专治各种乱放。"
@@ -36,12 +40,14 @@
 	"milestone_blocks": [
 		{
 			"id": "shrine_bell_1x1",
+			"passable": true,
+			"blocks_water": false,
+			"weight_class": "light",
 			"display_name": "镇浪风铃",
 			"short_name": "风铃",
 			"build_tab": "special",
 			"art_key": "shrine_bell",
 			"size": { "x": 1, "y": 1 },
-			"blocking": false,
 			"speed_multiplier": 1.0,
 			"color": "#D9A74A",
 			"cost": 12,
@@ -62,6 +68,9 @@
 		},
 		{
 			"id": "seawater_filter_1x1",
+			"passable": true,
+			"blocks_water": false,
+			"weight_class": "heavy",
 			"unlock_quote": "海水进来还得白白舀出去？交给河童的过滤机，水可得物尽其用！",
 			"required_crew_onboard": "nitori",
 			"display_name": "魔改海水过滤器",
@@ -69,8 +78,7 @@
 			"build_tab": "special",
 			"art_key": "seawater_filter",
 			"size": { "x": 1, "y": 1 },
-			"blocking": true,
-			"speed_multiplier": 0.0,
+			"speed_multiplier": 1.0,
 			"color": "#4FA8B8",
 			"cost": 10,
 			"spirit_jade_cost": 1,
@@ -90,13 +98,15 @@
 		},
 		{
 			"id": "big_fat_fish_pot_1x1",
+			"passable": true,
+			"blocks_water": false,
+			"weight_class": "heavy",
 			"display_name": "大肥鱼的铁盆算力锅",
 			"short_name": "算力锅",
 			"build_tab": "special",
 			"art_key": "big_fat_fish_pot",
 			"size": { "x": 1, "y": 1 },
-			"blocking": true,
-			"speed_multiplier": 0.0,
+			"speed_multiplier": 1.0,
 			"color": "#5B9BD5",
 			"cost": 8,
 			"spirit_jade_cost": 1,
@@ -123,13 +133,15 @@
 		},
 		{
 			"id": "emergency_capacitor_1x1",
+			"passable": true,
+			"blocks_water": false,
+			"weight_class": "heavy",
 			"display_name": "应急蓄电柜",
 			"short_name": "蓄电柜",
 			"build_tab": "special",
 			"art_key": "emergency_capacitor",
 			"size": { "x": 1, "y": 1 },
-			"blocking": true,
-			"speed_multiplier": 0.0,
+			"speed_multiplier": 1.0,
 			"color": "#E09F3E",
 			"cost": 10,
 			"spirit_jade_cost": 0,
@@ -143,6 +155,8 @@
 		},
 		{
 			"id": "palanquin_anchor_2x1",
+			"passable": true,
+			"blocks_water": false,
 			"unlock_quote": "从前我用这只锚沉船。今天，就让它替大家稳住浪头吧。",
 			"required_crew_onboard": "murasa",
 			"display_name": "圣辇船镇流锚",
@@ -150,7 +164,6 @@
 			"build_tab": "special",
 			"art_key": "palanquin_anchor",
 			"size": { "x": 2, "y": 1 },
-			"blocking": false,
 			"speed_multiplier": 1.0,
 			"color": "#7B8FA1",
 			"cost": 16,
@@ -168,41 +181,6 @@
 				}
 			],
 			"note": "沉甸甸的圣辇船镇流铁锚：稳住船身并降低全船破洞进水速率 -15%。"
-		},
-		{
-			"id": "frost_freezer_1x1",
-			"unlock_quote": "把水冻起来就不会漏啦！……抽水泵也冻住了？",
-			"required_crew_onboard": "cirno",
-			"display_name": "凝霜冰柜",
-			"short_name": "冰柜",
-			"build_tab": "special",
-			"art_key": "frost_freezer",
-			"size": { "x": 1, "y": 1 },
-			"blocking": true,
-			"speed_multiplier": 0.0,
-			"color": "#7EC8E3",
-			"cost": 7,
-			"spirit_jade_cost": 1,
-			"max_per_ship": 1,
-			"required_flag": "",
-			"description": "所在分舱进水 -25% · 泵效 -15%（需琪露诺在船，限 1 座）",
-			"passive_modifiers": [
-				{
-					"scope": "compartment",
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": -0.25
-				},
-				{
-					"scope": "compartment",
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": -0.15
-				}
-			],
-			"note": "冒着寒气的笨蛋冰柜：冻住破洞减缓进水，但也会冻僵同舱水泵。"
 		}
 	]
 }

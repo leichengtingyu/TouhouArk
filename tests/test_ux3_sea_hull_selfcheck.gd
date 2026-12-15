@@ -115,21 +115,24 @@ func _draft() -> void:
 	check(not sea.valid_rules(invalid), "reject malformed palette")
 	var base := _front().y
 	var far: Vector4 = sea.back.material.get_shader_parameter("far_wave")
-	check(game._ops.physics.tier.id == "normal" and is_equal_approx(sea.lift, rules.draft_lift_px.normal), "normal")
-	var last := base
-	for tier: String in ["heavy", "deep"]:
-		game._flood.set_level_at(Vector2i(4,8), 30 if tier == "heavy" else 96)
-		check(game._ops.physics.tier.id == tier, tier)
-		var target := base - float(rules.draft_lift_px[tier]) + float(rules.draft_lift_px.normal)
+	check(game._ops.physics.tier.id == "normal" and sea.lift == 0.0, "dry hull")
+	check(base - sea.scenery.keel >= 0.0 and base - sea.scenery.keel <= CabinEdgesView.KEEL_HEIGHT,
+		"dry front waterline laps keel top")
+	var last := 0.0
+	for level in [20.0, 40.0, 70.0, 96.0]:
+		game._flood.set_level_at(Vector2i(4,8), level)
+		var target: float = float(game._ops.physics.get_max_sink_px()) * level / 100.0
 		sea._process(0.1)
-		check(_front().y < last and _front().y > target, tier + " interpolated")
+		check(sea.lift > last and sea.lift < target, "interpolated hull descent %s" % level)
 		sea._process(20)
-		check(is_equal_approx(_front().y, target), tier + " waterline")
+		check(is_equal_approx(game._view.global_position.y, target) and is_equal_approx(game._player.get_parent().position.y, target), "ship and crew descend together")
+		check(is_equal_approx(_front().y, base), "sea stays fixed in world space")
 		check(sea.back.material.get_shader_parameter("far_wave").y == far.y, "back stays fixed")
-		last = _front().y
+		check(sea.glass.material.get_shader_parameter("front_wave") == _front(), "glass sees the same exterior surface")
+		last = target
 	game._flood.drain_all()
 	sea._process(20)
-	check(is_equal_approx(_front().y, base), "drained")
+	check(sea.lift < 0.001 and is_equal_approx(_front().y, base), "drained")
 
 
 func _tone() -> Color:
@@ -215,15 +218,15 @@ func _injected() -> void:
 	cfg.chip_motion = {"exposed_roof_inflow": {"amplitude": 3.25, "speed": 2.75, "night_palette": "dream"}}
 	cfg.palettes.dream = cfg.palettes.day.duplicate()
 	cfg.palettes.dream.zenith = "31bd93"
-	cfg.draft_lift_px.normal = 7.25
 	cfg.layers[3].amplitude = 4.5
 	add_child(game)
 	var weather: WeatherSystem = game._weather
 	check(weather.get_registry().register_card_for_test({"id":"ux3_fog", "name":"雾雨", "weight":1,
 		"chips":[{"type":"exposed_roof_inflow","params":{"inflow_per_sec":1.0}}]}), "injected weather card")
 	weather.override_forecast(&"ux3_fog")
+	game._flood.set_level_at(Vector2i(4,8), 25.0)
 	game._cycle.force_next_phase()
 	sea._process(20)
 	check(_tone().is_equal_approx(Color.html("31bd93")), "injected color")
 	check(is_equal_approx(_front().w, 4.5*3.25) and is_equal_approx(sea.speed, 2.75), "injected motion")
-	check(is_equal_approx(sea.lift, 7.25), "injected lift")
+	check(is_equal_approx(sea.lift, float(game._ops.physics.get_max_sink_px()) * 0.25), "injected lift scaled from hull height")

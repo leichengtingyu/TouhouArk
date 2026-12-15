@@ -16,8 +16,18 @@ var outline_glow: Dictionary = {}
 var span_decks := false
 ## Optional number of supported deck rows when the card size describes the visible sprite.
 var deck_span := 0
-## 是否阻挡通行。
-var blocking: bool = false
+var passable := true
+var blocks_water := false
+var weight_class := "heavy"
+var occludes_porthole := false
+var art_width_ratio := 1.0
+var art_contrast := 1.0
+var exclusive_group := ""
+var exclusive_lock_mode := ""
+## 兼容白盒占位和旧调用。寻路使用 passable。
+var blocking: bool:
+	get: return not passable
+	set(value): passable = not value
 ## 通行速度倍率（1.0 = 原速，0.5 = 减速）。
 var speed_multiplier: float = 1.0
 ## 白盒占位色（后续换贴图时只改表现层）。
@@ -49,6 +59,8 @@ var pump_rate_mult := 1.0
 var weight := -1.0 # 未指定时沿用旧船体重量表。
 var buoyancy_bonus := 0.0
 var span_stress_reduction := 0.0
+## 通用正交结构承重值：仅由 data/blocks 卡带字段驱动的软约束，禁止按方块 ID 判断。
+var structural_support := 0.0
 var wall_mounted := false
 class PortalLink:
 	var enabled := false
@@ -61,6 +73,10 @@ var interlock_reset_scope := ""
 var open_sky_only := false
 var outer_edge_only := false
 var bottom_deck_only := false
+## 通用摆放域：缺失时默认 ["indoor"]。支持 indoor / roof / external_mount / cantilever 组合。
+var placement_zone: Array[String] = ["indoor"]
+## 是否允许竹梯类可攀爬卡带穿过层内/层间平台；默认 false 保持旧互斥。
+var allows_platform_pass := false
 var motif := ""
 
 
@@ -73,3 +89,7 @@ var owner_crew_id: StringName = &""
 
 func occupied_size() -> Vector2i:
 	return size
+
+
+func allows_zone(zone: String) -> bool:
+	return placement_zone.has(zone)

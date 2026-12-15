@@ -1,5 +1,8 @@
 {
 	"id": "remote_power_interlock_1x1",
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "light",
 	"display_name": "远程配电联锁盘",
 	"short_name": "联锁盘",
 	"size": [

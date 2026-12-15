@@ -1,5 +1,7 @@
 {
 	"id": "kappa_twin_turbopump_2x1",
+	"passable": true,
+	"blocks_water": false,
 	"display_name": "河童双联涡轮泵",
 	"short_name": "双联泵",
 	"size": [
@@ -8,8 +10,7 @@
 	],
 	"cost": 26,
 	"weight": 9,
-	"blocking": true,
-	"speed_multiplier": 0,
+	"speed_multiplier": 1,
 	"art_key": "kappa_twin_turbopump_2x1",
 	"color": "#469c90",
 	"motif": "turbine",

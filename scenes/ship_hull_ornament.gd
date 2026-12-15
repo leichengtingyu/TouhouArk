@@ -3,6 +3,17 @@ extends Node2D
 
 const UNIT := 64.0
 const REACH := 88.0
+## 红白吃水刻度：整体略微上移并向船腹内收，逐段用船壳贴图 alpha 轮廓做边界约束。
+const DRAFT_MARK_COUNT := 9
+const DRAFT_MARK_TOP_Y := -2.0
+const DRAFT_MARK_STEP := 10.0
+const DRAFT_MARK_BOW_X := 17.0
+const DRAFT_MARK_STERN_X := -36.0
+const DRAFT_MARK_SAMPLES := 5
+const DRAFT_MARK_LONG_DEFAULT := 7.5
+const DRAFT_MARK_SHORT_DEFAULT := 4.8
+const DRAFT_MARK_OUTLINE_DEFAULT := 3.6
+const DRAFT_MARK_COLOR_DEFAULT := 2.0
 var bow: Vector2
 var stern: Vector2
 var bow_texture: Texture2D
@@ -13,10 +24,18 @@ var keel_span: Vector2
 var _scale: float
 var _wood := {}
 var _view: GridView
+var _hull_alpha_images: Dictionary = {}
+var _draft_long: float = DRAFT_MARK_LONG_DEFAULT
+var _draft_short: float = DRAFT_MARK_SHORT_DEFAULT
+var _draft_outline: float = DRAFT_MARK_OUTLINE_DEFAULT
+var _draft_color: float = DRAFT_MARK_COLOR_DEFAULT
+var _draft_white: Color = Color("e3d0a6")
+var _draft_red: Color = Color("b64a37")
 var sill := Node2D.new()
+var marks := Node2D.new()
 
 
-func setup(camera: CameraRig, grid: GridModel, view: GridView, wood: Dictionary) -> void:
+func setup(camera: CameraRig, grid: GridModel, view: GridView, wood: Dictionary, draft_marks: Dictionary = {}) -> void:
 	_camera = camera
 	_grid = grid
 	_view = view
@@ -25,11 +44,26 @@ func setup(camera: CameraRig, grid: GridModel, view: GridView, wood: Dictionary)
 	add_child(sill)
 	sill.z_index = GridView.ART_WALL_PILLAR_Z - z_index
 	sill.draw.connect(_draw_sills)
+	add_child(marks)
+	marks.z_index = Z_LAYER.HULL_FORE - z_index
+	marks.draw.connect(_draw_draft_marks)
 	for tone: String in wood:
 		_wood[tone] = Color.html(wood[tone])
+	_draft_long = maxf(float(draft_marks.get("long", DRAFT_MARK_LONG_DEFAULT)), 1.0)
+	_draft_short = maxf(float(draft_marks.get("short", DRAFT_MARK_SHORT_DEFAULT)), 1.0)
+	_draft_outline = maxf(float(draft_marks.get("outline_width", DRAFT_MARK_OUTLINE_DEFAULT)), 0.5)
+	_draft_color = maxf(float(draft_marks.get("color_width", DRAFT_MARK_COLOR_DEFAULT)), 0.5)
+	var white_value: Variant = _wood.get("draft_white", _draft_white)
+	if white_value is Color:
+		_draft_white = white_value
+	var red_value: Variant = _wood.get("draft_red", _draft_red)
+	if red_value is Color:
+		_draft_red = red_value
 	var slots := ConfigLoader.load_dict("res://data/art_manifest.json").get("hull_ornaments", {}) as Dictionary
 	bow_texture = _texture(slots.get("hull_bow_ornament", ""))
 	stern_texture = _texture(slots.get("hull_stern_ornament", ""))
+	_cache_hull_alpha(true, bow_texture)
+	_cache_hull_alpha(false, stern_texture)
 	_camera.configure({"overview_padding_x": REACH * _scale})
 	EventBus.grid_changed.connect(refresh)
 	if view._art_backdrop != null:
@@ -41,6 +75,61 @@ func _texture(path: String) -> Texture2D:
 	if path.is_empty() or not ResourceLoader.exists(path, "Texture2D"):
 		return null
 	return ResourceLoader.load(path, "Texture2D") as Texture2D
+
+
+func _cache_hull_alpha(is_bow: bool, texture: Texture2D) -> void:
+	if texture == null:
+		return
+	var image: Image = texture.get_image()
+	if image != null and not image.is_empty():
+		_hull_alpha_images[is_bow] = image
+
+
+## 将 64px 局部坐标映射到船首/船尾贴图并采样 alpha；缺图时不做硬裁切。
+func is_draft_mark_inside_hull(is_bow: bool, local_point: Vector2) -> bool:
+	var image: Image = _hull_alpha_images.get(is_bow, null) as Image
+	if image == null:
+		return true
+	var source := Vector2(local_point.x + (UNIT if is_bow else REACH), local_point.y + 140.0)
+	var px: int = int(floor(source.x))
+	var py: int = int(floor(source.y))
+	if px < 0 or py < 0 or px >= image.get_width() or py >= image.get_height():
+		return false
+	return image.get_pixel(px, py).a > 0.10
+
+
+func _mark_segment_inside_hull(is_bow: bool, a: Vector2, b: Vector2) -> bool:
+	for i: int in DRAFT_MARK_SAMPLES:
+		var t: float = float(i) / float(maxi(DRAFT_MARK_SAMPLES - 1, 1))
+		if not is_draft_mark_inside_hull(is_bow, a.lerp(b, t)):
+			return false
+	return true
+
+
+## 当前吃水刻度的长度、线宽与红白色值（自检用）。
+func get_draft_mark_metrics() -> Dictionary:
+	return {
+		"long": _draft_long, "short": _draft_short,
+		"outline_width": _draft_outline, "color_width": _draft_color,
+		"white": _draft_white, "red": _draft_red,
+	}
+
+
+## 当前两侧吃水刻度的每条候选线段（自检用），含是否完整落于船壳轮廓内。
+func get_draft_mark_segments() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for is_bow: bool in [true, false]:
+		var x: float = DRAFT_MARK_BOW_X if is_bow else DRAFT_MARK_STERN_X
+		var side: float = 1.0 if is_bow else -1.0
+		for i: int in DRAFT_MARK_COUNT:
+			var y: float = DRAFT_MARK_TOP_Y - float(i) * DRAFT_MARK_STEP
+			var a := Vector2(x + side * (float(i) - 4.0) * 1.2, y)
+			var b := a + Vector2(_draft_long if i % 2 == 0 else _draft_short, -0.8)
+			result.append({
+				"bow": is_bow, "index": i, "a": a, "b": b,
+				"inside": _mark_segment_inside_hull(is_bow, a, b),
+			})
+	return result
 
 
 func refresh() -> void:
@@ -57,6 +146,25 @@ func refresh() -> void:
 			keel_span.y = maxf(keel_span.y, (x + 1) * _grid.cell_size)
 	queue_redraw()
 	sill.queue_redraw()
+	marks.queue_redraw()
+
+
+func _draw_draft_marks() -> void:
+	for is_bow in [true, false]:
+		var anchor := base_anchor(is_bow)
+		marks.draw_set_transform(anchor, 0.0, Vector2.ONE * _scale)
+		var x := DRAFT_MARK_BOW_X if is_bow else DRAFT_MARK_STERN_X
+		var side := 1.0 if is_bow else -1.0
+		for i in DRAFT_MARK_COUNT:
+			var y := DRAFT_MARK_TOP_Y - float(i) * DRAFT_MARK_STEP
+			var a := Vector2(x + side * (i - 4) * 1.2, y)
+			var b := a + Vector2(_draft_long if i % 2 == 0 else _draft_short, -0.8)
+			if not _mark_segment_inside_hull(is_bow, a, b):
+				continue
+			marks.draw_line(a, b, _wood.outline, _draft_outline, true)
+			marks.draw_line(a, b, _draft_white if i % 2 == 0 else _draft_red, _draft_color, true)
+
+	marks.draw_set_transform(Vector2.ZERO)
 
 
 # 木框前沿包住窗下角，压在舷窗之上、前浪之下。悬挑时按实际窗格收口。
@@ -71,10 +179,10 @@ func _draw_sills() -> void:
 	for is_bow: bool in [true, false]:
 		var anchor := base_anchor(is_bow)
 		var side := 1 if is_bow else -1
+		sill.draw_set_transform(anchor, 0, Vector2(side, 1) * _scale)
 		var x := roundi(anchor.x / _grid.cell_size) - int(is_bow)
 		if _grid.get_cell_type(Vector2i(x,row)) != GridModel.CellType.WINDOW:
 			continue
-		sill.draw_set_transform(anchor, 0, Vector2(side,1) * _scale)
 		var frame := PackedVector2Array([Vector2(-65,-65),Vector2(-8,-65),Vector2(0,-70),Vector2(0,-122)])
 		var strut := PackedVector2Array([Vector2(-1,-96),Vector2(8,-81),Vector2(26,-71)])
 		for edge in [frame, strut]:

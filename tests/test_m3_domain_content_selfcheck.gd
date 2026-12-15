@@ -68,7 +68,7 @@ func _test_domain_sprites_and_block_visual() -> void:
 	_test_domain_crew_poses(lib)
 
 	# 验证 2x1 与 1x1 BlockVisual 真图渲染与尺寸适配
-	var raw_blocks: Dictionary = ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH)
+	var raw_blocks: Dictionary = BlockCatalog.furniture_data()
 	var extras: Array = raw_blocks.get("milestone_blocks", []) as Array
 	var catalog: Dictionary = BlockCatalog.load_all(ConfigLoader.BLOCKS_DATA_PATH, {}, extras)
 	var anchor_def: BlockDefinition = BlockCatalog.get_definition(catalog, &"palanquin_anchor_2x1")

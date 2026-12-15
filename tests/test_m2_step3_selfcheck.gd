@@ -1118,7 +1118,7 @@ func _test_hanging_ladder_standby() -> void:
 	var ops: M2DeckOps = sandbox.get("_ops") as M2DeckOps
 	var air: Vector2i = Vector2i(5, 5)
 	var ladder: Vector2i = Vector2i(5, 7)
-	_check("禁止悬空梯", not ops.apply_build_ladder(ladder))
+	_check("顶舱可架梯，真空格不可架梯", ops.apply_build_ladder(ladder) and not ops.apply_build_ladder(air))
 	grid.set_cell_type(air, GridModel.CellType.FLOOR)
 	_check("梯顶占位空气格不可站立或寻路", not ops.is_built_column_at(air) and not CrewNavigator.can_stand(grid, ops, air) and not CrewNavigator.is_reachable(grid, ops, ladder, air))
 	sandbox.free()
@@ -1130,6 +1130,7 @@ func _test_hanging_ladder_standby() -> void:
 	var crew: CrewSystem = sandbox.get("_crew") as CrewSystem
 	var cycle: GameCycle = sandbox.get("_cycle") as GameCycle
 	grid.set_platform(Vector2i(6, 7), true)
+	ops.toggle_floor(Vector2i(6, 6))
 	crew.recruit_companion(&"nitori")
 	crew.recruit_companion(&"marisa")
 	cycle.force_next_phase()
@@ -1174,21 +1175,19 @@ func _test_crew_navigator_deterministic_bfs() -> void:
 		not p_climb_1.is_empty() and p_climb_1[0] == Vector2i(3, 8) and p_climb_1[p_climb_1.size() - 1] == Vector2i(6, 4))
 	_check("多次调用跨层寻路结果 100% 确定性一致", p_climb_1 == p_climb_2)
 
-	# 3) 高架平台通行与单向落穿
-	_check("在梯井旁 (6,7) 铺设高架平台", controller._try_build_platform(Vector2i(6, 7)))
-	_check("在 (7,7) 延伸高架平台", controller._try_build_platform(Vector2i(7, 7)))
-	_check("经梯井可达高架平台 (7,7)", CrewNavigator.is_reachable(grid, ops, Vector2i(4, 8), Vector2i(7, 7)))
-	var p_fall: Array[Vector2i] = CrewNavigator.find_path(grid, ops, Vector2i(7, 7), Vector2i(7, 8))
-	_check("站在高架平台 (7,7) 可单向落穿回正下方地板 (7,8)",
-		p_fall.size() == 2 and p_fall[0] == Vector2i(7, 7) and p_fall[1] == Vector2i(7, 8))
-
+	# 3) 高架平台在楼板闭合时只用于置物，拆顶后才能通行。
 	var ledge := Vector2i(7, 7)
 	var above := Vector2i(7, 6)
-	grid.set_platform(ledge, true)
-	var detour := CrewNavigator.find_path(grid, ops, ledge, above)
-	_check("右侧高架不得穿实心甲板，须绕左梯", grid.is_platform(ledge) and grid.get_cell_type(above) == GridModel.CellType.FLOOR
-		and not CrewNavigator.get_neighbors(grid, ops, ledge).has(above) and detour.has(Vector2i(5, 6)))
-	grid.set_platform(ledge, false)
+	_check("在梯井旁 (6,7) 铺设高架平台", controller._try_build_platform(Vector2i(6, 7)))
+	_check("在 (7,7) 延伸高架平台", controller._try_build_platform(ledge))
+	_check("保留楼板时不能站上平台", not CrewNavigator.can_stand(grid, ops, ledge))
+	_check("打开楼板形成挑高", ops.toggle_floor(Vector2i(6, 6)) and ops.toggle_floor(above))
+	_check("经梯井可达高架平台 (7,7)", CrewNavigator.is_reachable(grid, ops, Vector2i(4, 8), ledge))
+	var p_step := CrewNavigator.find_path(grid, ops, ledge, Vector2i(8, 8))
+	_check("平台可单向速降至下层，反向不能无梯攀爬", p_step.size() == 2
+		and CrewNavigator.get_neighbors(grid, ops, ledge).has(Vector2i(7, 8))
+		and not CrewNavigator.get_neighbors(grid, ops, Vector2i(7, 8)).has(ledge))
+	_check("补回楼板立即关闭站立", ops.toggle_floor(above) and not CrewNavigator.can_stand(grid, ops, ledge))
 
 	# 4) 隔墙阻挡 & 封闭密室不可达
 	_check("在 (3,8) 砌隔墙隔水 (2,8) 密室", controller._try_build_partition(Vector2i(3, 8)))
@@ -1752,6 +1751,7 @@ func _test_step3c_wading_slip_and_immunity() -> void:
 		return
 
 	var crew: CrewSystem = sandbox.get("_crew") as CrewSystem
+	var ops: M2DeckOps = sandbox.get("_ops") as M2DeckOps
 	var controller: BuildController = sandbox.get("_controller") as BuildController
 	var economy: ScrapEconomy = sandbox.get("_economy") as ScrapEconomy
 	var cycle: GameCycle = sandbox.get("_cycle") as GameCycle
@@ -1848,11 +1848,15 @@ func _test_step3c_wading_slip_and_immunity() -> void:
 		if not controller.place_at(Vector2i(x, 8)):
 			mats_ok = false
 	_check("在底层跑道 x=8..13 全程铺设 mat_2x1 防滑吸水垫", mats_ok)
-	# 同时在 y=7 (x=2..14) 架设连续高架 PLATFORM 栈道
+	# 每段先加盖，再打开下层栈道上方的楼板。
 	var plat_ok: bool = true
 	for x: int in range(2, 15):
-		if not controller._try_build_platform(Vector2i(x, 7)):
-			plat_ok = false
+		var foot := Vector2i(x, 6)
+		if not ops.has_built_column(1, x):
+			plat_ok = ops.apply_build_upper_deck(1, x) and plat_ok
+		if not grid.open_floors.has(foot):
+			plat_ok = ops.toggle_floor(foot) and plat_ok
+		plat_ok = controller._try_build_platform(Vector2i(x, 7)) and plat_ok
 	_check("在 y=7 (x=2..14) 架设连续高架 PLATFORM 栈道", plat_ok and grid.is_platform(Vector2i(8, 7)))
 
 	cycle.force_next_phase() # NIGHT (自动清零打滑计数)
@@ -1900,8 +1904,6 @@ func _test_step3c_dawn_report_f3_and_zero_hardcode() -> void:
 	economy.add_scrap(4000, &"test_setup")
 	for x: int in [3, 2, 1, 8, 9, 10, 11, 12]:
 		controller._try_expand_deck(Vector2i(x, 8))
-	controller._try_build_upper_deck(Vector2i(2, 6))
-	controller._try_build_ladder(Vector2i(2, 7))
 	# 用隔墙 (6,8) 将底层彻底隔离为左舱 (1..5, 荷取驻守+带生效泵 (1,8)) 与右舱 (7..12, 魔理沙驻守+带塞钱箱 (7,8))
 	_check("砌隔墙 (7,8) 隔离左右协作测试舱", controller._try_build_partition(Vector2i(7, 8)))
 	# 水密门允许通行。独立的阻挡物让两名同伴各自负责一侧，固定战报的归属。

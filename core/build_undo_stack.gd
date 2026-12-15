@@ -152,6 +152,12 @@ func restore_snapshot(entry: Dictionary) -> bool:
 		return false
 
 	if _ops != null:
+		if not grid_data.has("platform_edges"):
+			for cell in _grid.get_platform_cells():
+				var head := _ops.ladder_head(cell)
+				if cell != head:
+					_grid.set_platform(cell, false)
+					_ops.apply_build_platform(head)
 		var ops_data: Dictionary = entry.get("deck_ops", {}) as Dictionary
 		if not _ops.restore_snapshot(ops_data):
 			return false

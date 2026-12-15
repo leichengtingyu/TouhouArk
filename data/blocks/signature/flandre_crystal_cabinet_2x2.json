@@ -3,6 +3,8 @@
   "cards": [
     {
       "id": "flandre_crystal_cabinet_2x2",
+      "passable": true,
+      "blocks_water": false,
       "unlock_quote": "水晶灯一挂，谁的锤子都得悠着点。不过——破洞进水少了，补起来可快得很哦！",
       "name": "红魔地下室彩晶大壁柜",
       "display_name": "红魔地下室彩晶大壁柜",
@@ -14,8 +16,7 @@
         2
       ],
       "art_key": "flandre_crystal_cabinet_2x2",
-      "blocking": true,
-      "speed_multiplier": 0.0,
+      "speed_multiplier": 1.0,
       "color": "#8E2233",
       "description": "所在分舱修补耗时 -0.35s · 破洞进水 -12%（需芙兰朵露在船，每船限 1 座）",
       "cost": 16,

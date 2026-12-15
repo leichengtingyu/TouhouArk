@@ -54,7 +54,7 @@ func _ready() -> void:
 	_check("占格数据已写入", grid.is_occupied(Vector2i(2, upper_row)))
 	var crate_id: int = grid.get_occupant_id_at(Vector2i(2, upper_row))
 	_check("视觉实例已生成", view.has_block_visual(crate_id))
-	_check("阻挡型方块阻挡通行", grid.is_blocked(Vector2i(2, upper_row)))
+	_check("防撞箱可通行但仍占格", not grid.is_blocked(Vector2i(2, upper_row)) and grid.is_occupied(Vector2i(2, upper_row)))
 	_check("block_placed 已广播", _placed_count == 1)
 	_check("重叠放置被拒绝", not controller.place_at(Vector2i(2, upper_row)))
 	_check("placement_rejected 已广播", _rejected_count == 1)

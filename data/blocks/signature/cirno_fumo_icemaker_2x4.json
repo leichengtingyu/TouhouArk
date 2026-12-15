@@ -3,6 +3,10 @@
   "cards": [
     {
       "id": "cirno_fumo_icemaker_2x4",
+      "passable": false,
+      "blocks_water": false,
+      "exclusive_group": "ice_core_specialty",
+      "exclusive_lock_mode": "permanent_run",
       "unlock_quote": "为了给一只毛绒玩偶制冷，我把两层甲板都凿穿了……才不是闲得慌呢。",
       "name": "BAKA 制冷器",
       "display_name": "BAKA 制冷器（跨层 Fumo 制冷机组）",
@@ -14,7 +18,6 @@
         4
       ],
       "art_key": "cirno_fumo_icemaker_2x4",
-      "blocking": true,
       "speed_multiplier": 0,
       "color": "#8FD4E6",
       "description": "全船抽水效率 +15% · 所在分舱跳闸阈值 +15 个百分点（需琪露诺在船，每船限 1 座）",

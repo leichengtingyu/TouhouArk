@@ -324,13 +324,10 @@ func _build_compartments() -> void:
 
 
 func _water_connected(a: Vector2i, b: Vector2i) -> bool:
-	if not _ops.is_built_column_at(b):
+	if not _ops.is_built_column_at(b) or _grid.blocks_water_at(a) or _grid.blocks_water_at(b):
 		return false
-	if a.y == b.y:
-		var seam := _grid.floor_cell(Vector2i(maxi(a.x, b.x), a.y))
-		return not _grid.bulkheads.has(seam)
-	return _grid.deck_index(a.y) == _grid.deck_index(b.y) \
-		or _grid.open_floors.has(Vector2i(a.x, mini(a.y, b.y)))
+	var edge := _ops.edge_card_between(a, b)
+	return edge == null or not edge.blocks_water
 
 
 func _append_cell(room: Compartment, cell: Vector2i) -> void:
@@ -575,6 +572,18 @@ func get_level_at(cell: Vector2i) -> float:
 
 
 ## 全船最高分舱水位（%）。
+func is_cell_wet(cell: Vector2i) -> bool:
+	var room := get_compartment_at(cell)
+	if room == null:
+		return false
+	var volume := room.volume()
+	for row in room.bottom_up:
+		if row == cell.y:
+			return volume > 0.0001
+		volume -= room.rows[row].size()
+	return false
+
+
 func get_max_level() -> float:
 	var best: float = 0.0
 	for compartment: Compartment in _compartments:
@@ -1499,7 +1508,7 @@ func _check_breaker_trip() -> bool:
 	for p: Vector2i in get_surge_candidates():
 		var comp := get_compartment_at(p)
 		var source: BlockDefinition = _sources[p]
-		if comp != null and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id) + source.power_trip_threshold_bonus_pct:
+		if comp != null and (not _grid.is_platform(p) or is_cell_wet(p)) and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id) + source.power_trip_threshold_bonus_pct:
 			_circuits[p] = WATER_FAULT
 			changed = true
 	if changed:
@@ -1509,7 +1518,7 @@ func _check_breaker_trip() -> bool:
 		var local := false
 		for b: Vector2i in _supply:
 			var comp := get_compartment_at(b)
-			if comp != null and comp.effective_pump_cell == b and circuit_state(b) == 0 and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id):
+			if comp != null and comp.effective_pump_cell == b and circuit_state(b) == 0 and (not _grid.is_platform(b) or is_cell_wet(b)) and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id):
 				_circuits[b] = WATER_FAULT
 				local = true
 		if not local:

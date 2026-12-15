@@ -13,6 +13,7 @@ uniform vec4 ink : source_color;
 uniform vec4 foam : source_color;
 
 uniform bool foreground;
+uniform bool portholes;
 uniform float opacity;
 uniform float drift;
 uniform float grain;
@@ -23,6 +24,12 @@ uniform vec4 far_wave;
 uniform vec4 mid_wave;
 uniform vec4 near_wave;
 uniform vec4 front_wave;
+// 圆舷窗背海：严格绑定第 4 前浪的实时水线与世界高度。
+uniform vec4 porthole_wave;
+uniform sampler2D cabin_mask : filter_nearest, repeat_disable;
+uniform vec2 cabin_origin;
+uniform vec2 cabin_mask_size;
+uniform float cabin_cell_size;
 
 float hash21(vec2 p) {
 	vec3 a = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
@@ -100,7 +107,22 @@ vec4 breaker(vec2 p, vec4 band, float travel, vec3 top, vec3 base) {
 void fragment() {
 	vec2 p = UV * extent;
 	vec4 result;
-	if (foreground) {
+	vec2 cell = (p - cabin_origin) / max(cabin_cell_size, 1.0);
+	bool inside_mask = all(greaterThanEqual(cell, vec2(0.0))) && all(lessThan(cell, cabin_mask_size));
+	vec3 mask = inside_mask ? texture(cabin_mask, (floor(cell) + 0.5) / cabin_mask_size).rgb : vec3(0.0);
+	if (portholes) {
+		if (mask.g < 0.5 || length(fract(cell) - 0.5) > 0.31) {
+			discard;
+		}
+		// 屏蔽 1~3 号背景远浪穿透：前浪未及窗格时只显露天色、远山与地平线。
+		vec4 water = breaker(p, porthole_wave, phase.w, ocean.rgb, abyss.rgb);
+		vec3 outside = sky(p, UV);
+		result = vec4(mix(outside, water.rgb, water.a), 1.0);
+	} else if (foreground) {
+		// 红=船舱内腔、绿=圆舷窗；底龙骨不再遮罩，随船壳一起被前浪着色。
+		if (mask.r > 0.5 || mask.g > 0.5) {
+			discard;
+		}
 		if (p.y < front_wave.y - front_wave.w * 1.25 - 12.0) {
 			discard;
 		}

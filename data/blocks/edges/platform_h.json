@@ -1,0 +1,6 @@
+{
+	"id": "platform_h",
+	"edge_kind": "intradeck_platform",
+	"passable": true,
+	"blocks_water": false
+}

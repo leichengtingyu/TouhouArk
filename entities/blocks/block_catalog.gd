@@ -8,6 +8,19 @@ extends RefCounted
 const DEFAULT_PATH: String = ConfigLoader.BLOCKS_DATA_PATH
 const GENERAL_DIR := "res://data/blocks/general"
 const SIGNATURE_DIR := "res://data/blocks/signature"
+const EDGE_DIR := "res://data/blocks/edges"
+
+
+static func load_edges() -> Dictionary:
+	var edges := {}
+	for entry: Dictionary in CardLoader.load_card_entries(EDGE_DIR).cards:
+		var kind: String = entry.get("edge_kind", "")
+		var card := _parse(entry)
+		if kind.is_empty() or card == null or edges.has(kind):
+			push_error("Invalid or duplicate edge cartridge: %s" % kind)
+			continue
+		edges[kind] = card
+	return edges
 
 
 static func owner(entry: Dictionary) -> String:
@@ -112,6 +125,12 @@ static func _apply_override(definition: BlockDefinition, override: Dictionary) -
 		for value: Variant in override["traits"] as Array:
 			traits.append(str(value))
 		definition.traits = traits
+	if override.has("placement_zone"):
+		var zones: Array[String] = _parse_placement_zone(override["placement_zone"])
+		if not zones.is_empty():
+			definition.placement_zone = zones
+	if override.has("allows_platform_pass") and override["allows_platform_pass"] is bool:
+		definition.allows_platform_pass = bool(override["allows_platform_pass"])
 
 
 static func _parse(entry: Dictionary) -> BlockDefinition:
@@ -137,17 +156,41 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 			return null
 	definition.size = Vector2i(raw_size.get("x", 1), raw_size.get("y", 1))
 
-	definition.blocking = bool(entry.get("blocking", true))
-	definition.speed_multiplier = maxf(float(entry.get("speed_multiplier", 0.0)), 0.0)
+	definition.speed_multiplier = maxf(float(entry.get("speed_multiplier", 1.0)), 0.0)
+	for field: String in ["passable", "blocks_water", "occludes_porthole"]:
+		var value: Variant = entry.get(field, definition.get(field))
+		if not value is bool:
+			return null
+		definition.set(field, value)
+	if entry.get("weight_class", "heavy") not in ["light", "heavy"]:
+		return null
+	definition.weight_class = entry.get("weight_class", "heavy")
+	for field: String in ["art_width_ratio", "art_contrast"]:
+		var value: Variant = entry.get(field, 1.0)
+		if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value) or value <= 0.0 or value > 1.0:
+			return null
+		definition.set(field, float(value))
+	var group: Variant = entry.get("exclusive_group", "")
+	var lock_mode: Variant = entry.get("exclusive_lock_mode", "")
+	if not group is String or lock_mode not in ["", "permanent_run"]:
+		return null
+	definition.exclusive_group = group.strip_edges()
+	definition.exclusive_lock_mode = lock_mode
+	if lock_mode == "permanent_run" and definition.exclusive_group.is_empty():
+		return null
 
 	var color_text: String = str(entry.get("color", "#FFFFFF"))
 	definition.color = Color.html(color_text) if Color.html_is_valid(color_text) else Color.WHITE
 	definition.note = str(entry.get("note", ""))
 	for field: String in ["is_power_source", "consumes_power", "hide_from_build_bar",
-			"structure_back", "full_cell_art", "wall_mounted", "open_sky_only", "outer_edge_only", "bottom_deck_only", "span_decks"]:
+			"structure_back", "full_cell_art", "wall_mounted", "open_sky_only", "outer_edge_only", "bottom_deck_only", "span_decks",
+			"allows_platform_pass"]:
 		if typeof(entry.get(field, false)) != TYPE_BOOL:
 			return null
 		definition.set(field, entry.get(field, false))
+	definition.placement_zone = _parse_placement_zone(entry.get("placement_zone", null))
+	if definition.placement_zone.is_empty():
+		return null
 	definition.clears_internal_h_edges = definition.size.y > GridModel.ROWS_PER_DECK or entry.get("clears_internal_h_edges", false) == true
 	var glow: Variant = entry.get("outline_glow", {})
 	if glow is Dictionary and Color.html_is_valid(str(glow.get("color", ""))):
@@ -168,7 +211,7 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 			definition.set(field, int(n))
 		else:
 			return null
-	for field in ["weight", "buoyancy_bonus", "span_stress_reduction", "pump_rate_mult", "power_draw"]:
+	for field in ["weight", "buoyancy_bonus", "span_stress_reduction", "structural_support", "pump_rate_mult", "power_draw"]:
 		if not entry.has(field):
 			continue
 		var n: Variant = entry[field]
@@ -188,12 +231,8 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	definition.interlock_reset_scope = entry.get("interlock_reset_scope", "")
 	if definition.wall_mounted:
 		definition.slot_layer = GridModel.SLOT_WALL_MOUNT
-		definition.blocking = false
-		definition.speed_multiplier = 1.0
 	if not _parse_portal_link(entry.get("portal_link", {}), definition):
 		return null
-	if definition.portal_link.enabled and definition.wall_mounted:
-		definition.traits.append(GridModel.PORTAL_PUMP_ACCESS)
 	if definition.open_sky_only and not definition.traits.has("open_sky_only"):
 		definition.traits.append("open_sky_only")
 	definition.motif = str(entry.get("motif", ""))
@@ -207,6 +246,25 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	definition.unlock_quote = str(entry.get("unlock_quote", "")).strip_edges()
 	definition.description = str(entry.get("description", "")).strip_edges()
 	return definition
+
+
+## 摆放域字段：缺失时默认 indoor；仅允许四种通用域且去重保序。
+static func _parse_placement_zone(raw: Variant) -> Array[String]:
+	var zones: Array[String] = []
+	if raw == null:
+		zones.append("indoor")
+		return zones
+	if not raw is Array:
+		return []
+	for value: Variant in raw as Array:
+		if not value is String:
+			return []
+		var zone: String = (value as String).strip_edges().to_lower()
+		if zone not in ["indoor", "roof", "external_mount", "cantilever"]:
+			return []
+		if not zones.has(zone):
+			zones.append(zone)
+	return zones
 
 
 static func _parse_portal_link(raw: Variant, definition: BlockDefinition) -> bool:
@@ -224,7 +282,7 @@ static func _parse_portal_link(raw: Variant, definition: BlockDefinition) -> boo
 		if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value) or value <= 0:
 			return false
 		link.set(field, float(value))
-	return not link.enabled or (link.group != &"" and not definition.blocking)
+	return not link.enabled or (link.group != &"" and definition.passable)
 
 
 static func state_art() -> Dictionary:

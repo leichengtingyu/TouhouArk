@@ -141,6 +141,8 @@ func _pair_and_restore() -> void:
 	_check(CrewNavigator.find_path(_grid, _ops, ENTRANCE, EXIT, edges) == [ENTRANCE, EXIT] and _is_open(EXIT), "formal restore rebuilds the shortcut immediately")
 	_day = _game.export_state()
 	_grid.set_cell_type(EXIT, GridModel.CellType.VOID)
+	# 仅移除顶层楼板时该格会成为下层船舱的屋顶，仍属可站立的顶甲板；同时移除下层脚格才能真正破坏 geometry。
+	_grid.set_cell_type(Vector2i(EXIT.x, _ops.get_decks()[1].floor_row), GridModel.CellType.VOID)
 	EventBus.grid_changed.emit()
 	_check(_portals.navigation_edges().is_empty() and not _is_open(ENTRANCE), "deck geometry invalidates an unsupported exit")
 	_check(_game.import_state(_day) and _portals.partner_at(ENTRANCE) == EXIT, "restoring the deck re-enables the shortcut")
@@ -326,5 +328,5 @@ func _ai_routes() -> void:
 	_grid.remove_occupant(entrance_id)
 	EventBus.furniture_crushed.emit(entrance_id, ENTRANCE)
 	_crew.advance(STEP)
-	_check(_grid.is_blocked(ENTRANCE) and companion.cell != ENTRANCE and CrewNavigator.can_stand(_grid, _ops, companion.cell)
-		and _crossings.is_empty(), "destroying the occupied entrance restores pump collision and safely relocates the companion")
+	_check(not _grid.is_blocked(ENTRANCE) and companion.cell == ENTRANCE and _portals.navigation_edges().is_empty()
+		and _crossings.is_empty(), "destroying the occupied entrance clears the portal and respects pump passability")

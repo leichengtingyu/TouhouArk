@@ -34,8 +34,7 @@ func surface(x: float, band: int) -> float:
 	var b: float = TAU * (0.62 * u + sea._phase[band])
 	var roll := a + 0.53 * sin(a) - 0.36 * cos(a) + 0.24 * sin(b)
 	var swell := cos(roll) + 0.13 * sin(3 * roll) + 0.12 * sin(b)
-	var lift: float = sea.lift if band == sea.rules.layers.size() - 1 else 0.0
-	return keel - layer.above_keel - lift - layer.amplitude * sea.amplitude * swell
+	return keel - layer.above_keel - layer.amplitude * sea.amplitude * swell
 
 
 func _draw() -> void:

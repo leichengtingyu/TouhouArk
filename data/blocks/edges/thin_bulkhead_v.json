@@ -1,0 +1,6 @@
+{
+	"id": "thin_bulkhead_v",
+	"edge_kind": "vertical_bulkhead",
+	"passable": true,
+	"blocks_water": true
+}

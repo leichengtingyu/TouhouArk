@@ -30,6 +30,15 @@ func setup(card: BlockDefinition, box: Rect2, crosses_decks: bool) -> void:
 	if card.wall_mounted and not card.full_cell_art:
 		box.position += box.size * Vector2(0.13, 0.08)
 		box.size *= Vector2(0.74, 0.38)
+	box.position.x += box.size.x * (1.0 - card.art_width_ratio) * 0.5
+	box.size.x *= card.art_width_ratio
+	if card.structure_back and card.art_width_ratio < 1.0:
+		box.position.y -= CabinEdgesView.FLOOR_SURFACE_INSET
+	if card.art_contrast < 1.0:
+		var shade := ShaderMaterial.new()
+		shade.shader = preload("res://entities/blocks/wood_retreat.gdshader")
+		shade.set_shader_parameter("contrast", card.art_contrast)
+		material = shade
 	_stretch_center = crosses_decks and texture != null and not is_equal_approx(
 		texture.get_size().aspect(), box.size.aspect())
 	z_index = Z_LAYER.STRUCTURE_BACK if card.structure_back else Z_LAYER.FURNITURE

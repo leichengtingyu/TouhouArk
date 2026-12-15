@@ -155,9 +155,9 @@ func _space() -> void:
 	grid.remove_occupant(wall)
 	game._view.remove_block_visual(wall)
 	_select(MAST)
-	var roof := Vector2i(9,6)
+	var roof := Vector2i(9,4)
 	check(not ctl.place_at(Vector2i(11,8)) and game.feedback.error.text.contains("露天"), "roof rejected")
-	check(ctl.get_preview_state(HIGH).state == 0, "upper free")
+	check(ctl.get_preview_state(Vector2i(10,4)).state == 0, "roof surface free")
 	var threshold := flood.get_effective_power_trip_threshold_pct()
 	check(ctl.place_at(roof) and flood.get_effective_power_trip_threshold_pct() > threshold, "sky + trip threshold")
 	check(ops.apply_build_upper_deck(2,11) and ops.apply_build_ladder(Vector2i(11,5)) and ops.apply_build_upper_deck(2,10), "third layer")
@@ -165,16 +165,18 @@ func _space() -> void:
 	check(not ctl._try_build_upper_deck(Vector2i(9,4)) and game.feedback.error.text.contains("不可加盖"), "no roof over mast")
 	_three_decks()
 	_select(FLOAT_ID)
-	check(not ctl.place_at(Vector2i(12,8)) and game.feedback.error.text.contains("外缘"), "inside rejected")
-	check(ctl.get_preview_state(Vector2i(4,8)).state == BuildController.PreviewState.OK, "left edge")
+	check(not ctl.place_at(Vector2i(12,8)) and game.feedback.error.text.contains("指定区域"), "inside rejected")
+	check(ctl.get_preview_state(Vector2i(3,7)).state == BuildController.PreviewState.OK, "left external mount slot")
 	var p := ops.physics
 	var buoyancy := p.total_buoyancy
 	wave = p.wave
-	var mass: float = flood.get_compartment_at(BASE).cells.size() * p.config.buoyancy_draft.floodwater_weight_per_full_cell
-	flood.set_level_at(BASE, 100*(0.74*buoyancy-p.total_weight)/mass)
+	var share := float(flood.get_compartment_at(BASE).cells.size()) / (2.0 * ops.get_total_deck_columns())
+	var target: float = (0.62 - p.dry_draft_ratio) / (p.config.buoyancy_draft.full_flood_ratio - p.dry_draft_ratio)
+	flood.set_level_at(BASE, 100.0 * target / share)
 	check(p.tier.id == "heavy", "heavy")
-	check(ctl.place_at(Vector2i(14,8)) and p.total_buoyancy > buoyancy and p.wave < wave, "right edge lift and wave")
-	check(p.tier.id == "normal", "normal draft")
+	var dry_before_float := p.dry_draft_ratio
+	check(ctl.place_at(Vector2i(15,7)) and p.total_buoyancy > buoyancy and p.wave < wave, "right external mount lift and wave")
+	check(p.dry_draft_ratio < dry_before_float, "pontoon lowers dry draft")
 	for card in grid.get_all_occupants():
 		if card.block_type in [WALL,TWIN,POST,MAST,FLOAT_ID]:
 			var visual: BlockVisual = game._view._visuals[card.id]
@@ -183,11 +185,11 @@ func _space() -> void:
 
 func _three_decks() -> void:
 	check(ops.physics.height == 3 and ops.physics.width >= 6, "three decks")
-	ctl._update_preview_at_cell(Vector2i(9,6))
+	ctl._update_preview_at_cell(Vector2i(9,4))
 	check(game.feedback.error.text == "已达全船建造上限", "limit before collision")
-	check(ctl.remove_at(Vector2i(9,6)), "remove vane")
+	check(ctl.remove_at(Vector2i(9,4)), "remove vane")
 	ctl._update_preview_at_cell(Vector2i(11,7))
-	check(game.feedback.error.text == "需顶部露天（上方有遮挡）", "sky hover")
+	check(game.feedback.error.text.contains("顶部露天"), "indoor roof-zone rejected")
 	check(ctl.request_undo(), "restore vane")
 	_select(POST)
 	check(not ctl.place_at(LOW), "shared deck")
@@ -198,7 +200,7 @@ func _three_decks() -> void:
 	check(id > 0 and grid.get_occupant_id_at(mid + Vector2i.UP) == id and not grid.is_occupied(mid + 2 * Vector2i.UP), "one story")
 	var art: Node2D = game._view._visuals[id].ornament
 	var top := art.position.y + (mid.y - 1) * grid.cell_size
-	check(top == 5 * grid.cell_size and top + art.extent.y == 7 * grid.cell_size, "ceiling to floor")
+	check(top == 5 * grid.cell_size - CabinEdgesView.FLOOR_SURFACE_INSET and top + art.extent.y == 7 * grid.cell_size - CabinEdgesView.FLOOR_SURFACE_INSET, "ceiling to floor")
 	check(art.extent.y == 2 * grid.cell_size, "two rows")
 	check(ctl.request_undo() and not grid.is_occupied(mid), "clear upper pair")
 	ctl.set_mode(BuildController.BuildMode.BUILD_UPPER)
@@ -234,9 +236,9 @@ func _dawn() -> void:
 	add_child(game)
 	var sea: Node = game.sea
 	var cfg: Dictionary = sea.rules
-	check(sea.valid_rules(cfg) and sea.scenery.z_index < game.hull.z_index and sea.depths.z_index == sea.front.z_index, "depth order")
+	check(sea.valid_rules(cfg) and sea.scenery.z_index < game.hull.z_index and sea.depths.z_index < game.hull.z_index and sea.front.z_index == Z_LAYER.SEA_FRONT, "depth order")
 	var bad := cfg.duplicate(true)
-	bad.ecology.debris.spacing = 0
+	bad.ecology.debris[0].spacing = 0
 	check(not sea.valid_rules(bad), "reject zero spacing")
 	check(sea.scenery.rules.landmarks.shapes.size() == 4 and sea.props._pool.size() == 18, "surface groups")
 	check(sea.depths.rules.ruins.shapes.size() == 2 and sea.depths.colors.deep.a < 1, "deep groups")

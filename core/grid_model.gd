@@ -41,8 +41,6 @@ const REASON_BLOCKED_CELL: StringName = &"blocked_cell"
 const SLOT_FLOOR_SOLID: StringName = &"floor_solid"
 const SLOT_FLOOR_MAT: StringName = &"floor_mat"
 const SLOT_WALL_MOUNT: StringName = &"wall_mount"
-## 墙挂传送门与同格泵共存时，允许从泵前通行与落脚。
-const PORTAL_PUMP_ACCESS := "portal_pump_access"
 
 ## 槽位互斥表：同格哪些槽位不能共存。
 const SLOT_CONFLICTS: Dictionary = {
@@ -61,7 +59,10 @@ class Occupant:
 	var origin: Vector2i = Vector2i.ZERO
 	var size: Vector2i = Vector2i(1, 1)
 	var row_step := 1 # 旧卡逐行向下，贯通家具按实际甲板行距向上。
-	var blocking: bool = false
+	var passable := true
+	var blocking: bool:
+		get: return not passable
+		set(value): passable = not value
 	var speed_multiplier: float = 1.0
 	## 占格槽位层（M2 起支持同格正交槽位）。
 	var slot_layer: StringName = &"floor_solid"
@@ -75,10 +76,15 @@ class Occupant:
 
 const ROWS_PER_DECK := 2
 var base_y: int
-# H 边键为上层脚格，双层相邻时隐式 solid。V 边键为右侧脚格。梯子键为下层头格。
+# 层间 H 边键为上层脚格，V 边键为右侧脚格，层内 H 边与梯子键为本层头格。
 var open_floors := {}
 var bulkheads := {}
 var ladders := {}
+var platform_edges := {}
+## 船体外延的和风悬造挑台（非室内水密格，不进入分舱 BFS）。
+var cantilever_cells := {}
+var permanent_run_exclusive_locks: Dictionary = {}
+var block_rules: Dictionary = {}
 
 
 func cell_y(row: int) -> int:
@@ -118,8 +124,11 @@ func prune_edges() -> void:
 		if not has_v_edge(seam):
 			bulkheads.erase(seam)
 	for head: Vector2i in ladders.keys():
-		if not has_h_edge(head + Vector2i.UP):
+		if not has_cabin(head + Vector2i.DOWN):
 			ladders.erase(head)
+	for head: Vector2i in platform_edges.keys():
+		if head != floor_cell(head) + Vector2i.UP or not has_cabin(head + Vector2i.DOWN):
+			platform_edges.erase(head)
 
 
 var width: int = 0
@@ -137,7 +146,6 @@ var _cell_occupants: Dictionary = {}
 ## 每格的槽位占用：Vector2i -> {slot_layer: occupant_id}
 var _slot_occupants: Dictionary = {}
 ## 高架平台覆盖层：Vector2i -> true
-var _platforms: Dictionary = {}
 var _occupants: Dictionary = {}
 var _next_occupant_id: int = 1
 
@@ -177,9 +185,9 @@ func set_top_extent(value: int) -> void:
 	for key: Variant in _cell_types.keys():
 		if not is_in_bounds(key as Vector2i):
 			_cell_types.erase(key)
-	for key: Variant in _platforms.keys():
+	for key: Variant in platform_edges.keys():
 		if not is_in_bounds(key as Vector2i):
-			_platforms.erase(key)
+			platform_edges.erase(key)
 
 
 ## —— 范围查询 ——
@@ -240,7 +248,8 @@ func fill(type: CellType) -> void:
 	if type == CellType.WINDOW:
 		push_error("GridModel: fill() 不接受 WINDOW，舷窗请用 set_cell_type() 逐格放置")
 		return
-	_platforms.clear()
+	platform_edges.clear()
+	cantilever_cells.clear()
 	ladders.clear()
 	open_floors.clear()
 	bulkheads.clear()
@@ -268,11 +277,11 @@ func count_cells_of_type(type: CellType) -> int:
 	return total
 
 
-## —— 高架平台覆盖层（M2 Step 1.7）——
+## —— 层内水平边。键为承托物品的上半格。——
 
 ## 这一格上是否盖着高架平台。
 func is_platform(pos: Vector2i) -> bool:
-	return _platforms.has(pos)
+	return platform_edges.has(pos)
 
 
 ## 盖上 / 撤掉高架平台。越界返回 false。
@@ -281,22 +290,49 @@ func set_platform(pos: Vector2i, enabled: bool) -> bool:
 		push_warning("GridModel: set_platform 越界 %s" % [pos])
 		return false
 	if enabled:
-		_platforms[pos] = true
+		platform_edges[pos] = true
 	else:
-		_platforms.erase(pos)
+		platform_edges.erase(pos)
 	return true
 
 
 ## 当前所有高架平台格（按 y、x 排序，保证序列化往返稳定）。
 func get_platform_cells() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
-	for key: Variant in _platforms.keys():
+	for key: Variant in platform_edges.keys():
 		cells.append(key as Vector2i)
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		if a.y != b.y:
 			return a.y < b.y
 		return a.x < b.x
 	)
+	return cells
+
+
+## —— 和风悬造挑台（外部可站立/可放轻型设施，完全排除在室内分舱外）——
+
+func is_cantilever(pos: Vector2i) -> bool:
+	return cantilever_cells.has(pos)
+
+
+func set_cantilever(pos: Vector2i, enabled: bool) -> bool:
+	if not is_in_bounds(pos):
+		return false
+	if enabled:
+		cantilever_cells[pos] = true
+	else:
+		cantilever_cells.erase(pos)
+	return true
+
+
+func get_cantilever_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for key: Variant in cantilever_cells.keys():
+		cells.append(key as Vector2i)
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x)
 	return cells
 
 
@@ -309,7 +345,7 @@ func _is_placeable_type(type: int) -> bool:
 
 ## 校验一块 size 大小的占位能否放在 origin，返回 REASON_* 常量。
 func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID,
-		row_step := 1, ignore_id := NO_OCCUPANT) -> StringName:
+		row_step := 1, ignore_id := NO_OCCUPANT, ignore_cell_type := false) -> StringName:
 	if size.x < 1 or size.y < 1 or row_step == 0:
 		return REASON_INVALID_SIZE
 	# 先整体判越界，避免异常大的 size 把循环拖成长跑。
@@ -322,12 +358,9 @@ func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = 
 	for dy: int in range(size.y):
 		for dx: int in range(size.x):
 			var pos: Vector2i = origin + Vector2i(dx, dy * row_step)
-			# 高架平台只允许人员通行：平台上不能压任何家具。
-			if _platforms.has(pos):
-				return REASON_BLOCKED_CELL
 			if _has_conflicting_slot(pos, slot_layer, size.x > 1 and row_step < 0, ignore_id):
 				return REASON_OCCUPIED
-			if not _is_placeable_type(get_cell_type(pos)):
+			if not ignore_cell_type and not _is_placeable_type(get_cell_type(pos)):
 				return REASON_BLOCKED_CELL
 	return REASON_OK
 
@@ -363,9 +396,10 @@ func place_occupant(
 	block_type: StringName = &"",
 	slot_layer: StringName = SLOT_FLOOR_SOLID,
 	traits: Array[String] = [],
-	row_step := 1
+	row_step := 1,
+	ignore_cell_type := false
 ) -> int:
-	if check_placement(origin, size, slot_layer, row_step) != REASON_OK:
+	if check_placement(origin, size, slot_layer, row_step, NO_OCCUPANT, ignore_cell_type) != REASON_OK:
 		return NO_OCCUPANT
 
 	var occupant: Occupant = Occupant.new()
@@ -385,10 +419,10 @@ func place_occupant(
 
 
 ## 改变占格并保留实例 ID。新外框非法时保留原占格。
-func relayout_occupant(occupant: Occupant, origin: Vector2i, row_step: int) -> bool:
+func relayout_occupant(occupant: Occupant, origin: Vector2i, row_step: int, ignore_cell_type := false) -> bool:
 	if occupant == null or get_occupant(occupant.id) != occupant:
 		return false
-	if check_placement(origin, occupant.size, occupant.slot_layer, row_step, occupant.id) != REASON_OK:
+	if check_placement(origin, occupant.size, occupant.slot_layer, row_step, occupant.id, ignore_cell_type) != REASON_OK:
 		return false
 	_unindex_occupant(occupant)
 	occupant.origin = origin
@@ -490,19 +524,18 @@ func get_occupant_id_in_slot(pos: Vector2i, slot_layer: StringName) -> int:
 ## —— 阻挡与通行速度 ——
 
 ## 格型和家具的通行检查。楼板支撑由 CrewNavigator 判定，水密隔墙允许通行。
-func is_blocked(pos: Vector2i, preview_portal := false) -> bool:
+func is_blocked(pos: Vector2i) -> bool:
 	if not is_in_bounds(pos):
 		return true
 	if not _is_placeable_type(get_cell_type(pos)):
 		return true
-	return has_blocking_occupant(pos, preview_portal)
+	return has_blocking_occupant(pos)
 
 
 ## 这一格上是否有阻挡型方块（不看格子类型）。
-func has_blocking_occupant(pos: Vector2i, preview_portal := false) -> bool:
-	var pump_access := preview_portal or _allows_portal_pump_access(pos)
+func has_blocking_occupant(pos: Vector2i) -> bool:
 	for occupant: Occupant in get_occupants_at(pos):
-		if occupant.blocking and not (pump_access and occupant.has_trait("powered_pump")):
+		if not occupant.passable:
 			return true
 	return false
 
@@ -512,17 +545,29 @@ func get_speed_multiplier(pos: Vector2i) -> float:
 	if is_blocked(pos):
 		return 0.0
 	var multiplier: float = 1.0
-	var pump_access := _allows_portal_pump_access(pos)
 	for occupant: Occupant in get_occupants_at(pos):
-		if pump_access and occupant.blocking and occupant.has_trait("powered_pump"):
-			continue
 		multiplier = minf(multiplier, occupant.speed_multiplier)
 	return multiplier
 
 
-func _allows_portal_pump_access(pos: Vector2i) -> bool:
-	var wall := get_occupant(get_occupant_id_in_slot(pos, SLOT_WALL_MOUNT))
-	return wall != null and wall.has_trait(PORTAL_PUMP_ACCESS)
+func blocks_water_at(pos: Vector2i) -> bool:
+	for occupant in get_occupants_at(pos):
+		var card: BlockDefinition = block_rules.get(occupant.block_type)
+		if card != null and card.blocks_water:
+			return true
+	return false
+
+
+func occludes_porthole_at(pos: Vector2i) -> bool:
+	for occupant in get_occupants_at(pos):
+		var card: BlockDefinition = block_rules.get(occupant.block_type)
+		if card != null and card.occludes_porthole:
+			return true
+	return false
+
+
+func is_exclusive_locked(card: BlockDefinition) -> bool:
+	return not card.exclusive_group.is_empty() and permanent_run_exclusive_locks.get(card.exclusive_group, str(card.id)) != str(card.id)
 
 
 ## —— 坐标换算（给视觉层用）——
@@ -561,6 +606,9 @@ func serialize() -> Dictionary:
 	var platform_list: Array = []
 	for cell: Vector2i in get_platform_cells():
 		platform_list.append([cell.x, cell.y])
+	var cantilever_list: Array = []
+	for cell: Vector2i in get_cantilever_cells():
+		cantilever_list.append([cell.x, cell.y])
 
 	var occupant_list: Array[Dictionary] = []
 	for key: Variant in _occupants:
@@ -571,7 +619,7 @@ func serialize() -> Dictionary:
 			"origin": [occupant.origin.x, occupant.origin.y],
 			"size": [occupant.size.x, occupant.size.y],
 			"row_step": occupant.row_step,
-			"blocking": occupant.blocking,
+			"passable": occupant.passable,
 			"speed_multiplier": occupant.speed_multiplier,
 			"slot_layer": str(occupant.slot_layer),
 			"traits": occupant.traits.duplicate(),
@@ -587,7 +635,8 @@ func serialize() -> Dictionary:
 		"base_y": base_y,
 		"edges": [open_floors, bulkheads, ladders].map(func(edges: Dictionary) -> Array:
 			return edges.keys().map(func(p: Vector2i) -> Array: return [p.x, p.y])),
-		"platforms": platform_list,
+		"platform_edges": platform_list,
+		"cantilever_cells": cantilever_list,
 		"occupants": occupant_list,
 		"next_occupant_id": _next_occupant_id,
 	}
@@ -624,7 +673,8 @@ func deserialize(data: Dictionary) -> bool:
 	_cell_types.clear()
 	_cell_occupants.clear()
 	_slot_occupants.clear()
-	_platforms.clear()
+	platform_edges.clear()
+	cantilever_cells.clear()
 	ladders.clear()
 	open_floors.clear()
 	bulkheads.clear()
@@ -649,14 +699,22 @@ func deserialize(data: Dictionary) -> bool:
 					if pair is Array and pair.size() == 2 and typeof(pair[0]) in [TYPE_FLOAT, TYPE_INT] and typeof(pair[1]) in [TYPE_FLOAT, TYPE_INT]:
 						edge_sets[i][Vector2i(int(pair[0]), int(pair[1]))] = true
 	prune_edges()
-	var raw_platforms: Variant = data.get("platforms", [])
+	var raw_platforms: Variant = data.get("platform_edges", data.get("platforms", []))
 	if typeof(raw_platforms) == TYPE_ARRAY:
 		for value: Variant in raw_platforms as Array:
 			if typeof(value) == TYPE_ARRAY and (value as Array).size() >= 2:
 				var pair: Array = value as Array
 				var platform_cell: Vector2i = Vector2i(int(pair[0]), int(pair[1]))
 				if is_in_bounds(platform_cell):
-					_platforms[platform_cell] = true
+					platform_edges[platform_cell] = true
+	var raw_cantilevers: Variant = data.get("cantilever_cells", [])
+	if typeof(raw_cantilevers) == TYPE_ARRAY:
+		for value: Variant in raw_cantilevers as Array:
+			if typeof(value) == TYPE_ARRAY and (value as Array).size() >= 2:
+				var pair: Array = value as Array
+				var cantilever_cell: Vector2i = Vector2i(int(pair[0]), int(pair[1]))
+				if is_in_bounds(cantilever_cell):
+					cantilever_cells[cantilever_cell] = true
 
 	var raw_occupants: Variant = data.get("occupants", [])
 	if typeof(raw_occupants) == TYPE_ARRAY:
@@ -684,8 +742,9 @@ func _restore_occupant(entry: Dictionary) -> void:
 	if typeof(raw_size) == TYPE_ARRAY and (raw_size as Array).size() >= 2:
 		occupant.size = Vector2i(int((raw_size as Array)[0]), int((raw_size as Array)[1]))
 	occupant.row_step = int(entry.get("row_step", 1))
-	occupant.blocking = bool(entry.get("blocking", false))
-	occupant.speed_multiplier = maxf(float(entry.get("speed_multiplier", 1.0)), 0.0)
+	var card: BlockDefinition = block_rules.get(occupant.block_type)
+	occupant.passable = bool(entry.get("passable", card.passable if card != null else not bool(entry.get("blocking", false))))
+	occupant.speed_multiplier = card.speed_multiplier if card != null and not entry.has("passable") else maxf(float(entry.get("speed_multiplier", 1.0)), 0.0)
 	occupant.slot_layer = StringName(str(entry.get("slot_layer", str(SLOT_FLOOR_SOLID))))
 	var restored_traits: Array[String] = []
 	var raw_traits: Variant = entry.get("traits", [])

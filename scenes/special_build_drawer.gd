@@ -38,7 +38,7 @@ func add_card(button: Button) -> void:
 	cards.add_child(button)
 
 
-func describe(button: Button, id: StringName, meta: Dictionary, crew: CrewSystem, placed: int, full: bool) -> void:
+func describe(button: Button, id: StringName, meta: Dictionary, crew: CrewSystem, placed: int, full: bool, locked := false) -> void:
 	var tag := ""
 	var details: String = meta.details
 	if meta.owner != &"" and crew != null:
@@ -57,5 +57,8 @@ func describe(button: Button, id: StringName, meta: Dictionary, crew: CrewSystem
 		details += "\n「%s」" % meta.quote
 	button.tooltip_text = details
 	var state := "已建 %d" % placed if full else ("已建 %d · 可建" % placed if placed else "可建")
+	if locked:
+		state = FurnitureSpace.MESSAGES[&"permanent_exclusive_lock"]
+		button.tooltip_text += "\n" + state
 	var effect := str(meta.effect).get_slice("（", 0).get_slice("。", 0)
 	button.text = "%s\n%s\n%s  %s" % [meta.base_label, effect, state, tag]

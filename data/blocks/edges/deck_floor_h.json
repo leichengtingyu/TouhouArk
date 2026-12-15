@@ -1,0 +1,6 @@
+{
+	"id": "deck_floor_h",
+	"edge_kind": "interdeck_floor",
+	"passable": true,
+	"blocks_water": true
+}

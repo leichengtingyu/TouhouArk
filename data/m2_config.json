@@ -26,6 +26,7 @@
 		"build_ladder": 8,
 		"build_upper_deck": 12,
 		"build_platform": 3,
+		"build_cantilever": 4,
 		"build_partition": 3,
 		"furniture": {
 			"crate_1x1": 2,
@@ -69,7 +70,8 @@
 		"furniture": 1.0,
 		"deck": 0.8,
 		"ladder": 0.8,
-		"platform": 0.8
+		"platform": 0.8,
+		"cantilever": 0.8
 	},
 	"night_reward": {
 		"per_repair": 5,
@@ -105,11 +107,13 @@
 	"blocks_extra": [
 		{
 			"id": "wall_gear_1x1",
+			"passable": true,
+			"blocks_water": false,
+			"weight_class": "light",
 			"art_key": "wall_gear",
 			"display_name": "墙挂件",
 			"hide_from_build_bar": true,
 			"size": { "x": 1, "y": 1 },
-			"blocking": false,
 			"speed_multiplier": 1.0,
 			"color": "#4E8FB5",
 			"note": "背景墙挂件：与地面铺设同格共存，不挡路。",
@@ -118,11 +122,13 @@
 		},
 		{
 			"id": "pump_1x1",
+			"passable": true,
+			"blocks_water": false,
+			"weight_class": "heavy",
 			"state_art": {"on": "water_pump_on", "off": "water_pump_off"},
 			"display_name": "抽水泵",
 			"size": { "x": 1, "y": 1 },
-			"blocking": true,
-			"speed_multiplier": 0.0,
+			"speed_multiplier": 1.0,
 			"color": "#3E8E7E",
 			"note": "需电源覆盖，短路时在泵旁按住 E 复位。",
 			"slot_layer": "floor_solid",
@@ -131,6 +137,9 @@
 		},
 		{
 			"id": "donation_box_1x1",
+			"passable": true,
+			"blocks_water": false,
+			"weight_class": "heavy",
 			"display_name": "基础配电箱", "short_name": "配电箱",
 			"state_art": {"on": "saisen_box"},
 			"cost": 12,
@@ -138,7 +147,6 @@
 			"power_range_x": 3, "power_range_y": 1,
 			"power_capacity": 2, "power_trip_threshold_bonus_pct": 0.0,
 			"size": { "x": 1, "y": 1 },
-			"blocking": false,
 			"speed_multiplier": 1.0,
 			"color": "#B04A4A",
 			"note": "左右 3 格，上下 1 层，带 2 台设备。跳闸时按住 E 合闸。",

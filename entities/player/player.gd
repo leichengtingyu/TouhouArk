@@ -46,6 +46,9 @@ var _crew_stats: Dictionary = {}
 
 var _move_speed: float = BASE_SPEED
 var _active: bool = false
+## 白昼自由巡舱（移动/点击寻路）开关。与夜间 _active 分离，避免改动既有夜间语义。
+var _day_controllable: bool = false
+var _day_path: Array[Vector2i] = []
 ## 外部/测试注入的持续爬梯方向（-1 向上、1 向下、0 未按住）。
 var _climb_hold_dir: int = 0
 var _body_size: Vector2 = Vector2.ZERO
@@ -355,13 +358,17 @@ func set_active(active: bool) -> void:
 	if active and not _active:
 		CrewTraits.reset_for_new_night(form_traits)
 	_active = active
+	if active:
+		_day_controllable = false
 	if not _active:
+		_day_controllable = false
 		CrewTraits.clear_transient_slip_state(form_traits)
 		_is_moving = false
 		_is_climbing_move = false
 		_is_falling = false
 		_fall_velocity = Vector2.ZERO
 		_climb_hold_dir = 0
+		_day_path.clear()
 		_bailing = false
 		_interact_held = false
 		_interaction_consumed = false
@@ -373,6 +380,23 @@ func set_active(active: bool) -> void:
 
 func is_active() -> bool:
 	return _active
+
+
+## 是否允许白昼移动（夜间由 _active 控制）。
+func set_day_controllable(enabled: bool) -> void:
+	if enabled and not _day_controllable:
+		_day_controllable = true
+	if not enabled:
+		_day_controllable = false
+		_day_path.clear()
+
+
+func is_day_controllable() -> bool:
+	return _day_controllable
+
+
+func is_controllable() -> bool:
+	return _active or _day_controllable
 
 
 ## 设置持续爬梯方向（-1 向上、1 向下、0 松开），供测试模拟长按上下方向键。
@@ -389,6 +413,41 @@ func is_moving() -> bool:
 ## 当前是否正处于半空松梯后的重力下落过程中。
 func is_falling() -> bool:
 	return _is_falling
+
+
+func clear_day_path() -> void:
+	_day_path.clear()
+
+
+func has_day_path() -> bool:
+	return not _day_path.is_empty()
+
+
+## 白昼点击寻路：保存路径并沿格子邻接逐步移动。仅白天可控时生效。
+func set_day_path(path: Array[Vector2i]) -> bool:
+	_day_path.clear()
+	if not _day_controllable:
+		return false
+	if path.size() > 1 and path[0] == _cell:
+		for i: int in range(1, path.size()):
+			_day_path.append(path[i])
+	else:
+		_day_path = path.duplicate()
+	while not _day_path.is_empty() and _day_path[0] == _cell:
+		_day_path.remove_at(0)
+	return not _day_path.is_empty()
+
+
+func _try_follow_day_path() -> bool:
+	while not _day_path.is_empty() and _day_path[0] == _cell:
+		_day_path.remove_at(0)
+	if _day_path.is_empty():
+		return false
+	var next: Vector2i = _day_path[0]
+	if not CrewNavigator.get_neighbors(_grid, _ops, _cell).has(next):
+		_day_path.clear()
+		return false
+	return _begin_step_to(next, _is_climb_step(_cell, next))
 
 
 ## 回到出生点并停下（进入白昼时用）。
@@ -437,21 +496,37 @@ func get_move_speed() -> float:
 	return _move_speed
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if not _active or not (event is InputEventKey):
+func _input(event: InputEvent) -> void:
+	if not is_processing() or not can_process() or not is_controllable() or not (event is InputEventKey):
 		return
 	var key_event: InputEventKey = event
 	if not key_event.pressed or key_event.echo:
 		return
+	if key_event.ctrl_pressed or key_event.meta_pressed or key_event.alt_pressed:
+		return
 	match key_event.keycode:
 		KEY_LEFT, KEY_A:
+			clear_day_path()
 			try_move(Vector2i(-1, 0))
 		KEY_RIGHT, KEY_D:
+			clear_day_path()
 			try_move(Vector2i(1, 0))
-		KEY_UP, KEY_W:
+		KEY_UP:
+			clear_day_path()
+			try_move(Vector2i(0, -1))
+		KEY_W:
+			# 不能向上（无梯可爬）时把 W 留给建造工具快捷键“梯子”。
+			if _vertical_target(Vector2i(0, -1)) == _cell:
+				return
+			clear_day_path()
 			try_move(Vector2i(0, -1))
 		KEY_DOWN, KEY_S:
+			clear_day_path()
 			try_move(Vector2i(0, 1))
+		_:
+			return
+	if is_inside_tree() and get_viewport() != null:
+		get_viewport().set_input_as_handled()
 
 
 var simulation_clock: Callable
@@ -474,6 +549,8 @@ func advance(delta: float) -> void:
 		if _is_falling:
 			_advance_falling(delta)
 		else:
+			if _day_controllable and not _is_moving and not _day_path.is_empty():
+				_try_follow_day_path()
 			_advance_movement(delta)
 	if _active and not _interaction_blocked and _is_repair_key_pressed() and not is_crew_slip_stunned():
 		hold_interact(delta)
@@ -599,7 +676,7 @@ func _is_climb_step(from: Vector2i, to: Vector2i) -> bool:
 
 ## 若持续按住上下方向键且下一步仍是有效爬梯步，自动衔接到下一格。
 func _try_continue_climb() -> bool:
-	if not _active or _grid == null or _is_moving or _is_falling:
+	if not is_controllable() or _grid == null or _is_moving or _is_falling:
 		return false
 	var dir_y: int = _get_held_climb_direction()
 	if dir_y == 0:
@@ -613,7 +690,7 @@ func _try_continue_climb() -> bool:
 
 ## 若持续按住左右方向键且当前未按住垂直爬梯，顺滑衔接到下一格（仅响应真实按键）。
 func _try_continue_horizontal() -> bool:
-	if not _active or _grid == null or _is_moving or _is_falling:
+	if not is_controllable() or _grid == null or _is_moving or _is_falling:
 		return false
 	if _get_held_climb_direction() != 0:
 		return false
@@ -625,7 +702,7 @@ func _try_continue_horizontal() -> bool:
 
 ## 尝试朝某个方向移动。返回是否真的触发了移动 / 吸附 / 离梯下落。
 func try_move(direction: Vector2i) -> bool:
-	if not _active or _grid == null or _is_falling:
+	if not is_controllable() or _grid == null or _is_falling:
 		return false
 
 	if _is_moving:
@@ -713,6 +790,9 @@ func _try_ladder_horizontal_exit(dir_x: int) -> bool:
 		return false
 
 	var row_f: float = _current_row_float()
+	var row := roundi(row_f)
+	if not CrewNavigator.can_cross_edge(_ops, Vector2i(col, row), Vector2i(target_col, row)):
+		return false
 
 	# 1. 梯口楼层吸附容错（0.45 格内自动吸附对齐到最近可站立楼层或高架平台）。
 	var best_snap: Vector2i = _find_floor_snap_target(target_col, row_f)
@@ -795,7 +875,7 @@ func _is_landing_surface(cell: Vector2i) -> bool:
 	if not _grid.is_in_bounds(cell):
 		return false
 	if _grid.is_platform(cell):
-		return not _grid.has_blocking_occupant(cell)
+		return _can_stand(cell)
 	if _grid.get_cell_type(cell) == GridModel.CellType.FLOOR and _is_ground_row(cell.y):
 		return _can_stand(cell)
 	return false
@@ -803,12 +883,40 @@ func _is_landing_surface(cell: Vector2i) -> bool:
 
 func _horizontal_target(direction: Vector2i) -> Vector2i:
 	var side := _cell + direction
-	return side if CrewNavigator.get_neighbors(_grid, _ops, _cell).has(side) else _cell
+	var neighbors := CrewNavigator.get_neighbors(_grid, _ops, _cell)
+	if neighbors.has(side):
+		return side
+	for target in neighbors:
+		if target.x == side.x:
+			return target
+	return _cell
 
 
 func _vertical_target(direction: Vector2i) -> Vector2i:
-	var target := _cell + Vector2i(0, signi(direction.y))
-	return target if CrewNavigator.get_neighbors(_grid, _ops, _cell).has(target) else _cell
+	var neighbors := CrewNavigator.get_neighbors(_grid, _ops, _cell)
+	var dir_y: int = signi(direction.y)
+	if dir_y == 0:
+		return _cell
+	var target := _cell + Vector2i(0, dir_y)
+	if neighbors.has(target):
+		return target
+	var preferred_side := _get_held_horizontal_direction()
+	var best := _cell
+	var best_gap: int = 999999
+	for neighbor: Vector2i in neighbors:
+		var gap: int = neighbor.y - _cell.y
+		if dir_y > 0 and gap <= 0:
+			continue
+		if dir_y < 0 and gap >= 0:
+			continue
+		var distance: int = absi(gap)
+		if distance > best_gap:
+			continue
+		if distance == best_gap and preferred_side != 0 and neighbor.x != _cell.x + preferred_side:
+			continue
+		best = neighbor
+		best_gap = distance
+	return best
 
 
 func _is_ladder_column(column: int) -> bool:
@@ -832,7 +940,8 @@ func _can_stand(cell: Vector2i) -> bool:
 
 ## 这一格上的移动速度倍率（高架平台恒为原速）。
 func _speed_multiplier(cell: Vector2i) -> float:
-	if _grid.is_platform(cell):
+	if _grid.is_platform(cell) or _grid.is_cantilever(cell) \
+			or (_ops != null and _ops.is_roof_cell(cell)):
 		return 1.0
 	return _grid.get_speed_multiplier(cell)
 

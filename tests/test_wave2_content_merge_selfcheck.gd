@@ -328,7 +328,7 @@ func _furniture() -> void:
 	ctl.select_block(PILLAR)
 	_check(ctl.place_at(BASE) and grid.get_occupant_id_at(ceiling) == grid.get_occupant_id_at(BASE), "single story pillar")
 	var post := _furniture_rect(grid.get_occupant_id_at(BASE))
-	_check(post.size == Vector2(grid.cell_size, 2 * grid.cell_size) and post.end.y == expected.end.y,
+	_check(is_equal_approx(post.size.x, grid.cell_size * 0.86) and post.size.y == 2 * grid.cell_size and post.end.y == expected.end.y - CabinEdgesView.FLOOR_SURFACE_INSET,
 		"single story pillar")
 	_check(ctl.remove_at(ceiling), "remove pillar through head cell")
 	_check(ops.apply_build_upper_deck(2, 12) and ops.apply_build_ladder(Vector2i(12, 5))
@@ -378,8 +378,8 @@ func _furniture_art_audit() -> void:
 	var signatures := CardLoader.load_card_entries(BlockCatalog.SIGNATURE_DIR)
 	var general := CardLoader.load_card_entries(BlockCatalog.GENERAL_DIR)
 	var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
-	_check(signatures.errors.is_empty() and general.errors.is_empty() and signatures.cards.size() == 13
-		and general.cards.size() == 6, "audit all thirteen signature and six general furniture cards")
+	_check(signatures.errors.is_empty() and general.errors.is_empty() and signatures.cards.size() == 14
+		and general.cards.size() == 6, "audit all fourteen signature and six general furniture cards")
 	game._economy.add_scrap(500, ScrapEconomy.REASON_EVENT)
 	game._economy.add_spirit_jade(30, ScrapEconomy.REASON_EVENT)
 	game._hud.set_build_tab("special")
@@ -394,13 +394,11 @@ func _furniture_art_audit() -> void:
 		var recruited := not crew.is_onboard(owner)
 		if recruited:
 			_check(crew.recruit_companion(owner), "unlock owner of " + str(id))
-		else:
+		if not game.blueprints.visible:
 			game.blueprints.recruited(owner, false)
 		var button: Button = game._hud.get_special_furniture_button(id)
-		var png := "res://assets/sprites/blocks/signature/%s.png" % card.art_key
-		var texture := ResourceLoader.load(png, "Texture2D") as Texture2D
-		_check(texture != null and texture.get_size() == Vector2(card.size) * 128
-			and manifest.sprites.get(card.art_key, {}).get("texture", "") == png, "signature PNG path and dimensions " + str(id))
+		var texture: Texture2D = game._crew_art.get_texture(card.art_key)
+		_check(texture != null and texture.get_size() == Vector2(card.size) * 128, "signature PNG registration and dimensions " + str(id))
 		var found := false
 		while game.blueprints.visible:
 			found = found or game.blueprints.picture.texture == texture
@@ -409,9 +407,26 @@ func _furniture_art_audit() -> void:
 		ctl.set_mode(BuildController.BuildMode.FURNITURE)
 		ctl.select_block(id)
 		var cell := _available_deck_cell()
+		var seams: Array[Vector2i] = []
+		for dy in range(GridModel.ROWS_PER_DECK, card.size.y, GridModel.ROWS_PER_DECK):
+			for dx in card.size.x:
+				var seam := cell + Vector2i(dx, -dy)
+				if grid.open_floors.has(seam):
+					ctl._try_toggle_floor(seam)
+				_check(ops.has_floor_below(seam) and game._view.has_floor_beam_at(seam),
+					"solid before installation %s %s" % [id, seam])
+				seams.append(seam)
 		_check(cell != Vector2i(-1, -1) and ctl.place_at(cell), "place signature in the ship " + str(id))
 		_audit_world_furniture(grid.get_occupant_id_at(cell), id, texture, true)
+		for seam in seams:
+			_check(grid.open_floors.has(seam) and not game._view.has_floor_beam_at(seam)
+				and ops.check_floor_toggle(seam) == &"crossing_floor", "internal seam cleared and locked %s %s" % [id, seam])
 		_check(ctl.remove_at(cell), "remove audited signature " + str(id))
+		for seam in seams:
+			_check(grid.open_floors.has(seam) and ctl._try_toggle_floor(seam)
+				and game._view.has_floor_beam_at(seam), "manual floor restoration %s %s" % [id, seam])
+		# This independent art audit exercises every card on a fresh ledger.
+		grid.permanent_run_exclusive_locks.clear()
 		if recruited:
 			crew.dismiss_companion(owner)
 	for raw: Dictionary in general.cards:
@@ -425,7 +440,7 @@ func _furniture_art_audit() -> void:
 			"general asset registration and optional PNG dimensions " + str(id))
 		ctl.set_mode(BuildController.BuildMode.FURNITURE)
 		ctl.select_block(id)
-		var cell := _available_deck_cell()
+		var cell := _available_card_cell(card)
 		_check(cell != Vector2i(-1, -1) and ctl.place_at(cell), "place general furniture in the ship " + str(id))
 		_audit_world_furniture(grid.get_occupant_id_in_slot(cell, card.slot_layer), id, texture, false)
 		_check(ctl.remove_at(cell), "remove audited general furniture " + str(id))
@@ -435,6 +450,24 @@ func _available_deck_cell() -> Vector2i:
 	for deck: M2DeckOps.DeckInfo in ops.get_decks():
 		for x: int in ops.get_built_columns(deck.index):
 			var cell := Vector2i(x, deck.floor_row)
+			if not grid.is_occupied(cell) and ctl.get_preview_state(cell).state == BuildController.PreviewState.OK:
+				return cell
+	return Vector2i(-1, -1)
+
+
+func _available_card_cell(card: BlockDefinition) -> Vector2i:
+	if card.placement_zone.has("indoor"):
+		return _available_deck_cell()
+	if card.placement_zone.has("roof"):
+		for cell: Vector2i in ops.get_roof_cells():
+			if not grid.is_occupied(cell) and ctl.get_preview_state(cell).state == BuildController.PreviewState.OK:
+				return cell
+	if card.placement_zone.has("external_mount"):
+		for cell: Vector2i in ops.get_external_mount_slots():
+			if not grid.is_occupied(cell) and ctl.get_preview_state(cell).state == BuildController.PreviewState.OK:
+				return cell
+	if card.placement_zone.has("cantilever"):
+		for cell: Vector2i in ops.get_buildable_cantilever_cells():
 			if not grid.is_occupied(cell) and ctl.get_preview_state(cell).state == BuildController.PreviewState.OK:
 				return cell
 	return Vector2i(-1, -1)

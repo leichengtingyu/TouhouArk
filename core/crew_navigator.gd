@@ -3,18 +3,22 @@ extends RefCounted
 ## 确定性网格寻路（常规 BFS，含快捷边时按等效步数求最短路径）。
 ##
 ## 相邻判定供玩家与船员共用。固定按左、右、上、下扩展。
-## 薄墙只参与水路，跨层通行需要梯子。
+## 船员的接缝规则与水路独立。
 
 
 ## 判断指定格是否允许角色站立。
-static func can_stand(grid: GridModel, ops: M2DeckOps, cell: Vector2i, preview_portal := false) -> bool:
+static func can_stand(grid: GridModel, ops: M2DeckOps, cell: Vector2i) -> bool:
 	if grid == null or not grid.is_in_bounds(cell):
 		return false
-	if grid.is_blocked(cell, preview_portal):
+	if ops != null:
+		# 露天顶甲板、外部挑台与可站立平台都不占室内分舱格，但必须是合法结构面。
+		if ops.is_roof_cell(cell) or grid.is_cantilever(cell) or ops.is_walkable_platform(cell):
+			return not grid.has_blocking_occupant(cell)
+	if grid.is_blocked(cell):
 		return false
 	if ops != null and not ops.is_built_column_at(cell):
 		return false
-	if grid.is_platform(cell) or grid.is_ladder(cell):
+	if grid.is_ladder(cell) or (grid.is_platform(cell) if ops == null else ops.is_walkable_platform(cell)):
 		return true
 	return grid.has_cabin(cell) and not grid.open_floors.has(cell)
 
@@ -40,10 +44,41 @@ static func get_neighbors(grid: GridModel, ops: M2DeckOps, cell: Vector2i) -> Ar
 		var next: Vector2i = cell + offset
 		if not can_stand(grid, ops, next):
 			continue
-		if next.y == cell.y or grid.is_ladder(cell) or grid.is_ladder(next) \
-				or (grid.is_platform(cell) and next.y > cell.y and grid.deck_index(cell.y) == grid.deck_index(next.y)):
+		if not can_cross_edge(ops, cell, next):
+			continue
+		if next.y == cell.y or grid.is_ladder(cell) or grid.is_ladder(next):
 			neighbors.append(next)
+	if ops != null:
+		# 一格高低差的栈桥进出为侧向跨步。落脚较高一侧需要完整净空。
+		for dx in [-1, 1]:
+			for dy in [1]:
+				var next := cell + Vector2i(dx, dy)
+				if not can_stand(grid, ops, next) or not (ops.is_walkable_platform(cell) or ops.is_walkable_platform(next)):
+					continue
+				var high := cell if cell.y < next.y else next
+				var low := next if cell.y < next.y else cell
+				var clearance := low + Vector2i.UP
+				if not ops.is_built_column_at(clearance) or grid.is_blocked(clearance) or ops.has_floor_below(clearance):
+					continue
+				if can_cross_edge(ops, high, clearance):
+					neighbors.append(next)
+		# 单向速降：仅从可站立的平台向下穿透到第一个可站立格（绝不反向爬升）。
+		if grid.is_platform(cell) and ops.is_walkable_platform(cell):
+			var drop: Vector2i = cell + Vector2i.DOWN
+			while grid.is_in_bounds(drop):
+				if can_stand(grid, ops, drop):
+					if not neighbors.has(drop):
+						neighbors.append(drop)
+					break
+				if grid.is_blocked(drop):
+					break
+				drop += Vector2i.DOWN
 	return neighbors
+
+
+static func can_cross_edge(ops: M2DeckOps, from: Vector2i, to: Vector2i) -> bool:
+	var card := ops.edge_card_between(from, to) if ops != null else null
+	return card == null or card.passable
 
 
 static func find_path(

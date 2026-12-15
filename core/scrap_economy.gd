@@ -29,11 +29,15 @@ var _survive_night: int = 0
 
 
 ## 读取 M2 配置并接管夜间奖励。enabled = false 时只做记账不发奖励。
-func setup(config: Dictionary, enabled: bool = true, cycle: GameCycle = null) -> void:
+## starting_resource_mult 仅用于难度初始资源相对倍率；1.0 时与旧基线完全一致。
+func setup(config: Dictionary, enabled: bool = true, cycle: GameCycle = null, starting_resource_mult: float = 1.0) -> void:
 	var initial: Dictionary = ConfigLoader.get_dict(config, "initial")
-	_scrap = maxi(ConfigLoader.get_int(initial, "initial_scrap", 0), 0)
+	var resource_mult: float = maxf(starting_resource_mult, 0.0)
+	var base_scrap: int = maxi(ConfigLoader.get_int(initial, "initial_scrap", 0), 0)
+	_scrap = maxi(roundi(float(base_scrap) * resource_mult), 0) if not is_equal_approx(resource_mult, 1.0) else base_scrap
 	if initial.has("initial_spirit_jade"):
-		_spirit_jade = maxi(ConfigLoader.get_int(initial, "initial_spirit_jade", 0), 0)
+		var base_jade: int = maxi(ConfigLoader.get_int(initial, "initial_spirit_jade", 0), 0)
+		_spirit_jade = maxi(roundi(float(base_jade) * resource_mult), 0) if not is_equal_approx(resource_mult, 1.0) else base_jade
 	else:
 		_spirit_jade = 0
 

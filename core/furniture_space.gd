@@ -3,9 +3,11 @@ extends RefCounted
 
 const MESSAGES := {
 	&"spans_wall": "家具不能穿过水密隔墙",
-	&"expand_above": "请先扩建同列上层船舱",
-	&"move_furniture": "请先搬移或拆除楼板上的家具",
+	&"move_furniture": "请先搬移或拆除楼板或平台上的家具",
 	&"crossing_floor": "有跨层家具穿过，无法补回楼板",
+	&"crossing_platform": "家具不能穿过层内平台",
+	&"platform_capacity": "平台承重不足",
+	&"permanent_exclusive_lock": "本局已建造同系列专武，已锁定",
 	&"no_seam": "请选上下船舱之间的楼板",
 	&"flat_support": "需 2 格平整支撑",
 	&"shared_deck": "上下层落脚格已有家具，不能重叠",
@@ -14,6 +16,8 @@ const MESSAGES := {
 	&"outer_edge": "仅限船体两侧外缘",
 	&"bottom_only": "仅限底舱放置",
 	&"cannot_cover": "下方有露天设施，不可加盖",
+	&"wrong_zone": "仅限指定区域（室内 / 顶部露天 / 舷侧外挂槽 / 外部挑台）",
+	&"cantilever_capacity": "外部挑台仅支持轻型 1×1 设施",
 }
 
 
@@ -45,6 +49,24 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 	var size := card.occupied_size()
 	var box := bounds(cell, size, step)
 	var bottom := box.end.y - 1
+	# —— 外部摆放域：露天顶甲板 / 舷侧外挂槽 / 和风悬造挑台 ——
+	var exterior_zone: String = _exterior_zone_at(grid, ops, cell, bottom)
+	if exterior_zone != "":
+		if not card.allows_zone(exterior_zone):
+			return &"wrong_zone"
+		if size.y != 1:
+			return &"wrong_zone"
+		if exterior_zone == "cantilever" and (card.weight_class != "light" or size != Vector2i.ONE):
+			return &"cantilever_capacity"
+		if exterior_zone == "external_mount" and size != Vector2i.ONE:
+			return &"wrong_zone"
+		for dx: int in range(size.x):
+			if _exterior_zone_at(grid, ops, Vector2i(cell.x + dx, bottom), bottom) != exterior_zone:
+				return &"wrong_zone"
+		var exterior_reason := grid.check_placement(cell, size, card.slot_layer, step, ignore_id, true)
+		return &"shared_deck" if step < 0 and exterior_reason == GridModel.REASON_OCCUPIED else exterior_reason
+	if not card.allows_zone("indoor"):
+		return &"wrong_zone"
 	var deck := ops.get_deck_at_row(bottom)
 	if deck == null:
 		return M2DeckOps.ERR_WRONG_ROW
@@ -62,10 +84,17 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 				if grid.is_platform(p) or (y < deck.window_row and not grid.is_air_cell(p) and grid.get_cell_type(p) != GridModel.CellType.WINDOW):
 					return &"open_sky"
 	if card.slot_layer != GridModel.SLOT_WALL_MOUNT or size.y > 1:
-		if bottom != deck.floor_row:
-			return M2DeckOps.ERR_WRONG_ROW
 		for x in range(cell.x, box.end.x):
-			if not ops.has_floor_below(Vector2i(x, bottom)):
+			var support := Vector2i(x, bottom)
+			if grid.is_platform(support):
+				if card.allows_platform_pass:
+					continue
+				if card.weight_class != "light" or size != Vector2i.ONE:
+					return &"platform_capacity"
+				continue
+			if bottom != deck.floor_row:
+				return M2DeckOps.ERR_WRONG_ROW
+			if not ops.has_floor_below(support):
 				return &"flat_support" if size.x == 2 else M2DeckOps.ERR_NO_SUPPORT
 	for y in range(box.position.y, box.end.y):
 		for x in range(box.position.x, box.end.x):
@@ -74,7 +103,22 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 				return &"two_decks" if step < 0 else GridModel.REASON_BLOCKED_CELL
 			if x > cell.x and grid.bulkheads.has(grid.floor_cell(p)):
 				return &"spans_wall"
-			if grid.ladders.has(p) and (card.blocking or size.y > 1):
+			if y < bottom and grid.is_platform(p) and not card.allows_platform_pass:
+				return &"crossing_platform"
+			if grid.ladders.has(p) and (not card.passable or size.y > 1):
 				return M2DeckOps.ERR_LADDER_WELL
 	var reason := grid.check_placement(cell, size, card.slot_layer, step, ignore_id)
 	return &"shared_deck" if step < 0 and reason == GridModel.REASON_OCCUPIED else reason
+
+
+static func _exterior_zone_at(grid: GridModel, ops: M2DeckOps, cell: Vector2i, bottom: int) -> String:
+	if ops == null:
+		return ""
+	var probe := Vector2i(cell.x, bottom)
+	if ops.is_external_mount_cell(cell) or ops.is_external_mount_cell(probe):
+		return "external_mount"
+	if grid.is_cantilever(cell) or grid.is_cantilever(probe):
+		return "cantilever"
+	if ops.is_roof_cell(cell) or ops.is_roof_cell(probe):
+		return "roof"
+	return ""
