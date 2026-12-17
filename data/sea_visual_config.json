@@ -5,6 +5,20 @@
   "grain": 0.047,
   "foreground_opacity": 0.68,
   "props": { "max_concurrent": 16, "min_gap": 36, "roof_margin": 4 },
+  "ink_landmarks": {
+    "textures": [
+      "res://assets/sprites/sea_landmarks/sea_prop_torii_ink.png",
+      "res://assets/sprites/sea_landmarks/sea_prop_pagoda_ink.png",
+      "res://assets/sprites/sea_landmarks/sea_prop_shrine_ink.png"
+    ],
+    "spacing": 580,
+    "speed": -6,
+    "parallax": 0.18,
+    "scale": 0.24,
+    "waterline_ratio": 0.88,
+    "opacity": 0.88,
+    "band": 0
+  },
   "draft_marks": { "long": 7.5, "short": 4.8, "outline_width": 3.6, "color_width": 2.0 },
   "layers": [
     { "above_keel":  8, "amplitude":  6, "wavelength": 174, "speed":  8, "parallax": 0.18 },

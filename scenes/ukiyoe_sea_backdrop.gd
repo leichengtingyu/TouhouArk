@@ -8,6 +8,7 @@ const BANDS := ["far_wave", "mid_wave", "near_wave", "front_wave"]
 
 const ECOLOGY := preload("res://scenes/sea_ecology.gd")
 var scenery := ECOLOGY.new()
+var landmarks := preload("res://scenes/sea_landmarks.gd").new()
 var depths := ECOLOGY.new()
 var props := preload("res://scenes/sea_props.gd").new()
 var glass := ColorRect.new()
@@ -140,10 +141,17 @@ func setup(game: Node) -> void:
 	back.z_index = Z_LAYER.SEA_BACK
 	front.z_index = Z_LAYER.SEA_FRONT
 	glass.z_index = Z_LAYER.HULL_BACK
-	for layer in [scenery, depths]:
-		add_child(layer)
-		layer.setup(rules.ecology, layer == depths)
+	add_child(scenery)
+	scenery.setup(rules.ecology, false)
+	var ink_cfg: Dictionary = {}
+	if rules.get("ink_landmarks") is Dictionary:
+		ink_cfg = rules.ink_landmarks
+	add_child(landmarks)
+	landmarks.setup(ink_cfg, scenery.surface)
+	add_child(depths)
+	depths.setup(rules.ecology, true)
 	scenery.z_index = Z_LAYER.SCENERY
+	landmarks.z_index = Z_LAYER.SCENERY
 	depths.z_index = Z_LAYER.SCENERY
 	add_child(props)
 	props.setup(rules.ecology.debris, scenery.surface, preload("res://scenes/sea_props.gd").DIRECTORY, rules.get("props", {}))
@@ -266,6 +274,7 @@ func _update_canvas() -> void:
 	var margin: float = _game.hull.REACH * model.cell_size / 64.0
 	for layer in [scenery, depths]:
 		layer.update_sea(world, keel, elapsed, storm, self)
+	landmarks.update_sea(world, elapsed)
 	var roof_margin: float = float(rules.props.get("roof_margin", 4.0))
 	var roof_limit_local: float = hull.position.y + lift - world.position.y + roof_margin
 	props.update_sea(world, elapsed, _game.run_seed,
