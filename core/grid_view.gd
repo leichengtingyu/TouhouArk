@@ -142,7 +142,7 @@ static var state_art := BlockCatalog.state_art()
 static var ART_PUMP_ON_KEY: String = state_art.get(FloodSystem.PUMP_BLOCK_ID, {}).get("on", "")
 static var ART_PUMP_OFF_KEY: String = state_art.get(FloodSystem.PUMP_BLOCK_ID, {}).get("off", "")
 const ART_CABIN_WALL_Z := Z_LAYER.CABIN_WALL
-const ART_LEAK_HOLE_Z := Z_LAYER.LEAK
+const ART_LEAK_HOLE_Z := Z_LAYER.LEAK_DECAL
 const VIEWPORT_BOTTOM_MARGIN := 24.0
 var edges: CabinEdgesView
 

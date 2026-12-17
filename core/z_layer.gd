@@ -9,6 +9,7 @@ const SEAM := 5
 const STRUCTURE_BACK := 6
 const FURNITURE := 10
 const BULKHEAD_V := 12
+const LEAK_DECAL := 14
 const CREW := 15
 const ATMOSPHERE := 16
 const OUTAGE := 17

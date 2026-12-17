@@ -307,7 +307,7 @@ func _test_dynamic_states() -> void:
 	EventBus.hazard_spawned.emit(&"leak", LEAK_CELL)
 	_check("破洞漏水叠加 hull_leak_hole", _view.has_leak_art(LEAK_CELL))
 	var leak_sprite: Sprite2D = _view._art_leak_sprites.get(LEAK_CELL, null) as Sprite2D
-	_check("破洞贴图 Z = 19", leak_sprite != null and leak_sprite.z_index == 19)
+	_check("破洞贴图 Z = 14 (LEAK_DECAL)", leak_sprite != null and leak_sprite.z_index == Z_LAYER.LEAK_DECAL)
 	_check("破洞贴图用的是 hull_breach_wave", leak_sprite != null and leak_sprite.texture.resource_path.ends_with("hull_breach_wave.png"))
 
 	EventBus.hazard_spawned.emit(&"window_threat", CELL_WINDOW)
@@ -754,13 +754,12 @@ func _test_n2_tristate_lighting_and_feedback() -> void:
 	_check("N2 活跃危机聚焦脉冲框计数为 2 且 Z-index 高于遮罩",
 		view.get_active_hazard_focus_count() == 2 and view.get_hazard_focus_layer_z() > view.get_outage_layer_z())
 	var leak_sprite_n3: Sprite2D = view._art_leak_sprites.get(Vector2i(5, 8), null) as Sprite2D
-	_check("N3 破洞位于积水与船员上方、进度条与聚焦框下方",
+	_check("N3 破洞位于家具上方、船员与积水下方、进度条与聚焦框下方",
 		leak_sprite_n3 != null \
-		and leak_sprite_n3.z_index == 19 \
-		and leak_sprite_n3.z_index > view.get_outage_layer_z() \
-		and leak_sprite_n3.z_index > view.get_water_layer_z() \
-		and leak_sprite_n3.z_index > GridView.EMERGENCY_GLOW_LAYER_Z \
-		and leak_sprite_n3.z_index > player.z_index and player.z_index == Z_LAYER.CREW \
+		and leak_sprite_n3.z_index == Z_LAYER.LEAK_DECAL \
+		and leak_sprite_n3.z_index > Z_LAYER.FURNITURE \
+		and leak_sprite_n3.z_index < player.z_index and player.z_index == Z_LAYER.CREW \
+		and leak_sprite_n3.z_index < view.get_water_layer_z() \
 		and leak_sprite_n3.z_index < hazards.z_index \
 		and leak_sprite_n3.z_index < view.get_hazard_focus_layer_z())
 
