@@ -221,11 +221,15 @@ var _bailing_active: bool = false
 var _working_pump_ids: Dictionary = {}
 var _redundant_pump_badges: Dictionary = {}
 var _active_hazard_focus_entries: Array[Dictionary] = []
-## 分舱 id -> 水体矩形 / 水面高光线 / 水位百分比标签 / 涨跌趋势标签。
+## 分舱 id -> 水体矩形 / 水面高光线 / 主水位百分比标签 / 主涨跌趋势标签。
 var _water_rects: Dictionary = {}
 var _water_surface_lines: Dictionary = {}
 var _water_labels: Dictionary = {}
 var _water_trend_labels: Dictionary = {}
+## 水盆 id -> 水位百分比标签 / 涨跌趋势标签；分舱 id -> 当前水盆 id 列表。
+var _water_basin_labels: Dictionary = {}
+var _water_basin_trends: Dictionary = {}
+var _comp_basin_keys: Dictionary = {}
 var _power_tripped: bool = false
 var _flash_time: float = 0.0
 
@@ -956,7 +960,7 @@ func _build_outage_overlay() -> void:
 	_outage_layer.add_child(_outage_rect)
 
 
-## 按每个水密分舱的实际水位从分舱底部向上重绘水体矩形与百分比标签。
+## 按每个水密分舱的实际水位从分舱底部向上重绘水体矩形，并按独立水盆刷新百分比标签。
 func refresh_water() -> void:
 	if _water_layer == null:
 		return
@@ -973,14 +977,21 @@ func refresh_water() -> void:
 		if wanted.has(key):
 			continue
 		_free_compartment_water(int(key))
+	for key: Variant in _comp_basin_keys.keys():
+		if wanted.has(int(key)):
+			continue
+		_free_compartment_water(int(key))
+	# 兜底清理已失去归属的水盆标签，防止状态残留。
+	for basin_key: Variant in _water_basin_labels.keys():
+		var label: Label = _water_basin_labels[basin_key] as Label
+		if label == null or not is_instance_valid(label) or not wanted.has(int(label.get_meta("compartment_id", -1))):
+			_free_basin_label(int(basin_key))
 
 
 func _update_compartment_water(compartment: FloodSystem.Compartment) -> void:
 	if _grid == null:
 		return
 	var cell_size: float = float(_grid.cell_size)
-	var columns: Array = compartment.column_spans.keys()
-	columns.sort()
 
 	var rects: Array = _water_rects.get(compartment.id, [])
 	while rects.size() < compartment.cells.size():
@@ -1024,62 +1035,117 @@ func _update_compartment_water(compartment: FloodSystem.Compartment) -> void:
 			line.position = rect.position
 			line.size = Vector2(cell_size, minf(2.0, rect.size.y))
 
-	var label: Label = _water_labels.get(compartment.id, null)
-	if label == null or not is_instance_valid(label):
-		label = _make_water_label(compartment.id)
-		var label_parent: Node2D = _water_label_layer if _water_label_layer != null else _water_layer
-		label_parent.add_child(label)
-		_water_labels[compartment.id] = label
+	_update_compartment_basin_labels(compartment, fills, cell_size)
 
-	var tier: int = get_water_warning_tier(compartment.level)
-	label.set_meta("water_tier", tier)
-	_apply_water_label_tier_style(label, tier)
 
+## 按独立液面水盆刷新标签：有水水盆锚定在有效水位段最左上角有水格，
+## 干燥房间按同层独立房间锚定左上角，绝不跨干燥高楼合并成飞出视野的单一标签。
+func _update_compartment_basin_labels(compartment: FloodSystem.Compartment, _fills: Dictionary, cell_size: float) -> void:
+	var basins: Array[FloodSystem.WaterBasin] = compartment.basins
+	var previous_keys: Array = _comp_basin_keys.get(compartment.id, [])
+	var seen_keys: Dictionary = {}
+	var primary_label: Label = null
 	var trend: int = _flood.get_compartment_trend(compartment.id) if _flood != null else 0
-	var trend_label: Label = _water_trend_labels.get(compartment.id, null) as Label
-	var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
-	if trend_label != null and is_instance_valid(trend_label):
-		if trend > 0:
-			trend_label.text = "▲"
-			trend_label.add_theme_color_override("font_color", WATER_TREND_UP_COLOR)
-			trend_label.visible = true
-			if badge != null:
-				badge.content_margin_right = 18.0
-		elif trend < 0:
-			trend_label.text = "▼"
-			trend_label.add_theme_color_override("font_color", WATER_TREND_DOWN_COLOR)
-			trend_label.visible = true
-			if badge != null:
-				badge.content_margin_right = 18.0
-		else:
-			trend_label.text = ""
-			trend_label.visible = false
-			if badge != null:
-				badge.content_margin_right = 5.0
+	for basin_index in range(basins.size()):
+		var basin: FloodSystem.WaterBasin = basins[basin_index]
+		var basin_key: int = basin.id
+		seen_keys[basin_key] = true
+		var label: Label = _water_basin_labels.get(basin_key, null) as Label
+		if label == null or not is_instance_valid(label):
+			label = _make_basin_water_label(compartment.id, basin_key)
+			var label_parent: Node2D = _water_label_layer if _water_label_layer != null else _water_layer
+			label_parent.add_child(label)
+			_water_basin_labels[basin_key] = label
+		if primary_label == null:
+			primary_label = label
+		label.set_meta("compartment_id", compartment.id)
+		label.set_meta("basin_index", basin_index)
+		var is_wet: bool = not basin.wet_cells.is_empty()
+		# 干舱房间明确显示 0%；有水水盆沿用分舱水位百分比口径（与跳闸/预警阈值保持一致）。
+		var display_level: float = compartment.level if is_wet else 0.0
+		var tier: int = get_water_warning_tier(display_level)
+		label.set_meta("water_tier", tier)
+		_apply_water_label_tier_style(label, tier)
 
-	label.text = "%d%%" % roundi(compartment.level)
-	label.size = Vector2.ZERO
-	label.size = label.get_minimum_size()
-	if trend_label != null and is_instance_valid(trend_label) and trend_label.visible:
-		trend_label.size = trend_label.get_minimum_size()
-		trend_label.position = Vector2(
-			label.size.x - trend_label.size.x - 4.0,
-			(label.size.y - trend_label.size.y) * 0.5
+		var trend_label: Label = _water_basin_trends.get(basin_key, null) as Label
+		var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
+		# 有水水盆与主水盆显示净涨跌趋势；同舱额外干燥房间不重复显示趋势箭头。
+		var show_trend: int = trend if (is_wet or basin_index == 0) else 0
+		if trend_label != null and is_instance_valid(trend_label):
+			if show_trend > 0:
+				trend_label.text = "▲"
+				trend_label.add_theme_color_override("font_color", WATER_TREND_UP_COLOR)
+				trend_label.visible = true
+				if badge != null:
+					badge.content_margin_right = 18.0
+			elif show_trend < 0:
+				trend_label.text = "▼"
+				trend_label.add_theme_color_override("font_color", WATER_TREND_DOWN_COLOR)
+				trend_label.visible = true
+				if badge != null:
+					badge.content_margin_right = 18.0
+			else:
+				trend_label.text = ""
+				trend_label.visible = false
+				if badge != null:
+					badge.content_margin_right = 5.0
+
+		label.text = "%d%%" % roundi(display_level)
+		label.size = Vector2.ZERO
+		label.size = label.get_minimum_size()
+		if trend_label != null and is_instance_valid(trend_label) and trend_label.visible:
+			trend_label.size = trend_label.get_minimum_size()
+			trend_label.position = Vector2(
+				label.size.x - trend_label.size.x - 4.0,
+				(label.size.y - trend_label.size.y) * 0.5
+			)
+		var anchor_cell: Vector2i = _basin_anchor_cell(basin)
+		var top_offset: float = 6.0
+		label.position = Vector2(
+			float(anchor_cell.x) * cell_size + 6.0,
+			float(anchor_cell.y) * cell_size + top_offset
 		)
-	# 寻找真正到达 min_row 的最左有效舱室列作为锚点（防止异形/挑高合并后落到外部 VOID 格）。
-	var anchor_col: int = int(columns[0])
-	for col_val: Variant in columns:
-		var col_idx: int = int(col_val)
-		var col_span: Vector2i = compartment.column_spans[col_idx]
-		if col_span.x == compartment.min_row:
-			anchor_col = col_idx
-			break
-	var top_offset: float = 6.0
-	label.position = Vector2(
-		float(anchor_col) * cell_size + 6.0,
-		float(compartment.min_row) * cell_size + top_offset
-	)
-	label.visible = true
+		label.visible = true
+
+	# 释放本次拓扑变化后不再存在的水盆标签。
+	for old_key: Variant in previous_keys:
+		if not seen_keys.has(int(old_key)):
+			_free_basin_label(int(old_key))
+	_comp_basin_keys[compartment.id] = seen_keys.keys()
+	if primary_label != null:
+		_water_labels[compartment.id] = primary_label
+		_water_trend_labels[compartment.id] = _water_basin_trends.get(basins[0].id, null) as Label
+	else:
+		_water_labels.erase(compartment.id)
+		_water_trend_labels.erase(compartment.id)
+
+
+## 水盆标签锚点：有水水盆取实际有水区域最上/最左的有水可见格（有效水位段左上角），
+## 干燥水盆取自身房间左上格，避免被头顶干燥楼层拽出视野。
+func _basin_anchor_cell(basin: FloodSystem.WaterBasin) -> Vector2i:
+	var candidates: Array[Vector2i] = basin.wet_cells if not basin.wet_cells.is_empty() else basin.cells
+	var best: Vector2i = candidates[0]
+	for cell: Vector2i in candidates:
+		if cell.y < best.y or (cell.y == best.y and cell.x < best.x):
+			best = cell
+	return best
+
+
+func _make_basin_water_label(compartment_id: int, basin_key: int) -> Label:
+	var label: Label = _make_water_label(-1)
+	var trend_label: Label = label.get_node_or_null("TrendLabel") as Label
+	if trend_label != null:
+		_water_basin_trends[basin_key] = trend_label
+	return label
+
+
+func _free_basin_label(basin_key: int) -> void:
+	if _water_basin_labels.has(basin_key):
+		var label: Label = _water_basin_labels[basin_key] as Label
+		if is_instance_valid(label):
+			label.queue_free()
+		_water_basin_labels.erase(basin_key)
+	_water_basin_trends.erase(basin_key)
 
 
 func _make_water_label(compartment_id: int = -1) -> Label:
@@ -1180,10 +1246,14 @@ func _free_compartment_water(compartment_id: int) -> void:
 		_water_surface_lines.erase(compartment_id)
 	if _water_labels.has(compartment_id):
 		var label: Label = _water_labels[compartment_id]
-		if is_instance_valid(label):
+		if is_instance_valid(label) and not _water_basin_labels.values().has(label):
 			label.queue_free()
 		_water_labels.erase(compartment_id)
 	_water_trend_labels.erase(compartment_id)
+	if _comp_basin_keys.has(compartment_id):
+		for basin_key: Variant in (_comp_basin_keys[compartment_id] as Array):
+			_free_basin_label(int(basin_key))
+		_comp_basin_keys.erase(compartment_id)
 
 
 func _water_color(level: float) -> Color:
@@ -1332,15 +1402,20 @@ func _add_breaker_corner_accents(parent: Control, box_size: Vector2) -> void:
 ## >= 80% 黎明扣耐久红线：水位标签边框轻度呼吸高亮。
 func _update_water_danger_pulse() -> void:
 	var wave: float = 0.5 + 0.5 * sin(_flash_time * 5.0)
-	for key: Variant in _water_labels.keys():
-		var label: Label = _water_labels[key] as Label
-		if label == null or not is_instance_valid(label) or not label.visible:
-			continue
-		if int(label.get_meta("water_tier", 0)) < 4:
-			continue
-		var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
-		if badge != null:
-			badge.border_color = WATER_TIER4_BORDER.lerp(WATER_TIER4_BORDER_BRIGHT, wave)
+	var seen: Dictionary = {}
+	for source: Dictionary in [_water_basin_labels, _water_labels]:
+		for key: Variant in source.keys():
+			var label: Label = source[key] as Label
+			if label == null or not is_instance_valid(label) or seen.has(label):
+				continue
+			seen[label] = true
+			if not label.visible:
+				continue
+			if int(label.get_meta("water_tier", 0)) < 4:
+				continue
+			var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
+			if badge != null:
+				badge.border_color = WATER_TIER4_BORDER.lerp(WATER_TIER4_BORDER_BRIGHT, wave)
 
 
 ## 按水电核心的合闸进度刷新塞钱箱读条（视图零状态，归零时同步隐藏读条）。
@@ -1594,7 +1669,7 @@ func has_visible_water_surface_line(compartment_id: int) -> bool:
 	return false
 
 
-## 某个分舱水位百分比标签坐标（自检用）。
+## 某个分舱主水位百分比标签坐标（自检用）。
 func get_water_label_position(compartment_id: int) -> Vector2:
 	if not _water_labels.has(compartment_id):
 		return Vector2(-9999.0, -9999.0)
@@ -1602,6 +1677,61 @@ func get_water_label_position(compartment_id: int) -> Vector2:
 	if not is_instance_valid(label):
 		return Vector2(-9999.0, -9999.0)
 	return label.position
+
+
+## 某个分舱主水位百分比标签矩形（视图局部坐标，自检与角标避让用）。
+func get_water_label_rect(compartment_id: int) -> Rect2:
+	if not _water_labels.has(compartment_id):
+		return Rect2()
+	var label: Label = _water_labels[compartment_id] as Label
+	if not is_instance_valid(label) or not label.visible:
+		return Rect2()
+	var size: Vector2 = label.size if label.size.x > 0.0 and label.size.y > 0.0 else label.get_minimum_size()
+	return Rect2(label.position, size)
+
+
+## 当前全部可见水位百分比标签矩形（视图局部坐标，供结构欠支角标避让）。
+func get_water_label_rects() -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	for key: Variant in _water_basin_labels.keys():
+		var label: Label = _water_basin_labels[key] as Label
+		if label == null or not is_instance_valid(label) or not label.visible:
+			continue
+		var size: Vector2 = label.size if label.size.x > 0.0 and label.size.y > 0.0 else label.get_minimum_size()
+		if size.x <= 0.0 or size.y <= 0.0:
+			continue
+		result.append(Rect2(label.position, size))
+	return result
+
+
+## 当前全部可见水位百分比标签控件（供其它覆盖层只读避让）。
+func get_all_water_labels() -> Array[Label]:
+	var result: Array[Label] = []
+	for key: Variant in _water_basin_labels.keys():
+		var label: Label = _water_basin_labels[key] as Label
+		if label != null and is_instance_valid(label) and label.visible:
+			result.append(label)
+	return result
+
+
+## 某个分舱按独立水盆划分的标签信息（自检用）。
+func get_water_basin_label_info(compartment_id: int) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for key: Variant in _water_basin_labels.keys():
+		var label: Label = _water_basin_labels[key] as Label
+		if label == null or not is_instance_valid(label):
+			continue
+		if int(label.get_meta("compartment_id", -1)) != compartment_id:
+			continue
+		var size: Vector2 = label.size if label.size.x > 0.0 and label.size.y > 0.0 else label.get_minimum_size()
+		result.append({
+			"basin_key": int(key),
+			"text": label.text,
+			"position": label.position,
+			"rect": Rect2(label.position, size),
+			"basin_index": int(label.get_meta("basin_index", -1)),
+		})
+	return result
 
 
 ## 水位 / 停电 / 水位标签 / 塞钱箱警示层 Z-index（自检用）。

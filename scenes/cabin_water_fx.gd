@@ -122,16 +122,16 @@ func sync_now() -> void:
 	var targets := _compute_targets()
 	_states.clear()
 	_groups.clear()
-	var by_comp := {}
+	var by_basin := {}
 	for cell: Vector2i in targets:
-		var comp_id: int = int((targets[cell] as Dictionary).comp)
-		if not by_comp.has(comp_id):
-			by_comp[comp_id] = []
-		by_comp[comp_id].append(cell)
-	for comp_id: Variant in by_comp.keys():
+		var basin_id: int = int((targets[cell] as Dictionary).basin)
+		if not by_basin.has(basin_id):
+			by_basin[basin_id] = []
+		by_basin[basin_id].append(cell)
+	for basin_id: Variant in by_basin.keys():
 		var cells: Array[Vector2i] = []
 		var volume: float = 0.0
-		for value: Variant in by_comp[comp_id]:
+		for value: Variant in by_basin[basin_id]:
 			var cell := value as Vector2i
 			cells.append(cell)
 			volume += float((targets[cell] as Dictionary).fill)
@@ -146,6 +146,8 @@ func sync_now() -> void:
 	_ensure_texture()
 	_refresh_fill_texture(targets)
 	_hide_base_water()
+	if _flood != null:
+		_flood.clear_overflow_spills()
 	if _pour_layer != null:
 		_pour_layer.queue_redraw()
 
@@ -158,10 +160,12 @@ func _compute_targets() -> Dictionary:
 		var fills: Dictionary = compartment.fills()
 		for cell: Vector2i in compartment.cells:
 			var fill: float = float(fills.get(cell, 0.0))
+			var basin: FloodSystem.WaterBasin = compartment.get_basin_at(cell)
 			result[cell] = {
 				"fill": fill,
 				"level": compartment.level,
 				"comp": compartment.id,
+				"basin": basin.id if basin != null else compartment.id * 1000,
 			}
 	return result
 
@@ -229,8 +233,10 @@ func _rebuild_states(targets: Dictionary) -> void:
 	_states = next_states
 
 
-## 拓扑变化后按「当前分舱 × 旧连续水柱」切分分组，保留每段旧渲染水量，
+## 拓扑变化后按「当前液面水盆 × 旧连续水柱」切分分组，保留每段旧渲染水量，
 ## 使合并时上层连续排空、下层连续抬升，且新出现的干格从 0 开始。
+## 分组键使用水盆 id 而非分舱 id：同一分舱内被干燥楼层隔开的多个水盆
+## 各自保持唯一连续液面，绝不跨干桥共享同一渲染水柱。
 func _rebuild_groups_after_topology(targets: Dictionary) -> void:
 	var old_group_of := {}
 	for group_index in _groups.size():
@@ -238,9 +244,9 @@ func _rebuild_groups_after_topology(targets: Dictionary) -> void:
 			old_group_of[value as Vector2i] = group_index
 	var buckets := {}
 	for cell: Vector2i in targets:
-		var comp_id: int = int((targets[cell] as Dictionary).comp)
+		var basin_id: int = int((targets[cell] as Dictionary).basin)
 		var old_id: int = int(old_group_of.get(cell, -1))
-		var key := "%d|%d" % [comp_id, old_id]
+		var key := "%d|%d" % [basin_id, old_id]
 		if not buckets.has(key):
 			buckets[key] = []
 		(buckets[key] as Array).append(cell)
@@ -271,6 +277,7 @@ func advance(delta: float) -> void:
 		_topology_dirty = false
 		_spawn_pours_for(targets)
 		_rebuild_groups_after_topology(targets)
+	_consume_overflow_spill_pours()
 	_update_wading(dt)
 	if _groups.is_empty() and not targets.is_empty():
 		_rebuild_groups_after_topology(targets)
@@ -340,6 +347,33 @@ func _remember_bulkhead_snapshot() -> void:
 		return
 	for key: Variant in _grid.bulkheads.keys():
 		_known_bulkheads[key] = true
+
+
+## 高位溢流：消费 FloodSystem 液面结算记录的敞开豁口溢流，
+## 在豁口正下方单格生成重力倾泻水柱（与既有 H-Edge 倾泻同款表现，不越格）。
+func _consume_overflow_spill_pours() -> void:
+	if _flood == null:
+		return
+	var spills: Dictionary = _flood.consume_overflow_spills()
+	if spills.is_empty():
+		return
+	var active := {}
+	for cell: Vector2i in get_active_pour_cells():
+		active[cell] = true
+	var feet: Array = spills.keys()
+	feet.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.x < b.x if a.x != b.x else a.y < b.y)
+	for foot_var: Variant in feet:
+		var foot: Vector2i = foot_var as Vector2i
+		var lower_cell: Vector2i = foot + Vector2i.DOWN
+		if active.has(lower_cell):
+			continue
+		var comp_id: int = -1
+		var compartment: FloodSystem.Compartment = _flood.get_compartment_at(lower_cell)
+		if compartment != null:
+			comp_id = compartment.id
+		_append_pour(lower_cell, Vector2i.DOWN, comp_id)
+		active[lower_cell] = true
 
 
 ## H-Edge 倾泻：仅对 open 豁口、上下格同舱、上格排水且下格承接/空域的列生成。

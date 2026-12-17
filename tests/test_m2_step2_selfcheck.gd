@@ -1074,9 +1074,18 @@ func _test_p0_power_water_atrium_hotfix() -> void:
 	_check("水位百分比文案准确显示 45%", _view.get_water_label_text(merged_comp.id) == "45%")
 	_check("水位标签层 Z-index 高于结构贴图与水体", _view.get_water_label_layer_z() > 20 and _view.get_water_label_layer_z() > _view.get_water_layer_z())
 	var label_pos: Vector2 = _view.get_water_label_position(merged_comp.id)
-	var expected_min_x: float = float(4 * _grid.cell_size)
-	_check("异形挑高分舱百分比标签锚定在二层真实左上列 x=4（不漂到外侧 VOID x=2）",
-		label_pos.x >= expected_min_x and label_pos.x < expected_min_x + float(_grid.cell_size))
+	var expected_wet_col: float = float(2 * _grid.cell_size)
+	_check("有水盆地百分比标签锚定在底层工舱实际有水区域左上湿格 x=2（不再被干燥上层拽走）",
+		label_pos.x >= expected_wet_col + 4.0 and label_pos.x < expected_wet_col + float(_grid.cell_size)
+		and label_pos.y >= float(7 * _grid.cell_size) and label_pos.y < float(8 * _grid.cell_size))
+	var dry_basin_at_top := false
+	for info: Dictionary in _view.get_water_basin_label_info(merged_comp.id):
+		var info_pos: Vector2 = info["position"] as Vector2
+		if str(info["text"]) == "0%" and (info_pos.x >= float(4 * _grid.cell_size)
+				and info_pos.x < float(5 * _grid.cell_size) and info_pos.y >= float(5 * _grid.cell_size)
+				and info_pos.y < float(6 * _grid.cell_size)):
+			dry_basin_at_top = true
+	_check("干燥二层房间保留独立 0% 房间标注", dry_basin_at_top)
 
 
 ## N1 夜间水电决策信息与交互意图打磨：空间距离优先 E 键仲裁 + 同格等距合闸破平 + 净速率趋势 + 15s 缓冲读数。

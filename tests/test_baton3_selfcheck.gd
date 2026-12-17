@@ -17,6 +17,8 @@ func _run() -> void:
 	_test_visual_polish()
 	_test_water_fx()
 	_test_pour_sources_follow_opened_h_edges()
+	_test_basin_inverted_u_and_overflow()
+	_test_basin_ui_label_and_support_badge_layout()
 	_test_structural_support()
 	_test_no_hardcoded_ids()
 	if game != null and is_instance_valid(game):
@@ -588,6 +590,177 @@ func _test_pour_sources_follow_opened_h_edges() -> void:
 		"all pouring sources stay in the single opened H-Edge column %d (observed %s)" % [opened_col, str(observed_cols.keys())])
 	_check(intact_floor_hits == 0, "no pouring source under the remaining intact solid floor (column 5)")
 	_check(sealed_neighbor_hits == 0, "no pouring source under the sealed right 2F compartment (columns 6~7)")
+
+
+func _cell_fills_sum(room: FloodSystem.Compartment, cells: Array) -> float:
+	var total: float = 0.0
+	for value: Variant in cells:
+		total += room.get_cell_fill(value as Vector2i)
+	return total
+
+
+func _compartment_fills_sum(room: FloodSystem.Compartment) -> float:
+	var total: float = 0.0
+	for cell: Vector2i in room.cells:
+		total += room.get_cell_fill(cell)
+	return total
+
+
+func _ship_water_total(flood: FloodSystem) -> float:
+	var total: float = 0.0
+	for room: FloodSystem.Compartment in flood.get_compartments():
+		total += _compartment_fills_sum(room)
+	return total
+
+
+func _test_basin_inverted_u_and_overflow() -> void:
+	# 1) 倒 U 型空气连通防翻水：2F 左舱 50% 水 + 3F 干舱 + 2F 右舱 0% 干，
+	#    中间完好 V-Edge 分隔；拆开 2F 右舱顶板后右舱仍严格 0.0，左舱水量不变。
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	var view: GridView = g._view
+	var fx: Node = g._water_fx
+	var cell_size: int = int(g._grid.cell_size)
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "inverted-U fixture builds 2F column %d" % x)
+	_check(ctl._try_build_partition(Vector2i(6, 6)), "inverted-U fixture builds 2F waterproof V-Edge at seam 6")
+	var left_room: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+	var right_room: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(6, 6))
+	_check(left_room != null and right_room != null and left_room != right_room, "2F V-Edge splits left/right into independent compartments")
+	flood.set_level_at(Vector2i(4, 6), 50.0)
+	var left_water_before: float = _compartment_fills_sum(left_room)
+	_check(is_equal_approx(left_water_before, 2.0), "2F left cabin starts at 50%% water (2.0 cell-volume)")
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "inverted-U fixture builds dry 3F column %d" % x)
+	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "inverted-U fixture opens 2F left ceiling to dry 3F")
+	_check(ctl._try_toggle_floor(Vector2i(6, 4)), "inverted-U fixture opens 2F right ceiling to dry 3F")
+	_check(g._grid.bulkheads.has(Vector2i(6, 6)), "2F V-Edge remains intact after opening both ceilings")
+	var merged: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+	_check(merged != null and merged == flood.get_compartment_at(Vector2i(6, 6)),
+		"2F left + 3F + 2F right share one air-connected compartment")
+	if merged == null:
+		return
+	var left_cells: Array = [Vector2i(4, 5), Vector2i(4, 6), Vector2i(5, 5), Vector2i(5, 6)]
+	var right_cells: Array = [Vector2i(6, 5), Vector2i(6, 6), Vector2i(7, 5), Vector2i(7, 6)]
+	var bridge_cells: Array = [
+		Vector2i(4, 3), Vector2i(5, 3), Vector2i(6, 3), Vector2i(7, 3),
+		Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), Vector2i(7, 4),
+	]
+	_check(is_equal_approx(_cell_fills_sum(merged, left_cells), left_water_before),
+		"left 2F water volume unchanged after inverted-U air connection")
+	_check(_cell_fills_sum(merged, right_cells) == 0.0
+		and not flood.is_cell_wet(Vector2i(6, 6)) and not flood.is_cell_wet(Vector2i(7, 6)),
+		"right 2F cabin stays strictly dry (0.0) under intact V-Edge + dry-3F air bridge")
+	_check(_cell_fills_sum(merged, bridge_cells) == 0.0, "dry 3F bridge stays dry when left basin is only 50%% full")
+	var wet_label_pos: Vector2 = view.get_water_label_position(merged.id)
+	_check(wet_label_pos.y >= float(5 * cell_size) and wet_label_pos.y < float(7 * cell_size)
+		and wet_label_pos.x >= float(4 * cell_size) and wet_label_pos.x < float(6 * cell_size),
+		"wet 2F basin percentage label stays inside 2F effective coordinates")
+
+	# 2) 高位溢流与守恒：继续向左舱注入超过 2F 容量的水，多余水量漫上 3F 并倾泻进 2F 右舱。
+	fx.sync_now()
+	var ship_total_before: float = _ship_water_total(flood)
+	flood.add_cell_volume(Vector2i(4, 6), 8.0)
+	var ship_total_after: float = _ship_water_total(flood)
+	var right_overflow: float = _cell_fills_sum(merged, right_cells)
+	var bridge_overflow: float = _cell_fills_sum(merged, bridge_cells)
+	_check(right_overflow > 1.0, "excess water over the 3F overflow sill pours down into right 2F cabin")
+	_check(bridge_overflow > 0.01, "overflow water wets the 3F bridge floor after left 2F fills")
+	_check(absf(ship_total_after - (ship_total_before + 8.0)) <= 0.0005,
+		"whole-ship total water conserved strictly during overflow (%.5f -> %.5f)" % [ship_total_before, ship_total_after])
+	var left_top_after: float = merged.get_cell_fill(Vector2i(4, 5))
+	_check(left_top_after > 0.99 and merged.get_cell_fill(Vector2i(4, 4)) > 0.0,
+		"left basin filled to 2F top row before overflowing through 3F bridge")
+	fx.advance(0.05)
+	var active_pours: Array[Vector2i] = fx.get_active_pour_cells()
+	_check(fx.get_active_pour_count() > 0 and active_pours.has(Vector2i(6, 5)),
+		"overflow triggers the existing single-cell pouring stream at right ceiling opening (6,5)")
+
+	# 3) 拆 V-Edge 横向平衡：新场景拆掉 2F 中间薄水密隔墙后左右水盆同高度持平。
+	g = _spawn_game()
+	ctl = g._controller
+	flood = g._flood
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "V-Edge balance fixture builds 2F column %d" % x)
+	_check(ctl._try_build_partition(Vector2i(6, 6)), "V-Edge balance fixture builds 2F partition")
+	flood.set_level_at(Vector2i(4, 6), 50.0)
+	var total_before_wall: float = _ship_water_total(flood)
+	_check(ctl.remove_partition(Vector2i(6, 6)), "remove 2F V-Edge bulkhead")
+	var balanced: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(6, 6))
+	_check(balanced != null and balanced == flood.get_compartment_at(Vector2i(4, 6)),
+		"removing V-Edge merges 2F left/right into one basin")
+	if balanced != null:
+		var left_bottom: float = balanced.get_cell_fill(Vector2i(4, 6))
+		var right_bottom: float = balanced.get_cell_fill(Vector2i(6, 6))
+		_check(left_bottom > 0.4 and is_equal_approx(left_bottom, right_bottom),
+			"after removing V-Edge left/right water levels equalize horizontally (%.3f vs %.3f)" % [left_bottom, right_bottom])
+		_check(is_equal_approx(balanced.get_cell_fill(Vector2i(4, 5)), balanced.get_cell_fill(Vector2i(6, 5))),
+			"upper rows of left/right stay equal after V-Edge removal")
+	_check(absf(_ship_water_total(flood) - total_before_wall) <= 0.0005, "V-Edge removal conserves total water")
+
+
+func _test_basin_ui_label_and_support_badge_layout() -> void:
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	var view: GridView = g._view
+	var overlay: Node = g._support_overlay
+	var cell_size: int = int(g._grid.cell_size)
+	for x: int in [4, 5]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "UI fixture builds 2F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "UI fixture builds 3F column %d" % x)
+	var three_room: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 4))
+	_check(three_room != null and three_room != flood.get_compartment_at(Vector2i(4, 6)),
+		"3F starts as an independent undersupported compartment")
+	var badge_rect_before: Rect2 = overlay.get_floor_badge_rect(2)
+	_check(badge_rect_before.size.x > 0.0 and badge_rect_before.size.y > 0.0,
+		"undersupported 3F floor exposes a badge draw rect")
+	# 3F 最左格同时存在 18% 水位标签与 结构欠支 角标：两外框严格不相交且净距 >= 4px。
+	if three_room != null:
+		flood.set_level_at(Vector2i(4, 4), 18.0)
+		view.refresh_water()
+		var label_pos: Vector2 = view.get_water_label_position(three_room.id)
+		var label_rect: Rect2 = view.get_water_label_rect(three_room.id)
+		var badge_rect: Rect2 = overlay.get_floor_badge_rect(2)
+		_check(view.get_water_label_text(three_room.id) == "18%", "3F water label shows 18%% before badge avoidance check")
+		_check(label_rect.size.x > 0.0 and badge_rect.size.x > 0.0, "3F water label and support badge both have draw rects")
+		_check(not label_rect.intersects(badge_rect) and not badge_rect.grow(4.0).intersects(label_rect),
+			"3F water label and structural shortfall badge rects do not overlap (gap >= 4px)")
+		_check(label_pos.y >= float(3 * cell_size) and label_pos.y < float(5 * cell_size),
+			"3F wet label remains anchored inside 3F cells")
+	# 干舱连通 3F~4F 并合并 2F 有水盆地：2F 标签不得被拽上干燥高楼或飞出视野。
+	if three_room != null:
+		flood.set_level_at(Vector2i(4, 4), 0.0)
+	for x: int in [4, 5]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 1)), "UI fixture builds 4F column %d" % x)
+	flood.set_level_at(Vector2i(4, 6), 50.0)
+	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "UI fixture opens 2F ceiling to dry 3F")
+	_check(ctl._try_toggle_floor(Vector2i(4, 2)), "UI fixture opens 3F ceiling to dry 4F")
+	view.refresh_water()
+	var merged: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+	_check(merged != null and merged == flood.get_compartment_at(Vector2i(4, 4))
+		and merged == flood.get_compartment_at(Vector2i(4, 2)),
+		"2F wet basin + dry 3F + dry 4F merge into one air-connected compartment")
+	if merged != null:
+		var wet_pos: Vector2 = view.get_water_label_position(merged.id)
+		_check(wet_pos.y >= float(5 * cell_size) and wet_pos.y < float(7 * cell_size)
+			and wet_pos.x >= float(4 * cell_size) and wet_pos.x < float(6 * cell_size),
+			"2F wet basin percentage label stays in 2F effective coordinates after dry 3F~4F are connected")
+		# 3F 干舱房间仍有自己的房间标注，且与 3F 结构欠支角标不重叠。
+		var found_3f_label := false
+		var badge_floor2: Rect2 = overlay.get_floor_badge_rect(2)
+		var all_clear := badge_floor2.size.x > 0.0
+		for info: Dictionary in view.get_water_basin_label_info(merged.id):
+			var rect: Rect2 = info["rect"] as Rect2
+			var pos: Vector2 = info["position"] as Vector2
+			if (pos.y >= float(3 * cell_size) and pos.y < float(4 * cell_size)
+					and pos.x >= float(4 * cell_size) and pos.x < float(6 * cell_size)):
+				found_3f_label = true
+				if rect.intersects(badge_floor2) or badge_floor2.grow(4.0).intersects(rect):
+					all_clear = false
+		_check(found_3f_label, "dry 3F room keeps its own water label at 3F leftmost cell")
+		_check(all_clear, "3F dry room label and structural shortfall badge do not overlap after dry floors connect")
 
 
 func _test_structural_support() -> void:
