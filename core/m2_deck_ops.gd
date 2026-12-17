@@ -369,8 +369,11 @@ func has_stand_surface_below(cell: Vector2i) -> bool:
 func is_walkable_platform(head: Vector2i) -> bool:
 	if _grid == null or not _grid.is_platform(head):
 		return false
-	# 层内挑高平台：上方楼板打开；层间豁口平台：该格本身就是 open H-Edge 的下沿。
-	return _grid.open_floors.has(head + Vector2i.UP) or _grid.open_floors.has(head)
+	if not is_built_column_at(head):
+		return false
+	# 统一平台规则：无论层间拆板位平台、挑高平台还是封顶层内中线平台，
+	# 无论正上方是露天屋顶还是已建成上层舱室，也无论是否紧邻梯井，均为可站立支撑面。
+	return true
 
 
 ## 解析 T 工具的平台落点：命中 open 状态的层间 H-Edge 时落在该豁口格，

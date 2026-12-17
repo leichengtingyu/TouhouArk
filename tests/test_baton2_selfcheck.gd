@@ -83,8 +83,9 @@ func _platform_and_tools() -> void:
 	_key(KEY_T)
 	_mouse(4.5, 8.02)
 	_check(grid.is_platform(SHELF) and not grid.is_occupied(SHELF) and not grid.is_occupied(FOOT), "midline edge has zero occupancy")
-	_check(not CrewNavigator.can_stand(grid, ops, SHELF) and CrewNavigator.get_interaction_stand_cells(grid, ops, SHELF).has(FOOT),
-		"closed shelf can be reached from the floor")
+	_check(CrewNavigator.can_stand(grid, ops, SHELF)
+		and CrewNavigator.get_interaction_stand_cells(grid, ops, SHELF).has(FOOT),
+		"midline platform is a walkable surface reachable from the floor")
 	_select(&"pump_1x1")
 	_check(ctl.get_preview_state(SHELF).reason == &"platform_capacity" and not ctl.place_at(SHELF), "heavy equipment is rejected")
 	_select(POST)

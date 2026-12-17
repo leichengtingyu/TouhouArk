@@ -858,10 +858,10 @@ func _is_on_ladder_context() -> bool:
 
 
 ## 在梯子 / 梯井 / 攀爬途中按下 A/D：
-## 1. 若目标列存在纵向距离 <= LADDER_FLOOR_SNAP_TOLERANCE 的可站立楼层/平台，平滑吸附并走出；
-
-## 3. 否则若横向非实心墙阻挡且下方存在可达地板/平台，松梯脱离并以轻度横向初速度下落；
-## 4. 正对实心外墙/阻挡物或船外虚空时拒绝迈出，保持梯上即时攀爬响应。
+## 1. 若目标列同行附近（<= LADDER_FLOOR_SNAP_TOLERANCE）存在可站立楼层/平台，平滑吸附并走出；
+## 2. 否则若横向非实心墙阻挡且下方存在可达地板/平台，松梯脱离并以轻度横向初速度下落；
+## 3. 正对实心外墙/阻挡物或船外虚空时拒绝迈出，保持梯上即时攀爬响应。
+## A/D 不授予额外一格的垂直攀爬能力：严禁跨整格吸附到上层楼板。
 func _try_ladder_horizontal_exit(dir_x: int) -> bool:
 	var col: int = _current_col_int()
 	var target_col: int = col + dir_x
@@ -869,21 +869,14 @@ func _try_ladder_horizontal_exit(dir_x: int) -> bool:
 		return false
 
 	var row_f: float = _current_row_float()
-	var row := roundi(row_f)
-	if not CrewNavigator.can_cross_edge(_ops, Vector2i(col, row), Vector2i(target_col, row)):
-		return false
-
 	# 1. 梯口楼层吸附容错（0.45 格内自动吸附对齐到最近可站立楼层或高架平台）。
-	var best_snap: Vector2i = _find_floor_snap_target(target_col, row_f)
+	var best_snap: Vector2i = _find_floor_snap_target(col, target_col, row_f)
 	if best_snap.x == target_col:
 		return _begin_step_to(best_snap, false)
 
-
-	var cur_row: int = roundi(row_f)
-	if absf(float(cur_row) - row_f) <= LADDER_FLOOR_SNAP_TOLERANCE:
-		var side: Vector2i = Vector2i(target_col, cur_row)
-		if _grid.is_in_bounds(side) and (_grid.is_platform(side) or _is_ladder_cell(side)) and _can_stand(side):
-			return _begin_step_to(side, false)
+	var row: int = roundi(row_f)
+	if not CrewNavigator.can_cross_edge(_ops, Vector2i(col, row), Vector2i(target_col, row)):
+		return false
 	if _has_horizontal_exit_barrier(target_col, row_f):
 		return false
 
@@ -899,20 +892,28 @@ func _try_ladder_horizontal_exit(dir_x: int) -> bool:
 	return true
 
 
+## 离梯横向踏入候选格的统一合法性检查：支撑面与 CrewNavigator 同源、无障碍、舱壁可通行。
+func _can_ladder_exit_to(from_col: int, candidate: Vector2i) -> bool:
+	if not _grid.is_in_bounds(candidate):
+		return false
+	if not _has_foot_support(candidate) or _is_horizontal_barrier(candidate):
+		return false
+	return CrewNavigator.can_cross_edge(_ops, Vector2i(from_col, candidate.y), candidate)
+
+
 ## 在目标列查找纵向偏移在容差内的最近可站立楼层或高架平台。
-func _find_floor_snap_target(target_col: int, row_f: float) -> Vector2i:
+func _find_floor_snap_target(from_col: int, target_col: int, row_f: float) -> Vector2i:
 	var best_dist: float = LADDER_FLOOR_SNAP_TOLERANCE + 0.001
 	var best_cell: Vector2i = Vector2i(-1, 0)
 	for r: int in range(-_grid.top_extent, _grid.height):
 		var dist: float = absf(float(r) - row_f)
-		if dist > LADDER_FLOOR_SNAP_TOLERANCE:
+		if dist >= best_dist or dist > LADDER_FLOOR_SNAP_TOLERANCE:
 			continue
 		var candidate: Vector2i = Vector2i(target_col, r)
-		if not _can_stand(candidate) or _is_horizontal_barrier(candidate):
+		if not _can_ladder_exit_to(from_col, candidate):
 			continue
-		if dist < best_dist:
-			best_dist = dist
-			best_cell = candidate
+		best_dist = dist
+		best_cell = candidate
 	return best_cell
 
 
@@ -954,9 +955,9 @@ func _is_landing_surface(cell: Vector2i) -> bool:
 	if not _grid.is_in_bounds(cell):
 		return false
 	if _grid.is_platform(cell):
-		return _can_stand(cell)
+		return _has_foot_support(cell)
 	if _grid.get_cell_type(cell) == GridModel.CellType.FLOOR and _is_ground_row(cell.y):
-		return _can_stand(cell)
+		return _has_foot_support(cell)
 	return false
 
 

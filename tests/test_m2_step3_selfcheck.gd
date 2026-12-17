@@ -1175,19 +1175,19 @@ func _test_crew_navigator_deterministic_bfs() -> void:
 		not p_climb_1.is_empty() and p_climb_1[0] == Vector2i(3, 8) and p_climb_1[p_climb_1.size() - 1] == Vector2i(6, 4))
 	_check("多次调用跨层寻路结果 100% 确定性一致", p_climb_1 == p_climb_2)
 
-	# 3) 高架平台在楼板闭合时只用于置物，拆顶后才能通行。
+	# 3) 高架平台无论上方楼板开闭均可站立通行。
 	var ledge := Vector2i(7, 7)
 	var above := Vector2i(7, 6)
 	_check("在梯井旁 (6,7) 铺设高架平台", controller._try_build_platform(Vector2i(6, 7)))
 	_check("在 (7,7) 延伸高架平台", controller._try_build_platform(ledge))
-	_check("保留楼板时不能站上平台", not CrewNavigator.can_stand(grid, ops, ledge))
+	_check("保留楼板时中线平台同样可站立", CrewNavigator.can_stand(grid, ops, ledge))
 	_check("打开楼板形成挑高", ops.toggle_floor(Vector2i(6, 6)) and ops.toggle_floor(above))
 	_check("经梯井可达高架平台 (7,7)", CrewNavigator.is_reachable(grid, ops, Vector2i(4, 8), ledge))
 	var p_step := CrewNavigator.find_path(grid, ops, ledge, Vector2i(8, 8))
 	_check("平台可单向速降至下层，反向不能无梯攀爬", p_step.size() == 2
 		and CrewNavigator.get_neighbors(grid, ops, ledge).has(Vector2i(7, 8))
 		and not CrewNavigator.get_neighbors(grid, ops, Vector2i(7, 8)).has(ledge))
-	_check("补回楼板立即关闭站立", ops.toggle_floor(above) and not CrewNavigator.can_stand(grid, ops, ledge))
+	_check("补回楼板后中线平台仍保持可站立", ops.toggle_floor(above) and CrewNavigator.can_stand(grid, ops, ledge))
 
 	# 4) 隔墙阻挡 & 封闭密室不可达
 	_check("在 (3,8) 砌隔墙隔水 (2,8) 密室", controller._try_build_partition(Vector2i(3, 8)))

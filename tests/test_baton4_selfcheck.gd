@@ -23,6 +23,9 @@ func _run() -> void:
 	_test_platform_refactor()
 	_test_daytime_movement_and_companions()
 	_test_gap_platform_day_walk()
+	_test_ladder_platform_exit_multiframe()
+	_test_ladder_midline_platform_exit_height()
+	_test_open_roof_and_far_midline_platform_support()
 	_test_roof_and_external_mounts()
 	_test_exterior_slot_highlight_and_zone_text()
 	_test_cantilever()
@@ -397,11 +400,13 @@ func _test_platform_refactor() -> void:
 		"gap platform offers a one-way drop to the lower floor")
 	_check(not CrewNavigator.get_neighbors(grid, ops, Vector2i(4, 8)).has(foot),
 		"crew cannot climb up through an open gap platform without a ladder")
-	# 层内中线平台语义保持；封闭半高平台不能站人。
+	# 统一平台规则：封顶层内中线平台同样是可站立的合法支撑面。
 	_check(ctl._try_build_platform(Vector2i(5, 8)) and grid.is_platform(Vector2i(5, 7)),
 		"T still builds the intra-deck midline platform")
-	_check(not CrewNavigator.can_stand(grid, ops, Vector2i(5, 7)),
-		"closed single-height midline shelf remains a storage rack, not a walkable floor")
+	_check(ops.is_walkable_platform(Vector2i(5, 7))
+		and CrewNavigator.can_stand(grid, ops, Vector2i(5, 7))
+		and CrewNavigator.is_walkable_support(grid, ops, Vector2i(5, 7)),
+		"closed intra-deck midline platform is always a walkable support surface")
 	_check(ctl._try_build_platform(Vector2i(4, 7)) and grid.is_platform(Vector2i(4, 7)),
 		"fixture builds a ladder-free platform for the coexistence-schema check")
 	# 平台与竹梯互相允许共存，且无需梯子不能向上。
@@ -569,6 +574,307 @@ func _test_gap_platform_day_walk() -> void:
 		player.advance(0.05)
 	_check(player.get_grid_cell() == Vector2i(4, 7) and not player.is_falling() and player.is_on_solid_cell(),
 		"player rests stably on the elevated platform after horizontal walk")
+
+
+## 构造键盘事件供白昼手动输入入口测试。
+func _key_event(code: Key, pressed: bool = true) -> InputEventKey:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.physical_keycode = code
+	ev.pressed = pressed
+	return ev
+
+
+## 连续多帧模拟：按住指定水平键，直到到达 target 格或超时；返回是否到达。
+func _hold_horizontal_until(player: Player, code: Key, target: Vector2i, max_frames: int = 240) -> bool:
+	var dir_x: int = -1 if code == KEY_A else 1
+	var press := _key_event(code)
+	player._input(press)
+	var arrived: bool = false
+	for _i: int in max_frames:
+		if not player.is_moving() and player.get_grid_cell() != target:
+			player.try_move(Vector2i(dir_x, 0))
+		player.advance(1.0 / 60.0)
+		if player.get_grid_cell() == target and not player.is_moving():
+			arrived = true
+			break
+		if player.is_falling():
+			break
+	var release := _key_event(code, false)
+	player._input(release)
+	for _i: int in 3:
+		player.advance(1.0 / 60.0)
+	return arrived
+
+
+## 第 4.5B 热修：从梯子连续帧爬到 2F 拆板位平台并横向离梯，全程不得穿透平台坠落。
+func _test_ladder_platform_exit_multiframe() -> void:
+	var g: Node = _spawn_game("normal", 5151)
+	var grid: GridModel = g._grid
+	var ops: M2DeckOps = g._ops
+	var ctl: BuildController = g._controller
+	var player: Player = g._player
+	g._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 6)), "ladder-platform fixture builds 2F column %d" % x)
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_toggle_floor(Vector2i(x, 6)) and ctl._try_build_platform(Vector2i(x, 6))
+			and ops.is_walkable_platform(Vector2i(x, 6)),
+			"ladder-platform fixture lays gap platform at 2F column %d" % x)
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 4)), "ladder-platform fixture builds 3F column %d" % x)
+	_check(ctl._try_build_ladder(Vector2i(5, 8)) and grid.ladders.has(Vector2i(5, 7)),
+		"ladder-platform fixture builds 1F-2F ladder")
+	_check(ctl._try_build_ladder(Vector2i(5, 6)) and grid.ladders.has(Vector2i(5, 5)),
+		"ladder-platform fixture builds 2F-3F ladder")
+	player.set_day_controllable(true)
+	var dt: float = 1.0 / 60.0
+	# 1) 1F 梯子格按住 W 连续帧爬到接近 2F 平台顶面（脚底略低于平台线数像素）。
+	_place_player(player, Vector2i(5, 8))
+	player.set_climb_hold(-1)
+	var frames: int = 0
+	while frames < 300:
+		player.advance(dt)
+		frames += 1
+		if player._current_row_float() <= 6.12 and player.get_grid_cell() == Vector2i(5, 7):
+			break
+	player.set_climb_hold(0)
+	# 立即按 A 横向离梯，连续多帧按住走到左侧拆板位平台格 (4,6)。
+	var left_ok: bool = _hold_horizontal_until(player, KEY_A, Vector2i(4, 6))
+	_check(left_ok and player.get_grid_cell() == Vector2i(4, 6) and not player.is_falling()
+		and is_equal_approx(player._current_row_float(), 6.0),
+		"holding A near 2F platform height lands on 2F gap platform without falling through")
+	_check(player.position.is_equal_approx(player.call("_cell_to_position", Vector2i(4, 6))),
+		"ladder exit snaps player feet exactly onto the 2F platform support surface")
+	# 1b) 禁止跨整格向上吸附：仅有 2F 拆板位平台、没有同层夹层时，从梯井格 (5,7) 按 A 不得斜穿到 (4,6)。
+	_place_player(player, Vector2i(5, 7))
+	player._input(_key_event(KEY_A))
+	for _i: int in 120:
+		player.advance(dt)
+	_check(player.get_grid_cell() == Vector2i(4, 8) and not player.is_falling(),
+		"ladder-well horizontal exit without same-row support falls to 1F instead of climbing into upper-row platform")
+	# 1c) 爬梯到 2F 平台格 (5,6) 完全停稳后松开 W，再按 A 横走。
+	_place_player(player, Vector2i(5, 8))
+	player.set_climb_hold(-1)
+	frames = 0
+	while frames < 300:
+		if player._current_row_float() <= 6.25 and player.get_grid_cell() == Vector2i(5, 7):
+			break
+		player.advance(dt)
+		frames += 1
+	player.set_climb_hold(0)
+	for _i: int in 60:
+		player.advance(dt)
+	var settled_left: bool = _hold_horizontal_until(player, KEY_A, Vector2i(4, 6))
+	_check(settled_left and player.get_grid_cell() == Vector2i(4, 6) and not player.is_falling(),
+		"walking A after settling exactly on 2F platform stays on the platform")
+	# 2) 按住 D 连续帧走回梯子格 (5,6)，继续走过右侧拆板位平台格 (6,6)。
+	var right_ok: bool = _hold_horizontal_until(player, KEY_D, Vector2i(6, 6), 360)
+	_check(right_ok and player.get_grid_cell() == Vector2i(6, 6) and not player.is_falling()
+		and is_equal_approx(player._current_row_float(), 6.0),
+		"holding D walks back through the ladder cell and onto the right gap platform")
+	# 3) 从 3F 梯子格按住 S 下梯停在 2F，松开后按 A 横走上平台。
+	_place_player(player, Vector2i(5, 4))
+	player.set_climb_hold(1)
+	frames = 0
+	while frames < 300:
+		player.advance(dt)
+		frames += 1
+		if player._current_row_float() >= 5.88 and player.get_grid_cell() == Vector2i(5, 5):
+			break
+	player.set_climb_hold(0)
+	var descend_left: bool = _hold_horizontal_until(player, KEY_A, Vector2i(4, 6))
+	_check(descend_left and player.get_grid_cell() == Vector2i(4, 6) and not player.is_falling(),
+		"descending from 3F by S and then holding A walks onto 2F platform without falling")
+	# 4) 稳站 2F 平台格主动按 S：单向速降回 1F。
+	_place_player(player, Vector2i(7, 6))
+	var drop_started: bool = player.try_move(Vector2i(0, 1))
+	for _i: int in 80:
+		player.advance(dt)
+	_check(drop_started and player.get_grid_cell() == Vector2i(7, 8) and not player.is_falling(),
+		"one-way S drop from 2F platform lands on 1F floor")
+	# 5) 1F 无梯严禁向上爬回平台。
+	var no_ladder_climb: bool = player.try_move(Vector2i(0, -1))
+	for _i: int in 20:
+		player.advance(dt)
+	_check(not no_ladder_climb and player.get_grid_cell() == Vector2i(7, 8),
+		"1F floor without a ladder cannot climb upward through the gap platform")
+
+
+## 第 4.5B 热修续：1F/2F 层内中线夹层（上方保留实心楼板）离梯必须同高度水平迈出。
+func _test_ladder_midline_platform_exit_height() -> void:
+	var g: Node = _spawn_game("normal", 5153)
+	var grid: GridModel = g._grid
+	var ops: M2DeckOps = g._ops
+	var ctl: BuildController = g._controller
+	var player: Player = g._player
+	g._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	for x: int in [4, 5, 6]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 6)), "midline fixture builds 2F column %d" % x)
+	_check(ctl._try_toggle_floor(Vector2i(5, 6)), "midline fixture opens 2F ladder hatch")
+	for x: int in [4, 5, 6]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 4)), "midline fixture builds 3F column %d" % x)
+	_check(ctl._try_build_ladder(Vector2i(5, 8)) and grid.ladders.has(Vector2i(5, 7)),
+		"midline fixture builds 1F-2F ladder at midline height")
+	_check(ctl._try_build_ladder(Vector2i(5, 6)) and grid.ladders.has(Vector2i(5, 5)),
+		"midline fixture builds 2F-3F ladder at midline height")
+	_check(ctl._try_build_platform(Vector2i(4, 8)) and grid.is_platform(Vector2i(4, 7))
+		and ctl._try_build_platform(Vector2i(6, 8)) and grid.is_platform(Vector2i(6, 7)),
+		"midline fixture builds 1F midline platforms left and right of the ladder")
+	_check(ctl._try_build_platform(Vector2i(4, 6)) and grid.is_platform(Vector2i(4, 5))
+		and ctl._try_build_platform(Vector2i(6, 6)) and grid.is_platform(Vector2i(6, 5)),
+		"midline fixture builds 2F midline platforms left and right of the ladder")
+	var mid1 := Vector2i(4, 7)
+	var upper1 := Vector2i(4, 6)
+	_check(grid.is_platform(mid1), "1F midline platform exists")
+	_check(ops.has_floor_below(upper1), "2F solid floor remains above the 1F midline platform")
+	_check(grid.ladders.has(Vector2i(5, 7)), "1F ladder exists at midline height")
+	_check(CrewNavigator.is_walkable_support(grid, ops, mid1) and CrewNavigator.can_stand(grid, ops, mid1),
+		"1F midline platform under solid 2F floor provides valid foot support")
+	var mid2 := Vector2i(4, 5)
+	var upper2 := Vector2i(4, 4)
+	_check(grid.is_platform(mid2), "2F midline platform exists")
+	_check(ops.has_floor_below(upper2), "3F solid floor remains above the 2F midline platform")
+	_check(grid.ladders.has(Vector2i(5, 5)), "2F ladder exists at midline height")
+	_check(CrewNavigator.is_walkable_support(grid, ops, mid2) and CrewNavigator.can_stand(grid, ops, mid2),
+		"2F midline platform under solid 3F floor provides valid foot support")
+	player.set_day_controllable(true)
+	_check_midline_exit_height(player, Vector2i(5, 7), Vector2i(4, 7), KEY_A)
+	_check_midline_exit_height(player, Vector2i(5, 7), Vector2i(6, 7), KEY_D)
+	_check_midline_exit_height(player, Vector2i(5, 5), Vector2i(4, 5), KEY_A)
+	_check_midline_exit_after_climb(player, Vector2i(5, 8), -1, KEY_A, Vector2i(4, 7))
+	_check_midline_exit_after_climb(player, Vector2i(5, 8), -1, KEY_D, Vector2i(6, 7))
+	_check_midline_exit_after_climb(player, Vector2i(5, 4), 1, KEY_A, Vector2i(4, 5))
+	_check_midline_exit_after_climb(player, Vector2i(5, 4), 1, KEY_D, Vector2i(6, 5))
+
+
+## 像素级验收：从梯井格横向离梯必须保持同一行高度，逐帧与停稳后均不越界、不坠落。
+func _check_midline_exit_height(player: Player, start: Vector2i, target: Vector2i, code: Key) -> void:
+	_place_player(player, start)
+	var h: float = player.get_cell_size()
+	var dt: float = 1.0 / 60.0
+	var epsilon_px: float = 1.0
+	var expected_feet_y: float = (float(start.y) + (1.0 + Player.BODY_RATIO.y) * 0.5) * h
+	var min_y: float = expected_feet_y - epsilon_px
+	var max_y: float = expected_feet_y + epsilon_px
+	_check(absf(player.get_feet_center().y - expected_feet_y) <= epsilon_px,
+		"Captain starts at the expected midline height")
+	player._input(_key_event(code))
+	_check(player.is_moving() and not player.is_falling(),
+		"Horizontal ladder exit starts without falling")
+	_check(player._target_cell == target,
+		"Exit target must remain on the same midline row")
+	var arrived := false
+	for frame: int in range(120):
+		player.advance(dt)
+		var feet_y: float = player.get_feet_center().y
+		_check(feet_y >= min_y and feet_y <= max_y,
+			"Midline frame %d: feet Y %.3f outside [%.3f, %.3f]" % [frame, feet_y, min_y, max_y])
+		_check(not player.is_falling(), "Midline frame %d: captain fell through platform" % frame)
+		if player.get_grid_cell() == target and not player.is_moving():
+			arrived = true
+			break
+	player._input(_key_event(code, false))
+	_check(arrived, "Captain reaches adjacent midline platform at same height")
+	for frame: int in range(60):
+		player.advance(dt)
+		_check(absf(player.get_feet_center().y - expected_feet_y) <= epsilon_px
+			and player.get_grid_cell() == target
+			and not player.is_falling()
+			and not player.is_moving()
+			and player.is_on_solid_cell(),
+			"Captain remains stable on midline frame %d" % frame)
+
+
+## 连续爬梯逼近夹层高度（误差 <=0.05H）时立即按 A/D，全程禁止坠入下层，最终稳定在夹层顶面。
+func _check_midline_exit_after_climb(
+	player: Player, start: Vector2i, climb_dir: int, code: Key, target: Vector2i
+) -> void:
+	_place_player(player, start)
+	player.set_climb_hold(climb_dir)
+	var h: float = player.get_cell_size()
+	var dt: float = 1.0 / 60.0
+	var expected_feet_y: float = (float(target.y) + (1.0 + Player.BODY_RATIO.y) * 0.5) * h
+	var transition_tol: float = 0.05 * h + 1.0
+	var stable_tol: float = 1.0
+	var frames: int = 0
+	while frames < 240:
+		player.advance(dt)
+		frames += 1
+		var row_f: float = player._current_row_float()
+		if climb_dir < 0 and row_f <= float(target.y) + 0.04 and player.get_grid_cell() == start:
+			break
+		if climb_dir > 0 and row_f >= float(target.y) - 0.04 and player.get_grid_cell() == start:
+			break
+	player.set_climb_hold(0)
+	_check(player.get_grid_cell() == start and player.is_moving() and not player.is_falling(),
+		"climb approach captured while still moving toward the midline ladder height")
+	player._input(_key_event(code))
+	_check(player._target_cell == target and not player.is_falling(),
+		"climbing sideways exit targets the same-row midline platform")
+	var arrived := false
+	for frame: int in range(120):
+		player.advance(dt)
+		var feet_y: float = player.get_feet_center().y
+		_check(feet_y >= expected_feet_y - transition_tol and feet_y <= expected_feet_y + transition_tol,
+			"Climb exit frame %d: feet Y %.3f outside transition bounds" % [frame, feet_y])
+		_check(not player.is_falling(),
+			"Climb exit frame %d: captain fell instead of holding midline" % frame)
+		if player.get_grid_cell() == target and not player.is_moving():
+			arrived = true
+			break
+	player._input(_key_event(code, false))
+	_check(arrived, "Climb exit reaches adjacent midline platform")
+	for frame: int in range(60):
+		player.advance(dt)
+		_check(absf(player.get_feet_center().y - expected_feet_y) <= stable_tol
+			and player.get_grid_cell() == target
+			and not player.is_falling()
+			and not player.is_moving()
+			and player.is_on_solid_cell(),
+			"Captain remains stable after climb exit on midline frame %d" % frame)
+
+
+## 平台规则统一：仅 1F + 露天屋顶时可站、远离梯井 2 格以上的连续中线平台可横走。
+func _test_open_roof_and_far_midline_platform_support() -> void:
+	var g: Node = _spawn_game("normal", 5154)
+	var grid: GridModel = g._grid
+	var ops: M2DeckOps = g._ops
+	var ctl: BuildController = g._controller
+	var player: Player = g._player
+	g._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	_check(not grid.has_cabin(Vector2i(4, 6)) and not grid.has_cabin(Vector2i(6, 6))
+		and not grid.has_cabin(Vector2i(7, 6))
+		and ops.is_roof_cell(Vector2i(4, 6)) and ops.is_roof_cell(Vector2i(6, 6)),
+		"open-roof fixture has only 1F cabins with exposed roof above")
+	_check(ctl._try_build_ladder(Vector2i(5, 8)) and grid.ladders.has(Vector2i(5, 7)),
+		"open-roof fixture builds 1F ladder at midline height")
+	if not grid.has_cabin(Vector2i(7, 8)):
+		ctl._try_expand_deck(Vector2i(8, 8))
+	_check(grid.has_cabin(Vector2i(7, 8)), "open-roof fixture has 1F far-right column")
+	_check(ctl._try_build_platform(Vector2i(4, 8)) and grid.is_platform(Vector2i(4, 7))
+		and ctl._try_build_platform(Vector2i(6, 8)) and grid.is_platform(Vector2i(6, 7))
+		and ctl._try_build_platform(Vector2i(7, 8)) and grid.is_platform(Vector2i(7, 7)),
+		"open-roof fixture builds midline platforms near and far from the ladder")
+	_check(CrewNavigator.is_walkable_support(grid, ops, Vector2i(4, 7))
+		and CrewNavigator.is_walkable_support(grid, ops, Vector2i(6, 7))
+		and CrewNavigator.is_walkable_support(grid, ops, Vector2i(7, 7)),
+		"midline platforms under open roof are all valid walkable supports")
+	player.set_day_controllable(true)
+	_check_midline_exit_height(player, Vector2i(5, 7), Vector2i(4, 7), KEY_A)
+	_check_midline_exit_height(player, Vector2i(5, 7), Vector2i(6, 7), KEY_D)
+	# 连续横向走过远离梯井 2 格（x=7，距梯井 x=5 两格）的中线平台。
+	_place_player(player, Vector2i(5, 7))
+	var far_ok: bool = _hold_horizontal_until(player, KEY_D, Vector2i(7, 7), 400)
+	var dt: float = 1.0 / 60.0
+	for _i: int in 60:
+		player.advance(dt)
+	var h: float = player.get_cell_size()
+	var expected_feet_y: float = (float(7) + (1.0 + Player.BODY_RATIO.y) * 0.5) * h
+	_check(far_ok and player.get_grid_cell() == Vector2i(7, 7)
+		and not player.is_falling() and not player.is_moving() and player.is_on_solid_cell()
+		and absf(player.get_feet_center().y - expected_feet_y) <= 1.0,
+		"continuous horizontal walk two cells away from ladder stays stable on midline platform")
 
 
 func _test_roof_and_external_mounts() -> void:
