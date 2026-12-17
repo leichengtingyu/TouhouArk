@@ -78,6 +78,20 @@ class WaterBasin:
 		return float(fallback_map.get(cell, 0.0))
 
 
+## 只读显示分组：仅用于 UI 百分比角标及附属状态徽章归属，不参与水体物理结算。
+class WaterDisplayGroup:
+	extends RefCounted
+
+	var key: String = ""
+	var compartment_id: int = 0
+	var cells: Array[Vector2i] = []
+	var wet_cells: Array[Vector2i] = []
+	var floor_indices: Array[int] = []
+	var volume: float = 0.0
+	var capacity: float = 0.0
+	var level: float = 0.0
+
+
 ## 一个水密分舱。
 class Compartment:
 	extends RefCounted
@@ -98,6 +112,8 @@ class Compartment:
 	var basins: Array[WaterBasin] = []
 	## 格 -> basins 索引。
 	var cell_basin_index: Dictionary = {}
+	## 本分舱内用于唯一角标总线的只读显示分组（湿盆优先，单归属垂直干扩展归并，干桥共享不合并）。
+	var display_groups: Array[WaterDisplayGroup] = []
 	## 舱内抽水泵总数（合并后可能 >= 2，不强拆；仅封顶生效数量为 1）。
 	var pump_count: int = 0
 	## 舱内按确定性顺序（更深楼层 y 更大优先，同层 x 较小优先）排列的所有抽水泵占格起点。
@@ -174,8 +190,10 @@ var _manual_bail_compartment_id: int = -1
 var _manual_bail_timer: float = 0.0
 ## 重新分舱时失去归属的残水（原始水量），下次分舱时并回最大的分舱。
 var _pending_raw: float = 0.0
-## 高位溢流记录：open H-Edge 上格脚位 -> 本次结算倾泻水量（供 CabinWaterFX 触发单格倾泻水柱）。
+## 高位溢流记录（兼容接口）：open H-Edge 上格脚位 -> 本次结算倾泻水量。
 var _pending_overflow_pours: Dictionary = {}
+## 真实跨层水体转移事件（按 foot + kind 聚合）：{foot, volume, kind (&"gravity" | &"overflow"), compartment_id}。
+var _pending_water_transfers: Dictionary = {}
 var _phase: int = GameCycle.Phase.DAY
 ## 露天顶棚暴雨渗漏来源：source_id (StringName) -> inflow_per_sec (float)
 var _exposed_roof_inflow_sources: Dictionary = {}
@@ -216,6 +234,7 @@ func setup(grid: GridModel, ops: M2DeckOps, overrides: Dictionary = {}) -> bool:
 		push_error("FloodSystem: setup 需要有效的 GridModel")
 		return false
 	dispose()
+	clear_water_transfers()
 	_grid = grid
 	_ops = ops
 	var cfg := ConfigLoader.load_dict("res://data/m2_config.json")
@@ -295,6 +314,7 @@ func _publish_flood() -> void:
 
 ## 重新扫描全船已建舱室格，划分连通的水密分舱，并按液面水盆 + 高位溢流确定性守恒迁移已有水量。
 func rebuild_topology() -> void:
+	clear_water_transfers()
 	var old_wet := {}
 	var old_comp_of := {}
 	var old_comp_cells := {}
@@ -454,22 +474,29 @@ func _settle_compartment(room: Compartment, seed: Dictionary) -> void:
 					var u_avail: float = float(avail.get(u, 0.0))
 					if u_avail <= WATER_EPS:
 						continue
+					# 升级为可追溯下泄路径：每个可达承接盆都拿到真实路径，按实际经过的洞口记录流动事件。
 					var reachable_indices: Array[int] = []
+					var reachable_paths: Array = []
 					var total_free: float = 0.0
 					for ci: int in range(components.size()):
 						if comp_free[ci] <= WATER_EPS:
 							continue
-						if _can_gravity_reach(room, u, comp_sets[ci], y, settled):
-							reachable_indices.append(ci)
-							total_free += comp_free[ci]
+						var drop_path := _find_gravity_path(room, u, comp_sets[ci], y)
+						if drop_path.is_empty():
+							continue
+						reachable_indices.append(ci)
+						reachable_paths.append(drop_path)
+						total_free += comp_free[ci]
 					if reachable_indices.is_empty() or total_free <= WATER_EPS:
 						continue
 					var pull_sum: float = minf(u_avail, total_free)
 					avail[u] = u_avail - pull_sum
-					for ci: int in reachable_indices:
+					for path_idx: int in range(reachable_indices.size()):
+						var ci: int = reachable_indices[path_idx]
 						var share: float = pull_sum * (comp_free[ci] / total_free)
 						comp_pull[ci] = comp_pull[ci] + share
 						comp_free[ci] = maxf(comp_free[ci] - share, 0.0)
+						_record_gravity_path_events(room, reachable_paths[path_idx], share)
 
 		# 阶段 2：本行各水平连通水盆分别平摊，超出本行容量的水量进入溢流队列。
 		var row_overflows: Array[Dictionary] = []
@@ -540,28 +567,35 @@ func _settle_compartment(room: Compartment, seed: Dictionary) -> void:
 					var r_comp2: Array = r_components[ci] as Array
 					var pour: float = pour_total * (free_list[ci] / total_free)
 					_distribute_water_fill(r_comp2, settled, pour)
-					var foot: Vector2i = _find_spillway_h_edge(r_comp2, bridge_y, ry)
-					if foot.x >= 0:
-						_record_overflow_pour(foot, pour)
+					_record_spillway_path_events(room, above_cells, r_comp2, ry, pour)
 				excess -= pour_total
 			if excess > WATER_EPS:
 				var share: float = excess / float(above_cells.size())
 				for up: Vector2i in above_cells:
 					avail[up] = float(avail.get(up, 0.0)) + share
 
-	# 浮点守恒校正：在未整体超载时消除极小舍入误差。
+	# 稳定性复核：确定性有限轮扫描。任何仍可沿合法下泄路径进入未满承接区的残留水量继续下放，
+	# 无进展立即退出，绝不无限循环；复核轮只走重力路径，不重复生成高位溢流事件。
+	var stability_passes := 0
+	while stability_passes < 4 and _settle_residual_pass(room, avail, settled):
+		stability_passes += 1
+
+	# 浮点守恒校正：只允许就地修正极小浮点残差，删除旧版大范围全舱比例放大（会掩盖真实守恒问题）。
+	# 真实超容量注水的溢出损失（顶层已满无处可溢）不在此列，按满容积钳制口径保留。
 	var settled_sum: float = 0.0
 	for c in room.cells:
 		settled_sum += float(settled.get(c, 0.0))
-	if settled_sum > WATER_EPS and absf(settled_sum - total_input) > 0.00005:
-		if settled_sum < float(room.cells.size()) - 0.001:
-			var scale: float = total_input / settled_sum
-			for c in room.cells:
-				settled[c] = clampf(float(settled[c]) * scale, 0.0, 1.0)
-			settled_sum = 0.0
-			for c in room.cells:
-				settled_sum += float(settled[c])
+	var residual: float = total_input - settled_sum
+	if absf(residual) > WATER_EPS and absf(residual) <= 0.0005:
+		for c in room.cells:
+			var f: float = float(settled.get(c, 0.0))
+			if f > WATER_EPS and f < 1.0 - WATER_EPS:
+				settled[c] = clampf(f + residual, 0.0, 1.0)
+				break
 
+	settled_sum = 0.0
+	for c in room.cells:
+		settled_sum += float(settled.get(c, 0.0))
 	room.cell_fills = {}
 	for c in room.cells:
 		var f: float = float(settled.get(c, 0.0))
@@ -569,6 +603,51 @@ func _settle_compartment(room: Compartment, seed: Dictionary) -> void:
 			room.cell_fills[c] = clampf(f, 0.0, 1.0)
 	room.level = clampf(100.0 * settled_sum / float(maxi(room.cells.size(), 1)), 0.0, 100.0)
 	_rebuild_basins(room)
+
+
+## 稳定性复核单轮：自底向上扫描，仍可沿合法下泄路径进入未满承接区的残留水量继续下放并就地均摊。
+## 返回本轮是否发生真实转移（无进展即退出，杜绝无限循环）；只记重力事件，不重复记溢流。
+func _settle_residual_pass(room: Compartment, avail: Dictionary, settled: Dictionary) -> bool:
+	var moved_any := false
+	for y: int in room.bottom_up:
+		var row_cells: Array = room.rows.get(y, [])
+		if row_cells.is_empty():
+			continue
+		for comp_var: Variant in _find_row_components(row_cells):
+			var comp_cells: Array = comp_var as Array
+			var cset := {}
+			var free_cap: float = 0.0
+			for c_var: Variant in comp_cells:
+				var c: Vector2i = c_var as Vector2i
+				cset[c] = true
+				free_cap += maxf(1.0 - float(settled.get(c, 0.0)), 0.0)
+			if free_cap <= WATER_EPS:
+				continue
+			var upper_sources: Array[Vector2i] = []
+			for u_var: Variant in avail.keys():
+				var u: Vector2i = u_var as Vector2i
+				if u.y < y and float(avail.get(u, 0.0)) > WATER_EPS:
+					upper_sources.append(u)
+			upper_sources.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+				return a.y > b.y if a.y != b.y else a.x < b.x)
+			var pulled: float = 0.0
+			for u: Vector2i in upper_sources:
+				if free_cap - pulled <= WATER_EPS:
+					break
+				var u_avail: float = float(avail.get(u, 0.0))
+				if u_avail <= WATER_EPS:
+					continue
+				var path := _find_gravity_path(room, u, cset, y)
+				if path.is_empty():
+					continue
+				var take: float = minf(u_avail, free_cap - pulled)
+				avail[u] = u_avail - take
+				pulled += take
+				_record_gravity_path_events(room, path, take)
+				moved_any = true
+			if pulled > WATER_EPS:
+				_distribute_water_fill(comp_cells, settled, pulled)
+	return moved_any
 
 
 func _find_row_components(row_cells: Array) -> Array:
@@ -593,15 +672,48 @@ func _find_row_components(row_cells: Array) -> Array:
 
 
 ## 判定上方格 src 是否能仅经水平或向下 open 水路（重力路径）落入本行目标水盆 target_set。
+## 兼容包装：真实下泄路径非空即可达。
 func _can_gravity_reach(
 	room: Compartment,
 	src: Vector2i,
 	target_set: Dictionary,
 	target_y: int,
-	settled: Dictionary
+	_settled: Dictionary = {}
 ) -> bool:
+	return not _find_gravity_path(room, src, target_set, target_y).is_empty()
+
+
+## 合法下泄边：open 状态的层间 H-Edge，且脚位与正下方格属于同一有效水密分舱并实际透水。
+## 透水平台保持可下泄：角色可站立与水体可通过是两套判定，这里绝不检查 is_platform()。
+func _is_open_water_drop(foot: Vector2i) -> bool:
+	if _grid == null or not _grid.has_h_edge(foot) or not _grid.open_floors.has(foot):
+		return false
+	var below: Vector2i = foot + Vector2i.DOWN
+	var upper_room: int = int(_cell_index.get(foot, -1))
+	if upper_room < 0 or upper_room != int(_cell_index.get(below, -1)):
+		return false
+	return _water_connected(foot, below)
+
+
+## 从 src 出发仅沿 DOWN / LEFT / RIGHT 合法水路搜索抵达 target_set 的真实下泄路径（含起点）。
+## 规则：禁止 UP；每一步必须 _water_connected；跨楼层向下必须经过合法 open H-Edge；
+## 遍历顺序固定为 DOWN → LEFT → RIGHT，多洞口场景水柱稳定不逐帧随机切换。
+## 返回空数组表示不可达。
+func _find_gravity_path(
+	room: Compartment,
+	src: Vector2i,
+	target_set: Dictionary,
+	target_y: int
+) -> Array[Vector2i]:
+	var path: Array[Vector2i] = []
+	if _grid == null:
+		return path
+	if target_set.has(src):
+		path.append(src)
+		return path
 	var queue: Array[Vector2i] = [src]
 	var visited: Dictionary = {src: true}
+	var parent: Dictionary = {}
 	var head := 0
 	while head < queue.size():
 		var cur: Vector2i = queue[head]
@@ -612,13 +724,99 @@ func _can_gravity_reach(
 				continue
 			if _cell_index.get(nxt, -1) != room.id or not _water_connected(cur, nxt):
 				continue
+			if offset == Vector2i.DOWN and _grid.deck_index(cur.y) != _grid.deck_index(nxt.y) \
+					and not _is_open_water_drop(cur):
+				continue
+			parent[nxt] = cur
 			if target_set.has(nxt):
-				return true
+				var node: Vector2i = nxt
+				while node != src:
+					path.push_front(node)
+					node = parent[node] as Vector2i
+				path.push_front(src)
+				return path
 			if nxt.y == target_y:
 				continue
 			visited[nxt] = true
 			queue.append(nxt)
-	return false
+	return path
+
+
+## 提取路径中实际跨楼层的 H-Edge 脚位（同一份水经过多层洞口会逐段记录流动事件）。
+func _gravity_path_feet(path: Array[Vector2i]) -> Array[Vector2i]:
+	var feet: Array[Vector2i] = []
+	if _grid == null:
+		return feet
+	for i: int in range(maxi(path.size() - 1, 0)):
+		var cur: Vector2i = path[i]
+		var nxt: Vector2i = path[i + 1]
+		if nxt == cur + Vector2i.DOWN and _grid.deck_index(cur.y) != _grid.deck_index(nxt.y):
+			feet.append(cur)
+	return feet
+
+
+## 按真实洞口聚合一条跨层水体流动事件（仅供表现层消费，绝不再次计入船内水量）。
+func _record_water_transfer(foot: Vector2i, volume: float, kind: StringName, compartment_id: int) -> void:
+	if foot.x < 0 or volume <= WATER_EPS:
+		return
+	var entry: Dictionary = _pending_water_transfers.get(foot, {}) as Dictionary
+	if entry.is_empty():
+		_pending_water_transfers[foot] = {
+			"foot": foot,
+			"volume": volume,
+			"kind": kind,
+			"compartment_id": compartment_id,
+		}
+	else:
+		entry["volume"] = float(entry["volume"]) + volume
+
+
+## 沿一次真实重力转移的路径逐洞口记录流动事件。
+func _record_gravity_path_events(room: Compartment, path: Array[Vector2i], volume: float) -> void:
+	if volume <= WATER_EPS:
+		return
+	for foot: Vector2i in _gravity_path_feet(path):
+		_record_water_transfer(foot, volume, &"gravity", room.id)
+
+
+## 记录一次高位溢流在真实洞口路径上的倾泻事件（同时保留旧 _pending_overflow_pours 兼容接口）。
+func _record_spillway_path_events(
+	room: Compartment,
+	above_cells: Array[Vector2i],
+	r_comp: Array,
+	recv_y: int,
+	pour: float
+) -> void:
+	if pour <= WATER_EPS:
+		return
+	var target_set := {}
+	for value: Variant in r_comp:
+		target_set[value as Vector2i] = true
+	for start: Vector2i in above_cells:
+		var path := _find_gravity_path(room, start, target_set, recv_y)
+		if path.is_empty():
+			continue
+		for foot: Vector2i in _gravity_path_feet(path):
+			_record_water_transfer(foot, pour, &"overflow", room.id)
+			_record_overflow_pour(foot, pour)
+		return
+	# 兜底：真实路径法未命中时退回按承接列扫描敞开豁口，绝不静默丢失水柱。
+	var bridge_y: int = above_cells[0].y if not above_cells.is_empty() else recv_y
+	var foot: Vector2i = _find_spillway_h_edge(r_comp, bridge_y, recv_y)
+	if foot.x >= 0:
+		_record_water_transfer(foot, pour, &"overflow", room.id)
+		_record_overflow_pour(foot, pour)
+
+
+## 消费并清空本次结算产生的真实跨层水体流动事件（H-Edge 脚位 -> 事件字典）。
+func consume_water_transfers() -> Dictionary:
+	var result := _pending_water_transfers.duplicate(true)
+	_pending_water_transfers.clear()
+	return result
+
+
+func clear_water_transfers() -> void:
+	_pending_water_transfers.clear()
 
 
 ## 从溢流桥 above_cells 出发，仅走水平或向下 open 水路，收集下方所有尚未满的承接格（按行 y 分组）。
@@ -819,6 +1017,271 @@ func _rebuild_basins(room: Compartment) -> void:
 		for c: Vector2i in b.cells:
 			room.cell_basin_index[c] = i
 
+	# 物理水盆与显示分组职责分离：角标归属单独构建，绝不反向影响水体结算。
+	_build_water_display_groups(room)
+
+
+# —— 唯一百分比角标的只读显示分组 ——
+## 三个层次职责分离：Compartment（水密拓扑/供电/数值）、WaterBasin（物理液面/重力/溢流）、
+## WaterDisplayGroup（UI 角标归属，只读，绝不参与物理结算）。
+## 归并规则：同层房间按真实水密边划分（家具/承重柱/平台/龙骨柱一律不切分显示房间）；
+## 湿盆优先吸收所属房间干格；上下打通且仅有一个低盆归属的干燥扩展层归入该盆；
+## 多层全干竖井只保留一个 0%；倒 U 干桥作为共享连接空间，绝不借此合并左右独立水盆。
+
+func get_water_display_groups() -> Array[WaterDisplayGroup]:
+	var result: Array[WaterDisplayGroup] = []
+	for room in _compartments:
+		for group in room.display_groups:
+			result.append(group)
+	return result
+
+
+func _build_water_display_groups(room: Compartment) -> void:
+	room.display_groups.clear()
+	if _grid == null or room.cells.is_empty():
+		return
+	var same_floor_rooms := _collect_same_floor_display_rooms(room)
+	# 房间 -> 覆盖它的湿盆集合（含湿格的同层房间必然整体属于唯一湿盆）。
+	var absorbed_by: Dictionary = {}
+	var dry_room_indices: Array[int] = []
+	for ri: int in range(same_floor_rooms.size()):
+		var cells: Array = same_floor_rooms[ri]
+		var owning_basin: WaterBasin = null
+		for c_var: Variant in cells:
+			var c: Vector2i = c_var as Vector2i
+			if float(room.cell_fills.get(c, 0.0)) > WATER_EPS:
+				var wet_basin: WaterBasin = room.get_basin_at(c)
+				if wet_basin != null:
+					owning_basin = wet_basin
+					break
+		if owning_basin == null:
+			# 规则三：上层全干且仅有一个可重力到达的下方归属水盆时，干燥扩展层归入该盆，不额外生成 0%；
+			# 可达低盆 >= 2 的倒 U 干桥与完全无低盆的纯干竖井保持独立干燥显示组。
+			var reachable := _reachable_wet_basins_from_room(room, cells)
+			if reachable.size() == 1:
+				owning_basin = reachable[0]
+		if owning_basin != null:
+			absorbed_by[ri] = owning_basin
+		else:
+			dry_room_indices.append(ri)
+
+	# 有水显示组：湿盆本体 + 唯一归属它的干燥扩展层。
+	var wet_groups: Array[WaterDisplayGroup] = []
+	var basin_groups: Dictionary = {}
+	for basin: WaterBasin in room.basins:
+		if basin.wet_cells.is_empty():
+			continue
+		var group := WaterDisplayGroup.new()
+		group.compartment_id = room.id
+		for c: Vector2i in basin.cells:
+			group.cells.append(c)
+		basin_groups[basin] = group
+		wet_groups.append(group)
+	for ri: int in range(same_floor_rooms.size()):
+		if not absorbed_by.has(ri):
+			continue
+		var owner: WaterBasin = absorbed_by[ri]
+		var target_group: WaterDisplayGroup = basin_groups.get(owner, null) as WaterDisplayGroup
+		if target_group == null:
+			continue
+		for c_var: Variant in same_floor_rooms[ri]:
+			var c: Vector2i = c_var as Vector2i
+			if not target_group.cells.has(c):
+				target_group.cells.append(c)
+
+	# 干燥显示组：无湿盆归属的同层房间。按真实 open H-Edge 竖向合并为同一竖向空间（只保留一个 0%）。
+	var dry_rooms: Array[Array] = []
+	for ri: int in dry_room_indices:
+		if absorbed_by.has(ri):
+			continue
+		dry_rooms.append(same_floor_rooms[ri])
+	var dry_merged := _merge_dry_rooms_into_groups(room, dry_rooms)
+
+	var final_groups: Array[WaterDisplayGroup] = []
+	final_groups.append_array(wet_groups)
+	final_groups.append_array(dry_merged)
+	for group: WaterDisplayGroup in final_groups:
+		_finalize_display_group(group, room)
+	final_groups.sort_custom(func(a: WaterDisplayGroup, b: WaterDisplayGroup) -> bool:
+		var a_wet: bool = not a.wet_cells.is_empty()
+		var b_wet: bool = not b.wet_cells.is_empty()
+		if a_wet != b_wet:
+			return a_wet
+		var a_max_y: int = a.cells[0].y if not a.cells.is_empty() else 0
+		var b_max_y: int = b.cells[0].y if not b.cells.is_empty() else 0
+		if a_max_y != b_max_y:
+			return a_max_y > b_max_y
+		var a_min_x: int = a.cells[0].x if not a.cells.is_empty() else 0
+		var b_min_x: int = b.cells[0].x if not b.cells.is_empty() else 0
+		return a_min_x < b_min_x)
+	room.display_groups = final_groups
+
+
+## 同层显示房间：仅按真实水密 V-Edge / 阻水方块切分；家具占格、通行阻挡、承重属性、
+## 视觉龙骨柱与透水平台一律不切分显示房间，也绝不按具体家具 ID 判定例外。
+func _collect_same_floor_display_rooms(room: Compartment) -> Array[Array]:
+	var rooms: Array[Array] = []
+	if _grid == null:
+		return rooms
+	var deck_set: Dictionary = {}
+	for c: Vector2i in room.cells:
+		deck_set[_grid.deck_index(c.y)] = true
+	var deck_keys: Array[int] = []
+	for d_var: Variant in deck_set.keys():
+		deck_keys.append(int(d_var))
+	deck_keys.sort()
+	var visited: Dictionary = {}
+	for deck: int in deck_keys:
+		for y_var: Variant in room.rows.keys():
+			var row_y: int = int(y_var)
+			if _grid.deck_index(row_y) != deck:
+				continue
+			for start_var: Variant in (room.rows[y_var] as Array):
+				var start := start_var as Vector2i
+				if visited.has(start):
+					continue
+				var cells: Array[Vector2i] = []
+				var queue: Array[Vector2i] = [start]
+				visited[start] = true
+				var head := 0
+				while head < queue.size():
+					var cur: Vector2i = queue[head]
+					head += 1
+					cells.append(cur)
+					for offset: Vector2i in M2DeckOps.NEIGHBOR_OFFSETS:
+						var nxt: Vector2i = cur + offset
+						if visited.has(nxt) or int(_cell_index.get(nxt, -1)) != room.id:
+							continue
+						if _grid.deck_index(nxt.y) != deck:
+							continue
+						if not _water_connected(cur, nxt):
+							continue
+						visited[nxt] = true
+						queue.append(nxt)
+				cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+					return a.y > b.y if a.y != b.y else a.x < b.x)
+				rooms.append(cells)
+	return rooms
+
+
+## 干燥同层房间归并：仅当上下房间经真实 open H-Edge 相连时合并为一个竖向显示空间。
+func _merge_dry_rooms_into_groups(room: Compartment, dry_rooms: Array[Array]) -> Array[WaterDisplayGroup]:
+	var groups: Array[WaterDisplayGroup] = []
+	var remaining: Array[Array] = []
+	for cells: Array in dry_rooms:
+		remaining.append(cells)
+	while not remaining.is_empty():
+		var merged: Array[Vector2i] = []
+		for c_var: Variant in remaining[0]:
+			var c: Vector2i = c_var as Vector2i
+			merged.append(c)
+		remaining.remove_at(0)
+		var grew := true
+		while grew:
+			grew = false
+			for idx: int in range(remaining.size()):
+				if _dry_rooms_vertically_linked(room, merged, remaining[idx]):
+					for c_var: Variant in remaining[idx]:
+						var c: Vector2i = c_var as Vector2i
+						if not merged.has(c):
+							merged.append(c)
+					remaining.remove_at(idx)
+					grew = true
+					break
+		var group := WaterDisplayGroup.new()
+		group.compartment_id = room.id
+		group.cells = merged
+		groups.append(group)
+	return groups
+
+
+## 两个干燥区域之间是否存在直接相连的真实 open H-Edge（方向无关：merged 在上或在下均可合并）。
+func _dry_rooms_vertically_linked(room: Compartment, merged: Array[Vector2i], other: Array) -> bool:
+	for upper_var: Variant in merged:
+		var upper: Vector2i = upper_var as Vector2i
+		for lower_var: Variant in other:
+			var lower: Vector2i = lower_var as Vector2i
+			if lower == upper + Vector2i.DOWN and _is_open_water_drop(upper):
+				return true
+			if upper == lower + Vector2i.DOWN and _is_open_water_drop(lower):
+				return true
+	return false
+
+
+## 从一个干燥同层房间出发，仅沿 DOWN / LEFT / RIGHT 合法水路（跨层必须经合法 open H-Edge）
+## 收集可重力到达的独立有水水盆集合（确定性升序去重）。
+## 存在多个不同低盆时该房间视为共享连接空间，绝不归并任何一方的显示组。
+func _reachable_wet_basins_from_room(room: Compartment, cells: Array) -> Array[WaterBasin]:
+	var found: Array[WaterBasin] = []
+	var seen: Dictionary = {}
+	var visited: Dictionary = {}
+	var queue: Array[Vector2i] = []
+	for v: Variant in cells:
+		var c: Vector2i = v as Vector2i
+		visited[c] = true
+		queue.append(c)
+	var head := 0
+	while head < queue.size():
+		var cur: Vector2i = queue[head]
+		head += 1
+		for offset: Vector2i in [Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var nxt: Vector2i = cur + offset
+			if visited.has(nxt) or int(_cell_index.get(nxt, -1)) != room.id:
+				continue
+			if not _water_connected(cur, nxt):
+				continue
+			if offset == Vector2i.DOWN and _grid.deck_index(cur.y) != _grid.deck_index(nxt.y) \
+					and not _is_open_water_drop(cur):
+				continue
+			visited[nxt] = true
+			var basin: WaterBasin = room.get_basin_at(nxt)
+			if basin != null and not basin.wet_cells.is_empty():
+				if not seen.has(basin.id):
+					seen[basin.id] = true
+					found.append(basin)
+				continue
+			queue.append(nxt)
+	found.sort_custom(func(a: WaterBasin, b: WaterBasin) -> bool: return a.id < b.id)
+	return found
+
+
+## 汇总显示组几何、容量与百分比：volume 为组内真实填充量之和，capacity 为唯一归属的有效舱格容量。
+func _finalize_display_group(group: WaterDisplayGroup, room: Compartment) -> void:
+	group.cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y > b.y if a.y != b.y else a.x < b.x)
+	group.wet_cells.clear()
+	group.floor_indices.clear()
+	group.volume = 0.0
+	group.capacity = float(group.cells.size())
+	for c: Vector2i in group.cells:
+		var f: float = float(room.cell_fills.get(c, 0.0))
+		if f > WATER_EPS:
+			group.wet_cells.append(c)
+			group.volume += f
+		var deck: int = _grid.deck_index(c.y) if _grid != null else -1
+		if deck >= 0 and not group.floor_indices.has(deck):
+			group.floor_indices.append(deck)
+	group.floor_indices.sort()
+	group.wet_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y > b.y if a.y != b.y else a.x < b.x)
+	if group.capacity <= 0.0:
+		group.level = 0.0
+	else:
+		group.level = clampf(100.0 * group.volume / group.capacity, 0.0, 100.0)
+	group.key = _display_group_key(room, group.cells)
+
+
+## 显示身份使用确定性的成员格签名 + 稳定代表格构造；合法合并或拆分导致成员变化时旧身份直接失效。
+func _display_group_key(room: Compartment, cells: Array[Vector2i]) -> String:
+	if cells.is_empty():
+		return "%d|empty" % room.id
+	var first: Vector2i = cells[0]
+	var last: Vector2i = cells[cells.size() - 1]
+	var sig: int = 0
+	for c: Vector2i in cells:
+		sig = (sig * 31 + c.y * 131 + c.x * 17 + room.id) % 2147483647
+	return "%d|%s|%s|%d|%d" % [room.id, str(first), str(last), cells.size(), sig]
+
 
 func _finalize_basin_geometry(basin: WaterBasin, cell_fills: Dictionary, is_wet: bool) -> void:
 	basin.cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
@@ -1012,6 +1475,7 @@ func power_bounds(cell: Vector2i, card: BlockDefinition) -> Rect2i:
 func drain_all() -> void:
 	_pending_raw = 0.0
 	clear_overflow_spills()
+	clear_water_transfers()
 	for compartment: Compartment in _compartments:
 		compartment.cell_fills = {}
 		compartment.level = 0.0
@@ -1892,19 +2356,106 @@ func _add_settled_volume(compartment: Compartment, volume: float, seed_cell: Vec
 	_settle_compartment(compartment, seed)
 
 
-## 按体积从分舱排水并做液面水盆结算：优先排锚点格所属水盆的表层（最高有水行），绝不抽干其他隔离开的水盆。
-func _remove_settled_volume(compartment: Compartment, volume: float, anchor_cell: Vector2i) -> void:
+## 按体积从分舱排水并做液面水盆结算，返回实际排出量（格体积单位）。
+## 局部模式（默认，manual_bail / crew_bail / advance 有效泵统一走此模式）：
+## 只排锚点所在楼层的同层连通区域，排后立即结算让上方水体经合法洞口回填；
+## 若本次请求尚未扣完且上方存在合法供水，则继续「局部排水 → 重力回填」直至扣完或无进展。
+## 全舱模式：保留旧语义（先锚点水盆、再按水量从大到小排其余水盆），仅供 set_level_at 等调试接口显式使用。
+func _remove_settled_volume(compartment: Compartment, volume: float, anchor_cell: Vector2i, local_only: bool = true) -> float:
 	if compartment == null or volume <= 0.0:
-		return
-	var seed := compartment.cell_fills.duplicate()
-	_drain_seed_volumes(seed, compartment, volume, anchor_cell)
-	_settle_compartment(compartment, seed)
+		return 0.0
+	var total_drained := 0.0
+	var remaining: float = volume
+	var guard := 0
+	while remaining > WATER_EPS and guard < 8:
+		guard += 1
+		var seed := compartment.cell_fills.duplicate()
+		var drained: float = 0.0
+		if local_only:
+			drained = _drain_local_deck_seed(seed, compartment, remaining, anchor_cell)
+		else:
+			drained = _drain_seed_volumes(seed, compartment, remaining, anchor_cell)
+		if drained <= WATER_EPS:
+			break
+		_settle_compartment(compartment, seed)
+		total_drained += drained
+		remaining -= drained
+	return total_drained
 
 
-## 从种子体积表排走 amount：先排锚点水盆（自最高有水行向下），不足再按水量从大到小排其余水盆。
-func _drain_seed_volumes(seed: Dictionary, compartment: Compartment, amount: float, anchor_cell: Vector2i) -> void:
+## 局部排水：只扣锚点所在楼层同层连通区域内真实存在的水，自最高有水行向下抽取保持液面平整。
+## 绝不跨层扣水，也绝不越过水密隔墙扣其他独立区域的水。
+func _drain_local_deck_seed(seed: Dictionary, compartment: Compartment, amount: float, anchor_cell: Vector2i) -> float:
+	if seed.is_empty() or anchor_cell.x < 0 or int(_cell_index.get(anchor_cell, -1)) != compartment.id:
+		return 0.0
+	var region := _same_deck_connected_region(compartment, anchor_cell)
+	if region.is_empty():
+		return 0.0
+	var wet_rows: Dictionary = {}
+	for c: Vector2i in region:
+		if float(seed.get(c, 0.0)) <= WATER_EPS:
+			continue
+		if not wet_rows.has(c.y):
+			wet_rows[c.y] = []
+		(wet_rows[c.y] as Array).append(c)
+	var row_keys: Array[int] = []
+	for y_var: Variant in wet_rows.keys():
+		row_keys.append(int(y_var))
+	row_keys.sort()
+	var remaining: float = amount
+	for y: int in row_keys:
+		if remaining <= WATER_EPS:
+			break
+		var row: Array = wet_rows[y]
+		row.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x)
+		for value: Variant in row:
+			if remaining <= WATER_EPS:
+				break
+			var cell: Vector2i = value as Vector2i
+			var v: float = float(seed.get(cell, 0.0))
+			if v <= WATER_EPS:
+				continue
+			var take: float = minf(v, remaining)
+			remaining -= take
+			var left: float = v - take
+			if left > WATER_EPS:
+				seed[cell] = left
+			else:
+				seed.erase(cell)
+	return maxf(amount - remaining, 0.0)
+
+
+## 锚点所在楼层的同层连通区域：仅沿同层水路（层内上下格 + 水平 open V-Edge）扩散。
+func _same_deck_connected_region(compartment: Compartment, anchor_cell: Vector2i) -> Array[Vector2i]:
+	var region: Array[Vector2i] = []
+	if _grid == null or int(_cell_index.get(anchor_cell, -1)) != compartment.id:
+		return region
+	var anchor_deck: int = _grid.deck_index(anchor_cell.y)
+	var visited: Dictionary = {anchor_cell: true}
+	var queue: Array[Vector2i] = [anchor_cell]
+	var head := 0
+	while head < queue.size():
+		var cur: Vector2i = queue[head]
+		head += 1
+		region.append(cur)
+		for offset: Vector2i in M2DeckOps.NEIGHBOR_OFFSETS:
+			var nxt: Vector2i = cur + offset
+			if visited.has(nxt) or int(_cell_index.get(nxt, -1)) != compartment.id:
+				continue
+			if _grid.deck_index(nxt.y) != anchor_deck:
+				continue
+			if not _water_connected(cur, nxt):
+				continue
+			visited[nxt] = true
+			queue.append(nxt)
+	return region
+
+
+## 全舱模式：从种子体积表排走 amount。先排锚点水盆（自最高有水行向下），不足再按水量从大到小排其余水盆。
+## 返回实际排走的量。
+func _drain_seed_volumes(seed: Dictionary, compartment: Compartment, amount: float, anchor_cell: Vector2i) -> float:
 	if seed.is_empty():
-		return
+		return 0.0
 	var order: Array[WaterBasin] = []
 	var anchor_basin: WaterBasin = compartment.get_basin_at(anchor_cell) if anchor_cell.x >= 0 else null
 	if anchor_basin != null and _basin_seed_volume(seed, anchor_basin) > WATER_EPS:
@@ -1921,6 +2472,7 @@ func _drain_seed_volumes(seed: Dictionary, compartment: Compartment, amount: flo
 		if remaining <= WATER_EPS:
 			break
 		remaining = _drain_basin_seed(seed, basin, remaining)
+	return maxf(amount - remaining, 0.0)
 
 
 func _basin_seed_volume(seed: Dictionary, basin: WaterBasin) -> float:
@@ -2435,6 +2987,8 @@ func export_snapshot() -> Dictionary:
 func restore_snapshot(data: Dictionary) -> void:
 	if data.is_empty():
 		return
+	clear_overflow_spills()
+	clear_water_transfers()
 	_pending_raw = float(data.get("pending_raw", 0.0))
 	_is_power_tripped = bool(data.get("is_power_tripped", false))
 	_overload_buffer_timer = float(data.get("overload_buffer_timer", 0.0))

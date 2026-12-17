@@ -17,8 +17,19 @@ func _run() -> void:
 	_test_visual_polish()
 	_test_water_fx()
 	_test_pour_sources_follow_opened_h_edges()
+	_test_open_h_edge_gravity_refill()
+	_test_multideck_gravity_cascade()
+	_test_permeable_platform_gravity()
+	_test_local_drain_basin_isolation()
+	_test_continuous_gravity_pour_fx()
+	_test_water_fx_retarget_and_cleanup()
 	_test_basin_inverted_u_and_overflow()
 	_test_basin_ui_label_and_support_badge_layout()
+	_test_unique_cabin_badge_bus()
+	await _test_badge_topology_cache_cleanup()
+	_test_badge_camera_anchor()
+	_test_badge_fixed_order_and_gap()
+	_test_remove_partition_hover_consistency()
 	_test_structural_support()
 	_test_no_hardcoded_ids()
 	if game != null and is_instance_valid(game):
@@ -725,11 +736,13 @@ func _test_basin_ui_label_and_support_badge_layout() -> void:
 		var badge_rect: Rect2 = overlay.get_floor_badge_rect(2)
 		_check(view.get_water_label_text(three_room.id) == "18%", "3F water label shows 18%% before badge avoidance check")
 		_check(label_rect.size.x > 0.0 and badge_rect.size.x > 0.0, "3F water label and support badge both have draw rects")
-		_check(not label_rect.intersects(badge_rect) and not badge_rect.grow(4.0).intersects(label_rect),
-			"3F water label and structural shortfall badge rects do not overlap (gap >= 4px)")
+		_check(not label_rect.intersects(badge_rect) and not badge_rect.grow(6.0).intersects(label_rect),
+			"3F water label and structural shortfall badge rects do not overlap (gap >= 6px)")
+		_check(badge_rect.position.x >= label_rect.end.x + 6.0 - 0.01,
+			"structural shortfall badge sits to the right of the water label with >= 6px gap")
 		_check(label_pos.y >= float(3 * cell_size) and label_pos.y < float(5 * cell_size),
 			"3F wet label remains anchored inside 3F cells")
-	# 干舱连通 3F~4F 并合并 2F 有水盆地：2F 标签不得被拽上干燥高楼或飞出视野。
+	# 上下打通的 2F 湿盆 + 3F/4F 干燥扩展层只有一个低盆归属：全组仅保留唯一百分比标签并锚定真实有水格。
 	if three_room != null:
 		flood.set_level_at(Vector2i(4, 4), 0.0)
 	for x: int in [4, 5]:
@@ -747,20 +760,24 @@ func _test_basin_ui_label_and_support_badge_layout() -> void:
 		_check(wet_pos.y >= float(5 * cell_size) and wet_pos.y < float(7 * cell_size)
 			and wet_pos.x >= float(4 * cell_size) and wet_pos.x < float(6 * cell_size),
 			"2F wet basin percentage label stays in 2F effective coordinates after dry 3F~4F are connected")
-		# 3F 干舱房间仍有自己的房间标注，且与 3F 结构欠支角标不重叠。
-		var found_3f_label := false
-		var badge_floor2: Rect2 = overlay.get_floor_badge_rect(2)
-		var all_clear := badge_floor2.size.x > 0.0
-		for info: Dictionary in view.get_water_basin_label_info(merged.id):
-			var rect: Rect2 = info["rect"] as Rect2
-			var pos: Vector2 = info["position"] as Vector2
-			if (pos.y >= float(3 * cell_size) and pos.y < float(4 * cell_size)
-					and pos.x >= float(4 * cell_size) and pos.x < float(6 * cell_size)):
-				found_3f_label = true
-				if rect.intersects(badge_floor2) or badge_floor2.grow(4.0).intersects(rect):
-					all_clear = false
-		_check(found_3f_label, "dry 3F room keeps its own water label at 3F leftmost cell")
-		_check(all_clear, "3F dry room label and structural shortfall badge do not overlap after dry floors connect")
+		var infos: Array[Dictionary] = view.get_water_basin_label_info(merged.id)
+		_check(infos.size() == 1, "merged 2F wet + dry 3F/4F shows exactly one unique percentage label (got %d)" % infos.size())
+		var has_wet_anchor := false
+		var has_required_fields := true
+		for info: Dictionary in infos:
+			if not (info.has("display_group_key") and info.has("anchor_cell") and info.has("wet")
+					and info.has("floor_indices") and info.has("generation")):
+				has_required_fields = false
+			var anchor_cell: Vector2i = info.get("anchor_cell", Vector2i(-1, -1)) as Vector2i
+			if bool(info.get("wet", false)) and anchor_cell.y >= 5 and anchor_cell.y < 7:
+				has_wet_anchor = true
+		_check(has_required_fields, "display group label info exposes display_group_key/anchor_cell/wet/floor_indices/generation")
+		_check(has_wet_anchor, "unique merged label anchors at a real wet cell on 2F")
+		var merged_label_rect: Rect2 = view.get_water_label_rect(merged.id)
+		var badge_after: Rect2 = overlay.get_floor_badge_rect(2)
+		_check(badge_after.size.x > 0.0 and not merged_label_rect.intersects(badge_after)
+			and badge_after.position.x >= merged_label_rect.end.x + 6.0 - 0.01,
+			"merged unique label and structural badge keep right-side fixed order with 6px gap")
 
 
 func _test_structural_support() -> void:
@@ -954,3 +971,710 @@ func _all_files(directory: String) -> Array[String]:
 		name = dir.get_next()
 	dir.list_dir_end()
 	return result
+
+
+# ============================================================
+# 4.5A 水体 / FX / 唯一角标总线 / 拆除悬停 回归
+# ============================================================
+
+func _visible_percent_labels(view: GridView) -> Array[Label]:
+	var result: Array[Label] = []
+	if view == null or view._water_label_layer == null:
+		return result
+	for child: Node in view._water_label_layer.get_children():
+		if child is Label:
+			var label := child as Label
+			if is_instance_valid(label) and label.visible and label.text.ends_with("%"):
+				result.append(label)
+	return result
+
+
+func _visible_percent_texts(view: GridView) -> Array[String]:
+	var result: Array[String] = []
+	for label: Label in _visible_percent_labels(view):
+		result.append(label.text)
+	return result
+
+
+func _direct_label_children(view: GridView) -> Array[Label]:
+	var result: Array[Label] = []
+	if view == null or view._water_label_layer == null:
+		return result
+	for child: Node in view._water_label_layer.get_children():
+		if child is Label:
+			result.append(child as Label)
+	return result
+
+
+func _local_to_viewport_point(g: Node, local_point: Vector2) -> Vector2:
+	var vp_size: Vector2 = g._view.get_viewport_rect().size
+	return g._camera.world_to_screen(local_point, vp_size)
+
+
+func _frame_whole_ship(g: Node) -> void:
+	var cs: float = float(g._grid.cell_size)
+	g._camera.position = Vector2(6.0 * cs, 5.0 * cs)
+	g._camera.zoom = Vector2(0.8, 0.8)
+
+
+func _check_no_vertical_float_anywhere(fx: Node, label: String) -> void:
+	var ok: bool = true
+	for cell_var: Variant in fx._states.keys():
+		var upper: Vector2i = cell_var as Vector2i
+		var upper_fill: float = float((fx._states[upper] as Dictionary).get("value", 0.0))
+		if upper_fill <= 0.01:
+			continue
+		var lower: Vector2i = upper + Vector2i.DOWN
+		if not fx._states.has(lower):
+			continue
+		if not fx._vertically_open_between(upper, lower):
+			continue
+		var lower_fill: float = float((fx._states[lower] as Dictionary).get("value", 0.0))
+		if lower_fill < 0.99:
+			ok = false
+	_check(ok, label)
+
+
+func _test_open_h_edge_gravity_refill() -> void:
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	var fx: Node = g._water_fx
+	_check(ctl._try_build_upper_deck(Vector2i(4, 6)), "gravity fixture builds 2F column 4")
+	var upper_room: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+	_check(upper_room != null and upper_room.cells.size() == 2, "2F fixture is an isolated two-cell compartment")
+	if upper_room == null:
+		return
+	flood.set_level_at(Vector2i(4, 6), 100.0)
+	var total_before: float = _ship_water_total(flood)
+	_check(is_equal_approx(total_before, 2.0), "upper 2F starts full at 2.0 cell-volume")
+	fx.sync_now()
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "open single H-Edge below upper 2F")
+	var merged: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+	_check(merged != null and merged == flood.get_compartment_at(Vector2i(4, 8)),
+		"opening H-Edge merges upper and lower into one compartment")
+	if merged == null:
+		return
+	var upper_cells: Array = [Vector2i(4, 5), Vector2i(4, 6)]
+	_check(_cell_fills_sum(merged, upper_cells) <= 0.0005, "upper 2F drains to 0% through open H-Edge")
+	_check(_cell_fills_sum(merged, [Vector2i(4, 8), Vector2i(4, 7)]) > 0.0, "lower 1F receives gravity water")
+	_check(absf(_ship_water_total(flood) - total_before) <= 0.0005, "gravity refill conserves whole-ship water volume")
+	var transfers: Dictionary = flood.consume_water_transfers()
+	_check(transfers.has(Vector2i(4, 6)), "gravity transfer records the real opened H-Edge foot (4,6)")
+	if transfers.has(Vector2i(4, 6)):
+		var ev: Dictionary = transfers[Vector2i(4, 6)] as Dictionary
+		_check(StringName(ev.get("kind", &"")) == &"gravity" and float(ev.get("volume", 0.0)) > 0.0,
+			"gravity transfer event carries kind=gravity and positive volume")
+	var fills_before: Dictionary = merged.cell_fills.duplicate()
+	flood.rebuild_topology()
+	var settled_again: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+	_check(settled_again != null and settled_again.cell_fills.size() == fills_before.size(),
+		"re-settling a stable state keeps cell fill distribution")
+	_check(flood.consume_water_transfers().is_empty(), "re-settling a stable state emits no fake flow events")
+
+	# 下层满水 + 上层有水：手动舀水后经真实洞口回填，水泵/舀水只扣实际排出量。
+	g = _spawn_game()
+	ctl = g._controller
+	flood = g._flood
+	fx = g._water_fx
+	_check(ctl._try_build_upper_deck(Vector2i(4, 6)), "refill fixture builds 2F column 4")
+	flood.set_level_at(Vector2i(4, 6), 100.0)
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "refill fixture opens H-Edge (4,6)")
+	var full_comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 8))
+	flood.add_cell_volume(Vector2i(4, 8), 7.5)
+	var lower_cells: Array = [Vector2i(4, 8), Vector2i(5, 8), Vector2i(6, 8), Vector2i(7, 8),
+		Vector2i(4, 7), Vector2i(5, 7), Vector2i(6, 7), Vector2i(7, 7)]
+	var upper_refill_cells: Array = [Vector2i(4, 5), Vector2i(4, 6)]
+	_check(_cell_fills_sum(full_comp, lower_cells) > 7.999, "refill fixture lower deck starts full")
+	var upper_before: float = _cell_fills_sum(full_comp, upper_refill_cells)
+	_check(upper_before > 1.0, "refill fixture upper deck holds real water above full lower deck")
+	var total_before_bail: float = _ship_water_total(flood)
+	flood.consume_water_transfers()
+	_check(flood.manual_bail(Vector2i(4, 8), 0.05), "manual bail on lower deck succeeds")
+	var upper_after: float = _cell_fills_sum(full_comp, upper_refill_cells)
+	var total_after_bail: float = _ship_water_total(flood)
+	var actual_drained: float = total_before_bail - total_after_bail
+	_check(upper_after < upper_before - 0.001, "manual bail on lower deck pulls upper water down through open H-Edge")
+	_check(_cell_fills_sum(full_comp, lower_cells) > 7.999, "lower deck refills to full after bail")
+	_check(actual_drained > 0.0 and actual_drained <= 0.02, "bail only removes the actual drained volume")
+	var refill_transfers: Dictionary = flood.consume_water_transfers()
+	_check(refill_transfers.has(Vector2i(4, 6)), "bail-driven refill emits continuous gravity event at H-Edge (4,6)")
+	_check(absf(_ship_water_total(flood) - (total_before_bail - actual_drained)) <= 0.0005,
+		"bail + refill strictly conserves water outside actual drain")
+	_check(full_comp != null and full_comp.cells.size() == 10, "merged fixture remains one ten-cell compartment")
+
+
+func _test_multideck_gravity_cascade() -> void:
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var ops: M2DeckOps = g._ops
+	var flood: FloodSystem = g._flood
+	_check(ctl._try_build_upper_deck(Vector2i(4, 5)), "cascade fixture builds 2F column 4")
+	_check(ctl._try_build_upper_deck(Vector2i(5, 5)), "cascade fixture builds 2F column 5")
+	_check(ctl._try_build_upper_deck(Vector2i(4, 3)), "cascade fixture builds 3F column 4")
+	flood.set_level_at(Vector2i(4, 3), 100.0)
+	var top_room: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 3))
+	_check(top_room != null and top_room.cells.size() == 2, "3F fixture has two cells")
+	_check(is_equal_approx(_compartment_fills_sum(top_room), 2.0), "3F starts full at 2.0 volume")
+	_check(is_equal_approx(_cell_fills_sum(flood.get_compartment_at(Vector2i(4, 8)), [Vector2i(4, 8), Vector2i(5, 8)]), 0.0),
+		"closed floor plates block gravity drop from 3F to 1F")
+	flood.consume_water_transfers()
+	# 同时打开 3F->2F (4,4) 与 2F->1F 不同列 (5,6)：存在水平路径仍可连续下泄。
+	_check(ops.toggle_floor(Vector2i(4, 4), false), "cascade opens 3F->2F H-Edge at foot (4,4)")
+	_check(ops.toggle_floor(Vector2i(5, 6), false), "cascade opens 2F->1F H-Edge at different column foot (5,6)")
+	EventBus.grid_changed.emit()
+	var merged: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 8))
+	_check(merged != null and merged == flood.get_compartment_at(Vector2i(4, 3)),
+		"3F + 2F + 1F form one compartment after opening two H-Edges")
+	if merged == null:
+		return
+	var upper_all: Array = [Vector2i(4, 3), Vector2i(4, 4), Vector2i(4, 5), Vector2i(4, 6), Vector2i(5, 5), Vector2i(5, 6)]
+	_check(_cell_fills_sum(merged, upper_all) <= 0.0005, "3F and 2F fully drain into lowest reachable 1F area")
+	var bottom_row: Array = [Vector2i(4, 8), Vector2i(5, 8), Vector2i(6, 8), Vector2i(7, 8)]
+	_check(absf(_cell_fills_sum(merged, bottom_row) - 2.0) <= 0.0005, "lowest reachable 1F bottom row receives all 2.0 water")
+	_check(absf(_compartment_fills_sum(merged) - 2.0) <= 0.0005, "multi-deck cascade conserves total water")
+	var ev: Dictionary = flood.consume_water_transfers()
+	_check(ev.has(Vector2i(4, 4)) and ev.has(Vector2i(5, 6)),
+		"multi-deck cascade records transfer events at both real path feet (4,4) and (5,6)")
+	_check(not ev.has(Vector2i(4, 6)), "no transfer event is recorded at the still-solid floor foot (4,6)")
+
+
+func _test_permeable_platform_gravity() -> void:
+	var g: Node = _spawn_game()
+	var grid: GridModel = g._grid
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	_check(ctl._try_build_upper_deck(Vector2i(4, 6)), "platform fixture builds 2F column 4")
+	flood.set_level_at(Vector2i(4, 6), 100.0)
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "platform fixture opens H-Edge (4,6)")
+	var merged: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+	_check(ctl._try_build_platform(Vector2i(4, 6)), "platform fixture places permeable platform on open H-Edge")
+	_check(grid.is_platform(Vector2i(4, 6)), "platform card occupies open H-Edge head cell")
+	_check(flood._is_open_water_drop(Vector2i(4, 6)), "permeable platform does not close legal open H-Edge water drop")
+	flood.set_level_at(Vector2i(4, 8), 0.0)
+	flood.add_cell_volume(Vector2i(4, 5), 2.0)
+	var upper_cells: Array = [Vector2i(4, 5), Vector2i(4, 6)]
+	_check(_cell_fills_sum(merged, upper_cells) <= 0.0005, "water drains through permeable platform down to 1F")
+	_check(absf(_cell_fills_sum(merged, [Vector2i(4, 8), Vector2i(5, 8), Vector2i(6, 8), Vector2i(7, 8)]) - 2.0) <= 0.0005,
+		"permeable platform gravity drop conserves 2.0 volume")
+	_check(absf(_ship_water_total(flood) - 2.0) <= 0.0005, "permeable platform test conserves whole-ship volume")
+
+
+func _test_local_drain_basin_isolation() -> void:
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "drain isolation builds 2F column %d" % x)
+	_check(ctl._try_build_partition(Vector2i(6, 6)), "drain isolation builds 2F waterproof partition")
+	var left_room: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+	var right_room: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(6, 6))
+	_check(left_room != null and right_room != null and left_room != right_room, "2F partition splits left/right compartments")
+	flood.set_level_at(Vector2i(4, 6), 50.0)
+	flood.set_level_at(Vector2i(6, 6), 50.0)
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "drain isolation builds 3F column %d" % x)
+	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "drain isolation opens left 2F ceiling")
+	_check(ctl._try_toggle_floor(Vector2i(6, 4)), "drain isolation opens right 2F ceiling")
+	var merged: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+	_check(merged != null and merged == flood.get_compartment_at(Vector2i(6, 6)),
+		"dry 3F bridge air-connects left and right 2F into one compartment")
+	if merged == null:
+		return
+	var left_cells: Array = [Vector2i(4, 5), Vector2i(4, 6), Vector2i(5, 5), Vector2i(5, 6)]
+	var right_cells: Array = [Vector2i(6, 5), Vector2i(6, 6), Vector2i(7, 5), Vector2i(7, 6)]
+	var right_before: float = _cell_fills_sum(merged, right_cells)
+	_check(absf(right_before - 2.0) <= 0.0005, "right basin holds 2.0 volume before local drain")
+	# 局部排水：只扣左侧锚点所在楼层连通区域，右侧隔墙另一侧不得被抽走。
+	var guard := 0
+	while _cell_fills_sum(merged, left_cells) > 0.0005 and guard < 120:
+		guard += 1
+		flood.manual_bail(Vector2i(4, 6), 0.5)
+	_check(_cell_fills_sum(merged, left_cells) <= 0.0005, "local bail drains the anchor side to 0%%")
+	_check(absf(_cell_fills_sum(merged, right_cells) - right_before) <= 0.0005,
+		"local bail never siphons water across the intact partition into the other basin")
+	for _i in 4:
+		flood.manual_bail(Vector2i(4, 6), 0.5)
+	_check(absf(_cell_fills_sum(merged, right_cells) - right_before) <= 0.0005,
+		"dry anchor side stops draining without touching other independent basin")
+
+
+func _test_continuous_gravity_pour_fx() -> void:
+	var g: Node = _spawn_game()
+	var grid: GridModel = g._grid
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	var fx: Node = g._water_fx
+	_check(ctl._try_build_upper_deck(Vector2i(4, 6)), "continuous pour fixture builds 2F column 4")
+	flood.set_level_at(Vector2i(4, 6), 100.0)
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "continuous pour fixture opens H-Edge (4,6)")
+	var merged: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 8))
+	flood.add_cell_volume(Vector2i(4, 8), 7.5)
+	fx.sync_now()
+	var upper_cells: Array = [Vector2i(4, 5), Vector2i(4, 6)]
+	_check(_cell_fills_sum(merged, upper_cells) > 1.0, "continuous pour fixture keeps upper water above full lower deck")
+	var prolonged_ok := true
+	var one_column_ok := true
+	for step in 10:
+		flood.manual_bail(Vector2i(4, 8), 0.05)
+		fx.advance(0.1)
+		var cells: Array[Vector2i] = fx.get_active_pour_cells()
+		var hits := 0
+		for c: Vector2i in cells:
+			if c == Vector2i(4, 7):
+				hits += 1
+		if hits != 1:
+			prolonged_ok = false
+		if cells.size() != 1:
+			one_column_ok = false
+	_check(prolonged_ok, "continuous gravity refill keeps exactly one active vertical pour at (4,7) past 0.65s")
+	_check(one_column_ok, "single open H-Edge never spawns duplicate pours across columns")
+	_check(_cell_fills_sum(merged, upper_cells) > 0.5, "continuous bail loop keeps upper supply available")
+	fx.advance(0.1)
+	_check(fx.get_active_pour_count() > 0, "pour remains alive while feed continues")
+	fx.advance(1.2)
+	_check(fx.get_active_pour_count() == 0, "pour fades out and is removed after water supply stops")
+
+	# 水柱不得穿过实体楼板；满水承接面不再强制画 10px 穿透段。
+	g = _spawn_game()
+	grid = g._grid
+	ctl = g._controller
+	flood = g._flood
+	fx = g._water_fx
+	var cs: float = float(grid.cell_size)
+	_check(ctl._try_build_upper_deck(Vector2i(4, 6)), "solid-floor fixture builds 2F column 4")
+	_check(ctl._try_build_upper_deck(Vector2i(4, 4)), "solid-floor fixture builds 3F column 4")
+	flood.set_level_at(Vector2i(4, 8), 25.0)
+	fx.sync_now()
+	_check(not fx._vertically_open_between(Vector2i(4, 6), Vector2i(4, 7)),
+		"closed 2F floor is not vertically open to 1F")
+	var blocked_end: float = fx._downward_surface_y({"cell": Vector2i(4, 5), "comp": -1}, float(5 * cs))
+	_check(absf(blocked_end - float(7 * cs)) <= 0.01,
+		"downward pour stops at the top of closed solid floor instead of piercing into 1F")
+	var solid_floor_end: float = float(6 * cs)
+	_check(blocked_end > solid_floor_end, "blocked pour still covers the open 2F column leg above solid floor")
+	# 满水承接面：洞口下方格的渲染填充为 1.0 时终点等于起点，无强制 10px 段。
+	g = _spawn_game()
+	grid = g._grid
+	flood = g._flood
+	fx = g._water_fx
+	cs = float(grid.cell_size)
+	flood.set_level_at(Vector2i(4, 8), 100.0)
+	fx.sync_now()
+	var full_top: float = float(7 * cs)
+	var full_end: float = fx._downward_surface_y({"cell": Vector2i(4, 7), "comp": -1}, full_top)
+	_check(absf(full_end - full_top) <= 0.01,
+		"full receiving surface produces zero-length pour without forced 10px penetration segment")
+
+
+func _test_water_fx_retarget_and_cleanup() -> void:
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	var fx: Node = g._water_fx
+	_check(ctl._try_build_upper_deck(Vector2i(4, 6)), "fx cleanup fixture builds 2F column 4")
+	flood.set_level_at(Vector2i(4, 6), 100.0)
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "fx cleanup fixture opens H-Edge (4,6)")
+	var merged: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 8))
+	flood.add_cell_volume(Vector2i(4, 8), 7.5)
+	fx.sync_now()
+	_check(fx.get_active_pour_count() == 0, "sync_now clears all residual pours")
+	_check(flood.consume_water_transfers().is_empty(), "sync_now clears pending water transfer events")
+	flood.manual_bail(Vector2i(4, 8), 0.05)
+	_check(not flood.consume_water_transfers().is_empty(), "bail refill produces pending transfer before advance")
+	# 重新触发并生成水柱后，sync_now 必须清掉事件和残余水柱。
+	flood.manual_bail(Vector2i(4, 8), 0.05)
+	fx.advance(0.05)
+	_check(fx.get_active_pour_count() > 0, "active refill pour appears before cleanup")
+	fx.sync_now()
+	_check(fx.get_active_pour_count() == 0, "sync_now removes residual active pours")
+	_check(flood.consume_water_transfers().is_empty(), "sync_now leaves no stale pending transfer")
+	# 收敛后渲染填充精确对齐逻辑目标。
+	flood.set_level_at(Vector2i(4, 8), 0.0)
+	fx.advance(0.6)
+	var aligned := true
+	for cell: Vector2i in merged.cells:
+		if absf(fx.get_rendered_fill(cell) - fx.get_target_fill(cell)) > 0.001:
+			aligned = false
+	_check(aligned, "after 0.6s interpolation all rendered fills converge to logical target fills")
+	# 排空过程单调下降，不因持续变化目标而回弹。
+	flood.set_level_at(Vector2i(4, 8), 70.0)
+	fx.sync_now()
+	var prev_total := 0.0
+	for cell: Vector2i in merged.cells:
+		prev_total += fx.get_rendered_fill(cell)
+	flood.set_level_at(Vector2i(4, 8), 0.0)
+	var monotonic := true
+	for _step in 6:
+		fx.advance(0.1)
+		var cur_total := 0.0
+		for cell: Vector2i in merged.cells:
+			cur_total += fx.get_rendered_fill(cell)
+		if cur_total > prev_total + 0.0001:
+			monotonic = false
+		prev_total = cur_total
+		_check_no_vertical_float_anywhere(fx, "continuous drain intermediate frame has no floating water across groups/floors")
+	_check(monotonic, "continuous drain rendered volume decreases monotonically")
+	_check(is_equal_approx(fx.get_rendered_fill(Vector2i(4, 8)), 0.0), "drained surface exactly converges to 0%")
+
+
+func _test_unique_cabin_badge_bus() -> void:
+	# 1) 单间 47%：仅一个 47%，无额外 0%。
+	var g: Node = _spawn_game()
+	var flood: FloodSystem = g._flood
+	var view: GridView = g._view
+	flood.set_level_at(Vector2i(4, 8), 47.0)
+	view.refresh_water()
+	var texts: Array[String] = _visible_percent_texts(view)
+	_check(texts.size() == 1 and texts[0] == "47%", "47%% room shows exactly one 47%% badge (got %s)" % str(texts))
+
+	# 2) 全干大房间：仅一个 0%。
+	g = _spawn_game()
+	view = g._view
+	view.refresh_water()
+	texts = _visible_percent_texts(view)
+	_check(texts.size() == 1 and texts[0] == "0%", "fully dry large room shows exactly one 0%% badge (got %s)" % str(texts))
+
+	# 3) 大房间加入透水承重柱：仍仅一个 0%。
+	g = _spawn_game()
+	var ctl: BuildController = g._controller
+	view = g._view
+	ctl.set_mode(BuildController.BuildMode.FURNITURE)
+	var pillar_card: BlockDefinition = ctl.definition_for(&"keel_pillar_1x2")
+	var pillar_placed := false
+	if pillar_card != null and not pillar_card.blocks_water:
+		ctl.select_block(&"keel_pillar_1x2")
+		for cand: Vector2i in [Vector2i(4, 8), Vector2i(6, 8), Vector2i(4, 7)]:
+			if ctl.place_at(cand):
+				pillar_placed = true
+				break
+	_check(pillar_placed, "permeable structural pillar fixture placed in dry cabin")
+	view.refresh_water()
+	texts = _visible_percent_texts(view)
+	_check(pillar_card != null and not pillar_card.blocks_water, "pillar card is permeable (blocks_water=false)")
+	_check(texts.size() == 1 and texts[0] == "0%", "permeable pillar never splits display room or adds second badge (got %s)" % str(texts))
+
+	# 4) 增设完整薄墙：两个独立房间各一个标签；拆除后立即恢复唯一标签。
+	g = _spawn_game()
+	ctl = g._controller
+	view = g._view
+	_check(ctl._try_build_partition(Vector2i(6, 8)), "badge fixture builds full waterproof V-Edge")
+	view.refresh_water()
+	texts = _visible_percent_texts(view)
+	_check(texts.size() == 2 and texts[0] == "0%" and texts[1] == "0%",
+		"waterproof partition creates two independent dry rooms with one badge each (got %s)" % str(texts))
+	_check(ctl.remove_partition(Vector2i(6, 8)), "badge fixture removes waterproof V-Edge")
+	view.refresh_water()
+	texts = _visible_percent_texts(view)
+	_check(texts.size() == 1 and texts[0] == "0%", "removing partition immediately restores single unique badge (got %s)" % str(texts))
+
+	# 5) 4F 原 70%，随后排空并合舱：旧 70% 不得残留。
+	g = _spawn_game()
+	ctl = g._controller
+	flood = g._flood
+	view = g._view
+	for x: int in [4, 5, 6]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "4F cleanup builds 2F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "4F cleanup builds 3F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 1)), "4F cleanup builds 4F column %d" % x)
+	var top_room: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 1))
+	_check(top_room != null, "4F cleanup fixture has top compartment")
+	_frame_whole_ship(g)
+	flood.set_level_at(Vector2i(4, 1), 70.0)
+	view.refresh_water()
+	texts = _visible_percent_texts(view)
+	_check(texts.has("70%"), "4F starts with visible 70%% badge (got %s)" % str(texts))
+	flood.set_level_at(Vector2i(4, 1), 0.0)
+	_check(ctl._try_toggle_floor(Vector2i(4, 2)), "4F cleanup opens 4F floor")
+	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "4F cleanup opens 3F floor")
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "4F cleanup opens 2F floor")
+	view.refresh_water()
+	texts = _visible_percent_texts(view)
+	_check(not texts.has("70%") and texts.size() == 1 and texts[0] == "0%",
+		"after draining and merging, no stale 70%% badge remains (got %s)" % str(texts))
+
+	# 6) 上下两层液面连通：全盆唯一百分比。
+	g = _spawn_game()
+	ctl = g._controller
+	flood = g._flood
+	view = g._view
+	_check(ctl._try_build_upper_deck(Vector2i(4, 6)), "vertical liquid fixture builds 2F column 4")
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "vertical liquid fixture opens H-Edge (4,6)")
+	flood.set_level_at(Vector2i(4, 8), 100.0)
+	view.refresh_water()
+	texts = _visible_percent_texts(view)
+	_check(texts.size() == 1 and texts[0] == "100%",
+		"connected upper/lower liquid surface shows exactly one 100%% badge (got %s)" % str(texts))
+
+	# 7) 倒 U 左湿右干：左右独立水盆保持各自标签。
+	g = _spawn_game()
+	ctl = g._controller
+	flood = g._flood
+	view = g._view
+	var cs: int = int(g._grid.cell_size)
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "inverted-U badge fixture builds 2F column %d" % x)
+	_check(ctl._try_build_partition(Vector2i(6, 6)), "inverted-U badge fixture builds 2F V-Edge")
+	flood.set_level_at(Vector2i(4, 6), 50.0)
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "inverted-U badge fixture builds 3F column %d" % x)
+	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "inverted-U badge fixture opens left ceiling")
+	_check(ctl._try_toggle_floor(Vector2i(6, 4)), "inverted-U badge fixture opens right ceiling")
+	view.refresh_water()
+	var visible_labels: Array[Label] = _visible_percent_labels(view)
+	# 1F 独立干舱也拥有自己的 0% 标签；2F 左湿右干两盆必须各自保留标签，干燥 3F 干桥不单独生成第三类标签。
+	_check(visible_labels.size() == 3, "inverted-U fixture renders 2F wet left, 2F dry right and separate 1F dry badge (got %d)" % visible_labels.size())
+	var left_found := false
+	var right_found := false
+	var bridge_label_found := false
+	for label: Label in visible_labels:
+		var pos: Vector2 = label.position
+		if label.text != "0%" and pos.x >= float(4 * cs) and pos.x < float(6 * cs) and pos.y >= float(5 * cs) and pos.y < float(7 * cs):
+			left_found = true
+		if label.text == "0%" and pos.x >= float(6 * cs) and pos.x < float(8 * cs) and pos.y >= float(5 * cs) and pos.y < float(7 * cs):
+			right_found = true
+		if pos.y >= float(3 * cs) and pos.y < float(5 * cs):
+			bridge_label_found = true
+	_check(left_found and right_found, "inverted-U wet left badge and dry right 0%% badge keep their own anchors")
+	_check(not bridge_label_found, "shared dry 3F bridge does not generate its own extra badge")
+
+
+func _test_badge_topology_cache_cleanup() -> void:
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	var view: GridView = g._view
+	for x: int in [4, 5]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "cleanup fixture builds 2F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "cleanup fixture builds 3F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 1)), "cleanup fixture builds 4F column %d" % x)
+	_frame_whole_ship(g)
+	flood.set_level_at(Vector2i(4, 1), 70.0)
+	view.refresh_water()
+	_check(_visible_percent_texts(view).has("70%"), "cleanup fixture shows initial 70%% badge")
+	# 同一帧：拓扑变化立即失效旧角标并重建，旧 Label 必须已移出场景树。
+	flood.set_level_at(Vector2i(4, 1), 0.0)
+	_check(ctl._try_toggle_floor(Vector2i(4, 2)), "cleanup opens 4F floor")
+	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "cleanup opens 3F floor")
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "cleanup opens 2F floor")
+	var same_frame_children: Array[Label] = _direct_label_children(view)
+	var same_frame_visible: Array[Label] = _visible_percent_labels(view)
+	_check(same_frame_children.size() == same_frame_visible.size(),
+		"same frame after topology change: no hidden/stale label remains in _water_label_layer")
+	var stale_text_same_frame := false
+	for label: Label in same_frame_children:
+		if label.text == "70%":
+			stale_text_same_frame = true
+	_check(not stale_text_same_frame, "same frame after topology change: old 70%% label is gone")
+	# 下一帧延迟释放完成后仍无旧 Label 残留。
+	await get_tree().process_frame
+	var next_frame_children: Array[Label] = _direct_label_children(view)
+	var next_frame_visible: Array[Label] = _visible_percent_labels(view)
+	_check(next_frame_children.size() == next_frame_visible.size(),
+		"next frame after queue_free: no stale Label remains as scene-tree child")
+	var stale_text_next_frame := false
+	for label: Label in next_frame_children:
+		if label.text == "70%":
+			stale_text_next_frame = true
+	_check(not stale_text_next_frame, "next frame after topology change: old 70%% label stays removed")
+	# 持续刷新相同拓扑：节点数量不增长，坐标不漂移。
+	var count_before: int = _direct_label_children(view).size()
+	var pos_before: Vector2 = view.get_water_label_position(flood.get_compartment_at(Vector2i(4, 8)).id)
+	var text_before: String = view.get_water_label_text(flood.get_compartment_at(Vector2i(4, 8)).id)
+	var stable := true
+	for _i in 5:
+		view.refresh_water()
+		if _direct_label_children(view).size() != count_before:
+			stable = false
+		var comp_now: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 8))
+		if view.get_water_label_position(comp_now.id) != pos_before or view.get_water_label_text(comp_now.id) != text_before:
+			stable = false
+	_check(stable, "repeated refresh with same topology keeps node count and badge anchor/text stable")
+
+
+func _test_badge_camera_anchor() -> void:
+	var g: Node = _spawn_game()
+	var flood: FloodSystem = g._flood
+	var view: GridView = g._view
+	var cs: float = float(g._grid.cell_size)
+	flood.set_level_at(Vector2i(4, 8), 50.0)
+	view.refresh_water()
+	var comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 8))
+	_check(comp != null, "camera anchor fixture compartment exists")
+	if comp == null:
+		return
+	var home_pos: Vector2 = view.get_water_label_position(comp.id)
+	_check(absf(home_pos.x - (float(4 * int(cs)) + 6.0)) <= 0.5 and absf(home_pos.y - (float(8 * int(cs)) + 6.0)) <= 0.5,
+		"full view anchors badge at top-left wet cell (4,8)")
+	# 相机移到右侧并放大：列 4 离开视野，锚点切到视野内最左上角有水格 (5,8)。
+	g._camera.position = Vector2(7.0 * cs, 8.5 * cs)
+	g._camera.zoom = Vector2(6.0, 6.0)
+	view.refresh_water()
+	var moved_pos: Vector2 = view.get_water_label_position(comp.id)
+	_check(moved_pos.x >= float(5 * int(cs)) + 5.0 and moved_pos.x < float(6 * int(cs)),
+		"camera moved right re-anchors badge to leftmost wet cell still inside view")
+	_check(absf(moved_pos.y - (float(8 * int(cs)) + 6.0)) <= 0.5, "re-anchored badge stays on the wet row")
+	view.refresh_water()
+	_check(view.get_water_label_position(comp.id) == moved_pos, "unchanged candidate set keeps anchor stable across refresh")
+	# 相机移出整组：隐藏角标。
+	g._camera.position = Vector2(10000.0 * cs, 8.5 * cs)
+	view.refresh_water()
+	_check(_visible_percent_labels(view).is_empty(), "badge hides when entire group leaves camera view")
+	# 相机回到原位：锚点恢复原 wet 格。
+	g._camera.position = Vector2(6.0 * cs, 6.5 * cs)
+	g._camera.zoom = Vector2(1.0, 1.0)
+	view.refresh_water()
+	var restored: Vector2 = view.get_water_label_position(comp.id)
+	_check(absf(restored.x - (float(4 * int(cs)) + 6.0)) <= 0.5, "moving camera back restores original top-left wet anchor")
+
+
+func _test_badge_fixed_order_and_gap() -> void:
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	var view: GridView = g._view
+	var overlay: Node = g._support_overlay
+	var ops: M2DeckOps = g._ops
+	for x: int in [4, 5, 6]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "badge order builds 2F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "badge order builds 3F column %d" % x)
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "badge order opens 2F->1F H-Edge")
+	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "badge order opens 3F->2F H-Edge")
+	_check(ops.physics.get_structural_shortfall_floors().has(2), "badge order fixture has undersupported 3F floor")
+	# 触发跳闸并合闸，激活 15s 过载保护缓冲。
+	flood.set_level_at(Vector2i(4, 8), 72.0)
+	flood.advance(0.1)
+	_check(flood.is_power_tripped(), "badge order fixture trips breaker at 72%% water")
+	var breakers: Array[Vector2i] = flood.get_breaker_cells()
+	_check(not breakers.is_empty(), "tripped breaker exposes fault cell")
+	if breakers.is_empty():
+		return
+	_check(flood.hold_breaker_reset(breakers[0], 1.3), "badge order resets breaker to start 15s overload buffer")
+	_check(not flood.is_power_tripped(), "breaker reset restores power")
+	flood.set_level_at(Vector2i(4, 8), 40.0)
+	flood.advance(2.6)
+	view.refresh_water()
+	_check(view.is_breaker_buffer_visible() and view.get_breaker_buffer_text().contains("12.4s"),
+		"overload buffer badge shows 12.4s in same display group")
+	var comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 8))
+	_check(comp != null, "badge order fixture compartment exists")
+	if comp == null:
+		return
+	var main_rect: Rect2 = view.get_water_label_rect(comp.id)
+	var support_rect: Rect2 = overlay.get_floor_badge_rect(2)
+	var rows: Array[Dictionary] = view.get_cabin_badge_rows()
+	var buffer_rect := Rect2()
+	var buffer_label: Label = null
+	for row: Dictionary in rows:
+		var brect: Rect2 = row.get("buffer_rect", Rect2()) as Rect2
+		if brect.size.x > 0.0 and brect.size.y > 0.0:
+			buffer_rect = brect
+			buffer_label = row.get("buffer_label", null) as Label
+	_check(main_rect.size.x > 0.0 and support_rect.size.x > 0.0 and buffer_rect.size.x > 0.0,
+		"main percentage, structural shortfall and overload buffer badges all have layout rects")
+	if buffer_label != null:
+		_check(Rect2(buffer_label.position, buffer_label.size).is_equal_approx(buffer_rect),
+			"buffer row rect matches the actual rendered Label rect")
+	var gap_main_support: float = support_rect.position.x - main_rect.end.x
+	var gap_support_buffer: float = buffer_rect.position.x - support_rect.end.x
+	_check(gap_main_support >= 6.0 - 0.01, "main percentage -> structural shortfall gap >= 6px (got %.2f)" % gap_main_support)
+	_check(gap_support_buffer >= 6.0 - 0.01, "structural shortfall -> overload buffer gap >= 6px (got %.2f)" % gap_support_buffer)
+	_check(main_rect.end.x <= support_rect.position.x + 0.01 and support_rect.end.x <= buffer_rect.position.x + 0.01,
+		"fixed order is main percentage -> structural shortfall -> overload buffer")
+	var main_cy: float = main_rect.position.y + main_rect.size.y * 0.5
+	var support_cy: float = support_rect.position.y + support_rect.size.y * 0.5
+	var buffer_cy: float = buffer_rect.position.y + buffer_rect.size.y * 0.5
+	_check(absf(support_cy - main_cy) <= 0.75 and absf(buffer_cy - main_cy) <= 0.75,
+		"badge row items are vertically centered")
+	# 倒计时变化时徽章行不左右跳动（文字宽度预留稳定）。
+	var support_pos_before: Vector2 = support_rect.position
+	var buffer_pos_before: Vector2 = buffer_rect.position
+	var buffer_size_before: Vector2 = buffer_rect.size
+	flood.advance(2.0)
+	view.refresh_water()
+	_check(view.get_breaker_buffer_text().contains("10.4s"), "overload buffer countdown updates to 10.4s")
+	var rows2: Array[Dictionary] = view.get_cabin_badge_rows()
+	var buffer_rect2 := Rect2()
+	for row2: Dictionary in rows2:
+		var brect2: Rect2 = row2.get("buffer_rect", Rect2()) as Rect2
+		if brect2.size.x > 0.0 and brect2.size.y > 0.0:
+			buffer_rect2 = brect2
+	_check(overlay.get_floor_badge_rect(2).position == support_pos_before,
+		"structural shortfall badge does not shift while countdown changes")
+	_check(buffer_rect2.position == buffer_pos_before and buffer_rect2.size.x >= buffer_size_before.x - 0.01,
+		"overload buffer badge keeps stable width/position during countdown")
+	_check(overlay.get_floor_badge_entries().size() == 1 and overlay.get_floor_badge_rect(2) == support_rect,
+		"overlay badge entries/rect come from GridView final layout")
+
+
+func _test_remove_partition_hover_consistency() -> void:
+	var g: Node = _spawn_game()
+	var grid: GridModel = g._grid
+	var ctl: BuildController = g._controller
+	var cs: float = float(grid.cell_size)
+	# 2F 三列用于构造真正的内部甲板 ERR_NOT_OUTERMOST 样本；1F 建内部薄水密隔墙样本。
+	for x: int in [4, 5, 6]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "remove-fixture builds 2F column %d" % x)
+	_check(ctl._try_build_partition(Vector2i(6, 8)), "remove-fixture builds 1F thin bulkhead seam (6,8)")
+	_check(ctl._try_build_partition(Vector2i(5, 6)), "remove-fixture builds second 2F bulkhead seam (5,6)")
+	var seam := Vector2i(6, 8)
+	_check(grid.has_v_edge(seam) and grid.bulkheads.has(seam), "thin bulkhead seam registered in grid")
+	var preview_log: Array[Dictionary] = []
+	var preview_cb := func(state: int, cell: Vector2i, reason: StringName, detail: StringName) -> void:
+		preview_log.append({"state": state, "cell": cell, "reason": reason, "detail": detail})
+	EventBus.build_preview_changed.connect(preview_cb)
+	ctl.set_mode(BuildController.BuildMode.REMOVE)
+	# 内部甲板仍返回 ERR_NOT_OUTERMOST。
+	var internal_local := Vector2(5.5 * cs, 6.5 * cs)
+	var internal_pick: Dictionary = ctl._pick_target_explicit(_local_to_viewport_point(g, internal_local))
+	var internal_cell: Vector2i = internal_pick["cell"] as Vector2i
+	_check(StringName(internal_pick["edge"]) == &"", "internal solid deck pick has no edge kind")
+	ctl._update_preview_at_cell(internal_cell, &"")
+	var internal_state: Dictionary = ctl.get_preview_state(internal_cell, &"")
+	_check(StringName(internal_state["reason"]) == M2DeckOps.ERR_NOT_OUTERMOST,
+		"true internal deck still reports ERR_NOT_OUTERMOST (got %s)" % str(internal_state["reason"]))
+	_check(not preview_log.is_empty() and StringName((preview_log[preview_log.size() - 1] as Dictionary)["reason"]) == M2DeckOps.ERR_NOT_OUTERMOST,
+		"hovering internal deck broadcasts outer-deck removal error")
+	# 薄墙中心 / 上半格 / 下半格 / 左右容差全部命中 REMOVE_PARTITION。
+	var tolerance_px: float = CabinEdgesView.THICKNESS * 0.5 + 3.0
+	var hover_points: Array[Dictionary] = [
+		{"name": "center", "local": Vector2(float(seam.x) * cs, float(seam.y) * cs - 0.5 * cs)},
+		{"name": "upper", "local": Vector2(float(seam.x) * cs, float(seam.y) * cs - 0.75 * cs)},
+		{"name": "lower", "local": Vector2(float(seam.x) * cs, float(seam.y) * cs + 0.25 * cs)},
+		{"name": "left_tolerance", "local": Vector2(float(seam.x) * cs - tolerance_px, float(seam.y) * cs - 0.5 * cs)},
+		{"name": "right_tolerance", "local": Vector2(float(seam.x) * cs + tolerance_px, float(seam.y) * cs - 0.5 * cs)},
+	]
+	for point_info: Dictionary in hover_points:
+		var screen: Vector2 = _local_to_viewport_point(g, point_info["local"] as Vector2)
+		var picked: Dictionary = ctl._pick_removal_target(screen)
+		_check((picked["cell"] as Vector2i) == seam and StringName(picked["edge"]) == M2DeckOps.REMOVE_PARTITION,
+			"thin wall %s pick returns seam and REMOVE_PARTITION" % str(point_info["name"]))
+		ctl._update_preview_at_cell(picked["cell"] as Vector2i, StringName(picked["edge"]))
+		var st: Dictionary = ctl.get_preview_state(picked["cell"] as Vector2i, StringName(picked["edge"]))
+		_check(int(st["state"]) == BuildController.PreviewState.OK and StringName(st["reason"]) == ctl.OK,
+			"thin wall %s hover sends PreviewState.OK and clears previous error" % str(point_info["name"]))
+		var last: Dictionary = preview_log[preview_log.size() - 1] as Dictionary
+		_check(int(last["state"]) == BuildController.PreviewState.OK and StringName(last["reason"]) == ctl.OK,
+			"thin wall %s hover emits OK preview signal" % str(point_info["name"]))
+	# 相机缩放平移后悬停判定仍正确。
+	var saved_cam_pos: Vector2 = g._camera.position
+	var saved_cam_zoom: Vector2 = g._camera.zoom
+	g._camera.position = Vector2(7.0 * cs, 7.0 * cs)
+	g._camera.zoom = Vector2(1.5, 1.5)
+	var zoom_screen: Vector2 = _local_to_viewport_point(g, Vector2(float(seam.x) * cs, float(seam.y) * cs - 0.5 * cs))
+	var zoom_pick: Dictionary = ctl._pick_removal_target(zoom_screen)
+	_check((zoom_pick["cell"] as Vector2i) == seam and StringName(zoom_pick["edge"]) == M2DeckOps.REMOVE_PARTITION,
+		"camera zoom/pan keeps thin bulkhead hover pick correct")
+	g._camera.position = saved_cam_pos
+	g._camera.zoom = saved_cam_zoom
+	# 点击已选薄墙：仅删除对应 V-Edge，另一个隔墙保留，且不再降级为甲板拆除。
+	_check(ctl._try_remove_m2(seam, M2DeckOps.REMOVE_PARTITION), "clicking picked thin wall removes it via REMOVE_PARTITION")
+	_check(not grid.bulkheads.has(seam), "clicked thin wall V-Edge is removed")
+	_check(grid.bulkheads.has(Vector2i(5, 6)), "other bulkhead V-Edge stays untouched")
+	_check(grid.has_cabin(Vector2i(6, 8)) and grid.has_cabin(Vector2i(5, 8)), "thin wall removal does not delete deck cells")
+	# 离开薄墙命中区域：恢复普通甲板/平台判定，不残留 REMOVE_PARTITION。
+	var away_local := Vector2(4.5 * cs, 8.5 * cs)
+	var away_pick: Dictionary = ctl._pick_target_explicit(_local_to_viewport_point(g, away_local))
+	_check((away_pick["cell"] as Vector2i) == Vector2i(4, 8) and StringName(away_pick["edge"]) == &"",
+		"leaving thin wall hit area restores normal cell pick without stale partition edge")
+	EventBus.build_preview_changed.disconnect(preview_cb)

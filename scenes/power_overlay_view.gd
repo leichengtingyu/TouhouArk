@@ -33,18 +33,7 @@ func _sync_outage(_water := 0.0, _tripped := false) -> void:
 
 func _process(_delta: float) -> void:
 	_sync_outage()
-	# 冻结视图每帧先完成视口裁切，随后在相同局部坐标中避让水位框。
-	var badge: Label = _view.get("_breaker_buffer_label")
-	if badge != null and badge.visible:
-		var water_labels: Array = []
-		if _view.has_method("get_all_water_labels"):
-			water_labels = _view.call("get_all_water_labels")
-		else:
-			water_labels = (_view.get("_water_labels") as Dictionary).values()
-		for water_var: Variant in water_labels:
-			var water: Label = water_var as Label
-			if water != null and water.visible and water.get_rect().grow(10).intersects(badge.get_rect()):
-				badge.position.x = water.get_rect().end.x + 10
+	# 4.5A：角标行位置统一由 GridView 唯一角标总线计算，本层不再修改任何水电/过载徽章坐标。
 	queue_redraw()
 
 

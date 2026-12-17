@@ -227,9 +227,20 @@ var _water_surface_lines: Dictionary = {}
 var _water_labels: Dictionary = {}
 var _water_trend_labels: Dictionary = {}
 ## 水盆 id -> 水位百分比标签 / 涨跌趋势标签；分舱 id -> 当前水盆 id 列表。
+## 4.5A 起仅作兼容查询索引：唯一权威容器是 _badge_rows，绝不独立创建/持有/销毁第二套标签。
 var _water_basin_labels: Dictionary = {}
 var _water_basin_trends: Dictionary = {}
 var _comp_basin_keys: Dictionary = {}
+## —— 4.5A 唯一百分比角标总线 ——
+## key -> 角标行记录 {key, generation, compartment_id, anchor_cell, main_label, trend_label,
+## buffer_label, main_rect, support_rect, buffer_rect, wet, level, wet_cells, cells,
+## floor_indices, owned_shortfall_floors, buffer_seconds, primary}。
+var _badge_rows: Dictionary = {}
+var _badge_generation: int = 0
+## 本帧欠支楼层 -> 归属显示组 key（GridView 是角标行位置的唯一定夺者）。
+var _support_badge_owners: Dictionary = {}
+## 视野签名：相机平移/缩放/窗口改变时重新计算角标锚点。
+var _last_badge_view_key: String = ""
 var _power_tripped: bool = false
 var _flash_time: float = 0.0
 
@@ -960,7 +971,7 @@ func _build_outage_overlay() -> void:
 	_outage_layer.add_child(_outage_rect)
 
 
-## 按每个水密分舱的实际水位从分舱底部向上重绘水体矩形，并按独立水盆刷新百分比标签。
+## 按每个水密分舱的实际水位从分舱底部向上重绘水体矩形，并经由唯一角标总线刷新百分比角标。
 func refresh_water() -> void:
 	if _water_layer == null:
 		return
@@ -973,19 +984,7 @@ func refresh_water() -> void:
 		if wanted.has(key):
 			continue
 		_free_compartment_water(int(key))
-	for key: Variant in _water_labels.keys():
-		if wanted.has(key):
-			continue
-		_free_compartment_water(int(key))
-	for key: Variant in _comp_basin_keys.keys():
-		if wanted.has(int(key)):
-			continue
-		_free_compartment_water(int(key))
-	# 兜底清理已失去归属的水盆标签，防止状态残留。
-	for basin_key: Variant in _water_basin_labels.keys():
-		var label: Label = _water_basin_labels[basin_key] as Label
-		if label == null or not is_instance_valid(label) or not wanted.has(int(label.get_meta("compartment_id", -1))):
-			_free_basin_label(int(basin_key))
+	_refresh_cabin_badge_rows()
 
 
 func _update_compartment_water(compartment: FloodSystem.Compartment) -> void:
@@ -1035,42 +1034,91 @@ func _update_compartment_water(compartment: FloodSystem.Compartment) -> void:
 			line.position = rect.position
 			line.size = Vector2(cell_size, minf(2.0, rect.size.y))
 
-	_update_compartment_basin_labels(compartment, fills, cell_size)
 
+# —— 4.5A 每舱唯一角标总线 ——
 
-## 按独立液面水盆刷新标签：有水水盆锚定在有效水位段最左上角有水格，
-## 干燥房间按同层独立房间锚定左上角，绝不跨干燥高楼合并成飞出视野的单一标签。
-func _update_compartment_basin_labels(compartment: FloodSystem.Compartment, _fills: Dictionary, cell_size: float) -> void:
-	var basins: Array[FloodSystem.WaterBasin] = compartment.basins
-	var previous_keys: Array = _comp_basin_keys.get(compartment.id, [])
-	var seen_keys: Dictionary = {}
-	var primary_label: Label = null
-	var trend: int = _flood.get_compartment_trend(compartment.id) if _flood != null else 0
-	for basin_index in range(basins.size()):
-		var basin: FloodSystem.WaterBasin = basins[basin_index]
-		var basin_key: int = basin.id
-		seen_keys[basin_key] = true
-		var label: Label = _water_basin_labels.get(basin_key, null) as Label
-		if label == null or not is_instance_valid(label):
-			label = _make_basin_water_label(compartment.id, basin_key)
-			var label_parent: Node2D = _water_label_layer if _water_label_layer != null else _water_layer
-			label_parent.add_child(label)
-			_water_basin_labels[basin_key] = label
-		if primary_label == null:
-			primary_label = label
-		label.set_meta("compartment_id", compartment.id)
-		label.set_meta("basin_index", basin_index)
-		var is_wet: bool = not basin.wet_cells.is_empty()
-		# 干舱房间明确显示 0%；有水水盆沿用分舱水位百分比口径（与跳闸/预警阈值保持一致）。
-		var display_level: float = compartment.level if is_wet else 0.0
+## 每轮刷新统一核销：递增 generation，按 FloodSystem 只读 WaterDisplayGroup 复用或创建唯一主标签，
+## 统一布局主百分比 → 结构欠支 → 过载缓冲（6px 净距固定横排），清除未命中的旧行并重建兼容查询索引。
+func _refresh_cabin_badge_rows() -> void:
+	if _water_label_layer == null:
+		_invalidate_all_badge_rows()
+		return
+	_badge_generation += 1
+	if _flood == null:
+		_clear_stale_badge_rows({})
+		_rebuild_badge_compat_indexes()
+		return
+	var groups: Array[FloodSystem.WaterDisplayGroup] = _flood.get_water_display_groups()
+	var primary_key_by_comp: Dictionary = {}
+	for group: FloodSystem.WaterDisplayGroup in groups:
+		if not primary_key_by_comp.has(group.compartment_id):
+			primary_key_by_comp[group.compartment_id] = group.key
+	var shortfall_owners: Dictionary = _compute_support_shortfall_owners(groups)
+	var buffer_seconds: Dictionary = _compute_buffer_seconds_by_group(groups)
+	var active_keys: Dictionary = {}
+	var cell_size: float = float(_grid.cell_size) if _grid != null else 64.0
+	var support_text: String = _support_badge_text()
+	for group: FloodSystem.WaterDisplayGroup in groups:
+		if group.key == "":
+			continue
+		var anchor: Vector2i = _display_group_anchor_cell(group)
+		if anchor.x < 0:
+			# 整组完全离开视野：隐藏角标但保留行状态，等待视野回归时复用同一节点。
+			continue
+		active_keys[group.key] = true
+		var row: Dictionary = _badge_rows.get(group.key, {}) as Dictionary
+		var main_label: Label = null
+		var trend_label: Label = null
+		var buffer_label: Label = null
+		if row.is_empty():
+			main_label = _make_water_label(-1)
+			trend_label = main_label.get_node_or_null("TrendLabel") as Label
+			_water_label_layer.add_child(main_label)
+			row = {
+				"key": group.key,
+				"main_label": main_label,
+				"trend_label": trend_label,
+				"buffer_label": null,
+				"main_rect": Rect2(),
+				"support_rect": Rect2(),
+				"buffer_rect": Rect2(),
+			}
+			_badge_rows[group.key] = row
+		else:
+			main_label = row["main_label"] as Label
+			trend_label = row["trend_label"] as Label
+			buffer_label = row.get("buffer_label", null) as Label
+		if main_label == null or not is_instance_valid(main_label):
+			main_label = _make_water_label(-1)
+			trend_label = main_label.get_node_or_null("TrendLabel") as Label
+			_water_label_layer.add_child(main_label)
+			row["main_label"] = main_label
+			row["trend_label"] = trend_label
+		row["generation"] = _badge_generation
+		row["compartment_id"] = group.compartment_id
+		row["anchor_cell"] = anchor
+		row["wet"] = not group.wet_cells.is_empty()
+		row["level"] = group.level
+		row["cells"] = group.cells
+		row["wet_cells"] = group.wet_cells
+		row["floor_indices"] = group.floor_indices
+		var owned_floors: Array = shortfall_owners.get(group.key, []) as Array
+		row["owned_shortfall_floors"] = owned_floors
+		var buffer_sec: float = float(buffer_seconds.get(group.key, 0.0))
+		row["buffer_seconds"] = buffer_sec
+
+		var is_wet: bool = not group.wet_cells.is_empty()
+		var display_level: float = group.level if is_wet else 0.0
 		var tier: int = get_water_warning_tier(display_level)
-		label.set_meta("water_tier", tier)
-		_apply_water_label_tier_style(label, tier)
+		main_label.set_meta("compartment_id", group.compartment_id)
+		main_label.set_meta("display_group_key", group.key)
+		main_label.set_meta("water_tier", tier)
+		_apply_water_label_tier_style(main_label, tier)
 
-		var trend_label: Label = _water_basin_trends.get(basin_key, null) as Label
-		var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
-		# 有水水盆与主水盆显示净涨跌趋势；同舱额外干燥房间不重复显示趋势箭头。
-		var show_trend: int = trend if (is_wet or basin_index == 0) else 0
+		var trend: int = _flood.get_compartment_trend(group.compartment_id)
+		var is_primary_group: bool = str(primary_key_by_comp.get(group.compartment_id, "")) == group.key
+		var show_trend: int = trend if (is_wet or is_primary_group) else 0
+		var badge: StyleBoxFlat = main_label.get_theme_stylebox("normal") as StyleBoxFlat
 		if trend_label != null and is_instance_valid(trend_label):
 			if show_trend > 0:
 				trend_label.text = "▲"
@@ -1090,62 +1138,445 @@ func _update_compartment_basin_labels(compartment: FloodSystem.Compartment, _fil
 				if badge != null:
 					badge.content_margin_right = 5.0
 
-		label.text = "%d%%" % roundi(display_level)
-		label.size = Vector2.ZERO
-		label.size = label.get_minimum_size()
+		main_label.text = "%d%%" % roundi(display_level)
+		main_label.size = Vector2.ZERO
+		main_label.size = main_label.get_minimum_size()
 		if trend_label != null and is_instance_valid(trend_label) and trend_label.visible:
 			trend_label.size = trend_label.get_minimum_size()
 			trend_label.position = Vector2(
-				label.size.x - trend_label.size.x - 4.0,
-				(label.size.y - trend_label.size.y) * 0.5
+				main_label.size.x - trend_label.size.x - 4.0,
+				(main_label.size.y - trend_label.size.y) * 0.5
 			)
-		var anchor_cell: Vector2i = _basin_anchor_cell(basin)
-		var top_offset: float = 6.0
-		label.position = Vector2(
-			float(anchor_cell.x) * cell_size + 6.0,
-			float(anchor_cell.y) * cell_size + top_offset
+		main_label.position = Vector2(
+			float(anchor.x) * cell_size + 6.0,
+			float(anchor.y) * cell_size + 6.0
 		)
-		label.visible = true
+		main_label.visible = true
 
-	# 释放本次拓扑变化后不再存在的水盆标签。
-	for old_key: Variant in previous_keys:
-		if not seen_keys.has(int(old_key)):
-			_free_basin_label(int(old_key))
-	_comp_basin_keys[compartment.id] = seen_keys.keys()
-	if primary_label != null:
-		_water_labels[compartment.id] = primary_label
-		_water_trend_labels[compartment.id] = _water_basin_trends.get(basins[0].id, null) as Label
-	else:
-		_water_labels.erase(compartment.id)
-		_water_trend_labels.erase(compartment.id)
+		# 结构欠支文字缓存（由覆盖层按 GridView 提供的矩形绘制）。
+		if not owned_floors.is_empty():
+			row["support_text"] = support_text
+		else:
+			row["support_text"] = ""
+
+		# 过载缓冲第三顺位：同一显示组多个设备取最长剩余时间。
+		if buffer_sec > 0.0:
+			if buffer_label == null or not is_instance_valid(buffer_label):
+				buffer_label = _make_breaker_buffer_row_label()
+				_breaker_layer.add_child(buffer_label)
+				row["buffer_label"] = buffer_label
+			_update_breaker_buffer_row_label(buffer_label, buffer_sec)
+			buffer_label.visible = true
+		elif buffer_label != null and is_instance_valid(buffer_label):
+			buffer_label.visible = false
+
+		_layout_cabin_badge_row(row)
+	_clear_stale_badge_rows(active_keys)
+	_rebuild_badge_compat_indexes()
 
 
-## 水盆标签锚点：有水水盆取实际有水区域最上/最左的有水可见格（有效水位段左上角），
-## 干燥水盆取自身房间左上格，避免被头顶干燥楼层拽出视野。
-func _basin_anchor_cell(basin: FloodSystem.WaterBasin) -> Vector2i:
-	var candidates: Array[Vector2i] = basin.wet_cells if not basin.wet_cells.is_empty() else basin.cells
-	var best: Vector2i = candidates[0]
-	for cell: Vector2i in candidates:
-		if cell.y < best.y or (cell.y == best.y and cell.x < best.x):
+func _clear_stale_badge_rows(active_keys: Dictionary) -> void:
+	for key: Variant in _badge_rows.keys().duplicate():
+		if active_keys.has(key):
+			continue
+		var row: Dictionary = _badge_rows[key] as Dictionary
+		_destroy_badge_row(row)
+		_badge_rows.erase(key)
+
+
+func _invalidate_all_badge_rows() -> void:
+	for key: Variant in _badge_rows.keys().duplicate():
+		_destroy_badge_row(_badge_rows[key] as Dictionary)
+	_badge_rows.clear()
+	_water_labels.clear()
+	_water_trend_labels.clear()
+	_water_basin_labels.clear()
+	_water_basin_trends.clear()
+	_comp_basin_keys.clear()
+	_support_badge_owners.clear()
+	if _breaker_buffer_label != null:
+		_breaker_buffer_label = null
+
+
+func _destroy_badge_row(row: Dictionary) -> void:
+	var main_label: Label = row.get("main_label", null) as Label
+	_destroy_badge_label(main_label)
+	var buffer_label: Label = row.get("buffer_label", null) as Label
+	_destroy_badge_label(buffer_label)
+	if _breaker_buffer_label == buffer_label:
+		_breaker_buffer_label = null
+
+
+func _destroy_badge_label(label: Label) -> void:
+	if label == null or not is_instance_valid(label):
+		return
+	label.visible = false
+	var parent: Node = label.get_parent()
+	if parent != null:
+		parent.remove_child(label)
+	label.queue_free()
+
+
+## 按真实成员格集合与水盆归属构造整船渲染分组签名（不含水量），
+## 供 CabinWaterFX 判断分组是否过期；放这里仅供自检对齐使用。
+func get_badge_row_count() -> int:
+	return _badge_rows.size()
+
+
+func _compute_group_signature_for_targets(targets: Dictionary) -> String:
+	var parts: Array[String] = []
+	var keys: Array = targets.keys()
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y < b.y if a.y != b.y else a.x < b.x)
+	for value: Variant in keys:
+		var cell := value as Vector2i
+		parts.append("%d:%d" % [cell.y * 1000 + cell.x, int((targets[cell] as Dictionary).basin)])
+	return "|".join(parts)
+
+
+## 视野局部矩形（已按 Camera2D 缩放/平移与 GridView 自身变换换算，并扣除顶部 HUD 遮挡）。
+func _visible_badge_local_rect() -> Rect2:
+	if not is_inside_tree():
+		return Rect2()
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return Rect2()
+	var vp_size: Vector2 = get_viewport_rect().size
+	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
+		return Rect2()
+	var p0: Vector2 = viewport_point_to_local(Vector2.ZERO)
+	var p1: Vector2 = viewport_point_to_local(vp_size)
+	var rect := Rect2(
+		Vector2(minf(p0.x, p1.x), minf(p0.y, p1.y)),
+		Vector2(absf(p1.x - p0.x), absf(p1.y - p0.y))
+	)
+	if rect.size.x <= 0.001 or rect.size.y <= 0.001:
+		return Rect2()
+	var hud_px: float = SandboxHud.get_total_height()
+	if hud_px > 0.0:
+		var hud_local: Vector2 = viewport_point_to_local(Vector2(0.0, hud_px))
+		rect.position.y = maxf(rect.position.y, hud_local.y)
+		rect.size.y = maxf(rect.end.y - rect.position.y, 0.0)
+	if rect.size.x <= 0.001 or rect.size.y <= 0.001:
+		return Rect2()
+	return rect
+
+
+func _px_per_local() -> float:
+	if is_inside_tree():
+		var gt: Transform2D = get_global_transform_with_canvas()
+		var gt_scale: Vector2 = gt.get_scale()
+		var s: float = maxf(absf(gt_scale.x), absf(gt_scale.y))
+		if s > 0.001:
+			return s
+	var local_scale: float = maxf(absf(scale.x), absf(scale.y))
+	if local_scale > 0.001:
+		return local_scale
+	return 1.0
+
+
+## 优先锚定视野内最左上角真实有水格；其次视野内属于该组的其他有效格；整组离开视野返回 (-1,-1) 隐藏。
+## 有水判定严格来自逻辑真实 cell_fills（group.wet_cells），绝不使用 FX 插值水面。
+func _display_group_anchor_cell(group: FloodSystem.WaterDisplayGroup) -> Vector2i:
+	if group == null or group.cells.is_empty() or _grid == null:
+		return Vector2i(-1, -1)
+	var vis: Rect2 = _visible_badge_local_rect()
+	var has_vis: bool = vis.size.x > 0.001 and vis.size.y > 0.001
+	if not group.wet_cells.is_empty():
+		var wet_cell: Vector2i = _pick_top_left_visible_cell(group.wet_cells, vis, has_vis)
+		if wet_cell.x >= 0:
+			return wet_cell
+	return _pick_top_left_visible_cell(group.cells, vis, has_vis)
+
+
+func _pick_top_left_visible_cell(cells: Array[Vector2i], vis: Rect2, has_vis: bool) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	for cell: Vector2i in cells:
+		if has_vis and not vis.intersects(_grid.cell_to_world_rect(cell)):
+			continue
+		if best.x < 0 or cell.y < best.y or (cell.y == best.y and cell.x < best.x):
 			best = cell
 	return best
 
 
-func _make_basin_water_label(compartment_id: int, basin_key: int) -> Label:
-	var label: Label = _make_water_label(-1)
-	var trend_label: Label = label.get_node_or_null("TrendLabel") as Label
-	if trend_label != null:
-		_water_basin_trends[basin_key] = trend_label
+## 结构欠支楼层归属：每层选该层最左侧有效显示组；同一显示组覆盖多个欠支层时去重楼层列表。
+func _compute_support_shortfall_owners(groups: Array[FloodSystem.WaterDisplayGroup]) -> Dictionary:
+	var result: Dictionary = {}
+	_support_badge_owners.clear()
+	if _ops == null or _ops.physics == null or _grid == null:
+		return result
+	var floors: Array[int] = _ops.physics.get_structural_shortfall_floors()
+	if floors.is_empty():
+		return result
+	for floor_index: int in floors:
+		var best_key: String = ""
+		var best_min_x: int = 999999
+		for group: FloodSystem.WaterDisplayGroup in groups:
+			var min_x: int = 999999
+			for cell: Vector2i in group.cells:
+				if _grid.deck_index(cell.y) == floor_index:
+					min_x = mini(min_x, cell.x)
+			if min_x == 999999:
+				continue
+			if best_key == "" or min_x < best_min_x or (min_x == best_min_x and group.key < best_key):
+				best_key = group.key
+				best_min_x = min_x
+		if best_key != "":
+			_support_badge_owners[floor_index] = best_key
+			if not result.has(best_key):
+				result[best_key] = []
+			(result[best_key] as Array).append(floor_index)
+	for key: Variant in result.keys():
+		(result[key] as Array).sort()
+	return result
+
+
+## 过载缓冲归属：按 circuit_state(cell) > 0 的设备所在显示组归并，同组取最长剩余时间。
+func _compute_buffer_seconds_by_group(groups: Array[FloodSystem.WaterDisplayGroup]) -> Dictionary:
+	var result: Dictionary = {}
+	if _flood == null:
+		return result
+	var cell_to_key: Dictionary = {}
+	var comp_to_key: Dictionary = {}
+	for group: FloodSystem.WaterDisplayGroup in groups:
+		comp_to_key[group.compartment_id] = group.key
+		for cell: Vector2i in group.cells:
+			cell_to_key[cell] = group.key
+	var cells_to_check: Dictionary = {}
+	for p: Vector2i in _flood.get_sources().keys():
+		cells_to_check[p] = true
+	for load_cell: Variant in _flood.get_load_cells():
+		if load_cell is Vector2i:
+			cells_to_check[load_cell as Vector2i] = true
+	for cell_var: Variant in cells_to_check.keys():
+		var cell: Vector2i = cell_var as Vector2i
+		var seconds_left: float = _flood.circuit_state(cell)
+		if seconds_left <= 0.0:
+			continue
+		var group_key: String = str(cell_to_key.get(cell, ""))
+		if group_key == "":
+			var comp: FloodSystem.Compartment = _flood.get_compartment_at(cell)
+			if comp != null:
+				group_key = str(comp_to_key.get(comp.id, ""))
+		if group_key == "":
+			continue
+		if seconds_left > float(result.get(group_key, 0.0)):
+			result[group_key] = seconds_left
+	return result
+
+
+func _support_badge_text() -> String:
+	if _ops == null or _ops.physics == null:
+		return ""
+	var physics: ShipPhysics = _ops.physics
+	var rules: Dictionary = physics.get_support_config()
+	if rules.is_empty():
+		return ""
+	var badge_text: String = physics.get_support_badge()
+	var multiplier: float = float(rules.get("undersupported_hole_weight", 1.45))
+	return "%s ×%.2f" % [badge_text, multiplier]
+
+
+func _measure_support_badge_size(text: String) -> Vector2:
+	if text == "":
+		return Vector2.ZERO
+	var font: Font = ThemeDB.fallback_font
+	if font == null:
+		return Vector2(float(text.length()) * 8.0, 18.0) + Vector2(10.0, 7.0)
+	var text_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
+	return text_size + Vector2(10.0, 7.0)
+
+
+func _make_breaker_buffer_row_label() -> Label:
+	var label: Label = Label.new()
+	label.name = "BreakerBufferBadge"
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 11)
+	label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78, 1.0))
+	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	label.add_theme_constant_override("outline_size", 2)
+	var badge: StyleBoxFlat = StyleBoxFlat.new()
+	badge.bg_color = Color(0.10, 0.28, 0.46, 0.92)
+	badge.border_color = Color(0.50, 0.85, 1.0, 0.90)
+	badge.set_border_width_all(1)
+	badge.set_corner_radius_all(4)
+	badge.content_margin_left = 6.0
+	badge.content_margin_right = 6.0
+	badge.content_margin_top = 2.0
+	badge.content_margin_bottom = 2.0
+	label.add_theme_stylebox_override("normal", badge)
+	label.visible = false
 	return label
 
 
-func _free_basin_label(basin_key: int) -> void:
-	if _water_basin_labels.has(basin_key):
-		var label: Label = _water_basin_labels[basin_key] as Label
-		if is_instance_valid(label):
-			label.queue_free()
-		_water_basin_labels.erase(basin_key)
-	_water_basin_trends.erase(basin_key)
+func _update_breaker_buffer_row_label(label: Label, seconds_left: float) -> void:
+	if label == null or not is_instance_valid(label) or _flood == null:
+		return
+	label.text = "过载缓冲 %.1fs" % seconds_left
+	var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
+	if badge != null:
+		if seconds_left <= 5.0:
+			badge.bg_color = Color(0.52, 0.24, 0.05, 0.94)
+			badge.border_color = Color(1.0, 0.68, 0.22, 0.96)
+		else:
+			badge.bg_color = Color(0.10, 0.28, 0.46, 0.92)
+			badge.border_color = Color(0.50, 0.85, 1.0, 0.90)
+	# 预留稳定文字宽度（以最大缓冲时长量宽），避免倒计时每 0.1s 抖动。
+	var reserve_sec: float = maxf(_flood.get_value("overload_buffer_sec"), seconds_left)
+	var reserve_text: String = "过载缓冲 %.1fs" % reserve_sec
+	label.custom_minimum_size = Vector2.ZERO
+	var prev_text: String = label.text
+	label.text = reserve_text
+	var reserved_size: Vector2 = label.get_minimum_size()
+	label.text = prev_text
+	var cur_size: Vector2 = label.get_minimum_size()
+	var stable_size := Vector2(maxf(reserved_size.x, cur_size.x), maxf(reserved_size.y, cur_size.y))
+	label.custom_minimum_size = stable_size
+	label.size = stable_size
+
+
+## 唯一角标行布局：主百分比 → 结构欠支 → 过载缓冲，固定横排、垂直居中、净距 >= 6 屏幕像素；
+## 右侧空间不足时整体左移整行，绝不把徽章换行或挪到其他舱室。
+func _layout_cabin_badge_row(row: Dictionary) -> void:
+	var main_label: Label = row.get("main_label", null) as Label
+	if main_label == null or not is_instance_valid(main_label):
+		return
+	var px_scale: float = _px_per_local()
+	var gap_local: float = 6.0 / maxf(px_scale, 0.01)
+	var main_rect := Rect2(main_label.position, main_label.size)
+	var support_rect := Rect2()
+	var buffer_rect := Rect2()
+	var support_text: String = str(row.get("support_text", ""))
+	var has_support: bool = support_text != "" and not (row.get("owned_shortfall_floors", []) as Array).is_empty()
+	var support_size: Vector2 = _measure_support_badge_size(support_text) if has_support else Vector2.ZERO
+	var cursor_x: float = main_rect.end.x + gap_local
+	if has_support:
+		var y: float = main_rect.position.y + (main_rect.size.y - support_size.y) * 0.5
+		support_rect = Rect2(Vector2(cursor_x, y), support_size)
+		cursor_x = support_rect.end.x + gap_local
+	var buffer_label: Label = row.get("buffer_label", null) as Label
+	var buffer_sec: float = float(row.get("buffer_seconds", 0.0))
+	if buffer_sec > 0.0 and buffer_label != null and is_instance_valid(buffer_label):
+		var b_size: Vector2 = buffer_label.size if buffer_label.size.x > 0.0 else buffer_label.get_minimum_size()
+		var y: float = main_rect.position.y + (main_rect.size.y - b_size.y) * 0.5
+		buffer_rect = Rect2(Vector2(cursor_x, y), b_size)
+	# 右侧空间不足：整行统一向左平移，保持内部次序与净距。
+	var last_end_x: float = main_rect.end.x
+	if has_support:
+		last_end_x = maxf(last_end_x, support_rect.end.x)
+	if buffer_rect.size.x > 0.0:
+		last_end_x = maxf(last_end_x, buffer_rect.end.x)
+	var vis: Rect2 = _visible_badge_local_rect()
+	if vis.size.x > 0.001:
+		var pad_local: float = 4.0 / maxf(px_scale, 0.01)
+		var right_limit: float = vis.end.x - pad_local
+		if last_end_x > right_limit:
+			var shift: float = last_end_x - right_limit
+			main_rect.position.x -= shift
+			support_rect.position.x -= shift
+			buffer_rect.position.x -= shift
+		var left_limit: float = vis.position.x + pad_local
+		if main_rect.position.x < left_limit:
+			var shift_right: float = left_limit - main_rect.position.x
+			main_rect.position.x += shift_right
+			support_rect.position.x += shift_right
+			buffer_rect.position.x += shift_right
+	main_label.position = main_rect.position
+	if has_support:
+		var support_label_dummy: Variant = null
+		row["support_rect"] = support_rect
+	else:
+		row["support_rect"] = Rect2()
+	if buffer_rect.size.x > 0.0 and buffer_label != null and is_instance_valid(buffer_label):
+		buffer_label.position = buffer_rect.position
+		row["buffer_rect"] = buffer_rect
+	else:
+		row["buffer_rect"] = Rect2()
+	row["main_rect"] = main_rect
+	if buffer_label != null and is_instance_valid(buffer_label) and buffer_sec > 0.0:
+		buffer_label.visible = true
+
+
+func _rebuild_badge_compat_indexes() -> void:
+	_water_labels.clear()
+	_water_trend_labels.clear()
+	_water_basin_labels.clear()
+	_water_basin_trends.clear()
+	_comp_basin_keys.clear()
+	_breaker_buffer_label = null
+	var best_buffer_sec: float = 0.0
+	var comp_keys: Dictionary = {}
+	var comp_primary_wet: Dictionary = {}
+	for key: Variant in _badge_rows.keys():
+		var row: Dictionary = _badge_rows[key] as Dictionary
+		var comp_id: int = int(row.get("compartment_id", -1))
+		if comp_id < 0:
+			continue
+		var main_label: Label = row.get("main_label", null) as Label
+		if main_label == null or not is_instance_valid(main_label):
+			continue
+		_water_basin_labels[key] = main_label
+		var trend_label: Label = row.get("trend_label", null) as Label
+		if trend_label != null and is_instance_valid(trend_label):
+			_water_basin_trends[key] = trend_label
+		if not comp_keys.has(comp_id):
+			comp_keys[comp_id] = []
+		(comp_keys[comp_id] as Array).append(key)
+		# 主查询索引优先选有水显示组，其次任意首个有效组。
+		var is_wet: bool = bool(row.get("wet", false))
+		var is_primary: bool = not _water_labels.has(comp_id)
+		if is_primary:
+			comp_primary_wet[comp_id] = is_wet
+		elif is_wet and not bool(comp_primary_wet.get(comp_id, false)):
+			is_primary = true
+		if is_primary:
+			_water_labels[comp_id] = main_label
+			_water_trend_labels[comp_id] = trend_label
+			comp_primary_wet[comp_id] = is_wet
+		var buffer_label: Label = row.get("buffer_label", null) as Label
+		var buffer_sec: float = float(row.get("buffer_seconds", 0.0))
+		if buffer_label != null and is_instance_valid(buffer_label) and buffer_label.visible and buffer_sec > best_buffer_sec:
+			best_buffer_sec = buffer_sec
+			_breaker_buffer_label = buffer_label
+	for comp_id: Variant in comp_keys.keys():
+		_comp_basin_keys[comp_id] = comp_keys[comp_id]
+
+
+func get_support_badge_entries() -> Array[Dictionary]:
+	var entries: Array[Dictionary] = []
+	if _badge_rows.is_empty():
+		_refresh_cabin_badge_rows()
+	var support_text: String = _support_badge_text()
+	for key: Variant in _badge_rows.keys():
+		var row: Dictionary = _badge_rows[key] as Dictionary
+		var owned: Array = row.get("owned_shortfall_floors", []) as Array
+		if owned.is_empty():
+			continue
+		var rect: Rect2 = row.get("support_rect", Rect2()) as Rect2
+		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+			continue
+		# 同一显示组覆盖多个欠支楼层时相同欠支状态去重，只绘制一个角标。
+		var floors: Array[int] = []
+		for floor_var: Variant in owned:
+			floors.append(int(floor_var))
+		entries.append({
+			"floor_index": floors[0],
+			"floor_indices": floors,
+			"text": support_text,
+			"rect": rect,
+		})
+	return entries
+
+
+func get_support_badge_rect(floor_index: int) -> Rect2:
+	for key: Variant in _badge_rows.keys():
+		var row: Dictionary = _badge_rows[key] as Dictionary
+		var owned: Array = row.get("owned_shortfall_floors", []) as Array
+		if owned.has(floor_index):
+			return row.get("support_rect", Rect2()) as Rect2
+	return Rect2()
 
 
 func _make_water_label(compartment_id: int = -1) -> Label:
@@ -1244,16 +1675,6 @@ func _free_compartment_water(compartment_id: int) -> void:
 			if is_instance_valid(line):
 				line.queue_free()
 		_water_surface_lines.erase(compartment_id)
-	if _water_labels.has(compartment_id):
-		var label: Label = _water_labels[compartment_id]
-		if is_instance_valid(label) and not _water_basin_labels.values().has(label):
-			label.queue_free()
-		_water_labels.erase(compartment_id)
-	_water_trend_labels.erase(compartment_id)
-	if _comp_basin_keys.has(compartment_id):
-		for basin_key: Variant in (_comp_basin_keys[compartment_id] as Array):
-			_free_basin_label(int(basin_key))
-		_comp_basin_keys.erase(compartment_id)
 
 
 func _water_color(level: float) -> Color:
@@ -1361,10 +1782,8 @@ func _process(delta: float) -> void:
 	_update_backdrop_fit()
 	# 轻量 [E] 意图浮动提示每帧同步。
 	_update_interact_prompt()
-	if _breaker_buffer_label != null and is_instance_valid(_breaker_buffer_label) and _breaker_buffer_label.visible and _flood != null and _grid != null:
-		var breakers: Array[Vector2i] = _flood.get_breaker_cells()
-		if not breakers.is_empty():
-			_position_breaker_buffer_badge(breakers[0])
+	# 相机平移/缩放/窗口变化时重新计算角标锚点与整行布局；不再将过载缓冲钉到 breakers[0]。
+	_update_badge_anchor_for_view()
 	_update_water_danger_pulse()
 	_update_feedback_visuals()
 	_update_atmosphere_layers()
@@ -1402,20 +1821,27 @@ func _add_breaker_corner_accents(parent: Control, box_size: Vector2) -> void:
 ## >= 80% 黎明扣耐久红线：水位标签边框轻度呼吸高亮。
 func _update_water_danger_pulse() -> void:
 	var wave: float = 0.5 + 0.5 * sin(_flash_time * 5.0)
-	var seen: Dictionary = {}
-	for source: Dictionary in [_water_basin_labels, _water_labels]:
-		for key: Variant in source.keys():
-			var label: Label = source[key] as Label
-			if label == null or not is_instance_valid(label) or seen.has(label):
-				continue
-			seen[label] = true
-			if not label.visible:
-				continue
-			if int(label.get_meta("water_tier", 0)) < 4:
-				continue
-			var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
-			if badge != null:
-				badge.border_color = WATER_TIER4_BORDER.lerp(WATER_TIER4_BORDER_BRIGHT, wave)
+	for key: Variant in _badge_rows.keys():
+		var row: Dictionary = _badge_rows[key] as Dictionary
+		var label: Label = row.get("main_label", null) as Label
+		if label == null or not is_instance_valid(label) or not label.visible:
+			continue
+		if int(label.get_meta("water_tier", 0)) < 4:
+			continue
+		var badge: StyleBoxFlat = label.get_theme_stylebox("normal") as StyleBoxFlat
+		if badge != null:
+			badge.border_color = WATER_TIER4_BORDER.lerp(WATER_TIER4_BORDER_BRIGHT, wave)
+
+
+func _update_badge_anchor_for_view() -> void:
+	if _flood == null or _water_label_layer == null:
+		return
+	var vis: Rect2 = _visible_badge_local_rect()
+	var key: String = "%.2f,%.2f,%.2f,%.2f|%.4f" % [vis.position.x, vis.position.y, vis.size.x, vis.size.y, _px_per_local()]
+	if key == _last_badge_view_key:
+		return
+	_last_badge_view_key = key
+	_refresh_cabin_badge_rows()
 
 
 ## 按水电核心的合闸进度刷新塞钱箱读条（视图零状态，归零时同步隐藏读条）。
@@ -1439,9 +1865,11 @@ func _on_flood_updated(_max_level: float, _tripped: bool) -> void:
 
 
 func _on_topology_changed(_count: int) -> void:
+	# 拓扑变化立即失效旧角标（隐藏 + 移出场景树 + queue_free），再按新显示组重建。
+	_invalidate_all_badge_rows()
+	_last_badge_view_key = ""
 	refresh_water()
 	_rebuild_breaker_alert()
-	_refresh_breaker_buffer_badge()
 	_refresh_block_art()
 	_refresh_redundant_pump_badges()
 	_refresh_atmosphere()
@@ -1463,75 +1891,14 @@ func _on_overload_buffer_updated(_seconds_left: float) -> void:
 
 
 func _build_breaker_buffer_label() -> void:
-	if _breaker_layer == null:
-		return
-	_breaker_buffer_label = Label.new()
-	_breaker_buffer_label.name = "BreakerBufferBadge"
-	_breaker_buffer_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_breaker_buffer_label.add_theme_font_size_override("font_size", 11)
-	_breaker_buffer_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.78, 1.0))
-	_breaker_buffer_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
-	_breaker_buffer_label.add_theme_constant_override("outline_size", 2)
-	var badge: StyleBoxFlat = StyleBoxFlat.new()
-	badge.bg_color = Color(0.10, 0.28, 0.46, 0.92)
-	badge.border_color = Color(0.50, 0.85, 1.0, 0.90)
-	badge.set_border_width_all(1)
-	badge.set_corner_radius_all(4)
-	badge.content_margin_left = 6.0
-	badge.content_margin_right = 6.0
-	badge.content_margin_top = 2.0
-	badge.content_margin_bottom = 2.0
-	_breaker_buffer_label.add_theme_stylebox_override("normal", badge)
-	_breaker_buffer_label.visible = false
-	_breaker_layer.add_child(_breaker_buffer_label)
+	# 4.5A：过载缓冲胶囊由唯一角标总线按显示组动态创建，不再预先挂一个依附 breakers[0] 的单例标签。
+	pass
 
 
 func _refresh_breaker_buffer_badge() -> void:
-	if _breaker_buffer_label == null or not is_instance_valid(_breaker_buffer_label):
+	if _flood == null or _grid == null:
 		return
-	if _flood == null or _grid == null or _power_tripped:
-		_breaker_buffer_label.visible = false
-		return
-	var seconds_left: float = _flood.get_overload_buffer_timer()
-	if seconds_left <= 0.0:
-		_breaker_buffer_label.visible = false
-		return
-	var breakers: Array[Vector2i] = _flood.get_breaker_cells()
-	if breakers.is_empty():
-		_breaker_buffer_label.visible = false
-		return
-	var anchor: Vector2i = breakers[0]
-	_breaker_buffer_label.text = "过载缓冲 %.1fs" % seconds_left
-	var badge: StyleBoxFlat = _breaker_buffer_label.get_theme_stylebox("normal") as StyleBoxFlat
-	if badge != null:
-		if seconds_left <= 5.0:
-			badge.bg_color = Color(0.52, 0.24, 0.05, 0.94)
-			badge.border_color = Color(1.0, 0.68, 0.22, 0.96)
-		else:
-			badge.bg_color = Color(0.10, 0.28, 0.46, 0.92)
-			badge.border_color = Color(0.50, 0.85, 1.0, 0.90)
-	_breaker_buffer_label.size = Vector2.ZERO
-	_breaker_buffer_label.size = _breaker_buffer_label.get_minimum_size()
-	_position_breaker_buffer_badge(anchor)
-	_breaker_buffer_label.visible = true
-
-
-func _position_breaker_buffer_badge(anchor: Vector2i) -> void:
-	if _breaker_buffer_label == null or not is_instance_valid(_breaker_buffer_label) or _grid == null:
-		return
-	var cell_size: float = float(_grid.cell_size)
-	var target_pos: Vector2 = Vector2(
-		(float(anchor.x) + 0.5) * cell_size - _breaker_buffer_label.size.x * 0.5,
-		float(anchor.y) * cell_size - _breaker_buffer_label.size.y - 6.0
-	)
-	var clamped_pos: Vector2 = _clamp_local_label_to_viewport(_breaker_buffer_label, target_pos)
-	if _interact_prompt_label != null and is_instance_valid(_interact_prompt_label) and _interact_prompt_label.visible:
-		var buffer_rect: Rect2 = Rect2(clamped_pos, _breaker_buffer_label.size).grow(3.0)
-		var prompt_rect: Rect2 = Rect2(_interact_prompt_label.position, _interact_prompt_label.size)
-		if buffer_rect.intersects(prompt_rect):
-			target_pos.y = _interact_prompt_label.position.y - _breaker_buffer_label.size.y - 4.0
-			clamped_pos = _clamp_local_label_to_viewport(_breaker_buffer_label, target_pos)
-	_breaker_buffer_label.position = clamped_pos
+	_refresh_cabin_badge_rows()
 
 
 func _build_interact_prompt() -> void:
@@ -1669,68 +2036,87 @@ func has_visible_water_surface_line(compartment_id: int) -> bool:
 	return false
 
 
-## 某个分舱主水位百分比标签坐标（自检用）。
+## 某个分舱主水位百分比标签坐标（自检用）；从唯一角标总线读取可见有效标签。
 func get_water_label_position(compartment_id: int) -> Vector2:
-	if not _water_labels.has(compartment_id):
-		return Vector2(-9999.0, -9999.0)
-	var label: Label = _water_labels[compartment_id] as Label
-	if not is_instance_valid(label):
+	var label: Label = _water_labels.get(compartment_id, null) as Label
+	if label == null or not is_instance_valid(label) or not label.visible:
 		return Vector2(-9999.0, -9999.0)
 	return label.position
 
 
-## 某个分舱主水位百分比标签矩形（视图局部坐标，自检与角标避让用）。
+## 某个分舱主水位百分比标签矩形（视图局部坐标，自检与角标布局用）。
 func get_water_label_rect(compartment_id: int) -> Rect2:
-	if not _water_labels.has(compartment_id):
-		return Rect2()
-	var label: Label = _water_labels[compartment_id] as Label
-	if not is_instance_valid(label) or not label.visible:
+	var label: Label = _water_labels.get(compartment_id, null) as Label
+	if label == null or not is_instance_valid(label) or not label.visible:
 		return Rect2()
 	var size: Vector2 = label.size if label.size.x > 0.0 and label.size.y > 0.0 else label.get_minimum_size()
 	return Rect2(label.position, size)
 
 
-## 当前全部可见水位百分比标签矩形（视图局部坐标，供结构欠支角标避让）。
+## 当前全部可见水位百分比标签矩形（视图局部坐标，仅来自唯一角标总线有效行）。
 func get_water_label_rects() -> Array[Rect2]:
 	var result: Array[Rect2] = []
-	for key: Variant in _water_basin_labels.keys():
-		var label: Label = _water_basin_labels[key] as Label
+	for key: Variant in _badge_rows.keys():
+		var row: Dictionary = _badge_rows[key] as Dictionary
+		var label: Label = row.get("main_label", null) as Label
 		if label == null or not is_instance_valid(label) or not label.visible:
 			continue
-		var size: Vector2 = label.size if label.size.x > 0.0 and label.size.y > 0.0 else label.get_minimum_size()
-		if size.x <= 0.0 or size.y <= 0.0:
-			continue
-		result.append(Rect2(label.position, size))
+		var rect: Rect2 = row.get("main_rect", Rect2()) as Rect2
+		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+			rect = Rect2(label.position, label.size if label.size.x > 0.0 else label.get_minimum_size())
+		if rect.size.x > 0.0 and rect.size.y > 0.0:
+			result.append(rect)
 	return result
 
 
-## 当前全部可见水位百分比标签控件（供其它覆盖层只读避让）。
+## 当前全部可见水位百分比标签控件（只读查询）。
 func get_all_water_labels() -> Array[Label]:
 	var result: Array[Label] = []
-	for key: Variant in _water_basin_labels.keys():
-		var label: Label = _water_basin_labels[key] as Label
+	for key: Variant in _badge_rows.keys():
+		var row: Dictionary = _badge_rows[key] as Dictionary
+		var label: Label = row.get("main_label", null) as Label
 		if label != null and is_instance_valid(label) and label.visible:
 			result.append(label)
 	return result
 
 
-## 某个分舱按独立水盆划分的标签信息（自检用）。
+## 某个分舱按显示组划分的标签信息（自检用）。
 func get_water_basin_label_info(compartment_id: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	for key: Variant in _water_basin_labels.keys():
-		var label: Label = _water_basin_labels[key] as Label
-		if label == null or not is_instance_valid(label):
+	for key: Variant in _badge_rows.keys():
+		var row: Dictionary = _badge_rows[key] as Dictionary
+		if int(row.get("compartment_id", -1)) != compartment_id:
 			continue
-		if int(label.get_meta("compartment_id", -1)) != compartment_id:
+		var label: Label = row.get("main_label", null) as Label
+		if label == null or not is_instance_valid(label) or not label.visible:
 			continue
-		var size: Vector2 = label.size if label.size.x > 0.0 and label.size.y > 0.0 else label.get_minimum_size()
+		var rect: Rect2 = row.get("main_rect", Rect2()) as Rect2
+		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+			rect = Rect2(label.position, label.size if label.size.x > 0.0 else label.get_minimum_size())
 		result.append({
-			"basin_key": int(key),
+			"basin_key": str(key),
+			"display_group_key": str(row.get("key", key)),
+			"anchor_cell": row.get("anchor_cell", Vector2i(-1, -1)),
+			"wet": bool(row.get("wet", false)),
+			"floor_indices": (row.get("floor_indices", []) as Array).duplicate(),
+			"generation": int(row.get("generation", _badge_generation)),
 			"text": label.text,
 			"position": label.position,
-			"rect": Rect2(label.position, size),
-			"basin_index": int(label.get_meta("basin_index", -1)),
+			"rect": rect,
+			"basin_index": 0 if bool(row.get("wet", false)) else 1,
 		})
+	return result
+
+
+## 全部角标行只读快照（自检用）。
+func get_cabin_badge_rows() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for key: Variant in _badge_rows.keys():
+		var row: Dictionary = _badge_rows[key] as Dictionary
+		var main_label: Label = row.get("main_label", null) as Label
+		if main_label == null or not is_instance_valid(main_label) or not main_label.visible:
+			continue
+		result.append(row.duplicate())
 	return result
 
 
@@ -1772,57 +2158,54 @@ func get_interact_prompt_global_rect() -> Rect2:
 
 
 func get_water_label_style(compartment_id: int) -> StyleBoxFlat:
-	if not _water_labels.has(compartment_id):
-		return null
-	var label: Label = _water_labels[compartment_id] as Label
-	if not is_instance_valid(label):
+	var label: Label = _water_labels.get(compartment_id, null) as Label
+	if label == null or not is_instance_valid(label) or not label.visible:
 		return null
 	return label.get_theme_stylebox("normal") as StyleBoxFlat
 
 
 func get_water_label_font_color(compartment_id: int) -> Color:
-	if not _water_labels.has(compartment_id):
-		return Color.WHITE
-	var label: Label = _water_labels[compartment_id] as Label
-	if not is_instance_valid(label):
+	var label: Label = _water_labels.get(compartment_id, null) as Label
+	if label == null or not is_instance_valid(label) or not label.visible:
 		return Color.WHITE
 	return label.get_theme_color("font_color")
 
 
 func get_water_trend_text(compartment_id: int) -> String:
-	if not _water_trend_labels.has(compartment_id):
-		return ""
-	var trend_label: Label = _water_trend_labels[compartment_id] as Label
-	if not is_instance_valid(trend_label) or not trend_label.visible:
+	var trend_label: Label = _water_trend_labels.get(compartment_id, null) as Label
+	if trend_label == null or not is_instance_valid(trend_label) or not trend_label.visible:
 		return ""
 	return trend_label.text
 
 
 func get_water_trend_color(compartment_id: int) -> Color:
-	if not _water_trend_labels.has(compartment_id):
-		return Color.WHITE
-	var trend_label: Label = _water_trend_labels[compartment_id] as Label
-	if not is_instance_valid(trend_label):
+	var trend_label: Label = _water_trend_labels.get(compartment_id, null) as Label
+	if trend_label == null or not is_instance_valid(trend_label) or not trend_label.visible:
 		return Color.WHITE
 	return trend_label.get_theme_color("font_color")
 
 
 func get_breaker_buffer_text() -> String:
-	if _breaker_buffer_label == null or not is_instance_valid(_breaker_buffer_label):
+	if _breaker_buffer_label == null or not is_instance_valid(_breaker_buffer_label) or not _breaker_buffer_label.visible:
 		return ""
 	return _breaker_buffer_label.text
 
 
 func is_breaker_buffer_visible() -> bool:
-	return _breaker_buffer_label != null and is_instance_valid(_breaker_buffer_label) and _breaker_buffer_label.visible
+	if _breaker_buffer_label != null and is_instance_valid(_breaker_buffer_label) and _breaker_buffer_label.visible:
+		return true
+	for key: Variant in _badge_rows.keys():
+		var row: Dictionary = _badge_rows[key] as Dictionary
+		var buffer_label: Label = row.get("buffer_label", null) as Label
+		if buffer_label != null and is_instance_valid(buffer_label) and buffer_label.visible:
+			return true
+	return false
 
 
 ## 某个分舱的水位百分比标签文本（自检与调试用）。
 func get_water_label_text(compartment_id: int) -> String:
-	if not _water_labels.has(compartment_id):
-		return ""
-	var label: Label = _water_labels[compartment_id]
-	if not is_instance_valid(label):
+	var label: Label = _water_labels.get(compartment_id, null) as Label
+	if label == null or not is_instance_valid(label) or not label.visible:
 		return ""
 	return label.text
 

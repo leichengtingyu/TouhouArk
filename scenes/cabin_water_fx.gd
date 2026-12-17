@@ -41,6 +41,11 @@ var _had_pours: bool = false
 var _pour_total: int = 0
 ## 上一次拓扑快照的隔墙（V-Edge）接缝，用于识别「本次被拆除的 V-Edge」。
 var _known_bulkheads: Dictionary = {}
+## 渲染分组签名：按真实成员格集合与水盆归属构造。成员格或盆间连通关系变化即重建分组，
+## 连续抽水/注水期间签名稳定，绝不逐帧重置插值轨迹。
+var _group_signature: String = ""
+## 本帧真实流动事件覆盖的洞口脚位：真实事件优先，兼容兜底扫描跳过这些洞口避免重复水柱。
+var _event_pour_feet: Dictionary = {}
 
 
 func setup(grid: GridModel, view: GridView, flood: FloodSystem, player: Node2D = null, crew_layer: Node2D = null) -> void:
@@ -140,7 +145,9 @@ func sync_now() -> void:
 	_prev_targets = _target_fill_map(targets)
 	_initialized = true
 	_topology_dirty = false
+	_group_signature = _compute_group_signature(targets)
 	_pours.clear()
+	_event_pour_feet.clear()
 	_wading.clear()
 	_remember_bulkhead_snapshot()
 	_ensure_texture()
@@ -148,8 +155,22 @@ func sync_now() -> void:
 	_hide_base_water()
 	if _flood != null:
 		_flood.clear_overflow_spills()
+		_flood.clear_water_transfers()
 	if _pour_layer != null:
 		_pour_layer.queue_redraw()
+
+
+## 按水盆归属构造整船规范签名：只含成员格与归属，不含水量，
+## 因此连续抽水/注水不会触发重建；湿盆合并/拆分、干湿归属变化会立即判定分组过期。
+func _compute_group_signature(targets: Dictionary) -> String:
+	var parts: Array[String] = []
+	var keys: Array = targets.keys()
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y < b.y if a.y != b.y else a.x < b.x)
+	for value: Variant in keys:
+		var cell := value as Vector2i
+		parts.append("%d:%d" % [cell.y * 1000 + cell.x, int((targets[cell] as Dictionary).basin)])
+	return "|".join(parts)
 
 
 func _compute_targets() -> Dictionary:
@@ -273,11 +294,18 @@ func advance(delta: float) -> void:
 	_elapsed += dt
 	_update_energy(dt)
 	var targets := _compute_targets()
+	var signature := _compute_group_signature(targets)
+	var regroup := _topology_dirty or signature != _group_signature
 	if _topology_dirty:
 		_topology_dirty = false
+	if regroup:
+		_group_signature = signature
+	# 真实流动事件优先消费：重力下泄、回填与高位溢流统一按 FloodSystem 记录的洞口续期水柱。
+	_event_pour_feet.clear()
+	_consume_water_transfer_pours()
+	if regroup:
 		_spawn_pours_for(targets)
 		_rebuild_groups_after_topology(targets)
-	_consume_overflow_spill_pours()
 	_update_wading(dt)
 	if _groups.is_empty() and not targets.is_empty():
 		_rebuild_groups_after_topology(targets)
@@ -293,12 +321,63 @@ func advance(delta: float) -> void:
 		group["t"] = minf(float(group["t"]) + dt / maxf(_interpolate_seconds, 0.001), 1.0)
 		var eased: float = float(group["t"]) * float(group["t"]) * (3.0 - 2.0 * float(group["t"]))
 		group["volume"] = lerpf(float(group["from"]), float(group["to"]), eased)
+	# 插值收敛且确认当前物理水盆一致后，合并拓扑过渡期的临时分组，保证每盆仅一个连续水柱。
+	if _all_groups_converged() and not _groups_match_basins(targets):
+		_rebuild_canonical_groups(targets)
 	_rebuild_states(targets)
 	_prev_targets = _target_fill_map(targets)
 	_advance_pours(dt)
 	_ensure_texture()
 	_refresh_fill_texture(targets)
 	_hide_base_water()
+
+
+func _all_groups_converged() -> bool:
+	for group: Dictionary in _groups:
+		if float(group["t"]) < 0.999:
+			return false
+	return true
+
+
+func _groups_match_basins(targets: Dictionary) -> bool:
+	var basin_set: Dictionary = {}
+	for cell_var: Variant in targets.keys():
+		var cell: Vector2i = cell_var as Vector2i
+		basin_set[int((targets[cell] as Dictionary).get("basin", -2))] = true
+	if basin_set.size() != _groups.size():
+		return false
+	for group: Dictionary in _groups:
+		var cells: Array = group["cells"] as Array
+		if cells.is_empty():
+			return false
+		var first_basin: int = int((targets.get(cells[0] as Vector2i, {}) as Dictionary).get("basin", -3))
+		for cell_var: Variant in cells:
+			var cell: Vector2i = cell_var as Vector2i
+			if int((targets.get(cell, {}) as Dictionary).get("basin", -3)) != first_basin:
+				return false
+	return true
+
+
+func _rebuild_canonical_groups(targets: Dictionary) -> void:
+	var by_basin := {}
+	for cell_var: Variant in targets.keys():
+		var cell: Vector2i = cell_var as Vector2i
+		var basin_id: int = int((targets[cell] as Dictionary).get("basin", -2))
+		if not by_basin.has(basin_id):
+			by_basin[basin_id] = []
+		(by_basin[basin_id] as Array).append(cell)
+	var rebuilt: Array[Dictionary] = []
+	var basin_keys: Array = by_basin.keys()
+	basin_keys.sort()
+	for basin_id: Variant in basin_keys:
+		var cells: Array[Vector2i] = []
+		var volume: float = 0.0
+		for value: Variant in by_basin[basin_id]:
+			var cell := value as Vector2i
+			cells.append(cell)
+			volume += float((targets[cell] as Dictionary).get("fill", 0.0))
+		rebuilt.append(_make_group(cells, volume, volume))
+	_groups = rebuilt
 
 
 func _update_energy(dt: float) -> void:
@@ -349,31 +428,45 @@ func _remember_bulkhead_snapshot() -> void:
 		_known_bulkheads[key] = true
 
 
-## 高位溢流：消费 FloodSystem 液面结算记录的敞开豁口溢流，
-## 在豁口正下方单格生成重力倾泻水柱（与既有 H-Edge 倾泻同款表现，不越格）。
-func _consume_overflow_spill_pours() -> void:
+## 统一消费 FloodSystem 真实跨层水体流动事件（普通重力下泄 / 回填 / 高位溢流 / 多层连续下泄）。
+## 水柱起始格固定为 foot + Vector2i.DOWN；同一洞口连续供水时复用既有水柱、续期寿命与流量，
+## 保留动画相位，绝不重置为完全透明；停止供水后由既有寿命自然平滑淡出并移除。
+func _consume_water_transfer_pours() -> void:
 	if _flood == null:
 		return
-	var spills: Dictionary = _flood.consume_overflow_spills()
-	if spills.is_empty():
+	var transfers: Dictionary = _flood.consume_water_transfers()
+	if transfers.is_empty():
 		return
-	var active := {}
-	for cell: Vector2i in get_active_pour_cells():
-		active[cell] = true
-	var feet: Array = spills.keys()
+	var feet: Array = transfers.keys()
 	feet.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		return a.x < b.x if a.x != b.x else a.y < b.y)
+	# 以洞口脚位为键索引当前活动的竖直水柱（cell = foot + DOWN）。
+	var active_by_foot := {}
+	for effect: Dictionary in _pours:
+		if (effect.direction as Vector2i) != Vector2i.DOWN:
+			continue
+		var pour_cell: Vector2i = effect.cell as Vector2i
+		active_by_foot[Vector2i(pour_cell.x, pour_cell.y - 1)] = effect
 	for foot_var: Variant in feet:
 		var foot: Vector2i = foot_var as Vector2i
-		var lower_cell: Vector2i = foot + Vector2i.DOWN
-		if active.has(lower_cell):
+		var event: Dictionary = transfers[foot_var] as Dictionary
+		var volume: float = float(event.get("volume", 0.0))
+		if volume <= 0.0:
 			continue
-		var comp_id: int = -1
-		var compartment: FloodSystem.Compartment = _flood.get_compartment_at(lower_cell)
-		if compartment != null:
-			comp_id = compartment.id
+		_event_pour_feet[foot] = true
+		var existing: Dictionary = active_by_foot.get(foot, {}) as Dictionary
+		if not existing.is_empty():
+			# 同一洞口连续收到事件：续期寿命，必要时轻微回拨进度保持可见，绝不闪断。
+			existing["duration"] = float(existing["t"]) + maxf(_pour_seconds, 0.05)
+			var progress: float = float(existing["t"]) / maxf(float(existing["duration"]), 0.001)
+			if progress > 0.85:
+				existing["t"] = 0.85 * float(existing["duration"])
+			existing["volume"] = volume
+			continue
+		var lower_cell: Vector2i = foot + Vector2i.DOWN
+		var comp_id: int = int(event.get("compartment_id", -1))
 		_append_pour(lower_cell, Vector2i.DOWN, comp_id)
-		active[lower_cell] = true
+		active_by_foot[foot] = _pours[_pours.size() - 1]
 
 
 ## H-Edge 倾泻：仅对 open 豁口、上下格同舱、上格排水且下格承接/空域的列生成。
@@ -388,6 +481,9 @@ func _spawn_h_edge_pours(targets: Dictionary) -> void:
 		return a.x < b.x if a.x != b.x else a.y < b.y)
 	for foot: Vector2i in feet:
 		if not _grid.has_h_edge(foot) or not _grid.open_floors.has(foot):
+			continue
+		# 真实流动事件优先：本帧已由 FloodSystem 事件覆盖的洞口不再走前后差值兜底，避免重复水柱。
+		if _event_pour_feet.has(foot):
 			continue
 		var upper_cell: Vector2i = foot
 		var lower_cell: Vector2i = foot + Vector2i.DOWN
@@ -511,14 +607,16 @@ func _refresh_fill_texture(targets: Dictionary) -> void:
 			continue
 		var exposed: float = 0.0
 		var above_cell: Vector2i = cell + Vector2i.UP
-		var above_state: Dictionary = _states.get(above_cell, {})
-		var above_target: Dictionary = targets.get(above_cell, {})
+		var above_state: Dictionary = _states.get(above_cell, {}) as Dictionary
 		if value < 0.9995:
 			exposed = 1.0
-		elif above_state.is_empty() or float(above_state.value) <= 0.0001:
+		elif not _vertically_open_between(cell, above_cell):
+			# 上方被实体楼板/阻水卡封死：这不是真实暴露液面，绝不当成连续水柱的起点。
+			exposed = 0.0
+		elif above_state.is_empty() or float(above_state.get("value", 0.0)) <= 0.0001:
 			exposed = 1.0
-		elif not above_target.is_empty() and int(above_target.comp) != int(state.comp):
-			exposed = 1.0
+		else:
+			exposed = 0.0
 		var wading_value: float = clampf(float(_wading.get(cell, 0.0)), 0.0, 1.0)
 		_fill_image.set_pixel(local.x, local.y, Color(
 			clampf(value, 0.0, 1.0), clampf(float(state.level) / 100.0, 0.0, 1.0), exposed, wading_value))
@@ -555,10 +653,11 @@ func _draw_pours() -> void:
 		var start: Vector2
 		var end: Vector2
 		if direction.y > 0:
-			# 起于 H-Edge 下沿（豁口正下方单格顶边），沿该列落到下层实时水面。
+			# 起于 H-Edge 下沿（豁口正下方单格顶边），沿该列逐段落到真实水面；
+			# 下层水面接近洞口时水柱自然缩短，绝不强制画 10px 穿板段。
 			start = Vector2(center.x, rect.position.y)
 			var drop_y: float = _downward_surface_y(effect, start.y)
-			end = Vector2(center.x, maxf(drop_y, start.y + 10.0))
+			end = Vector2(center.x, drop_y)
 		elif direction.y < 0:
 			start = Vector2(center.x, rect.end.y)
 			end = Vector2(center.x, minf(surface_y, start.y - 10.0))
@@ -568,6 +667,9 @@ func _draw_pours() -> void:
 		else:
 			start = Vector2(rect.end.x, surface_y)
 			end = Vector2(minf(center.x, start.x - 10.0), surface_y)
+		var length: float = start.distance_to(end)
+		if length < 1.5:
+			continue
 		var progress: float = clampf(float(effect.t) / maxf(float(effect.duration), 0.001), 0.0, 1.0)
 		var alpha: float = sin(clampf(progress, 0.0, 1.0) * PI)
 		alpha = clampf(alpha * 1.2, 0.0, 1.0)
@@ -579,7 +681,6 @@ func _draw_pours() -> void:
 		_pour_layer.draw_line(start, end, Color(0.56, 0.90, 1.0, 0.72 * alpha), width + 1.0, true)
 		_pour_layer.draw_line(start, end, Color(1.0, 0.97, 0.88, 0.80 * alpha), maxf(width - 2.4, 1.0), true)
 		# 沿水柱的断续白沫。
-		var length: float = start.distance_to(end)
 		var segments: int = maxi(int(length / 9.0), 1)
 		for i: int in range(segments):
 			var ratio: float = (float(i) + 0.5) / float(segments)
@@ -597,25 +698,38 @@ func _draw_pours() -> void:
 			_pour_layer.draw_circle(p, 1.6, Color(0.92, 0.98, 1.0, 0.55 * alpha))
 
 
-## 沿 effect.cell 所在列向下扫描同一分舱的连续格，返回最上层实时水面 Y；
-## 整列仍为空时返回该列连续舱格的底边，水柱不会越出被拆开的单格列。
+## 从真实洞口下沿开始沿当前列逐格向下扫描：
+## 遇到有水格以当前渲染液面为终点；遇到实体楼板、阻水卡、无效格立即停止；
+## 遇到下一层合法 open H-Edge 才继续下降。同舱不保证本列连通，因此逐段检查实际竖直阻水边。
 func _downward_surface_y(effect: Dictionary, start_y: float) -> float:
-	var probe: Vector2i = effect.cell
-	var comp_id: int = int(effect.get("comp", -1))
+	var probe: Vector2i = effect.cell as Vector2i
 	var deepest_bottom: float = start_y
-	while true:
-		var state: Dictionary = _states.get(probe, {})
-		if state.is_empty():
-			break
-		if comp_id >= 0 and int(state.get("comp", -1)) != comp_id:
-			break
-		var rect: Rect2 = _grid.cell_to_world_rect(probe)
-		deepest_bottom = rect.end.y
+	while _grid.is_in_bounds(probe):
+		var state: Dictionary = _states.get(probe, {}) as Dictionary
 		var fill: float = clampf(float(state.get("value", 0.0)), 0.0, 1.0)
+		var rect: Rect2 = _grid.cell_to_world_rect(probe)
 		if fill > 0.0001:
 			return rect.position.y + rect.size.y * (1.0 - fill)
-		probe += Vector2i.DOWN
+		deepest_bottom = rect.end.y
+		var below: Vector2i = probe + Vector2i.DOWN
+		if not _grid.is_in_bounds(below):
+			break
+		if _grid.deck_index(probe.y) != _grid.deck_index(below.y) \
+				and not (_grid.has_h_edge(probe) and _grid.open_floors.has(probe)):
+			break
+		if _grid.blocks_water_at(below):
+			break
+		probe = below
 	return deepest_bottom
+
+
+## 两格之间的实际竖直透水判定：跨楼层必须经过合法 open H-Edge，层内不得被阻水卡封死。
+func _vertically_open_between(upper: Vector2i, lower: Vector2i) -> bool:
+	if _grid == null or lower != upper + Vector2i.DOWN:
+		return false
+	if _grid.deck_index(upper.y) != _grid.deck_index(lower.y):
+		return _grid.has_h_edge(upper) and _grid.open_floors.has(upper)
+	return not _grid.blocks_water_at(lower) and not _grid.blocks_water_at(upper)
 
 
 func get_rendered_fill(cell: Vector2i) -> float:

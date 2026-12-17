@@ -4,7 +4,6 @@ extends Node2D
 
 const FONT_SIZE := 11
 const BADGE_PADDING := 5.0
-const BADGE_OFFSET := Vector2(4.0, 4.0)
 const PREVIEW_OFFSET := Vector2(4.0, -18.0)
 const WATER_LABEL_GAP := 6.0
 
@@ -89,72 +88,23 @@ func _draw() -> void:
 			Color(0.98, 0.82, 0.42, 0.95), Color(0.98, 0.96, 0.84, 1.0))
 
 
-## 结构与承重角标绘制布局（含与水位百分比标签的避让，纯计算，自检可直接查询）。
+## 结构与承重角标绘制布局：最终位置统一由 GridView 唯一角标总线提供，本层只负责按矩形绘制。
 func _floor_badge_entries() -> Array[Dictionary]:
+	if _grid == null or _ops == null or _ops.physics == null or _view == null:
+		return []
 	var entries: Array[Dictionary] = []
-	if _grid == null or _ops == null or _ops.physics == null:
-		return entries
-	var physics: ShipPhysics = _ops.physics
-	var rules: Dictionary = physics.get_support_config()
-	if rules.is_empty():
-		return entries
-	var cell_size: float = float(_grid.cell_size)
-	var badge_text: String = physics.get_support_badge()
-	var multiplier: float = float(rules.get("undersupported_hole_weight", 1.45))
-	var text: String = "%s ×%.2f" % [badge_text, multiplier]
-	for floor_index: int in physics.get_structural_shortfall_floors():
-		var decks: Array[M2DeckOps.DeckInfo] = _ops.get_decks()
-		if floor_index < 0 or floor_index >= decks.size():
-			continue
-		var deck: M2DeckOps.DeckInfo = decks[floor_index]
-		var columns: Array[int] = _ops.get_built_columns(floor_index)
-		if columns.is_empty():
-			continue
-		var pos := Vector2(float(columns.front()) * cell_size, float(deck.window_row) * cell_size) + BADGE_OFFSET
-		var box: Rect2 = _badge_rect(text, pos)
-		box = _avoid_water_label_rects(box)
-		entries.append({
-			"floor_index": floor_index,
-			"text": text,
-			"rect": box,
-		})
+	for entry: Dictionary in _view.get_support_badge_entries():
+		var rect: Rect2 = entry.get("rect", Rect2()) as Rect2
+		if rect.size.x > 0.0 and rect.size.y > 0.0:
+			entries.append(entry)
 	return entries
 
 
-## 若角标与任意可见水位百分比标签过近/重叠，则优先水平并排到标签右侧；
-## 右侧空间不足时改为垂直错位到标签下方，保持 >= WATER_LABEL_GAP 的净间距。
-func _avoid_water_label_rects(initial: Rect2) -> Rect2:
-	if _view == null or _grid == null:
-		return initial
-	var labels: Array[Rect2] = _view.get_water_label_rects()
-	if labels.is_empty():
-		return initial
-	var box := initial
-	var max_width: float = float(_grid.width) * float(_grid.cell_size)
-	for _pass in 8:
-		var hit: Rect2 = Rect2()
-		var found := false
-		for label_rect: Rect2 in labels:
-			if box.grow(3.0).intersects(label_rect):
-				hit = label_rect
-				found = true
-				break
-		if not found:
-			break
-		var shifted_right := Rect2(Vector2(maxf(box.position.x, hit.end.x + WATER_LABEL_GAP), box.position.y), box.size)
-		if shifted_right.end.x <= max_width - 4.0:
-			box = shifted_right
-		else:
-			box = Rect2(Vector2(box.position.x, maxf(box.position.y, hit.end.y + WATER_LABEL_GAP)), box.size)
-	return box
-
-
-## 某层结构欠支角标的绘制外框（视图局部坐标）；无欠支返回空 Rect2。
+## 某层结构欠支角标的绘制外框（视图局部坐标，与 GridView 实际绘制位置一致）；无欠支返回空 Rect2。
 func get_floor_badge_rect(floor_index: int) -> Rect2:
-	for entry: Dictionary in _floor_badge_entries():
-		if int(entry["floor_index"]) == floor_index:
-			return entry["rect"] as Rect2
-	return Rect2()
+	if _view == null:
+		return Rect2()
+	return _view.get_support_badge_rect(floor_index)
 
 
 ## 全部结构欠支角标的绘制条目（floor_index / text / rect）。

@@ -330,11 +330,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _fallback_right_pressed:
 			if motion_event.position.distance_to(_fallback_right_press_pos) > CameraRig.RIGHT_DRAG_THRESHOLD_PX:
 				_fallback_right_dragged = true
-		var hover := pick_target(motion_event.position)
+		var picked: Dictionary = _pick_target_explicit(motion_event.position)
+		var hover: Vector2i = picked["cell"] as Vector2i
+		var hover_edge: StringName = picked["edge"] as StringName
 		if not (motion_event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 			stroke.clear()
 		if stroke.visited.is_empty() or stroke.visited.has(hover):
-			_update_preview_at_cell(hover)
+			_update_preview_at_cell(hover, hover_edge)
 		stroke.extend_to(hover, _paint_cell)
 		return
 
@@ -344,12 +346,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			stroke.clear()
 			if not mouse_event.pressed:
 				return
-			var cell := pick_target(mouse_event.position)
-			_update_preview_at_cell(cell)
+			var picked_click: Dictionary = _pick_target_explicit(mouse_event.position)
+			var cell: Vector2i = picked_click["cell"] as Vector2i
+			var click_edge: StringName = picked_click["edge"] as StringName
+			_update_preview_at_cell(cell, click_edge)
 			var card := preview_card()
 			if (_mode in TOOL_MODES and _mode not in [BuildMode.REMOVE, BuildMode.TOGGLE_FLOOR, BuildMode.BUILD_PARTITION]) or (card != null and card.traits.has("passive_sponge")):
 				stroke.begin(cell)
-			_build_at(cell)
+			_build_at(cell, click_edge)
 			return
 		# 鼠标右键彻底不再承担删除操作；无 CameraRig 时回退处理轻点取消工具。
 		if mouse_event.button_index == MOUSE_BUTTON_RIGHT and not _has_active_camera_rig():
@@ -368,9 +372,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _paint_cell(cell: Vector2i) -> void:
 	if _mode == BuildMode.BUILD_PLATFORM and _grid.is_platform(_ops.platform_target(cell)):
 		return
-	_update_preview_at_cell(cell)
-	if get_preview_state(cell).state == PreviewState.OK:
-		_build_at(cell)
+	var edge: StringName = _picked_removal_edge(cell) if _mode == BuildMode.REMOVE else &""
+	_update_preview_at_cell(cell, edge)
+	if get_preview_state(cell, edge).state == PreviewState.OK:
+		_build_at(cell, edge)
 
 
 func _has_active_camera_rig() -> bool:
@@ -383,7 +388,7 @@ func _has_active_camera_rig() -> bool:
 
 
 ## 按当前模式在目标格执行建造（NONE 无工具态不执行任何放置或拆除）。
-func _build_at(cell: Vector2i) -> void:
+func _build_at(cell: Vector2i, picked_edge: StringName = &"") -> void:
 	match _mode:
 		BuildMode.NONE:
 			return
@@ -403,7 +408,7 @@ func _build_at(cell: Vector2i) -> void:
 			_try_build_partition(cell)
 		BuildMode.REMOVE:
 			if _ops != null:
-				_try_remove_m2(cell)
+				_try_remove_m2(cell, picked_edge)
 			else:
 				remove_at(cell)
 		_:
@@ -459,40 +464,78 @@ var _remove_edge_kind: StringName
 
 
 func pick_target(point: Vector2) -> Vector2i:
+	return _pick_target_explicit(point)["cell"] as Vector2i
+
+
+## 统一拾取入口：显式返回 {cell, edge}。悬停、预览、点击共用同一份拾取语义，
+## 内部薄墙命中后直接携带 REMOVE_PARTITION，禁止再降级为普通甲板拆除判定。
+func _pick_target_explicit(point: Vector2) -> Dictionary:
 	var local := _view.viewport_point_to_local(point)
 	var cell := _grid.world_to_cell(local)
 	_remove_edge_kind = &""
 	if _ops == null:
-		return cell
+		return {"cell": cell, "edge": &""}
 	if _mode == BuildMode.BUILD_LADDER:
-		return _ops.ladder_head(cell)
+		return {"cell": _ops.ladder_head(cell), "edge": &""}
 	if _mode == BuildMode.BUILD_PLATFORM:
-		return cell
+		return {"cell": cell, "edge": &""}
 	if _mode == BuildMode.TOGGLE_FLOOR:
-		return cell if cell == _grid.floor_cell(cell) else cell + Vector2i.UP
-	var local_x := local.x / _grid.cell_size - cell.x
-	var seam := _grid.floor_cell(cell) + Vector2i(int(local_x >= 0.5), 0)
+		var floor_cursor: Vector2i = cell if cell == _grid.floor_cell(cell) else cell + Vector2i.UP
+		return {"cell": floor_cursor, "edge": &""}
 	if _mode == BuildMode.BUILD_PARTITION:
-		return seam
+		var local_x_part := local.x / float(_grid.cell_size) - cell.x
+		var seam_part := _grid.floor_cell(cell) + Vector2i(int(local_x_part >= 0.5), 0)
+		return {"cell": seam_part, "edge": &""}
 	if _mode == BuildMode.REMOVE:
-		var line_y := roundi(local.y / _grid.cell_size)
-		var horizontal := Vector2i(cell.x, line_y - 1)
-		var dx := absf(local.x / _grid.cell_size - seam.x)
-		var dy := absf(local.y / _grid.cell_size - line_y)
-		var wall := dx <= 0.25 and _grid.bulkheads.has(seam)
-		if dy <= 0.25 and (not wall or dy < dx):
-			if _grid.is_platform(horizontal):
-				_remove_edge_kind = M2DeckOps.REMOVE_PLATFORM
-			elif _grid.has_h_edge(horizontal) and not _grid.open_floors.has(horizontal):
-				_remove_edge_kind = M2DeckOps.REMOVE_FLOOR
-			if _remove_edge_kind != &"":
-				_remove_edge_cell = horizontal
-				return horizontal
-		if wall:
-			_remove_edge_kind = M2DeckOps.REMOVE_PARTITION
+		return _pick_removal_target(point)
+	return {"cell": cell, "edge": &""}
+
+
+## 拆除模式显式拾取：按鼠标到最近竖直接缝与水平接缝的距离判定，
+## 距离优先、等距优先薄墙；薄墙命中使用 floor_cell 归一化上下两格并检查 has_v_edge/bulkheads。
+func _pick_removal_target(point: Vector2) -> Dictionary:
+	var local := _view.viewport_point_to_local(point)
+	var cell := _grid.world_to_cell(local)
+	_remove_edge_cell = Vector2i(-1, -1)
+	_remove_edge_kind = &""
+	if _ops == null or _grid == null:
+		return {"cell": cell, "edge": &""}
+	var cs: float = float(_grid.cell_size)
+	var local_x_cells: float = local.x / cs
+	var local_y_cells: float = local.y / cs
+	var frac_x: float = local_x_cells - float(cell.x)
+	var seam: Vector2i = _grid.floor_cell(cell) + Vector2i(int(frac_x >= 0.5), 0)
+	var wall_tolerance: float = maxf(0.25, (CabinEdgesView.THICKNESS * 0.5 + 6.0) / maxf(cs, 1.0))
+	var dx_wall: float = absf(local_x_cells - float(seam.x))
+	var wall_hit: bool = dx_wall <= wall_tolerance and _grid.has_v_edge(seam) and _grid.bulkheads.has(seam)
+	var line_y: int = roundi(local_y_cells)
+	var horizontal := Vector2i(cell.x, line_y - 1)
+	var dy_horiz: float = absf(local_y_cells - float(line_y))
+	var horizontal_edge: StringName = &""
+	if dy_horiz <= wall_tolerance:
+		if _grid.is_platform(horizontal):
+			horizontal_edge = M2DeckOps.REMOVE_PLATFORM
+		elif _grid.has_h_edge(horizontal) and not _grid.open_floors.has(horizontal):
+			horizontal_edge = M2DeckOps.REMOVE_FLOOR
+	var horizontal_hit: bool = horizontal_edge != &""
+	# 水平与竖直接缝交叉：距离优先；等距优先薄墙。
+	if wall_hit and horizontal_hit:
+		if dx_wall <= dy_horiz:
 			_remove_edge_cell = seam
-			return seam
-	return cell
+			_remove_edge_kind = M2DeckOps.REMOVE_PARTITION
+			return {"cell": seam, "edge": M2DeckOps.REMOVE_PARTITION}
+		_remove_edge_cell = horizontal
+		_remove_edge_kind = horizontal_edge
+		return {"cell": horizontal, "edge": horizontal_edge}
+	if wall_hit:
+		_remove_edge_cell = seam
+		_remove_edge_kind = M2DeckOps.REMOVE_PARTITION
+		return {"cell": seam, "edge": M2DeckOps.REMOVE_PARTITION}
+	if horizontal_hit:
+		_remove_edge_cell = horizontal
+		_remove_edge_kind = horizontal_edge
+		return {"cell": horizontal, "edge": horizontal_edge}
+	return {"cell": cell, "edge": &""}
 
 
 func _mouse_cell() -> Vector2i:
@@ -535,25 +578,27 @@ func _update_preview() -> void:
 	_update_preview_at_cell(_mouse_cell())
 
 
-func _update_preview_at_cell(cell: Vector2i) -> void:
+func _update_preview_at_cell(cell: Vector2i, picked_edge: StringName = &"") -> void:
 	if _grid == null or _view == null:
 		return
+	if _mode == BuildMode.REMOVE and picked_edge == &"":
+		picked_edge = _picked_removal_edge(cell)
 	if _mode == BuildMode.BUILD_PLATFORM and _ops != null:
 		cell = _ops.platform_target(cell)
 	if not _enabled or _mode == BuildMode.NONE:
 		_view.hide_preview()
-		_emit_preview(PreviewState.OK, cell, OK, M2DeckOps.DETAIL_NONE)
+		_emit_preview(PreviewState.OK, cell, OK, M2DeckOps.DETAIL_NONE, picked_edge)
 		return
 	if not _grid.is_in_bounds(cell) and _mode != BuildMode.BUILD_PARTITION:
 		_view.hide_preview()
-		_emit_preview(PreviewState.BAD, cell, GridModel.REASON_OUT_OF_BOUNDS, M2DeckOps.DETAIL_NONE)
+		_emit_preview(PreviewState.BAD, cell, GridModel.REASON_OUT_OF_BOUNDS, M2DeckOps.DETAIL_NONE, picked_edge)
 		return
 	if _mode == BuildMode.FURNITURE and _current_definition() == null:
 		_view.hide_preview()
 		return
 
-	var preview: Dictionary = get_preview_state(cell)
-	var edge := _picked_removal_edge(cell)
+	var preview: Dictionary = get_preview_state(cell, picked_edge)
+	var edge: StringName = picked_edge
 	if edge != &"" or _mode in [BuildMode.TOGGLE_FLOOR, BuildMode.BUILD_PARTITION, BuildMode.BUILD_PLATFORM]:
 		var vertical := edge == M2DeckOps.REMOVE_PARTITION or _mode == BuildMode.BUILD_PARTITION
 		var removing := edge != &"" or (_mode == BuildMode.BUILD_PARTITION and _grid.bulkheads.has(cell)) \
@@ -566,18 +611,18 @@ func _update_preview_at_cell(cell: Vector2i) -> void:
 		int(preview["state"]),
 		cell,
 		StringName(preview["reason"]),
-		StringName(preview["detail"])
+		StringName(preview["detail"]),
+		edge
 	)
 
 
 ## 目标格在当前模式下的预览语义：{state, reason, detail, cost, affordable, origin, size}。
-## - 绿色（PreviewState.OK）：位置与结构合法，且当前废料 >= 建造成本；
-## - 琥珀黄（PreviewState.NO_SCRAP）：位置与结构完全合法，但当前废料不足；
-## - 红色（PreviewState.BAD）：结构违规、越界或被占用。
-func get_preview_state(cell: Vector2i) -> Dictionary:
+func get_preview_state(cell: Vector2i, picked_edge: StringName = &"") -> Dictionary:
+	if _mode == BuildMode.REMOVE and picked_edge == &"":
+		picked_edge = _picked_removal_edge(cell)
 	if _mode == BuildMode.BUILD_PLATFORM and _ops != null:
 		cell = _ops.platform_target(cell)
-	var shape: Dictionary = _preview_shape(cell)
+	var shape: Dictionary = _preview_shape(cell, picked_edge)
 	var result: Dictionary = {
 		"state": PreviewState.BAD,
 		"reason": OK,
@@ -593,11 +638,11 @@ func get_preview_state(cell: Vector2i) -> Dictionary:
 
 	var reason: StringName = OK
 	if _mode == BuildMode.REMOVE:
-		var info: Dictionary = _removal_info_at(cell)
+		var info: Dictionary = _removal_info_at(cell, picked_edge)
 		reason = StringName(info["reason"])
 		result["detail"] = StringName(info.get("detail", M2DeckOps.DETAIL_NONE))
 	else:
-		reason = _check_current_mode(cell)
+		reason = _check_current_mode(cell, picked_edge)
 	result["reason"] = reason
 
 	var cost: int = _mode_cost(cell)
@@ -669,7 +714,7 @@ func get_support_preview_warning(cell: Vector2i) -> String:
 
 
 ## 当前模式下预览框的落点与尺寸。
-func _preview_shape(cell: Vector2i) -> Dictionary:
+func _preview_shape(cell: Vector2i, picked_edge: StringName = &"") -> Dictionary:
 	var origin: Vector2i = cell
 	var size: Vector2i = Vector2i(1, 1)
 	match _mode:
@@ -683,13 +728,13 @@ func _preview_shape(cell: Vector2i) -> Dictionary:
 					origin = box.position
 					size = box.size
 		BuildMode.REMOVE:
-			var ids: Array = _removal_info_at(cell).get("occupant_ids", [])
+			var ids: Array = _removal_info_at(cell, picked_edge).get("occupant_ids", [])
 			if not ids.is_empty():
 				var occ := _grid.get_occupant(ids[0])
 				var box := FurnitureSpace.visual_bounds(occ.origin, occ.size, occ.row_step)
 				origin = box.position
 				size = box.size
-			elif _ops != null and _grid.ladders.has(_ops.ladder_head(cell)) and _picked_removal_edge(cell) == &"":
+			elif _ops != null and _grid.ladders.has(_ops.ladder_head(cell)) and picked_edge == &"":
 				origin = _ops.ladder_head(cell)
 				size = Vector2i(1, 2)
 		BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER, BuildMode.BUILD_PARTITION, BuildMode.BUILD_LADDER:
@@ -734,11 +779,12 @@ func _mode_cost(cell: Vector2i) -> int:
 var deck_quote := 0
 
 
-func _emit_preview(state: int, cell: Vector2i, reason: StringName, detail: StringName) -> void:
+func _emit_preview(state: int, cell: Vector2i, reason: StringName, detail: StringName, picked_edge_kind: StringName = &"") -> void:
 	deck_quote = 0
 	if state != PreviewState.BAD and cell.x >= 0 and _mode in [BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER]:
 		deck_quote = _mode_cost(cell)
-	var key := "%d|%d,%d|%s|%s|%d" % [state, cell.x, cell.y, reason, detail, deck_quote]
+	# 缓存键显式包含工具模式与本次拾取的接缝类型：普通甲板↔薄墙、薄墙↔平台、切换 [X] 均立即刷新提示。
+	var key := "%d|%d|%d,%d|%s|%s|%d|%s" % [state, _mode, cell.x, cell.y, reason, detail, deck_quote, str(picked_edge_kind)]
 	if key == _last_preview_key:
 		return
 	_last_preview_key = key
@@ -746,7 +792,7 @@ func _emit_preview(state: int, cell: Vector2i, reason: StringName, detail: Strin
 
 
 ## 按当前模式做合法性校验。
-func _check_current_mode(cell: Vector2i) -> StringName:
+func _check_current_mode(cell: Vector2i, picked_edge: StringName = &"") -> StringName:
 	match _mode:
 		BuildMode.EXPAND_DECK:
 			if _ops == null:
@@ -784,7 +830,7 @@ func _check_current_mode(cell: Vector2i) -> StringName:
 				return M2DeckOps.ERR_WRONG_ROW
 			return _ops.check_build_upper_deck(upper.index, cell.x)
 		BuildMode.REMOVE:
-			var removal: Dictionary = _removal_info_at(cell)
+			var removal: Dictionary = _removal_info_at(cell, picked_edge)
 			return StringName(removal["reason"])
 		_:
 			var definition: BlockDefinition = _current_definition()
@@ -1247,6 +1293,9 @@ func _try_remove_m2(cell: Vector2i, edge: StringName = &"") -> bool:
 			_economy.add_spirit_jade(jade_refund, ScrapEconomy.REASON_REFUND)
 
 	EventBus.grid_changed.emit()
+	# 拆除成功立即重算同格预览并清除旧提示，不必等待下一次鼠标移动。
+	if _mode == BuildMode.REMOVE and _enabled and _has_mouse_hover:
+		_update_preview_at_cell(cell, &"")
 	if removed_support > 0.0 and _ops != null and _ops.physics != null:
 		var introduced_shortfall: bool = false
 		for floor_index: int in _ops.physics.get_structural_shortfall_floors():
@@ -1298,6 +1347,10 @@ func _furniture_refund(block_id: StringName) -> int:
 
 
 func _on_grid_changed() -> void:
+	# 拆除成功、撤销、网格变化后立即清除预览去重缓存，保证同一坐标重新计算提示。
+	_last_preview_key = ""
+	_remove_edge_kind = &""
+	_remove_edge_cell = Vector2i(-1, -1)
 	if _view != null:
 		_view.sync_block_visual_positions()
 		_view.refresh_cells()

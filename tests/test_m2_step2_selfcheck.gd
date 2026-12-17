@@ -1078,14 +1078,16 @@ func _test_p0_power_water_atrium_hotfix() -> void:
 	_check("有水盆地百分比标签锚定在底层工舱实际有水区域左上湿格 x=2（不再被干燥上层拽走）",
 		label_pos.x >= expected_wet_col + 4.0 and label_pos.x < expected_wet_col + float(_grid.cell_size)
 		and label_pos.y >= float(7 * _grid.cell_size) and label_pos.y < float(8 * _grid.cell_size))
-	var dry_basin_at_top := false
-	for info: Dictionary in _view.get_water_basin_label_info(merged_comp.id):
+	var merged_label_infos: Array[Dictionary] = _view.get_water_basin_label_info(merged_comp.id)
+	var extra_dry_label_at_top := false
+	for info: Dictionary in merged_label_infos:
 		var info_pos: Vector2 = info["position"] as Vector2
 		if str(info["text"]) == "0%" and (info_pos.x >= float(4 * _grid.cell_size)
 				and info_pos.x < float(5 * _grid.cell_size) and info_pos.y >= float(5 * _grid.cell_size)
 				and info_pos.y < float(6 * _grid.cell_size)):
-			dry_basin_at_top = true
-	_check("干燥二层房间保留独立 0% 房间标注", dry_basin_at_top)
+			extra_dry_label_at_top = true
+	_check("干燥 2F 扩展层归入 1F 湿盆后不再额外生成 0% 房间标注",
+		not extra_dry_label_at_top and merged_label_infos.size() == 1)
 
 
 ## N1 夜间水电决策信息与交互意图打磨：空间距离优先 E 键仲裁 + 同格等距合闸破平 + 净速率趋势 + 15s 缓冲读数。
