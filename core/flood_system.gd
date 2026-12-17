@@ -441,62 +441,42 @@ func _settle_compartment(room: Compartment, seed: Dictionary) -> void:
 		if components.is_empty():
 			continue
 
-		# 阶段 1：检查高程严格高于 y 的上方积水，按重力可直达路径落入本行尚未满的水盆。
+		# 阶段 1：检查高程严格高于 y 的上方积水，优先沿正下方直落路径灌入最近的单个目标水盆。
+		# 严禁跨越中间干燥中转层向被 V-Edge 隔开的另一侧低洼水盆按容量比例均分瞬移；
+		# 整股水只交给单一主承接盆，超出其容量的部分由阶段 2/3 经上层漫溢与既有溢流逻辑进入其他水盆。
 		var comp_sets: Array[Dictionary] = []
-		var comp_free: Array[float] = []
 		var comp_pull: Array[float] = []
-		var any_free := false
 		for comp_var: Variant in components:
 			var comp_cells: Array = comp_var as Array
 			var cset: Dictionary = {}
-			var cvol: float = 0.0
 			for c_var: Variant in comp_cells:
 				var c: Vector2i = c_var as Vector2i
 				cset[c] = true
-				cvol += float(avail.get(c, 0.0))
-			var free_cap: float = maxf(float(comp_cells.size()) - cvol, 0.0)
 			comp_sets.append(cset)
-			comp_free.append(free_cap)
 			comp_pull.append(0.0)
-			if free_cap > WATER_EPS:
-				any_free = true
 
-		if any_free:
-			var upper_sources: Array[Vector2i] = []
-			for u_var: Variant in avail.keys():
-				var u: Vector2i = u_var as Vector2i
-				if u.y < y and float(avail[u]) > WATER_EPS:
-					upper_sources.append(u)
-			if not upper_sources.is_empty():
-				upper_sources.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-					return a.y > b.y if a.y != b.y else a.x < b.x)
-				for u: Vector2i in upper_sources:
-					var u_avail: float = float(avail.get(u, 0.0))
-					if u_avail <= WATER_EPS:
-						continue
-					# 升级为可追溯下泄路径：每个可达承接盆都拿到真实路径，按实际经过的洞口记录流动事件。
-					var reachable_indices: Array[int] = []
-					var reachable_paths: Array = []
-					var total_free: float = 0.0
-					for ci: int in range(components.size()):
-						if comp_free[ci] <= WATER_EPS:
-							continue
-						var drop_path := _find_gravity_path(room, u, comp_sets[ci], y)
-						if drop_path.is_empty():
-							continue
-						reachable_indices.append(ci)
-						reachable_paths.append(drop_path)
-						total_free += comp_free[ci]
-					if reachable_indices.is_empty() or total_free <= WATER_EPS:
-						continue
-					var pull_sum: float = minf(u_avail, total_free)
-					avail[u] = u_avail - pull_sum
-					for path_idx: int in range(reachable_indices.size()):
-						var ci: int = reachable_indices[path_idx]
-						var share: float = pull_sum * (comp_free[ci] / total_free)
-						comp_pull[ci] = comp_pull[ci] + share
-						comp_free[ci] = maxf(comp_free[ci] - share, 0.0)
-						_record_gravity_path_events(room, reachable_paths[path_idx], share)
+		var upper_sources: Array[Vector2i] = []
+		for u_var: Variant in avail.keys():
+			var u: Vector2i = u_var as Vector2i
+			if u.y < y and float(avail[u]) > WATER_EPS:
+				upper_sources.append(u)
+		if not upper_sources.is_empty():
+			upper_sources.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+				return a.y > b.y if a.y != b.y else a.x < b.x)
+			for u: Vector2i in upper_sources:
+				var u_avail: float = float(avail.get(u, 0.0))
+				if u_avail <= WATER_EPS:
+					continue
+				var primary: Dictionary = _choose_primary_gravity_target(room, u, comp_sets, y)
+				if primary.is_empty():
+					continue
+				var primary_idx: int = int(primary.get("index", -1))
+				if primary_idx < 0 or primary_idx >= comp_pull.size():
+					continue
+				var primary_path: Array[Vector2i] = primary.get("path", []) as Array[Vector2i]
+				comp_pull[primary_idx] = comp_pull[primary_idx] + u_avail
+				avail[u] = 0.0
+				_record_gravity_path_events(room, primary_path, u_avail)
 
 		# 阶段 2：本行各水平连通水盆分别平摊，超出本行容量的水量进入溢流队列。
 		var row_overflows: Array[Dictionary] = []
@@ -605,7 +585,8 @@ func _settle_compartment(room: Compartment, seed: Dictionary) -> void:
 	_rebuild_basins(room)
 
 
-## 稳定性复核单轮：自底向上扫描，仍可沿合法下泄路径进入未满承接区的残留水量继续下放并就地均摊。
+## 稳定性复核单轮：自底向上扫描，仍可沿合法下泄路径进入单一下方承接水盆的残留水量继续下放。
+## 与阶段 1 同源：每个上方水源只认正下方最近单个主盆；主盆已满时绝不直接切换或均分到另一侧水盆。
 ## 返回本轮是否发生真实转移（无进展即退出，杜绝无限循环）；只记重力事件，不重复记溢流。
 func _settle_residual_pass(room: Compartment, avail: Dictionary, settled: Dictionary) -> bool:
 	var moved_any := false
@@ -613,7 +594,12 @@ func _settle_residual_pass(room: Compartment, avail: Dictionary, settled: Dictio
 		var row_cells: Array = room.rows.get(y, [])
 		if row_cells.is_empty():
 			continue
-		for comp_var: Variant in _find_row_components(row_cells):
+		var components: Array = _find_row_components(row_cells)
+		if components.is_empty():
+			continue
+		var comp_sets: Array[Dictionary] = []
+		var comp_free: Array[float] = []
+		for comp_var: Variant in components:
 			var comp_cells: Array = comp_var as Array
 			var cset := {}
 			var free_cap: float = 0.0
@@ -621,33 +607,76 @@ func _settle_residual_pass(room: Compartment, avail: Dictionary, settled: Dictio
 				var c: Vector2i = c_var as Vector2i
 				cset[c] = true
 				free_cap += maxf(1.0 - float(settled.get(c, 0.0)), 0.0)
-			if free_cap <= WATER_EPS:
+			comp_sets.append(cset)
+			comp_free.append(free_cap)
+		var upper_sources: Array[Vector2i] = []
+		for u_var: Variant in avail.keys():
+			var u: Vector2i = u_var as Vector2i
+			if u.y < y and float(avail.get(u, 0.0)) > WATER_EPS:
+				upper_sources.append(u)
+		if upper_sources.is_empty():
+			continue
+		upper_sources.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			return a.y > b.y if a.y != b.y else a.x < b.x)
+		for u: Vector2i in upper_sources:
+			var u_avail: float = float(avail.get(u, 0.0))
+			if u_avail <= WATER_EPS:
 				continue
-			var upper_sources: Array[Vector2i] = []
-			for u_var: Variant in avail.keys():
-				var u: Vector2i = u_var as Vector2i
-				if u.y < y and float(avail.get(u, 0.0)) > WATER_EPS:
-					upper_sources.append(u)
-			upper_sources.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
-				return a.y > b.y if a.y != b.y else a.x < b.x)
-			var pulled: float = 0.0
-			for u: Vector2i in upper_sources:
-				if free_cap - pulled <= WATER_EPS:
-					break
-				var u_avail: float = float(avail.get(u, 0.0))
-				if u_avail <= WATER_EPS:
-					continue
-				var path := _find_gravity_path(room, u, cset, y)
-				if path.is_empty():
-					continue
-				var take: float = minf(u_avail, free_cap - pulled)
-				avail[u] = u_avail - take
-				pulled += take
-				_record_gravity_path_events(room, path, take)
-				moved_any = true
-			if pulled > WATER_EPS:
-				_distribute_water_fill(comp_cells, settled, pulled)
+			var primary: Dictionary = _choose_primary_gravity_target(room, u, comp_sets, y)
+			if primary.is_empty():
+				continue
+			var ci: int = int(primary.get("index", -1))
+			if ci < 0 or ci >= components.size() or comp_free[ci] <= WATER_EPS:
+				continue
+			var take: float = minf(u_avail, comp_free[ci])
+			if take <= WATER_EPS:
+				continue
+			var path: Array[Vector2i] = primary.get("path", []) as Array[Vector2i]
+			avail[u] = u_avail - take
+			comp_free[ci] = maxf(comp_free[ci] - take, 0.0)
+			_record_gravity_path_events(room, path, take)
+			_distribute_water_fill(components[ci] as Array, settled, take)
+			moved_any = true
 	return moved_any
+
+
+## 从上方水源 src 在目标行各水平连通水盆中选出单一主承接盆：
+## 优先水平横移步数最少（正下方直落）的合法重力路径，其次路径最短并保持确定顺序。
+## 返回 {index, path}；无可达水盆返回空字典。选择时无视目标盆是否已满，避免满盆时把水改派到隔墙另一侧。
+func _choose_primary_gravity_target(
+	room: Compartment,
+	src: Vector2i,
+	comp_sets: Array[Dictionary],
+	target_y: int
+) -> Dictionary:
+	var best_index: int = -1
+	var best_path: Array[Vector2i] = []
+	var best_drift: int = 1 << 30
+	var best_len: int = 1 << 30
+	for ci: int in range(comp_sets.size()):
+		var drop_path := _find_gravity_path(room, src, comp_sets[ci], target_y)
+		if drop_path.is_empty():
+			continue
+		var drift: int = _gravity_path_horizontal_steps(drop_path)
+		var path_len: int = drop_path.size()
+		if best_index < 0 or drift < best_drift \
+				or (drift == best_drift and (path_len < best_len or (path_len == best_len and ci < best_index))):
+			best_index = ci
+			best_path = drop_path
+			best_drift = drift
+			best_len = path_len
+	if best_index < 0:
+		return {}
+	return {"index": best_index, "path": best_path}
+
+
+## 统计一条下泄路径中同层水平移动的步数（0 表示纯正下方直落）。
+func _gravity_path_horizontal_steps(path: Array[Vector2i]) -> int:
+	var steps: int = 0
+	for i: int in range(maxi(path.size() - 1, 0)):
+		if path[i].y == path[i + 1].y and path[i] != path[i + 1]:
+			steps += 1
+	return steps
 
 
 func _find_row_components(row_cells: Array) -> Array:

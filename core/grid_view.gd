@@ -231,14 +231,12 @@ var _water_trend_labels: Dictionary = {}
 var _water_basin_labels: Dictionary = {}
 var _water_basin_trends: Dictionary = {}
 var _comp_basin_keys: Dictionary = {}
-## —— 4.5A 唯一百分比角标总线 ——
+## —— 4.5A 唯一百分比角标总线（只负责室内 [百分比] 与 [过载缓冲]）——
 ## key -> 角标行记录 {key, generation, compartment_id, anchor_cell, main_label, trend_label,
-## buffer_label, main_rect, support_rect, buffer_rect, wet, level, wet_cells, cells,
-## floor_indices, owned_shortfall_floors, buffer_seconds, primary}。
+## buffer_label, main_rect, buffer_rect, wet, level, wet_cells, cells,
+## floor_indices, buffer_seconds}。
 var _badge_rows: Dictionary = {}
 var _badge_generation: int = 0
-## 本帧欠支楼层 -> 归属显示组 key（GridView 是角标行位置的唯一定夺者）。
-var _support_badge_owners: Dictionary = {}
 ## 视野签名：相机平移/缩放/窗口改变时重新计算角标锚点。
 var _last_badge_view_key: String = ""
 var _power_tripped: bool = false
@@ -1038,7 +1036,8 @@ func _update_compartment_water(compartment: FloodSystem.Compartment) -> void:
 # —— 4.5A 每舱唯一角标总线 ——
 
 ## 每轮刷新统一核销：递增 generation，按 FloodSystem 只读 WaterDisplayGroup 复用或创建唯一主标签，
-## 统一布局主百分比 → 结构欠支 → 过载缓冲（6px 净距固定横排），清除未命中的旧行并重建兼容查询索引。
+## 统一布局 [百分比] → [过载缓冲]（6px 净距固定横排），清除未命中的旧行并重建兼容查询索引。
+## 结构欠支徽章由 StructuralSupportOverlay 按真实欠支楼层独立绘制在船体外侧，绝不进入本角标行。
 func _refresh_cabin_badge_rows() -> void:
 	if _water_label_layer == null:
 		_invalidate_all_badge_rows()
@@ -1053,11 +1052,9 @@ func _refresh_cabin_badge_rows() -> void:
 	for group: FloodSystem.WaterDisplayGroup in groups:
 		if not primary_key_by_comp.has(group.compartment_id):
 			primary_key_by_comp[group.compartment_id] = group.key
-	var shortfall_owners: Dictionary = _compute_support_shortfall_owners(groups)
 	var buffer_seconds: Dictionary = _compute_buffer_seconds_by_group(groups)
 	var active_keys: Dictionary = {}
 	var cell_size: float = float(_grid.cell_size) if _grid != null else 64.0
-	var support_text: String = _support_badge_text()
 	for group: FloodSystem.WaterDisplayGroup in groups:
 		if group.key == "":
 			continue
@@ -1080,7 +1077,6 @@ func _refresh_cabin_badge_rows() -> void:
 				"trend_label": trend_label,
 				"buffer_label": null,
 				"main_rect": Rect2(),
-				"support_rect": Rect2(),
 				"buffer_rect": Rect2(),
 			}
 			_badge_rows[group.key] = row
@@ -1102,8 +1098,6 @@ func _refresh_cabin_badge_rows() -> void:
 		row["cells"] = group.cells
 		row["wet_cells"] = group.wet_cells
 		row["floor_indices"] = group.floor_indices
-		var owned_floors: Array = shortfall_owners.get(group.key, []) as Array
-		row["owned_shortfall_floors"] = owned_floors
 		var buffer_sec: float = float(buffer_seconds.get(group.key, 0.0))
 		row["buffer_seconds"] = buffer_sec
 
@@ -1153,13 +1147,7 @@ func _refresh_cabin_badge_rows() -> void:
 		)
 		main_label.visible = true
 
-		# 结构欠支文字缓存（由覆盖层按 GridView 提供的矩形绘制）。
-		if not owned_floors.is_empty():
-			row["support_text"] = support_text
-		else:
-			row["support_text"] = ""
-
-		# 过载缓冲第三顺位：同一显示组多个设备取最长剩余时间。
+		# 过载缓冲第二顺位：同一显示组多个设备取最长剩余时间。
 		if buffer_sec > 0.0:
 			if buffer_label == null or not is_instance_valid(buffer_label):
 				buffer_label = _make_breaker_buffer_row_label()
@@ -1193,7 +1181,6 @@ func _invalidate_all_badge_rows() -> void:
 	_water_basin_labels.clear()
 	_water_basin_trends.clear()
 	_comp_basin_keys.clear()
-	_support_badge_owners.clear()
 	if _breaker_buffer_label != null:
 		_breaker_buffer_label = null
 
@@ -1299,38 +1286,6 @@ func _pick_top_left_visible_cell(cells: Array[Vector2i], vis: Rect2, has_vis: bo
 	return best
 
 
-## 结构欠支楼层归属：每层选该层最左侧有效显示组；同一显示组覆盖多个欠支层时去重楼层列表。
-func _compute_support_shortfall_owners(groups: Array[FloodSystem.WaterDisplayGroup]) -> Dictionary:
-	var result: Dictionary = {}
-	_support_badge_owners.clear()
-	if _ops == null or _ops.physics == null or _grid == null:
-		return result
-	var floors: Array[int] = _ops.physics.get_structural_shortfall_floors()
-	if floors.is_empty():
-		return result
-	for floor_index: int in floors:
-		var best_key: String = ""
-		var best_min_x: int = 999999
-		for group: FloodSystem.WaterDisplayGroup in groups:
-			var min_x: int = 999999
-			for cell: Vector2i in group.cells:
-				if _grid.deck_index(cell.y) == floor_index:
-					min_x = mini(min_x, cell.x)
-			if min_x == 999999:
-				continue
-			if best_key == "" or min_x < best_min_x or (min_x == best_min_x and group.key < best_key):
-				best_key = group.key
-				best_min_x = min_x
-		if best_key != "":
-			_support_badge_owners[floor_index] = best_key
-			if not result.has(best_key):
-				result[best_key] = []
-			(result[best_key] as Array).append(floor_index)
-	for key: Variant in result.keys():
-		(result[key] as Array).sort()
-	return result
-
-
 ## 过载缓冲归属：按 circuit_state(cell) > 0 的设备所在显示组归并，同组取最长剩余时间。
 func _compute_buffer_seconds_by_group(groups: Array[FloodSystem.WaterDisplayGroup]) -> Dictionary:
 	var result: Dictionary = {}
@@ -1363,28 +1318,6 @@ func _compute_buffer_seconds_by_group(groups: Array[FloodSystem.WaterDisplayGrou
 		if seconds_left > float(result.get(group_key, 0.0)):
 			result[group_key] = seconds_left
 	return result
-
-
-func _support_badge_text() -> String:
-	if _ops == null or _ops.physics == null:
-		return ""
-	var physics: ShipPhysics = _ops.physics
-	var rules: Dictionary = physics.get_support_config()
-	if rules.is_empty():
-		return ""
-	var badge_text: String = physics.get_support_badge()
-	var multiplier: float = float(rules.get("undersupported_hole_weight", 1.45))
-	return "%s ×%.2f" % [badge_text, multiplier]
-
-
-func _measure_support_badge_size(text: String) -> Vector2:
-	if text == "":
-		return Vector2.ZERO
-	var font: Font = ThemeDB.fallback_font
-	if font == null:
-		return Vector2(float(text.length()) * 8.0, 18.0) + Vector2(10.0, 7.0)
-	var text_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
-	return text_size + Vector2(10.0, 7.0)
 
 
 func _make_breaker_buffer_row_label() -> Label:
@@ -1437,8 +1370,9 @@ func _update_breaker_buffer_row_label(label: Label, seconds_left: float) -> void
 	label.size = stable_size
 
 
-## 唯一角标行布局：主百分比 → 结构欠支 → 过载缓冲，固定横排、垂直居中、净距 >= 6 屏幕像素；
-## 右侧空间不足时整体左移整行，绝不把徽章换行或挪到其他舱室。
+## 唯一室内角标行布局：主百分比 → 过载缓冲，固定横排、垂直居中、净距 >= 6 屏幕像素；
+## 右侧限定在视野内且不得超过该层船体室内右外沿（结构欠支徽章独立绘制在船体外侧），
+## 空间不足时整体左移整行，绝不把徽章换行、挪到其他舱室或与外侧结构欠支徽章重叠。
 func _layout_cabin_badge_row(row: Dictionary) -> void:
 	var main_label: Label = row.get("main_label", null) as Label
 	if main_label == null or not is_instance_valid(main_label):
@@ -1446,49 +1380,38 @@ func _layout_cabin_badge_row(row: Dictionary) -> void:
 	var px_scale: float = _px_per_local()
 	var gap_local: float = 6.0 / maxf(px_scale, 0.01)
 	var main_rect := Rect2(main_label.position, main_label.size)
-	var support_rect := Rect2()
 	var buffer_rect := Rect2()
-	var support_text: String = str(row.get("support_text", ""))
-	var has_support: bool = support_text != "" and not (row.get("owned_shortfall_floors", []) as Array).is_empty()
-	var support_size: Vector2 = _measure_support_badge_size(support_text) if has_support else Vector2.ZERO
 	var cursor_x: float = main_rect.end.x + gap_local
-	if has_support:
-		var y: float = main_rect.position.y + (main_rect.size.y - support_size.y) * 0.5
-		support_rect = Rect2(Vector2(cursor_x, y), support_size)
-		cursor_x = support_rect.end.x + gap_local
 	var buffer_label: Label = row.get("buffer_label", null) as Label
 	var buffer_sec: float = float(row.get("buffer_seconds", 0.0))
 	if buffer_sec > 0.0 and buffer_label != null and is_instance_valid(buffer_label):
 		var b_size: Vector2 = buffer_label.size if buffer_label.size.x > 0.0 else buffer_label.get_minimum_size()
 		var y: float = main_rect.position.y + (main_rect.size.y - b_size.y) * 0.5
 		buffer_rect = Rect2(Vector2(cursor_x, y), b_size)
-	# 右侧空间不足：整行统一向左平移，保持内部次序与净距。
+	# 左侧净距与右侧净距均按屏幕像素换算；右侧同时受视野与船体室内右外沿约束。
 	var last_end_x: float = main_rect.end.x
-	if has_support:
-		last_end_x = maxf(last_end_x, support_rect.end.x)
 	if buffer_rect.size.x > 0.0:
 		last_end_x = maxf(last_end_x, buffer_rect.end.x)
 	var vis: Rect2 = _visible_badge_local_rect()
+	var pad_local: float = 4.0 / maxf(px_scale, 0.01)
+	var right_limit: float = INF
 	if vis.size.x > 0.001:
-		var pad_local: float = 4.0 / maxf(px_scale, 0.01)
-		var right_limit: float = vis.end.x - pad_local
-		if last_end_x > right_limit:
-			var shift: float = last_end_x - right_limit
-			main_rect.position.x -= shift
-			support_rect.position.x -= shift
-			buffer_rect.position.x -= shift
+		right_limit = minf(right_limit, vis.end.x - pad_local)
+	var anchor_cell: Vector2i = row.get("anchor_cell", Vector2i(-1, -1)) as Vector2i
+	var hull_right: float = _hull_interior_right_local(anchor_cell.y) if anchor_cell.x >= 0 else -1.0
+	if hull_right > 0.0:
+		right_limit = minf(right_limit, hull_right - pad_local)
+	if right_limit < INF and last_end_x > right_limit:
+		var shift: float = last_end_x - right_limit
+		main_rect.position.x -= shift
+		buffer_rect.position.x -= shift
+	if vis.size.x > 0.001:
 		var left_limit: float = vis.position.x + pad_local
 		if main_rect.position.x < left_limit:
 			var shift_right: float = left_limit - main_rect.position.x
 			main_rect.position.x += shift_right
-			support_rect.position.x += shift_right
 			buffer_rect.position.x += shift_right
 	main_label.position = main_rect.position
-	if has_support:
-		var support_label_dummy: Variant = null
-		row["support_rect"] = support_rect
-	else:
-		row["support_rect"] = Rect2()
 	if buffer_rect.size.x > 0.0 and buffer_label != null and is_instance_valid(buffer_label):
 		buffer_label.position = buffer_rect.position
 		row["buffer_rect"] = buffer_rect
@@ -1497,6 +1420,31 @@ func _layout_cabin_badge_row(row: Dictionary) -> void:
 	row["main_rect"] = main_rect
 	if buffer_label != null and is_instance_valid(buffer_label) and buffer_sec > 0.0:
 		buffer_label.visible = true
+
+
+## 某行所属甲板船体室内区域的最右侧外沿（视图局部 x 像素）：该层最右已建舱格的右边缘。
+## 外侧舷窗/结构欠支徽章位于其右侧，保证室内角标不侵入船体外侧区域。
+func _hull_interior_right_local(row_y: int) -> float:
+	if _grid == null:
+		return -1.0
+	var deck_index: int = _grid.deck_index(row_y)
+	var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(row_y) if _ops != null else null
+	var row_top: int = deck.window_row if deck != null else (row_y - 1)
+	var row_bottom: int = deck.floor_row if deck != null else row_y
+	var max_x: int = -1
+	for y: int in [row_top, row_bottom]:
+		if not _grid.is_in_bounds(Vector2i(0, y)):
+			continue
+		for x: int in range(_grid.width - 1, -1, -1):
+			var cell_type: int = _grid.get_cell_type(Vector2i(x, y))
+			if cell_type == GridModel.CellType.FLOOR or cell_type == GridModel.CellType.LADDER:
+				max_x = maxi(max_x, x)
+				break
+	if max_x < 0:
+		return -1.0
+	if deck_index < 0:
+		return -1.0
+	return float(max_x + 1) * float(_grid.cell_size)
 
 
 func _rebuild_badge_compat_indexes() -> void:
@@ -1542,41 +1490,6 @@ func _rebuild_badge_compat_indexes() -> void:
 			_breaker_buffer_label = buffer_label
 	for comp_id: Variant in comp_keys.keys():
 		_comp_basin_keys[comp_id] = comp_keys[comp_id]
-
-
-func get_support_badge_entries() -> Array[Dictionary]:
-	var entries: Array[Dictionary] = []
-	if _badge_rows.is_empty():
-		_refresh_cabin_badge_rows()
-	var support_text: String = _support_badge_text()
-	for key: Variant in _badge_rows.keys():
-		var row: Dictionary = _badge_rows[key] as Dictionary
-		var owned: Array = row.get("owned_shortfall_floors", []) as Array
-		if owned.is_empty():
-			continue
-		var rect: Rect2 = row.get("support_rect", Rect2()) as Rect2
-		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
-			continue
-		# 同一显示组覆盖多个欠支楼层时相同欠支状态去重，只绘制一个角标。
-		var floors: Array[int] = []
-		for floor_var: Variant in owned:
-			floors.append(int(floor_var))
-		entries.append({
-			"floor_index": floors[0],
-			"floor_indices": floors,
-			"text": support_text,
-			"rect": rect,
-		})
-	return entries
-
-
-func get_support_badge_rect(floor_index: int) -> Rect2:
-	for key: Variant in _badge_rows.keys():
-		var row: Dictionary = _badge_rows[key] as Dictionary
-		var owned: Array = row.get("owned_shortfall_floors", []) as Array
-		if owned.has(floor_index):
-			return row.get("support_rect", Rect2()) as Rect2
-	return Rect2()
 
 
 func _make_water_label(compartment_id: int = -1) -> Label:

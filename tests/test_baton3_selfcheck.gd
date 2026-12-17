@@ -25,6 +25,9 @@ func _run() -> void:
 	_test_water_fx_retarget_and_cleanup()
 	_test_basin_inverted_u_and_overflow()
 	_test_basin_ui_label_and_support_badge_layout()
+	_test_support_badge_fixed_to_real_floor()
+	_test_dual_basin_primary_gravity_drop()
+	_test_multideck_dry_group_unique_zero_badge()
 	_test_unique_cabin_badge_bus()
 	await _test_badge_topology_cache_cleanup()
 	_test_badge_camera_anchor()
@@ -727,19 +730,25 @@ func _test_basin_ui_label_and_support_badge_layout() -> void:
 	var badge_rect_before: Rect2 = overlay.get_floor_badge_rect(2)
 	_check(badge_rect_before.size.x > 0.0 and badge_rect_before.size.y > 0.0,
 		"undersupported 3F floor exposes a badge draw rect")
-	# 3F 最左格同时存在 18% 水位标签与 结构欠支 角标：两外框严格不相交且净距 >= 4px。
+	# 3F 最左格同时存在 18% 水位标签与外侧 结构欠支 徽章：外框严格不相交，徽章固定在船体主外墙右外沿 +8px。
 	if three_room != null:
 		flood.set_level_at(Vector2i(4, 4), 18.0)
 		view.refresh_water()
 		var label_pos: Vector2 = view.get_water_label_position(three_room.id)
 		var label_rect: Rect2 = view.get_water_label_rect(three_room.id)
 		var badge_rect: Rect2 = overlay.get_floor_badge_rect(2)
+		var hull_right_3f: float = _hull_outer_right_edge_px(g, 2)
 		_check(view.get_water_label_text(three_room.id) == "18%", "3F water label shows 18%% before badge avoidance check")
 		_check(label_rect.size.x > 0.0 and badge_rect.size.x > 0.0, "3F water label and support badge both have draw rects")
 		_check(not label_rect.intersects(badge_rect) and not badge_rect.grow(6.0).intersects(label_rect),
-			"3F water label and structural shortfall badge rects do not overlap (gap >= 6px)")
-		_check(badge_rect.position.x >= label_rect.end.x + 6.0 - 0.01,
-			"structural shortfall badge sits to the right of the water label with >= 6px gap")
+			"3F water label and structural shortfall badge rects do not overlap")
+		_check(absf(badge_rect.position.x - (hull_right_3f + 8.0)) <= 0.01 and badge_rect.position.x > label_rect.end.x + 6.0,
+			"structural shortfall badge anchors at 3F hull outer wall right edge + 8px outside the ship")
+		_check(badge_rect.position.x >= hull_right_3f + 8.0 - 0.01,
+			"3F structural shortfall badge stays completely outside the hull")
+		var band_center_y_3f: float = (float(3 * cell_size) + float(5 * cell_size)) * 0.5
+		_check(absf((badge_rect.position.y + badge_rect.size.y * 0.5) - band_center_y_3f) <= 0.75,
+			"3F structural shortfall badge is vertically centered on the real 3F band")
 		_check(label_pos.y >= float(3 * cell_size) and label_pos.y < float(5 * cell_size),
 			"3F wet label remains anchored inside 3F cells")
 	# 上下打通的 2F 湿盆 + 3F/4F 干燥扩展层只有一个低盆归属：全组仅保留唯一百分比标签并锚定真实有水格。
@@ -775,9 +784,245 @@ func _test_basin_ui_label_and_support_badge_layout() -> void:
 		_check(has_wet_anchor, "unique merged label anchors at a real wet cell on 2F")
 		var merged_label_rect: Rect2 = view.get_water_label_rect(merged.id)
 		var badge_after: Rect2 = overlay.get_floor_badge_rect(2)
+		var hull_right_after: float = _hull_outer_right_edge_px(g, 2)
 		_check(badge_after.size.x > 0.0 and not merged_label_rect.intersects(badge_after)
-			and badge_after.position.x >= merged_label_rect.end.x + 6.0 - 0.01,
-			"merged unique label and structural badge keep right-side fixed order with 6px gap")
+			and absf(badge_after.position.x - (hull_right_after + 8.0)) <= 0.01,
+			"merged unique label and 3F structural badge never overlap; badge stays fixed outside 3F hull edge")
+
+
+func _test_support_badge_fixed_to_real_floor() -> void:
+	# 3F/4F 同时欠支：每个真实欠支楼层恰好 1 个徽章，固定锚定在各自楼层船体主外墙最右侧外沿 +8px。
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	var view: GridView = g._view
+	var overlay: Node = g._support_overlay
+	var fx: Node = g._water_fx
+	var ops: M2DeckOps = g._ops
+	var cs: float = float(g._grid.cell_size)
+	for x: int in [4, 5]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "support floor fixture builds 2F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "support floor fixture builds 3F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 1)), "support floor fixture builds 4F column %d" % x)
+	var shortfall_floors: Array[int] = ops.physics.get_structural_shortfall_floors()
+	_check(shortfall_floors.has(2) and shortfall_floors.has(3), "support floor fixture has real shortfall on 3F(2) and 4F(3)")
+	_check(overlay.get_floor_badge_count() == 2, "two real shortfall floors expose two independent outside badges")
+	var entries: Array[Dictionary] = overlay.get_floor_badge_entries()
+	_check(entries.size() == 2, "shortfall badge entries contain one badge per shortfall floor (got %d)" % entries.size())
+	var floor_entry_count: Dictionary = {}
+	for entry: Dictionary in entries:
+		var fi: int = int(entry.get("floor_index", -1))
+		floor_entry_count[fi] = int(floor_entry_count.get(fi, 0)) + 1
+	_check(int(floor_entry_count.get(2, 0)) == 1 and int(floor_entry_count.get(3, 0)) == 1,
+		"each shortfall floor draws at most one structural shortfall badge")
+	var rect_3f: Rect2 = overlay.get_floor_badge_rect(2)
+	var rect_4f: Rect2 = overlay.get_floor_badge_rect(3)
+	var hull_right_3f: float = _hull_outer_right_edge_px(g, 2)
+	var hull_right_4f: float = _hull_outer_right_edge_px(g, 3)
+	_check(rect_3f.size.x > 0.0 and absf(rect_3f.position.x - (hull_right_3f + 8.0)) <= 0.01,
+		"3F shortfall badge anchors at 3F hull outer right edge + 8px")
+	_check(rect_4f.size.x > 0.0 and absf(rect_4f.position.x - (hull_right_4f + 8.0)) <= 0.01,
+		"4F shortfall badge anchors at 4F hull outer right edge + 8px")
+	_check(absf((rect_3f.position.y + rect_3f.size.y * 0.5) - (4.0 * cs)) <= 0.75,
+		"3F shortfall badge vertically centers on real 3F floor band")
+	_check(absf((rect_4f.position.y + rect_4f.size.y * 0.5) - (2.0 * cs)) <= 0.75,
+		"4F shortfall badge vertically centers on real 4F floor band")
+	_check(overlay.get_floor_badge_rect(0).size.x <= 0.0 and overlay.get_floor_badge_rect(1).size.x <= 0.0,
+		"exempt lower floors 1F/2F never receive a structural shortfall badge")
+
+	# 3F/4F 打通并把水全部排空到 1F：欠支徽章仍留在 3F/4F 外侧，不随水盆跑去 1F。
+	_check(ctl._try_toggle_floor(Vector2i(4, 2)), "support floor fixture opens 4F->3F ceiling hole")
+	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "support floor fixture opens 3F->2F ceiling hole")
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "support floor fixture opens 2F->1F ceiling hole")
+	_check(g._grid.open_floors.has(Vector2i(4, 4)) and g._grid.open_floors.has(Vector2i(4, 2)),
+		"3F/4F floors stay opened through the drain")
+	fx.sync_now()
+	flood.add_cell_volume(Vector2i(4, 1), 3.0)
+	var merged: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 8))
+	_check(merged != null and merged == flood.get_compartment_at(Vector2i(4, 1)),
+		"3F/4F and 1F form one air-connected compartment for the drain")
+	view.refresh_water()
+	var upper_sum: float = 0.0
+	if merged != null:
+		for x in [4, 5]:
+			for y in [1, 2, 3, 4]:
+				upper_sum += merged.get_cell_fill(Vector2i(x, y))
+	_check(upper_sum <= 0.0005, "3F/4F drain completely dry into 1F (upper sum %.5f)" % upper_sum)
+	_check(absf(_cell_fills_sum(merged, [Vector2i(4, 8), Vector2i(5, 8), Vector2i(6, 8), Vector2i(7, 8)]) - 3.0) <= 0.0005,
+		"drained water volume settles in 1F")
+	var rect_3f_after: Rect2 = overlay.get_floor_badge_rect(2)
+	var rect_4f_after: Rect2 = overlay.get_floor_badge_rect(3)
+	_check(rect_3f_after == rect_3f and rect_3f_after.size.x > 0.0 and rect_3f_after.position.x >= hull_right_3f + 8.0 - 0.01,
+		"3F shortfall badge stays fixed outside 3F after draining water to 1F")
+	_check(rect_4f_after == rect_4f and rect_4f_after.size.x > 0.0 and rect_4f_after.position.x >= hull_right_4f + 8.0 - 0.01,
+		"4F shortfall badge stays fixed outside 4F after draining water to 1F")
+	_check(overlay.get_floor_badge_rect(0).size.x <= 0.0,
+		"structural shortfall badge never migrates down to 1F with the basin")
+	var indoor_labels: Array[Rect2] = view.get_water_label_rects()
+	_check(not indoor_labels.is_empty(), "drained 1F still shows its visible percentage label")
+	var overlap_found := false
+	for indoor_rect: Rect2 in indoor_labels:
+		if indoor_rect.intersects(rect_3f_after) or indoor_rect.intersects(rect_4f_after):
+			overlap_found = true
+	for row: Dictionary in view.get_cabin_badge_rows():
+		var main_rect: Rect2 = row.get("main_rect", Rect2()) as Rect2
+		var buffer_rect: Rect2 = row.get("buffer_rect", Rect2()) as Rect2
+		if main_rect.size.x > 0.0 and (main_rect.intersects(rect_3f_after) or main_rect.intersects(rect_4f_after)):
+			overlap_found = true
+		if buffer_rect.size.x > 0.0 and (buffer_rect.intersects(rect_3f_after) or buffer_rect.intersects(rect_4f_after)):
+			overlap_found = true
+	_check(not overlap_found, "all indoor water/overload badge rects strictly disjoint from outside 3F/4F support badges")
+
+
+func _test_dual_basin_primary_gravity_drop() -> void:
+	# 4F 左侧开洞放水 → 经干燥 3F 中转层正下方直落 2F 左盆；2F 中间完好 V-Edge 隔开右盆。
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	var fx: Node = g._water_fx
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "dual-basin fixture builds 2F column %d" % x)
+	_check(ctl._try_build_partition(Vector2i(6, 6)), "dual-basin fixture builds 2F waterproof V-Edge at seam 6")
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "dual-basin fixture builds 3F column %d" % x)
+	for x: int in [4, 5]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 1)), "dual-basin fixture builds 4F left column %d" % x)
+	_check(ctl._try_toggle_floor(Vector2i(4, 2)), "dual-basin fixture opens 4F left hole")
+	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "dual-basin fixture opens 3F->2F left hole")
+	_check(ctl._try_toggle_floor(Vector2i(6, 4)), "dual-basin fixture opens 3F->2F right hole")
+	_check(g._grid.bulkheads.has(Vector2i(6, 6)), "dual-basin fixture keeps 2F V-Edge intact")
+	var merged: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 6))
+	_check(merged != null and merged == flood.get_compartment_at(Vector2i(6, 6))
+		and merged == flood.get_compartment_at(Vector2i(4, 1)),
+		"2F left/right + dry 3F + 4F share one air-connected compartment")
+	if merged == null:
+		return
+	var left_cells: Array = [Vector2i(4, 5), Vector2i(4, 6), Vector2i(5, 5), Vector2i(5, 6)]
+	var right_cells: Array = [Vector2i(6, 5), Vector2i(6, 6), Vector2i(7, 5), Vector2i(7, 6)]
+	var bridge_cells: Array = [
+		Vector2i(4, 3), Vector2i(5, 3), Vector2i(6, 3), Vector2i(7, 3),
+		Vector2i(4, 4), Vector2i(5, 4), Vector2i(6, 4), Vector2i(7, 4),
+	]
+	fx.sync_now()
+
+	# 1) 少量水（2.5 < 2F 左盆容量 4.0）：必须全部落入 2F 左盆，右盆严格 0.0，3F 中转层保持干燥。
+	flood.add_cell_volume(Vector2i(4, 1), 2.5)
+	var total_small: float = _ship_water_total(flood)
+	var left_small: float = _cell_fills_sum(merged, left_cells)
+	var right_small: float = _cell_fills_sum(merged, right_cells)
+	var bridge_small: float = _cell_fills_sum(merged, bridge_cells)
+	_check(absf(left_small - 2.5) <= 0.0005, "small 4F drop lands entirely in 2F left basin (got %.4f)" % left_small)
+	_check(right_small == 0.0, "2F right basin remains strictly 0.0 for small drop (got %.4f)" % right_small)
+	_check(bridge_small <= 0.0005, "dry 3F transfer layer stays dry under small drop (got %.4f)" % bridge_small)
+	_check(absf(total_small - 2.5) <= 0.0005, "small dual-basin drop conserves total water (got %.5f)" % total_small)
+	fx.advance(0.05)
+	var small_pours: Array[Vector2i] = fx.get_active_pour_cells()
+	_check(small_pours.has(Vector2i(4, 5)) and not small_pours.has(Vector2i(6, 5)),
+		"small drop only pours at left opening, never at right opening")
+
+	# 2) 加大水量（再注 5.5，总量 8.0 = 左盆 4.0 + 右盆 4.0）：超过左盆容量的多余水量才经 3F 溢流进入右盆。
+	fx.sync_now()
+	flood.add_cell_volume(Vector2i(4, 1), 5.5)
+	var total_big: float = _ship_water_total(flood)
+	var left_big: float = _cell_fills_sum(merged, left_cells)
+	var right_big: float = _cell_fills_sum(merged, right_cells)
+	_check(absf(left_big - 4.0) <= 0.0005, "2F left basin fills to 100%% before any overflow (got %.4f)" % left_big)
+	_check(right_big > 0.0 and absf(right_big - 4.0) <= 0.0005,
+		"excess beyond 2F left capacity overflows into 2F right basin (got %.4f)" % right_big)
+	_check(absf(total_big - 8.0) <= 0.0005 and absf(total_big - (total_small + 5.5)) <= 0.0005,
+		"whole-ship total water strictly conserved through overflow (%.5f -> %.5f)" % [total_small, total_big])
+	var pending: Dictionary = flood._pending_water_transfers as Dictionary
+	var right_event: Dictionary = pending.get(Vector2i(6, 4), {}) as Dictionary
+	_check(not right_event.is_empty() and StringName(right_event.get("kind", &"")) == &"overflow"
+		and float(right_event.get("volume", 0.0)) > 0.0,
+		"right opening (6,4) records a real overflow water transfer event")
+	fx.advance(0.05)
+	var big_pours: Array[Vector2i] = fx.get_active_pour_cells()
+	_check(big_pours.has(Vector2i(6, 5)),
+		"overflow plays the pour stream at the right ceiling opening (6,5)")
+
+
+func _test_multideck_dry_group_unique_zero_badge() -> void:
+	# 局部多层纯干燥连通组（2F+3F+4F 打通、全干）与独立干燥 1F：各自仅显示唯一 0% 标签。
+	var g: Node = _spawn_game()
+	var ctl: BuildController = g._controller
+	var flood: FloodSystem = g._flood
+	var view: GridView = g._view
+	var cs: float = float(g._grid.cell_size)
+	for x: int in [4, 5]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "dry group fixture builds 2F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "dry group fixture builds 3F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 1)), "dry group fixture builds 4F column %d" % x)
+	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "dry group fixture opens 3F->2F floor")
+	_check(ctl._try_toggle_floor(Vector2i(4, 2)), "dry group fixture opens 4F->3F floor")
+	_frame_whole_ship(g)
+	view.refresh_water()
+	var tower: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 3))
+	_check(tower != null and tower == flood.get_compartment_at(Vector2i(4, 6))
+		and tower == flood.get_compartment_at(Vector2i(4, 1)),
+		"2F+3F+4F dry floors merge into one air-connected multi-deck compartment")
+	_check(tower != flood.get_compartment_at(Vector2i(4, 8)),
+		"1F dry room remains an independent dry compartment")
+	if tower != null:
+		_check(tower.display_groups.size() == 1, "multi-deck dry connected group produces exactly one display group (got %d)" % tower.display_groups.size())
+		if tower.display_groups.size() == 1:
+			var grp: FloodSystem.WaterDisplayGroup = tower.display_groups[0]
+			_check(grp.wet_cells.is_empty() and grp.level == 0.0,
+				"multi-deck dry display group is completely dry (0%%)")
+			_check(grp.floor_indices.size() == 3 and grp.floor_indices.has(1)
+				and grp.floor_indices.has(2) and grp.floor_indices.has(3),
+				"multi-deck dry display group spans 2F/3F/4F floor indices")
+	var tower_label_pos := Vector2(float(4 * int(cs)) + 6.0, float(1 * int(cs)) + 6.0)
+	var labels: Array[Label] = _visible_percent_labels(view)
+	_check(labels.size() == 2, "dry 1F and dry 2F~4F groups show exactly two 0%% labels total (got %d)" % labels.size())
+	var zero_total := 0
+	var tower_zero_at_anchor := 0
+	for label: Label in labels:
+		if label.text == "0%":
+			zero_total += 1
+			if label.position.distance_to(tower_label_pos) <= 0.5:
+				tower_zero_at_anchor += 1
+	_check(zero_total == 2 and tower_zero_at_anchor == 1,
+		"multi-deck dry group shows exactly one 0%% anchored at its visible top-left cell (4,1)")
+	_check(_direct_label_children(view).size() == labels.size(),
+		"no stale or hidden label remains in the badge layer for dry groups")
+	var child_count_before: int = _direct_label_children(view).size()
+	var stable := true
+	for _i in 4:
+		view.refresh_water()
+		var refreshed: Array[Label] = _visible_percent_labels(view)
+		var anchor_found := false
+		for label: Label in refreshed:
+			if label.text == "0%" and label.position.distance_to(tower_label_pos) <= 0.5:
+				anchor_found = true
+		if refreshed.size() != 2 or not anchor_found or _direct_label_children(view).size() != child_count_before:
+			stable = false
+	_check(stable, "multi-deck dry group unique 0%% badge stays stable and anchored across repeated refreshes")
+	# 视野只覆盖 3F 时：同类 0% 仍稳定锚定在视野内最左上角有效格 (4,3)，不丢失、不重复。
+	g._camera.position = Vector2(6.0 * cs, 4.5 * cs)
+	g._camera.zoom = Vector2(4.0, 4.0)
+	view.refresh_water()
+	var zoomed_labels: Array[Label] = _visible_percent_labels(view)
+	var zoomed_anchor := Vector2(float(4 * int(cs)) + 6.0, float(3 * int(cs)) + 6.0)
+	var zoomed_anchor_found := false
+	var zoomed_zero_count := 0
+	for label: Label in zoomed_labels:
+		if label.text == "0%":
+			zoomed_zero_count += 1
+			if label.position.distance_to(zoomed_anchor) <= 0.5:
+				zoomed_anchor_found = true
+	_check(zoomed_zero_count == 1 and zoomed_anchor_found,
+		"multi-deck dry group 0%% re-anchors to visible top-left cell (4,3) without duplication")
+	_frame_whole_ship(g)
+	view.refresh_water()
+	# 打通 2F->1F 后全船成为一个纯干连通组：只保留唯一 0%，绝无旧标签残影或重复。
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "dry group fixture opens 2F->1F floor")
+	view.refresh_water()
+	var whole_texts: Array[String] = _visible_percent_texts(view)
+	_check(whole_texts.size() == 1 and whole_texts[0] == "0%",
+		"whole-ship dry connected group shows exactly one 0%% badge (got %s)" % str(whole_texts))
+	_check(_direct_label_children(view).size() == _visible_percent_labels(view).size(),
+		"whole-ship dry merge leaves no stale label child behind")
 
 
 func _test_structural_support() -> void:
@@ -1015,6 +1260,29 @@ func _frame_whole_ship(g: Node) -> void:
 	var cs: float = float(g._grid.cell_size)
 	g._camera.position = Vector2(6.0 * cs, 5.0 * cs)
 	g._camera.zoom = Vector2(0.8, 0.8)
+
+
+## 某层甲板船体主外墙最右侧外沿（视图局部 x 像素，含外缘舷窗格）：最右船体格右边缘。
+func _hull_outer_right_edge_px(g: Node, floor_index: int) -> float:
+	var grid: GridModel = g._grid
+	var ops: M2DeckOps = g._ops
+	var deck: M2DeckOps.DeckInfo = null
+	for candidate: M2DeckOps.DeckInfo in ops.get_decks():
+		if candidate.index == floor_index:
+			deck = candidate
+			break
+	if deck == null:
+		return -1.0
+	var rightmost_x: int = -1
+	for y: int in [deck.window_row, deck.floor_row]:
+		for x: int in range(grid.width - 1, -1, -1):
+			var t: int = grid.get_cell_type(Vector2i(x, y))
+			if t == GridModel.CellType.FLOOR or t == GridModel.CellType.LADDER or t == GridModel.CellType.WINDOW:
+				rightmost_x = maxi(rightmost_x, x)
+				break
+	if rightmost_x < 0:
+		return -1.0
+	return float(rightmost_x + 1) * float(grid.cell_size)
 
 
 func _check_no_vertical_float_anywhere(fx: Node, label: String) -> void:
@@ -1575,17 +1843,27 @@ func _test_badge_fixed_order_and_gap() -> void:
 	if buffer_label != null:
 		_check(Rect2(buffer_label.position, buffer_label.size).is_equal_approx(buffer_rect),
 			"buffer row rect matches the actual rendered Label rect")
-	var gap_main_support: float = support_rect.position.x - main_rect.end.x
-	var gap_support_buffer: float = buffer_rect.position.x - support_rect.end.x
-	_check(gap_main_support >= 6.0 - 0.01, "main percentage -> structural shortfall gap >= 6px (got %.2f)" % gap_main_support)
-	_check(gap_support_buffer >= 6.0 - 0.01, "structural shortfall -> overload buffer gap >= 6px (got %.2f)" % gap_support_buffer)
-	_check(main_rect.end.x <= support_rect.position.x + 0.01 and support_rect.end.x <= buffer_rect.position.x + 0.01,
-		"fixed order is main percentage -> structural shortfall -> overload buffer")
+	var gap_main_buffer: float = buffer_rect.position.x - main_rect.end.x
+	_check(gap_main_buffer >= 6.0 - 0.01, "indoor main percentage -> overload buffer gap >= 6px (got %.2f)" % gap_main_buffer)
+	_check(main_rect.end.x <= buffer_rect.position.x + 0.01,
+		"indoor fixed order is main percentage -> overload buffer")
 	var main_cy: float = main_rect.position.y + main_rect.size.y * 0.5
-	var support_cy: float = support_rect.position.y + support_rect.size.y * 0.5
 	var buffer_cy: float = buffer_rect.position.y + buffer_rect.size.y * 0.5
-	_check(absf(support_cy - main_cy) <= 0.75 and absf(buffer_cy - main_cy) <= 0.75,
-		"badge row items are vertically centered")
+	_check(absf(buffer_cy - main_cy) <= 0.75, "indoor badge row items are vertically centered")
+	# 结构欠支徽章固定挂在 3F 船体主外墙最右侧外沿 +8px，与所有室内水位/过载角标严格零相交。
+	var hull_right_3f: float = _hull_outer_right_edge_px(g, 2)
+	_check(absf(support_rect.position.x - (hull_right_3f + 8.0)) <= 0.01,
+		"structural shortfall badge anchors at real 3F hull outer wall right edge + 8px")
+	_check(not support_rect.intersects(main_rect) and not support_rect.intersects(buffer_rect),
+		"outside structural shortfall badge never intersects indoor percentage or overload buffer rects")
+	for indoor_rect: Rect2 in view.get_water_label_rects():
+		_check(not indoor_rect.intersects(support_rect),
+			"outside structural shortfall badge never overlaps any indoor water label rect")
+	for indoor_row: Dictionary in view.get_cabin_badge_rows():
+		var indoor_buffer_rect: Rect2 = indoor_row.get("buffer_rect", Rect2()) as Rect2
+		if indoor_buffer_rect.size.x > 0.0 and indoor_buffer_rect.size.y > 0.0:
+			_check(not indoor_buffer_rect.intersects(support_rect),
+				"outside structural shortfall badge never overlaps any indoor overload buffer rect")
 	# 倒计时变化时徽章行不左右跳动（文字宽度预留稳定）。
 	var support_pos_before: Vector2 = support_rect.position
 	var buffer_pos_before: Vector2 = buffer_rect.position
@@ -1604,7 +1882,7 @@ func _test_badge_fixed_order_and_gap() -> void:
 	_check(buffer_rect2.position == buffer_pos_before and buffer_rect2.size.x >= buffer_size_before.x - 0.01,
 		"overload buffer badge keeps stable width/position during countdown")
 	_check(overlay.get_floor_badge_entries().size() == 1 and overlay.get_floor_badge_rect(2) == support_rect,
-		"overlay badge entries/rect come from GridView final layout")
+		"overlay independently computes one badge entry per real shortfall floor")
 
 
 func _test_remove_partition_hover_consistency() -> void:
