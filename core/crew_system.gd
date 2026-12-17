@@ -295,6 +295,18 @@ func get_captain_id() -> StringName:
 	return _captain_id
 
 
+## 通用状态效果桥接：把船长视觉缩放倍率修饰器转发给主控实体（source_id 幂等覆盖）。
+func set_captain_scale_mult_modifier(source_id: StringName, op: int, value: float) -> void:
+	if _player != null and is_instance_valid(_player):
+		_player.set_visual_scale_modifier(source_id, op, value)
+
+
+## 移除某来源施加在船长身上的视觉缩放倍率修饰器（到期/读档/清场时调用）。
+func remove_captain_scale_mult_modifier(source_id: StringName) -> void:
+	if _player != null and is_instance_valid(_player):
+		_player.remove_visual_scale_modifiers_by_source(source_id)
+
+
 func get_initial_deck_columns() -> int:
 	return _initial_deck_columns
 

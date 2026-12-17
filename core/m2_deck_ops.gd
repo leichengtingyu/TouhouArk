@@ -913,18 +913,46 @@ func get_roof_cells() -> Array[Vector2i]:
 	return cells
 
 
+func _external_slot_anchor_columns(deck: DeckInfo) -> Vector2i:
+	if _grid == null or deck == null:
+		return Vector2i(-1000, -1000)
+	var columns: Array[int] = get_built_columns(deck.index)
+	if columns.is_empty():
+		return Vector2i(-1000, -1000)
+	# 槽位锚点 = 最外侧圆舷窗格再向外一格的独立挂载位，彻底避开圆舷窗（含木框）绘制区。
+	var window_cells: Array[Vector2i] = _deck_window_cells(deck)
+	if window_cells.is_empty():
+		return Vector2i(columns.front() - 1, columns.back() + 1)
+	var min_wx: int = window_cells[0].x
+	var max_wx: int = window_cells[0].x
+	for wc: Vector2i in window_cells:
+		min_wx = mini(min_wx, wc.x)
+		max_wx = maxi(max_wx, wc.x)
+	return Vector2i(min_wx - 1, max_wx + 1)
+
+
 func _external_slots_for_deck(deck: DeckInfo) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	if _grid == null or deck == null:
 		return cells
-	var columns: Array[int] = get_built_columns(deck.index)
-	if columns.is_empty():
+	var anchors: Vector2i = _external_slot_anchor_columns(deck)
+	if anchors.x <= -1000:
 		return cells
-	for x: int in [columns.front() - 1, columns.back() + 1]:
+	for x: int in [anchors.x, anchors.y]:
 		var cell := Vector2i(x, deck.window_row)
 		if _grid.is_in_bounds(cell) and not cells.has(cell):
 			cells.append(cell)
 	return cells
+
+
+## 当前圆舷窗绘制区（世界像素矩形，按窗格卡通贴图中心锚定格）；外挂槽必须与其零重叠。
+func get_porthole_draw_rects() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	if _grid == null:
+		return rects
+	for cell: Vector2i in get_window_cells():
+		rects.append(_grid.cell_to_world_rect(cell))
+	return rects
 
 
 ## 每层最外侧舷窗对应的标准化外挂槽（直接挂在船舷外沿，随扩建自动外移）。
@@ -988,14 +1016,14 @@ func reconcile_external_mounts() -> int:
 		if is_external_mount_cell(occupant.origin):
 			continue
 		var deck: DeckInfo = get_deck_at_row(occupant.origin.y)
-		if deck == null:
+		if deck == null or deck.window_row != occupant.origin.y:
 			continue
 		var columns: Array[int] = get_built_columns(deck.index)
 		if columns.is_empty():
 			continue
-		var target := Vector2i(columns.front() - 1, deck.window_row) \
-			if occupant.origin.x <= columns.front() else Vector2i(columns.back() + 1, deck.window_row)
-		if not _grid.is_in_bounds(target) or target == occupant.origin:
+		var anchors: Vector2i = _external_slot_anchor_columns(deck)
+		var target := Vector2i(anchors.x if occupant.origin.x <= columns.front() else anchors.y, deck.window_row)
+		if target.x <= -1000 or not _grid.is_in_bounds(target) or target == occupant.origin:
 			continue
 		if _grid.relayout_occupant(occupant, target, occupant.row_step, true):
 			moved += 1
@@ -1023,17 +1051,14 @@ func _cantilever_row_bounds(row: int) -> Vector2i:
 	var right: int = -1
 	if _grid == null:
 		return Vector2i(left, right)
-	for deck: DeckInfo in _decks:
-		if deck.floor_row != row:
-			continue
-		var columns: Array[int] = get_built_columns(deck.index)
-		if not columns.is_empty():
-			left = mini(left, columns.front())
-			right = maxi(right, columns.back())
-	for x: int in range(_grid.width):
-		if is_roof_cell(Vector2i(x, row)):
-			left = mini(left, x)
-			right = maxi(right, x)
+	# 仅允许 2 楼及以上（floor >= 1）的最外侧船舱墙向外挑出；1 楼两侧与屋顶层均不再作为挑台母墙。
+	var deck: DeckInfo = get_deck_at_row(row)
+	if deck == null or deck.index < 1 or deck.floor_row != row:
+		return Vector2i(left, right)
+	var columns: Array[int] = get_built_columns(deck.index)
+	if not columns.is_empty():
+		left = mini(left, columns.front())
+		right = maxi(right, columns.back())
 	return Vector2i(left, right)
 
 
@@ -1047,7 +1072,23 @@ func has_cabin_at(cell: Vector2i) -> bool:
 	return _grid != null and _grid.has_cabin(cell)
 
 
-## 校验外部挑台：从该层/顶棚最外侧向海侧连续外挑，单侧最多 max_cells 格。
+## 目标格下方是否存在低层屋顶或已建船舱（含同列任意更低楼层），存在则禁止在其正上方挑出。
+func _has_lower_roof_or_cabin(cell: Vector2i, deck: DeckInfo) -> bool:
+	if _grid == null or deck == null:
+		return true
+	if is_roof_cell(cell) or _grid.has_cabin(cell) or _grid.is_cantilever(cell):
+		return true
+	for d: DeckInfo in _decks:
+		if d.index < deck.index and has_built_column(d.index, cell.x):
+			return true
+	for y: int in range(cell.y, _grid.height):
+		if is_roof_cell(Vector2i(cell.x, y)):
+			return true
+	return false
+
+
+## 校验外部挑台：仅允许从 2 楼及以上（floor >= 1）最外侧船舱墙向外挑至真正悬空的外部空域，
+## 单侧最多 max_cells 格；1 楼两侧、屋顶栏杆正上方与低层屋顶/船舱正上方一律拦截。
 func check_build_cantilever(cell: Vector2i) -> StringName:
 	if _grid == null or not _grid.is_in_bounds(cell):
 		return ERR_OUT_OF_BOUNDS
@@ -1055,6 +1096,11 @@ func check_build_cantilever(cell: Vector2i) -> StringName:
 		return ERR_OCCUPIED
 	if _grid.is_occupied(cell):
 		return ERR_OCCUPIED
+	var deck: DeckInfo = get_deck_at_row(cell.y)
+	if deck == null or deck.index < 1 or deck.floor_row != cell.y:
+		return ERR_CANTILEVER_SUPPORT
+	if _has_lower_roof_or_cabin(cell, deck):
+		return ERR_CANTILEVER_SUPPORT
 	var bounds: Vector2i = _cantilever_row_bounds(cell.y)
 	if bounds.y < 0:
 		return ERR_CANTILEVER_SUPPORT

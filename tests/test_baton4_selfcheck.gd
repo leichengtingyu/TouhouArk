@@ -19,10 +19,15 @@ func _run() -> void:
 	get_window().size = Vector2i(1280, 720)
 	await get_tree().process_frame
 	_test_difficulty_config_and_runtime()
+	await _test_captain_scale_and_multiplier()
 	_test_platform_refactor()
 	_test_daytime_movement_and_companions()
+	_test_gap_platform_day_walk()
 	_test_roof_and_external_mounts()
+	_test_exterior_slot_highlight_and_zone_text()
 	_test_cantilever()
+	await _test_exterior_visual_polish()
+	_test_sea_props_scale()
 	_test_placement_zone_schema_and_redlines()
 	if game != null and is_instance_valid(game):
 		game.free()
@@ -50,6 +55,38 @@ func _spawn_game(difficulty_id: String = "", seed_override: Variant = null) -> N
 		game.launch_seed = seed_override
 	add_child(game)
 	return game
+
+
+## 独立测试实例（不占用/不释放主 game 槽位，用于多实例对照断言后手动 free）。
+func _new_game(captain_id: StringName = &"", seed_override: int = 1234) -> Node:
+	var inst: Node = GAME.instantiate()
+	inst.launch_seed = seed_override
+	if captain_id != &"":
+		inst.launch_captain_id = captain_id
+	add_child(inst)
+	return inst
+
+
+func _texture_used_height(tex: Texture2D) -> float:
+	if tex == null:
+		return 0.0
+	var img: Image = tex.get_image()
+	if img != null:
+		var used: Rect2i = img.get_used_rect()
+		if used.size.y > 0:
+			return float(used.size.y)
+	return float(tex.get_size().y)
+
+
+func _place_player(player: Player, cell: Vector2i) -> void:
+	player.call("_set_cell", cell)
+	player.position = player.call("_cell_to_position", cell)
+	player._target_cell = cell
+	player._is_moving = false
+	player._is_climbing_move = false
+	player._is_falling = false
+	player._fall_velocity = Vector2.ZERO
+	player._climb_hold_dir = 0
 
 
 func _test_difficulty_config_and_runtime() -> void:
@@ -176,6 +213,152 @@ func _test_difficulty_config_and_runtime() -> void:
 	if is_instance_valid(restored):
 		restored.free()
 	game = null
+
+
+# —— 第 4.5B 棒（一）：船长默认身高 + 通用 visual_scale_mult 接口 ——
+
+func _test_captain_scale_and_multiplier() -> void:
+	var g: Node = _spawn_game("normal", 1234)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var player: Player = g._player
+	var card: Dictionary = g._crew.get_captain_card()
+	var sprite: Sprite2D = g._view._art_player_sprite
+	var cell_size: float = float(g._grid.cell_size)
+	var base_expected: float = cell_size * CompanionActor.REFERENCE_VISUAL_HEIGHT_RATIO * float(card.get("visual_scale", 1.0))
+	_check(sprite != null and sprite.visible and sprite.texture != null, "captain art sprite is available for default captain")
+	_check(is_equal_approx(player.visual_scale_mult, 1.0) and is_equal_approx(player.visual_scale, float(card.get("visual_scale", 1.0))),
+		"default captain visual_scale_mult is 1.0 and base scale comes from the card")
+	var base_height: float = _texture_used_height(sprite.texture) * sprite.scale.y
+	_check(is_equal_approx(base_height, base_expected),
+		"captain default rendered height aligns with CompanionActor baseline (%f vs %f)" % [base_height, base_expected])
+	_check(is_equal_approx(sprite.scale.y, g._crew_art.get_normalized_character_scale("reimu_idle", cell_size, "reimu", player.visual_scale, 1.0).y),
+		"captain default sprite scale equals normalized CompanionActor formula")
+	var feet: Vector2 = player.get_feet_center()
+	var sprite_feet := Vector2(sprite.position.x + sprite.texture.get_size().x * sprite.scale.x * 0.5,
+		sprite.position.y + sprite.texture.get_size().y * sprite.scale.y)
+	_check(sprite_feet.is_equal_approx(feet), "captain sprite foot anchor sits exactly on the floor line")
+
+	# 不同原始清单缩放的船长（例如清单 scale=1 的晚归船员）也必须归一化到同一身高，不再巨大化顶天花板。
+	var remi: Node = _new_game(&"remilia", 1234)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var remi_card: Dictionary = remi._crew.get_captain_card()
+	var remi_sprite: Sprite2D = remi._view._art_player_sprite
+	var remi_expected: float = cell_size * CompanionActor.REFERENCE_VISUAL_HEIGHT_RATIO * float(remi_card.get("visual_scale", 1.0))
+	var remi_height: float = _texture_used_height(remi_sprite.texture) * remi_sprite.scale.y
+	_check(is_equal_approx(remi_height, remi_expected) and remi_sprite.scale.y < 0.6,
+		"captain with raw manifest scale 1.0 is height-normalized instead of giant (%f vs %f)" % [remi_height, remi_expected])
+	_check(is_equal_approx(remi_sprite.position.y + remi_sprite.texture.get_size().y * remi_sprite.scale.y,
+		remi._player.get_feet_center().y), "normalized captain still stands on the floor line")
+	remi.free()
+
+	# visual_scale_mult = 1.75：渲染缩放、脚底锚点、头顶气泡抬升。
+	g = _spawn_game("normal", 1234)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	player = g._player
+	sprite = g._view._art_player_sprite
+	base_height = _texture_used_height(sprite.texture) * sprite.scale.y
+	var base_scale: Vector2 = sprite.scale
+	player.visual_scale_mult = 1.75
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(is_equal_approx(player.visual_scale_mult, 1.75), "visual_scale_mult accepts 1.75")
+	_check(sprite.scale.is_equal_approx(base_scale * 1.75), "captain render scale follows visual_scale_mult = 1.75")
+	_check(is_equal_approx(_texture_used_height(sprite.texture) * sprite.scale.y, base_height * 1.75),
+		"captain rendered height scales 1.75x")
+	feet = player.get_feet_center()
+	sprite_feet = Vector2(sprite.position.x + sprite.texture.get_size().x * sprite.scale.x * 0.5,
+		sprite.position.y + sprite.texture.get_size().y * sprite.scale.y)
+	_check(sprite_feet.is_equal_approx(feet), "scaled captain keeps foot anchor on the floor without floating")
+	_check(is_equal_approx(player.get_overhead_bubble_lift(), base_height * 0.75)
+		and player._bail_label.position.y < Player.BUBBLE_BASE_OFFSET_Y - 30.0,
+		"captain overhead bubble lifts with the scale multiplier")
+	player.visual_scale_mult = 9.0
+	_check(is_equal_approx(player.visual_scale_mult, Player.VISUAL_SCALE_MULT_MAX), "visual_scale_mult clamps to upper bound 2.0")
+	player.visual_scale_mult = 0.1
+	_check(is_equal_approx(player.visual_scale_mult, Player.VISUAL_SCALE_MULT_MIN), "visual_scale_mult clamps to lower bound 0.5")
+	player.visual_scale_mult = 1.75
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	# 同伴实体同样支持 visual_scale_mult 与气泡抬升。
+	g._crew.unlock_all_slots()
+	_check(g._crew.recruit_companion(&"nitori"), "fixture companion recruited for scale hook")
+	var actor: CompanionActor = g.get_companion_actor(&"nitori")
+	_check(actor != null, "companion actor exists for scale hook")
+	if actor != null:
+		var actor_h0: float = actor.get_rendered_character_height()
+		var bubble_y0: float = actor.get_bubble_offset_y()
+		actor.visual_scale_mult = 1.75
+		_check(is_equal_approx(actor.get_rendered_character_height(), actor_h0 * 1.75),
+			"companion visual_scale_mult scales rendered art 1.75x")
+		_check(actor.get_bubble_offset_y() < bubble_y0 - 20.0 and actor.get_overhead_bubble_lift() > 0.0,
+			"companion overhead bubble lifts with visual_scale_mult")
+		actor.visual_scale_mult = 1.0
+
+	# 存读档持久化。
+	var exported: Dictionary = g.export_state()
+	_check(is_equal_approx(float((exported.get("player", {}) as Dictionary).get("visual_scale_mult", -1.0)), 1.75),
+		"visual_scale_mult exported in player state")
+	var reloaded: Node = _new_game()
+	await get_tree().process_frame
+	var reload_ok: bool = reloaded.import_state(exported)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(reload_ok and is_equal_approx(reloaded._player.visual_scale_mult, 1.75),
+		"visual_scale_mult survives export/import roundtrip")
+	_check(reloaded._view._art_player_sprite.scale.y > 0.8 and is_equal_approx(
+		reloaded._player._bail_label.position.y, Player.BUBBLE_BASE_OFFSET_Y - reloaded._player.get_overhead_bubble_lift()),
+		"reloaded captain renders scaled with lifted bubble")
+	var legacy: Dictionary = exported.duplicate(true)
+	(legacy["player"] as Dictionary).erase("visual_scale_mult")
+	reloaded._player.visual_scale_mult = 1.0
+	_check(reloaded.import_state(legacy) and is_equal_approx(reloaded._player.visual_scale_mult, 1.0),
+		"legacy save without visual_scale_mult falls back to 1.0")
+	reloaded.free()
+
+	# 通用事件效果接口：add_temp_modifier(target=captain, stat_key=captain_scale_mult, duration_days)。
+	var registry := EventCardRegistry.new()
+	var event_card := {
+		"id": "fixture_captain_giant", "pool": "salvage", "priority": 1, "weight": 1,
+		"title": "巨大化测试卡", "body": "仅用于验证通用缩放状态效果。",
+		"options": [
+			{"id": "accept", "label": "接受", "effects": [
+				{"type": "add_temp_modifier", "params": {
+					"target": "captain", "stat_key": "captain_scale_mult",
+					"op": "OVERRIDE", "value": 1.6, "duration_days": 2}},
+			]},
+			{"id": "decline", "label": "婉拒", "effects": []},
+		],
+	}
+	_check(registry.register_card_for_test(event_card), "event card schema accepts captain_scale_mult timed modifier")
+	var effect_ok: bool = g._event_system.apply_status_effect("captain", "captain_scale_mult", "OVERRIDE", 1.6, 2, "fixture:giant")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(effect_ok and is_equal_approx(player.visual_scale_mult, 1.6), "generic status effect drives captain_scale_mult")
+	_check(sprite.scale.is_equal_approx(base_scale * 1.6), "event-driven captain_scale_mult scales the rendered captain")
+	var persisted: Dictionary = g.export_state()
+	_check((persisted.get("events", {}) as Dictionary).get("timed_modifiers", []).size() == 1,
+		"captain_scale_mult timed modifier persisted in event snapshot")
+	g._event_system.on_day_started(2)
+	_check(is_equal_approx(player.visual_scale_mult, 1.6), "captain_scale_mult stays active before its duration expires")
+	g._event_system.on_day_started(3)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check(is_equal_approx(player.visual_scale_mult, 1.0) and g._event_system.get_timed_modifiers().is_empty(),
+		"captain_scale_mult expires back to 1.0 after its duration days")
+	var fresh_effect: Node = _new_game()
+	await get_tree().process_frame
+	fresh_effect._event_system.apply_status_effect("captain", "captain_scale_mult", "OVERRIDE", 1.6, 2, "fixture:giant")
+	var effect_state: Dictionary = fresh_effect.export_state()
+	var effect_loaded: Node = _new_game()
+	await get_tree().process_frame
+	_check(effect_loaded.import_state(effect_state) and is_equal_approx(effect_loaded._player.visual_scale_mult, 1.6),
+		"timed captain_scale_mult restored from saved snapshot")
+	effect_loaded.free()
+	fresh_effect.free()
 
 
 func _test_platform_refactor() -> void:
@@ -319,12 +502,82 @@ func _test_daytime_movement_and_companions() -> void:
 		"NIGHT -> SUMMARY -> DAY returns daytime control without teleport reset")
 
 
+# —— 第 4.5B 棒（一）：拆板位平台 / 挑高区平台白昼手动横向通行 ——
+
+func _test_gap_platform_day_walk() -> void:
+	var g: Node = _spawn_game("normal", 4242)
+	var grid: GridModel = g._grid
+	var ops: M2DeckOps = g._ops
+	var ctl: BuildController = g._controller
+	var player: Player = g._player
+	g._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	_check(ctl._try_build_upper_deck(Vector2i(4, 6)) and ctl._try_build_upper_deck(Vector2i(5, 6)),
+		"gap platform fixture builds 2F columns 4-5")
+	_check(ctl._try_toggle_floor(Vector2i(4, 6)) and ctl._try_build_platform(Vector2i(4, 6))
+		and grid.is_platform(Vector2i(4, 6)) and ops.is_walkable_platform(Vector2i(4, 6)),
+		"gap platform fixture opens 2F floor and installs a walkable gap platform")
+	_check(CrewNavigator.is_walkable_support(grid, ops, Vector2i(4, 6))
+		and CrewNavigator.is_walkable_support(grid, ops, Vector2i(5, 6)),
+		"manual support check recognizes both cabin floor and gap platform")
+	player.set_day_controllable(true)
+	_place_player(player, Vector2i(5, 6))
+	# 1) 手动 A/D 从相邻舱室迈上拆板位平台：不踩空、不掉落。
+	_check(player.try_move(Vector2i(-1, 0)), "player can manually step from 2F cabin onto the gap platform")
+	for _i: int in 30:
+		player.advance(0.05)
+	_check(player.get_grid_cell() == Vector2i(4, 6) and not player.is_falling() and player.is_on_solid_cell(),
+		"manual horizontal walk rests stably on the gap platform without falling through")
+	_check(player.position.is_equal_approx(player.call("_cell_to_position", Vector2i(4, 6))),
+		"player stays anchored on the platform cell instead of dropping to the lower deck")
+	# 2) 从平台横向走回相邻舱室。
+	_check(player.try_move(Vector2i(1, 0)), "player can walk back from gap platform to the neighbouring cabin")
+	for _i: int in 30:
+		player.advance(0.05)
+	_check(player.get_grid_cell() == Vector2i(5, 6) and not player.is_falling(),
+		"horizontal exit from gap platform stays supported")
+	# 3) 平台上按 S 单向速降下层。
+	_place_player(player, Vector2i(4, 6))
+	_check(player.try_move(Vector2i(0, 1)), "S drops one-way from gap platform to the lower floor")
+	for _i: int in 50:
+		player.advance(0.05)
+	_check(player.get_grid_cell() == Vector2i(4, 8) and not player.is_falling(),
+		"one-way drop from gap platform lands on the lower cabin floor")
+	# 4) 下层无梯严禁向上爬回平台。
+	_check(not player.try_move(Vector2i(0, -1)) and player.get_grid_cell() == Vector2i(4, 8),
+		"player cannot climb back up to the gap platform without a ladder")
+	_check(not CrewNavigator.is_reachable(grid, ops, Vector2i(4, 8), Vector2i(4, 6)),
+		"gap platform stays unreachable from below without a ladder")
+	# 5) 点击下层目标：沿单向速降路径到达下层。
+	_place_player(player, Vector2i(4, 6))
+	var drop_path: Array[Vector2i] = CrewNavigator.find_path(grid, ops, Vector2i(4, 6), Vector2i(4, 8))
+	_check(drop_path == [Vector2i(4, 6), Vector2i(4, 8)] and player.set_day_path(drop_path),
+		"clicking the lower floor builds a one-way drop path from the platform")
+	for _i: int in 60:
+		player.advance(0.05)
+	_check(player.get_grid_cell() == Vector2i(4, 8) and not player.is_falling(),
+		"click-to-move one-way drop arrives on the lower floor")
+	# 6) 挑高区平台：上方打开的可站平台同样是合法水平支撑面。
+	_check(ctl._try_build_platform(Vector2i(4, 7)) and grid.is_platform(Vector2i(4, 7))
+		and ops.is_walkable_platform(Vector2i(4, 7)) and CrewNavigator.can_stand(grid, ops, Vector2i(4, 7)),
+		"elevated platform under an open ceiling is walkable support")
+	_check(ctl._try_toggle_floor(Vector2i(5, 6)) and ctl._try_build_platform(Vector2i(5, 8))
+		and grid.is_platform(Vector2i(5, 7)) and ops.is_walkable_platform(Vector2i(5, 7)),
+		"second adjacent elevated platform fixture ready")
+	_place_player(player, Vector2i(5, 7))
+	_check(player.try_move(Vector2i(-1, 0)), "player can walk horizontally between adjacent elevated platforms")
+	for _i: int in 30:
+		player.advance(0.05)
+	_check(player.get_grid_cell() == Vector2i(4, 7) and not player.is_falling() and player.is_on_solid_cell(),
+		"player rests stably on the elevated platform after horizontal walk")
+
+
 func _test_roof_and_external_mounts() -> void:
 	var g: Node = _spawn_game("normal", 3141)
 	var grid: GridModel = g._grid
 	var ops: M2DeckOps = g._ops
 	var ctl: BuildController = g._controller
 	var flood: FloodSystem = g._flood
+	var cell_size: float = float(grid.cell_size)
 	g._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
 	_check(ops.is_roof_cell(Vector2i(4, 6)) and ops.is_roof_cell(Vector2i(7, 6)),
 		"topmost closed cabins expose a walkable roof surface above their ceiling row")
@@ -332,43 +585,127 @@ func _test_roof_and_external_mounts() -> void:
 	_check(not CrewNavigator.is_reachable(grid, ops, Vector2i(5, 8), Vector2i(4, 6)),
 		"roof is unreachable before a top-edge ladder exists")
 	_check(ctl._try_build_ladder(Vector2i(4, 7)), "top-edge ladder built to the roof")
-	_check(CrewNavigator.is_reachable(grid, ops, Vector2i(4, 8), Vector2i(4, 6)),
+	_check(CrewNavigator.is_reachable(grid, ops, Vector2i(5, 8), Vector2i(4, 6)),
 		"top-edge ladder unlocks the roof deck")
 	_check(not CrewNavigator.can_stand(grid, ops, Vector2i(8, 6)),
 		"roof horizontal bounds stop at the hull edge")
 	var compartments_before: int = flood.get_compartment_count()
 	var mast: BlockDefinition = ctl.definition_for(MAST)
-	_check(mast != null and mast.allows_zone("roof") and mast.allows_zone("cantilever"),
-		"lightning vane card moves to roof/cantilever placement zones")
-	_check(mast != null and mast.placement_zone.has("roof"), "lightning vane placement_zone parsed")
+	_check(mast != null and mast.weight_class == "light" and mast.allows_zone("roof") and mast.allows_zone("cantilever"),
+		"lightning vane card uses light weight class consistent with roof/cantilever zones")
+	_check(mast != null and mast.placement_zone == ["roof", "cantilever"], "lightning vane placement_zone parsed")
+	_check(mast != null and FurnitureSpace.check(grid, ops, Vector2i(4, 6), mast) == BuildController.OK,
+		"lightning vane fits on open roof deck after weight_class=light")
 	ctl.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl.select_block(MAST)
-	_check(not ctl.place_at(Vector2i(5, 8)) and g.feedback.error.text.contains("指定区域"),
-		"roof-only facility is rejected indoors")
+	_check(not ctl.place_at(Vector2i(5, 8)) and g.feedback.error.text.contains("顶部露天")
+		and g.feedback.error.text.contains("外部挑台") and not g.feedback.error.text.contains("舷侧外挂槽")
+		and not g.feedback.error.text.contains("室内"),
+		"roof-only facility rejected indoors with dynamic placement-zone message")
 	_check(ctl.place_at(Vector2i(4, 6)), "roof facility can be built on the roof deck")
 	_check(flood.get_compartment_count() == compartments_before and flood.get_compartment_at(Vector2i(4, 6)) == null,
 		"roof facilities never enter the indoor compartment BFS")
-	# 外挂槽随 Q 扩建自动外移。
+	# 外挂槽随 Q 扩建自动外移，且完全避开左右圆舷窗绘制 Rect。
 	var pontoon: BlockDefinition = ctl.definition_for(PONTOON)
 	_check(pontoon != null and pontoon.placement_zone == ["external_mount"], "pontoon placement_zone is external_mount")
-	_check(ops.is_external_mount_cell(Vector2i(3, 7)) and ops.is_external_mount_cell(Vector2i(8, 7)),
-		"standard external mount slots sit on both hull sides")
+	_check(ops.is_external_mount_cell(Vector2i(2, 7)) and ops.is_external_mount_cell(Vector2i(9, 7)),
+		"external mount slots hug the outside of both portholes")
+	_check(not ops.is_external_mount_cell(Vector2i(3, 7)) and not ops.is_external_mount_cell(Vector2i(8, 7)),
+		"porthole cells themselves are no longer external mount slots")
+	var portholes: Array[Rect2] = ops.get_porthole_draw_rects()
+	var zero_overlap: bool = not portholes.is_empty()
+	for slot: Vector2i in ops.get_external_mount_slots():
+		var slot_rect: Rect2 = grid.cell_to_world_rect(slot)
+		for hole: Rect2 in portholes:
+			if slot_rect.intersects(hole):
+				zero_overlap = false
+	_check(zero_overlap, "external mount slot rects have zero overlap with porthole draw rects")
 	var buoyancy_before: float = ops.physics.total_buoyancy
 	ctl.select_block(PONTOON)
-	_check(ctl.place_at(Vector2i(3, 7)) and grid.is_occupied(Vector2i(3, 7)),
+	_check(ctl.place_at(Vector2i(2, 7)) and grid.is_occupied(Vector2i(2, 7)),
 		"outrigger pontoon mounts on an external hull-side slot")
+	_check(not grid.is_occupied(Vector2i(3, 7)) and grid.get_cell_type(Vector2i(3, 7)) == GridModel.CellType.WINDOW,
+		"both round porthole glass cells stay occupied-free and visible after mounting pontoon")
+	var mounted_rect: Rect2 = Rect2(
+		Vector2(2.0 * cell_size, 7.0 * cell_size), Vector2(cell_size, cell_size))
+	var glass_visible: bool = true
+	for hole: Rect2 in portholes:
+		if mounted_rect.intersects(hole):
+			glass_visible = false
+	_check(glass_visible, "mounted pontoon rect does not cover any porthole draw rect")
 	_check(ops.physics.total_buoyancy > buoyancy_before, "external pontoon keeps its buoyancy bonus")
-	var mount_occ: GridModel.Occupant = grid.get_occupant_at(Vector2i(3, 7))
+	var mount_occ: GridModel.Occupant = grid.get_occupant_at(Vector2i(2, 7))
 	var mount_id: int = mount_occ.id if mount_occ != null else 0
 	_check(ctl._try_expand_deck(Vector2i(3, 8)), "Q expansion succeeds with an external mount attached")
-	_check(grid.get_occupant_id_at(Vector2i(2, 7)) == mount_id and not grid.is_occupied(Vector2i(3, 7)),
+	_check(grid.get_occupant_id_at(Vector2i(1, 7)) == mount_id and not grid.is_occupied(Vector2i(2, 7)),
 		"external mount auto-shifts outward to the new hull-side slot after Q expansion")
-	_check(ops.is_external_mount_cell(Vector2i(2, 7)), "external mount slot follows the expanded hull")
+	_check(ops.is_external_mount_cell(Vector2i(1, 7)) and ops.is_external_mount_cell(Vector2i(9, 7)),
+		"external mount slot follows the expanded hull and new porthole position")
 	var visual: Node2D = g._view._visuals.get(mount_id) as Node2D
-	_check(visual != null and visual.position.is_equal_approx(Vector2(2, 7) * float(grid.cell_size)),
+	_check(visual != null and visual.position.is_equal_approx(Vector2(1, 7) * float(grid.cell_size)),
 		"relocated external mount visual follows the new slot")
+	# 扩建后新圆舷窗格 (2,7) 不得再被外挂槽/浮筒覆盖。
+	_check(grid.get_cell_type(Vector2i(2, 7)) == GridModel.CellType.WINDOW and not grid.is_occupied(Vector2i(2, 7)),
+		"expanded left porthole cell stays clear and visible")
 	_check(not ctl._try_build_upper_deck(Vector2i(4, 6)) or not grid.is_occupied(Vector2i(4, 6)),
 		"roof mast blocks covering the roof cell with a new deck")
+
+
+# —— 第 4.5B 棒（一）：合法空槽高亮 + 动态拦截文案 ——
+
+func _test_exterior_slot_highlight_and_zone_text() -> void:
+	var g: Node = _spawn_game("normal", 5150)
+	var grid: GridModel = g._grid
+	var ops: M2DeckOps = g._ops
+	var ctl: BuildController = g._controller
+	g._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	var highlight: Node2D = g._exterior_slots as Node2D
+	_check(highlight != null and highlight.is_inside_tree(), "exterior slot highlight overlay is mounted")
+	_check(g.get_exterior_slot_highlight_cells().is_empty() and not bool(highlight.call("is_highlight_active")),
+		"no exterior slot highlight before a zone card is selected")
+	# 选中外挂槽卡带：高亮全部合法空槽。
+	ctl.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl.select_block(PONTOON)
+	var pontoon_slots: Array[Vector2i] = g.get_exterior_slot_highlight_cells()
+	var expected_pontoon: Array[Vector2i] = ops.get_external_mount_slots()
+	_check(pontoon_slots.size() == expected_pontoon.size() and pontoon_slots.has(Vector2i(2, 7))
+		and pontoon_slots.has(Vector2i(9, 7)) and bool(highlight.call("is_highlight_active")),
+		"holding external-mount card highlights all legal empty external slots")
+	_check(highlight.visible and highlight.z_index == Z_LAYER.UI_PREVIEW,
+		"blueprint slot highlight is visible above the deck")
+	_check(not pontoon_slots.has(Vector2i(3, 7)) and not pontoon_slots.has(Vector2i(8, 7)),
+		"porthole cells are not highlighted as legal mount slots")
+	# 选中 roof / cantilever 卡带：高亮屋顶合法空槽。
+	ctl.select_block(MAST)
+	var roof_highlight: Array[Vector2i] = g.get_exterior_slot_highlight_cells()
+	var expected_roof: Array[Vector2i] = ops.get_roof_cells()
+	_check(roof_highlight == expected_roof and roof_highlight.size() == 4 and bool(highlight.call("is_highlight_active")),
+		"holding roof-zone card highlights every legal empty roof cell")
+	# 室内卡带不高亮室外槽。
+	ctl.select_block(CRATE)
+	_check(g.get_exterior_slot_highlight_cells().is_empty() and not bool(highlight.call("is_highlight_active")),
+		"indoor card clears exterior slot highlights")
+	# 放置后占用槽位从高亮中剔除。
+	ctl.select_block(PONTOON)
+	_check(ctl.place_at(Vector2i(2, 7)), "pontoon placed on left external slot for highlight refresh")
+	var after_place: Array[Vector2i] = g.get_exterior_slot_highlight_cells()
+	_check(after_place.size() == 1 and after_place.has(Vector2i(9, 7)) and not after_place.has(Vector2i(2, 7)),
+		"placed external slot is removed from the highlight while empty slots remain highlighted")
+	# 动态精准拦截文案：按当前卡带 placement_zone 生成。
+	_check(FurnitureSpace.wrong_zone_text(ctl.definition_for(PONTOON)) == "该设施仅限：舷侧外挂槽",
+		"external mount wrong-zone text names only its own zone")
+	_check(FurnitureSpace.wrong_zone_text(ctl.definition_for(MAST)) == "该设施仅限：顶部露天 / 外部挑台",
+		"roof/cantilever wrong-zone text lists only its configured zones")
+	ctl.select_block(PONTOON)
+	var rejected_ok: bool = not ctl.place_at(Vector2i(5, 8))
+	_check(rejected_ok and g.feedback.error.text == "该设施仅限：舷侧外挂槽"
+		and g._hud._hint_text == "无法放置：该设施仅限：舷侧外挂槽"
+		and not g.feedback.error.text.contains("室内") and not g.feedback.error.text.contains("外部挑台"),
+		"external-mount rejection text dynamically matches the held card placement_zone")
+	ctl.select_block(MAST)
+	_check(not ctl.place_at(Vector2i(6, 8)) and g.feedback.error.text.contains("顶部露天")
+		and g.feedback.error.text.contains("外部挑台") and not g.feedback.error.text.contains("舷侧外挂槽"),
+		"roof-zone rejection text dynamically matches the held card placement_zone")
 
 
 func _test_cantilever() -> void:
@@ -378,34 +715,60 @@ func _test_cantilever() -> void:
 	var ctl: BuildController = g._controller
 	var flood: FloodSystem = g._flood
 	g._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
-	var compartment_before: int = flood.get_compartment_count()
+	var compartment_before: int = 0
 	var cells_before: int = 0
+	_check(ops.get_max_cantilever_cells() == 2, "cantilever max length comes from ship_physics_config")
+	# 1 楼（floor == 0）两侧一律禁止挑台。
+	_check(ops.check_build_cantilever(Vector2i(3, 8)) != M2DeckOps.OK
+		and ops.check_build_cantilever(Vector2i(8, 8)) != M2DeckOps.OK
+		and not ctl._try_build_cantilever(Vector2i(3, 8)) and not ctl._try_build_cantilever(Vector2i(8, 8)),
+		"cantilever is rejected on both 1F sides (floor == 0)")
+	# 二楼及以上：先建 2F。
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 6)), "cantilever fixture builds 2F column %d" % x)
+	compartment_before = flood.get_compartment_count()
 	for room: FloodSystem.Compartment in flood.get_compartments():
 		cells_before += room.cells.size()
-	_check(ops.get_max_cantilever_cells() == 2, "cantilever max length comes from ship_physics_config")
-	_check(ops.check_build_cantilever(Vector2i(3, 8)) == M2DeckOps.OK, "left-side cantilever starts flush with the hull")
-	_check(ctl._try_build_cantilever(Vector2i(3, 8)) and grid.is_cantilever(Vector2i(3, 8)),
-		"first cantilever cell builds")
-	_check(ctl._try_build_cantilever(Vector2i(2, 8)) and grid.is_cantilever(Vector2i(2, 8)),
-		"second contiguous cantilever cell builds")
-	_check(ops.check_build_cantilever(Vector2i(1, 8)) == M2DeckOps.ERR_CANTILEVER_LIMIT
-		and not ctl._try_build_cantilever(Vector2i(1, 8)),
+	# 屋顶栏杆正上方 / 未建 3F 的屋顶层不可挑台。
+	_check(ops.check_build_cantilever(Vector2i(3, 4)) != M2DeckOps.OK
+		and ops.check_build_cantilever(Vector2i(4, 4)) != M2DeckOps.OK,
+		"cantilever is rejected above roof cells (roof railing level)")
+	# 2 楼最外侧船舱墙向外挑至真正悬空空域。
+	_check(ops.check_build_cantilever(Vector2i(3, 6)) == M2DeckOps.OK, "2F left-side cantilever starts on truly open air")
+	_check(ctl._try_build_cantilever(Vector2i(3, 6)) and grid.is_cantilever(Vector2i(3, 6)),
+		"first 2F cantilever cell builds")
+	_check(ctl._try_build_cantilever(Vector2i(2, 6)) and grid.is_cantilever(Vector2i(2, 6)),
+		"second contiguous 2F cantilever cell builds")
+	_check(ops.check_build_cantilever(Vector2i(1, 6)) == M2DeckOps.ERR_CANTILEVER_LIMIT
+		and not ctl._try_build_cantilever(Vector2i(1, 6)),
 		"third contiguous cell is rejected by the configured max length")
-	_check(flood.get_compartment_at(Vector2i(3, 8)) == null
+	_check(ctl._try_build_cantilever(Vector2i(8, 6)), "2F right-side cantilever also builds over open air")
+	_check(flood.get_compartment_at(Vector2i(3, 6)) == null
 		and flood.get_compartment_count() == compartment_before and cells_before > 0,
 		"cantilever cells never enter indoor compartment BFS")
-	_check(CrewNavigator.can_stand(grid, ops, Vector2i(3, 8))
-		and CrewNavigator.is_reachable(grid, ops, Vector2i(4, 8), Vector2i(2, 8)),
-		"crew can walk out onto the cantilever from the outer cabin")
-	_check(g._player._speed_multiplier(Vector2i(3, 8)) == 1.0,
+	_check(CrewNavigator.can_stand(grid, ops, Vector2i(3, 6))
+		and CrewNavigator.is_reachable(grid, ops, Vector2i(4, 6), Vector2i(2, 6)),
+		"crew can walk out onto the 2F cantilever from the outer cabin")
+	_check(g._player._speed_multiplier(Vector2i(3, 6)) == 1.0,
 		"player keeps full walking speed on cantilever cells")
 	g._crew.unlock_all_slots()
 	_check(g._crew.recruit_companion(&"nitori"), "cantilever fixture companion recruited")
 	var cantilever_comp: CrewSystem.CompanionState = g._crew.get_companion(&"nitori")
-	var cantilever_floor_speed: float = float(g._crew.call("_compute_move_speed", cantilever_comp, Vector2i(4, 8)))
-	var cantilever_speed: float = float(g._crew.call("_compute_move_speed", cantilever_comp, Vector2i(3, 8)))
+	var cantilever_floor_speed: float = float(g._crew.call("_compute_move_speed", cantilever_comp, Vector2i(4, 6)))
+	var cantilever_speed: float = float(g._crew.call("_compute_move_speed", cantilever_comp, Vector2i(3, 6)))
 	_check(is_equal_approx(cantilever_speed, cantilever_floor_speed),
 		"companions keep full walking speed on cantilever cells")
+	# 避雷风向桅（light）可正常建于挑台。
+	var mast: BlockDefinition = ctl.definition_for(MAST)
+	_check(mast != null and mast.weight_class == "light"
+		and FurnitureSpace.check(grid, ops, Vector2i(2, 6), mast) == BuildController.OK,
+		"lightning vane mast fits on an external cantilever cell")
+	ctl.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl.select_block(MAST)
+	_check(ctl.place_at(Vector2i(2, 6)) and grid.is_occupied(Vector2i(2, 6)),
+		"lightning vane mast actually builds on cantilever")
+	_check(ctl.remove_at(Vector2i(2, 6)) and not grid.is_occupied(Vector2i(2, 6)),
+		"lightning vane mast removes cleanly from cantilever")
 	# 仅在 light 1×1 且 placement_zone 含 cantilever 时允许放置家具。
 	var lamp := BlockCatalog._parse({
 		"id": "fixture_cantilever_lamp", "display_name": "测试挑台灯", "size": [1, 1],
@@ -422,25 +785,24 @@ func _test_cantilever() -> void:
 		"passable": true, "blocks_water": false, "weight_class": "light", "cost": 1,
 	})
 	_check(lamp != null and heavy != null and indoor != null, "fixture cantilever cards parse")
-	_check(FurnitureSpace.check(grid, ops, Vector2i(3, 8), lamp) == BuildController.OK,
+	_check(FurnitureSpace.check(grid, ops, Vector2i(3, 6), lamp) == BuildController.OK,
 		"light 1x1 cantilever-zone facility fits")
-	_check(FurnitureSpace.check(grid, ops, Vector2i(3, 8), heavy) == &"cantilever_capacity",
+	_check(FurnitureSpace.check(grid, ops, Vector2i(3, 6), heavy) == &"cantilever_capacity",
 		"heavy facility is rejected on cantilever")
-	_check(FurnitureSpace.check(grid, ops, Vector2i(3, 8), indoor) == &"wrong_zone",
+	_check(FurnitureSpace.check(grid, ops, Vector2i(3, 6), indoor) == &"wrong_zone",
 		"indoor-only facility is rejected on cantilever")
 	# 安全拆除：只能从外往内拆，且拆前先清空家具。
-	_check(ctl._try_build_cantilever(Vector2i(8, 8)), "right-side cantilever also builds")
 	ctl.set_mode(BuildController.BuildMode.REMOVE)
-	_check(not ctl._try_remove_m2(Vector2i(3, 8)), "inner cantilever cannot be removed while the outer cell remains")
-	_check(grid.is_cantilever(Vector2i(3, 8)) and grid.is_cantilever(Vector2i(2, 8)),
+	_check(not ctl._try_remove_m2(Vector2i(3, 6)), "inner cantilever cannot be removed while the outer cell remains")
+	_check(grid.is_cantilever(Vector2i(3, 6)) and grid.is_cantilever(Vector2i(2, 6)),
 		"blocked inner cantilever removal changes nothing")
 	var scrap_before: int = g._economy.get_scrap()
-	_check(ctl._try_remove_m2(Vector2i(2, 8)), "outermost cantilever cell removes successfully")
+	_check(ctl._try_remove_m2(Vector2i(2, 6)), "outermost cantilever cell removes successfully")
 	_check(g._economy.get_scrap() > scrap_before, "cantilever removal refunds part of its cost")
-	_check(not grid.is_cantilever(Vector2i(2, 8)) and grid.is_cantilever(Vector2i(3, 8)),
+	_check(not grid.is_cantilever(Vector2i(2, 6)) and grid.is_cantilever(Vector2i(3, 6)),
 		"outer removal keeps the inner cell until it becomes outermost")
-	_check(ctl._try_remove_m2(Vector2i(3, 8)), "inner cantilever can be removed after the outer cell")
-	_check(not grid.is_cantilever(Vector2i(3, 8)), "all cantilever cells removed")
+	_check(ctl._try_remove_m2(Vector2i(3, 6)), "inner cantilever can be removed after the outer cell")
+	_check(not grid.is_cantilever(Vector2i(3, 6)), "all left 2F cantilever cells removed")
 	# 家具放置与 X 统一拆除（用虚构卡，零 ID 硬编码）。
 	ctl.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl._catalog[lamp.id] = lamp
@@ -448,11 +810,159 @@ func _test_cantilever() -> void:
 	grid.block_rules[lamp.id] = lamp
 	ctl.register_block_meta({"id": String(lamp.id), "cost": 1, "display_name": lamp.display_name})
 	ctl.select_block(lamp.id)
-	_check(ctl._try_build_cantilever(Vector2i(3, 8)), "cantilever rebuilt for furniture fixture")
-	_check(ctl.place_at(Vector2i(3, 8)) and grid.is_occupied(Vector2i(3, 8)),
+	_check(ctl._try_build_cantilever(Vector2i(3, 6)), "cantilever rebuilt for furniture fixture")
+	_check(ctl.place_at(Vector2i(3, 6)) and grid.is_occupied(Vector2i(3, 6)),
 		"light cantilever fixture can be placed through the controller")
-	_check(ctl.remove_at(Vector2i(3, 8)) and not grid.is_occupied(Vector2i(3, 8)),
+	_check(ctl.remove_at(Vector2i(3, 6)) and not grid.is_occupied(Vector2i(3, 6)),
 		"furniture on cantilever can be removed safely")
+
+	# 低层屋顶正上方拦截：2F 仅盖 4~5 列时，1F 第 6 列屋顶正上方 (6,6) 禁止挑台。
+	var g2: Node = _new_game(&"", 2719)
+	var grid2: GridModel = g2._grid
+	var ops2: M2DeckOps = g2._ops
+	var ctl2: BuildController = g2._controller
+	g2._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	_check(ctl2._try_build_upper_deck(Vector2i(4, 6)) and ctl2._try_build_upper_deck(Vector2i(5, 6)),
+		"low-roof fixture builds 2F columns 4-5 only")
+	_check(ops2.check_build_cantilever(Vector2i(6, 6)) != M2DeckOps.OK
+		and not ctl2._try_build_cantilever(Vector2i(6, 6)),
+		"cantilever directly above a lower-deck roof/cabin is rejected")
+	_check(ops2.check_build_cantilever(Vector2i(3, 6)) == M2DeckOps.OK
+		and ctl2._try_build_cantilever(Vector2i(3, 6)),
+		"2F cantilever over truly empty outside air still builds")
+	# 3F 屋檐/屋顶正上方不可挑台，但 3F 外墙外空域可挑台。
+	for x: int in [4, 5]:
+		_check(ops2.apply_build_upper_deck(2, x), "low-roof fixture builds 3F column %d" % x)
+	_check(ops2.check_build_cantilever(Vector2i(3, 2)) != M2DeckOps.OK,
+		"cantilever above the top roof railing level is rejected")
+	_check(ops2.check_build_cantilever(Vector2i(3, 4)) == M2DeckOps.OK,
+		"3F outer wall over empty outside air may build a cantilever")
+	g2.free()
+
+
+# —— 第 4.5B 棒（二）：3 处视觉细节抛光 ——
+
+func _test_exterior_visual_polish() -> void:
+	var g: Node = _spawn_game("normal", 6161)
+	var grid: GridModel = g._grid
+	var ctl: BuildController = g._controller
+	g._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	var ext: Node2D = g._view.get_node_or_null("ExteriorDeckView") as Node2D
+	_check(ext != null and ext.has_method("get_roof_railing_runs"), "exterior deck view exposes roof runs")
+	var runs: Array = ext.call("get_roof_railing_runs") if ext != null else []
+	_check(runs.size() == 1, "contiguous 1F roof columns merge into a single roof run")
+	if runs.size() == 1:
+		var run: Dictionary = runs[0] as Dictionary
+		var cs: float = float(grid.cell_size)
+		_check(int(run.start_x) == 4 and int(run.end_x) == 7 and int(run.cell_count) == 4,
+			"roof run spans all contiguous roof cells 4..7")
+		_check(is_equal_approx(float(run.post_foot_y), float(run.surface_y))
+			and is_equal_approx(float(run.surface_y), 7.0 * cs),
+			"roof railing post feet rest exactly on the roof top edge line")
+		var posts: Array = run.post_xs as Array
+		_check(posts.size() == 2 and is_equal_approx(float(posts[0]), 4.0 * cs + 4.0)
+			and is_equal_approx(float(posts[1]), 8.0 * cs - 4.0),
+			"only the two ends of the contiguous roof run carry posts")
+		var span: Vector2 = run.rail_span as Vector2
+		_check(span.y - span.x >= 3.0 * cs and float(run.rail_y) < float(run.surface_y),
+			"handrail spans continuously across adjacent roof cells above the deck line")
+		var plank: Rect2 = run.plank_rect as Rect2
+		_check(is_equal_approx(plank.end.y, float(run.surface_y)) and plank.size.x >= 4.0 * cs - 2.5,
+			"roof plank band is continuous and sits flush on the roof top edge line")
+	# 非连续屋顶：2F 单列加盖把该列屋顶抬高，形成 3 段连续屋顶，各自仅两端立柱。
+	_check(ctl._try_build_upper_deck(Vector2i(5, 6)), "visual fixture raises one column's roof")
+	ext.call("_on_grid_changed")
+	var split_runs: Array = ext.call("get_roof_railing_runs")
+	_check(split_runs.size() == 3, "non-contiguous roof cells split into three contiguous runs (%d)" % split_runs.size())
+	var ragged_ok: bool = split_runs.size() == 3
+	for r_var: Variant in split_runs:
+		var r: Dictionary = r_var as Dictionary
+		var rp: Array = r.post_xs as Array
+		if rp.size() != 2 or not is_equal_approx(float(r.post_foot_y), float(r.surface_y)):
+			ragged_ok = false
+		var rp_rect: Rect2 = r.plank_rect as Rect2
+		if not is_equal_approx(rp_rect.end.y, float(r.surface_y)):
+			ragged_ok = false
+	_check(ragged_ok, "every roof run keeps two end posts grounded on its own roof top edge line")
+	# 左船尾弧形木壳内侧压进主船舱最左外墙竖边框背后，消除透光竖缝。
+	var hull: Node2D = g.hull
+	g._view.refresh_cells()
+	await get_tree().process_frame
+	var pillar_entries: Array = g._view.call("get_wall_pillar_entries_at", Vector2i(4, 7))
+	var left_pillar := Rect2()
+	for entry_var: Variant in pillar_entries:
+		var entry: Dictionary = entry_var as Dictionary
+		if str(entry.get("kind", "")) == "exterior_left":
+			var rect_value: Rect2 = entry.get("rect", Rect2())
+			left_pillar = rect_value
+			break
+	var stern_raw: Variant = hull.call("get_hull_ornament_draw_rect", false)
+	var bow_raw: Variant = hull.call("get_hull_ornament_draw_rect", true)
+	var stern_rect: Rect2 = stern_raw
+	var bow_rect: Rect2 = bow_raw
+	_check(left_pillar.size.x > 0.0 and stern_rect.end.x > left_pillar.position.x
+		and stern_rect.end.x <= left_pillar.end.x,
+		"left stern shell tucks positively behind the 1F leftmost wall pillar (no sky slit)")
+	_check(stern_rect.end.x - left_pillar.position.x >= 2.0,
+		"stern inner edge tucks a few pixels into the pillar, not merely touching")
+	var right_entries: Array = g._view.call("get_wall_pillar_entries_at", Vector2i(7, 7))
+	var right_pillar := Rect2()
+	for entry_var: Variant in right_entries:
+		var entry: Dictionary = entry_var as Dictionary
+		if str(entry.get("kind", "")) == "exterior_right":
+			var rect_value: Rect2 = entry.get("rect", Rect2())
+			right_pillar = rect_value
+			break
+	_check(right_pillar.size.x > 0.0 and bow_rect.position.x <= right_pillar.end.x + 0.001,
+		"bow side stays equally tight against the right wall pillar")
+	# Q 扩建后同样保持搭接。
+	_check(ctl._try_expand_deck(Vector2i(3, 8)), "expand for hull tuck regression")
+	await get_tree().process_frame
+	var pillar_entries2: Array = g._view.call("get_wall_pillar_entries_at", Vector2i(3, 7))
+	var left_pillar2 := Rect2()
+	for entry_var: Variant in pillar_entries2:
+		var entry: Dictionary = entry_var as Dictionary
+		if str(entry.get("kind", "")) == "exterior_left":
+			var rect_value: Rect2 = entry.get("rect", Rect2())
+			left_pillar2 = rect_value
+			break
+	var stern_raw2: Variant = hull.call("get_hull_ornament_draw_rect", false)
+	var stern_rect2: Rect2 = stern_raw2
+	_check(left_pillar2.size.x > 0.0 and stern_rect2.end.x > left_pillar2.position.x
+		and stern_rect2.end.x <= left_pillar2.end.x,
+		"expanded hull keeps the stern shell tucked behind the new leftmost pillar")
+
+
+func _test_sea_props_scale() -> void:
+	var cfg: Dictionary = ConfigLoader.load_dict("res://data/sea_visual_config.json")
+	var old_scales: Array[float] = [0.26, 0.37, 0.49, 0.65]
+	var debris: Array = (cfg.get("ecology", {}) as Dictionary).get("debris", []) as Array
+	_check(debris.size() == 4, "sea debris config keeps four wave lines")
+	_check(ukiyoe_sea_backdrop_rules_valid(cfg), "scaled sea prop config still validates")
+	for i: int in debris.size():
+		var lane: Dictionary = debris[i] as Dictionary
+		var new_scale: float = float(lane.get("scale", 0.0))
+		var ratio: float = new_scale / old_scales[i]
+		_check(new_scale > 0.0 and new_scale < old_scales[i], "wave line %d sea prop scale lowered" % (i + 1))
+		_check(ratio >= 0.55 and ratio <= 0.68, "wave line %d sea prop scale ratio ~0.58-0.65x (%f)" % [i + 1, ratio])
+	var g: Node = _spawn_game("normal", 6262)
+	var props: Node2D = g.sea.props
+	var lanes: Array = props.get("_lanes") as Array
+	_check(lanes.size() == 4 and is_equal_approx(float((lanes[0] as Dictionary).scale), float((debris[0] as Dictionary).scale)),
+		"live sea props use the lowered debris scales")
+	g.sea.props.call("update_sea", Rect2(0, 0, 1280, 720), 0.0, 6262, Vector2(-1000, 2000), -INF)
+	var any_prop: bool = false
+	var bounded: bool = true
+	for band: int in 4:
+		for item: Dictionary in props.call("visible_props", band):
+			any_prop = true
+			if float(item.scale) > float((lanes[band] as Dictionary).scale) * 1.081:
+				bounded = false
+	_check(any_prop and bounded, "rendered sea props respect the reduced scale coefficients")
+
+
+func ukiyoe_sea_backdrop_rules_valid(data: Dictionary) -> bool:
+	return bool(preload("res://scenes/ukiyoe_sea_backdrop.gd").valid_rules(data))
 
 
 func _test_placement_zone_schema_and_redlines() -> void:

@@ -165,8 +165,8 @@ func _space() -> void:
 	check(not ctl._try_build_upper_deck(Vector2i(9,4)) and game.feedback.error.text.contains("不可加盖"), "no roof over mast")
 	_three_decks()
 	_select(FLOAT_ID)
-	check(not ctl.place_at(Vector2i(12,8)) and game.feedback.error.text.contains("指定区域"), "inside rejected")
-	check(ctl.get_preview_state(Vector2i(3,7)).state == BuildController.PreviewState.OK, "left external mount slot")
+	check(not ctl.place_at(Vector2i(12,8)) and game.feedback.error.text.contains("舷侧外挂槽"), "inside rejected")
+	check(ctl.get_preview_state(Vector2i(2,7)).state == BuildController.PreviewState.OK, "left external mount slot")
 	var p := ops.physics
 	var buoyancy := p.total_buoyancy
 	wave = p.wave
@@ -175,7 +175,12 @@ func _space() -> void:
 	flood.set_level_at(BASE, 100.0 * target / share)
 	check(p.tier.id == "heavy", "heavy")
 	var dry_before_float := p.dry_draft_ratio
-	check(ctl.place_at(Vector2i(15,7)) and p.total_buoyancy > buoyancy and p.wave < wave, "right external mount lift and wave")
+	var right_slot := Vector2i(-1, -1)
+	for slot: Vector2i in ops.get_external_mount_slots():
+		if slot.x >= 12 and ctl.get_preview_state(slot).state == BuildController.PreviewState.OK:
+			right_slot = slot
+			break
+	check(right_slot.x >= 12 and ctl.place_at(right_slot) and p.total_buoyancy > buoyancy and p.wave < wave, "right external mount lift and wave")
 	check(p.dry_draft_ratio < dry_before_float, "pontoon lowers dry draft")
 	for card in grid.get_all_occupants():
 		if card.block_type in [WALL,TWIN,POST,MAST,FLOAT_ID]:

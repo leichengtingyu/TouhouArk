@@ -851,6 +851,32 @@ func _is_exterior_placement(card: BlockDefinition, cell: Vector2i) -> bool:
 	return false
 
 
+## 卡带是否包含任一室外摆放域（external_mount / roof / cantilever）。
+static func card_has_exterior_zone(card: BlockDefinition) -> bool:
+	return card != null and (card.allows_zone("external_mount") or card.allows_zone("roof") or card.allows_zone("cantilever"))
+
+
+## 当前卡带在室外摆放域的全部合法空槽位（持卡进入放置预览时用于轻量蓝图框高亮）。
+func get_legal_exterior_slot_cells(card: BlockDefinition = null) -> Array[Vector2i]:
+	var target: BlockDefinition = card if card != null else _current_definition()
+	var cells: Array[Vector2i] = []
+	if target == null or _grid == null or _ops == null or not card_has_exterior_zone(target):
+		return cells
+	var candidates: Array[Vector2i] = []
+	if target.allows_zone("external_mount"):
+		candidates.append_array(_ops.get_external_mount_slots())
+	if target.allows_zone("roof"):
+		candidates.append_array(_ops.get_roof_cells())
+	if target.allows_zone("cantilever"):
+		candidates.append_array(_grid.get_cantilever_cells())
+	for cell: Vector2i in candidates:
+		if cells.has(cell) or not _grid.is_in_bounds(cell) or _grid.is_occupied(cell):
+			continue
+		if FurnitureSpace.check(_grid, _ops, cell, target) == OK:
+			cells.append(cell)
+	return cells
+
+
 func _check_furniture_constraints(cell: Vector2i, definition: BlockDefinition) -> StringName:
 	if definition == null:
 		return OK

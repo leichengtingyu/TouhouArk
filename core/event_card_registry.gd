@@ -68,7 +68,7 @@ const ALLOWED_EFFECT_TYPES: Array[String] = [
 	EFF_EMIT_TOAST,
 ]
 
-const ALLOWED_MODIFIER_TARGETS: Array[String] = ["flood", "hazard"]
+const ALLOWED_MODIFIER_TARGETS: Array[String] = ["flood", "hazard", "captain"]
 const ALLOWED_MODIFIER_OPS: Array[String] = ["ADD", "MULT", "OVERRIDE"]
 
 const MIN_OPTIONS_PER_CARD: int = 2

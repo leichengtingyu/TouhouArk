@@ -14,6 +14,9 @@ const BODY_Z_INDEX: int = Z_LAYER.CREW
 const BUBBLE_Z_INDEX: int = Z_LAYER.BUBBLE
 const BODY_RATIO: Vector2 = Vector2(0.68, 0.86)
 const REFERENCE_VISUAL_HEIGHT_RATIO: float = 50.0 / 64.0
+## 通用视觉缩放倍率范围（与 Player 一致，默认 1.0）。
+const VISUAL_SCALE_MULT_MIN: float = 0.5
+const VISUAL_SCALE_MULT_MAX: float = 2.0
 const BUBBLE_WIDTH: float = 48.0
 const BUBBLE_HEIGHT: float = 16.0
 const BUBBLE_STACK_STEP: float = 18.0
@@ -40,6 +43,15 @@ var _accent_color: Color = Color("#E8F4FA")
 var _short_tag: String = "?"
 var _art_key: String = ""
 var _visual_scale: float = 1.0
+## 数据驱动的通用视觉缩放倍率（默认 1.0，范围 0.5 ~ 2.0）。
+var visual_scale_mult: float = 1.0:
+	set(value):
+		var clamped: float = clampf(value, VISUAL_SCALE_MULT_MIN, VISUAL_SCALE_MULT_MAX)
+		if is_equal_approx(visual_scale_mult, clamped):
+			return
+		visual_scale_mult = clamped
+		_on_visual_scale_mult_changed()
+var _bubble_visual_lift: float = 0.0
 var _whitebox_mode: bool = false
 
 var _visual_pivot: Node2D = null
@@ -236,6 +248,25 @@ func is_art_shown() -> bool:
 
 func get_visual_scale() -> float:
 	return _visual_scale
+
+
+## 头顶气泡 / 台词需要额外抬升的像素（随 visual_scale_mult 放大自动上移，不挡脸）。
+func get_overhead_bubble_lift() -> float:
+	return _bubble_visual_lift
+
+
+func _on_visual_scale_mult_changed() -> void:
+	_apply_art_layout()
+	_update_bubble_base()
+	if _state != null:
+		sync_from_state()
+
+
+func _update_bubble_base() -> void:
+	_bubble_visual_lift = maxf(0.0, (visual_scale_mult - 1.0) * _cell_size * REFERENCE_VISUAL_HEIGHT_RATIO * _visual_scale)
+	_bubble_base_y = -_body_size.y * 0.5 - BUBBLE_HEIGHT - 6.0 - _bubble_visual_lift
+	if _bubble_root != null:
+		_bubble_root.position = Vector2(0.0, _bubble_base_y - float(_bubble_stack_level) * BUBBLE_STACK_STEP)
 
 
 func get_effective_art_scale() -> float:
@@ -445,6 +476,7 @@ func _build_visual() -> void:
 	_bubble_base_y = -half.y - BUBBLE_HEIGHT - 6.0
 	_bubble_root.position = Vector2(0.0, _bubble_base_y)
 	add_child(_bubble_root)
+	_update_bubble_base()
 
 	_bubble_bg = Panel.new()
 	_bubble_bg.position = Vector2(-BUBBLE_WIDTH * 0.5, 0.0)
@@ -612,7 +644,7 @@ func _compute_effective_visual_scale(texture: Texture2D, manifest_scale: Vector2
 	var rendered_ref_h: float = used_h * ref_scale_y
 	var target_h: float = _cell_size * REFERENCE_VISUAL_HEIGHT_RATIO
 	var norm: float = target_h / rendered_ref_h if rendered_ref_h > 0.0 else 1.0
-	return norm * _visual_scale
+	return norm * _visual_scale * visual_scale_mult
 
 
 func _measure_texture_used_height(texture: Texture2D) -> float:

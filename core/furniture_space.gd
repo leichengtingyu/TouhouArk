@@ -16,9 +16,27 @@ const MESSAGES := {
 	&"outer_edge": "仅限船体两侧外缘",
 	&"bottom_only": "仅限底舱放置",
 	&"cannot_cover": "下方有露天设施，不可加盖",
-	&"wrong_zone": "仅限指定区域（室内 / 顶部露天 / 舷侧外挂槽 / 外部挑台）",
+	&"wrong_zone": "仅限指定区域",
 	&"cantilever_capacity": "外部挑台仅支持轻型 1×1 设施",
 }
+
+## 摆放域中文名（与 BlockDefinition 允许的 placement_zone 取值一一对应）。
+const ZONE_LABELS: Dictionary = {
+	"indoor": "室内",
+	"roof": "顶部露天",
+	"external_mount": "舷侧外挂槽",
+	"cantilever": "外部挑台",
+}
+
+
+## 按当前选中卡带的 placement_zone 动态生成摆放域拦截文案（不再笼统列出全部 4 种区域）。
+static func wrong_zone_text(card: BlockDefinition) -> String:
+	if card == null or card.placement_zone.is_empty():
+		return "该设施仅限指定区域"
+	var labels: PackedStringArray = PackedStringArray()
+	for zone: String in card.placement_zone:
+		labels.append(str(ZONE_LABELS.get(zone, zone)))
+	return "该设施仅限：%s" % " / ".join(labels)
 
 
 static func bounds(cell: Vector2i, size: Vector2i, step: int) -> Rect2i:

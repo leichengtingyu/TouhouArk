@@ -3,6 +3,8 @@ extends Node2D
 
 const UNIT := 64.0
 const REACH := 88.0
+## 左侧船尾弧形木壳内侧边缘向主船舱中轴方向微移的像素（压进 1 楼最左深棕外墙竖边框背后，消除透光竖缝）。
+const STERN_INNER_TUCK_PX := 4.0
 ## 红白吃水刻度：整体略微上移并向船腹内收，逐段用船壳贴图 alpha 轮廓做边界约束。
 const DRAFT_MARK_COUNT := 9
 const DRAFT_MARK_TOP_Y := -2.0
@@ -251,16 +253,28 @@ func _side(is_bow: bool) -> void:
 		_pin(Vector2(45,-47))
 
 
+## 外饰实际绘制原点（船尾向主船舱中轴方向微移数像素，压在深棕外墙竖边框背后）。
+func _ornament_origin(is_bow: bool, anchor: Vector2) -> Vector2:
+	return anchor + Vector2(0.0 if is_bow else STERN_INNER_TUCK_PX * _scale, 0.0)
+
+
+## 船首/船尾外饰贴图当前世界绘制矩形（自检用）。
+func get_hull_ornament_draw_rect(is_bow: bool) -> Rect2:
+	var origin: Vector2 = _ornament_origin(is_bow, base_anchor(is_bow))
+	var local := Rect2(-UNIT if is_bow else -REACH, -140, UNIT + REACH, 160)
+	return Rect2(origin + local.position * _scale, local.size * _scale)
+
+
 func _draw() -> void:
 	if _grid == null:
 		return
 	for is_bow: bool in [true, false]:
-		var anchor := base_anchor(is_bow)
+		var anchor := _ornament_origin(is_bow, base_anchor(is_bow))
 		var texture := bow_texture if is_bow else stern_texture
-		draw_set_transform(anchor, 0.0, Vector2(1 if is_bow else -1, 1) * _scale)
 		if texture != null:
-			# 两张 PNG 均按屏幕朝向绘制，底部预留 20/160 给入水部分。
+			# 两张 PNG 均按屏幕朝向绘制，底部预留 20/160 给入水部分；船尾内侧贴进外墙立柱背后。
 			draw_set_transform(anchor, 0.0, Vector2.ONE * _scale)
 			draw_texture_rect(texture, Rect2(-UNIT if is_bow else -REACH, -140, UNIT+REACH, 160), false)
 		else:
+			draw_set_transform(anchor, 0.0, Vector2(1 if is_bow else -1, 1) * _scale)
 			_side(is_bow)

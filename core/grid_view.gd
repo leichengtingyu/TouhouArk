@@ -3105,6 +3105,13 @@ func _update_player_art() -> void:
 	var pivot: Vector2 = player.position + Vector2(body.x * 0.5, body.y)
 	if art_available:
 		_place_art_sprite(_art_player_sprite, key, pivot)
+		# 通用视觉缩放倍率（含船长卡 visual_scale）：仍以脚底中心 pivot 为锚点，缩放不浮空。
+		var scale_factor: float = player.get_visual_scale_factor()
+		if not is_equal_approx(scale_factor, 1.0) and _art_entries.has(key):
+			var entry: Dictionary = _art_entries[key]
+			_art_player_sprite.scale = (entry["scale"] as Vector2) * scale_factor
+			var scaled_size: Vector2 = (entry["texture"] as Texture2D).get_size() * _art_player_sprite.scale
+			_art_player_sprite.position = pivot - _anchor_offset(str(entry["anchor"]), scaled_size)
 		_art_player_sprite.z_index = Z_LAYER.CREW
 	var art_shown: bool = art_available and not _art_whitebox
 	_art_player_sprite.visible = art_shown

@@ -13,10 +13,13 @@ const DOMAIN_SPRITE_DIRS: Array[String] = [
 	"res://assets/sprites/crew",
 ]
 const ALLOWED_IMAGE_EXTS: Array[String] = ["png", "webp", "jpg", "jpeg"]
+## 角色立绘归一化基准身高（与 CompanionActor / Player 严格一致）。
+const REFERENCE_VISUAL_HEIGHT_RATIO: float = 50.0 / 64.0
 
 var _entries: Dictionary = {}
 var _domain_entries: Dictionary = {}
 var _duplicate_warnings: Array[String] = []
+var _used_height_cache: Dictionary = {}
 
 
 ## 读取美术清单并缓存可用贴图（返回清单条目数以保持 51 条基线兼容），同时递归索引域级贴图目录。
@@ -186,6 +189,46 @@ func is_domain_entry(key: String) -> bool:
 ## 当前成功缓存的清单条目数（自检与调试用）。
 func get_entry_count() -> int:
 	return _entries.size()
+
+
+## 贴图有效非透明高度（按实例缓存，避免逐帧读取像素）。
+func measure_used_height(texture: Texture2D) -> float:
+	if texture == null:
+		return 0.0
+	var cache_key: Variant = texture.resource_path if not texture.resource_path.is_empty() else texture.get_instance_id()
+	if _used_height_cache.has(cache_key):
+		return float(_used_height_cache[cache_key])
+	var used_h: float = float(texture.get_size().y)
+	var img: Image = texture.get_image()
+	if img != null:
+		var used_rect: Rect2i = img.get_used_rect()
+		if used_rect.size.y > 0:
+			used_h = float(used_rect.size.y)
+	_used_height_cache[cache_key] = used_h
+	return used_h
+
+
+## 角色立绘归一化缩放：与 CompanionActor 同口径（按 idle 基准图有效身高归一化到 50/64 格，再乘卡片 visual_scale 与通用倍率）。
+func get_normalized_character_scale(
+	key: String,
+	cell_size: float,
+	art_key: String = "",
+	visual_scale: float = 1.0,
+	visual_scale_mult: float = 1.0
+) -> Vector2:
+	var texture: Texture2D = get_texture(key)
+	if texture == null:
+		return Vector2.ONE
+	var base_scale: Vector2 = get_scale(key)
+	var ref_key: String = key
+	if art_key != "" and has_entry(art_key + "_idle"):
+		ref_key = art_key + "_idle"
+	var ref_texture: Texture2D = get_texture(ref_key) if has_entry(ref_key) else texture
+	var ref_scale_y: float = get_scale(ref_key).y if has_entry(ref_key) else base_scale.y
+	var ref_height: float = measure_used_height(ref_texture) * maxf(ref_scale_y, 0.0001)
+	var target_height: float = maxf(cell_size, 1.0) * REFERENCE_VISUAL_HEIGHT_RATIO
+	var norm: float = target_height / ref_height if ref_height > 0.0 else 1.0
+	return base_scale * norm * maxf(visual_scale, 0.01) * maxf(visual_scale_mult, 0.01)
 
 
 ## 当前域级递归索引条目数。

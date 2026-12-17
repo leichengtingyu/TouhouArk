@@ -1029,6 +1029,11 @@ func _detail_text(detail: StringName) -> String:
 
 
 func _reason_text(reason: StringName, detail: StringName = &"") -> String:
+	if reason == &"wrong_zone":
+		var selected: BlockDefinition = BlockCatalog.get_definition(_catalog, _current_selected_block)
+		if selected != null:
+			return FurnitureSpace.wrong_zone_text(selected)
+		return "该设施仅限指定区域"
 	if FurnitureSpace.MESSAGES.has(reason):
 		return FurnitureSpace.MESSAGES[reason]
 	var detail_text: String = _detail_text(detail)

@@ -22,6 +22,13 @@ const MAX_FALL_SPEED: float = 520.0
 const FALL_SUBSTEP_SEC: float = 0.016
 ## 身体相对格子的尺寸比例。
 const BODY_RATIO: Vector2 = Vector2(0.72, 0.92)
+## 角色立绘归一化基准身高（与 CompanionActor.REFERENCE_VISUAL_HEIGHT_RATIO 严格一致）。
+const REFERENCE_VISUAL_HEIGHT_RATIO: float = 50.0 / 64.0
+## 通用视觉缩放倍率范围（巨大化恶搞等外部状态效果可用）。
+const VISUAL_SCALE_MULT_MIN: float = 0.5
+const VISUAL_SCALE_MULT_MAX: float = 2.0
+## 头顶气泡相对身体顶边的默认留白。
+const BUBBLE_BASE_OFFSET_Y: float = -20.0
 ## 长按修复交互键。
 const REPAIR_KEY: Key = KEY_E
 ## 塞钱箱与危机的等距破平容差（占格子尺寸的比例）：距离差 <= 0.15 * cell_size 且停电时优先合闸。
@@ -43,6 +50,18 @@ var _fall_target_cell: Vector2i = Vector2i.ZERO
 var _fall_velocity: Vector2 = Vector2.ZERO
 var form_traits: CrewTraits.RuntimeState
 var _crew_stats: Dictionary = {}
+## 角色卡数据驱动的立绘身高缩放（船长卡 visual_scale）。
+var visual_scale: float = 1.0
+## 数据驱动的通用视觉缩放倍率（默认 1.0，范围 0.5 ~ 2.0）。
+var visual_scale_mult: float = 1.0:
+	set(value):
+		var clamped: float = clampf(value, VISUAL_SCALE_MULT_MIN, VISUAL_SCALE_MULT_MAX)
+		if is_equal_approx(visual_scale_mult, clamped):
+			return
+		visual_scale_mult = clamped
+		_update_overhead_anchors()
+## 外部状态/事件效果注册的缩放倍率修饰器（source_id -> 修饰器）。
+var _visual_scale_modifiers := ModifierStack.new()
 
 var _move_speed: float = BASE_SPEED
 var _active: bool = false
@@ -74,11 +93,62 @@ func apply_crew_card(card: Dictionary) -> void:
 	CrewTraits.clear_pump_aura(form_traits, _flood)
 	CrewTraits.clear_stat_aura(form_traits, _flood)
 	_crew_stats = card.get("stats", {})
+	visual_scale = _sanitize_visual_scale(card.get("visual_scale", 1.0))
 	form_traits = CrewTraits.create_runtime(card.id, card.traits) if not card.is_empty() else null
 	if _label != null and not card.is_empty():
 		_label.text = card.short_tag
 		_rect.color = Color.html(card.palette.primary)
+	_update_overhead_anchors()
 	sync_crew_auras()
+
+
+static func _sanitize_visual_scale(value: Variant) -> float:
+	if not (value is int or value is float):
+		return 1.0
+	var v: float = float(value)
+	return v if (not is_nan(v) and not is_inf(v) and v > 0.0) else 1.0
+
+
+## 当前角色卡身高倍率 × 通用视觉缩放倍率。
+func get_visual_scale_factor() -> float:
+	return maxf(visual_scale, 0.01) * visual_scale_mult
+
+
+## 是否与 CompanionActor 共用同一套基准身高归一化（单位：像素）。
+func get_base_visual_height() -> float:
+	return get_cell_size() * REFERENCE_VISUAL_HEIGHT_RATIO * maxf(visual_scale, 0.01)
+
+
+func get_rendered_visual_height() -> float:
+	return get_base_visual_height() * visual_scale_mult
+
+
+## 头顶状态气泡 / 台词气泡需要额外抬升的像素（随视觉缩放同步，避免挡脸）。
+func get_overhead_bubble_lift() -> float:
+	return maxf(0.0, get_rendered_visual_height() - get_base_visual_height())
+
+
+## 通用状态接口：注册一条视觉缩放倍率修饰器（source_id 幂等覆盖，随事件效果到期/读档释放）。
+func set_visual_scale_modifier(source_id: StringName, op: int, value: float) -> void:
+	if source_id == &"":
+		return
+	_visual_scale_modifiers.set_modifier(source_id, &"captain_scale_mult", op, value, -1.0)
+	_refresh_visual_scale_mult()
+
+
+## 移除某来源的全部视觉缩放倍率修饰器（无残留时自动回到 1.0）。
+func remove_visual_scale_modifiers_by_source(source_id: StringName) -> void:
+	if _visual_scale_modifiers.remove_source(source_id) > 0:
+		_refresh_visual_scale_mult()
+
+
+func _refresh_visual_scale_mult() -> void:
+	visual_scale_mult = _visual_scale_modifiers.evaluate(1.0, &"captain_scale_mult")
+
+
+func _update_overhead_anchors() -> void:
+	if _bail_label != null:
+		_bail_label.position = Vector2(-_body_size.x * 0.5, BUBBLE_BASE_OFFSET_Y - get_overhead_bubble_lift())
 
 
 func sync_crew_auras() -> void:
@@ -723,7 +793,7 @@ func try_move(direction: Vector2i) -> bool:
 	else:
 		return false
 
-	if target == _cell or not _can_stand(target):
+	if target == _cell or not _can_stand(target) or not _has_foot_support(target):
 		return false
 
 	return _begin_step_to(target, direction.y != 0 and _is_climb_step(_cell, target))
@@ -765,6 +835,15 @@ func _current_row_float() -> float:
 func _current_col_int() -> int:
 	var cell_w: float = float(_grid.cell_size)
 	return clampi(roundi((position.x + _body_size.x * 0.5) / cell_w - 0.5), 0, _grid.width - 1)
+
+
+func get_cell_size() -> float:
+	return float(_grid.cell_size) if _grid != null else 64.0
+
+
+## 脚底中心（世界像素坐标），立绘缩放时以此锚点贴地不浮空。
+func get_feet_center() -> Vector2:
+	return position + Vector2(_body_size.x * 0.5, _body_size.y)
 
 
 ## 角色当前是否处于梯子 / 梯井 / 攀爬上下文中（包含未完全对齐地板的过渡状态）。
@@ -938,6 +1017,11 @@ func _can_stand(cell: Vector2i) -> bool:
 	return CrewNavigator.can_stand(_grid, _ops, cell)
 
 
+## 手动移动脚底支撑判定：与 CrewNavigator 完全同源（含拆板位平台 / 挑高区平台）。
+func _has_foot_support(cell: Vector2i) -> bool:
+	return CrewNavigator.is_walkable_support(_grid, _ops, cell)
+
+
 ## 这一格上的移动速度倍率（高架平台恒为原速）。
 func _speed_multiplier(cell: Vector2i) -> float:
 	if _grid.is_platform(cell) or _grid.is_cantilever(cell) \
@@ -988,6 +1072,7 @@ func _build_visual() -> void:
 	_bail_label.add_theme_constant_override("outline_size", 3)
 	_bail_label.visible = false
 	add_child(_bail_label)
+	_update_overhead_anchors()
 
 
 ## 「舀水中」提示只跟随当前交互状态，视图零状态。
@@ -1000,7 +1085,7 @@ func export_state() -> Dictionary:
 		"target": [_target_cell.x, _target_cell.y], "moving": _is_moving, "climb": _is_climbing_move,
 		"fall": _is_falling, "landing": [_fall_target_cell.x, _fall_target_cell.y],
 		"velocity": [_fall_velocity.x, _fall_velocity.y], "speed": _move_speed,
-		"portal_cooldown": portal_cooldown,
+		"portal_cooldown": portal_cooldown, "visual_scale_mult": visual_scale_mult,
 		"streaks": CrewTraits.export_streaks(form_traits),
 		"slips": form_traits.slip_chips.map(func(chip: Dictionary) -> Array:
 			return [chip.wet_run_timer, chip.stun_remaining, chip.cooldown_remaining]) if form_traits != null else []}
@@ -1017,6 +1102,9 @@ func import_state(data: Dictionary) -> void:
 	_fall_velocity = Vector2(data.velocity[0], data.velocity[1])
 	_move_speed = data.speed
 	portal_cooldown = maxf(float(data.get("portal_cooldown", 0.0)), 0.0)
+	if data.has("visual_scale_mult"):
+		visual_scale_mult = float(data.get("visual_scale_mult", 1.0))
+	_update_overhead_anchors()
 	_interact_held = false
 	CrewTraits.restore_streaks(form_traits, data.get("streaks", []))
 	var slips: Variant = data.get("slips", [])

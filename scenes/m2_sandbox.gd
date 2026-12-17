@@ -12,6 +12,7 @@ var _cycle: GameCycle = null
 var _view: GridView = null
 var _water_fx: Node2D = null
 var _support_overlay: Node2D = null
+var _exterior_slots: Node2D = null
 var _controller: BuildController = null
 var _player: Player = null
 var _hazards: HazardManager = null
@@ -181,6 +182,10 @@ func _ready() -> void:
 	exterior_decks.name = "ExteriorDeckView"
 	_view.add_child(exterior_decks)
 	exterior_decks.setup(_grid, _ops)
+	_exterior_slots = preload("res://scenes/exterior_slot_highlight.gd").new()
+	_exterior_slots.name = "ExteriorSlotHighlight"
+	_view.add_child(_exterior_slots)
+	_exterior_slots.setup(_grid)
 	_view.bind_player(_player)
 	_view.bind_hazard_manager(_hazards)
 	_view.bind_crew_layer(_crew_layer)
@@ -289,6 +294,7 @@ func _ready() -> void:
 	EventBus.event_modal_closed.connect(_on_event_modal_closed)
 	EventBus.compartment_topology_changed.connect(_on_compartment_topology_changed)
 	EventBus.crew_member_selected.connect(_on_crew_member_selected)
+	EventBus.block_selection_changed.connect(_on_block_selection_changed)
 	if _hud.get_day_actions() != null:
 		_hud.get_day_actions().salvage_requested.connect(perform_day_salvage)
 		_hud.get_day_actions().prayer_requested.connect(perform_day_prayer)
@@ -929,6 +935,8 @@ func _exit_tree() -> void:
 		EventBus.compartment_topology_changed.disconnect(_on_compartment_topology_changed)
 	if EventBus.crew_member_selected.is_connected(_on_crew_member_selected):
 		EventBus.crew_member_selected.disconnect(_on_crew_member_selected)
+	if EventBus.block_selection_changed.is_connected(_on_block_selection_changed):
+		EventBus.block_selection_changed.disconnect(_on_block_selection_changed)
 	if EventBus.event_modal_opened.is_connected(_on_event_modal_opened):
 		EventBus.event_modal_opened.disconnect(_on_event_modal_opened)
 	if EventBus.event_modal_closed.is_connected(_on_event_modal_closed):
@@ -993,6 +1001,10 @@ func _on_build_mode_changed(_mode: int) -> void:
 		_player.clear_day_path()
 
 
+func _on_block_selection_changed(_block_id: StringName) -> void:
+	_refresh_highlight()
+
+
 func _on_grid_changed() -> void:
 	if _player != null and _cycle != null and _cycle.phase == GameCycle.Phase.DAY:
 		_player.settle_for_new_day()
@@ -1016,6 +1028,7 @@ func _refresh_highlight() -> void:
 	if _cycle != null and _cycle.phase != GameCycle.Phase.DAY:
 		_view.set_highlight_cells([])
 		_view.hide_preview()
+		_set_exterior_slot_highlight([])
 		return
 	var cells: Array[Vector2i] = []
 	match _controller.get_mode():
@@ -1032,6 +1045,30 @@ func _refresh_highlight() -> void:
 		_:
 			cells = []
 	_view.set_highlight_cells(cells)
+	# 选中含外部摆放域（external_mount / roof / cantilever）的卡带进入放置预览时，高亮全部合法空槽位。
+	var slot_cells: Array[Vector2i] = []
+	if _controller.get_mode() == BuildController.BuildMode.FURNITURE:
+		var card: BlockDefinition = _controller.definition_for(_controller.get_selected_id())
+		if card != null and BuildController.card_has_exterior_zone(card):
+			slot_cells = _controller.get_legal_exterior_slot_cells(card)
+	_set_exterior_slot_highlight(slot_cells)
+
+
+func _set_exterior_slot_highlight(cells: Array[Vector2i]) -> void:
+	if _exterior_slots != null and is_instance_valid(_exterior_slots) and _exterior_slots.has_method("set_cells"):
+		_exterior_slots.call("set_cells", cells)
+
+
+## 当前室外合法空槽位高亮（自检用）。
+func get_exterior_slot_highlight_cells() -> Array[Vector2i]:
+	if _exterior_slots != null and is_instance_valid(_exterior_slots) and _exterior_slots.has_method("get_cells"):
+		var raw: Variant = _exterior_slots.call("get_cells")
+		if raw is Array:
+			var typed: Array[Vector2i] = []
+			for cell: Variant in raw as Array:
+				typed.append(cell as Vector2i)
+			return typed
+	return []
 
 
 func refill_ap() -> void:

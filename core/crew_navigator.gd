@@ -29,6 +29,12 @@ static func is_ladder_cell(grid: GridModel, cell: Vector2i) -> bool:
 	return grid.is_ladder(cell)
 
 
+## 白昼手动移动与寻路共用的脚底支撑面判定：
+## 拆板位平台（open_floors 豁口平台）与挑高区平台（上方挑高开口平台）均为合法水平支撑面。
+static func is_walkable_support(grid: GridModel, ops: M2DeckOps, cell: Vector2i) -> bool:
+	return can_stand(grid, ops, cell)
+
+
 ## 判断指定格是否为梯井格（舱室上半格，其正上方 y-1 为过渡行梯子）。
 static func is_well_cell(grid: GridModel, ops: M2DeckOps, cell: Vector2i) -> bool:
 	return ops != null and grid.ladders.has(cell)

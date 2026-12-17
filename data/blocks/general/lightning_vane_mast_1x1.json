@@ -2,7 +2,7 @@
 	"id": "lightning_vane_mast_1x1",
 	"passable": true,
 	"blocks_water": false,
-	"weight_class": "heavy",
+	"weight_class": "light",
 	"display_name": "避雷风向桅",
 	"short_name": "风向桅",
 	"size": [

@@ -11,6 +11,8 @@ extends RefCounted
 const SNAPSHOT_VERSION: int = 1
 const DEFAULT_RUN_SEED: int = 20261211
 const STAT_PUMP_EFFICIENCY: String = "pump_efficiency"
+## 船长通用视觉缩放倍率状态键（巨大化恶搞等外部效果）。
+const STAT_CAPTAIN_SCALE_MULT: String = "captain_scale_mult"
 
 var _registry: EventCardRegistry = null
 var _economy: ScrapEconomy = null
@@ -579,16 +581,7 @@ func _execute_effect(eff: Dictionary, event_id_str: String, opt_id_str: String, 
 			var src_id: String = "event:%s:%s:%s:%d:%d" % [
 				event_id_str, opt_id_str, stat_key, _current_day, eff_idx
 			]
-			var entry: Dictionary = {
-				"source_id": src_id,
-				"target": target,
-				"stat_key": stat_key,
-				"op": op_str,
-				"value": value,
-				"remaining_days": duration_days,
-			}
-			_timed_modifiers.append(entry)
-			_apply_timed_modifier(entry)
+			apply_status_effect(target, stat_key, op_str, value, duration_days, src_id)
 		EventCardRegistry.EFF_SET_FLAG:
 			var flag_name: String = str(params.get("flag", "")).strip_edges()
 			if flag_name != "":
@@ -600,6 +593,40 @@ func _execute_effect(eff: Dictionary, event_id_str: String, opt_id_str: String, 
 			var msg: String = str(params.get("message", "")).strip_edges()
 			if msg != "":
 				EventBus.event_toast.emit(msg, StringName(event_id_str))
+
+
+## 通用状态/事件效果入口：登记一条带持续天数的临时修饰器并立即生效。
+## 支持 target = flood / hazard / captain；其中 captain + captain_scale_mult 驱动主控船长 visual_scale_mult。
+func apply_status_effect(
+	target: String,
+	stat_key: String,
+	op_str: String,
+	value: float,
+	duration_days: int,
+	source_id: String = ""
+) -> bool:
+	var norm_target: String = target.strip_edges().to_lower()
+	var key: String = stat_key.strip_edges()
+	var norm_op: String = op_str.strip_edges().to_upper()
+	if norm_target == "" or key == "" or not EventCardRegistry.ALLOWED_MODIFIER_TARGETS.has(norm_target):
+		return false
+	if not EventCardRegistry.ALLOWED_MODIFIER_OPS.has(norm_op) or not is_finite(value):
+		return false
+	var days: int = maxi(duration_days, 1)
+	var src: String = source_id.strip_edges()
+	if src == "":
+		src = "status:%s:%s:%d:%d" % [norm_target, key, _current_day, _timed_modifiers.size()]
+	var entry: Dictionary = {
+		"source_id": src,
+		"target": norm_target,
+		"stat_key": key,
+		"op": norm_op,
+		"value": value,
+		"remaining_days": days,
+	}
+	_timed_modifiers.append(entry)
+	_apply_timed_modifier(entry)
+	return true
 
 
 func _apply_timed_modifier(entry: Dictionary) -> void:
@@ -620,6 +647,9 @@ func _apply_timed_modifier(entry: Dictionary) -> void:
 			_flood.set_stat_modifier(src_id, StringName(stat_key_str), _parse_modifier_op(op_str), value, -1.0)
 	elif target == "hazard" and _hazards != null:
 		_hazards.set_stat_modifier(src_id, StringName(stat_key_str), _parse_modifier_op(op_str), value, -1.0)
+	elif target == "captain" and _crew != null:
+		if stat_key_str == STAT_CAPTAIN_SCALE_MULT or stat_key_str == "visual_scale_mult":
+			_crew.set_captain_scale_mult_modifier(src_id, _parse_modifier_op(op_str), value)
 
 
 func _remove_timed_modifier(entry: Dictionary) -> void:
@@ -631,6 +661,8 @@ func _remove_timed_modifier(entry: Dictionary) -> void:
 		_flood.remove_pump_modifiers_by_source(src_id)
 	if _hazards != null:
 		_hazards.remove_stat_modifiers_by_source(src_id)
+	if _crew != null and str(entry.get("target", "")).to_lower() == "captain":
+		_crew.remove_captain_scale_mult_modifier(src_id)
 
 
 func _sync_all_timed_modifiers() -> void:

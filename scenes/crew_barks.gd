@@ -61,4 +61,7 @@ func _process(delta: float) -> void:
 	if global_wait <= 1 or not is_instance_valid(speaker):
 		line.hide()
 	elif line.visible:
-		line.position = to_local(speaker.global_position) - Vector2(line.size.x / 2, 68 + line.size.y)
+		var lift := 0.0
+		if speaker.has_method("get_overhead_bubble_lift"):
+			lift = float(speaker.call("get_overhead_bubble_lift"))
+		line.position = to_local(speaker.global_position) - Vector2(line.size.x / 2, 68 + line.size.y + lift)
