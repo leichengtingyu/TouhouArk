@@ -128,6 +128,8 @@ func make_new_voyage(mode: String, seed_override: Variant = null, captain_id: St
 	next.crew_registry_override = _host.crew_registry_override
 	next.launch_captain_id = captain_id if captain_id != &"" else _host._crew.get_captain_id()
 	next.formal_save_path = _host.formal_save_path
+	# 注入隔离图鉴路径时，新航程须继承同一路径（测试隔离与自定义存储）。
+	next.artwork_gallery_path = _host.artwork_gallery_path
 	next.show_navigation = _host.show_navigation
 	next.launch_seed = _fresh_seed() if seed_override == null else int(seed_override)
 	return next

@@ -35,6 +35,8 @@ func apply_frame(occupant_id: int, modifiers: Array) -> void:
 		var stat_key: StringName = StringName(str(mod.get("stat_key", "")).strip_edges())
 		var op: int = _op_from_string(str(mod.get("op", "MULT")))
 		var value: float = float(mod.get("value", 0.0))
+		var priority_raw: Variant = mod.get("priority", 0)
+		var priority: int = int(priority_raw) if typeof(priority_raw) in [TYPE_INT, TYPE_FLOAT] else 0
 		if not is_finite(value) or stat_key == &"":
 			continue
 		match target:
@@ -45,11 +47,11 @@ func apply_frame(occupant_id: int, modifiers: Array) -> void:
 					for comp: FloodSystem.Compartment in _flood.get_compartments():
 						_flood.set_compartment_pump_modifier(comp.id, src, value, -1.0)
 				else:
-					_flood.set_stat_modifier(src, stat_key, op, value, -1.0)
+					_flood.set_stat_modifier(src, stat_key, op, value, -1.0, priority)
 			"hazard":
 				if _hazards == null:
 					continue
-				_hazards.set_stat_modifier(src, stat_key, op, value, -1.0)
+				_hazards.set_stat_modifier(src, stat_key, op, value, -1.0, priority)
 			"captain":
 				if _crew == null:
 					continue

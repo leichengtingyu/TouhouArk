@@ -26,16 +26,27 @@ const CATEGORY_LABELS: Dictionary = {
 	"video_game": "电子游戏",
 }
 
-## target.stat_key → 中文可读词条名。
+## target.stat_key → 中文可读词条名（全量 20 键零英文露出）。
 const STAT_LABELS: Dictionary = {
 	"flood.pump_efficiency": "抽水效率",
 	"flood.power_trip_threshold_pct": "跳闸阈值",
 	"flood.leak_inflow_rate": "漏水涌入速率",
-	"flood.dawn_drain_ratio": "黎明自动排水比例",
+	"flood.dawn_drain_ratio": "黎明排水比",
 	"flood.crew.move_speed": "船员移动速度",
 	"flood.crew.repair_speed": "船员修复速度",
 	"flood.crew.bail_speed": "船员舀水速度",
 	"flood.crew.reset_seconds": "船员复位时间",
+	"flood.power_trip_delay_seconds": "跳闸延时缓冲",
+	"flood.power_auto_reset_per_day": "每日自动复电",
+	"flood.power_surge_trip_chance": "雷暴跳闸率",
+	"flood.weather_thunderstorm_weight_mult": "雷暴天气权重",
+	"flood.hull_damage_taken_mult": "船体耐久损耗",
+	"flood.hull_daily_first_damage_mult": "每日首次船伤",
+	"flood.hull_damage_evade_chance": "闪避船体损伤",
+	"flood.hull_damage_evade_scrap_bonus": "闪避成功反捞",
+	"flood.scrap_gain_mult": "废料获取",
+	"flood.scrap_cost_mult": "建造废料消耗",
+	"flood.scrap_daily_bonus": "日结算额外回收",
 	"hazard.spawn_rate_mult": "危机生成速率",
 	"hazard.spawn_rate_multiplier": "危机压力倍率",
 	"hazard.max_concurrent_hazards": "同时危机上限",
@@ -44,9 +55,19 @@ const STAT_LABELS: Dictionary = {
 	"captain.captain_scale_mult": "船长体型倍率",
 }
 
+## ADD 值为比率、需 ×100 显示为百分比的词条键（±X%）。
+const STAT_PERCENT_RATIO_KEYS: Dictionary = {
+	"flood.power_surge_trip_chance": true,
+	"flood.hull_damage_evade_chance": true,
+	"flood.dawn_drain_ratio": true,
+}
+
 const STAT_UNITS: Dictionary = {
 	"flood.power_trip_threshold_pct": "%",
-	"flood.dawn_drain_ratio": "%",
+	"flood.power_trip_delay_seconds": "s",
+	"flood.power_auto_reset_per_day": " 次",
+	"flood.hull_damage_evade_scrap_bonus": " 废料",
+	"flood.scrap_daily_bonus": " 废料",
 	"flood.crew.reset_seconds": " 秒",
 	"hazard.breach_seconds": " 秒",
 	"hazard.repair_seconds": " 秒",
@@ -216,6 +237,34 @@ static func category_display_name(category: String) -> String:
 	return str(CATEGORY_LABELS.get(category, category))
 
 
+## 原作与致敬折叠区文本：有结构化 origin_* 字段时按两行配对 + 简介展示；
+## 旧测试假卡未填结构化字段时平滑回退仅显示 origin_note。
+static func format_origin_text(card: Dictionary) -> String:
+	var title: String = str(card.get("origin_title", "")).strip_edges()
+	var creator: String = str(card.get("origin_creator", "")).strip_edges()
+	var year: String = str(card.get("origin_year", "")).strip_edges()
+	var country: String = str(card.get("origin_country", "")).strip_edges()
+	var note: String = str(card.get("origin_note", "")).strip_edges()
+	if title == "" and creator == "" and year == "" and country == "":
+		return note
+	var lines: PackedStringArray = PackedStringArray()
+	if title != "" and creator != "":
+		lines.append("原作：%s | 创作者：%s" % [title, creator])
+	elif title != "":
+		lines.append("原作：%s" % title)
+	elif creator != "":
+		lines.append("创作者：%s" % creator)
+	if year != "" and country != "":
+		lines.append("年代：%s | 国别：%s" % [year, country])
+	elif year != "":
+		lines.append("年代：%s" % year)
+	elif country != "":
+		lines.append("国别：%s" % country)
+	if note != "":
+		lines.append("简介：%s" % note)
+	return "\n".join(lines)
+
+
 ## 刷新整张作品卡；每次切换作品都会强制把「原作与致敬」重置为折叠状态。
 func show_card(card: Dictionary) -> void:
 	_card = card.duplicate(true) if card != null else {}
@@ -233,7 +282,7 @@ func show_card(card: Dictionary) -> void:
 	epigraph_label.text = str(_card.get("epigraph", ""))
 	_rebuild_modifiers(_card.get("modifiers", []) as Array if _card.get("modifiers", []) is Array else [])
 
-	_origin_note_text = str(_card.get("origin_note", ""))
+	_origin_note_text = format_origin_text(_card)
 	_origin_expanded = false
 	_sync_origin_ui()
 
@@ -328,23 +377,39 @@ static func describe_modifier(mod: Dictionary) -> Dictionary:
 	var delta_text: String = ""
 	var color: Color = COLOR_NEUTRAL
 	var signed_value: float = 0.0
-	match op:
-		"MULT":
-			signed_value = value
-			delta_text = "%s%s" % [_sign_prefix(value), _format_percent(absf(value))]
-		"ADD":
-			signed_value = value
-			delta_text = "%s%s%s" % [_sign_prefix(value), _format_number(absf(value)), unit]
-		"OVERRIDE":
-			delta_text = "→ %s%s" % [_format_number(value), unit]
-		_:
-			delta_text = _format_number(value)
-	if op != "OVERRIDE":
-		if signed_value > 0.0:
-			color = COLOR_POSITIVE
-		elif signed_value < 0.0:
-			color = COLOR_NEGATIVE
-	var text: String = "%s %s" % [label, delta_text]
+	var special_text: String = ""
+	if op == "OVERRIDE" and stat_key == "flood.hull_daily_first_damage_mult":
+		# 每日首次船伤保护：0.5 → 减半 / 0.0 → 免损，其余值显示为损伤百分比。
+		if is_equal_approx(value, 0.5):
+			delta_text = "减半"
+			special_text = "每日首次船伤减半"
+		elif value <= 0.0:
+			delta_text = "免损"
+			special_text = "每日首次船伤免损"
+		else:
+			delta_text = "×%s" % _format_percent(value)
+		color = COLOR_POSITIVE if value < 1.0 else COLOR_NEUTRAL
+	else:
+		match op:
+			"MULT":
+				signed_value = value
+				delta_text = "%s%s" % [_sign_prefix(value), _format_percent(absf(value))]
+			"ADD":
+				signed_value = value
+				if STAT_PERCENT_RATIO_KEYS.has(stat_key):
+					delta_text = "%s%s" % [_sign_prefix(value), _format_percent(absf(value))]
+				else:
+					delta_text = "%s%s%s" % [_sign_prefix(value), _format_number(absf(value)), unit]
+			"OVERRIDE":
+				delta_text = "→ %s%s" % [_format_number(value), unit]
+			_:
+				delta_text = _format_number(value)
+		if op != "OVERRIDE":
+			if signed_value > 0.0:
+				color = COLOR_POSITIVE
+			elif signed_value < 0.0:
+				color = COLOR_NEGATIVE
+	var text: String = special_text if special_text != "" else "%s %s" % [label, delta_text]
 	return {
 		"text": text,
 		"color": color,

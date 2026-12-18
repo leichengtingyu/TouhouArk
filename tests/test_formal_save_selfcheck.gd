@@ -8,6 +8,7 @@ var _passed := 0
 var _failed := 0
 var _path := OS.get_temp_dir().path_join("touhouark-m3-4b-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()])
 var _debug_path := _path + ".debug"
+var _artwork_gallery: String = ""
 
 
 func _ready() -> void:
@@ -67,8 +68,8 @@ func _run() -> void:
 	_check("cold title loads day ten into a different scene instance", _resume_via_title(g) and g.run_seed == SEED and g._crew.is_onboard(&"sanae"))
 	_probe_invalid_slots(g)
 	g.free()
-	for path: String in [_path, _debug_path]:
-		if FileAccess.file_exists(path):
+	for path: String in [_path, _debug_path, _artwork_gallery, _artwork_gallery + ".bak", _artwork_gallery + ".tmp"]:
+		if path != "" and FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(int(_failed != 0))
@@ -77,10 +78,29 @@ func _run() -> void:
 func _boot_title() -> Node:
 	var sandbox := SANDBOX.instantiate()
 	sandbox.formal_save_path = _path
+	if _artwork_gallery == "":
+		_artwork_gallery = _isolated_artwork_gallery_path()
+	sandbox.artwork_gallery_path = _artwork_gallery
 	sandbox.show_navigation = true
 	get_tree().root.add_child(sandbox)
 	get_tree().current_scene = sandbox
 	return sandbox
+
+
+## 第 8 棒：隔离图鉴路径并预填全部名作 ID，避免本测试打捞结算写入 user:// 图鉴或触发奇观交接锁。
+func _isolated_artwork_gallery_path() -> String:
+	var path: String = OS.get_temp_dir().path_join("touhouark-formal-save-gallery-%d.json" % OS.get_process_id())
+	var ids: Array = []
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/artworks/artwork_cards.json"))
+	if parsed is Dictionary:
+		for card_var: Variant in (parsed as Dictionary).get("cards", []) as Array:
+			if card_var is Dictionary:
+				ids.append(str((card_var as Dictionary).get("id", "")))
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"version": 1, "unlocked_ids": ids}))
+		file.close()
+	return path
 
 
 func _opening(g: Node) -> Array:

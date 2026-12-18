@@ -217,17 +217,43 @@ func _drain_artwork_wonder(game: Node) -> void:
 func _preview_reason(ctl: BuildController, cell: Vector2i) -> StringName:
 	return StringName(ctl.get_preview_state(cell).get("reason", &""))
 
+
+## 第 8 棒：图鉴分母按基础名作统计（差分不计入分母、未解锁不渲染）。
+func _base_category_count(reg: ArtworkCardRegistry, category: String) -> int:
+	var count: int = 0
+	for bid_var: Variant in reg.get_base_cards():
+		var bid: StringName = bid_var as StringName
+		if reg.is_enabled(bid) and str(reg.get_card(bid).get("category", "")) == category:
+			count += 1
+	return count
+
 # ———————————————————————— 1. 注册表与数据（A01–A09） ————————————————————————
 
 func _test_registry_and_data() -> void:
 	print("[Baton5 A01-A09 注册表与数据]")
 	var reg: ArtworkCardRegistry = _new_registry_fixture()
 	_check(reg.get_validation_errors().is_empty(), "A01 正式画作卡带无校验错误")
-	_check(reg.get_card_count() == 6 and reg.get_enabled_ids().size() == 6, "A01 正式卡带加载 6 张真实启用卡")
+	_check(reg.get_card_count() == 48 and reg.get_enabled_ids().size() == 48, "A01 正式卡带加载 48 张真实启用卡（46 基础 + 2 隐藏差分）")
 	_check(reg.get_reveal_sfx_id() == &"artwork_reveal", "A01 reveal_sfx 正确")
-	_check(reg.get_category_ids("classical_art").size() == 2 \
-		and reg.get_category_ids("film_tv").size() == 2 \
-		and reg.get_category_ids("video_game").size() == 2, "A02 三类各 2 张")
+	var base_ids: Array = reg.get_base_cards()
+	var base_classical: int = 0
+	var base_film: int = 0
+	var base_video: int = 0
+	for bid_var: Variant in base_ids:
+		var bid: StringName = bid_var as StringName
+		match str(reg.get_card(bid).get("category", "")):
+			"classical_art":
+				base_classical += 1
+			"film_tv":
+				base_film += 1
+			"video_game":
+				base_video += 1
+	var variant_count: int = 0
+	for cid_var: StringName in reg.get_all_ids():
+		if reg.is_variant(cid_var):
+			variant_count += 1
+	_check(base_ids.size() == 46 and base_classical == 23 and base_film == 9 and base_video == 14 \
+		and variant_count == 2, "A02 46 基础名作三类 23 / 9 / 14 + 2 隐藏差分")
 	var raw_text: String = FileAccess.get_file_as_string(REGISTRY_PATH)
 	_check(not raw_text.contains("__BIND_") and not raw_text.contains("TODO") \
 		and not raw_text.contains("placeholder"), "A04 零占位标记残留")
@@ -252,7 +278,7 @@ func _test_registry_and_data() -> void:
 		if not manifest_by_id.has(String(cid)) \
 			or str((manifest_by_id[String(cid)] as Dictionary).get("target_res_path", "")) != image:
 			all_manifest_bound = false
-	_check(all_images_ok, "A03 六张真实 .webp 资源全部存在")
+	_check(all_images_ok, "A03 48 张真实 .webp 资源全部存在")
 	_check(all_manifest_bound, "A03 image 严格绑定 artworks_manifest 真实 target_res_path")
 	var mario: Dictionary = reg.get_card(MARIO_ID)
 	var has_captain: bool = false
@@ -267,7 +293,7 @@ func _test_registry_and_data() -> void:
 	_check(has_captain and has_neg, "A05 超级马力欧含 captain_scale_mult 双刃剑（+0.50 船长缩放 / -0.10 移速）")
 	var copy_card: Dictionary = reg.get_card(MARIO_ID)
 	copy_card["title"] = "被篡改"
-	_check(str(reg.get_card(MARIO_ID).get("title", "")) == "超级马力欧", "A05 get_card 返回副本隔离外部修改")
+	_check(str(reg.get_card(MARIO_ID).get("title", "")) == "1-1", "A05 get_card 返回副本隔离外部修改")
 	# A06 内存注入第 7 张卡零代码进池
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(REGISTRY_PATH))
 	var injected_data: Dictionary = (parsed as Dictionary).duplicate(true)
@@ -282,18 +308,20 @@ func _test_registry_and_data() -> void:
 		"enabled": true,
 	})
 	var reg7: ArtworkCardRegistry = ArtworkCardRegistry.new()
-	_check(reg7.load_from_data(injected_data) and reg7.get_card_count() == 7 \
-		and reg7.get_enabled_ids().has(&"art_injected_probe"), "A06 内存注入第 7 张卡进入注册表")
+	_check(reg7.load_from_data(injected_data) and reg7.get_card_count() == 49 \
+		and reg7.get_enabled_ids().has(&"art_injected_probe"), "A06 内存注入第 47 张基础卡进入注册表")
 	var sys7: ArtworkSystem = _new_sys(reg7, null, null, null, null, 9001)
 	var got_injected: bool = false
-	for i: int in range(120):
+	for i: int in range(600):
 		var res: Dictionary = sys7.resolve_salvage(1 + i / 5)
 		if not res.is_empty() and res.get("artwork_id", &"") == &"art_injected_probe":
 			got_injected = true
 		if sys7.get_remaining_ids().is_empty():
 			break
-	_check(got_injected and sys7.owns(&"art_injected_probe") and sys7.get_owned_ids().size() == 7,
-		"A06 第 7 张卡零代码进入局内掉落池并可被抽中")
+	_check(got_injected and sys7.owns(&"art_injected_probe") \
+		and sys7.get_owned_ids().size() == reg7.get_base_cards().size() \
+		and sys7.get_remaining_ids().is_empty(),
+		"A06 注入基础卡零代码进入局内掉落池并可被抽中，46 组基础全部捞完")
 	# A07 坏卡隔离
 	var good_card: Dictionary = {
 		"id": "art_good_probe", "title": "好卡", "category": "film_tv",
@@ -437,7 +465,8 @@ func _test_probability_and_pity() -> void:
 		and int(d1_end.get("salvage_serial", -1)) == int(d2_end.get("salvage_serial", -2)) \
 		and int(d1_end.get("miss_streak", -1)) == int(d2_end.get("miss_streak", -2)),
 		"A16 存档导出再导入后续抽序列与状态完全一致")
-	# A17/A18 6 张抽完不重复，抽空后静默且不改 serial/miss_streak
+	# A17/A18 46 组基础抽完不重复，抽空后静默且不改 serial/miss_streak
+	var base_total: int = reg.get_base_cards().size()
 	var e: ArtworkSystem = _new_sys(reg, null, null, null, null, 1234)
 	var acquired_ids: Array = []
 	e.acquired.connect(func(id: StringName, _first: bool) -> void: acquired_ids.append(String(id)))
@@ -452,8 +481,8 @@ func _test_probability_and_pity() -> void:
 			if seen.has(got):
 				no_dup = false
 			seen[got] = true
-	_check(e.get_owned_ids().size() == 6 and seen.size() == 6 and no_dup \
-		and acquired_ids.size() == 6, "A17 单局 6 张抽完严格不重复且 acquired 仅 6 次")
+	_check(e.get_owned_ids().size() == base_total and seen.size() == base_total and no_dup \
+		and acquired_ids.size() == base_total, "A17 单局 46 组基础抽完严格不重复且 acquired 仅 46 次")
 	var exhausted: Dictionary = e.export_state()
 	var empty_res: Dictionary = e.resolve_salvage(9)
 	var exhausted_after: Dictionary = e.export_state()
@@ -472,12 +501,12 @@ func _test_probability_and_pity() -> void:
 	while not run1.get_remaining_ids().is_empty() and guard < 300:
 		run1.resolve_salvage(1 + guard / 10)
 		guard += 1
-	_check(run1.get_owned_ids().size() == 6 and first_global_count[0] == 6, "A21 首局 6 次均为全局首次解锁")
+	_check(run1.get_owned_ids().size() == base_total and first_global_count[0] == base_total, "A21 首局 46 次均为全局首次解锁")
 	var gallery2: ArtGalleryStore = ArtGalleryStore.new(gallery_path)
 	gallery2.load_store()
-	_check(gallery2.get_unlocked_ids().size() == 6, "A19 永久图鉴已保存 6 张")
+	_check(gallery2.get_unlocked_ids().size() == base_total, "A19 永久图鉴已保存 46 张")
 	var run2: ArtworkSystem = _new_sys(reg, gallery2, null, null, null, 505)
-	_check(run2.get_owned_ids().is_empty() and run2.get_remaining_ids().size() == 6, "A19 跨局局内候选池仍为全部 6 张")
+	_check(run2.get_owned_ids().is_empty() and run2.get_remaining_ids().size() == base_total, "A19 跨局局内候选池仍为全部 46 组基础")
 	var second_global_count: Array = [0]
 	run2.acquired.connect(func(_id: StringName, first_global: bool) -> void:
 		if first_global:
@@ -493,10 +522,10 @@ func _test_probability_and_pity() -> void:
 	var e2: ArtworkSystem = _new_sys(reg, null, null, null, null, 8)
 	e2.inventory_changed.connect(func() -> void: inv_changed[0] += 1)
 	guard = 0
-	while guard < 200 and not e2.get_remaining_ids().is_empty():
+	while guard < 400 and not e2.get_remaining_ids().is_empty():
 		e2.resolve_salvage(1)
 		guard += 1
-	_check(inv_changed[0] == 6, "A20 inventory_changed 仅在真实获得时触发 6 次")
+	_check(inv_changed[0] == base_total, "A20 inventory_changed 仅在真实获得时触发 46 次")
 
 # ———————————————————————— 3. 原事件兼容（A22–A29） ————————————————————————
 
@@ -1779,7 +1808,7 @@ func _test_frontend_wonder_and_origins() -> void:
 	# —— B14 非首获 Toast ——
 	art.acquired.emit(TITANIC_ID, false)
 	_check(hud.is_artwork_toast_visible() \
-		and hud.get_artwork_toast_text() == "打捞到名作《泰坦尼克号》，可在白昼挂入舱内装饰框" \
+		and hud.get_artwork_toast_text() == "打捞到名作《%s》，可在白昼挂入舱内装饰框" % str(reg.get_card(TITANIC_ID).get("title", "")) \
 		and not modal.is_open() and not bool(game.call("is_event_modal_open")),
 		"B14 非首获 Toast：文案正确、非模态不打断且不开奇观")
 	hud.call("_tick_artwork_toast", 5.0)
@@ -1909,7 +1938,7 @@ func _test_frontend_wonder_and_origins() -> void:
 		and wd.origin_label.visible == false, "B21 奇观详情默认折叠出处（按钮文案与隐藏态一致）")
 	ob.pressed.emit()
 	_check(wd.is_origin_expanded() and wd.get_origin_button_text() == ArtworkDetailView.ORIGIN_EXPANDED_TEXT \
-		and wd.origin_label.visible and wd.get_visible_origin_text() == str(luoshen_card.get("origin_note", "")) \
+		and wd.origin_label.visible and wd.get_visible_origin_text() == ArtworkDetailView.format_origin_text(luoshen_card) \
 		and modal.is_open() and modal.get_mode() == ArtworkModal.Mode.WONDER,
 		"B21 点击 [查看原作与致敬] 展开出处原文且不关闭奇观")
 	_check(ob.mouse_filter == Control.MOUSE_FILTER_STOP \
@@ -1939,7 +1968,7 @@ func _test_frontend_wonder_and_origins() -> void:
 		and modal.get_frame_lock_label().visible == false,
 		"B22 装饰框面板详情：标题正确、出处折叠、不重复显示原图、白昼无锁定提示")
 	fd.origin_button.pressed.emit()
-	_check(fd.is_origin_expanded() and fd.get_visible_origin_text() == str(luoshen_card.get("origin_note", "")),
+	_check(fd.is_origin_expanded() and fd.get_visible_origin_text() == ArtworkDetailView.format_origin_text(luoshen_card),
 		"B22 面板内可展开出处原文")
 	var titanic_btn: Button = modal.get_frame_row_button(TITANIC_ID)
 	var luoshen_btn: Button = modal.get_frame_row_button(LUOSHEN_ID)
@@ -1955,7 +1984,7 @@ func _test_frontend_wonder_and_origins() -> void:
 		and modal.get_frame_detail().is_origin_expanded() == false \
 		and modal.get_frame_row_status(TITANIC_ID) == "[当前挂载]" \
 		and modal.get_frame_row_status(LUOSHEN_ID) == "[可挂载]" \
-		and modal.get_frame_message().contains("《泰坦尼克号》") \
+		and modal.get_frame_message().contains(str(titanic_card.get("title", ""))) \
 		and modal.is_open() and modal.get_mode() == ArtworkModal.Mode.FRAME,
 		"B22 点击另一幅作品行完成换画：详情刷新且出处折叠复位、行状态互换、给出中文确认消息")
 	var preview_btn: Button = modal.get_frame_preview_button()
@@ -1984,7 +2013,7 @@ func _test_frontend_wonder_and_origins() -> void:
 		and gd.is_origin_expanded() == false and gd.get_title_text() == str(got_card.get("title", "")),
 		"B23 图鉴详情：进入 DETAIL 层、标题正确、出处默认折叠")
 	gd.origin_button.pressed.emit()
-	_check(gd.is_origin_expanded() and gd.get_visible_origin_text() == str(got_card.get("origin_note", "")),
+	_check(gd.is_origin_expanded() and gd.get_visible_origin_text() == ArtworkDetailView.format_origin_text(got_card),
 		"B23 图鉴详情可展开出处原文")
 	var switch_id: StringName = TITANIC_ID if first_id != TITANIC_ID else LUOSHEN_ID
 	var switch_unlock: bool = store.unlock(String(switch_id))
@@ -2151,9 +2180,9 @@ func _test_frontend_gallery_entries() -> void:
 	var nav = _nav_of(nav_game)
 	var reg: ArtworkCardRegistry = nav_game.call("get_artwork_registry") as ArtworkCardRegistry
 	var store: ArtGalleryStore = nav_game.call("get_art_gallery") as ArtGalleryStore
-	var reg_total: int = reg.get_enabled_ids().size()
+	var reg_total: int = reg.get_base_cards().size()
 	var vp: Viewport = get_viewport()
-	_check(nav != null and nav.is_title() and reg_total == 6, "B37 前置：主界面以标题态打开（6 幅启用名作）")
+	_check(nav != null and nav.is_title() and reg_total == 46, "B37 前置：主界面以标题态打开（46 幅基础名作）")
 	_check(nav != null and nav_game.process_mode == Node.PROCESS_MODE_DISABLED \
 		and bool(nav_game.get("_navigation_blocked")) and nav.process_mode == Node.PROCESS_MODE_ALWAYS \
 		and int(nav.layer) == 110,
@@ -2166,9 +2195,9 @@ func _test_frontend_gallery_entries() -> void:
 		title_btn.pressed.emit()
 	var gv: ArtworkGalleryView = nav.get_gallery_view() if nav != null else null
 	_check(nav.is_gallery() and gv != null and gv.is_open() and nav._curtain.visible == false \
-		and gv.get_progress_text() == "已解锁 0 / 6" and gv.get_unlocked_count() == 0 \
+		and gv.get_progress_text() == "已解锁 0 / 46" and gv.get_unlocked_count() == 0 \
 		and gv.get_total_count() == reg_total,
-		"B37 标题页点「名作图鉴」：进入 GALLERY 覆盖层、隐藏幕布、进度「已解锁 0 / 6」")
+		"B37 标题页点「名作图鉴」：进入 GALLERY 覆盖层、隐藏幕布、进度「已解锁 0 / 46」")
 	_check(gv != null and gv.can_process() and gv.get("_store") == store and gv.get("_registry") == reg,
 		"B37 宿主进程 DISABLED 时图鉴视图仍可处理（ALWAYS 继承）且复用宿主注册表与图鉴存储")
 	if gv != null and gv.is_open():
@@ -2194,7 +2223,7 @@ func _test_frontend_gallery_entries() -> void:
 		film_tab.pressed.emit()
 	_check(blocked_ok and menu_gv != null and menu_gv.can_process() and film_tab != null \
 		and menu_gv.get_selected_category() == ArtworkCardRegistry.CATEGORY_FILM_TV \
-		and menu_gv.get_grid_item_count() == reg.get_category_ids(ArtworkCardRegistry.CATEGORY_FILM_TV).size(),
+		and menu_gv.get_grid_item_count() == _base_category_count(reg, ArtworkCardRegistry.CATEGORY_FILM_TV),
 		"B38 菜单阻塞沙盒期间图鉴页签仍可交互（切换分类并重建网格）")
 	if menu_gv != null and menu_gv.is_open():
 		menu_gv.get_close_button().pressed.emit()
@@ -2207,8 +2236,8 @@ func _test_frontend_gallery_entries() -> void:
 	nav.show_gallery()
 	gv = nav.get_gallery_view()
 	_check(unlocked_a and unlocked_b and nav.is_gallery() and gv.is_open() \
-		and gv.get_progress_text() == "已解锁 2 / 6" and gv.get("_store") == store,
-		"B43 前置：解锁 2 幅后从系统菜单打开图鉴（进度「已解锁 2 / 6」，与沙盒共用同一份存储）")
+		and gv.get_progress_text() == "已解锁 2 / 46" and gv.get("_store") == store,
+		"B43 前置：解锁 2 幅后从系统菜单打开图鉴（进度「已解锁 2 / 46」，与沙盒共用同一份存储）")
 	var opened_detail: bool = gv.show_detail(LUOSHEN_ID)
 	_check(opened_detail and gv.get_stage() == ArtworkGalleryView.Stage.DETAIL \
 		and _stack_matches(gv.get_screen_stack(), ["gallery", "gallery_detail"]) \
@@ -2273,11 +2302,11 @@ func _test_frontend_gallery_entries() -> void:
 		and is_zero_approx(float(game.call("get_effective_sim_dt", 1.0))),
 		"B39 局内点 HUD「名作图鉴」：统一模态宿主以 GALLERY 模式打开并冻结模拟")
 	_check(hgv != null and hgv.get("_store") == store2 and hgv.get("_registry") == reg2 \
-		and hgv.get_progress_text() == "已解锁 0 / 6",
-		"B39 局内图鉴复用同一份永久图鉴存储（初始「已解锁 0 / 6」）")
+		and hgv.get_progress_text() == "已解锁 0 / 46",
+		"B39 局内图鉴复用同一份永久图鉴存储（初始「已解锁 0 / 46」）")
 	var hud_unlock: bool = store2.unlock(String(LUOSHEN_ID))
-	_check(hud_unlock and hgv != null and hgv.get_progress_text() == "已解锁 1 / 6" and hgv.get_unlocked_count() == 1,
-		"B39 图鉴解锁写入宿主同一存储后视图实时刷新（「已解锁 1 / 6」）")
+	_check(hud_unlock and hgv != null and hgv.get_progress_text() == "已解锁 1 / 46" and hgv.get_unlocked_count() == 1,
+		"B39 图鉴解锁写入宿主同一存储后视图实时刷新（「已解锁 1 / 46」）")
 	# —— B40 三分类 ——
 	var expect_labels: Dictionary = {
 		ArtworkCardRegistry.CATEGORY_CLASSICAL: "美术巨作",
@@ -2293,14 +2322,17 @@ func _test_frontend_gallery_entries() -> void:
 			tabs_text_ok = false
 			continue
 		tab.pressed.emit()
-		if hgv.get_selected_category() != cat or hgv.get_grid_item_count() != reg2.get_category_ids(cat).size():
+		if hgv.get_selected_category() != cat or hgv.get_grid_item_count() != _base_category_count(reg2, cat):
 			tabs_count_ok = false
 	_check(tabs_text_ok, "B40 三分类页签文案：美术巨作 / 电影与电视 / 电子游戏")
 	_check(tabs_count_ok, "B40 三分类页签点击切换：当前分类与网格条目数同注册表一致")
 	# —— B41 未解锁占位不可泄露 ——
 	hgv.select_category(ArtworkCardRegistry.CATEGORY_FILM_TV)
-	var locked_ids: Array[StringName] = reg2.get_category_ids(ArtworkCardRegistry.CATEGORY_FILM_TV)
-	var locked_ok: bool = locked_ids.size() > 0 and hgv.get_grid_item_count() == locked_ids.size()
+	var locked_ids: Array[StringName] = []
+	for film_id_var: StringName in reg2.get_category_ids(ArtworkCardRegistry.CATEGORY_FILM_TV):
+		if reg2.is_enabled(film_id_var) and not reg2.is_variant(film_id_var):
+			locked_ids.append(film_id_var)
+	var locked_ok: bool = locked_ids.size() == 9 and hgv.get_grid_item_count() == locked_ids.size()
 	var forbidden: Array[String] = []
 	for lid: StringName in locked_ids:
 		var lcard: Dictionary = reg2.get_card(lid)
@@ -2374,7 +2406,7 @@ func _test_frontend_gallery_entries() -> void:
 		and detail.is_origin_expanded() == false,
 		"B42 点击已解锁作品进入图鉴详情：标题/分类/题记/词条中文描述完整、出处默认折叠")
 	detail.origin_button.pressed.emit()
-	_check(detail.is_origin_expanded() and detail.get_visible_origin_text() == str(luoshen_card2.get("origin_note", "")),
+	_check(detail.is_origin_expanded() and detail.get_visible_origin_text() == ArtworkDetailView.format_origin_text(luoshen_card2),
 		"B42 图鉴详情展开出处原文")
 	var pv_btn: Button = hgv.get_preview_button()
 	pv_btn.pressed.emit()

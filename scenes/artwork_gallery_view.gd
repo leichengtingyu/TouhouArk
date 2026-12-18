@@ -22,6 +22,12 @@ const LOCKED_PLACEHOLDER_TEXT: String = "未发现"
 const LOCKED_DETAIL_TEXT: String = "尚未打捞 · 占位"
 const UNLOCKED_SUBTITLE: String = "已解锁 · 点击进入鉴赏"
 const LOCKED_GLYPH: String = "？"
+## 方案 A：隐藏彩蛋差分角标（金色，仅已解锁差分卡渲染）。
+const VARIANT_BADGE_TEXT: String = "彩蛋差分"
+const VARIANT_BADGE_COLOR: Color = Color("ffd76a")
+## 汇总页签标识（「全部」）。
+const CATEGORY_ALL: String = "all"
+const CATEGORY_ALL_LABEL: String = "全部"
 
 var _registry: ArtworkCardRegistry = null
 var _store: ArtGalleryStore = null
@@ -32,6 +38,7 @@ var _detail_artwork_id: StringName = &""
 var _is_open: bool = false
 var _unlocked_count: int = 0
 var _total_count: int = 0
+var _hidden_unlocked_count: int = 0
 var _thumb_cache: Dictionary = {}
 
 var _bg: ColorRect
@@ -220,7 +227,7 @@ func _build_ui() -> void:
 
 
 func _default_categories() -> Array[String]:
-	return [ArtworkCardRegistry.CATEGORY_CLASSICAL, ArtworkCardRegistry.CATEGORY_FILM_TV,
+	return [CATEGORY_ALL, ArtworkCardRegistry.CATEGORY_CLASSICAL, ArtworkCardRegistry.CATEGORY_FILM_TV,
 		ArtworkCardRegistry.CATEGORY_VIDEO_GAME]
 
 
@@ -251,11 +258,15 @@ func _on_store_changed() -> void:
 
 
 ## 打开图鉴：回到列表页并刷新（主循环不会被此处暂停）。
+## 每次打开回到「全部」页签，保证顶部进度以 46 幅基础名作为分母展示。
 func open() -> void:
 	_is_open = true
 	_stage = Stage.LIST
 	_detail_artwork_id = &""
 	_preview_detail.set_preview_mode(false)
+	if not _categories.is_empty():
+		_category = _categories[0]
+		_update_tab_states()
 	show()
 	refresh()
 	_sync_layers()
@@ -296,13 +307,21 @@ func refresh() -> void:
 func _update_progress() -> void:
 	_unlocked_count = 0
 	_total_count = 0
+	_hidden_unlocked_count = 0
 	if _registry != null:
-		for id: StringName in _registry.get_enabled_ids():
+		# 分母只计基础名作；未解锁差分不计入分母也不渲染灰影（方案 A：零剧透、不卡全收集）。
+		for id: StringName in _base_ids_for_category(_category):
 			_total_count += 1
 			if _store != null and _store.is_unlocked(String(id)):
 				_unlocked_count += 1
+		for vid: StringName in _variant_ids_for_category(_category):
+			if _store != null and _store.is_unlocked(String(vid)):
+				_hidden_unlocked_count += 1
 	if _progress_label != null:
-		_progress_label.text = "已解锁 %d / %d" % [_unlocked_count, _total_count]
+		if _hidden_unlocked_count > 0:
+			_progress_label.text = "已解锁 %d / %d（含隐藏彩蛋 +%d）" % [_unlocked_count, _total_count, _hidden_unlocked_count]
+		else:
+			_progress_label.text = "已解锁 %d / %d" % [_unlocked_count, _total_count]
 
 
 func get_progress_text() -> String:
@@ -317,6 +336,40 @@ func get_total_count() -> int:
 	return _total_count
 
 
+func get_hidden_unlocked_count() -> int:
+	return _hidden_unlocked_count
+
+
+## 当前分类下全部基础名作 ID（含「全部」汇总页签）；已禁用卡排除。
+func _base_ids_for_category(category: String) -> Array[StringName]:
+	var result: Array[StringName] = []
+	if _registry == null:
+		return result
+	for id_var: Variant in _registry.get_base_cards():
+		var cid: StringName = id_var as StringName
+		if not _registry.is_enabled(cid):
+			continue
+		if category != CATEGORY_ALL and str(_registry.get_card(cid).get("category", "")) != category:
+			continue
+		result.append(cid)
+	return result
+
+
+## 当前分类下全部隐藏差分卡 ID（含「全部」）；是否渲染由解锁状态决定。
+func _variant_ids_for_category(category: String) -> Array[StringName]:
+	var result: Array[StringName] = []
+	if _registry == null:
+		return result
+	for id_var: Variant in _registry.get_all_ids():
+		var cid: StringName = id_var as StringName
+		if not _registry.is_variant(cid) or not _registry.is_enabled(cid):
+			continue
+		if category != CATEGORY_ALL and str(_registry.get_card(cid).get("category", "")) != category:
+			continue
+		result.append(cid)
+	return result
+
+
 func _rebuild_tabs() -> void:
 	for child: Node in _tab_row.get_children():
 		_tab_row.remove_child(child)
@@ -325,7 +378,7 @@ func _rebuild_tabs() -> void:
 	for category: String in _categories:
 		var button: Button = Button.new()
 		button.name = "GalleryTab_" + category
-		button.text = ArtworkDetailView.category_display_name(category)
+		button.text = CATEGORY_ALL_LABEL if category == CATEGORY_ALL else ArtworkDetailView.category_display_name(category)
 		button.toggle_mode = true
 		button.focus_mode = Control.FOCUS_NONE
 		button.custom_minimum_size = Vector2(0, 34)
@@ -347,6 +400,7 @@ func select_category(category: String) -> void:
 		return
 	_category = category
 	_update_tab_states()
+	_update_progress()
 	_rebuild_grid()
 	changed.emit()
 
@@ -388,17 +442,22 @@ func _rebuild_grid() -> void:
 	_grid_items.clear()
 	if _registry == null:
 		return
-	var ids: Array[StringName] = _registry.get_category_ids(_category)
 	var index: int = 0
-	for id: StringName in ids:
-		if not _registry.is_enabled(id):
-			continue
+	# 基础名作：全部渲染（未解锁为统一占位）。
+	for id: StringName in _base_ids_for_category(_category):
 		_build_grid_item(id, index)
+		index += 1
+	# 隐藏彩蛋差分（方案 A）：未解锁不渲染灰影，仅已解锁时额外追加一格。
+	for vid: StringName in _variant_ids_for_category(_category):
+		if not _is_unlocked_viewable(vid):
+			continue
+		_build_grid_item(vid, index)
 		index += 1
 
 
 func _build_grid_item(artwork_id: StringName, index: int) -> void:
 	var unlocked: bool = _is_unlocked_viewable(artwork_id)
+	var is_variant: bool = _registry != null and _registry.is_variant(artwork_id)
 	var card: Dictionary = _registry.get_card(artwork_id) if unlocked else {}
 	var button: Button = Button.new()
 	button.name = "GalleryItem%d" % index
@@ -445,6 +504,8 @@ func _build_grid_item(artwork_id: StringName, index: int) -> void:
 		"name_label": name_label,
 		"sub_label": sub_label,
 		"thumb": null,
+		"is_variant": is_variant,
+		"variant_badge": null,
 	}
 
 	if unlocked:
@@ -461,6 +522,22 @@ func _build_grid_item(artwork_id: StringName, index: int) -> void:
 		name_label.add_theme_color_override("font_color", Color("ffe0a6"))
 		sub_label.text = UNLOCKED_SUBTITLE
 		sub_label.add_theme_color_override("font_color", Color("9ad6a8"))
+		if is_variant:
+			# 金色「彩蛋差分」角标（卡片右上角）。
+			var badge: Label = Label.new()
+			badge.name = "VariantBadge"
+			badge.text = VARIANT_BADGE_TEXT
+			badge.add_theme_font_size_override("font_size", 12)
+			badge.add_theme_color_override("font_color", VARIANT_BADGE_COLOR)
+			badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			badge.offset_left = -100.0
+			badge.offset_right = -12.0
+			badge.offset_top = 8.0
+			badge.offset_bottom = 28.0
+			button.add_child(badge)
+			entry["variant_badge"] = badge
 		button.pressed.connect(_on_grid_item_pressed.bind(artwork_id))
 	else:
 		# 未解锁：统一暗色剪影 + 未知问号占位；不创建缩略图、不写入任何标题/路径/文件名。

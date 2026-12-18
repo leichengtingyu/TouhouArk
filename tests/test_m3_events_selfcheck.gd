@@ -11,6 +11,7 @@ var _modal_open_events: Array[Dictionary] = []
 var _modal_close_events: Array[Dictionary] = []
 var _option_resolved_events: Array[Dictionary] = []
 var _toast_events: Array[Dictionary] = []
+var _artwork_gallery_path: String = ""
 
 
 func _ready() -> void:
@@ -54,6 +55,9 @@ func _ready() -> void:
 	if EventBus.event_toast.is_connected(_on_event_toast):
 		EventBus.event_toast.disconnect(_on_event_toast)
 
+	for suffix: String in ["", ".bak", ".tmp"]:
+		if _artwork_gallery_path != "" and FileAccess.file_exists(_artwork_gallery_path + suffix):
+			DirAccess.remove_absolute(_artwork_gallery_path + suffix)
 	print("")
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
@@ -92,8 +96,26 @@ func _spawn_sandbox() -> Node:
 	if packed == null:
 		return null
 	var sandbox: Node = packed.instantiate()
+	sandbox.artwork_gallery_path = _isolated_artwork_gallery_path()
 	add_child(sandbox)
 	return sandbox
+
+
+## 第 8 棒：隔离图鉴路径并预填全部名作 ID，避免本测试打捞结算写入 user:// 图鉴或触发奇观交接锁。
+func _isolated_artwork_gallery_path() -> String:
+	if _artwork_gallery_path == "":
+		_artwork_gallery_path = OS.get_temp_dir().path_join("touhouark-m3-events-gallery-%d.json" % OS.get_process_id())
+		var ids: Array = []
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/artworks/artwork_cards.json"))
+		if parsed is Dictionary:
+			for card_var: Variant in (parsed as Dictionary).get("cards", []) as Array:
+				if card_var is Dictionary:
+					ids.append(str((card_var as Dictionary).get("id", "")))
+		var file: FileAccess = FileAccess.open(_artwork_gallery_path, FileAccess.WRITE)
+		if file != null:
+			file.store_string(JSON.stringify({"version": 1, "unlocked_ids": ids}))
+			file.close()
+	return _artwork_gallery_path
 
 
 # —— 1. Schema 校验与非法芯片容错 ——
@@ -901,6 +923,7 @@ func _test_real_sandbox_cross_day_auto_popup_and_summary_hud() -> void:
 	var packed: PackedScene = load("res://scenes/m2_sandbox.tscn") as PackedScene
 	var sandbox: Node = packed.instantiate() if packed != null else null
 	if sandbox != null:
+		sandbox.artwork_gallery_path = _isolated_artwork_gallery_path()
 		get_tree().root.add_child(sandbox)
 	_check("实机链路 m2_sandbox 可实例化", sandbox != null)
 	if sandbox == null:

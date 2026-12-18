@@ -64,7 +64,8 @@ func resolve_salvage(day_index: int) -> Dictionary:
 		return {}
 	var pick_rng: RandomNumberGenerator = EventSystem.create_domain_rng(_run_seed, day_index, "artwork_pick_%d" % serial)
 	var pick_index: int = pick_rng.randi_range(0, remaining.size() - 1)
-	var artwork_id: StringName = remaining[pick_index]
+	# 实际命中卡：基础卡掷骰差分后可能替换为隐藏彩蛋差分卡。
+	var artwork_id: StringName = _roll_variant(remaining[pick_index], day_index, serial)
 	_owned[artwork_id] = true
 	_miss_streak = 0
 	var first_global: bool = true
@@ -104,10 +105,43 @@ func get_remaining_ids() -> Array[StringName]:
 	var result: Array[StringName] = []
 	if _registry == null:
 		return result
-	for cid: StringName in _registry.get_enabled_ids():
-		if not _owned.has(cid):
-			result.append(cid)
+	# 打捞候选池：仅基础名作（非差分）且本局同组（本体与全部差分）均未拥有。
+	for card_var: Variant in _registry.get_base_cards():
+		var cid: StringName = card_var as StringName
+		if not _registry.is_enabled(cid):
+			continue
+		if _is_group_owned(cid):
+			continue
+		result.append(cid)
 	return result
+
+
+## 本局是否已拥有该组任一成员（本体或任一差分）：单局严禁同时捞出本体与差分。
+func _is_group_owned(base_id: StringName) -> bool:
+	if _owned.has(base_id):
+		return true
+	for variant_var: Variant in _registry.get_variants_of(base_id):
+		if _owned.has(variant_var as StringName):
+			return true
+	return false
+
+
+## 命中基础卡后掷骰隐藏彩蛋差分：按 variant_chance 累计区间判定替换（独立语义域 RNG，严禁裸调 randf()）。
+func _roll_variant(base_id: StringName, day_index: int, serial: int) -> StringName:
+	if _registry == null:
+		return base_id
+	var variants: Array = _registry.get_variants_of(base_id)
+	if variants.is_empty():
+		return base_id
+	var rng: RandomNumberGenerator = EventSystem.create_domain_rng(_run_seed, day_index, "artwork_variant_%d" % serial)
+	var roll: float = rng.randf_range(0.0, 1.0)
+	var acc: float = 0.0
+	for variant_var: Variant in variants:
+		var vid: StringName = variant_var as StringName
+		acc += maxf(0.0, float(_registry.get_card(vid).get("variant_chance", 0.0)))
+		if roll < acc:
+			return vid
+	return base_id
 
 
 func get_mounted_artwork(occupant_id: int) -> StringName:

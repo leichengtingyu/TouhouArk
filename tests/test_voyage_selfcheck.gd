@@ -13,8 +13,11 @@ func check(label: String, ok: bool) -> void:
 
 
 func _ready() -> void:
+	var gallery_path: String = OS.get_temp_dir().path_join("touhouark_voyage_gallery_%d.json" % OS.get_process_id())
 	var g: Node = load("res://scenes/m2_sandbox.tscn").instantiate()
 	g.launch_seed = WeatherSystem.DEFAULT_RUN_SEED
+	# 第 8 棒：测试图鉴路径必须隔离，严禁污染玩家 user://art_gallery.json。
+	g.artwork_gallery_path = gallery_path
 	add_child(g)
 	var c: GameCycle = g._cycle
 	var h: HazardManager = g._hazards
@@ -177,8 +180,20 @@ func _ready() -> void:
 	check("fresh voyage", v.run_state == "running" and not v.has_won_standard and v.end_reason == "" and v.capsize_timer == 0 and v.jade_earned == 0)
 	check("fresh ship", h.get_hull() == h.get_hull_max() and next._economy.get_spirit_jade() == 0 and next.water_ratio() == 0)
 	next.free()
+	for suffix: String in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(gallery_path + suffix):
+			DirAccess.remove_absolute(gallery_path + suffix)
 	print("RESULT: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(int(failed != 0))
+
+
+# 第 8 棒：排空首次获得名作的延迟奇观演出（与 test_baton5_artwork_selfcheck 同口径）。
+func _drain_artwork_wonder(g: Node) -> void:
+	var modal: ArtworkModal = g.get("_artwork_modal") as ArtworkModal
+	if bool(g.get("_presentation_scheduled")):
+		g.call("_deferred_present_wonder")
+	if modal != null and modal.is_open():
+		modal.close_all()
 
 
 # 仅推进阶段，不模拟维修操作。每次取当前合法选项中净玉最高的一项，同分取首项。
@@ -197,6 +212,9 @@ func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
 		else:
 			g.perform_day_salvage()
 			resolve_best(g._event_system, ledger, day)
+			# 第 8 棒：首次名作解锁会经 call_deferred 打开奇观并进入交接过渡态；
+			# 同步测试里手动排空该延迟调用并关闭，避免模态锁阻塞后续经济探针断言。
+			_drain_artwork_wonder(g)
 		if day == 9:
 			pre_final = econ.get_spirit_jade()
 		c.force_next_phase()
