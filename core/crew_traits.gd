@@ -613,4 +613,6 @@ static func work_rate(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem,
 
 static func reset_seconds(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem, base: float) -> float:
 	var speed := runtime.work.evaluate(1.0, &"reset") if runtime != null else 1.0
-	return flood.local_stat(cell, "crew.reset_seconds", base) / maxf(speed, TIME_EPSILON)
+	var raw: float = flood.local_stat(cell, "crew.reset_seconds", base) if flood != null else base
+	# 除以角色自身复位速度之后再统一钳制最终下限 0.5s（合法低耗时不会被误判回退默认值）。
+	return maxf(raw / maxf(speed, TIME_EPSILON), 0.5)

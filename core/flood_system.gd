@@ -44,6 +44,11 @@ const WATER_EPS: float = 0.00001
 ## ModifierStack 通用属性键与安全夹紧范围（严禁篡改 FLOOD_CONFIG 基础常量）。
 const STAT_POWER_TRIP_THRESHOLD_PCT: StringName = &"power_trip_threshold_pct"
 const STAT_LEAK_INFLOW_RATE: StringName = &"leak_inflow_rate"
+const STAT_POWER_RANGE_X_BONUS: StringName = &"power_range_x_bonus"
+const STAT_POWER_CAPACITY_BONUS: StringName = &"power_capacity_bonus"
+const STAT_POWER_TRIP_DELAY_SECONDS: StringName = &"power_trip_delay_seconds"
+const STAT_POWER_AUTO_RESET_PER_DAY: StringName = &"power_auto_reset_per_day"
+const STAT_POWER_SURGE_TRIP_CHANCE: StringName = &"power_surge_trip_chance"
 const MIN_POWER_TRIP_THRESHOLD_PCT: float = 20.0
 const MAX_POWER_TRIP_THRESHOLD_PCT: float = 95.0
 const MIN_LEAK_INFLOW_RATE: float = 0.5
@@ -200,6 +205,18 @@ var _exposed_roof_inflow_sources: Dictionary = {}
 ## 已注册家具被动修饰器元数据（block_id -> Array[Dictionary]）与当前生效 source_id 跟踪。
 var _furniture_specs: Dictionary = {}
 var _furniture_stat_sources: Array[StringName] = []
+## 配电脏标记：电源相关修饰器/家具被动/羁绊/读档变化后置位，统一刷新点批量重算一次 _distribute()。
+var _power_distribution_dirty: bool = false
+## 跳闸延时缓冲计时（按电源格 -> 剩余等待秒数），独立于 _circuits，不参与过载缓冲。
+var _trip_delay_timers: Dictionary = {}
+var _trip_delay_decrement_step: Dictionary = {}
+var _trip_step_id: int = 0
+var _trip_step_delta: float = 0.0
+## 每日自动复位：全船共享已用额度与同模拟步已自动复位保护集合。
+var _auto_reset_used_today: int = 0
+var _auto_reset_step_guard: Dictionary = {}
+## 最近一次 breaker_reset 是否为自动复位（供 night_feedback 区分，不计入船长复电贡献）。
+var _last_reset_was_auto: bool = false
 
 
 # 旧占格快照可能没有 traits，按数据卡补查。保留旧视图与建造器的泵 ID 接口。
@@ -243,6 +260,14 @@ func setup(grid: GridModel, ops: M2DeckOps, overrides: Dictionary = {}) -> bool:
 	_catalog = BlockCatalog.load_all(BlockCatalog.DEFAULT_PATH, cfg.get("blocks", {}), extras)
 
 	_exposed_roof_inflow_sources.clear()
+	_power_distribution_dirty = false
+	_trip_delay_timers.clear()
+	_trip_delay_decrement_step.clear()
+	_trip_step_id = 0
+	_trip_step_delta = 0.0
+	_auto_reset_used_today = 0
+	_auto_reset_step_guard.clear()
+	_last_reset_was_auto = false
 
 	_config = FLOOD_CONFIG.duplicate()
 	for key: Variant in overrides.keys():
@@ -300,6 +325,7 @@ func get_config() -> Dictionary:
 # —— 拓扑划分 ——
 
 func _publish_topology() -> void:
+	flush_power_distribution_if_dirty()
 	if _ops != null and _ops.physics != null:
 		_ops.physics.rebuild(_grid, _ops, _compartments, _stat_modifiers, _catalog)
 	EventBus.compartment_topology_changed.emit(_compartments.size())
@@ -307,9 +333,35 @@ func _publish_topology() -> void:
 
 
 func _publish_flood() -> void:
+	flush_power_distribution_if_dirty()
 	if _ops != null and _ops.physics != null:
 		_ops.physics.update_water(_compartments, _stat_modifiers)
 	EventBus.flood_updated.emit(get_max_level(), _is_power_tripped)
+
+
+## 标记配电缓存失效（不立即重算，等待统一刷新点批量执行一次 _distribute）。
+func mark_power_distribution_dirty() -> void:
+	_power_distribution_dirty = true
+
+
+func is_power_distribution_dirty() -> bool:
+	return _power_distribution_dirty
+
+
+## 统一刷新点：若配电脏标记有效则执行一次 _distribute()（绝不触发拓扑重建）。返回是否执行了重算。
+func flush_power_distribution_if_dirty() -> bool:
+	if not _power_distribution_dirty:
+		return false
+	if _grid == null or _ops == null:
+		return false
+	_power_distribution_dirty = false
+	_distribute()
+	return true
+
+
+## 语义别名：刷新配电缓存。
+func refresh_power_distribution_if_dirty() -> bool:
+	return flush_power_distribution_if_dirty()
 
 
 ## 重新扫描全船已建舱室格，划分连通的水密分舱，并按液面水盆 + 高位溢流确定性守恒迁移已有水量。
@@ -1419,6 +1471,9 @@ func bind_catalog(catalog: Dictionary) -> void:
 
 
 func _refresh_breaker_cells() -> void:
+	# 设备/拓扑变化时彻底清空跳闸延时记录，避免已移除或失去供电设备的残留计时。
+	_trip_delay_timers.clear()
+	_trip_delay_decrement_step.clear()
 	_interlocks.clear()
 	_sources.clear()
 	_loads.clear()
@@ -1493,12 +1548,26 @@ func has_running_source() -> bool:
 
 func power_bounds(cell: Vector2i, card: BlockDefinition) -> Rect2i:
 	var index := _deck_index_at_row(cell.y)
-	if index < 0:
+	if index < 0 or _grid == null:
 		return Rect2i()
+	var bonus: float = local_stat(cell, String(STAT_POWER_RANGE_X_BONUS), 0.0)
+	if not is_finite(bonus):
+		bonus = 0.0
+	var range_x: int = clampi(card.power_range_x + roundi(bonus), 0, _grid.width)
 	var decks := _ops.get_decks()
 	var top: int = decks[mini(index + card.power_range_y, decks.size() - 1)].window_row
 	var bottom: int = decks[maxi(index - card.power_range_y, 0)].floor_row
-	return Rect2i(cell.x - card.power_range_x, top, 2 * card.power_range_x + 1, bottom - top + 1).intersection(_grid.get_full_bounds())
+	return Rect2i(cell.x - range_x, top, 2 * range_x + 1, bottom - top + 1).intersection(_grid.get_full_bounds())
+
+
+## 只读查询：某格所属甲板楼层索引；不在合法楼层返回 -1。
+func get_cell_deck_index(cell: Vector2i) -> int:
+	return _deck_index_at_row(cell.y)
+
+
+## 楼层作用域修饰器键：stat@deck:<idx>（与全船 stat、分舱 stat:<id> 严格分层互不复制）。
+static func floor_stat_key(stat_key: StringName, deck_index: int) -> StringName:
+	return StringName("%s@deck:%d" % [String(stat_key), deck_index])
 
 
 func drain_all() -> void:
@@ -1513,9 +1582,11 @@ func drain_all() -> void:
 
 
 func _distribute() -> void:
+	_power_distribution_dirty = false
 	_supply.clear()
 	_covered.clear()
 	_is_power_tripped = not get_fault_cells().is_empty()
+	_prune_trip_delay_timers()
 	if not is_reset_target(_target):
 		release_breaker_reset()
 	if not is_reset_target(_crew_target):
@@ -1544,12 +1615,25 @@ func _distribute() -> void:
 			if absi(a.x - p.x) != absi(b.x - p.x):
 				return absi(a.x - p.x) < absi(b.x - p.x)
 			return a.y < b.y if a.y != b.y else a.x < b.x)
-		var remaining := card.power_capacity
+		var capacity_bonus: float = local_stat(p, String(STAT_POWER_CAPACITY_BONUS), 0.0)
+		if not is_finite(capacity_bonus):
+			capacity_bonus = 0.0
+		var remaining: int = maxi(1, card.power_capacity + roundi(capacity_bonus))
 		for cell in candidates:
 			var load_card: BlockDefinition = _loads[cell]
 			if load_card.power_draw <= remaining:
 				_supply[cell] = p
 				remaining -= load_card.power_draw
+
+
+## 清除失效电源/已恢复通路对应的跳闸延时记录（不触碰 _circuits）。
+func _prune_trip_delay_timers() -> void:
+	if _trip_delay_timers.is_empty():
+		return
+	for key_var: Variant in _trip_delay_timers.keys():
+		var key: Vector2i = key_var as Vector2i
+		if not _sources.has(key) or circuit_state(key) != 0:
+			_clear_trip_delay(key)
 
 
 func get_surge_candidates() -> Array[Vector2i]:
@@ -1563,7 +1647,14 @@ func get_surge_candidates() -> Array[Vector2i]:
 func trip_source(cell: Vector2i) -> bool:
 	if _phase == GameCycle.Phase.SUMMARY or not get_surge_candidates().has(cell):
 		return false
-	_circuits[cell] = SURGE_FAULT
+	# 雷暴浪涌绕过跳闸延时缓冲，直接走统一故障提交入口（可被每日自动复位接住）。
+	_clear_trip_delay(cell)
+	var cells: Array[Vector2i] = [cell]
+	var result: Dictionary = _commit_fault_batch(cells, SURGE_FAULT)
+	if not bool(result.get("committed", false)):
+		return false
+	if bool(result.get("auto_reset", false)):
+		return true
 	_distribute()
 	EventBus.breaker_tripped.emit()
 	EventBus.flood_updated.emit(get_max_level(), true)
@@ -1733,6 +1824,8 @@ func set_stat_modifier(
 	priority: int = 0
 ) -> bool:
 	var changed: bool = _stat_modifiers.set_modifier(source_id, stat_key, op, value, duration_sec, priority)
+	if changed:
+		mark_power_distribution_dirty()
 	if changed and _grid != null:
 		_publish_flood()
 	return changed
@@ -1741,6 +1834,8 @@ func set_stat_modifier(
 ## 移除指定 (source_id, stat_key) 的水电数值修饰器。
 func remove_stat_modifier(source_id: StringName, stat_key: StringName) -> bool:
 	var removed: bool = _stat_modifiers.remove_modifier(source_id, stat_key)
+	if removed:
+		mark_power_distribution_dirty()
 	if removed and _grid != null:
 		_publish_flood()
 	return removed
@@ -1749,9 +1844,17 @@ func remove_stat_modifier(source_id: StringName, stat_key: StringName) -> bool:
 ## 移除指定 source_id 注册的全部水电数值修饰器。
 func remove_stat_modifiers_by_source(source_id: StringName) -> int:
 	var removed: int = _stat_modifiers.remove_source(source_id)
+	if removed > 0:
+		mark_power_distribution_dirty()
 	if removed > 0 and _grid != null:
 		_publish_flood()
 	return removed
+
+
+## 只读查询：全船级属性经 ModifierStack 求值（base 默认 0.0）。
+func get_stat(stat_key: Variant, base: float = 0.0) -> float:
+	var key_name: StringName = stat_key if stat_key is StringName else StringName(str(stat_key))
+	return _stat_modifiers.evaluate(base, key_name)
 
 
 ## 有效跳闸水位阈值（%）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧在 [20.0, 95.0]。
@@ -1764,13 +1867,19 @@ func get_effective_power_trip_threshold_pct() -> float:
 	)
 
 
-## 指定分舱的有效跳闸水位阈值（%）：在全船有效阈值之上叠加分舱级修饰器并夹紧。
-func get_compartment_effective_power_trip_threshold_pct(compartment_id: int) -> float:
+## 指定分舱的有效跳闸水位阈值（%）：在全船有效阈值之上叠加楼层与分舱级修饰器并夹紧。
+## device_cell 为电源/泵实际格坐标；提供时叠加对应楼层层 stat@deck:<idx>。
+func get_compartment_effective_power_trip_threshold_pct(compartment_id: int, device_cell: Vector2i = Vector2i(-1, -1)) -> float:
 	var ship_eff: float = get_effective_power_trip_threshold_pct()
 	if compartment_id < 0:
 		return ship_eff
+	var value: float = ship_eff
+	if device_cell.x >= 0:
+		var deck_idx: int = _deck_index_at_row(device_cell.y)
+		if deck_idx >= 0:
+			value = _stat_modifiers.evaluate(value, floor_stat_key(STAT_POWER_TRIP_THRESHOLD_PCT, deck_idx))
 	return clampf(
-		_stat_modifiers.evaluate(ship_eff, power_trip_threshold_stat_key(compartment_id)),
+		_stat_modifiers.evaluate(value, power_trip_threshold_stat_key(compartment_id)),
 		MIN_POWER_TRIP_THRESHOLD_PCT,
 		MAX_POWER_TRIP_THRESHOLD_PCT
 	)
@@ -1827,10 +1936,13 @@ func unregister_furniture_spec(block_id: StringName) -> void:
 
 
 func _clear_furniture_passive_modifiers() -> void:
+	var had_any: bool = not _furniture_stat_sources.is_empty()
 	for src_id: StringName in _furniture_stat_sources:
 		_stat_modifiers.remove_source(src_id)
 		_pump_modifiers.remove_source(src_id)
 	_furniture_stat_sources.clear()
+	if had_any:
+		mark_power_distribution_dirty()
 
 
 var owner_present: Callable
@@ -1838,10 +1950,17 @@ var owner_present: Callable
 
 func refresh_owner_passives() -> void:
 	_refresh_furniture_passive_modifiers()
+	flush_power_distribution_if_dirty()
 
 
+## 三层属性求值：全船 stat -> 楼层 stat@deck:<idx> -> 分舱 stat:<room_id>。
+## 无有效楼层跳过楼层层；无分舱仍保留楼层层；WINDOW 分舱解析保持原逻辑；不同作用域不复制到同一 stat_key。
 func local_stat(cell: Vector2i, stat: String, base: float) -> float:
-	var value := _stat_modifiers.evaluate(base, StringName(stat))
+	var stat_name := StringName(stat)
+	var value := _stat_modifiers.evaluate(base, stat_name)
+	var deck_idx: int = _deck_index_at_row(cell.y)
+	if deck_idx >= 0:
+		value = _stat_modifiers.evaluate(value, floor_stat_key(stat_name, deck_idx))
 	var room := get_compartment_at(cell)
 	if room == null and _grid != null and _grid.get_cell_type(cell) == GridModel.CellType.WINDOW:
 		room = _resolve_window_compartment(cell)
@@ -1850,9 +1969,101 @@ func local_stat(cell: Vector2i, stat: String, base: float) -> float:
 	return _stat_modifiers.evaluate(value, StringName("%s:%d" % [stat, room.id]))
 
 
+## 通用静态条件校验：仅支持 same_floor_trait_count_gte。
+func _validate_furniture_condition(condition: Dictionary) -> bool:
+	if str(condition.get("type", "")) != "same_floor_trait_count_gte":
+		return false
+	var trait_var: Variant = condition.get("trait", null)
+	if not (trait_var is String) or str(trait_var).strip_edges() == "":
+		return false
+	var min_var: Variant = condition.get("min", null)
+	if not (min_var is int or min_var is float):
+		return false
+	var min_f: float = float(min_var)
+	if is_nan(min_f) or is_inf(min_f) or min_f != floorf(min_f) or int(min_f) < 0:
+		return false
+	return true
+
+
+## 静态条件判定：仅用家具实际占用层计数，不允许用 floor_radius 半径内其他楼层拼凑。
+## 仅统计已建成在位且带词条的实例（允许待机泵计数），不查询 _supply / 有效泵集合 / 通电状态。
+func _furniture_condition_met(condition: Dictionary, actual_decks: Array[int]) -> bool:
+	if actual_decks.is_empty():
+		return false
+	var trait_name: String = str(condition.get("trait", "")).strip_edges()
+	var min_count: int = int(float(condition.get("min", 0)))
+	var counts: Dictionary = _floor_trait_counts(trait_name)
+	for deck_idx: int in actual_decks:
+		if int(counts.get(deck_idx, 0)) < min_count:
+			return false
+	return true
+
+
+func _floor_trait_counts(trait_name: String) -> Dictionary:
+	var counts: Dictionary = {}
+	if _grid == null or trait_name == "":
+		return counts
+	var seen_by_deck: Dictionary = {}
+	for occupant: GridModel.Occupant in _grid.get_all_occupants():
+		if not _has_device_trait(occupant, trait_name):
+			continue
+		var decks: Array[int] = _occupant_deck_indices(occupant)
+		for deck_idx: int in decks:
+			if not seen_by_deck.has(deck_idx):
+				seen_by_deck[deck_idx] = {}
+			var deck_seen: Dictionary = seen_by_deck[deck_idx] as Dictionary
+			if deck_seen.has(occupant.id):
+				continue
+			deck_seen[occupant.id] = true
+			counts[deck_idx] = int(counts.get(deck_idx, 0)) + 1
+	return counts
+
+
+func _deck_count() -> int:
+	if _ops == null:
+		return 0
+	return _ops.get_decks().size()
+
+
+## 枚举 occupant.origin.y + dy * occupant.row_step，经 GridModel.deck_index() 获取实际占用楼层并去重。
+func _occupant_deck_indices(occupant: GridModel.Occupant) -> Array[int]:
+	var decks: Array[int] = []
+	if _grid == null:
+		return decks
+	var max_deck: int = _deck_count()
+	if max_deck <= 0:
+		return decks
+	for dy: int in range(maxi(occupant.size.y, 1)):
+		var row: int = occupant.origin.y + dy * occupant.row_step
+		var deck_idx: int = _grid.deck_index(row)
+		if deck_idx >= 0 and deck_idx < max_deck and not decks.has(deck_idx):
+			decks.append(deck_idx)
+	return decks
+
+
+func _expand_floor_radius(base_decks: Array[int], floor_radius: int) -> Array[int]:
+	var decks: Array[int] = []
+	var max_deck: int = _deck_count()
+	if max_deck <= 0:
+		return decks
+	for deck_idx: int in base_decks:
+		for offset: int in range(-floor_radius, floor_radius + 1):
+			var target: int = clampi(deck_idx + offset, 0, max_deck - 1)
+			if not decks.has(target):
+				decks.append(target)
+	decks.sort()
+	return decks
+
+
+func _track_furniture_source(src_id: StringName) -> void:
+	if not _furniture_stat_sources.has(src_id):
+		_furniture_stat_sources.append(src_id)
+
+
 func _refresh_furniture_passive_modifiers() -> void:
 	_clear_furniture_passive_modifiers()
 	if _grid == null or _furniture_specs.is_empty():
+		mark_power_distribution_dirty()
 		return
 	var seen_occupants: Dictionary = {}
 	var full: Rect2i = _grid.get_full_bounds()
@@ -1873,41 +2084,122 @@ func _refresh_furniture_passive_modifiers() -> void:
 				for mod_idx: int in range(mods.size()):
 					var mod: Dictionary = mods[mod_idx] as Dictionary
 					var target := str(mod.get("target", "flood")).to_lower()
-					var key := target + "." + str(mod.get("stat_key", ""))
-					if target != "flood" and key not in ["crew.move_speed", "hazard.repair_seconds"]:
-						continue
-					var scope: String = str(mod.get("scope", "ship")).to_lower()
 					var stat_key_str: String = str(mod.get("stat_key", "")).strip_edges()
-					if stat_key_str == "":
+					var scope_raw: Variant = mod.get("scope", "ship")
+					if not (scope_raw is String):
+						push_warning("FloodSystem: 家具被动 (%s) 作用域必须为字符串，已拒绝" % str(occupant.block_type))
 						continue
+					var scope: String = (scope_raw as String).to_lower()
+					if scope not in ["ship", "floor", "compartment"]:
+						push_warning("FloodSystem: 家具被动 (%s) 未识别作用域 '%s'，已拒绝注册" % [str(occupant.block_type), scope])
+						continue
+					if stat_key_str == "":
+						push_warning("FloodSystem: 家具被动 (%s) 缺少 stat_key，已拒绝注册" % str(occupant.block_type))
+						continue
+					var key := target + "." + stat_key_str
+					if target == "flood":
+						if scope == "compartment" and stat_key_str not in [
+							"pump_efficiency",
+							String(STAT_POWER_TRIP_THRESHOLD_PCT),
+							String(STAT_LEAK_INFLOW_RATE),
+						]:
+							push_warning("FloodSystem: 家具被动 (%s) 不支持的键组合 %s/%s，已拒绝" % [str(occupant.block_type), scope, stat_key_str])
+							continue
+					elif key not in ["crew.move_speed", "hazard.repair_seconds", "crew.reset_seconds"]:
+						push_warning("FloodSystem: 家具被动 (%s) 不支持的跨目标键 '%s'，已拒绝" % [str(occupant.block_type), key])
+						continue
+					var value_var: Variant = mod.get("value", 0.0)
+					if not (value_var is int or value_var is float):
+						push_warning("FloodSystem: 家具被动 (%s) 的 value 非数值，已拒绝" % str(occupant.block_type))
+						continue
+					var value: float = float(value_var)
+					if is_nan(value) or is_inf(value):
+						push_warning("FloodSystem: 家具被动 (%s) 的 value 非有限数值，已拒绝" % str(occupant.block_type))
+						continue
+					if mod.has("priority"):
+						var prio_var: Variant = mod.get("priority")
+						if not (prio_var is int or prio_var is float):
+							push_warning("FloodSystem: 家具被动 (%s) 的 priority 必须为整数，已拒绝" % str(occupant.block_type))
+							continue
+						var prio_f: float = float(prio_var)
+						if is_nan(prio_f) or is_inf(prio_f) or prio_f != floorf(prio_f):
+							push_warning("FloodSystem: 家具被动 (%s) 的 priority 非有限整数，已拒绝" % str(occupant.block_type))
+							continue
+					var priority: int = int(mod.get("priority", 0))
 					var op_str: String = str(mod.get("op", "ADD")).to_upper()
-					var value: float = float(mod.get("value", 0.0))
+					var op: int = ModifierStack.Op.MULT if op_str == "MULT" else (ModifierStack.Op.OVERRIDE if op_str == "OVERRIDE" else ModifierStack.Op.ADD)
 					var src_id: StringName = StringName("furniture:%d:%s:%d" % [occupant.id, str(occupant.block_type), mod_idx])
-					if not _furniture_stat_sources.has(src_id):
-						_furniture_stat_sources.append(src_id)
-					if stat_key_str == "pump_efficiency":
-						if scope == "compartment":
-							if comp != null:
-								_pump_modifiers.set_modifier(src_id, pump_efficiency_stat_key(comp.id), ModifierStack.Op.MULT, value, -1.0)
-						else:
+
+					if scope == "ship":
+						_track_furniture_source(src_id)
+						if target == "flood" and stat_key_str == "pump_efficiency":
 							for ship_comp: Compartment in _compartments:
-								_pump_modifiers.set_modifier(src_id, pump_efficiency_stat_key(ship_comp.id), ModifierStack.Op.MULT, value, -1.0)
-					else:
-						var op: int = ModifierStack.Op.MULT if op_str == "MULT" else (ModifierStack.Op.OVERRIDE if op_str == "OVERRIDE" else ModifierStack.Op.ADD)
-						if target != "flood":
-							if scope == "compartment":
-								if comp == null:
-									continue
-								key += ":%d" % comp.id
-							_stat_modifiers.set_modifier(src_id, StringName(key), op, value, -1.0)
-						elif scope == "compartment" and stat_key_str == String(STAT_POWER_TRIP_THRESHOLD_PCT):
-							if comp != null:
-								_stat_modifiers.set_modifier(src_id, power_trip_threshold_stat_key(comp.id), op, value, -1.0)
-						elif scope == "compartment" and stat_key_str == String(STAT_LEAK_INFLOW_RATE):
-							if comp != null:
-								_stat_modifiers.set_modifier(src_id, leak_inflow_rate_stat_key(comp.id), op, value, -1.0)
+								_pump_modifiers.set_modifier(src_id, pump_efficiency_stat_key(ship_comp.id), ModifierStack.Op.MULT, value, -1.0, priority)
+						elif target == "flood":
+							var ship_key: StringName = STAT_POWER_TRIP_THRESHOLD_PCT if stat_key_str == String(STAT_POWER_TRIP_THRESHOLD_PCT) else (
+								STAT_LEAK_INFLOW_RATE if stat_key_str == String(STAT_LEAK_INFLOW_RATE) else StringName(stat_key_str))
+							_stat_modifiers.set_modifier(src_id, ship_key, op, value, -1.0, priority)
 						else:
-							_stat_modifiers.set_modifier(src_id, StringName(stat_key_str), op, value, -1.0)
+							_stat_modifiers.set_modifier(src_id, StringName(key), op, value, -1.0, priority)
+
+					elif scope == "compartment":
+						if comp == null:
+							continue
+						if target == "flood":
+							if stat_key_str == "pump_efficiency":
+								_track_furniture_source(src_id)
+								_pump_modifiers.set_modifier(src_id, pump_efficiency_stat_key(comp.id), ModifierStack.Op.MULT, value, -1.0, priority)
+							elif stat_key_str == String(STAT_POWER_TRIP_THRESHOLD_PCT):
+								_track_furniture_source(src_id)
+								_stat_modifiers.set_modifier(src_id, power_trip_threshold_stat_key(comp.id), op, value, -1.0, priority)
+							elif stat_key_str == String(STAT_LEAK_INFLOW_RATE):
+								_track_furniture_source(src_id)
+								_stat_modifiers.set_modifier(src_id, leak_inflow_rate_stat_key(comp.id), op, value, -1.0, priority)
+							else:
+								push_warning("FloodSystem: 家具被动 (%s) 不支持的键组合 %s/%s，已拒绝" % [str(occupant.block_type), scope, stat_key_str])
+						else:
+							_track_furniture_source(src_id)
+							_stat_modifiers.set_modifier(src_id, StringName("%s:%d" % [key, comp.id]), op, value, -1.0, priority)
+
+					elif scope == "floor":
+						var base_decks: Array[int] = _occupant_deck_indices(occupant)
+						if base_decks.is_empty():
+							push_warning("FloodSystem: 家具被动 (%s) 无法解析有效占用楼层，已拒绝" % str(occupant.block_type))
+							continue
+						var floor_radius: int = 0
+						if mod.has("floor_radius"):
+							var fr_var: Variant = mod.get("floor_radius")
+							if not (fr_var is int or fr_var is float):
+								push_warning("FloodSystem: 家具被动 (%s) 的 floor_radius 必须为非负整数，已拒绝" % str(occupant.block_type))
+								continue
+							var fr_f: float = float(fr_var)
+							if is_nan(fr_f) or is_inf(fr_f) or fr_f != floorf(fr_f) or fr_f < 0.0:
+								push_warning("FloodSystem: 家具被动 (%s) 的 floor_radius 必须为非负整数，已拒绝" % str(occupant.block_type))
+								continue
+							floor_radius = int(fr_f)
+						if mod.has("condition"):
+							var cond_var: Variant = mod.get("condition")
+							if not (cond_var is Dictionary) or not _validate_furniture_condition(cond_var as Dictionary):
+								push_warning("FloodSystem: 家具被动 (%s) 的 condition 非法/不受支持，已拒绝" % str(occupant.block_type))
+								continue
+							if not _furniture_condition_met(cond_var as Dictionary, base_decks):
+								continue
+						var target_decks: Array[int] = _expand_floor_radius(base_decks, floor_radius)
+						if target_decks.is_empty():
+							continue
+						_track_furniture_source(src_id)
+						if target == "flood" and stat_key_str == "pump_efficiency":
+							for deck_idx: int in target_decks:
+								_pump_modifiers.set_modifier(src_id, floor_stat_key(&"pump_efficiency", deck_idx), ModifierStack.Op.MULT, value, -1.0, priority)
+						elif target == "flood":
+							var floor_base_key: StringName = STAT_POWER_TRIP_THRESHOLD_PCT if stat_key_str == String(STAT_POWER_TRIP_THRESHOLD_PCT) else (
+								STAT_LEAK_INFLOW_RATE if stat_key_str == String(STAT_LEAK_INFLOW_RATE) else StringName(stat_key_str))
+							for deck_idx: int in target_decks:
+								_stat_modifiers.set_modifier(src_id, floor_stat_key(floor_base_key, deck_idx), op, value, -1.0, priority)
+						else:
+							for deck_idx: int in target_decks:
+								_stat_modifiers.set_modifier(src_id, floor_stat_key(StringName(key), deck_idx), op, value, -1.0, priority)
+	mark_power_distribution_dirty()
 
 
 ## 有效破洞漏水进水速率（%/s 原始水量）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧 >= 0.5。
@@ -1916,13 +2208,18 @@ func get_effective_leak_inflow_rate() -> float:
 	return maxf(_stat_modifiers.evaluate(base, STAT_LEAK_INFLOW_RATE), MIN_LEAK_INFLOW_RATE)
 
 
-## 分舱有效破洞漏水进水速率（%/s 原始水量）：先求全船值再叠加分舱级修饰器，夹紧 >= 0.5。
-func get_compartment_effective_leak_inflow_rate(compartment_id: int) -> float:
+## 分舱有效破洞漏水进水速率（%/s 原始水量）：全船 -> 漏点所在楼层 -> 分舱叠加，夹紧 >= 0.5。
+func get_compartment_effective_leak_inflow_rate(compartment_id: int, leak_cell: Vector2i = Vector2i(-1, -1)) -> float:
 	var ship_eff: float = get_effective_leak_inflow_rate()
 	if compartment_id < 0:
 		return ship_eff
+	var value: float = ship_eff
+	if leak_cell.x >= 0:
+		var deck_idx: int = _deck_index_at_row(leak_cell.y)
+		if deck_idx >= 0:
+			value = _stat_modifiers.evaluate(value, floor_stat_key(STAT_LEAK_INFLOW_RATE, deck_idx))
 	return maxf(
-		_stat_modifiers.evaluate(ship_eff, leak_inflow_rate_stat_key(compartment_id)),
+		_stat_modifiers.evaluate(value, leak_inflow_rate_stat_key(compartment_id)),
 		MIN_LEAK_INFLOW_RATE
 	)
 
@@ -1945,6 +2242,8 @@ func set_compartment_stat_modifier(
 		changed = _stat_modifiers.set_modifier(source_id, power_trip_threshold_stat_key(compartment_id), op, value, duration_sec)
 	elif stat_key == STAT_LEAK_INFLOW_RATE:
 		changed = _stat_modifiers.set_modifier(source_id, leak_inflow_rate_stat_key(compartment_id), op, value, duration_sec)
+	if changed:
+		mark_power_distribution_dirty()
 	if changed and _grid != null:
 		_publish_flood()
 	return changed
@@ -1955,6 +2254,8 @@ func remove_compartment_stat_modifiers_by_source(source_id: StringName) -> int:
 	if source_id == &"":
 		return 0
 	var removed: int = _stat_modifiers.remove_source(source_id) + _pump_modifiers.remove_source(source_id)
+	if removed > 0:
+		mark_power_distribution_dirty()
 	if removed > 0 and _grid != null:
 		_publish_flood()
 	return removed
@@ -2101,12 +2402,22 @@ func remove_pump_modifiers_by_source(source_id: StringName) -> void:
 		_publish_flood()
 
 
-## 只读查询：指定分舱当前生效泵的效率倍率（基础 1.0，经 ModifierStack 确定性重算）。
-func get_compartment_pump_efficiency_multiplier(compartment_id: int) -> float:
+## 只读查询：指定分舱当前生效泵的效率倍率（基础 1.0，按泵实际所在楼层叠加楼层泵栈后再叠分舱泵栈）。
+func get_compartment_pump_efficiency_multiplier(compartment_id: int, pump_cell: Vector2i = Vector2i(-1, -1)) -> float:
 	if compartment_id < 0:
 		return 1.0
 	var base := _stat_modifiers.evaluate(1.0, &"pump_efficiency")
-	return maxf(_pump_modifiers.evaluate(base, pump_efficiency_stat_key(compartment_id)), 0.0)
+	var actual_pump_cell: Vector2i = pump_cell
+	if actual_pump_cell.x < 0:
+		var compartment: Compartment = get_compartment_by_id(compartment_id)
+		if compartment != null and compartment.effective_pump_cell.x >= 0 and is_pump_cell_effective(compartment.effective_pump_cell):
+			actual_pump_cell = compartment.effective_pump_cell
+	var value: float = base
+	if actual_pump_cell.x >= 0:
+		var deck_idx: int = _deck_index_at_row(actual_pump_cell.y)
+		if deck_idx >= 0:
+			value = _pump_modifiers.evaluate(value, floor_stat_key(&"pump_efficiency", deck_idx))
+	return maxf(_pump_modifiers.evaluate(value, pump_efficiency_stat_key(compartment_id)), 0.0)
 
 
 ## 只读查询：指定分舱当前生效泵的实际原始排水速率（未除以 capacity_factor）。
@@ -2119,7 +2430,7 @@ func get_compartment_effective_pump_drain_rate(compartment_id: int) -> float:
 		return 0.0
 	if compartment.effective_pump_cell.x < 0 or not is_pump_cell_effective(compartment.effective_pump_cell):
 		return 0.0
-	var eff_mult: float = get_compartment_pump_efficiency_multiplier(compartment_id)
+	var eff_mult: float = get_compartment_pump_efficiency_multiplier(compartment_id, compartment.effective_pump_cell)
 	var pump: BlockDefinition = _loads.get(compartment.effective_pump_cell)
 	var rate := pump.pump_rate_mult if pump != null else 1.0
 	return get_value("pump_drain_rate") * rate * float(compartment.effective_pump_count) * eff_mult
@@ -2622,10 +2933,11 @@ func _compute_compartment_inflow_raw_rates() -> Dictionary:
 	if _phase != GameCycle.Phase.NIGHT:
 		return raw_inflows
 	for key: Variant in _leak_cells.keys():
-		var compartment: Compartment = get_compartment_at(key as Vector2i)
+		var leak_cell: Vector2i = key as Vector2i
+		var compartment: Compartment = get_compartment_at(leak_cell)
 		if compartment == null:
 			continue
-		var leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id)
+		var leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id, leak_cell)
 		raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + _scaled_inflow(compartment, leak_rate)
 	if not _exposed_roof_inflow_sources.is_empty():
 		for compartment: Compartment in _compartments:
@@ -2709,47 +3021,174 @@ func get_crew_breaker_reset_progress() -> float:
 	return _crew_breaker_progress
 
 
-func _reset_breaker(cell: Vector2i) -> void:
+func _reset_breaker(cell: Vector2i, auto_reset: bool = false, extra_faults: Array[Vector2i] = []) -> void:
 	if _target == cell:
 		release_breaker_reset()
 	if _crew_target == cell:
 		release_crew_breaker_reset()
-	# 联锁仅由盘或故障电源发起。只给本次复位的设备加保护，整批只广播一次。
+	# 联锁仅由盘或故障电源发起。只给本次复位（或自动复位整批）的设备加保护，整批只广播一次。
 	var panels := active_interlocks()
 	var linked := not panels.is_empty() and (panels.has(cell) or _sources.has(cell))
 	var protection := maxf(get_value("overload_buffer_sec"), 0.0)
 	for fault in get_fault_cells():
-		if linked or fault == cell:
+		if linked or fault == cell or extra_faults.has(fault):
 			_circuits[fault] = protection
 	_distribute()
+	_last_reset_was_auto = auto_reset
 	EventBus.breaker_reset.emit()
 	EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
+	if auto_reset:
+		var quota: int = _get_auto_reset_quota()
+		var remaining: int = maxi(0, quota - _auto_reset_used_today)
+		EventBus.event_toast.emit("电路自动复位（今日剩余 %d 次）" % remaining, &"")
 	_publish_flood()
+
+
+## 最近一次 breaker_reset 是否来自每日自动复位（不计入船长复电贡献）。
+func was_last_breaker_reset_auto() -> bool:
+	return _last_reset_was_auto
+
+
+func _get_auto_reset_quota() -> int:
+	var raw: float = get_stat(STAT_POWER_AUTO_RESET_PER_DAY, 0.0)
+	if not is_finite(raw):
+		return 0
+	return maxi(0, roundi(raw))
+
+
+## 统一故障提交入口：水位延时到期与雷暴浪涌共用。
+## 同模拟步已自动复位保护集合命中则跳过同帧二次跳闸；有余次时先扣 1 次额度并整批自动复位。
+func _commit_fault_batch(cells: Array[Vector2i], fault_state: float) -> Dictionary:
+	var active: Array[Vector2i] = []
+	for cell: Vector2i in cells:
+		if _auto_reset_step_guard.has(cell):
+			continue
+		active.append(cell)
+	if active.is_empty():
+		return {"committed": false, "auto_reset": false}
+	if _get_auto_reset_quota() - _auto_reset_used_today > 0:
+		_auto_reset_used_today += 1
+		for cell: Vector2i in active:
+			_auto_reset_step_guard[cell] = true
+			_circuits[cell] = fault_state
+			_clear_trip_delay(cell)
+		_reset_breaker(active[0], true, active)
+		return {"committed": true, "auto_reset": true}
+	for cell: Vector2i in active:
+		_circuits[cell] = fault_state
+		_clear_trip_delay(cell)
+	return {"committed": true, "auto_reset": false}
+
+
+func _clear_trip_delay(cell: Vector2i) -> void:
+	_trip_delay_timers.erase(cell)
+	_trip_delay_decrement_step.erase(cell)
+
+
+## 查询设备格跳闸延时秒数（>= 0，经三层 local_stat 求值）。
+func _power_trip_delay_seconds_at(cell: Vector2i) -> float:
+	var delay: float = local_stat(cell, String(STAT_POWER_TRIP_DELAY_SECONDS), 0.0)
+	if not is_finite(delay) or delay <= 0.0:
+		return 0.0
+	return delay
+
+
+## 水位/涉水过载跳闸延时缓冲：返回 true 表示仍在等待（不跳闸），false 表示可提交故障。
+## 同一模拟步内对同一设备最多扣减一次 delta（第二次 _check_breaker_trip 只判定取消/确认）。
+func _trip_delay_blocks_commit(source_cell: Vector2i, delay_sec: float) -> bool:
+	if delay_sec <= 0.0:
+		_clear_trip_delay(source_cell)
+		return false
+	var timer: float = float(_trip_delay_timers.get(source_cell, delay_sec))
+	var marked_step: int = int(_trip_delay_decrement_step.get(source_cell, -2147483648))
+	if marked_step != _trip_step_id:
+		timer = maxf(timer - maxf(_trip_step_delta, 0.0), 0.0)
+		_trip_delay_decrement_step[source_cell] = _trip_step_id
+	_trip_delay_timers[source_cell] = timer
+	if timer <= 0.00001:
+		return false
+	return true
 
 
 func _check_breaker_trip() -> bool:
 	var changed := false
+	var actual_fault := false
+	var pending_keys: Dictionary = {}
+
+	# 1) 电源水位阈值 / 涉水过载（受跳闸延时缓冲影响）。
+	var due_sources: Array[Vector2i] = []
 	for p: Vector2i in get_surge_candidates():
 		var comp := get_compartment_at(p)
 		var source: BlockDefinition = _sources[p]
-		if comp != null and (not _grid.is_platform(p) or is_cell_wet(p)) and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id) + source.power_trip_threshold_bonus_pct:
-			_circuits[p] = WATER_FAULT
+		var over: bool = comp != null \
+			and (not _grid.is_platform(p) or is_cell_wet(p)) \
+			and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id, p) + source.power_trip_threshold_bonus_pct
+		if not over:
+			continue
+		if _auto_reset_step_guard.has(p):
+			_clear_trip_delay(p)
+			continue
+		var delay: float = _power_trip_delay_seconds_at(p)
+		if delay > 0.0 and _trip_delay_blocks_commit(p, delay):
+			pending_keys[p] = true
+			continue
+		_clear_trip_delay(p)
+		due_sources.append(p)
+	if not due_sources.is_empty():
+		var result: Dictionary = _commit_fault_batch(due_sources, WATER_FAULT)
+		if bool(result.get("committed", false)):
 			changed = true
-	if changed:
-		_distribute()
-	# 短路释放配额后，继续核查刚接通的下一台泵。
-	while true:
-		var local := false
-		for b: Vector2i in _supply:
+			if bool(result.get("auto_reset", false)):
+				pass
+			else:
+				actual_fault = true
+				_distribute()
+
+	# 2) 短路释放配额后，继续核查刚接通的下一台泵（同受延时缓冲约束）。
+	var pump_guard: int = 0
+	while pump_guard < 64:
+		pump_guard += 1
+		var due_pumps: Array[Vector2i] = []
+		for b: Vector2i in _supply.keys():
 			var comp := get_compartment_at(b)
-			if comp != null and comp.effective_pump_cell == b and circuit_state(b) == 0 and (not _grid.is_platform(b) or is_cell_wet(b)) and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id):
-				_circuits[b] = WATER_FAULT
-				local = true
-		if not local:
+			if comp == null or comp.effective_pump_cell != b:
+				continue
+			if circuit_state(b) != 0:
+				continue
+			if _grid.is_platform(b) and not is_cell_wet(b):
+				continue
+			if comp.level < get_compartment_effective_power_trip_threshold_pct(comp.id, b):
+				continue
+			var supply_source: Vector2i = _supply.get(b, Vector2i(-1, -1)) as Vector2i
+			var timer_cell: Vector2i = supply_source if supply_source.x >= 0 else b
+			if _auto_reset_step_guard.has(b) or _auto_reset_step_guard.has(supply_source):
+				_clear_trip_delay(timer_cell)
+				continue
+			var delay: float = _power_trip_delay_seconds_at(timer_cell)
+			if delay > 0.0 and _trip_delay_blocks_commit(timer_cell, delay):
+				pending_keys[timer_cell] = true
+				continue
+			_clear_trip_delay(timer_cell)
+			due_pumps.append(b)
+		if due_pumps.is_empty():
+			break
+		var pump_result: Dictionary = _commit_fault_batch(due_pumps, WATER_FAULT)
+		if not bool(pump_result.get("committed", false)):
 			break
 		changed = true
+		if bool(pump_result.get("auto_reset", false)):
+			# 自动复位已由 _reset_breaker 内 _distribute 处理；继续检查其余泵，受保护集合防止同帧二次跳闸。
+			continue
+		actual_fault = true
 		_distribute()
-	if changed:
+
+	# 3) 水位回落至阈值下 / 失去有效供电 / 被移除：立即清除对应延时记录（不消耗自动复位额度）。
+	for key_var: Variant in _trip_delay_timers.keys():
+		var key: Vector2i = key_var as Vector2i
+		if not pending_keys.has(key) or not _sources.has(key) or circuit_state(key) != 0:
+			_clear_trip_delay(key)
+
+	if actual_fault:
 		EventBus.breaker_tripped.emit()
 	return changed
 
@@ -2765,15 +3204,25 @@ func step(delta: float) -> void:
 func advance(delta: float) -> void:
 	if voyage_frozen or _grid == null or delta <= 0.0:
 		return
-	var changed: bool = _pump_modifiers.tick(delta) > 0 or _stat_modifiers.tick(delta) > 0
+	_trip_step_id += 1
+	_trip_step_delta = delta
+	_auto_reset_step_guard.clear()
+	# 两个修饰器栈必须各自独立 tick，禁止用 or 短路导致第二个栈漏计该帧。
+	var pump_tick_changed: bool = _pump_modifiers.tick(delta) > 0
+	var stat_tick_changed: bool = _stat_modifiers.tick(delta) > 0
+	var changed: bool = pump_tick_changed or stat_tick_changed
+	if stat_tick_changed:
+		mark_power_distribution_dirty()
+	flush_power_distribution_if_dirty()
 
 	if _phase == GameCycle.Phase.NIGHT:
 		for key: Variant in _leak_cells.keys():
-			var compartment: Compartment = get_compartment_at(key as Vector2i)
+			var leak_cell: Vector2i = key as Vector2i
+			var compartment: Compartment = get_compartment_at(leak_cell)
 			if compartment == null:
 				continue
-			var leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id)
-			_add_inflow(compartment, leak_rate * delta, key as Vector2i)
+			var leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id, leak_cell)
+			_add_inflow(compartment, leak_rate * delta, leak_cell)
 			changed = true
 		if not _exposed_roof_inflow_sources.is_empty():
 			for compartment: Compartment in _compartments:
@@ -2838,10 +3287,17 @@ func advance(delta: float) -> void:
 
 
 func set_phase(new_phase: int) -> void:
+	var entering_new_day: bool = new_phase == GameCycle.Phase.DAY and _phase != GameCycle.Phase.DAY
 	_phase = new_phase
 	_surged_windows.clear()
 	_leak_cells.clear()
 	clear_manual_bail()
+	_auto_reset_step_guard.clear()
+	_trip_delay_timers.clear()
+	_trip_delay_decrement_step.clear()
+	if entering_new_day:
+		# 仅在真实进入新 Phase.DAY 时清零；读档恢复走 restore_snapshot/restore_phase，绝不清零。
+		_auto_reset_used_today = 0
 	if new_phase != GameCycle.Phase.NIGHT:
 		release_breaker_reset()
 		release_crew_breaker_reset()
@@ -2897,6 +3353,7 @@ func apply_dawn_settlement() -> Dictionary:
 			_breaker_progress = 0.0
 			_breaker_held_since_advance = false
 			_power_restored_at_dawn = true
+			_last_reset_was_auto = false
 			EventBus.breaker_reset.emit()
 			EventBus.overload_buffer_updated.emit(0.0)
 		elif had_buffer:
@@ -3009,7 +3466,46 @@ func export_snapshot() -> Dictionary:
 		"last_buffer_second": _last_buffer_second,
 		"breaker_progress": _breaker_progress,
 		"power_restored_at_dawn": _power_restored_at_dawn,
+		"auto_reset_used_today": _auto_reset_used_today,
+		"trip_delay_timers": _export_trip_delay_timers(),
 	}
+
+
+func _export_trip_delay_timers() -> Array:
+	var result: Array = []
+	var keys: Array[Vector2i] = []
+	for key_var: Variant in _trip_delay_timers.keys():
+		keys.append(key_var as Vector2i)
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y < b.y if a.y != b.y else a.x < b.x)
+	for key: Vector2i in keys:
+		var sec: float = float(_trip_delay_timers.get(key, 0.0))
+		if is_finite(sec) and sec > 0.0:
+			result.append({"x": key.x, "y": key.y, "sec": sec})
+	return result
+
+
+func _restore_trip_delay_timers(raw: Variant) -> void:
+	_trip_delay_timers.clear()
+	_trip_delay_decrement_step.clear()
+	if not (raw is Array):
+		return
+	for item_var: Variant in raw as Array:
+		if not (item_var is Dictionary):
+			continue
+		var item: Dictionary = item_var as Dictionary
+		var x_var: Variant = item.get("x", null)
+		var y_var: Variant = item.get("y", null)
+		var sec_var: Variant = item.get("sec", null)
+		if not (x_var is int or x_var is float) or not (y_var is int or y_var is float):
+			continue
+		if not (sec_var is int or sec_var is float):
+			continue
+		var sec_f: float = float(sec_var)
+		if not is_finite(sec_f) or sec_f <= 0.0:
+			continue
+		var key := Vector2i(int(x_var), int(y_var))
+		_trip_delay_timers[key] = sec_f
 
 
 ## 从快照原子恢复水密分舱拓扑、残余水位与抽水泵生效/超限状态。
@@ -3024,6 +3520,10 @@ func restore_snapshot(data: Dictionary) -> void:
 	_last_buffer_second = int(data.get("last_buffer_second", -1))
 	release_breaker_reset()
 	_power_restored_at_dawn = bool(data.get("power_restored_at_dawn", false))
+	# 读档恢复：可选字段缺省 0 / 空数组，兼容旧版 v1~v3 快照；绝不清零已保存的每日自动复位计数。
+	_auto_reset_used_today = maxi(0, int(data.get("auto_reset_used_today", 0)))
+	_auto_reset_step_guard.clear()
+	_last_reset_was_auto = false
 
 	_build_compartments()
 	_circuits.clear()
@@ -3044,6 +3544,7 @@ func restore_snapshot(data: Dictionary) -> void:
 	else:
 		for p: Vector2i in _breaker_cells:
 			_circuits[p] = old_state
+	_restore_trip_delay_timers(data.get("trip_delay_timers", []))
 	_distribute()
 	EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
 
@@ -3099,6 +3600,9 @@ func restore_snapshot(data: Dictionary) -> void:
 			_settle_compartment(compartment, compartment.cell_fills)
 
 	_publish_topology()
+	# 读档完成后标记配电缓存失效，并在统一刷新点批量执行一次 _distribute()。
+	mark_power_distribution_dirty()
+	flush_power_distribution_if_dirty()
 
 
 func restore_phase(phase: int, surged: Array) -> void:

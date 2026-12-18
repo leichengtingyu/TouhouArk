@@ -123,6 +123,14 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 	if ui_color == "" or not Color.html_is_valid(ui_color):
 		ui_color = DEFAULT_UI_COLOR
 
+	var weight_stat_key: String = ""
+	if raw.has("weight_stat_key"):
+		var wkey_var: Variant = raw.get("weight_stat_key")
+		if wkey_var is String:
+			weight_stat_key = (wkey_var as String).strip_edges()
+		elif wkey_var != null:
+			push_warning("WeatherCardRegistry: 天气卡 %s 的 weight_stat_key 非字符串，已忽略" % raw_id)
+
 	var chips: Array[Dictionary] = _normalize_chips(raw_id, raw.get("chips", []))
 
 	return {
@@ -132,6 +140,7 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 		"description": description,
 		"min_day": min_day,
 		"weight": weight,
+		"weight_stat_key": weight_stat_key,
 		"ui_color": ui_color,
 		"chips": chips,
 	}

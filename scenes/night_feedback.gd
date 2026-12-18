@@ -158,6 +158,10 @@ func _trip() -> void:
 
 func _reset() -> void:
 	AudioManager.play("power_reset")
+	# 每日自动复位不属于船长大人的复电贡献，不计入昨夜战报复电数。
+	var flood: FloodSystem = host.get("_flood") as FloodSystem if host != null else null
+	if flood != null and flood.was_last_breaker_reset_auto():
+		return
 	if _night():
 		resets += 1
 

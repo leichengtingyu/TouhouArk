@@ -62,6 +62,10 @@ func _valid(card: Dictionary) -> bool:
 				return false
 			if effect.get("op") not in ModifierStack.Op or typeof(effect.get("value")) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(effect.value):
 				return false
+			if effect.has("priority"):
+				var pv: Variant = effect.get("priority")
+				if typeof(pv) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(pv)) or float(pv) != floorf(float(pv)):
+					return false
 			if card.get("scope", "ship") != "ship" and effect.stat_key != "inflow":
 				return false
 	return true
@@ -117,6 +121,9 @@ func rebuild(registry: CrewCardRegistry, ids: Array, flood: FloodSystem, physics
 		else:
 			previews.append(badge)
 	badges.append_array(previews)
+	if flood != null:
+		flood.mark_power_distribution_dirty()
+		flood.flush_power_distribution_if_dirty()
 
 
 func _apply(card: Dictionary, tier: Dictionary, physics: ShipPhysics) -> void:
@@ -125,10 +132,11 @@ func _apply(card: Dictionary, tier: Dictionary, physics: ShipPhysics) -> void:
 	var scope: String = card.get("scope", "ship")
 	for effect: Dictionary in tier.modifiers:
 		var op: int = ModifierStack.Op[effect.op]
+		var priority: int = int(effect.get("priority", 0))
 		if scope == "ship":
-			_stack.set_modifier(source, effect.stat_key, op, effect.value, -1.0)
+			_stack.set_modifier(source, effect.stat_key, op, effect.value, -1.0, priority)
 		elif physics != null:
 			var rooms := physics.bottom if scope == "bottom" else physics.outer_edge_compartments
 			for room in rooms:
-				_stack.set_modifier(source, FloodSystem.leak_inflow_rate_stat_key(room), op, effect.value, -1.0)
-				_stack.set_modifier(source, ShipPhysics.wave_key(room), op, effect.value, -1.0)
+				_stack.set_modifier(source, FloodSystem.leak_inflow_rate_stat_key(room), op, effect.value, -1.0, priority)
+				_stack.set_modifier(source, ShipPhysics.wave_key(room), op, effect.value, -1.0, priority)

@@ -159,20 +159,38 @@ func draw_forecast(day: int) -> Dictionary:
 		if not hazards.is_empty():
 			eligible = hazards
 
-	var selected: Dictionary = eligible[0]
-	if eligible.size() > 1:
-		var total_weight: float = 0.0
-		for card: Dictionary in eligible:
-			total_weight += maxf(float(card.get("weight", 0.0)), 0.0)
-		if total_weight > 0.0:
-			var draw_rng: RandomNumberGenerator = create_domain_rng(_run_seed, _current_day, "weather")
-			var roll: float = draw_rng.randf_range(0.0, total_weight)
-			var acc: float = 0.0
-			for card: Dictionary in eligible:
-				acc += maxf(float(card.get("weight", 0.0)), 0.0)
-				if acc >= roll:
-					selected = card
-					break
+	# 按可选 weight_stat_key 经共享 ModifierStack 缩放权重；累计与总权重使用同一份修正值。
+	var stack: ModifierStack = _flood.get_stat_modifier_stack() if _flood != null else null
+	var weighted_cards: Array[Dictionary] = []
+	var total_weight: float = 0.0
+	for card: Dictionary in eligible:
+		var card_weight: float = maxf(float(card.get("weight", 0.0)), 0.0)
+		var weight_key: String = str(card.get("weight_stat_key", "")).strip_edges()
+		if weight_key != "" and stack != null:
+			var mult: float = stack.evaluate(1.0, StringName(weight_key))
+			if not is_finite(mult):
+				mult = 0.0
+			card_weight *= maxf(0.0, mult)
+		if card_weight <= 0.0:
+			continue
+		weighted_cards.append({"card": card, "weight": card_weight})
+		total_weight += card_weight
+	if weighted_cards.is_empty():
+		# 全部候选权重归零：优雅返回，不选中已被禁用的天气。
+		_forecast_card_id = &""
+		EventBus.weather_forecast_changed.emit(&"", {})
+		return {}
+
+	var selected: Dictionary = weighted_cards[0]["card"] as Dictionary
+	if weighted_cards.size() > 1 and total_weight > 0.0:
+		var draw_rng: RandomNumberGenerator = create_domain_rng(_run_seed, _current_day, "weather")
+		var roll: float = draw_rng.randf_range(0.0, total_weight)
+		var acc: float = 0.0
+		for item: Dictionary in weighted_cards:
+			acc += float(item.get("weight", 0.0))
+			if acc >= roll:
+				selected = item.get("card", {}) as Dictionary
+				break
 
 	_forecast_card_id = selected.get("id", &"") as StringName
 	var copy: Dictionary = selected.duplicate(true)
@@ -335,14 +353,78 @@ func _execute_periodic_chip(chip_type: String, params: Dictionary) -> void:
 			var prefer_kind: String = str(params.get("prefer_kind", "any"))
 			_hazards.spawn_directed_burst(burst_count, prefer_kind, _weather_rng)
 		WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE:
-			trigger_power_surge()
+			var surge_count: int = maxi(int(params.get("target_count", 1)), 1)
+			var surge_zone: String = str(params.get("target_zone", "any"))
+			var surge_min_water: float = maxf(float(params.get("min_water_pct", 0.0)), 0.0)
+			trigger_power_surge(surge_count, surge_zone, surge_min_water)
 
 
-func trigger_power_surge() -> bool:
-	if _flood == null:
+func trigger_power_surge(target_count: int = 1, target_zone: String = "any", min_water_pct: float = 0.0) -> bool:
+	if _flood == null or target_count <= 0:
 		return false
-	var sources := _flood.get_surge_candidates()
-	return not sources.is_empty() and _flood.trip_source(sources[_weather_rng.randi_range(0, sources.size() - 1)])
+	var zone: String = target_zone.strip_edges().to_lower()
+	var min_level: float = maxf(min_water_pct, 0.0)
+	# 1) 未故障且不在保护期的电源候选；2) 按所在分舱水位过滤 >= min_water_pct。
+	var candidates: Array[Vector2i] = []
+	for p: Vector2i in _flood.get_surge_candidates():
+		var comp := _flood.get_compartment_at(p)
+		if comp == null or comp.level < min_level:
+			continue
+		candidates.append(p)
+	if candidates.is_empty():
+		return false
+	# 3) 楼层优先排序（top_deck 高->低 / bottom_deck 低->高），同层用 _weather_rng 随机；不硬过滤最高层。
+	var ordered: Array[Vector2i] = _order_surge_candidates_by_zone(candidates, zone)
+	var take: int = mini(target_count, ordered.size())
+	var any_hit: bool = false
+	for i: int in range(take):
+		var cell: Vector2i = ordered[i]
+		# 5) 跳闸概率判定：<=0 直接未命中，>=1 直接命中均不消耗 _weather_rng；仅 (0,1) 掷骰；未命中不补抽。
+		var chance: float = _flood.local_stat(cell, "power_surge_trip_chance", 1.0)
+		if not is_finite(chance):
+			chance = 1.0
+		chance = clampf(chance, 0.0, 1.0)
+		if chance <= 0.0:
+			continue
+		var hit: bool = chance >= 1.0 or _weather_rng.randf_range(0.0, 1.0) < chance
+		if hit and _flood.trip_source(cell):
+			any_hit = true
+	return any_hit
+
+
+func _order_surge_candidates_by_zone(candidates: Array[Vector2i], zone: String) -> Array[Vector2i]:
+	if zone != "top_deck" and zone != "bottom_deck":
+		var shuffled: Array[Vector2i] = candidates.duplicate()
+		_shuffle_with_weather_rng(shuffled)
+		return shuffled
+	var groups: Dictionary = {}
+	for cell: Vector2i in candidates:
+		var deck_idx: int = _flood.get_cell_deck_index(cell)
+		if not groups.has(deck_idx):
+			groups[deck_idx] = []
+		(groups[deck_idx] as Array).append(cell)
+	var deck_keys: Array[int] = []
+	for key_var: Variant in groups.keys():
+		deck_keys.append(int(key_var))
+	deck_keys.sort()
+	if zone == "top_deck":
+		deck_keys.reverse()
+	var ordered: Array[Vector2i] = []
+	for deck_idx: int in deck_keys:
+		var layer: Array[Vector2i] = []
+		for cell_var: Variant in groups[deck_idx] as Array:
+			layer.append(cell_var as Vector2i)
+		_shuffle_with_weather_rng(layer)
+		ordered.append_array(layer)
+	return ordered
+
+
+func _shuffle_with_weather_rng(cells: Array[Vector2i]) -> void:
+	for i: int in range(cells.size() - 1, 0, -1):
+		var j: int = _weather_rng.randi_range(0, i)
+		var tmp: Vector2i = cells[i]
+		cells[i] = cells[j]
+		cells[j] = tmp
 
 
 func override_forecast(id: StringName) -> void:
