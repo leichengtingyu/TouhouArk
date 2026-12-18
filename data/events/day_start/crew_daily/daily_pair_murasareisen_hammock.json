@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_murasareisen_hammock",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "晕船急救：幽灵船长式晃晃床",
+      "body": "铃仙在风浪里耳鸣晕船、脸色发白，村纱二话不说搬出祖传船员疗法——把吊床拴上最高木梁大力荡秋千「以晃治晃」，还顺手舀来一勺号称提神的海水凉茶。铃仙抱着木桶眼冒蚊香圈，两条长兔耳被甩成了波浪。",
+      "illustration_key": "evt_duo_murasa_reisen_hammock",
+      "speaker_card_id": "murasa",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "murasa"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "stop_and_reinforce_beam",
+          "label": "赶紧拦下村纱并顺手加固床梁",
+          "effect_hint": "船体耐久 +12 · 今夜全船修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拦下村纱并顺手加固床梁：船体耐久 +12，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "count_scattered_cargo_dizzy",
+          "label": "让铃仙强忍晕眩顺手清点晃出来的杂物",
+          "effect_hint": "废料 +18 · 船体耐久 -4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -4
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "铃仙强忍晕眩清点晃出来的杂物：废料 +18，船体磕碰耐久 -4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "hammock_rope_as_bilge_line",
+          "label": "把吊床绳改作临时帆缆抽水",
+          "effect_hint": "今夜全船排水效率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把吊床绳改作临时帆缆抽水：今夜全船排水效率 +10%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

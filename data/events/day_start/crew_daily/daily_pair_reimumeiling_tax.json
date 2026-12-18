@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_reimumeiling_tax",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "门番也得交香火钱？",
+      "body": "灵梦在甲板通道口蹲着，非要收「过路香火钱」；红美铃巡逻至此，一本正经地表示这船上的安保归她管，两人就到底谁该收钱争得面红耳赤。",
+      "illustration_key": "evt_daily_duo_reimu_meiling_tax",
+      "speaker_card_id": "reimu",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reimu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "meiling"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "调解和好，美铃主动巡逻加固",
+          "effect_hint": "船体耐久 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "调解和好，美铃主动巡逻加固：船体耐久 +16"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "支持灵梦强征过路费充公",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "支持灵梦强征过路费充公：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "各退一步摆摊收看门茶水钱",
+          "effect_hint": "废料 -6 · 今夜全船进水速率 -20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "各退一步摆摊收看门茶水钱：废料 -6，今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

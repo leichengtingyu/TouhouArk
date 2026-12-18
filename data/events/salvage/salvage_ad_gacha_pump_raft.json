@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "salvage_ad_gacha_pump_raft",
+      "speaker_card_id": "",
+      "title": "巨型扭蛋机浮台",
+      "body": "海面漂来一座俗气华丽的红金木棚浮台，正中摆着一台发光巨型扭蛋机：玻璃罩里塞满闪亮的金色小抽水泵，也混着不少普普通通、生了锈的螺母。台边竖着夸张的星光牌与一串感叹号形状的灯饰，吵得像在替整片海面做宣传。",
+      "illustration_key": "evt_salvage_ad_gacha_pump_raft",
+      "conditions": [],
+      "options": [
+        {
+          "id": "pull_the_golden_unit",
+          "label": "投币搏一把金色超级机组",
+          "effect_hint": "奉纳玉 -2 · 废料 +15 · 今夜排水效率 +15%",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 2 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": -2 }
+            },
+            {
+              "type": "add_scrap",
+              "params": { "amount": 15 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.15, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "扭蛋出货：奉纳玉 -2，废料 +15，今夜排水大增" }
+            }
+          ]
+        },
+        {
+          "id": "take_the_frame",
+          "label": "不上广告的当，直接拆走浮台外框实木板",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 8 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "拆外框木板：废料 +8" }
+            }
+          ]
+        },
+        {
+          "id": "just_the_nuts",
+          "label": "只捡玻璃罩里滚出来的普通螺母",
+          "effect_hint": "废料 +5 · 今夜修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 5 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.2, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "捡螺母：废料 +5，今夜抢修提速" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_marisaalice_plank",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "浸水底舱：独木桥上的魔法使内战",
+      "body": "底舱刚进了一尺深水，大家临时搭了块窄木板当过道。偏偏魔理沙扛着大袋废铁、爱丽丝领着一排捧针线的小人偶在木板正中迎面撞上，两人都死活不肯先退半步，跳板在脚下微微打颤。",
+      "illustration_key": "evt_duo_marisa_alice_plank",
+      "speaker_card_id": "marisa",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "marisa"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "alice"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "repair_contest_for_right_of_way",
+          "label": "谁先修好漏洞谁就有通行权！",
+          "effect_hint": "船体耐久 +8 · 今夜全船修补耗时 -0.30s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.3,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "谁先修好漏洞谁就有通行权：船体耐久 +8，今夜全船修补耗时 -0.30s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "confiscate_scrap_sack_into_common",
+          "label": "趁两人对峙直接把废铁袋收进公库",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁两人对峙直接把废铁袋收进公库：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dismantle_puppet_line_drain_water",
+          "label": "拆掉人偶障碍先让积水引流",
+          "effect_hint": "今夜全船排水效率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拆掉人偶障碍先让积水引流：今夜全船排水效率 +10%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

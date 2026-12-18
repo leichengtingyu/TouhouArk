@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_remilia_koishi_raft",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "漂在海上威严的蕾米莉亚",
+      "body": "晨光里，海面漂着一只绑满货箱与木桶的小木筏——蕾米莉亚的「红魔威严巡海演习」才摆开架势，就被一阵横流连人带筏送离了船身。她仍旧撑着红纱伞立在筏上，伞下的表情写着「！」（红魔馆的威严暂时漂在海上）；本该陪她同行的古明地恋，却趴在自家船舷上哼着「♪」，对甲板外的动静浑然不觉——摸鱼摸得十分彻底。",
+      "illustration_key": "evt_daily_remilia_koishi_raft",
+      "speaker_card_id": "remilia",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "remilia" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "koishi" }
+        }
+      ],
+      "options": [
+        {
+          "id": "brace_the_raft",
+          "label": "先把小木筏加固成应急浮具，再把大小姐捞回来",
+          "effect_hint": "废料 -4 · 今夜全船进水速率 -12%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 4 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -4 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "木筏加固成应急浮具：废料 -4，今夜进水减缓" }
+            }
+          ]
+        },
+        {
+          "id": "collect_her_drift_find",
+          "label": "叫回船舷上的恋，顺手收下她一路漂来的杂物",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 7 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "恋的漂流杂物归舱：废料 +7" }
+            }
+          ]
+        },
+        {
+          "id": "listen_to_the_rehearsal",
+          "label": "请蕾米莉亚上船，复盘她那场没排成的演习",
+          "effect_hint": "今夜全船修补耗时 -0.25s · 废料 +3",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+            },
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 3 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "威严演习复盘完毕：今夜修补提速，废料 +3" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

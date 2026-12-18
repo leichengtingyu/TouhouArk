@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_murasaseija_keel",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "龙骨朝天：正经航行法",
+      "body": "一个执着于把船弄沉，一个执着于把上下搞反。深夜的甲板边，村纱与正邪就着月色激烈辩论：把船底龙骨扣向天空，到底算沉没，还是算飞升？浪头拍上船舷，两人却越说越认真，连船锚都忘了收。",
+      "illustration_key": "evt_duo_murasa_seija_keel",
+      "speaker_card_id": "seija",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "murasa"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "seija"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "invert_ballast_by_seija_logic",
+          "label": "按正邪歪理倒转压舱物配重",
+          "effect_hint": "今夜全船进水速率 -20% · 今夜全船修补耗时 +0.15s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "倒转压舱物配重：今夜全船进水速率 -20%，甲板秩序混乱修补耗时 +0.15s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "confiscate_hidden_wreck_iron",
+          "label": "趁两人吵架没收私藏的沉船铁件",
+          "effect_hint": "废料 +22",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 22
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁两人吵架没收私藏的沉船铁件：废料 +22"
+              }
+            }
+          ]
+        },
+        {
+          "id": "send_both_to_bail_water",
+          "label": "直接把两人赶去值班舀水",
+          "effect_hint": "今夜全船排水效率 +20% · 船体耐久 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 6
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把两人赶去值班舀水：今夜全船排水效率 +20%，船体耐久 +6"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

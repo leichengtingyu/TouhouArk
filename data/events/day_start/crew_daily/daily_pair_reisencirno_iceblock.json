@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_reisencirno_iceblock",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "制冷过度：兔耳速冻罐头",
+      "body": "海上湿热得厉害，铃仙怕药箱里的急救草药发霉，拜托琪露诺帮忙「降温冷藏一下」。五分钟后，她连人带药箱、还有半截长兔耳一起被封进一座晶莹剔透的大冰块里，成了方舟甲板上的新地标。琪露诺还捏着碎冰棱站在旁边，一脸得意。",
+      "illustration_key": "evt_duo_reisen_cirno_iceblock",
+      "speaker_card_id": "reisen",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "cirno"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "chip_ice_rescue_herbs",
+          "label": "凿开冰柱抢救完好草药",
+          "effect_hint": "船体耐久 +14 · 今夜全船排水效率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 14
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "凿开冰柱抢救草药：船体耐久 +14，今夜全船排水效率 +10%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "sell_ice_as_cool_supplies",
+          "label": "把碎冰块卖成清凉补给",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s · 今夜全船排水效率 +12%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把碎冰块卖成清凉补给：废料 -6，今夜全船修补提速、排水更利"
+              }
+            }
+          ]
+        },
+        {
+          "id": "let_her_thaw_in_sun",
+          "label": "先把铃仙晾太阳底下自然解冻",
+          "effect_hint": "废料 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把铃仙晾在太阳底下自然解冻：清出冰层下的漂流杂物，废料 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

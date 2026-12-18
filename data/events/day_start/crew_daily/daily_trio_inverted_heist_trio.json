@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_inverted_heist_trio",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "午夜货舱：三层错位大盗宝",
+      "body": "底舱传来窸窸窣窣的动静。铃仙提着灯巡逻查账，一抬头就撞见整条立体走私流水线：阿燐顺着歪木梯往下推私藏木材，正邪倒贴在最顶层横梁把赃物往自己那边倒，三层错位配合得像场荒诞默剧，当场人赃并获。",
+      "illustration_key": "evt_trio_inverted_heist_trio",
+      "speaker_card_id": "seija",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "seija"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "raid_hidden_stashes",
+          "label": "顺藤摸瓜抄底两人私房暗格",
+          "effect_hint": "废料 +34 · 船体耐久 -8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 34
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -8
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "顺藤摸瓜抄底两人私房暗格：废料 +34，闹腾过头船体震损耐久 -8"
+              }
+            }
+          ]
+        },
+        {
+          "id": "fill_leaks_with_loot_as_penance",
+          "label": "要求三人把废料全填进漏洞赎罪",
+          "effect_hint": "船体耐久 +24 · 今夜全船修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 24
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "要求三人把废料全填进漏洞赎罪：船体耐久 +24，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "punish_night_pump_shift",
+          "label": "罚她们连夜摇泵排水将功补过",
+          "effect_hint": "废料 +12 · 今夜全船排水效率 +25%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 12
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "罚她们连夜摇泵排水将功补过：废料 +12，今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "special_quartet_sunset_tea",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "落日海面的四小只茶会",
+      "body": "落日的余晖把整片海面烧成熔金。红魔馆与地灵殿的四位大小姐难得凑齐，在船尾的凉亭下摆开一桌茶会——蕾米莉亚执壶，古明地觉替妹妹斟糖，古明地恋捧着杯子发呆，芙兰朵露已经在为最后一块马卡龙争执；茶盏与点心在夕阳里冒着热气，像谁偷偷在海上开了一场只许许诺、不许明说的假日。",
+      "illustration_key": "evt_special_quartet_sunset_tea",
+      "speaker_card_id": "remilia",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "remilia" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "flandre" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "satori" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "koishi" }
+        }
+      ],
+      "options": [
+        {
+          "id": "drink_the_tea",
+          "label": "趁着夕阳好时光开怀畅饮红茶",
+          "effect_hint": "奉纳玉 +2 · 今夜修补耗时 -0.40s · 今夜进水速率 -14%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": 2 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.4, "duration_days": 2 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.14, "duration_days": 2 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "落日茶会：奉纳玉 +2，今夜全船状态极佳" }
+            }
+          ]
+        },
+        {
+          "id": "salvage_the_tea_cases",
+          "label": "把四位带来的精致茶具箱改造入库",
+          "effect_hint": "废料 +14 · 今夜排水效率 +14%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 14 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.14, "duration_days": 2 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "茶具箱改造入库：废料 +14，今夜排水更利" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

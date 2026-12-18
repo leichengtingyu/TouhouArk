@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_phantom_engine_crew",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "跨界修船小队：刀斧锚联合大检修",
+      "body": "大浪把主甲板舱盖撞歪、缆绳打死结，荷取、村纱与妖梦二话不说凑成一支临时抢修队：荷取跨在滑轮梁上定结构，妖梦一刀斩断缠死的旧缆，村纱在水沿拿铁锚卡住受力点。三人配合荒诞却丝滑得不像话。",
+      "illustration_key": "evt_trio_phantom_engine_crew",
+      "speaker_card_id": "youmu",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "nitori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "murasa"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "let_trio_assembly_line_repair",
+          "label": "放手让三人组流水线抢修",
+          "effect_hint": "废料 -10 · 船体耐久 +26 · 今夜全船修补耗时 -0.35s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 26
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "放手让三人组流水线抢修：废料 -10，船体耐久 +26，今夜全船修补耗时 -0.35s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "recycle_old_rope_and_iron",
+          "label": "回收切下来的整段旧绳与废铁",
+          "effect_hint": "废料 +26 · 今夜全船排水效率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 26
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "回收切下来的整段旧绳与废铁：废料 +26，今夜全船排水效率 +10%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "anchor_steadies_hull",
+          "label": "顺手借村纱的铁锚稳住船身",
+          "effect_hint": "船体耐久 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "顺手借村纱的铁锚稳住船身：船体耐久 +18"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

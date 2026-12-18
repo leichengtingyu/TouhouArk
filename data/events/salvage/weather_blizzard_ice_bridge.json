@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "weather_blizzard_ice_bridge",
+      "speaker_card_id": "",
+      "title": "冻出来的临时冰排桥",
+      "body": "大雪纷飞之间，船侧的漂流木与浮桶竟冻成了一座平整宽阔的临时冰排桥。桥面上散落着冻硬的密封补给箱和几枚黄铜齿轮，冰层被风刮出细密的白色纹路，像一条刚画好的、随时会消失的路。",
+      "illustration_key": "evt_weather_blizzard_ice_bridge",
+      "conditions": [
+        {
+          "type": "forecast_has_chip",
+          "params": { "chip_type": "stat_modifier" }
+        },
+        {
+          "type": "min_day",
+          "params": { "day": 3 }
+        }
+      ],
+      "options": [
+        {
+          "id": "haul_the_crates",
+          "label": "趁冰排还结实，跑出去把补给箱全搬回来",
+          "effect_hint": "废料 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 12 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "冰上搬运：废料 +12" }
+            }
+          ]
+        },
+        {
+          "id": "pack_ice_under_the_hull",
+          "label": "敲几块厚实海冰，垫在船底减缓破口涌水",
+          "effect_hint": "今夜全船进水速率 -16%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.16, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "冰层堵缝：今夜进水减缓" }
+            }
+          ]
+        },
+        {
+          "id": "grind_ice_nails",
+          "label": "用黄铜齿轮磨出一批防滑冰钉",
+          "effect_hint": "废料 -3 · 废料 +5 · 今夜修补耗时 -0.25s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 3 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -3 }
+            },
+            {
+              "type": "add_scrap",
+              "params": { "amount": 5 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "磨制冰钉：废料 -3，废料 +5，今夜抢修提速" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_okuuorin_boiler",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "核融合除湿机（船板冒烟警告）",
+      "body": "底舱湿漉漉积了一层水，单纯的阿空拍着胸脯表示「交给我，造个小太阳一秒烘干！」。高温耀眼的小日轮刚在船舱亮起，周围木板就滋滋冒起焦烟，阿燐吓得四爪着地，抓着湿抹布疯狂往她手臂上扑。",
+      "illustration_key": "evt_duo_okuu_orin_boiler",
+      "speaker_card_id": "utsuho",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "utsuho"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "precisely_evaporate_water_before_burn",
+          "label": "在木船烧着前精准借热蒸发积水",
+          "effect_hint": "船体耐久 -6 · 今夜全船排水效率 +25%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借小太阳精准蒸发积水：船体炙烤焦损耐久 -6，今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "scrape_toasted_wood_as_fuel",
+          "label": "顺手把烤干的湿木头刮成优质柴料回收",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把烤干的湿木头刮成优质柴料回收：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "drag_okuu_out_for_sea_breeze",
+          "label": "让阿燐连拖带拽把阿空拉去甲板吹海风",
+          "effect_hint": "船体耐久 +8 · 今夜全船排水效率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让阿燐把阿空拉去甲板吹海风：船体耐久 +8，今夜全船排水效率 +12%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

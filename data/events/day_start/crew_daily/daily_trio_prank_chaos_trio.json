@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_prank_chaos_trio",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "整蛊峰会：上下双杀连环坑",
+      "body": "因幡帝在地板布了绊马索和滑水盆，鬼人正邪反手把整个底舱上下颠倒——于是所有陷阱同时从地面和天花板立体夹击。刚推门进来的铃仙瞬间触发十连暴击，木盆扣头、水花四溅，连兔耳都震成了锯齿状。",
+      "illustration_key": "evt_trio_prank_chaos_trio",
+      "speaker_card_id": "tewi",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "tewi"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "seija"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "convert_traps_to_wave_baffles",
+          "label": "把整套机关拆改装成自动防浪挡板",
+          "effect_hint": "废料 -8 · 船体耐久 +24 · 今夜全船进水速率 -20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 24
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把整套机关拆改装成自动防浪挡板：废料 -8，船体耐久 +24，今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "confiscate_prank_toolkits",
+          "label": "没收两人的整蛊工具箱充公变现",
+          "effect_hint": "废料 +30",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 30
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "没收两人的整蛊工具箱充公变现：废料 +30"
+              }
+            }
+          ]
+        },
+        {
+          "id": "tie_pranksters_to_drain_pump",
+          "label": "把正邪和帝一起捆去摇排水泵",
+          "effect_hint": "船体耐久 +8 · 今夜全船排水效率 +25%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把正邪和帝一起捆去摇排水泵：船体耐久 +8，今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

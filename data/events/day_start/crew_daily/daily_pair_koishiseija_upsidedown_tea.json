@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "id": "daily_pair_koishiseija_upsidedown_tea",
+      "speaker_card_id": "seija",
+      "title": "倒贴的茶会",
+      "body": "鬼人正邪施法把整张红茶桌、茶壶与点心盘全反贴在船舱天花板上，准备来个恶作剧。结果古明地恋半点不介意——她自己也轻轻松松倒挂在天花板上，悠闲地端起倒悬的茶杯啜了一口，反倒把正邪惊得僵在原地。",
+      "illustration_key": "evt_daily_koishiseija_upsidedown_tea",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "koishi" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "seija" }
+        },
+        {
+          "type": "flag_not_set",
+          "params": { "flag": "koishiseija_upsidedown_tea_seen" }
+        }
+      ],
+      "options": [
+        {
+          "id": "use_the_reverse_gravity",
+          "label": "顺着这股反重力歪劲，把底舱积水往外倒腾",
+          "effect_hint": "今夜排水效率 +16%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "反重力倒水：今夜排水大增" }
+            },
+            {
+              "type": "set_flag",
+              "params": { "flag": "koishiseija_upsidedown_tea_seen", "value": true }
+            }
+          ]
+        },
+        {
+          "id": "pick_up_the_coins",
+          "label": "把桌下滚落的零散铜币和工具捡回来",
+          "effect_hint": "废料 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 10 }
+            },
+                        {
+              "type": "emit_toast",
+              "params": { "message": "捡回滚落物：废料 +10" }
+            },
+            {
+              "type": "set_flag",
+              "params": { "flag": "koishiseija_upsidedown_tea_seen", "value": true }
+            }
+          ]
+        },
+        {
+          "id": "right_the_table",
+          "label": "让两人合力把倒贴的茶桌翻正并加固桌腿",
+          "effect_hint": "废料 -4 · 今夜修补耗时 -0.25s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 4 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -4 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "翻正茶桌：废料 -4，今夜抢修提速" }
+            },
+            {
+              "type": "set_flag",
+              "params": { "flag": "koishiseija_upsidedown_tea_seen", "value": true }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

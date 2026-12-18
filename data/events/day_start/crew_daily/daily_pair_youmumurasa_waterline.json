@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_youmumurasa_waterline",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "船底下的“水鬼”",
+      "body": "深夜守夜，怕鬼怕得要命的妖梦听见船底传来「咕噜咕噜」的敲木板声，还当海里真藏着索命幽灵——殊不知水底正倒挂着无聊数藤壶的村纱，顺手想冒头打个招呼。妖梦反手按住刀柄，半灵早已缩成一团瑟瑟发抖。",
+      "illustration_key": "evt_duo_youmu_murasa_waterline",
+      "speaker_card_id": "youmu",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "murasa"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "draw_blade_to_scare_murasa_to_work",
+          "label": "亮刀警戒吓得村纱老实干活",
+          "effect_hint": "船体耐久 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "亮刀警戒吓得村纱老实干活：船底堵漏藤壶，船体耐久 +16"
+              }
+            }
+          ]
+        },
+        {
+          "id": "throw_bait_catch_driftwood",
+          "label": "扔下诱饵（误抓一堆沉木）",
+          "effect_hint": "废料 +18 · 船体耐久 -4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -4
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "扔下诱饵误抓一堆沉木：废料 +18，船体被吓了一跳轻微晃动，耐久 -4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "explain_it_is_just_murasa",
+          "label": "提前给妖梦讲明只是同伴",
+          "effect_hint": "今夜全船修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "提前讲明只是同伴：风平浪静，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

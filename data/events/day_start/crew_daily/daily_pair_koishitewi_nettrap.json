@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_koishitewi_nettrap",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "无意识克星：究竟谁掉进了网里？",
+      "body": "因幡帝费劲巴拉在甲板中央布下豪华胡萝卜吊网陷阱，蹲在暗处准备戏弄船员。结果古明地恋哼着歌无意识地踩着触发机关边沿完美走过，反倒是气急败坏冲出来检查机关的因幡帝一脚踩中，当场被麻绳网倒吊上天。",
+      "illustration_key": "evt_duo_koishi_tewi_nettrap",
+      "speaker_card_id": "koishi",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koishi"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "tewi"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "refit_fishing_net_for_salvage",
+          "label": "把结实的捕鱼大网拆下来改做捞货网",
+          "effect_hint": "废料 +22",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 22
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把结实的捕鱼大网拆下来改做捞货网：废料 +22"
+              }
+            }
+          ]
+        },
+        {
+          "id": "reinforce_rope_as_storm_line",
+          "label": "顺便帮倒吊的帝把绳结加固成防风缆",
+          "effect_hint": "船体耐久 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "帮倒吊的帝把绳结加固成防风缆：船体耐久 +14"
+              }
+            }
+          ]
+        },
+        {
+          "id": "share_snack_with_koishi_luck",
+          "label": "分给恋恋一块点心，沾沾她的无意识好运",
+          "effect_hint": "今夜全船修补耗时 -0.20s · 今夜全船排水效率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "分给恋恋一块点心沾沾好运：今夜全船修补耗时 -0.20s、排水效率 +12%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

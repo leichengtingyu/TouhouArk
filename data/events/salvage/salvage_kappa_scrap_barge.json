@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "salvage_kappa_scrap_barge",
+      "speaker_card_id": "",
+      "title": "无人驳船的原地打转",
+      "body": "一艘无人驾驶的河童铁皮小驳船在海面原地打转，突突地喷着白烟。船斗里堆成小山的黄铜管道、压力表盘和几箱新鲜绿黄瓜，正随着浪花一齐晃荡；船头的铜铃被颠得叮当作响，却没人来掌舵。",
+      "illustration_key": "evt_salvage_kappa_scrap_barge",
+      "conditions": [],
+      "options": [
+        {
+          "id": "strip_the_pipes",
+          "label": "精准勾住失控驳船，拆光所有金属管件",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 16 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "拆光管件：废料 +16" }
+            }
+          ]
+        },
+        {
+          "id": "take_instruments",
+          "label": "只捞起防水箱里的精密仪表和黄瓜补给",
+          "effect_hint": "废料 +10 · 今夜修补耗时 -0.25s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 10 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+            },
+                        {
+              "type": "emit_toast",
+              "params": { "message": "捞起仪表与补给：废料 +10" }
+            }
+          ]
+        },
+        {
+          "id": "calibrate_the_gauges",
+          "label": "把驳船上的压力表盘拆下来校准全船仪表",
+          "effect_hint": "废料 +6 · 今夜跳闸阈值 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 6 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "校准全船仪表：废料 +6，今夜跳闸阈值提升" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

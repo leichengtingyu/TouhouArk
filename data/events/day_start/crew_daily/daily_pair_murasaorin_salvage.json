@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_murasaorin_salvage",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "海上捞宝 KPI 之争",
+      "body": "一阵浪潮把好几只漂浮木桶和闪光废铁拍上了船边。村纱想用长柄勺把桶捞进水里沉着玩，阿燐则推着独轮猫车满甲板疯跑，想把战利品全收回去交差。两位职业病晚期患者在船舷边展开拉锯抢夺战，围观的船员默默把废料筐往边上挪了挪。",
+      "illustration_key": "evt_duo_murasa_orin_salvage",
+      "speaker_card_id": "murasa",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "murasa"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "let_orin_cart_sweep",
+          "label": "放阿燐的猫车接力扫货",
+          "effect_hint": "废料 +24 · 船体耐久 -6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 24
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -6
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "猫车接力扫货：废料 +24，轮子磕坏几块甲板，耐久 -6"
+              }
+            }
+          ]
+        },
+        {
+          "id": "give_murasa_a_territory",
+          "label": "给村纱划定专属打捞区",
+          "effect_hint": "废料 +14 · 今夜全船修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 14
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "专属打捞区：废料 +14，今夜全船修补提速"
+              }
+            }
+          ]
+        },
+        {
+          "id": "cask_becomes_plugs",
+          "label": "把木桶拆成堵漏塞子",
+          "effect_hint": "船体耐久 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "木桶拆成堵漏塞子：船体耐久 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

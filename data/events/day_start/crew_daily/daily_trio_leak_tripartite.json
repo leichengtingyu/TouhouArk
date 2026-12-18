@@ -1,0 +1,141 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_leak_tripartite",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "三派堵漏法：破洞越来越大了！",
+      "body": "船壁被漂流木撞出一个碗口大的喷水洞。灵梦往洞口糊满镇水符纸，爱丽丝派小人偶扛着木塞冲锋，魔理沙坚信「只要火力够猛就能把湿木头焊成一块」——三种画风截然不同的法术同时撞在同一个洞口上。",
+      "illustration_key": "evt_trio_leak_tripartite",
+      "speaker_card_id": "reimu",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reimu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "marisa"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "alice"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "combine_three_schools_seal_hole",
+          "label": "统合三派法术硬封破洞！",
+          "effect_hint": "废料 -12 · 船体耐久 +28 · 今夜全船排水效率 +25%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 28
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "统合三派法术硬封破洞：废料 -12，船体耐久 +28，今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "fish_driftwood_from_surge",
+          "label": "趁洞口冲进来的海浪顺手捞一波杂木",
+          "effect_hint": "废料 +30 · 船体耐久 -6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 30
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -6
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁洞口冲进来的海浪顺手捞一波杂木：废料 +30，漏水延误导致耐久 -6"
+              }
+            }
+          ]
+        },
+        {
+          "id": "drag_marisa_away_let_puppets_plug",
+          "label": "让灵梦先把魔理沙拖开，交给人偶稳扎稳打堵漏",
+          "effect_hint": "船体耐久 +18 · 今夜全船修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 18
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让灵梦先把魔理沙拖开，交给人偶稳扎稳打堵漏：船体耐久 +18，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

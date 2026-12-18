@@ -8,7 +8,7 @@ signal origin_toggled(expanded: bool)
 
 const ORIGIN_COLLAPSED_TEXT: String = "[ 查看原作与致敬 ]"
 const ORIGIN_EXPANDED_TEXT: String = "[ 收起原作与致敬 ]"
-const EMPTY_TEXT: String = "暂无可鉴赏的巨作"
+const EMPTY_TEXT: String = "暂无可鉴赏的名作"
 const IMAGE_MISSING_TEXT: String = "原图暂缺"
 const PREVIEW_HINT_TEXT: String = "滚轮缩放 1.0×–4.0× · 放大后左键拖动 · 双击复位 · Esc 返回"
 
@@ -21,7 +21,7 @@ const COLOR_NEGATIVE: Color = Color(0.98, 0.55, 0.50)
 const COLOR_NEUTRAL: Color = Color(0.93, 0.95, 0.98)
 
 const CATEGORY_LABELS: Dictionary = {
-	"classical_art": "古典名作",
+	"classical_art": "美术巨作",
 	"film_tv": "电影与电视",
 	"video_game": "电子游戏",
 }

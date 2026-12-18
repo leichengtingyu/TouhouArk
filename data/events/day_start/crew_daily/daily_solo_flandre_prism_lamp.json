@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_solo_flandre_prism_lamp",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "彩晶夜航折射灯",
+      "body": "夜色压下来，甲板暗得伸手不见五指。芙兰朵露展开七彩水晶翼，把月光折成一道道低饱和彩斑铺满船板，连角落里的锈钉和木屑都被照得清清楚楚。",
+      "illustration_key": "evt_daily_solo_flandre_prism_lamp",
+      "speaker_card_id": "flandre",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "借着彩光通宵抓紧抢修",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.35s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借着彩光通宵抓紧抢修：废料 -6，今夜全船修补耗时 -0.35s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "让芙兰收敛余波稳住舱内镜具",
+          "effect_hint": "船体耐久 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让芙兰收敛余波稳住舱内镜具：船体耐久 +14"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "趁灯光找回角落漏网铁钉木块",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁灯光找回角落漏网铁钉木块：废料 +16"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

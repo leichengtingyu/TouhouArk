@@ -1,0 +1,156 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_group_leak_rescue",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "一层漏水，两层救场",
+      "body": "剖开的船身像一本摊开的图册：上层舱里，爱丽丝指挥着人偶一箱箱递下木楔；下层水线处，灵梦踩着齐膝的积水往裂缝里塞御币，魔理莎握着已经上膛的魔炮跃跃欲试，帕秋莉皱着眉在舱壁上展开元素法阵，紫色的光纹一圈圈爬满舱板。",
+      "illustration_key": "evt_group_leak_rescue",
+      "speaker_card_id": "reimu",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reimu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "marisa"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "alice"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "patchouli"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "patchouli_elemental_seal",
+          "label": "让帕秋莉的元素法阵封住裂缝",
+          "effect_hint": "今夜全船进水速率 -20%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "帕秋莉的元素法阵封住裂缝：今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "marisa_blasts_the_rotten_plank",
+          "label": "让魔理莎先轰开朽板再补",
+          "effect_hint": "废料 +15 · 船体耐久 -5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 15
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -5
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "魔理莎一炮轰开朽板：回收旧木料废料 +15，震得船体耐久 -5"
+              }
+            }
+          ]
+        },
+        {
+          "id": "reimu_seals_with_ofuda",
+          "label": "灵梦用御币封缝，人偶递上木楔",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "灵梦用御币封缝、人偶递上木楔：废料 -6，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dolls_pack_the_whole_run",
+          "label": "让人偶把整条舱道的木楔补满",
+          "effect_hint": "船体耐久 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "人偶把整条舱道的木楔补满：船体耐久 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

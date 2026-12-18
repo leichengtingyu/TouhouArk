@@ -114,7 +114,7 @@ func show_title() -> void:
 	var standard := _button("开始 9 日标准航行", request_new.bind("standard"), no_captain)
 	standard.name = "NewStandard"
 	_button("开始无尽漂流", request_new.bind("endless"), no_captain).name = "NewEndless"
-	_button("巨作图鉴", show_gallery).name = "TitleGallery"
+	_button("名作图鉴", show_gallery).name = "TitleGallery"
 	if no_captain:
 		_status.text = "没有可选船长。"
 	(_actions.get_child(0) if slot.error == OK else standard).grab_focus()
@@ -236,7 +236,7 @@ func show_menu() -> void:
 	_refresh_sound(sound)
 	_button("重新开始新航行", request_new.bind(_host.voyage.voyage_mode))
 	_button("返回开局界面", show_title)
-	_button("巨作图鉴", show_gallery).name = "MenuGallery"
+	_button("名作图鉴", show_gallery).name = "MenuGallery"
 	_button("关闭菜单", close_overlay).grab_focus()
 
 

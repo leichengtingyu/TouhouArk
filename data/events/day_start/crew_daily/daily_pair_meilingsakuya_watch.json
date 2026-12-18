@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_meilingsakuya_watch",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "瞭望台午睡与银飞刀闹钟",
+      "body": "美铃自告奋勇承包高空瞭望台值班，不到十分钟就靠着桅杆发出香甜呼噜声。咲夜忍无可忍，干脆从甲板连掷三把银飞刀，把美铃的袖角与领边精准钉在木栏上，权当「防坠落叫醒服务」。",
+      "illustration_key": "evt_duo_meiling_sakuya_watch",
+      "speaker_card_id": "meiling",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "meiling"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sakuya"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "sakuya_time_stop_leak_patrol",
+          "label": "请咲夜顺手用时停帮全船查漏补缺",
+          "effect_hint": "废料 -10 · 船体耐久 +18 · 今夜全船修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 18
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "请咲夜用时停帮全船查漏补缺：废料 -10，船体耐久 +18，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "refreshed_meiling_hauls_driftwood",
+          "label": "让睡醒精神百倍的美铃搬运沉重漂浮木",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让睡醒精神百倍的美铃搬运沉重漂浮木：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "hang_hat_badge_to_calm_waves",
+          "label": "干脆把美铃的帽徽挂舱头镇风浪",
+          "effect_hint": "今夜全船进水速率 -12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把美铃的帽徽挂舱头镇风浪：今夜全船进水速率 -12%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

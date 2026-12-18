@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_nuclear_steam_ark",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "核动力蒸汽方舟（严禁超压）",
+      "body": "荷取在船尾装了台复古黄铜木制大明轮，却嫌人力摇不动——于是把阿空的控制棒塞进炉膛当核能锅炉，又喊村纱用长柄勺狂舀海水浇在管道上降温。方舟尾浪沸腾起十米高的超级大水柱，三人却越干越起劲。",
+      "illustration_key": "evt_trio_nuclear_steam_ark",
+      "speaker_card_id": "utsuho",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "utsuho"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "nitori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "murasa"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "full_power_steam_burst",
+          "label": "全功率加速冲出风暴带！",
+          "effect_hint": "废料 -15 · 今夜全船排水效率 +40% · 船体耐久 -6",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 15
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -15
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.4,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -6
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "全功率加速冲出风暴带：废料 -15，今夜全船排水效率 +40%，船尾震损耐久 -6"
+              }
+            }
+          ]
+        },
+        {
+          "id": "skim_high_purity_wreck_iron",
+          "label": "趁沸水冲散沉船捞一把高纯废铁",
+          "effect_hint": "废料 +32",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 32
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁沸水冲散沉船捞一把高纯废铁：废料 +32"
+              }
+            }
+          ]
+        },
+        {
+          "id": "shut_down_nuclear_use_residual_heat",
+          "label": "赶紧叫停核炉，改用正常余热烘船",
+          "effect_hint": "船体耐久 +16 · 今夜全船排水效率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 16
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "赶紧叫停核炉改用正常余热烘船：船体耐久 +16，今夜全船排水效率 +10%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

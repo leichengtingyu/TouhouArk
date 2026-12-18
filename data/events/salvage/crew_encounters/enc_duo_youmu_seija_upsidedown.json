@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "enc_duo_youmu_seija_upsidedown",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 5,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "倒扣木船的奇遇",
+      "body": "一艘被整面翻过来的木船漂在浪上，妖梦正站在倒扣的船底上挥刀理顺纠缠的浮索，正邪则翘着脚坐在龙骨上笑得前仰后合——船的铜底钉在阳光下闪闪发亮，看上去撬下来能值不少废料。",
+      "illustration_key": "evt_enc_duo_youmu_seija_upsidedown",
+      "speaker_card_id": "youmu",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "seija"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "用废料换取颠倒浮力板",
+          "effect_hint": "废料 -10 · 奉纳玉 +1 · 今夜全船排水效率 +15%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "用废料换取颠倒浮力板：废料 -10，奉纳玉 +1，今夜全船排水效率 +15%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "趁船底翻露撬走铜底钉",
+          "effect_hint": "废料 +22 · 船体耐久 -8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 22
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -8
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁船底翻露撬走铜底钉：废料 +22，反重力颠簸令耐久 -8"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "请妖梦一刀劈开纠缠浮索",
+          "effect_hint": "船体耐久 -5 · 今夜全船排水效率 +25%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -5
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "请妖梦一刀劈开纠缠浮索：轻微晃损耐久 -5，今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

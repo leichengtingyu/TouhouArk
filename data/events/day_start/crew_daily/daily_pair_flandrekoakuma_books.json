@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_flandrekoakuma_books",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "多米诺书墙危机",
+      "body": "小恶魔踮着脚刚把一摞厚书推回书架，芙兰就兴冲冲地抽走了最底下那本——整面书墙像多米诺骨牌般摇晃起来，书页哗啦啦落了一地，砸得书柜吱呀作响。",
+      "illustration_key": "evt_daily_duo_flandre_koakuma_books",
+      "speaker_card_id": "flandre",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "塞给芙兰废木盒转移破坏欲",
+          "effect_hint": "废料 -8 · 船体耐久 +18",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "塞给芙兰废木盒转移破坏欲：废料 -8，船体耐久 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "抢救落散旧书翻出藏匿铜料",
+          "effect_hint": "废料 +18 · 船体耐久 -5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -5
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "抢救落散旧书翻出藏匿铜料：废料 +18，撞裂书柜耐久 -5"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "先顺势加固船舱侧壁",
+          "effect_hint": "船体耐久 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "先顺势加固船舱侧壁：船体耐久 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

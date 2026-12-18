@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_slacker_awning",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "方舟摸鱼峰会：后院起浪？先喝茶",
+      "body": "午后风平浪静（至少棚子里如此）。美铃撑起一块破帆布当遮阳棚，直接铺草席进入深度午休；因幡帝眼疾手快在灵梦的赛钱箱旁边摆起三个倒扣木碗玩猜豆局；灵梦端着热茶半眯着眼审视骗局——三人全然没理会船栏外正悄悄升起的一堵十米巨浪。",
+      "illustration_key": "evt_trio_slacker_awning",
+      "speaker_card_id": "reimu",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reimu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "meiling"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "tewi"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "expose_tewi_shill_and_impound",
+          "label": "拆穿因幡帝的手法，把赌资全充公",
+          "effect_hint": "废料 +32",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 32
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拆穿因幡帝的手法，把赌资全充公：废料 +32"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wake_all_raise_wave_baffle",
+          "label": "赶紧喊醒三人拉起防浪板应急！",
+          "effect_hint": "船体耐久 +24 · 今夜全船进水速率 -20%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 24
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "赶紧喊醒三人拉起防浪板应急：船体耐久 +24，今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "join_slack_half_hour",
+          "label": "加入摸鱼半小时放松全船神经",
+          "effect_hint": "今夜全船修补耗时 -0.25s · 今夜全船排水效率 +15%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "加入摸鱼半小时放松全船神经：士气焕新，今夜全船修补耗时 -0.25s、排水效率 +15%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

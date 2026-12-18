@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "enc_duo_patchouli_alice_library",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 5,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "气泡书阁与人偶舰队",
+      "body": "帕秋莉用气泡结界罩住一摞浮在水面的魔导书，爱丽丝则指挥整支人偶舰队在四周打捞散落的线轴与铜扣。海风一吹，气泡书阁跟着浪上下起伏，帕秋莉只得一边咳嗽一边稳住结界。",
+      "illustration_key": "evt_enc_duo_patchouli_alice_library",
+      "speaker_card_id": "patchouli",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "patchouli"
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "alice"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "提供干木板助防潮结界",
+          "effect_hint": "废料 -12 · 奉纳玉 +1 · 今夜全船进水速率 -20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "提供干木板助防潮结界：废料 -12，奉纳玉 +1，今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "打捞散落防水线轴与铜扣",
+          "effect_hint": "废料 +18 · 船体耐久 -6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -6
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "打捞散落防水线轴与铜扣：废料 +18，惹来小人偶反击耐久 -6"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "换取临时人偶修补包",
+          "effect_hint": "废料 -8 · 今夜全船修补耗时 -0.30s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.3,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "换取临时人偶修补包：废料 -8，今夜全船修补耗时 -0.30s"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_satoriflandre_blocks",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "代理姐姐的积木危机",
+      "body": "觉受托照看芙兰一会儿，本想靠读心术陪她安稳搭积木，结果刚读两秒就满头大汗——芙兰脑子里全是「如果把这根承重龙骨捏碎，整条船会不会像烟花一样炸开」。觉只能拼命把备用木块塞进她怀里转移注意力，脸上还得维持住一个姐姐的微笑。",
+      "illustration_key": "evt_duo_satori_flandre_blocks",
+      "speaker_card_id": "satori",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "satori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "satoriflandre_blocks_seen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "sacrifice_spare_blocks_as_toys",
+          "label": "献祭一批备用木料当玩具",
+          "effect_hint": "废料 -12 · 船体耐久 +20",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 20
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "献祭备用木料当玩具：废料 -12，芙兰堆出异常结实的挡水墙，船体耐久 +20"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "satoriflandre_blocks_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "tell_a_chireiden_pun",
+          "label": "让觉讲个地灵殿冷笑话转移话题",
+          "effect_hint": "今夜全船修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "地灵殿冷笑话奏效：两人和平度过下午，今夜全船修补耗时 -0.20s"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "satoriflandre_blocks_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "let_flandre_crush_floating_trash",
+          "label": "把芙兰带去甲板边捏漂浮垃圾",
+          "effect_hint": "废料 +15 · 船体耐久 -5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 15
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -5
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "带芙兰去甲板边捏漂浮垃圾：炸碎木箱捡回废料 +15，船舷被余波擦伤耐久 -5"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "satoriflandre_blocks_seen",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

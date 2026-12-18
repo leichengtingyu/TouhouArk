@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_sanaealice_gundam",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "超级木偶改造计划",
+      "body": "早苗画了一张「巡检傀儡」的图纸，爱丽丝看着图纸挑了挑眉，抬手便让一队小人偶列队站好——守矢的神力加上爱丽丝的丝线，一尊会走路的小型人偶傀儡当场拼了出来。",
+      "illustration_key": "evt_daily_duo_sanae_alice_gundam",
+      "speaker_card_id": "sanae",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sanae"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "alice"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "赞助木料造出巡检傀儡",
+          "effect_hint": "废料 -12 · 船体耐久 +10 · 今夜全船修补耗时 -0.35s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "赞助木料造出巡检傀儡：废料 -12，船体耐久 +10，今夜全船修补耗时 -0.35s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "拆回多余木料齿轮",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拆回多余木料齿轮：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "照原样保留普通守夜小人偶",
+          "effect_hint": "今夜全船进水速率 -12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "照原样保留普通守夜小人偶：今夜全船进水速率 -12%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

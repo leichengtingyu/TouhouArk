@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_flandremeiling_taichi",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "甲板太极晨练：不小心捏碎了一朵浪",
+      "body": "美铃耐心教芙兰打慢动作太极拳修身养性。美铃掌风画出一圈柔和的水墨太极圆弧，芙兰有样学样挥起莱瓦汀一比划——海面上十米高的巨浪直接被她当场炸成了漫天彩色水花烟火。",
+      "illustration_key": "evt_duo_flandre_meiling_taichi",
+      "speaker_card_id": "flandre",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "meiling"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "flandre_wave_interceptor",
+          "label": "让芙兰继续当“防浪拦截炮台”",
+          "effect_hint": "船体耐久 -6 · 今夜全船进水速率 -20%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让芙兰继续当防浪拦截炮台：今夜全船进水速率 -20%，余波震松木板耐久 -6"
+              }
+            }
+          ]
+        },
+        {
+          "id": "salvage_wreck_wood_after_blast",
+          "label": "趁大浪被炸散打捞浮上来的沉船木料",
+          "effect_hint": "废料 +22",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 22
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁大浪被炸散打捞浮上来的沉船木料：废料 +22"
+              }
+            }
+          ]
+        },
+        {
+          "id": "breathing_exercise_calm_down",
+          "label": "让美铃带芙兰改练呼吸收功",
+          "effect_hint": "船体耐久 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让美铃带芙兰改练呼吸收功：船体耐久 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

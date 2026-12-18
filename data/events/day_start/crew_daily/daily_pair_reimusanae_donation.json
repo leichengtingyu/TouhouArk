@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_reimusanae_donation",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "赛钱箱的信仰危机",
+      "body": "海面刚平静片刻，早苗就在甲板上立起了「守矢分社临时祈福箱」，笑眯眯地宣称投币可保水泵不短路。灵梦二话不说把博丽赛钱箱搬到正旁边，还悄悄把早苗的木箱往船边推了半寸。两位巫女互相微笑着暗中较劲，全船只剩一份香火钱，大伙被迫现场表态。",
+      "illustration_key": "evt_duo_reimu_sanae_donation",
+      "speaker_card_id": "sanae",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reimu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sanae"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "offer_to_hakurei_box",
+          "label": "把香火钱投进博丽赛钱箱，请灵梦保佑船板结实",
+          "effect_hint": "废料 -10 · 今夜全船修补耗时 -0.25s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "香火钱投进博丽赛钱箱：废料 -10，今夜全船修补提速"
+              }
+            }
+          ]
+        },
+        {
+          "id": "offer_to_moriya_box",
+          "label": "把香火钱投进守矢祈福箱，请早苗唤来「奇迹之风」",
+          "effect_hint": "废料 -10 · 今夜全船排水效率 +18%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.18,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "香火钱投进守矢祈福箱：废料 -10，奇迹之风吹起，今夜全船排水更利"
+              }
+            }
+          ]
+        },
+        {
+          "id": "merge_boxes_for_planks",
+          "label": "两箱合并，把木板拆了补船",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 8
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "两箱合并拆板补船：废料 +8，两位巫女当场石化"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,189 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_group_scarlet_nightpatrol_b",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "红魔馆夜巡",
+      "body": "入夜后，红魔馆一行人排成斜队巡过甲板：咲夜提着灯走在最前，灯火在湿漉漉的甲板上拖出一条暖色长带；红美铃走在中段，忽然回头抬手示警；芙兰却半个身子探出队列，盯着船舷外的浪花看得入神，蕾米莉亚只能在后头悄悄把她的后领提起来。",
+      "illustration_key": "evt_group_scarlet_nightpatrol_b",
+      "speaker_card_id": "remilia",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "remilia"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sakuya"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "meiling"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "patchouli"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "scarlet_nightpatrol_seen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "let_sakuya_light_the_way",
+          "label": "让咲夜提灯压阵，队列收紧",
+          "effect_hint": "今夜全船排水效率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "咲夜提灯压阵：灯下看清了每一处积水，今夜全船排水效率 +12%"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "scarlet_nightpatrol_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "raise_alarm_and_furl_sails",
+          "label": "让美铃敲警钟，全船收帆戒备",
+          "effect_hint": "今夜全船进水速率 -12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "美铃回头示警并收帆戒备：今夜全船进水速率 -12%"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "scarlet_nightpatrol_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "remilia_grabs_flandre_collar",
+          "label": "蕾米莉亚拎住芙兰的后领",
+          "effect_hint": "船体耐久 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "蕾米莉亚拎住芙兰的后领：船体耐久 +10"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "scarlet_nightpatrol_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "watch_the_waves_with_flandre",
+          "label": "陪芙兰一起看浪，捞回漂来的木箱",
+          "effect_hint": "废料 +12 · 船体耐久 -5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 12
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -5
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "陪芙兰一起看浪：捞回漂木箱废料 +12，船舷被浪头擦伤耐久 -5"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "scarlet_nightpatrol_seen",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

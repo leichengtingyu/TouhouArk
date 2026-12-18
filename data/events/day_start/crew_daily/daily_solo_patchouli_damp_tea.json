@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_solo_patchouli_damp_tea",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "烘烤湿袖口的午茶",
+      "body": "海风湿冷，帕秋莉的宽袖口沾了一层水汽。她索性把茶炉拨旺，摊开一本魔导书在炉边慢悠悠地烤着袖口，水珠顺着袖边滴到炉沿上滋滋作响。",
+      "illustration_key": "evt_daily_solo_patchouli_damp_tea",
+      "speaker_card_id": "patchouli",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "patchouli"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "拨点干柴帮她烘暖茶炉",
+          "effect_hint": "废料 -6 · 今夜全船进水速率 -20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拨点干柴帮她烘暖茶炉：废料 -6，今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "顺手收走旁边烘脆的废木片",
+          "effect_hint": "废料 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "顺手收走旁边烘脆的废木片：废料 +14"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "安静陪坐恢复船员心态",
+          "effect_hint": "船体耐久 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "安静陪坐恢复船员心态：船体耐久 +10"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

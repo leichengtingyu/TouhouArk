@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_remiliakoishi_teacake_b",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "红魔威严与消失的点心",
+      "body": "蕾米莉亚撑着红伞在甲板上慷慨陈词，训示众人「风暴面前不可失了贵族仪态」；却完全没察觉古明地恋正无意识地蹲在她的伞影里，把茶盘上的点心一块接一块吃得干干净净，还顺手把盘子擦得锃亮。蕾米闭着眼越讲越起劲，恋恋嘴里塞满了最后一块饼干。",
+      "illustration_key": "evt_duo_remilia_koishi_teacake_b",
+      "speaker_card_id": "remilia",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "remilia"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koishi"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "remiliakoishi_teacake_seen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "add_a_plate_of_cheap_biscuits",
+          "label": "别戳穿，顺手添一盘便宜饼干",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s · 今夜全船排水效率 +12%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "顺手添一盘便宜饼干：废料 -6，蕾米威严满满，今夜全船修补提速、排水更利"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "remiliakoishi_teacake_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "hint_remilia_to_look_under_parasol",
+          "label": "委婉提醒蕾米低头看伞下",
+          "effect_hint": "船体耐久 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "委婉提醒蕾米低头看伞下：两人大眼瞪小眼后打起扑克，船体耐久 +10"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "remiliakoishi_teacake_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "pocket_the_silver_tea_tray",
+          "label": "趁蕾米没注意把银茶托收进仓库",
+          "effect_hint": "废料 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁蕾米没注意把银茶托收进仓库：悄悄回收废料 +14"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "remiliakoishi_teacake_seen",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

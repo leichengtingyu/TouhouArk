@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_arcane_doll_repair",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "魔导人偶应急缝帆队",
+      "body": "主帆被狂风撕开三道大口子。帕秋莉念咒为帆布覆上防水魔纹，爱丽丝操纵整支上海人偶大队凌空飞针走线，小恶魔在底下满头大汗地扛着比人还粗的大布卷递线递书，三双手硬是把破帆补成了会发光的艺术品。",
+      "illustration_key": "evt_trio_arcane_doll_repair",
+      "speaker_card_id": "patchouli",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "patchouli"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "alice"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "upgrade_storm_sail_with_silk_and_dust",
+          "label": "投入丝线与魔导粉彻底升级防风帆",
+          "effect_hint": "废料 -12 · 船体耐久 +22 · 今夜全船进水速率 -20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 22
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "投入丝线与魔导粉彻底升级防风帆：废料 -12，船体耐久 +22，今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "make_patch_kits_from_scraps",
+          "label": "顺手把裁下来的边角帆布做成补丁包",
+          "effect_hint": "废料 +26",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 26
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把裁下来的边角帆布做成补丁包：废料 +26"
+              }
+            }
+          ]
+        },
+        {
+          "id": "low_cost_drying_spell",
+          "label": "让帕秋莉改施低耗干燥术",
+          "effect_hint": "今夜全船排水效率 +25%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让帕秋莉改施低耗干燥术：今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

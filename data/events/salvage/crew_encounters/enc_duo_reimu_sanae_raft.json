@@ -1,0 +1,148 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "enc_duo_reimu_sanae_raft",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 5,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "并排漂流的香火竞拍",
+      "body": "灵梦与早苗各自踩着木桶扎成的漂筏并排漂来，赛钱箱与守矢赛钱箱同时朝你举起——两人为了谁能「保佑」你的船当场竞价，符纸与御币在海风里互相拍打。",
+      "illustration_key": "evt_enc_duo_reimu_sanae_raft",
+      "speaker_card_id": "reimu",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "reimu"
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "sanae"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "投喂废料给博丽箱",
+          "effect_hint": "废料 -10 · 今夜全船修补耗时 -0.30s · 奉纳玉 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.3,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "投喂废料给博丽箱：废料 -10，今夜全船修补耗时 -0.30s，奉纳玉 +1"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "投喂废料给守矢箱",
+          "effect_hint": "废料 -10 · 今夜全船排水效率 +20% · 奉纳玉 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "投喂废料给守矢箱：废料 -10，今夜全船排水效率 +20%，奉纳玉 +1"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "拆两人系木桶的麻绳换木板",
+          "effect_hint": "废料 +18 · 船体耐久 -7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -7
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拆两人系木桶的麻绳换木板：废料 +18，惹怒巫女被符风擦伤耐久 -7"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_cirnopatchouli_coolant",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "哮喘法师的冰雾空调",
+      "body": "帕秋莉在闷热的船舱里哮喘发作，琪露诺热心地朝甲板吹出一层薄薄冰雾当空调。结果寒气顺着木板缝钻进去，帕秋莉咳得更厉害了，琪露诺却叉着腰得意得很。",
+      "illustration_key": "evt_daily_duo_cirno_patchouli_coolant",
+      "speaker_card_id": "cirno",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "cirno"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "patchouli"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "趁机冻住甲板小渗缝",
+          "effect_hint": "今夜全船进水速率 -20% · 今夜全船修补耗时 +0.15s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁机冻住甲板小渗缝：今夜全船进水速率 -20%，修补效率微降耗时 +0.15s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "凿开结霜木箱清出杂物",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "凿开结霜木箱清出杂物：废料 +16"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "赶紧搬暖炉给帕秋莉化冰",
+          "effect_hint": "废料 -6 · 船体耐久 +14",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "赶紧搬暖炉给帕秋莉化冰：废料 -6，船体耐久 +14"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

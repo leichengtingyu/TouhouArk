@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_satoriokuu_scold",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "地灵殿船上训话：不许在底舱养小太阳",
+      "body": "底舱突然变得像桑拿房一样滚烫。觉顺着焦味找过去，当场抓获正蹲在木桶后偷偷捏微型太阳玩的阿空——只见阿空把一对巨大乌鸦翅膀缩成一团心虚低头，个头娇小的觉叉着腰开启了长达半小时的温柔说教。",
+      "illustration_key": "evt_duo_satori_okuu_scold",
+      "speaker_card_id": "satori",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "satori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "utsuho"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "use_leftover_heat_to_dry_cabin",
+          "label": "顺便借余温把船舱彻底烘干",
+          "effect_hint": "船体耐久 +6 · 今夜全船排水效率 +25%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借余温把船舱彻底烘干：船体耐久 +6，今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "confiscate_hot_iron_lump",
+          "label": "没收阿空私藏的“发烫铁疙瘩”",
+          "effect_hint": "废料 +20",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 20
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "没收阿空私藏的“发烫铁疙瘩”：废料 +20"
+              }
+            }
+          ]
+        },
+        {
+          "id": "assign_okuu_brew_hot_tea",
+          "label": "让觉安抚好阿空，委派她去烧热茶提振士气",
+          "effect_hint": "今夜全船修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让觉安抚好阿空并委派她烧热茶提振士气：今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

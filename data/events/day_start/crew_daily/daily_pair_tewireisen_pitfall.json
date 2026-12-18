@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_tewireisen_pitfall",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "船上挖陷阱：直通海底的捷径",
+      "body": "因幡帝在甲板上老毛病发作，勤勤恳恳挖了一整上午的经典伪装陷阱——直到一铲子彻底挖穿船底龙骨，海水像喷泉一样冲出来。路过的铃仙精准中招，半个身子卡在破洞里崩溃惨叫，罪魁祸首却还扛着小木铲探头偷看。",
+      "illustration_key": "evt_duo_tewi_reisen_pitfall",
+      "speaker_card_id": "tewi",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "tewi"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "fish_wreck_wood_from_breach",
+          "label": "顺着破洞捞一网涌进来的深海沉木",
+          "effect_hint": "废料 +22 · 船体耐久 -8 · 今夜全船排水效率 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 22
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": -0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "顺着破洞捞起一网深海沉木：废料 +22，船体耐久 -8，轻微浸水，今夜全船排水效率 -10%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wedge_tewi_to_plug_hole",
+          "label": "赶紧抓帝来拿木楔死堵破洞",
+          "effect_hint": "船体耐久 +12 · 今夜全船修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "抓帝来拿木楔死堵破洞：船体耐久 +12，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "confiscate_shovel_and_carrots",
+          "label": "没收竹铲和私藏胡萝卜变现",
+          "effect_hint": "废料 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "没收竹铲和私藏胡萝卜变现：废料 +14"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

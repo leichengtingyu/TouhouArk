@@ -42,7 +42,7 @@ const ALERT_BUFFER_TEXT: String = "过载保护缓冲最长 %.1fs，请降低故
 signal repair_requested
 ## HUD 请求撤销白昼建造/拆除（由场景接到 BuildController.request_undo）。
 signal undo_requested
-## HUD 顶栏「巨作图鉴」按钮被点击（由场景决定打开条件，仅运行中且未被阻塞时打开）。
+## HUD 顶栏「名作图鉴」按钮被点击（由场景决定打开条件，仅运行中且未被阻塞时打开）。
 signal artwork_gallery_requested
 
 var _catalog: Dictionary = {}
@@ -224,9 +224,9 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_timer_toggle_button.pressed.connect(_on_toggle_day_timer)
 	_row.add_child(_timer_toggle_button)
 
-	_artwork_gallery_button = _make_button("巨作图鉴")
+	_artwork_gallery_button = _make_button("名作图鉴")
 	_artwork_gallery_button.name = "ArtworkGalleryButton"
-	_artwork_gallery_button.tooltip_text = "查看已发现与未发现的巨作收藏"
+	_artwork_gallery_button.tooltip_text = "查看已发现与未发现的名作收藏"
 	_artwork_gallery_button.pressed.connect(func() -> void: artwork_gallery_requested.emit())
 	_row.add_child(_artwork_gallery_button)
 
@@ -639,7 +639,7 @@ func _process(delta: float) -> void:
 	_sync_quotes_if_changed()
 
 
-## 轻量非模态 Toast：非首次获得巨作时无打断提示，不占模态锁、不拦输入。
+## 轻量非模态 Toast：非首次获得名作时无打断提示，不占模态锁、不拦输入。
 func show_artwork_toast(message: String, duration: float = 4.5) -> void:
 	if _artwork_toast_panel == null:
 		_build_artwork_toast()

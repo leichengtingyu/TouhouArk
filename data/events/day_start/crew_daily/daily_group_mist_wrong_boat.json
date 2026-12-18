@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_group_mist_wrong_boat",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "雾里认错船",
+      "body": "浓雾把海面压成一片空白，两艘小艇隔雾相对，中间留着好大一片谁也看不清的空水。琪露诺毫无戒备地挥手招呼，妖梦的手已经按在刀柄上，铃仙眯着一只狐疑的眼睛打量对面；因幡帝干脆背过脸去偷笑。",
+      "illustration_key": "evt_group_mist_wrong_boat",
+      "speaker_card_id": "reisen",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "tewi"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "cirno"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "fire_a_flare_signal",
+          "label": "放一发信号弹，请对面船靠过来",
+          "effect_hint": "废料 -6 · 今夜全船进水速率 -12%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "放出发信号弹请对面船靠过来：废料 -6，雾里两条船并作一处后，今夜全船进水速率 -12%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "youmu_keeps_hand_on_the_blade",
+          "label": "让妖梦按刀戒备",
+          "effect_hint": "船体耐久 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 8
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "妖梦按刀戒备到靠帮：船体耐久 +8"
+              }
+            }
+          ]
+        },
+        {
+          "id": "cirno_waves_the_other_boat",
+          "label": "让琪露诺去招呼对面船",
+          "effect_hint": "废料 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "琪露诺挥着手喊对面船：对方送来一箱木料，废料 +12"
+              }
+            }
+          ]
+        },
+        {
+          "id": "reisen_reads_the_omikuji",
+          "label": "让铃仙用兔符占一卦",
+          "effect_hint": "灵玉 +3",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 3
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "铃仙用兔符占了一卦：卦象转好，灵玉 +3"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

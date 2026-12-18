@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_youmuorin_sashimi",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "半灵保卫战与怪鱼刺身",
+      "body": "一阵巨浪轰然拍上甲板，几条体型离谱的深海怪鱼跟着浪头摔进舱里，尾巴还啪啪乱拍。阿燐推着独轮猫车双眼放光，要把怪鱼连同妖梦的半灵一并打包拉走；妖梦一边拼命把半灵护在身后，一边肌肉记忆发作，手起刀落就把怪鱼片成了厚薄一致的生鱼片。",
+      "illustration_key": "evt_duo_youmu_orin_sashimi",
+      "speaker_card_id": "youmu",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "feast_on_fresh_sashimi",
+          "label": "全员海鲜刺身加餐，趁鲜开饭",
+          "effect_hint": "今夜全船修补耗时 -0.25s · 今夜全船排水效率 +14%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.14,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "全员海鲜刺身加餐：士气大振，今夜修补与排水双双提速"
+              }
+            }
+          ]
+        },
+        {
+          "id": "trade_bones_for_scrap",
+          "label": "让阿燐拿鱼骨与杂物去换料",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "阿燐拿鱼骨与杂物去换料：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "share_with_ghosts",
+          "label": "分一半安抚怨灵与半灵",
+          "effect_hint": "船体耐久 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "分一半刺身安抚怨灵与半灵：船体耐久 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

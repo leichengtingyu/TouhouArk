@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_orinsanae_mascot",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "守矢海上分社：黑猫招财员",
+      "body": "早苗琢磨着船上供奉冷清一定是缺个吉祥物，顺手把路过的阿燐摁在祈福箱旁强行培训招财猫手势。阿燐配合得格外专业——前提是先分她三条鱼干和几段闪光铜丝，背在身后的爪子还偷偷往猫车里塞了一根鱼骨头。",
+      "illustration_key": "evt_duo_orin_sanae_mascot",
+      "speaker_card_id": "sanae",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sanae"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "hire_mascot_with_dried_fish",
+          "label": "发点小鱼干正式聘为吉祥物",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s · 今夜全船排水效率 +12%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "发小鱼干正式聘阿燐为吉祥物：废料 -6，全员士气高涨，今夜全船修补耗时 -0.20s、排水效率 +12%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "reclaim_copper_wire_from_cart",
+          "label": "把猫车里的废铜丝收回来抵供奉",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把猫车里的废铜丝收回来抵供奉：废料 +16"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dismantle_stall_patch_hull",
+          "label": "撤掉草台摊位省点木头补船",
+          "effect_hint": "船体耐久 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "撤掉草台摊位省点木头补船：船体耐久 +10"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

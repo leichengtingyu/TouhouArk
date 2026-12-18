@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_seijanitori_reversepipe",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "颠倒水路：防逆流？不，全逆流！",
+      "body": "荷取刚画好号称「全自动排水循环」的新管路，转身就被正邪把主阀门和单向阀全装反了——现在海水不仅不往外排，还在上下两层舱室之间喷成循环室内喷泉。荷取举着扳手站在栈桥边气得直跺脚，正邪倒背着手乐得直拍手。",
+      "illustration_key": "evt_duo_seija_nitori_reversepipe",
+      "speaker_card_id": "seija",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "seija"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "nitori"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "wash_with_fountain_surge",
+          "label": "反其道而行，借喷泉冲击冲洗积垢",
+          "effect_hint": "废料 -8 · 今夜全船排水效率 +18%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.18,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借喷泉冲击冲洗积垢：废料 -8，今夜全船排水效率 +18%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dismantle_pipes_for_brass",
+          "label": "连夜拆除反装管道变现",
+          "effect_hint": "废料 +22 · 今夜全船排水效率 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 22
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": -0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "连夜拆除反装管道变现：废料 +22，轻微浸水，今夜全船排水效率 -10%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "pinch_pipe_and_fix",
+          "label": "让荷取死捂漏洞强行修复",
+          "effect_hint": "船体耐久 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "荷取死捂漏洞强行修复：船体耐久 +10"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

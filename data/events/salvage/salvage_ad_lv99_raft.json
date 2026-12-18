@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "salvage_ad_lv99_raft",
+      "speaker_card_id": "",
+      "title": "开局破木筏升级神船",
+      "body": "几根破木头绑成的巴掌大小木筏上，竟强行架着一顶镀金遮阳华盖、两门黄铜大水炮和一个巨大的铜制螺旋桨——头重脚轻，在浪尖上滑稽地左右摇晃，活像一艘吹牛皮吹到一半的破船。",
+      "illustration_key": "evt_salvage_ad_lv99_raft",
+      "conditions": [],
+      "options": [
+        {
+          "id": "grab_the_propeller",
+          "label": "冒险勾住螺旋桨和黄铜组件拆回船上",
+          "effect_hint": "废料 -5 · 废料 +14 · 今夜排水效率 +14%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 5 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -5 }
+            },
+            {
+              "type": "add_scrap",
+              "params": { "amount": 14 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.14, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "拆下螺旋桨：废料 -5，废料 +14，今夜排水提升" }
+            }
+          ]
+        },
+        {
+          "id": "take_the_supplies",
+          "label": "顺走木筏上绑着的防水补给包",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 7 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "顺走补给包：废料 +7" }
+            }
+          ]
+        },
+        {
+          "id": "peel_the_canopy",
+          "label": "把镀金遮阳华盖整块掀走",
+          "effect_hint": "废料 +13",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 13 }
+            },
+                        {
+              "type": "emit_toast",
+              "params": { "message": "掀走镀金华盖：废料 +13" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

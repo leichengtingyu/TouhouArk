@@ -1,0 +1,149 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_sdm_duty_roster",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "红魔馆海上大扫除",
+      "body": "哪怕漂在洪水末世的木船上，红魔馆的家政尊严也绝不打折。咲夜发动残影级极速扫除，顺手给松木钉铆；美铃单肩扛起三大桶建材；小恶魔抱着拖把与书册跟在后面跑断腿，三人在甲板上忙出一串荒诞又丝滑的残影。",
+      "illustration_key": "evt_trio_sdm_duty_roster",
+      "speaker_card_id": "meiling",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "meiling"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sakuya"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "black_tea_and_red_mansion_overhaul",
+          "label": "犒劳三份红茶点心，开启红魔级保养",
+          "effect_hint": "废料 -12 · 船体耐久 +24 · 今夜全船修补耗时 -0.25s · 今夜全船排水效率 +15%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 24
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "犒劳三份红茶点心开启红魔级保养：废料 -12，船体耐久 +24，今夜全船修补耗时 -0.25s、排水效率 +15%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "turn_old_junk_into_resources",
+          "label": "把扫出来的陈年杂物全数变废为宝",
+          "effect_hint": "废料 +28 · 今夜全船排水效率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 28
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把扫出来的陈年杂物全数变废为宝：废料 +28，今夜全船排水效率 +10%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "streamline_roster_steady_watch",
+          "label": "按咲夜排班表精简人力稳态守船",
+          "effect_hint": "今夜全船修补耗时 -0.35s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "按咲夜排班表精简人力稳态守船：今夜全船修补耗时 -0.35s"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

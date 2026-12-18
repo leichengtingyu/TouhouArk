@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "salvage_myouren_bronze_bell",
+      "speaker_card_id": "",
+      "title": "半沉的青铜梵钟",
+      "body": "一只古朴的青铜大梵钟半沉在巨浪托起的浮木架上。浪头每次拍击，钟身就荡开一圈柔和的金色涟漪，连四周翻涌的暗浪都跟着平缓下来——钟声所及之处，海面安静得像换了片海。",
+      "illustration_key": "evt_salvage_myouren_bronze_bell",
+      "conditions": [],
+      "options": [
+        {
+          "id": "ring_the_bell",
+          "label": "恭敬敲响梵钟，祈求今夜风平浪静",
+          "effect_hint": "奉纳玉 -1 · 奉纳玉 +1 · 今夜全船进水速率 -16%",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 1 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": -1 }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.16, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "梵钟祈福：奉纳玉净 +1，今夜进水显著减缓" }
+            }
+          ]
+        },
+        {
+          "id": "recover_the_raft",
+          "label": "回收浮木架上捆扎的粗麻绳与厚木梁",
+          "effect_hint": "废料 +9",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 9 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "回收木梁麻绳：废料 +9" }
+            }
+          ]
+        },
+        {
+          "id": "let_the_bell_hum",
+          "label": "用钟声余韵镇住舱内躁动的水",
+          "effect_hint": "废料 +3 · 今夜排水效率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 3 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "钟声镇水：废料 +3，今夜排水更利" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

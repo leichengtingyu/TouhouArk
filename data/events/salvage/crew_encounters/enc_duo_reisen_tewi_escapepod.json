@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "enc_duo_reisen_tewi_escapepod",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 5,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "胡萝卜竹筏大弹射",
+      "body": "一只绑满胡萝卜的竹筏弹射舱被海风甩上浪尖，铃仙抱着药箱与几只兔仔被一起弹了出来，因幡帝却稳稳蹲在竹筏尾端，手里还晃着刚摘下的胡萝卜——整只竹筏眼看就要撞上你的船舷。",
+      "illustration_key": "evt_enc_duo_reisen_tewi_escapepod",
+      "speaker_card_id": "reisen",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "tewi"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "接住摔上船的药箱与兔仔",
+          "effect_hint": "废料 -10 · 船体耐久 +16 · 奉纳玉 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 16
+              }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "接住摔上船的药箱与兔仔：废料 -10，船体耐久 +16，奉纳玉 +1"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "先抢捞溅出来的胡萝卜箱和浮木",
+          "effect_hint": "废料 +20 · 船体耐久 -7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 20
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -7
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "先抢捞溅出来的胡萝卜箱和浮木：废料 +20，撞击船舷耐久 -7"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "交换防晕船海藻药丸",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "交换防晕船海藻药丸：废料 -6，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

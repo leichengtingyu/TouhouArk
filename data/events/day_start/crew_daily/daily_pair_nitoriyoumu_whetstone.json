@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_nitoriyoumu_whetstone",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "全自动水车磨刀机（暴走）",
+      "body": "荷取见妖梦整日抱着磨刀石埋头苦磨，热心地造出一台「黄铜齿轮飞轮磨刀台」。谁知转速被调高了三档，飞溅的火花当场把船舷上的旧麻绳点着半截；半灵吓得缩成一团，妖梦却还死死抵着刀不肯撒手。",
+      "illustration_key": "evt_duo_nitori_youmu_whetstone",
+      "speaker_card_id": "nitori",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "nitori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "batch_dress_nails_on_wheel",
+          "label": "趁砂轮高速运转批量修整铁钉",
+          "effect_hint": "废料 -10 · 今夜全船修补耗时 -0.30s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.3,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁砂轮高速运转批量修整铁钉：废料 -10，今夜全船修补耗时 -0.30s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "confiscate_belt_for_windlass",
+          "label": "没收超速皮带改造成绞盘",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "没收超速皮带改造成绞盘：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "pull_gear_manual_whetstone",
+          "label": "拔掉齿轮让妖梦老实手工磨刀",
+          "effect_hint": "船体耐久 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拔掉齿轮让妖梦老实手工磨刀：船体耐久 +10"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

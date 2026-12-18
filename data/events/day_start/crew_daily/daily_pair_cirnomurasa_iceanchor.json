@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "id": "daily_pair_cirnomurasa_iceanchor",
+      "speaker_card_id": "murasa",
+      "title": "超级冰锚",
+      "body": "琪露诺洋洋得意地站在甲板边缘，把村纱水蜜那柄巨型锻铁锚整个冻成了一柄闪闪发光的超级冰锤；村纱扛起冰锚一脸跃跃欲试，只等前方暗礁浮出水面就要砸个痛快。两人一个举着冰块一个扛着铁锚，海风里全是碎冰屑。",
+      "illustration_key": "evt_daily_cirnomurasa_iceanchor",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "cirno" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "murasa" }
+        }
+      ],
+      "options": [
+        {
+          "id": "smash_the_reef",
+          "label": "让两人联手用冰锚破浪清障",
+          "effect_hint": "今夜进水速率 -15% · 今夜修补耗时 -0.25s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.15, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "冰锚开路：今夜进水减缓，抢修更快" }
+            }
+          ]
+        },
+        {
+          "id": "collect_the_wreckage",
+          "label": "趁冰层还结实，捞起震碎的沉船木料",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 8 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "拾取碎木：废料 +8" }
+            }
+          ]
+        },
+        {
+          "id": "shave_ice_for_the_pump",
+          "label": "把冰锚上崩下的碎冰刮下来给水泵降温",
+          "effect_hint": "今夜排水效率 +14%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.14, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "碎冰降温：今夜排水更利" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

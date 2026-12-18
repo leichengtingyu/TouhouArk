@@ -59,7 +59,7 @@ var _art_gallery: ArtGalleryStore = null
 var _art_bridge: ArtworkModifierBridge = null
 var _artworks: ArtworkSystem = null
 var _salvage_context_event_id: StringName = &""
-## 5.1B 巨作展示层：Z=11 挂画渲染层、舱内点击交互、统一模态宿主与奇观演出队列。
+## 5.1B 名作展示层：Z=11 挂画渲染层、舱内点击交互、统一模态宿主与奇观演出队列。
 var _artwork_overlay: ArtworkFrameOverlay = null
 var _artwork_interaction: ArtworkInteraction = null
 var _artwork_modal: ArtworkModal = null
@@ -324,7 +324,7 @@ func _ready() -> void:
 	add_child(_artwork_interaction)
 	_artwork_interaction.setup(_is_artwork_interaction_blocked, _controller, _grid, _cycle, _artworks)
 	_artwork_interaction.frame_clicked.connect(_on_artwork_frame_clicked)
-	# 统一巨作模态宿主（奇观演出 / 装饰框面板 / 全屏预览 / 永久图鉴）。
+	# 统一名作模态宿主（奇观演出 / 装饰框面板 / 全屏预览 / 永久图鉴）。
 	_artwork_modal = ArtworkModal.new()
 	_artwork_modal.name = "ArtworkModal"
 	_hud.add_child(_artwork_modal)
@@ -656,7 +656,7 @@ func _on_event_option_resolved(event_id: StringName, option_id: StringName, reso
 	_artworks.resolve_salvage(_cycle.day_index)
 
 
-## 仅由巨作模态（或奇观演出交接过渡）接管的暂停：首次接管时快照夜间二倍速 / 手动暂停，
+## 仅由名作模态（或奇观演出交接过渡）接管的暂停：首次接管时快照夜间二倍速 / 手动暂停，
 ## 关闭后若仍处同一有效夜间且无其他阻塞则精确还原，避免夜间打开挂画面板被重置为 1x。
 func _artwork_pause_lock_active() -> bool:
 	return (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition
@@ -1246,7 +1246,7 @@ func _schedule_artwork_presentation() -> void:
 		var title: String = str(card.get("title", ""))
 		if title == "":
 			title = str(toast_entry.get("id", ""))
-		_hud.show_artwork_toast("打捞到巨作《%s》，可在白昼挂入舱内装饰框" % title)
+		_hud.show_artwork_toast("打捞到名作《%s》，可在白昼挂入舱内装饰框" % title)
 	if _artwork_presentations.is_empty():
 		if _presentation_transition:
 			_presentation_transition = false

@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_meilingmurasa_anchor",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "徒手接重锚：门番的肌肉记忆",
+      "body": "村纱甩锚甩顺手了，几百斤的湿滑重铁锚脱绳直飞甲板！旁人刚要尖叫，刚打完哈欠路过的红美铃单手画了个太极圆弧，轻飘飘把重锚卸力托定在半空，连帽子都没歪一下；村纱只剩半截断绳和漏底木勺，下巴差点惊掉。",
+      "illustration_key": "evt_duo_meiling_murasa_anchor",
+      "speaker_card_id": "meiling",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "meiling"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "murasa"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "two_stronghands_patch_hull",
+          "label": "让两位大力士合力给船底打补丁",
+          "effect_hint": "船体耐久 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让两位大力士合力给船底打补丁：船体耐久 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "shake_wreck_chest_off_anchor",
+          "label": "借力把缠在锚上的沉船宝箱抖下来",
+          "effect_hint": "废料 +20",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 20
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借力把缠在锚上的沉船宝箱抖下来：废料 +20"
+              }
+            }
+          ]
+        },
+        {
+          "id": "confiscate_murasa_ladle",
+          "label": "趁村纱目瞪口呆顺手没收漏勺",
+          "effect_hint": "今夜全船进水速率 -20%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁村纱目瞪口呆顺手没收漏勺：今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

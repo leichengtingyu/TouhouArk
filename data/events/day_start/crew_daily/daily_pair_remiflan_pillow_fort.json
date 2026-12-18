@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "id": "daily_pair_remiflan_pillow_fort",
+      "speaker_card_id": "remilia",
+      "title": "红魔枕头防撞堡垒",
+      "body": "暴风雨的红魔船舱里，蕾米莉亚一本正经地指点江山，指挥大家修筑「红魔枕头防撞堡垒」：厚坐垫塞进木板缝，木箱横过来堵住漏风的舷窗。与她等高的芙兰朵露兴高采烈地抱来更多坐垫，还把箱子上的丝绒衬垫全部拆下来当缓冲层——威严的演习，最后变成了一场铺满全舱的枕头工程。",
+      "illustration_key": "evt_daily_remiflan_pillow_fort",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "remilia" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "flandre" }
+        }
+      ],
+      "options": [
+        {
+          "id": "wedge_the_cushions",
+          "label": "把厚坐垫塞进木板缝，当成减震挡水层",
+          "effect_hint": "废料 -4 · 今夜全船进水速率 -12%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 4 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -4 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "坐垫塞缝：废料 -4，今夜进水减缓" }
+            }
+          ]
+        },
+        {
+          "id": "confiscate_the_cases",
+          "label": "征用多出来的华丽木箱充公入库",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 8 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "充公木箱：废料 +8" }
+            }
+          ]
+        },
+        {
+          "id": "furnish_the_whole_hold",
+          "label": "批准全船铺坐垫，蕾米亲自签发调令",
+          "effect_hint": "废料 -6 · 今夜排水效率 +12% · 今夜修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 6 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -6 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.2, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "全舱坐垫工程：废料 -6，今夜排水与抢修双升" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

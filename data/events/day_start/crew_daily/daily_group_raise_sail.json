@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_group_raise_sail",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "抢风升帆",
+      "body": "抢风的阵雨擦着桅杆掠过，村纱站在船头高声报出风向；早苗攥着神社的御币兴奋地跟着应和；荷取手忙脚乱地抱住升降索，美铃却稳得像根钉子，一步一步把缆绳收紧。鼓起来的帆在头顶绷成一个大三角，雨水顺着帆骨成串地砸回甲板。",
+      "illustration_key": "evt_group_raise_sail",
+      "speaker_card_id": "murasa",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "murasa"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sanae"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "nitori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "meiling"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "rush_the_sail_before_the_gust",
+          "label": "听村纱报风，抢在阵雨前升帆",
+          "effect_hint": "今夜全船排水效率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "抢在阵雨前升帆：舱底积水顺着新沟排走，今夜全船排水效率 +12%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "sanae_borrows_the_wind",
+          "label": "早苗用御币借来顺风",
+          "effect_hint": "灵玉 +2",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 2
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "早苗用御币借来顺风：风势顺了灵玉也回来了，灵玉 +2"
+              }
+            }
+          ]
+        },
+        {
+          "id": "nitori_refixes_the_blocks",
+          "label": "让荷取把滑轮组重新固定",
+          "effect_hint": "今夜全船修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "荷取把滑轮组重新固定：吊索不卡了，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "meiling_holds_the_line",
+          "label": "让美铃稳住缆绳",
+          "effect_hint": "船体耐久 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "美铃稳住缆绳一步不放：船体耐久 +10"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_solo_koakuma_inventory",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "摇晃货舱大盘点",
+      "body": "船身一晃，货舱里的木箱与零件哗啦啦滚了一地。小恶魔张开两对小黑蝠翼勉强稳住身子，一边手忙脚乱地清点，一边把散落的箱板往漏缝处推。",
+      "illustration_key": "evt_daily_solo_koakuma_inventory",
+      "speaker_card_id": "koakuma",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "帮她扶住货架顺势理出可用零件",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "帮她扶住货架顺势理出可用零件：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "把散落木箱全数改装堵漏箱",
+          "effect_hint": "船体耐久 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把散落木箱全数改装堵漏箱：船体耐久 +14"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "重理货舱配重防积水",
+          "effect_hint": "今夜全船排水效率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "重理货舱配重防积水：今夜全船排水效率 +10%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_remiliamurasa_admiral",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "双船长抢舵记",
+      "body": "村纱正握着舵轮凭直觉绕过暗礁，蕾米莉亚却撑着洋伞端坐旁边，坚称「红魔提督」的宿命直觉更准——两人同时伸手去抢舵轮，船头在浪里画出一道夸张的弧线。",
+      "illustration_key": "evt_daily_duo_remilia_murasa_admiral",
+      "speaker_card_id": "remilia",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "remilia"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "murasa"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "顺着村纱绕开巨浪暗礁",
+          "effect_hint": "今夜全船进水速率 -20%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "顺着村纱绕开巨浪暗礁：今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "让蕾米掌舵强行抄近路捞浮木",
+          "effect_hint": "废料 +22 · 船体耐久 -7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 22
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -7
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让蕾米掌舵强行抄近路捞浮木：废料 +22，磕碰耐久 -7"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "锁死舵轮共同保稳",
+          "effect_hint": "船体耐久 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "锁死舵轮共同保稳：船体耐久 +14"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

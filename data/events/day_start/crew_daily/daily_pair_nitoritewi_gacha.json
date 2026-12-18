@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_nitoritewi_gacha",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "废料扭蛋机开业",
+      "body": "荷取在甲板上摆了台自制扭蛋机，宣称里头装着「神级船用零件」；因幡帝蹲在机器旁，眼珠滴溜溜转着，专挑投入几块废料就能稳赚不赔的时机，还顺手把垫脚的木盒也摆好了。",
+      "illustration_key": "evt_daily_duo_nitori_tewi_gacha",
+      "speaker_card_id": "nitori",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "nitori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "tewi"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "投入废料抽一次惊喜零件",
+          "effect_hint": "废料 -10 · 今夜全船排水效率 +25%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "投入废料抽一次惊喜零件：废料 -10，抽中高效滤芯，今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "直接拆毁违规抽奖机充公",
+          "effect_hint": "废料 +20",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 20
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "直接拆毁违规抽奖机充公：废料 +20"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "低价收走她们准备的垫脚木盒",
+          "effect_hint": "船体耐久 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "低价收走她们准备的垫脚木盒：船体耐久 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

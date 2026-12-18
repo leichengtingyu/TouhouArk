@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_okuucirno_sauna",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "太阳黑子 × 绝对零度：全自动桑拿房",
+      "body": "船上最缺心眼的两位元素核弹被关进了同一间储藏室，较劲看究竟是小太阳更烫还是冰块更冷。三分钟后，门缝里喷出滚烫雪花与结冰蒸汽，圆舷窗上凝满半边红霜半边冰花。",
+      "illustration_key": "evt_duo_okuu_cirno_sauna",
+      "speaker_card_id": "utsuho",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "utsuho"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "cirno"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "steam_sauna_deinsect_and_dry",
+          "label": "利用极端冷热蒸汽顺便给木船做除虫防潮",
+          "effect_hint": "废料 -8 · 今夜全船修补耗时 -0.25s · 今夜全船排水效率 +15%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借冷热蒸汽给木船除虫防潮：废料 -8，今夜全船修补耗时 -0.25s、排水效率 +15%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "salvage_melted_iron_after_duel",
+          "label": "等两人斗完气进屋捡融化露出的废铁",
+          "effect_hint": "废料 +20 · 船体耐久 -4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 20
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -4
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "等两人斗完气进屋捡融化露出的废铁：废料 +20，船体磕碰耐久 -4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "open_door_vent_hot_air_dry_bilge",
+          "label": "打开舱门把热气引出去烘干积水",
+          "effect_hint": "今夜全船排水效率 +15%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "打开舱门把热气引出去烘干积水：今夜全船排水效率 +15%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

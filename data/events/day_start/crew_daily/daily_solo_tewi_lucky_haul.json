@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_solo_tewi_lucky_haul",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "胡萝卜空钓满载而归",
+      "body": "因幡帝赤脚坐在船舷边，用一根胡萝卜当饵，竟钓上来一整串捆扎好的优质浮木。她晃着白兔耳得意地邀功，还顺手在木串上打了个据说能招好运的吉利结。",
+      "illustration_key": "evt_daily_solo_tewi_lucky_haul",
+      "speaker_card_id": "tewi",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "tewi"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "直接按价收走她钓上来的优质浮木",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "直接按价收走她钓上来的优质浮木：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "把木串直接拆成加固龙骨材料",
+          "effect_hint": "船体耐久 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把木串直接拆成加固龙骨材料：船体耐久 +14"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "用废料向她讨个吉利结",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "用废料向她讨个吉利结：废料 -6，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_marisaokuu_firepower",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "火力厨高峰会",
+      "body": "魔理沙架起八卦炉说要「炼一锅魔法浓汤」，阿空举起控制棒就要再加一档小太阳——两人把厨房当成了火力试验场，锅里的汤还没热，脚底下的甲板先开始发烫。",
+      "illustration_key": "evt_daily_duo_marisa_okuu_firepower",
+      "speaker_card_id": "marisa",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "marisa"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "utsuho"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "趁高温顺势烤干船底积水",
+          "effect_hint": "船体耐久 -7 · 今夜全船排水效率 +25%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -7
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁高温顺势烤干船底积水：船体烤焦耐久 -7，今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "没收多余炸药铁芯变现",
+          "effect_hint": "废料 +22",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 22
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "没收多余炸药铁芯变现：废料 +22"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "立刻拉闸降温改做热茶",
+          "effect_hint": "船体耐久 +10 · 今夜全船排水效率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "立刻拉闸降温改做热茶：船体耐久 +10，今夜全船排水效率 +10%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

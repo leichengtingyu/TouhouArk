@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_koishiseija_upsidedown_tea_b",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "倒挂双人组的反重力茶会",
+      "body": "恶作剧升级了：鬼人正邪把红茶桌、茶壶与点心盘全部反贴上舱顶，自己也倒挂在横梁上摆出「谁来陪我一起倒着喝茶」的架势；古明地恋二话不说跟着翻了上去，帽子朝下、裙摆朝上，还不忘伸手去够那壶刚沏好的热茶。倒是正邪被这突如其来的配合惊得双眼发直——她准备的明明是恶作剧，不是双人茶会。整舱的木桶、缆绳与提灯都看着这场把重力当玩具的闹剧。",
+      "illustration_key": "evt_daily_koishiseija_upsidedown_tea_b",
+      "speaker_card_id": "seija",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "koishi" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "seija" }
+        },
+        {
+          "type": "flag_not_set",
+          "params": { "flag": "koishiseija_upsidedown_tea_seen" }
+        }
+      ],
+      "options": [
+        {
+          "id": "salvage_the_upside_down_cache",
+          "label": "让这两个倒挂的家伙把天花板当新甲板，翻出一批倒贴的备用零件",
+          "effect_hint": "废料 +9",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 9 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "倒挂搜刮天花板夹层：废料 +9" }
+            },
+            {
+              "type": "set_flag",
+              "params": { "flag": "koishiseija_upsidedown_tea_seen", "value": true }
+            }
+          ]
+        },
+        {
+          "id": "drink_tea_upside_down",
+          "label": "就着倒挂的姿势把整壶热茶一口闷了，全船提神",
+          "effect_hint": "废料 +3 · 今夜全船修补耗时 -0.30s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 3 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.3, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "倒挂喝光热茶：废料 +3，今夜抢修提速" }
+            },
+            {
+              "type": "set_flag",
+              "params": { "flag": "koishiseija_upsidedown_tea_seen", "value": true }
+            }
+          ]
+        },
+        {
+          "id": "flip_the_table_too",
+          "label": "干脆把茶桌也倒过来贴上天花板，让恶作剧彻底对称",
+          "effect_hint": "废料 -4 · 今夜排水效率 +15%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 4 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -4 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.15, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "茶桌也上天花板：废料 -4，今夜排水更利" }
+            },
+            {
+              "type": "set_flag",
+              "params": { "flag": "koishiseija_upsidedown_tea_seen", "value": true }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

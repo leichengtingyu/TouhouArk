@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_baka_iceberg_drift",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "方方正正的海上冰箱",
+      "body": "海面漂来一块方方正正的巨型淡蓝冰砖，晶莹的冰芯里冻着一整排圆滚滚的青蛙、一串黄铜齿轮、几只密封罐头，还有一枚发着微光的晶石；冰面上歪歪扭扭插着几支冰棱，像是谁给这块天然的冰箱随手插的旗。",
+      "illustration_key": "evt_salvage_baka_iceberg_drift",
+      "speaker_card_id": "",
+      "conditions": [],
+      "options": [
+        {
+          "id": "chip_the_corners",
+          "label": "慢慢敲边角，稳妥取出罐头与齿轮",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 8 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "敲冰取货：废料 +8" }
+            }
+          ]
+        },
+        {
+          "id": "melt_the_core",
+          "label": "动用热工具化开冰芯，抢救那枚晶石",
+          "effect_hint": "废料 -6 · 奉纳玉 +2 · 今夜跳闸阈值 +10%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 6 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -6 }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": 2 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "化冰抢救晶石：废料 -6，奉纳玉 +2，今夜更稳" }
+            }
+          ]
+        },
+        {
+          "id": "cut_clean_ice",
+          "label": "凿下几块干净冰，留作降温备用",
+          "effect_hint": "废料 +3 · 今夜修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 3 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.2, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "凿冰备用：废料 +3，今夜抢修提速" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

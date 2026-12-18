@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_sdm_longtable",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "红魔晚宴：最后一块蛋糕保卫战",
+      "body": "大浪把船舱长餐桌晃成跷跷板。桌尾的蕾米莉亚与芙兰朵露居然为了最后一块草莓蛋糕同时出手抢夺；桌中段的咲夜在满天飞舞的银刀叉、瓷茶壶与倾斜红桌布之间凌空飞扑救场，硬是没让一只茶杯摔碎。",
+      "illustration_key": "evt_trio_sdm_longtable",
+      "speaker_card_id": "remilia",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "remilia"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sakuya"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "extra_rations_for_two_ladies",
+          "label": "多添一份应急干粮安抚两位大小姐",
+          "effect_hint": "废料 -12 · 船体耐久 +22 · 今夜全船修补耗时 -0.25s · 今夜全船排水效率 +15%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 22
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "多添一份应急干粮安抚两位大小姐：废料 -12，船体耐久 +22，今夜全船修补耗时 -0.25s、排水效率 +15%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "melt_flying_silverware_into_plates",
+          "label": "趁乱把飞起来的闲置银餐具熔成修船铁片",
+          "effect_hint": "废料 +30",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 30
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把飞起来的闲置银餐具熔成修船铁片：废料 +30"
+              }
+            }
+          ]
+        },
+        {
+          "id": "steady_table_and_nail_deck",
+          "label": "赶紧稳住餐桌顺手把舱板钉死",
+          "effect_hint": "船体耐久 +20",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 20
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "赶紧稳住餐桌顺手把舱板钉死：船体耐久 +20"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

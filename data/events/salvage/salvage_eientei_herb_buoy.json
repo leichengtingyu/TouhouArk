@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "salvage_eientei_herb_buoy",
+      "speaker_card_id": "",
+      "title": "兔耳提手药箱浮标",
+      "body": "海浪起伏着一座带兔耳提手与月杵木雕的密封药箱浮标，箱盖微敞，露出捆扎整齐的防潮草药包、玻璃药瓶与一卷细铜丝。铜铃随浪轻响，像有人在替它数着航程。",
+      "illustration_key": "evt_salvage_eientei_herb_buoy",
+      "conditions": [],
+      "options": [
+        {
+          "id": "cook_the_soup",
+          "label": "熬一锅驱寒提神汤，分给全船",
+          "effect_hint": "废料 +3 · 今夜修补耗时 -0.30s · 今夜排水效率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 3 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.3, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "分汤驱寒：废料 +3，今夜抢修与排水双升" }
+            }
+          ]
+        },
+        {
+          "id": "stock_the_pharmacy",
+          "label": "把防潮药材与金属封装罐全部入库",
+          "effect_hint": "废料 +9",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 9 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "药材入库：废料 +9" }
+            }
+          ]
+        },
+        {
+          "id": "smoke_the_hold",
+          "label": "用药材给全船做一轮驱寒熏舱",
+          "effect_hint": "废料 -3 · 奉纳玉 +1 · 今夜全船进水速率 -10%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 3 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -3 }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.1, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "驱寒熏舱：废料 -3，奉纳玉 +1，今夜进水减缓" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

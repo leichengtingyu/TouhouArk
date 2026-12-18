@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_alicenitori_puppetpump",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "人偶工坊 × 河童重工：自动化抽水线",
+      "body": "爱丽丝嫌船舱排水太不优雅，荷取嫌人工摇泵效率太低——两位手艺狂人一拍即合，把上海、蓬莱人偶接进了黄铜连杆抽水机里。小人偶们排着整齐方阵疯狂踩脚踏板，场面既高效又莫名诡异。",
+      "illustration_key": "evt_duo_alice_nitori_puppetpump",
+      "speaker_card_id": "alice",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "alice"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "nitori"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "mass_produce_puppet_linkage",
+          "label": "投入铜丝量产人偶驱动连杆",
+          "effect_hint": "废料 -12 · 今夜全船排水效率 +35%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "投入铜丝量产人偶驱动连杆：废料 -12，今夜全船排水效率 +35%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "send_spare_puppets_scavenging",
+          "label": "把多余人偶派去船舷缝隙捡零件",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把多余人偶派去船舷缝隙捡零件：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "stop_overtime_puppets_sew_sails",
+          "label": "叫停过度加班，借人偶顺手缝补帆布",
+          "effect_hint": "船体耐久 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "叫停过度加班，借人偶顺手缝补帆布：船体耐久 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

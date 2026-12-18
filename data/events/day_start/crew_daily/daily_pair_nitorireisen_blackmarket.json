@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_nitorireisen_blackmarket",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "甲板黑市：防水灵药发射器",
+      "body": "趁大家不注意，船上的两位「销售鬼才」在货柜后搭起了黑市摊位。铃仙把压箱底的防晕船药摆成整齐一盘，想一口气甩卖干净；荷取硬是把药丸塞进黄铜防水弹射器里，振振有词说这才是高端货。两人为了分成比例在柜台前吵得不可开交，全船的人都默契地装作没看见。",
+      "illustration_key": "evt_duo_nitori_reisen_blackmarket",
+      "speaker_card_id": "nitori",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "nitori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "buy_the_waterproof_launcher",
+          "label": "买下这台离谱的防水灵药发射器",
+          "effect_hint": "废料 -12 · 今夜全船排水效率 +12% · 今夜全船修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "买下防水灵药发射器：废料 -12，今夜全船排水 +12%、修补提速"
+              }
+            }
+          ]
+        },
+        {
+          "id": "confiscate_the_illegal_stall",
+          "label": "没收非法小摊充公",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "没收黑市摊位：零件与空药瓶全部充公，废料 +16"
+              }
+            }
+          ]
+        },
+        {
+          "id": "take_two_moisture_pills",
+          "label": "换两颗防潮药先稳住心态",
+          "effect_hint": "船体耐久 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 8
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "换两颗防潮药稳住心态：船体耐久 +8"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

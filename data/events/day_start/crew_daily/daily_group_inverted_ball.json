@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_group_inverted_ball",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "倒悬舞会",
+      "body": "圆形舱窗把上下两套重力框进同一幅画：鬼人正邪倒踩在横梁上，郑重其事地行了一个倒立礼；古明地恋跟着翻上去转圈，芙兰笑得直不起腰，小恶魔则死死护着怀里的书，躲着满天乱飞的道具。",
+      "illustration_key": "evt_group_inverted_ball",
+      "speaker_card_id": "seija",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "seija"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koishi"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "applaud_the_upside_down_bow",
+          "label": "为正邪的倒立礼鼓掌",
+          "effect_hint": "灵玉 +2",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 2
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "为正邪的倒立礼鼓掌：恶作剧被正儿八经地认可，灵玉 +2"
+              }
+            }
+          ]
+        },
+        {
+          "id": "flandre_straightens_the_lamp",
+          "label": "让芙兰笑到没力气，帮忙扶正吊灯",
+          "effect_hint": "船体耐久 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 8
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "芙兰笑到没力气，趁机扶正吊灯：船体耐久 +8"
+              }
+            }
+          ]
+        },
+        {
+          "id": "koakuma_blocks_the_flying_props",
+          "label": "让小恶魔用书挡下乱飞的道具",
+          "effect_hint": "今夜全船修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "小恶魔用书挡下乱飞的道具：今晚修补耗时 -0.20s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "swing_upside_down_with_koishi",
+          "label": "和恋一起倒挂转圈",
+          "effect_hint": "废料 -6 · 今夜全船排水效率 +12%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "和恋一起倒挂转圈：废料 -6，舱里乱晃的水反倒被甩干，今夜全船排水效率 +12%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

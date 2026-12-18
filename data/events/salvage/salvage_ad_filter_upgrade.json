@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_ad_filter_upgrade",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "浮夸的金色过滤器",
+      "body": "浪尖上漂来一座浮夸到极点的红金木棚浮台，正中摆着一台镀金黄铜的「超级山寨海水过滤器」，机身上缀满闪光星标和指向天空的大箭头，边冒彩色泡泡边吱吱作响，像在替整片海面做一场最热闹的推销；旁边却只漂着两只老实巴交的旧铁箱。",
+      "illustration_key": "evt_salvage_ad_filter_upgrade",
+      "speaker_card_id": "",
+      "conditions": [],
+      "options": [
+        {
+          "id": "drag_the_gold_machine",
+          "label": "赌一把，把那台闪光金机器拖上船拆解研究",
+          "effect_hint": "奉纳玉 -2 · 废料 +14 · 今夜排水效率 +14%",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 2 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": -2 }
+            },
+            {
+              "type": "add_scrap",
+              "params": { "amount": 14 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.14, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "拆解山寨神器：奉纳玉 -2，废料 +14，今夜排水大增" }
+            }
+          ]
+        },
+        {
+          "id": "take_the_plain_boxes",
+          "label": "不信浮夸广告，老实捞旁边两口旧零件箱",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 7 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "老实捞箱子：废料 +7" }
+            }
+          ]
+        },
+        {
+          "id": "scrape_the_gilt",
+          "label": "只把泡泡里飘出来的镀金边角料刮下来",
+          "effect_hint": "废料 +4 · 今夜跳闸阈值 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 4 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "刮下镀金边角：废料 +4，今夜跳闸阈值提升" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

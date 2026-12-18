@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_flandre_prism_lamp",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "底舱里的水晶翼舞厅",
+      "body": "底舱又潮又暗，木板缝里渗着一层绿霉。芙兰朵露却在这里玩得正欢——她「啪」地展开背后那对七彩水晶翼，把从舱缝漏下的那缕日光折成满舱斑斓光斑，霉木板被烤得直冒白气，湿漉漉的舱底硬是被照成了一座临时舞厅。",
+      "illustration_key": "evt_daily_flandre_prism_lamp",
+      "speaker_card_id": "flandre",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "flandre" }
+        }
+      ],
+      "options": [
+        {
+          "id": "build_a_reflector",
+          "label": "拿几块金属废料架个简易反光板，扩大除湿范围",
+          "effect_hint": "废料 -4 · 今夜全船进水速率 -12%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 4 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -4 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "反光板扩大除湿：废料 -4，今夜进水减缓" }
+            }
+          ]
+        },
+        {
+          "id": "sweep_the_corners",
+          "label": "趁底舱被照得通亮，把角落遗落的零件全扫出来",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 8 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "通亮底舱大扫除：废料 +8" }
+            }
+          ]
+        },
+        {
+          "id": "mount_a_permanent_lamp",
+          "label": "请芙兰把水晶灯固定成常明的底舱值班灯",
+          "effect_hint": "今夜跳闸阈值 +10% · 今夜修补耗时 -0.25s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "水晶值班灯亮起：今夜电力更稳，抢修更快" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

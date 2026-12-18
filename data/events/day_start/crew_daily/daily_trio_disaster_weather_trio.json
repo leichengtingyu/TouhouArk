@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_disaster_weather_trio",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "自机组演习：台风是怎么炼成的",
+      "body": "三人本来只想练一遍「暴风预警演习」：铃仙用红眼发出警报信号，早苗吹起练习小风，琪露诺凑热闹扔了颗冰球——五秒后，整根主桅杆被裹成了带冰碴与幻觉波纹的微型台风眼，符纸与木桶齐飞，连海水都被搅成一圈螺旋。",
+      "illustration_key": "evt_trio_disaster_weather_trio",
+      "speaker_card_id": "sanae",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sanae"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "cirno"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "spin_dry_holds_with_vortex",
+          "label": "顺着螺旋风势狂飙甩干舱水",
+          "effect_hint": "废料 -12 · 今夜全船排水效率 +25%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "顺着螺旋风势狂飙甩干舱水：废料 -12，今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "collect_flotsam_after_storm",
+          "label": "趁风停收集被卷上甲板的海上漂流物",
+          "effect_hint": "废料 +30 · 船体耐久 -8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 30
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -8
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁风停收集被卷上甲板的海上漂流物：废料 +30，帆布受损耐久 -8"
+              }
+            }
+          ]
+        },
+        {
+          "id": "hold_mast_until_wind_dies",
+          "label": "全员抱紧桅杆等风散去",
+          "effect_hint": "今夜全船进水速率 -20%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "全员抱紧桅杆等风散去：今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

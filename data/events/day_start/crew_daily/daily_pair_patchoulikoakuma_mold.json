@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_patchoulikoakuma_mold",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "海上大图书馆（防潮抢救版）",
+      "body": "海风湿气重得离谱，帕秋莉珍藏的魔导书页开始卷边发霉。她捂着嘴咳嗽着发出高危预警，小恶魔一人扛起三座摇摇欲坠的书山在颠簸船舱里极限走钢丝，急得眼泪汪汪。",
+      "illustration_key": "evt_duo_patchouli_koakuma_mold",
+      "speaker_card_id": "patchouli",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "patchouli"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "build_dry_book_shelter",
+          "label": "拨一批干燥木箱和防水油布搭书阁",
+          "effect_hint": "废料 -10 · 今夜全船进水速率 -20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拨木箱油布搭书阁并施放干爽结界：废料 -10，今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "pulp_soggy_paper_into_caulk",
+          "label": "把彻底泡烂的废纸压成堵漏泥浆",
+          "effect_hint": "船体耐久 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把彻底泡烂的废纸压成堵漏泥浆：船体耐久 +14"
+              }
+            }
+          ]
+        },
+        {
+          "id": "tidy_spare_parts_under_books",
+          "label": "顺手帮小恶魔整理出压在书底的备用零件",
+          "effect_hint": "废料 +15",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 15
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "帮小恶魔整理出压在书底的备用零件：废料 +15"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

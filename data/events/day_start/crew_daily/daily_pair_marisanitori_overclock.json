@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "id": "daily_pair_marisanitori_overclock",
+      "speaker_card_id": "marisa",
+      "title": "八卦涡轮超频改造",
+      "body": "魔理沙把冒着星光的迷你八卦炉硬接到荷取的黄铜抽水泵上，搞起了「超频涡轮改造」：管道被蒸汽鼓得圆滚滚，接口处滋滋喷出一圈彩虹色的雾。两人戴着护目镜蹲在甲板上一脸兴奋，谁也没注意到蒸汽正把整间泵房熏成雾室。",
+      "illustration_key": "evt_daily_marisanitori_overclock",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "marisa" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "nitori" }
+        }
+      ],
+      "options": [
+        {
+          "id": "approve_overclock",
+          "label": "批准今夜开启八卦涡轮超频模式",
+          "effect_hint": "奉纳玉 -2 · 今夜排水效率 +18%",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 2 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": -2 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.18, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "超频启动：奉纳玉 -2，今夜排水大增" }
+            }
+          ]
+        },
+        {
+          "id": "strip_the_parts",
+          "label": "赶紧拆掉危险改装，只留多余黄铜零件",
+          "effect_hint": "废料 +9",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 9 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "拆解改装件：废料 +9" }
+            }
+          ]
+        },
+        {
+          "id": "add_a_safety_valve",
+          "label": "让荷取先给超频泵装个安全阀再开",
+          "effect_hint": "废料 -5 · 今夜排水效率 +12% · 今夜跳闸阈值 +8%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 5 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -5 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "加装安全阀：废料 -5，今夜排水与电力双稳" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

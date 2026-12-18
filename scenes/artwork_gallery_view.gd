@@ -92,7 +92,7 @@ func _build_ui() -> void:
 	top_bar.add_theme_constant_override("separation", 12)
 	_list_layer.add_child(top_bar)
 	_title_label = Label.new()
-	_title_label.text = "巨作图鉴"
+	_title_label.text = "名作图鉴"
 	_title_label.add_theme_font_size_override("font_size", 26)
 	_title_label.add_theme_color_override("font_color", Color("e6cf96"))
 	top_bar.add_child(_title_label)

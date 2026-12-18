@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "salvage_hakugyokurou_wreck",
+      "speaker_card_id": "",
+      "title": "樱花枝下的船骸",
+      "body": "一截挂着粉白樱花枝的古旧和风木船残骸顺流漂来。两团圆滚滚、呆萌可爱的小白半灵正死死抱住一只红黑漆木工具匣，拼命不让它沉进水里，脚下却已经没到了船板。",
+      "illustration_key": "evt_salvage_hakugyokurou_wreck",
+      "conditions": [],
+      "options": [
+        {
+          "id": "take_the_tool_case",
+          "label": "温柔接过漆木工具匣，并向半灵道谢",
+          "effect_hint": "废料 +8 · 今夜修补耗时 -0.25s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 8 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "接过工具匣：废料 +8，今夜抢修提速" }
+            }
+          ]
+        },
+        {
+          "id": "salvage_the_planks",
+          "label": "把残骸上完好的樱木船板一并拆回",
+          "effect_hint": "废料 +13",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 13 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "拆取樱木船板：废料 +13" }
+            }
+          ]
+        },
+        {
+          "id": "share_the_rations",
+          "label": "替半灵把工具匣抬上甲板，再分一点干粮",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 8 }
+            },
+                        {
+              "type": "emit_toast",
+              "params": { "message": "抬箱上船：废料 +8" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

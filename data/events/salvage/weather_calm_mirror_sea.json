@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "weather_calm_mirror_sea",
+      "speaker_card_id": "",
+      "title": "绝对无风的镜面海",
+      "body": "罕见的绝对无风镜面海，天空的红日与云层清晰倒映在水面上，海天一色分不清边界。透过琉璃般清澈的海水，能清楚看见水下沉船的黄铜机械与木箱——连最深的那一口都看得见，只是没人敢下去。",
+      "illustration_key": "evt_weather_calm_mirror_sea",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": { "day": 3 }
+        }
+      ],
+      "options": [
+        {
+          "id": "net_the_wreck",
+          "label": "下网精准打捞水下清晰可见的沉船铜件",
+          "effect_hint": "废料 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 14 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "水下打捞：废料 +14" }
+            }
+          ]
+        },
+        {
+          "id": "full_ship_overhaul",
+          "label": "趁风平浪静，做一次彻底的全船检修与保养",
+          "effect_hint": "今夜修补耗时 -0.40s · 今夜全船进水速率 -12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.4, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "全船大检：今夜抢修与防灾双升" }
+            }
+          ]
+        },
+        {
+          "id": "draw_the_sea_water",
+          "label": "舀一桶镜面海水，给全船镇静",
+          "effect_hint": "废料 +3 · 今夜跳闸阈值 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 3 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "镜海镇静：废料 +3，今夜跳闸阈值提升" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_solo_cirno_arithmetic",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 2,
+      "unique_per_run": true,
+      "cooldown_days": 0,
+      "title": "⑨的算术教室",
+      "body": "琪露诺不知从哪儿搬来一整排木桶，在甲板上码成讲台，自己举着算盘权当黑板；浪头一个接一个拍上船舷，算盘珠子却噼里啪啦地自己乱跳。一只青蛙被冻进冰块，成了这堂课唯一的范例——她坚持说九以下的数字不需要教。",
+      "illustration_key": "evt_daily_solo_cirno_arithmetic",
+      "speaker_card_id": "cirno",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "cirno"
+          }
+        },
+        {
+          "type": "min_day",
+          "params": {
+            "day": 3
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "cirno_freezes_the_abacus",
+          "label": "让琪露诺用冰把算盘珠子冻住",
+          "effect_hint": "今夜全船排水效率 +15%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "琪露诺把算盘珠子冻成一条线：舱底积水顺着冰缝排走，今夜全船排水效率 +15%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "barrels_as_desks",
+          "label": "把木桶排成阶梯当教室座椅",
+          "effect_hint": "船体耐久 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 8
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "木桶排成阶梯当座椅：船体耐久 +8"
+              }
+            }
+          ]
+        },
+        {
+          "id": "frogs_as_textbook",
+          "label": "把冻住的青蛙改写成范例教材",
+          "effect_hint": "灵玉 +2",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 2
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "冻青蛙成了唯一范例教材：灵玉 +2"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ice_patch_the_hull",
+          "label": "借琪露诺的冰给舱壁补一层",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借琪露诺的冰给舱壁补一层：废料 -6，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

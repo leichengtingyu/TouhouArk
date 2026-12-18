@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_reimuseija_prank",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "被倒贴的符纸",
+      "body": "舱底的符纸全被贴反了。鬼人正邪倒挂在横梁上，坏笑着把「防漏」符一张张倒贴，符纸竟真的把舱底的水反着抽出一道小水柱；红白巫女额头青筋直跳，举着御币满舱追人，偏偏脚下一滑，差点踩进自己追的那摊水里。",
+      "illustration_key": "evt_daily_reimuseija_prank",
+      "speaker_card_id": "seija",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "reimu" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "seija" }
+        }
+      ],
+      "options": [
+        {
+          "id": "borrow_the_reverse_drain",
+          "label": "顺势借用正邪的「反相排水」歪理",
+          "effect_hint": "奉纳玉 -1 · 今夜排水效率 +15%",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 1 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": -1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.15, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "反相排水歪理生效：奉纳玉 -1，今夜排水大增" }
+            }
+          ]
+        },
+        {
+          "id": "repost_every_charm",
+          "label": "帮红白巫女把符纸全部撕掉重新贴正",
+          "effect_hint": "废料 +3 · 今夜进水速率 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 3 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.1, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "符纸全部贴正：废料 +3，今夜进水减缓" }
+            }
+          ]
+        },
+        {
+          "id": "play_along_once",
+          "label": "陪着正邪再倒贴一回（受控胡闹）",
+          "effect_hint": "废料 +5 · 今夜修补耗时 -0.20s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 5 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.2, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "倒贴一整轮：废料 +5，今夜抢修提速" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

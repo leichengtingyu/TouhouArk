@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_scarlet_library_chase",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "红魔海上图书馆：螺旋楼梯大追捕",
+      "body": "魔理沙这次居然一口气抱走了五本大部头，踩着木楼梯扶手一路火花带闪电向下狂飙；小恶魔在后面边哭边追差点滚下台阶，帕秋莉靠在二楼围栏上气喘吁吁地往下甩出五彩元素弹拦截。",
+      "illustration_key": "evt_trio_scarlet_library_chase",
+      "speaker_card_id": "marisa",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "marisa"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "patchouli"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "stop_marisa_charge_security_fee",
+          "label": "帮红魔图书馆拦下魔理沙并收“保全费”",
+          "effect_hint": "废料 +26 · 船体耐久 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 26
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 8
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "帮红魔图书馆拦下魔理沙并收保全费：废料 +26，帕秋莉顺手修复舱板耐久 +8"
+              }
+            }
+          ]
+        },
+        {
+          "id": "magic_dust_into_pump",
+          "label": "趁乱让魔理沙把多余魔法粉尘倒进水泵",
+          "effect_hint": "废料 -10 · 今夜全船排水效率 +35%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把多余魔法粉尘倒进水泵：废料 -10，今夜全船排水效率 +35%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "mediate_and_nail_staircase",
+          "label": "赶紧把两人劝和，先把摇晃的楼梯钉牢",
+          "effect_hint": "船体耐久 +20",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 20
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "赶紧把两人劝和，把摇晃的楼梯钉牢：船体耐久 +20"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

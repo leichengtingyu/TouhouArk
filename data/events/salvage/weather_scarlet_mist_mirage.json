@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "weather_scarlet_mist_mirage",
+      "speaker_card_id": "",
+      "title": "绯红海雾里的钟楼",
+      "body": "浓重的绯红海雾里若隐若现一座漂浮的西洋钟楼剪影，铜钟连响都听不见，只有船舷上凝满的微甜赤色露珠说明这雾并不寻常。漂流木影在雾中影绰重叠，像有什么东西正隔着红雾打量这艘船。",
+      "illustration_key": "evt_weather_scarlet_mist_mirage",
+      "conditions": [
+        {
+          "type": "forecast_has_chip",
+          "params": { "chip_type": "exposed_roof_inflow" }
+        },
+        {
+          "type": "min_day",
+          "params": { "day": 2 }
+        }
+      ],
+      "options": [
+        {
+          "id": "salvage_through_the_mist",
+          "label": "趁红雾遮蔽，顺手打捞近处飘过的洋馆构件",
+          "effect_hint": "废料 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 12 }
+            },
+                        {
+              "type": "emit_toast",
+              "params": { "message": "雾中拾荒：废料 +12" }
+            }
+          ]
+        },
+        {
+          "id": "condense_the_mist",
+          "label": "紧闭舷窗收集雾气凝水，稳定电路",
+          "effect_hint": "今夜跳闸阈值 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "收集凝水：今夜跳闸阈值提升" }
+            }
+          ]
+        },
+        {
+          "id": "cool_the_circuits",
+          "label": "用舷窗凝水给全船电路做一次冷敷",
+          "effect_hint": "今夜全船进水速率 -12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "凝水冷敷：今夜进水减缓" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

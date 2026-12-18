@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_youmusakuya_kitchen",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "极限切菜对决",
+      "body": "咲夜端出一盘晶莹剔透的刺身，妖梦在案板前收刀入鞘，半灵举着小托盘在旁边转圈——两位对刀工都极为讲究的剑士兼厨师，在狭小的船舱厨房里较起了劲，把一桌海鲜切成了艺术品。",
+      "illustration_key": "evt_daily_duo_youmu_sakuya_kitchen",
+      "speaker_card_id": "youmu",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sakuya"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "举办海鲜晚宴提振士气",
+          "effect_hint": "废料 -8 · 今夜全船修补耗时 -0.25s · 今夜全船排水效率 +15%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "举办海鲜晚宴提振士气：废料 -8，今夜全船修补耗时 -0.25s、排水效率 +15%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "让两人顺手削一批防漏木楔",
+          "effect_hint": "船体耐久 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让两人顺手削一批防漏木楔：船体耐久 +16"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "把雕花鱼骨海货拿去换料",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把雕花鱼骨海货拿去换料：废料 +18"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

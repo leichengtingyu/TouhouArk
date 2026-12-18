@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_solo_meiling_gate_nap",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "舱门倚柱打盹",
+      "body": "舱门边那根最稳的木柱成了红美铃的午睡专座。她抱着手臂靠柱打盹，帽徽在日光里一闪一闪，脚边散着几圈松脱的旧绳子，海浪怎么摇都吵不醒她。",
+      "illustration_key": "evt_daily_solo_meiling_gate_nap",
+      "speaker_card_id": "meiling",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "meiling"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "叫醒她做一轮抗浪巡检",
+          "effect_hint": "今夜全船进水速率 -20%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "叫醒她做一轮抗浪巡检：今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "先让她睡饱，精力充沛搬运漂木",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "先让她睡饱，精力充沛搬运漂木：废料 +16"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "顺手把门边滑落的旧绳子扎紧补船",
+          "effect_hint": "船体耐久 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "顺手把门边滑落的旧绳子扎紧补船：船体耐久 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

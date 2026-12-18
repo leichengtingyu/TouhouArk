@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_blade_thread_precision",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "精密手艺组：刀、剑与丝线的艺术",
+      "body": "大浪拍上来一条巨型韧皮海怪与一捆烂木帆。三位对精密度有着病态执着的船员围住大木桌——咲夜银刀飞舞削木楔，妖梦寒光一闪切海鲜，爱丽丝指挥人偶穿针锁边，半柱香不到就将烂材变成了艺术品级的船体补丁与满桌豪华加餐。",
+      "illustration_key": "evt_trio_blade_thread_precision",
+      "speaker_card_id": "alice",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "alice"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sakuya"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "install_artisan_waterproof_wedges",
+          "label": "把艺术品级防水木楔全装上船壳",
+          "effect_hint": "废料 -10 · 船体耐久 +28 · 今夜全船修补耗时 -0.35s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 28
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把艺术品级防水木楔全装上船壳：废料 -10，船体耐久 +28，今夜全船修补耗时 -0.35s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "sell_extra_sails_and_fish",
+          "label": "把多余精致手工帆布与鱼肉高价换料",
+          "effect_hint": "废料 +32",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 32
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把多余精致手工帆布与鱼肉高价换料：废料 +32"
+              }
+            }
+          ]
+        },
+        {
+          "id": "feast_on_carved_seafood",
+          "label": "先吃一顿雕花海鲜大餐全员提神",
+          "effect_hint": "今夜全船修补耗时 -0.25s · 今夜全船排水效率 +15%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.15,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "先吃一顿雕花海鲜大餐全员提神：今夜全船修补耗时 -0.25s、排水效率 +15%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

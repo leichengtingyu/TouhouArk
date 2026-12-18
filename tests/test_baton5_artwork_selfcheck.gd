@@ -204,7 +204,7 @@ func _on_placement_rejected(reason: StringName, _cell: Vector2i, _size: Vector2i
 	_last_reject_reason = reason
 
 
-## 5.1B：首次获得巨作会经 call_deferred 弹出奇观演出；同步测试里手动触发该延迟调用并关闭，
+## 5.1B：首次获得名作会经 call_deferred 弹出奇观演出；同步测试里手动触发该延迟调用并关闭，
 ## 避免模态锁阻塞后续事件/建造断言。
 func _drain_artwork_wonder(game: Node) -> void:
 	var modal: ArtworkModal = game.get("_artwork_modal") as ArtworkModal
@@ -1760,7 +1760,7 @@ func _test_frontend_wonder_and_origins() -> void:
 		and str(hit.get("title", "")) != "" and hit.get("card", null) is Dictionary \
 		and bool(hit.get("first_global", false)) and art.get_owned_ids().has(first_id) \
 		and store.is_unlocked(String(first_id)),
-		"B13 前置：首次打捞命中巨作（返回 artwork_id/first_global/card 且永久图鉴解锁）")
+		"B13 前置：首次打捞命中名作（返回 artwork_id/first_global/card 且永久图鉴解锁）")
 	_check(bool(game.get("_presentation_transition")) and not modal.is_open() \
 		and bool(game.call("is_event_modal_open")) and is_zero_approx(float(game.call("get_effective_sim_dt", 0.5))),
 		"B13 首次获得先进入奇观交接过渡态：推迟到下一帧、期间 sim_dt == 0 且输入被阻塞")
@@ -1770,7 +1770,7 @@ func _test_frontend_wonder_and_origins() -> void:
 		and modal.get_wonder_artwork_id() == first_id and modal.is_wonder_tween_active() \
 		and heading != null and heading.text == ArtworkModal.WONDER_HEADING_TEXT \
 		and modal.get_wonder_detail().get_title_text() == str(hit.get("title", "")),
-		"B13 延迟帧打开 WONDER 奇观：id/标题正确、标题「巨作重现」、入场 Tween 激活")
+		"B13 延迟帧打开 WONDER 奇观：id/标题正确、标题「名作重现」、入场 Tween 激活")
 	_push_key(vp, KEY_ESCAPE)
 	_check(not modal.is_open() and not bool(game.call("is_event_modal_open")) \
 		and is_equal_approx(float(game.call("get_effective_sim_dt", 0.5)), 0.5) \
@@ -1779,7 +1779,7 @@ func _test_frontend_wonder_and_origins() -> void:
 	# —— B14 非首获 Toast ——
 	art.acquired.emit(TITANIC_ID, false)
 	_check(hud.is_artwork_toast_visible() \
-		and hud.get_artwork_toast_text() == "打捞到巨作《泰坦尼克号》，可在白昼挂入舱内装饰框" \
+		and hud.get_artwork_toast_text() == "打捞到名作《泰坦尼克号》，可在白昼挂入舱内装饰框" \
 		and not modal.is_open() and not bool(game.call("is_event_modal_open")),
 		"B14 非首获 Toast：文案正确、非模态不打断且不开奇观")
 	hud.call("_tick_artwork_toast", 5.0)
@@ -1787,7 +1787,7 @@ func _test_frontend_wonder_and_origins() -> void:
 		"B14 Toast 超时自动隐藏并清空文本")
 	# —— B15 事件弹窗阻塞奇观 ——
 	var fixture: Dictionary = {
-		"id": "b15_probe_event", "title": "巨作展示层探针", "body": "仅用于验证奇观排队。",
+		"id": "b15_probe_event", "title": "名作展示层探针", "body": "仅用于验证奇观排队。",
 		"pool": "salvage", "weight": 1, "conditions": [],
 		"options": [{"id": "ack", "label": "知道了"}, {"id": "later", "label": "稍后再说"}],
 	}
@@ -1801,7 +1801,7 @@ func _test_frontend_wonder_and_origins() -> void:
 	_check(not modal.is_open() and not bool(game.get("_presentation_transition")) and not bool(game.get("_presentation_scheduled")) \
 		and queue.size() == 1 and str((queue[0] as Dictionary).get("kind", "")) == "wonder" \
 		and StringName(str((queue[0] as Dictionary).get("id", ""))) == HOLLOW_ID,
-		"B15 事件弹窗打开时获得首获巨作：不弹奇观、不入过渡态，仅入队 1 条")
+		"B15 事件弹窗打开时获得首获名作：不弹奇观、不入过渡态，仅入队 1 条")
 	ev.close_modal_without_option()
 	_check(not ev.is_modal_open() and not modal.is_open() \
 		and bool(game.get("_presentation_transition")) and bool(game.get("_presentation_scheduled")) \
@@ -1819,14 +1819,14 @@ func _test_frontend_wonder_and_origins() -> void:
 	queue = game.get("_artwork_presentations")
 	_check(not modal.is_open() and not bool(game.get("_presentation_transition")) and queue.size() == 1 \
 		and StringName(str((queue[0] as Dictionary).get("id", ""))) == MATRIX_ID,
-		"B16 蓝图模态显示时首获巨作先入队等待（不弹、不入过渡态）")
+		"B16 蓝图模态显示时首获名作先入队等待（不弹、不入过渡态）")
 	bp.hide()
 	bp.changed.emit()
 	_check(not modal.is_open() and bool(game.get("_presentation_transition")) and bool(game.get("_presentation_scheduled")),
 		"B16 蓝图模态隐藏（changed）后进入过渡态并延迟排帧")
 	game.call("_deferred_present_wonder")
 	_check(modal.is_open() and modal.get_mode() == ArtworkModal.Mode.WONDER and modal.get_wonder_artwork_id() == MATRIX_ID,
-		"B16 延迟帧后 WONDER 打开对应巨作")
+		"B16 延迟帧后 WONDER 打开对应名作")
 	modal.close_all()
 	# —— B17 同一记 Esc 只关蓝图，不误关下一帧奇观 ——
 	bp.show()
@@ -2006,7 +2006,7 @@ func _test_frontend_wonder_and_origins() -> void:
 # ———————————————————————— 5.1B B24–B36 模态冻结与输入锁 ————————————————————————
 
 func _test_frontend_freeze_and_input_lock() -> void:
-	print("[Baton5 B24-B36 巨作模态冻结与输入锁]")
+	print("[Baton5 B24-B36 名作模态冻结与输入锁]")
 	var game: Node = _spawn_game(9504, _tmp_path("frontend_freeze.json"))
 	var cycle: GameCycle = game.get("_cycle") as GameCycle
 	var flood: FloodSystem = game.get("_flood") as FloodSystem
@@ -2153,22 +2153,22 @@ func _test_frontend_gallery_entries() -> void:
 	var store: ArtGalleryStore = nav_game.call("get_art_gallery") as ArtGalleryStore
 	var reg_total: int = reg.get_enabled_ids().size()
 	var vp: Viewport = get_viewport()
-	_check(nav != null and nav.is_title() and reg_total == 6, "B37 前置：主界面以标题态打开（6 幅启用巨作）")
+	_check(nav != null and nav.is_title() and reg_total == 6, "B37 前置：主界面以标题态打开（6 幅启用名作）")
 	_check(nav != null and nav_game.process_mode == Node.PROCESS_MODE_DISABLED \
 		and bool(nav_game.get("_navigation_blocked")) and nav.process_mode == Node.PROCESS_MODE_ALWAYS \
 		and int(nav.layer) == 110,
 		"B38 前置：导航阻塞沙盒进程（DISABLED）；导航覆盖层自身 PROCESS_MODE_ALWAYS / layer 110")
 	# —— B37 标题页入口 ——
 	var title_btn: Button = _find_named_button(nav, "TitleGallery") if nav != null else null
-	_check(title_btn != null and title_btn.text == "巨作图鉴" and not title_btn.disabled,
-		"B37 标题页存在可点的「巨作图鉴」按钮")
+	_check(title_btn != null and title_btn.text == "名作图鉴" and not title_btn.disabled,
+		"B37 标题页存在可点的「名作图鉴」按钮")
 	if title_btn != null:
 		title_btn.pressed.emit()
 	var gv: ArtworkGalleryView = nav.get_gallery_view() if nav != null else null
 	_check(nav.is_gallery() and gv != null and gv.is_open() and nav._curtain.visible == false \
 		and gv.get_progress_text() == "已解锁 0 / 6" and gv.get_unlocked_count() == 0 \
 		and gv.get_total_count() == reg_total,
-		"B37 标题页点「巨作图鉴」：进入 GALLERY 覆盖层、隐藏幕布、进度「已解锁 0 / 6」")
+		"B37 标题页点「名作图鉴」：进入 GALLERY 覆盖层、隐藏幕布、进度「已解锁 0 / 6」")
 	_check(gv != null and gv.can_process() and gv.get("_store") == store and gv.get("_registry") == reg,
 		"B37 宿主进程 DISABLED 时图鉴视图仍可处理（ALWAYS 继承）且复用宿主注册表与图鉴存储")
 	if gv != null and gv.is_open():
@@ -2179,14 +2179,14 @@ func _test_frontend_gallery_entries() -> void:
 	# —— B38 系统菜单入口 ——
 	nav.show_menu()
 	var menu_btn: Button = _find_named_button(nav, "MenuGallery")
-	_check(menu_btn != null and menu_btn.text == "巨作图鉴" and not menu_btn.disabled \
+	_check(menu_btn != null and menu_btn.text == "名作图鉴" and not menu_btn.disabled \
 		and not nav.is_title() and not nav.is_gallery() and nav._curtain.visible == true,
-		"B38 系统菜单页存在「巨作图鉴」按钮")
+		"B38 系统菜单页存在「名作图鉴」按钮")
 	if menu_btn != null:
 		menu_btn.pressed.emit()
 	var menu_gv: ArtworkGalleryView = nav.get_gallery_view()
 	_check(nav.is_gallery() and menu_gv != null and menu_gv.is_open() and nav._curtain.visible == false,
-		"B38 系统菜单点「巨作图鉴」：进入同一图鉴覆盖层")
+		"B38 系统菜单点「名作图鉴」：进入同一图鉴覆盖层")
 	var blocked_ok: bool = nav_game.process_mode == Node.PROCESS_MODE_DISABLED \
 		and bool(nav_game.get("_navigation_blocked"))
 	var film_tab: Button = menu_gv.get_category_button(ArtworkCardRegistry.CATEGORY_FILM_TV) if menu_gv != null else null
@@ -2261,17 +2261,17 @@ func _test_frontend_gallery_entries() -> void:
 	var row: Node = hud.get("_row") as Node
 	var main_btn: Button = hud.get("_main_button") as Button
 	var timer_btn: Button = hud.get("_timer_toggle_button") as Button
-	_check(gallery_btn != null and gallery_btn.name == &"ArtworkGalleryButton" and gallery_btn.text == "巨作图鉴" \
+	_check(gallery_btn != null and gallery_btn.name == &"ArtworkGalleryButton" and gallery_btn.text == "名作图鉴" \
 		and not gallery_btn.disabled and row != null and main_btn != null and timer_btn != null \
 		and gallery_btn.get_index() == timer_btn.get_index() + 1 and gallery_btn.get_index() == main_btn.get_index() - 1,
-		"B39 HUD 顶栏「巨作图鉴」按钮存在，位于计时按钮与主按钮之间")
+		"B39 HUD 顶栏「名作图鉴」按钮存在，位于计时按钮与主按钮之间")
 	if gallery_btn != null:
 		gallery_btn.pressed.emit()
 	var hgv: ArtworkGalleryView = modal.get_gallery_view()
 	_check(modal.is_open() and modal.get_mode() == ArtworkModal.Mode.GALLERY and hgv != null and hgv.is_open() \
 		and _stack_matches(modal.get_screen_stack(), ["gallery"]) and bool(game.call("is_event_modal_open")) \
 		and is_zero_approx(float(game.call("get_effective_sim_dt", 1.0))),
-		"B39 局内点 HUD「巨作图鉴」：统一模态宿主以 GALLERY 模式打开并冻结模拟")
+		"B39 局内点 HUD「名作图鉴」：统一模态宿主以 GALLERY 模式打开并冻结模拟")
 	_check(hgv != null and hgv.get("_store") == store2 and hgv.get("_registry") == reg2 \
 		and hgv.get_progress_text() == "已解锁 0 / 6",
 		"B39 局内图鉴复用同一份永久图鉴存储（初始「已解锁 0 / 6」）")
@@ -2280,7 +2280,7 @@ func _test_frontend_gallery_entries() -> void:
 		"B39 图鉴解锁写入宿主同一存储后视图实时刷新（「已解锁 1 / 6」）")
 	# —— B40 三分类 ——
 	var expect_labels: Dictionary = {
-		ArtworkCardRegistry.CATEGORY_CLASSICAL: "古典名作",
+		ArtworkCardRegistry.CATEGORY_CLASSICAL: "美术巨作",
 		ArtworkCardRegistry.CATEGORY_FILM_TV: "电影与电视",
 		ArtworkCardRegistry.CATEGORY_VIDEO_GAME: "电子游戏",
 	}
@@ -2295,7 +2295,7 @@ func _test_frontend_gallery_entries() -> void:
 		tab.pressed.emit()
 		if hgv.get_selected_category() != cat or hgv.get_grid_item_count() != reg2.get_category_ids(cat).size():
 			tabs_count_ok = false
-	_check(tabs_text_ok, "B40 三分类页签文案：古典名作 / 电影与电视 / 电子游戏")
+	_check(tabs_text_ok, "B40 三分类页签文案：美术巨作 / 电影与电视 / 电子游戏")
 	_check(tabs_count_ok, "B40 三分类页签点击切换：当前分类与网格条目数同注册表一致")
 	# —— B41 未解锁占位不可泄露 ——
 	hgv.select_category(ArtworkCardRegistry.CATEGORY_FILM_TV)
@@ -2367,7 +2367,7 @@ func _test_frontend_gallery_entries() -> void:
 		and _stack_matches(modal.get_screen_stack(), ["gallery", "gallery_detail"]) \
 		and modal.get_mode() == ArtworkModal.Mode.GALLERY \
 		and detail.get_title_text() == str(luoshen_card2.get("title", "")) \
-		and detail.get_category_text() == "古典名作" \
+		and detail.get_category_text() == "美术巨作" \
 		and detail.get_epigraph_text() == str(luoshen_card2.get("epigraph", "")) \
 		and detail.get_modifier_lines().size() == expected_mods.size() \
 		and detail.get_modifier_text() == " / ".join(mod_parts) \

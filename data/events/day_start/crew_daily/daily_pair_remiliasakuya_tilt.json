@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_remiliasakuya_tilt",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "40 度海浪下的绝对优雅红茶",
+      "body": "一阵侧浪把木船掀得几乎横躺在水面上，木桶箱子哗啦啦全往船尾滑。唯有红魔馆主仆完全无视重力——蕾米莉亚淡定扶稳帽子坐在钉死的木椅上，咲夜以反人类倾角单脚定身，硬是倒出一条笔直不洒半滴的红茶弧线。",
+      "illustration_key": "evt_duo_remilia_sakuya_tilt",
+      "speaker_card_id": "remilia",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "remilia"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sakuya"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "learn_sakuya_balance_art",
+          "label": "请教咲夜这套重心稳船绝学",
+          "effect_hint": "废料 -8 · 今夜全船进水速率 -20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "请教咲夜重心稳船绝学：废料 -8，今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "count_slid_barrels_for_scrap",
+          "label": "趁木桶滑成一堆顺手清点废料",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁木桶滑成一堆顺手清点废料：废料 +18"
+              }
+            }
+          ]
+        },
+        {
+          "id": "reinforce_tilted_chair_and_rail",
+          "label": "顺手加固歪斜的甲板椅和船舷",
+          "effect_hint": "船体耐久 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "顺手加固歪斜的甲板椅和船舷：船体耐久 +14"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

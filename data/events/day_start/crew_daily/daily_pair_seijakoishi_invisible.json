@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_seijakoishi_invisible",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "悬梁偷拆螺母组",
+      "body": "正邪倒挂在横梁上，一颗颗拧下连接木梁的螺母，自以为神不知鬼不觉；恋恋却在下面哼着歌，顺手把掉下来的铜件一个个递进自己的帽子里——等两人反应过来，整根横梁已经松得吱呀作响。",
+      "illustration_key": "evt_daily_duo_seija_koishi_invisible",
+      "speaker_card_id": "seija",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "seija"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koishi"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "顺藤摸瓜搜出被藏起的铜件",
+          "effect_hint": "废料 +26 · 船体耐久 -7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 26
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -7
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "顺藤摸瓜搜出被藏起的铜件：废料 +26，但船体松动耐久 -7"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "趁没闯大祸赶紧拧紧木梁",
+          "effect_hint": "船体耐久 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁没闯大祸赶紧拧紧木梁：船体耐久 +16"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "分块小点心把两人哄开",
+          "effect_hint": "今夜全船排水效率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "分块小点心把两人哄开：今夜全船排水效率 +12%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

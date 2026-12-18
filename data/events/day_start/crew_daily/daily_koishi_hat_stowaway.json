@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_koishi_hat_stowaway",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "帽子先生的口袋",
+      "body": "甲板上丢了一堆扳手、铜螺母和不知谁家的瓶盖。找了一圈才发现源头——古明地恋把宽檐黑帽倒扣在甲板上，正哗啦啦往外倒零件：铜螺母、碎贝壳、一枚亮晶晶的螺帽，还有一个连她自己都叫不出名字的漂流物。她蹲在一旁一脸无辜，仿佛「帽子先生」才是失主。",
+      "illustration_key": "evt_daily_koishi_hat_stowaway",
+      "speaker_card_id": "koishi",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "koishi" }
+        }
+      ],
+      "options": [
+        {
+          "id": "ask_the_hat_to_return",
+          "label": "好声好气请「帽子先生」把工具归位",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 7 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "工具全部归位：废料 +7" }
+            }
+          ]
+        },
+        {
+          "id": "buy_the_lucky_trinket",
+          "label": "用一点奉纳玉换她藏在帽檐最深处的幸运小物",
+          "effect_hint": "奉纳玉 -1 · 废料 +3 · 今夜排水效率 +14%",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 1 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": -1 }
+            },
+            {
+              "type": "add_scrap",
+              "params": { "amount": 3 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.14, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "换到幸运小物：奉纳玉 -1，废料 +3，今夜排水更利" }
+            }
+          ]
+        },
+        {
+          "id": "sort_the_drift_junk",
+          "label": "把这一堆漂流物按大小分门别类上架",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 8 }
+            },
+                        {
+              "type": "emit_toast",
+              "params": { "message": "漂流物分类上架：废料 +8" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

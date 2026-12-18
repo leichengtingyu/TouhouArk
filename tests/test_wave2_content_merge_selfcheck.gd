@@ -8,7 +8,7 @@ const PILLAR := &"keel_pillar_1x2"
 const BASE := Vector2i(10, 8)
 const MID := Vector2i(10, 6)
 const TOP := Vector2i(10, 4)
-const ORPHANS := ["evt_daily_remilia_koishi_raft", "evt_daily_satori_flandre_chest",
+const ADOPTED := ["evt_daily_remilia_koishi_raft", "evt_daily_satori_flandre_chest",
 	"evt_daily_satori_koishi_deck", "evt_special_quartet_sunset_tea"]
 const PAIRS := {
 	"pair_reimari": [["reimu", "marisa"], ["crew.repair_speed", "crew.move_speed"]],
@@ -136,7 +136,7 @@ func _events() -> void:
 	var used := {}
 	var ids := {}
 	_check(entries.errors.is_empty() and registry.get_last_load_errors().is_empty()
-		and entries.cards.size() == 27 + 65 + 7 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival events, zero loader errors")
+		and entries.cards.size() == 27 + 65 + 7 + 125 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival + 125 Baton 7B events, zero loader errors")
 	for raw: Dictionary in entries.cards:
 		var data := registry.get_card(StringName(raw.id))
 		var key: String = raw.illustration_key
@@ -147,8 +147,8 @@ func _events() -> void:
 			"illustration resolves at 800×450 " + raw.id)
 		used[key] = true
 		ids[raw.id] = true
-	_check(index.size() == 77 and index.keys().all(func(key: String) -> bool: return used.has(key))
-		and modal.get_illustration_duplicates().is_empty(), "77 used event illustrations, no orphan or duplicate key")
+	_check(index.size() == 202 and index.keys().all(func(key: String) -> bool: return used.has(key))
+		and modal.get_illustration_duplicates().is_empty(), "202 used event illustrations, no orphan or duplicate key")
 	var image_files: Array[String] = []
 	EventModal._collect_image_files_recursive("res://assets/sprites/events", "", image_files)
 	_check(image_files.size() == index.size() and image_files.all(func(file: String) -> bool:
@@ -156,10 +156,10 @@ func _events() -> void:
 		"each raw event image is the sole file selected for its key")
 	_check(manifest.event_illustrations.keys().all(func(key: String) -> bool:
 		return used.has(key) and index.get(key) == manifest.event_illustrations[key])
-		and manifest.event_illustrations.size() == index.size(), "all 77 event paths are declared and resolve")
-	for orphan: String in ORPHANS:
-		_check(not index.has(orphan) and not manifest.event_illustrations.has(orphan)
-			and not manifest.sprites.has(orphan), "excluded orphan " + orphan)
+		and manifest.event_illustrations.size() == index.size(), "all 202 event paths are declared and resolve")
+	for adopted: String in ADOPTED:
+		_check(index.has(adopted) and manifest.event_illustrations.has(adopted) and used.has(adopted),
+			"adopted orphan key now wired to a real card " + adopted)
 	_check(FileAccess.get_sha256("res://data/events/salvage/touhou_satori.json") ==
 		"94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310"
 		and FileAccess.get_sha256("res://assets/sprites/events/special/evt_crew_satori_arrival.png") ==

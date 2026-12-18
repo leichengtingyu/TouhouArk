@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_sanaecirno_hailstorm",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "人工造雪奇迹（失控版）",
+      "body": "早苗想呼风唤雨降场凉爽小雨给甲板降温，顺手拉琪露诺来帮个小忙——结果一个招风、一个狂冻，两股力量在船中央拧出了一根直捅天际的巨大冰雹龙卷。琪露诺站在冰柱顶上乐得挥手，早苗在碎冰堆旁抱头傻眼，这雨是彻底降不下来了。",
+      "illustration_key": "evt_duo_sanae_cirno_hailstorm",
+      "speaker_card_id": "sanae",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "sanae"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "cirno"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "collect_hail_ice_for_seams",
+          "label": "趁机收集冰晶补船缝",
+          "effect_hint": "今夜全船进水速率 -18%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 0
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.18,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁机收集冰晶补船缝：今夜全船进水速率 -18%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "cast_nets_into_updraft",
+          "label": "顺着上升气流抛洒渔网",
+          "effect_hint": "废料 +18 · 船体耐久 -4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 18
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -4
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "渔网卷回大量海上杂物：废料 +18，船体震损耐久 -4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wake_sanae_to_dispel_wind",
+          "label": "敲醒早苗立刻散风",
+          "effect_hint": "船体耐久 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "敲醒早苗立刻散风：船体耐久 +10"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

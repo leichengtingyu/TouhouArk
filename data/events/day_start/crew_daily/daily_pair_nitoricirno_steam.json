@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_nitoricirno_steam",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "冷凝方案：过冷铜锅奇案",
+      "body": "船舱里的蒸汽辅助泵烧得通体发红，荷取急忙请琪露诺来「稍微降点温」。谁料琪露诺一个喷嚏下去，滚烫的黄铜锅炉与结满靛蓝冰刺的排气管当场顶牛——整间舱室下起了一场热水冰雾雨，连阀门都在咝咝冒白汽。",
+      "illustration_key": "evt_duo_nitori_cirno_steam",
+      "speaker_card_id": "nitori",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "nitori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "cirno"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "distill_drain_with_thermal_gap",
+          "label": "利用温差强行做简易蒸馏排水",
+          "effect_hint": "废料 -8 · 今夜全船排水效率 +20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借温差搭起简易蒸馏排水：废料 -8，今夜全船排水效率 +20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "salvage_brittle_rust_and_ice",
+          "label": "敲下脆化锈铁与冰渣回收",
+          "effect_hint": "废料 +16 · 船体耐久 -4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 16
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -4
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "敲下脆化锈铁与冰渣回收：废料 +16，船体震伤耐久 -4"
+              }
+            }
+          ]
+        },
+        {
+          "id": "close_valve_natural_anneal",
+          "label": "赶紧关阀自然退火",
+          "effect_hint": "船体耐久 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "赶紧关阀自然退火：船体耐久 +10"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

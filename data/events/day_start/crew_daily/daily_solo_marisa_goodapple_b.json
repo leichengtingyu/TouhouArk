@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_solo_marisa_goodapple_b",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 2,
+      "unique_per_run": true,
+      "cooldown_days": 0,
+      "title": "GOOD APPLE：会发光的苹果",
+      "body": "魔理沙把摊子直接搬上了甲板：一枚会发光的苹果悬在黑白相间的绸缎之间，胶片放映机绕着她一圈圈地转，把她每个动作都剪成一格一格的画面。白色团子从四面八方涌来，每一只都举着小盘子，排队等着分苹果。",
+      "illustration_key": "evt_daily_solo_marisa_goodapple_b",
+      "speaker_card_id": "marisa",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "marisa"
+          }
+        },
+        {
+          "type": "min_day",
+          "params": {
+            "day": 3
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "goodapple_seen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "marisa_swallows_the_apple",
+          "label": "让魔理沙把苹果一口吞下去",
+          "effect_hint": "灵玉 +2",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 2
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "魔理沙一口吞下发光苹果：灵玉 +2"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "goodapple_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "collect_the_film_strips",
+          "label": "把散落的胶片全卷起来当防水布",
+          "effect_hint": "废料 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 14
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "卷起散落胶片当防水布：废料 +14"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "goodapple_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "light_the_lantern",
+          "label": "点亮魔理沙的灯笼，照住夜路",
+          "effect_hint": "今夜全船进水速率 -12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "魔理沙的灯笼照亮夜路：今夜全船进水速率 -12%"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "goodapple_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "put_the_white_mobs_to_work",
+          "label": "让白色团子们去搬木桶",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "白色团子们排队搬木桶：废料 -6，今夜全船修补耗时 -0.20s"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "goodapple_seen",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

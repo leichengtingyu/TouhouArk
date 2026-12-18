@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_solo_okuu_sun_drying",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "小太阳暴晒晾衣日",
+      "body": "难得出了大太阳，阿空兴冲冲地举起控制棒造出一颗暖烘烘的小太阳，把全船湿漉漉的被单和旧布卷摊在甲板上晒。她晒得开心，脚下的木板却开始隐隐发烫。",
+      "illustration_key": "evt_daily_solo_okuu_sun_drying",
+      "speaker_card_id": "utsuho",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "utsuho"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "趁高温顺便烘掉底舱潮气",
+          "effect_hint": "船体耐久 -4 · 今夜全船排水效率 +25%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -4
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.25,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁高温顺便烘掉底舱潮气：微烫耐久 -4，今夜全船排水效率 +25%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "把晒干的闲置旧布卷回收变废为宝",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把晒干的闲置旧布卷回收变废为宝：废料 +16"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "赶紧提醒她收起太阳避免引燃绳索",
+          "effect_hint": "船体耐久 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "赶紧提醒她收起太阳避免引燃绳索：船体耐久 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

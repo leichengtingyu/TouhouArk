@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_solo_alice_night_mending",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "挑灯人偶缝帆夜",
+      "body": "夜里主帆被风撕开一道口子，爱丽丝挑着一盏小灯坐在帆布旁，金线在指尖微微发亮。一队小人偶排成整齐的一列，踩着针脚在裂缝上缝出一条工整的海浪补丁。",
+      "illustration_key": "evt_daily_solo_alice_night_mending",
+      "speaker_card_id": "alice",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "alice"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "追加丝线废料全帆加固",
+          "effect_hint": "废料 -8 · 船体耐久 +18 · 今夜全船修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 18
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "追加丝线废料全帆加固：废料 -8，船体耐久 +18，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "把裁下来的旧帆布打包回收",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 16
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把裁下来的旧帆布打包回收：废料 +16"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "让小人偶们值班排查漏缝",
+          "effect_hint": "今夜全船进水速率 -12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "让小人偶们值班排查漏缝：今夜全船进水速率 -12%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

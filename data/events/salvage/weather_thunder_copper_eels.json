@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "weather_thunder_copper_eels",
+      "speaker_card_id": "",
+      "title": "电鳗绕着船底打转",
+      "body": "乌云压顶、电光在云缝里闪个不停。几条发着淡蓝微光的圆眼睛小电鳗贴着船底黄铜铆钉好奇地转圈，每转一圈，舱里的灯泡就跟着闪一下——它们把雷云的电，当成了可以玩耍的东西。",
+      "illustration_key": "evt_weather_thunder_copper_eels",
+      "conditions": [
+        {
+          "type": "forecast_has_chip",
+          "params": { "chip_type": "periodic_power_surge" }
+        },
+        {
+          "type": "min_day",
+          "params": { "day": 2 }
+        }
+      ],
+      "options": [
+        {
+          "id": "tap_the_eels",
+          "label": "临时接根铜线，借电鳗微电给电容补能",
+          "effect_hint": "废料 -4 · 今夜跳闸阈值 +16%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 4 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -4 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 16, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "借电补能：废料 -4，今夜跳闸阈值大幅提升" }
+            }
+          ]
+        },
+        {
+          "id": "gently_chase_them",
+          "label": "敲打船板，温柔驱离电鳗，保电路平安",
+          "effect_hint": "废料 +3 · 今夜跳闸阈值 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 3 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "驱离电鳗：废料 +3，今夜电力更稳" }
+            }
+          ]
+        },
+        {
+          "id": "keep_them_aboard",
+          "label": "把电鳗请进舱里当活体避雷针",
+          "effect_hint": "奉纳玉 -1 · 奉纳玉 +2 · 今夜修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 1 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": -1 }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": 2 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.2, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "养电鳗避雷：奉纳玉净 +1，今夜抢修提速" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

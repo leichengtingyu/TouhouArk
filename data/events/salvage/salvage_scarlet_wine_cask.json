@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "salvage_scarlet_wine_cask",
+      "speaker_card_id": "",
+      "title": "漂来的巨型橡木酒桶",
+      "body": "一只比人还高的深红橡木大酒桶箍着金色蝙蝠纹铜带，在海面上滚来滚去。塞口冒出甜甜的红茶与浆果香气，混着海腥味一路飘散；铜箍上那只展翅蝙蝠被浪打得一闪一闪。",
+      "illustration_key": "evt_salvage_scarlet_wine_cask",
+      "conditions": [],
+      "options": [
+        {
+          "id": "open_the_cask",
+          "label": "启封与全船小酌，暖身提士气",
+          "effect_hint": "废料 +6 · 今夜修补耗时 -0.35s · 今夜排水效率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 6 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.35, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "全船小酌：废料 +6，今夜状态极佳" }
+            }
+          ]
+        },
+        {
+          "id": "strip_the_hoops",
+          "label": "不碰桶内不明液体，直接拆下橡木板与铜箍",
+          "effect_hint": "废料 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 10 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "拆解酒桶：废料 +10" }
+            }
+          ]
+        },
+        {
+          "id": "scoop_a_spoonful",
+          "label": "只舀一勺红茶浆果汁当药引",
+          "effect_hint": "废料 +3 · 今夜跳闸阈值 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 3 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "舀一勺药引：废料 +3，今夜跳闸阈值提升" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "weather_typhoon_chime_eye",
+      "speaker_card_id": "",
+      "title": "台风眼里的一小片晴天",
+      "body": "狂风暴雨骤然撕开一小片湛蓝风眼。半空里漫天旋舞着清脆作响的玻璃风铃碎片与彩色飘带，海面短暂浮出一串木箱——风暴把最值钱的东西推到眼前，又在下一秒准备全部收回去。",
+      "illustration_key": "evt_weather_typhoon_chime_eye",
+      "conditions": [
+        {
+          "type": "forecast_has_chip",
+          "params": { "chip_type": "periodic_hazard_burst" }
+        },
+        {
+          "type": "min_day",
+          "params": { "day": 4 }
+        }
+      ],
+      "options": [
+        {
+          "id": "grab_the_crates",
+          "label": "抓住风眼短短几分钟，火速抢捞浮箱",
+          "effect_hint": "废料 +13",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 13 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "风眼抢捞：废料 +13" }
+            }
+          ]
+        },
+        {
+          "id": "tighten_the_ship",
+          "label": "趁风停，抓紧复紧全船螺栓与甲板卡扣",
+          "effect_hint": "今夜修补耗时 -0.35s · 今夜全船进水速率 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.35, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.1, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "抢紧船体：今夜抢修提速，进水减缓" }
+            }
+          ]
+        },
+        {
+          "id": "collect_the_chimes",
+          "label": "收集风眼里打转的玻璃风铃碎片",
+          "effect_hint": "废料 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+                        {
+              "type": "add_scrap",
+              "params": { "amount": 10 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "收集风铃碎片：废料 +10" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

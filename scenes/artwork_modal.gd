@@ -1,6 +1,6 @@
 class_name ArtworkModal
 extends Control
-## 5.1B 局内统一巨作弹窗宿主：奇观演出（WONDER）/ 装饰框挂画面板（FRAME）/
+## 5.1B 局内统一名作弹窗宿主：奇观演出（WONDER）/ 装饰框挂画面板（FRAME）/
 ## 全屏鉴赏（PREVIEW）/ 永久图鉴（GALLERY）。
 ## 全屏铺满、弹窗开启时 _input 吞掉全部按键（仅 Esc 弹出一层返回栈），鼠标点击由全屏 STOP 控件在 GUI 阶段消化。
 
@@ -10,22 +10,22 @@ signal closed
 
 enum Mode { CLOSED, WONDER, FRAME, PREVIEW, GALLERY }
 
-const WONDER_HEADING_TEXT: String = "巨作重现"
+const WONDER_HEADING_TEXT: String = "名作重现"
 const WONDER_HINT_TEXT: String = "点击继续 · Esc"
 const FRAME_HEADING_TEXT: String = "舱内装饰框"
 const FRAME_EMPTY_TEXT: String = "此装饰框尚未挂画"
-const FRAME_INFO_EMPTY_TEXT: String = "空框 · 打捞到巨作后可在白昼挂入此处"
-const FRAME_NIGHT_LOCK_TEXT: String = "夜间航行中，装饰框暂时锁定。可鉴赏巨作，白昼后可免费更换。"
-const FRAME_INVENTORY_FORMAT: String = "本局已打捞巨作（已拥有 %d / 总启用数 %d）"
+const FRAME_INFO_EMPTY_TEXT: String = "空框 · 打捞到名作后可在白昼挂入此处"
+const FRAME_NIGHT_LOCK_TEXT: String = "夜间航行中，装饰框暂时锁定。可鉴赏名作，白昼后可免费更换。"
+const FRAME_INVENTORY_FORMAT: String = "本局已打捞名作（已拥有 %d / 总启用数 %d）"
 
 ## 挂载 / 卸载失败的清晰中文提示（与 ArtworkSystem._result 的 reason 键一一对应）。
 const RESULT_MESSAGES: Dictionary = {
-	&"phase_locked": "夜间航行中，装饰框暂时锁定。可鉴赏巨作，白昼后可免费更换。",
+	&"phase_locked": "夜间航行中，装饰框暂时锁定。可鉴赏名作，白昼后可免费更换。",
 	&"invalid_frame": "这不是可用的装饰框。",
-	&"unknown_artwork": "未知的巨作。",
-	&"disabled_artwork": "该巨作当前未启用。",
-	&"not_owned": "尚未打捞到这幅巨作。",
-	&"already_mounted": "这幅巨作已挂在其他装饰框上。",
+	&"unknown_artwork": "未知的名作。",
+	&"disabled_artwork": "该名作当前未启用。",
+	&"not_owned": "尚未打捞到这幅名作。",
+	&"already_mounted": "这幅名作已挂在其他装饰框上。",
 }
 
 const BACKDROP_WONDER: Color = Color(0.024, 0.043, 0.086, 0.90)
@@ -816,7 +816,7 @@ func _refresh_frame_panel() -> void:
 	_frame_inventory_title.text = FRAME_INVENTORY_FORMAT % [owned.size(), _registry.get_enabled_ids().size()]
 	if owned.is_empty():
 		var none_label: Label = Label.new()
-		none_label.text = "本局尚未打捞到巨作。"
+		none_label.text = "本局尚未打捞到名作。"
 		none_label.add_theme_color_override("font_color", Color(0.62, 0.66, 0.74))
 		_frame_list.add_child(none_label)
 		return

@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_group_komeiji_sunset_tea",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "地灵殿的落日茶桌",
+      "body": "落日斜进船尾的圆桌，觉支着下巴看破一切却不说破；古明地恋趁人不备悄悄把最后那只茶杯挪到自己面前；阿燐背过身去憋笑，肩膀一抖一抖；阿空却还一脸认真地拎着壶，一圈一圈地给空杯续茶。",
+      "illustration_key": "evt_group_komeiji_sunset_tea",
+      "speaker_card_id": "satori",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "satori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koishi"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "utsuho"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "komeiji_sunset_tea_seen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "pretend_not_to_see",
+          "label": "装作没看见，把点心推过去",
+          "effect_hint": "灵玉 +2",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 2
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "装作没看见并送上点心：恋的谢礼，灵玉 +2"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "komeiji_sunset_tea_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "orin_brings_a_plate_of_cakes",
+          "label": "让阿燐端上一整盘点心",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "阿燐端上一整盘点心：废料 -6，甜点堵住的缝隙补起来快，今夜全船修补耗时 -0.20s"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "komeiji_sunset_tea_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "utsuho_moves_the_table_outside",
+          "label": "请阿空把茶桌挪到船尾看落日",
+          "effect_hint": "今夜全船进水速率 -12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.12,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "阿空把茶桌挪到船尾：避开了迎风面，今夜全船进水速率 -12%"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "komeiji_sunset_tea_seen",
+                "value": true
+              }
+            }
+          ]
+        },
+        {
+          "id": "put_the_cup_back",
+          "label": "把被挪走的茶杯悄悄摆回原位",
+          "effect_hint": "灵玉 +3",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 3
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把茶杯摆回原位：觉在桌下悄悄塞来三枚灵玉，灵玉 +3"
+              }
+            },
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "komeiji_sunset_tea_seen",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

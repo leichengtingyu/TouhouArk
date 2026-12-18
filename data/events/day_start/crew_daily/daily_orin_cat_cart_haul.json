@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_orin_cat_cart_haul",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "猫车极限过弯",
+      "body": "湿木头、废铁和成堆海草在猫车里堆成一座小山，阿燐却推得飞快——猫耳竖得笔直，车轮在湿甲板上划出一道漂亮的弧线，几缕淡蓝小鬼火从车斗边蹦出来替她照路，遇到浪头也不减速，只在转弯时甩出一声「呀嘿」。",
+      "illustration_key": "evt_daily_orin_cat_cart_haul",
+      "speaker_card_id": "orin",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "orin" }
+        }
+      ],
+      "options": [
+        {
+          "id": "oil_the_axles",
+          "label": "给猫车轮轴抹油，顺带清运积水通道",
+          "effect_hint": "今夜修补耗时 -0.25s · 今夜排水效率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "轮轴上油通道清理：今夜抢修提速、排水更利" }
+            }
+          ]
+        },
+        {
+          "id": "dump_the_cart",
+          "label": "直接把这车战利品全倒进仓库分拣",
+          "effect_hint": "废料 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 10 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "猫车倾倒分拣：废料 +10" }
+            }
+          ]
+        },
+        {
+          "id": "sort_seaweed_and_wood",
+          "label": "帮她把海草与湿木头分开堆码",
+          "effect_hint": "废料 +9",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 9 }
+            },
+                        {
+              "type": "emit_toast",
+              "params": { "message": "分堆完毕：废料 +9" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_yukari_gap_parcel",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 25,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "从隙间掉下来的木盒",
+      "body": "半空中毫无预兆地裂开一道八云紫的隙间——斜长的黑紫梭形裂缝，两端各系一只鲜红蝴蝶结，缝里挤着三四只白底红瞳的诡异眼睛，正齐刷刷往下盯；一只缠满注连绳、缀着小铜铃的神秘木盒从缝里掉出来，甲板边的海鸥吓得炸起了毛。",
+      "illustration_key": "evt_salvage_yukari_gap_parcel",
+      "speaker_card_id": "",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": { "day": 6 }
+        }
+      ],
+      "options": [
+        {
+          "id": "pay_the_shipping_fee",
+          "label": "规规矩矩投几枚奉纳玉，当跨海邮费签收木盒",
+          "effect_hint": "奉纳玉 -3 · 废料 +12 · 今夜修补耗时 -0.35s · 今夜进水速率 -12%",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 3 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": -3 }
+            },
+            {
+              "type": "add_scrap",
+              "params": { "amount": 12 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.35, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "签收跨海包裹：奉纳玉 -3，废料 +12，今夜全船状态极佳" }
+            }
+          ]
+        },
+        {
+          "id": "pick_up_the_cord",
+          "label": "装作没看见隙间，只捡掉落的麻绳与外框木板",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 5 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "只捡地上的麻绳木板：废料 +5" }
+            }
+          ]
+        },
+        {
+          "id": "tie_on_a_bell",
+          "label": "替隙间把木盒系上铜铃与注连绳再收下",
+          "effect_hint": "奉纳玉 -1 · 奉纳玉 +2 · 今夜排水效率 +14%",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 1 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": -1 }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": 2 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.14, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "系铃签收：奉纳玉净 +1，今夜排水更利" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

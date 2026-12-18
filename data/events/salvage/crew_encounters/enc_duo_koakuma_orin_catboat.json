@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "enc_duo_koakuma_orin_catboat",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 5,
+      "unique_per_run": true,
+      "cooldown_days": 4,
+      "title": "书山独轮双体船",
+      "body": "小恶魔推着载满旧书的独轮车，阿燐推着猫车，两辆车被麻绳绑成一条摇摇晃晃的「双体船」漂在浪上。鬼火在书堆旁飘来飘去，纸页被海风吹得哗啦响，阿燐还顺手把漂过的废铁往车上丢。",
+      "illustration_key": "evt_enc_duo_koakuma_orin_catboat",
+      "speaker_card_id": "koakuma",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_1",
+          "label": "用废料加固她俩的绑书绳",
+          "effect_hint": "废料 -10 · 船体耐久 +16 · 奉纳玉 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 16
+              }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "用废料加固绑书绳：废料 -10，船体耐久 +16，奉纳玉 +1"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_2",
+          "label": "趁过弯捡走甩落的杂物废铁",
+          "effect_hint": "废料 +22 · 船体耐久 -7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 22
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -7
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁过弯捡走甩落的杂物废铁：废料 +22，猫车刮擦船舷耐久 -7"
+              }
+            }
+          ]
+        },
+        {
+          "id": "opt_3",
+          "label": "换取鬼火驱潮干燥包",
+          "effect_hint": "废料 -6 · 今夜全船排水效率 +10%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.1,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "换取鬼火驱潮干燥包：废料 -6，今夜全船排水效率 +10%"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

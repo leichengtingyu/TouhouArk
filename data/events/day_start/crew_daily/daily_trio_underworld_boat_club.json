@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_underworld_boat_club",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "幽冥盘账会：船上到底谁归谁管？",
+      "body": "深夜纸灯笼微晃，地底大管家觉端坐矮案拨着算盘，清点船上的漂泊怨灵与失物清单；阿燐趴在案边兴奋补充目击记录；村纱跪坐一旁陪笑，脚后却拼命藏着刚从沉船捞起来的一只私藏酒桶。",
+      "illustration_key": "evt_trio_underworld_boat_club",
+      "speaker_card_id": "satori",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "satori"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "murasa"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "mind_read_hidden_wreck_goods",
+          "label": "凭觉的读心术精准追回隐藏沉船货",
+          "effect_hint": "废料 +32",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 32
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "凭觉的读心术精准追回隐藏沉船货：废料 +32"
+              }
+            }
+          ]
+        },
+        {
+          "id": "arrange_ghost_night_shift",
+          "label": "合理编排幽灵值夜排班",
+          "effect_hint": "废料 -10 · 今夜全船修补耗时 -0.30s · 今夜全船排水效率 +20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.3,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "合理编排幽灵值夜排班：废料 -10，今夜全船修补耗时 -0.30s、排水效率 +20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "patch_leaks_in_good_mood",
+          "label": "趁气氛和睦顺手修补船底漏缝",
+          "effect_hint": "船体耐久 +22",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 22
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "趁气氛和睦顺手修补船底漏缝：船体耐久 +22"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

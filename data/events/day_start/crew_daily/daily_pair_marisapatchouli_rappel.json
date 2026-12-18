@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_marisapatchouli_rappel",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "高空速借：一直借到船沉为止",
+      "body": "帕秋莉刚把几本绝版防潮魔导书锁进上层干货舱，魔理沙就顺着帆索倒吊滑降下来精准伸手。帕秋莉端着热茶眼皮都没抬，指尖顺手凝起一发水箭，精准瞄准了那根承重绳。",
+      "illustration_key": "evt_duo_marisa_patchouli_rappel",
+      "speaker_card_id": "marisa",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "marisa"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "patchouli"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "steady_rope_and_grab_supplies",
+          "label": "帮魔理沙稳住绳子顺手顺点干货",
+          "effect_hint": "废料 +20 · 船体耐久 -5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 20
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -5
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "帮魔理沙稳住绳子顺手顺点干货：废料 +20，闹腾过头磕伤舱顶耐久 -5"
+              }
+            }
+          ]
+        },
+        {
+          "id": "back_patchouli_cut_the_rope",
+          "label": "支持帕秋莉一箭割绳维护藏书权",
+          "effect_hint": "废料 -8 · 今夜全船进水速率 -20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "支持帕秋莉一箭割绳维护藏书权：废料 -8，防潮结界加固，今夜全船进水速率 -20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "invite_both_down_for_tea_and_repair",
+          "label": "把两人一起劝下来喝茶补船",
+          "effect_hint": "船体耐久 +10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把两人一起劝下来喝茶补船：船体耐久 +10"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

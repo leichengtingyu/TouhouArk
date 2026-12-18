@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_pair_reimukoakuma_deficit",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "午夜赤字对账会：穷人与打工人",
+      "body": "风暴夜里，全船最头疼财务的两位不约而同凑到了一起：灵梦对着空空如也、连蜘蛛都搬家的赛钱箱叹气，小恶魔抱着一摞高过头顶的「船体破损与藏书受潮赔偿清单」拨着算盘眼泪汪汪，一盏小油灯把两人的苦脸照得清清楚楚。",
+      "illustration_key": "evt_duo_reimu_koakuma_deficit",
+      "speaker_card_id": "reimu",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "reimu"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "chip_in_scrap_to_balance_books",
+          "label": "凑点私房废料帮两人平一平账",
+          "effect_hint": "废料 -10 · 今夜全船修补耗时 -0.30s · 今夜全船排水效率 +20%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.3,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "凑点私房废料帮两人平账：废料 -10，今夜全船修补耗时 -0.30s、排水效率 +20%"
+              }
+            }
+          ]
+        },
+        {
+          "id": "audit_dead_corners_by_ledger",
+          "label": "按小恶魔的精明账本清查船舱死角",
+          "effect_hint": "废料 +20",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 20
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "按小恶魔的精明账本清查船舱死角：废料 +20"
+              }
+            }
+          ]
+        },
+        {
+          "id": "chop_old_ledger_board_for_hull",
+          "label": "干脆把旧木账板劈了拿去补船",
+          "effect_hint": "船体耐久 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把旧木账板劈了拿去补船：船体耐久 +12"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

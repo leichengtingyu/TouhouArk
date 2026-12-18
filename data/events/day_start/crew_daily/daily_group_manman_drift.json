@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_group_manman_drift",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 2,
+      "unique_per_run": true,
+      "cooldown_days": 0,
+      "title": "自机组的馒馒来",
+      "body": "船身不知怎地被浪推歪了，全船的人只好各自抱着一只木桶随波漂流；白团子在浪里翻着跟头，馒头一样的家伙们却稳得很，还不忘把茶壶端平了慢慢倒——海上漂流的第一课，显然是别把茶洒了。",
+      "illustration_key": "evt_group_manman_drift",
+      "speaker_card_id": "",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 3
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "hold_the_barrels_tight",
+          "label": "让所有人抱紧木桶别散开",
+          "effect_hint": "船体耐久 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 8
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "全员抱紧木桶：船体耐久 +8"
+              }
+            }
+          ]
+        },
+        {
+          "id": "rescue_the_white_mobs",
+          "label": "把海里的白色团子全捞上船",
+          "effect_hint": "灵玉 +2",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 2
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把海里的白色团子全捞上船：灵玉 +2"
+              }
+            }
+          ]
+        },
+        {
+          "id": "barrels_as_buoys",
+          "label": "拆木桶当浮具加固舷侧",
+          "effect_hint": "废料 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 12
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拆木桶当浮具加固舷侧：废料 +12"
+              }
+            }
+          ]
+        },
+        {
+          "id": "dry_the_wet_supplies",
+          "label": "把泡湿的补给摊开晾干",
+          "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "把泡湿的补给摊开晾干：废料 -6，今夜全船修补耗时 -0.20s"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

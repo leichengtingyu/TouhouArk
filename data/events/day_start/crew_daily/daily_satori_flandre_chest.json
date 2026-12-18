@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_satori_flandre_chest",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "芙兰盯着宝箱的那道亮光",
+      "body": "甲板边，觉的第三只眼一睁，就读到了芙兰朵露此刻脑子里那团几乎要点着箱子的火苗——满箱刚捞上来的铜件、齿轮与彩色宝石在午后的光里晃眼，而芙兰已经一屁股坐在箱沿上，两只眼睛亮得像水晶灯，指尖正一下、一下地往金属上凑。觉额角冒着汗，赶紧伸手去拦。",
+      "illustration_key": "evt_daily_satori_flandre_chest",
+      "speaker_card_id": "satori",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "satori" }
+        },
+        {
+          "type": "crew_onboard",
+          "params": { "card_id": "flandre" }
+        }
+      ],
+      "options": [
+        {
+          "id": "bribe_with_sweets",
+          "label": "端一盘点心哄走芙兰，先把箱子搬进库房",
+          "effect_hint": "奉纳玉 -2 · 今夜全船进水速率 -10%",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 2 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": -2 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.1, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "点心奏效：奉纳玉 -2，今夜进水减缓" }
+            }
+          ]
+        },
+        {
+          "id": "let_her_smash_it",
+          "label": "由着芙兰拆箱——反正她迟早要拆",
+          "effect_hint": "废料 +12 · 今夜排水效率 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 12 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": -0.1, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "芙兰拆箱大丰收：废料 +12，今夜排水略受影响" }
+            }
+          ]
+        },
+        {
+          "id": "read_the_mind_together",
+          "label": "让觉把芙兰的心思念出来，两人一起分拣",
+          "effect_hint": "废料 +6 · 今夜跳闸阈值 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 6 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "读心加分拣：废料 +6，今夜跳闸阈值提升" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

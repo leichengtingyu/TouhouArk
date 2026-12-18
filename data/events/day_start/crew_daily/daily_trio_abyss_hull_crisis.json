@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "daily_trio_abyss_hull_crisis",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "异端与沉渊：午夜拆船研讨会",
+      "body": "暴雨将至的前夜，底舱里三个最不该凑到一起的家伙围着一块船底木板开起了秘密会议。正邪蹲在油灯旁，怂恿说只要把船底戳个洞就能看见海底的星星；恋恋连连点头，芙兰已经举起莱瓦汀，认真找起了船体的「目」。",
+      "illustration_key": "evt_trio_abyss_hull_crisis",
+      "speaker_card_id": "seija",
+      "conditions": [
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "koishi"
+          }
+        },
+        {
+          "type": "crew_onboard",
+          "params": {
+            "card_id": "seija"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "bribe_with_spare_parts",
+          "label": "紧急投喂零件转移火力",
+          "effect_hint": "废料 -18 · 船体耐久 +25 · 今夜全船修补耗时 -0.35s",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 18
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -18
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 25
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "紧急投喂零件：废料 -18，船体耐久 +25，今夜全船修补大幅提速"
+              }
+            }
+          ]
+        },
+        {
+          "id": "vent_on_floating_debris",
+          "label": "引导她们向船外浮木发泄",
+          "effect_hint": "废料 +35 · 船体耐久 -10",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 35
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": -10
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "浮木被炸成满天木料：废料 +35，船体震损耐久 -10"
+              }
+            }
+          ]
+        },
+        {
+          "id": "lecture_all_night_and_split_them",
+          "label": "连夜训话，强行把三人拆伙",
+          "effect_hint": "无消耗 · 三人暂时拆伙",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "连夜训话强行拆伙：三人暂且散伙，今夜无事发生"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

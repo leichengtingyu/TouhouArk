@@ -255,17 +255,17 @@ func _test_evolution_cards() -> void:
 # —— 3. 7 张新登船事件卡 + 7 张登船插图 ——
 
 func _test_arrival_cards() -> void:
-	print("[7A.3 7 张新登船事件卡 / 7 张登船插图 / 事件注册表 99 卡]")
+	print("[7A.3 7 张新登船事件卡 / 7 张登船插图 / 事件注册表 224 卡（7B 合流后）]")
 	var registry := EventCardRegistry.new()
-	_check("event registry loads 78 packs / 99 cards with zero errors",
-		registry.load_from_file() and registry.get_loaded_files().size() == 78
-		and registry.get_card_count() == 99 and registry.get_last_load_errors().is_empty())
+	_check("event registry loads 203 packs / 224 cards with zero errors",
+		registry.load_from_file() and registry.get_loaded_files().size() == 203
+		and registry.get_card_count() == 224 and registry.get_last_load_errors().is_empty())
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
 	var modal := EventModal.new()
 	add_child(modal)
 	modal.setup()
 	var index: Dictionary = modal.rebuild_illustration_index()
-	_check("illustration index has 77 unique entries", index.size() == 77
+	_check("illustration index has 202 unique entries", index.size() == 202
 		and modal.get_illustration_duplicates().is_empty())
 	for id: String in NEW_IDS:
 		var pack_path := "res://data/events/milestone/crew_unlock/%s.json" % id
@@ -312,10 +312,10 @@ func _arrival_shape_ok(card: Dictionary, id: String) -> bool:
 # —— 4. art_manifest / 35 张五态精灵 / 7 张专武图 ——
 
 func _test_manifest_and_sprites() -> void:
-	print("[7A.4 art_manifest 163 sprites / 77 illustrations / 35 五态 + 7 专武贴图]")
+	print("[7A.4 art_manifest 163 sprites / 202 illustrations / 35 五态 + 7 专武贴图]")
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
 	_check("manifest sprites count 163 (121 + 35 crew + 7 weapons)", manifest.sprites.size() == 163)
-	_check("manifest event_illustrations count 77 (70 + 7 arrivals)", manifest.event_illustrations.size() == 77)
+	_check("manifest event_illustrations count 202 (70 + 7 arrivals + 125 baton7B)", manifest.event_illustrations.size() == 202)
 	var lib := CrewArtLibrary.new()
 	var loaded: int = lib.load_from_manifest()
 	_check("CrewArtLibrary loads all 163 manifest sprites without duplicate warnings",
