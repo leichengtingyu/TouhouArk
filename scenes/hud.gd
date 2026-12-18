@@ -42,6 +42,8 @@ const ALERT_BUFFER_TEXT: String = "过载保护缓冲最长 %.1fs，请降低故
 signal repair_requested
 ## HUD 请求撤销白昼建造/拆除（由场景接到 BuildController.request_undo）。
 signal undo_requested
+## HUD 顶栏「巨作图鉴」按钮被点击（由场景决定打开条件，仅运行中且未被阻塞时打开）。
+signal artwork_gallery_requested
 
 var _catalog: Dictionary = {}
 var _cycle: GameCycle = null
@@ -62,6 +64,11 @@ var _main_button: Button = null
 var _timer_toggle_button: Button = null
 var _repair_button: Button = null
 var _undo_button: Button = null
+var _artwork_gallery_button: Button = null
+var _artwork_toast_panel: PanelContainer = null
+var _artwork_toast_label: Label = null
+var _artwork_toast_timer: float = 0.0
+var _artwork_toast_message: String = ""
 
 ## HUD 自己缓存一份状态，用于修船按钮的可用性判定与首帧主动刷新。
 var _hull: int = 0
@@ -212,6 +219,12 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_timer_toggle_button.pressed.connect(_on_toggle_day_timer)
 	_row.add_child(_timer_toggle_button)
 
+	_artwork_gallery_button = _make_button("巨作图鉴")
+	_artwork_gallery_button.name = "ArtworkGalleryButton"
+	_artwork_gallery_button.tooltip_text = "查看已发现与未发现的巨作收藏"
+	_artwork_gallery_button.pressed.connect(func() -> void: artwork_gallery_requested.emit())
+	_row.add_child(_artwork_gallery_button)
+
 	_main_button = _make_button("跳过阶段")
 	_main_button.custom_minimum_size = Vector2(MAIN_BUTTON_MIN_WIDTH, 0.0)
 	_main_button.pressed.connect(_on_force_phase)
@@ -254,6 +267,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_build_crew_strip()
 	_build_day_actions()
 	_build_event_modal()
+	_build_artwork_toast()
 
 	if _cycle != null:
 		_phase = _cycle.phase
@@ -523,6 +537,76 @@ func _process(delta: float) -> void:
 	if _crew_strip != null and _crew_strip.visible:
 		_crew_strip.refresh_status_dots()
 	_tick_weather_warning(delta)
+	_tick_artwork_toast(delta)
+
+
+## 轻量非模态 Toast：非首次获得巨作时无打断提示，不占模态锁、不拦输入。
+func show_artwork_toast(message: String, duration: float = 4.5) -> void:
+	if _artwork_toast_panel == null:
+		_build_artwork_toast()
+	_artwork_toast_message = message
+	_artwork_toast_timer = maxf(duration, 0.1)
+	if _artwork_toast_label != null:
+		_artwork_toast_label.text = message
+	if _artwork_toast_panel != null:
+		_artwork_toast_panel.modulate.a = 1.0
+		_artwork_toast_panel.visible = true
+
+
+func get_artwork_toast_text() -> String:
+	return _artwork_toast_message
+
+
+func is_artwork_toast_visible() -> bool:
+	return _artwork_toast_panel != null and _artwork_toast_panel.visible
+
+
+func get_artwork_gallery_button() -> Button:
+	return _artwork_gallery_button
+
+
+func _build_artwork_toast() -> void:
+	if _artwork_toast_panel != null:
+		return
+	_artwork_toast_panel = PanelContainer.new()
+	_artwork_toast_panel.name = "ArtworkToast"
+	_artwork_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_artwork_toast_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_artwork_toast_panel.offset_left = -300
+	_artwork_toast_panel.offset_right = 300
+	_artwork_toast_panel.offset_top = -126
+	_artwork_toast_panel.offset_bottom = -82
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.09, 0.14, 0.92)
+	style.border_color = Color("8f7b54")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(10)
+	_artwork_toast_panel.add_theme_stylebox_override("panel", style)
+	_artwork_toast_label = Label.new()
+	_artwork_toast_label.name = "ArtworkToastLabel"
+	_artwork_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_artwork_toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_artwork_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_artwork_toast_label.add_theme_font_size_override("font_size", 15)
+	_artwork_toast_label.add_theme_color_override("font_color", Color("ffe0a6"))
+	_artwork_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_artwork_toast_panel.add_child(_artwork_toast_label)
+	_artwork_toast_panel.visible = false
+	add_child(_artwork_toast_panel)
+	if _event_modal != null:
+		move_child(_artwork_toast_panel, _event_modal.get_index())
+
+
+func _tick_artwork_toast(delta: float) -> void:
+	if _artwork_toast_panel == null or not _artwork_toast_panel.visible:
+		return
+	_artwork_toast_timer = maxf(_artwork_toast_timer - delta, 0.0)
+	if _artwork_toast_timer <= 0.0:
+		_artwork_toast_panel.visible = false
+		_artwork_toast_message = ""
+	elif _artwork_toast_timer < 0.5:
+		_artwork_toast_panel.modulate.a = _artwork_toast_timer / 0.5
 
 
 ## 状态栏当前显示的文本（自检与调试用）。

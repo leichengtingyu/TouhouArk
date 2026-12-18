@@ -104,18 +104,21 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 				if grid.is_platform(p) or (y < deck.window_row and not grid.is_air_cell(p) and grid.get_cell_type(p) != GridModel.CellType.WINDOW):
 					return &"open_sky"
 	if card.slot_layer != GridModel.SLOT_WALL_MOUNT or size.y > 1:
-		for x in range(cell.x, box.end.x):
-			var support := Vector2i(x, bottom)
-			if grid.is_platform(support):
-				if card.allows_platform_pass:
+		# 室内纯壁挂（no_floor_support_required）：免除脚底甲板/平台支撑要求；
+		# 下方逐格 is_built_column_at 仍强制两格都位于已建成室内舱室背景墙内（拒绝船外空气/露天屋顶）。
+		if not card.traits.has(M2DeckOps.TRAIT_NO_FLOOR_SUPPORT_REQUIRED):
+			for x in range(cell.x, box.end.x):
+				var support := Vector2i(x, bottom)
+				if grid.is_platform(support):
+					if card.allows_platform_pass:
+						continue
+					if card.weight_class != "light" or size != Vector2i.ONE:
+						return &"platform_capacity"
 					continue
-				if card.weight_class != "light" or size != Vector2i.ONE:
-					return &"platform_capacity"
-				continue
-			if bottom != deck.floor_row:
-				return M2DeckOps.ERR_WRONG_ROW
-			if not ops.has_floor_below(support):
-				return &"flat_support" if size.x == 2 else M2DeckOps.ERR_NO_SUPPORT
+				if bottom != deck.floor_row:
+					return M2DeckOps.ERR_WRONG_ROW
+				if not ops.has_floor_below(support):
+					return &"flat_support" if size.x == 2 else M2DeckOps.ERR_NO_SUPPORT
 	for y in range(box.position.y, box.end.y):
 		for x in range(box.position.x, box.end.x):
 			var p := Vector2i(x, y)
@@ -127,8 +130,30 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 				return &"crossing_platform"
 			if grid.ladders.has(p) and (not card.passable or size.y > 1):
 				return M2DeckOps.ERR_LADDER_WELL
+	var strict_overlap := _strict_furniture_overlap(grid, box, card, ignore_id)
+	if not strict_overlap.is_empty():
+		return strict_overlap
 	var reason := grid.check_placement(cell, size, card.slot_layer, step, ignore_id)
 	return &"shared_deck" if step < 0 and reason == GridModel.REASON_OCCUPIED else reason
+
+
+## 严格独占（no_furniture_overlap）防叠格：
+## 带词条的家具不得与任何其他家具（地面/地垫/壁挂等所有槽位）同格；
+## 反向同样成立：其他家具也不得叠放到已带该词条的家具所占格内。
+static func _strict_furniture_overlap(grid: GridModel, box: Rect2i, card: BlockDefinition,
+		ignore_id: int) -> StringName:
+	var strict_new: bool = card.traits.has(M2DeckOps.TRAIT_NO_FURNITURE_OVERLAP)
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			for occupant: GridModel.Occupant in grid.get_occupants_at(Vector2i(x, y)):
+				if occupant == null or occupant.id == ignore_id:
+					continue
+				if strict_new or occupant.has_trait(M2DeckOps.TRAIT_NO_FURNITURE_OVERLAP):
+					return GridModel.REASON_OCCUPIED
+				var occ_card: BlockDefinition = grid.block_rules.get(occupant.block_type) as BlockDefinition
+				if occ_card != null and occ_card.traits.has(M2DeckOps.TRAIT_NO_FURNITURE_OVERLAP):
+					return GridModel.REASON_OCCUPIED
+	return &""
 
 
 static func _exterior_zone_at(grid: GridModel, ops: M2DeckOps, cell: Vector2i, bottom: int) -> String:

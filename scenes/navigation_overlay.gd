@@ -1,11 +1,13 @@
 extends CanvasLayer
 ## Functional title, system menu and new-run confirmation.
 
-enum Page { CLOSED, TITLE, MENU, CONFIRM }
+enum Page { CLOSED, TITLE, MENU, CONFIRM, GALLERY }
 
 var _host: Node
 var _page := Page.CLOSED
 var _previous := Page.CLOSED
+var _gallery_view: ArtworkGalleryView = null
+var _gallery_return_page: Page = Page.MENU
 var _curtain := ColorRect.new()
 var _box := VBoxContainer.new()
 var _heading := Label.new()
@@ -110,6 +112,7 @@ func show_title() -> void:
 	var standard := _button("开始 9 日标准航行", request_new.bind("standard"), no_captain)
 	standard.name = "NewStandard"
 	_button("开始无尽漂流", request_new.bind("endless"), no_captain).name = "NewEndless"
+	_button("巨作图鉴", show_gallery).name = "TitleGallery"
 	if no_captain:
 		_status.text = "没有可选船长。"
 	(_actions.get_child(0) if slot.error == OK else standard).grab_focus()
@@ -231,6 +234,7 @@ func show_menu() -> void:
 	_refresh_sound(sound)
 	_button("重新开始新航行", request_new.bind(_host.voyage.voyage_mode))
 	_button("返回开局界面", show_title)
+	_button("巨作图鉴", show_gallery).name = "MenuGallery"
 	_button("关闭菜单", close_overlay).grab_focus()
 
 
@@ -292,6 +296,7 @@ func _cancel_confirm() -> void:
 
 
 func _open(page: Page, heading: String) -> void:
+	_hide_gallery_view()
 	_page = page
 	_captain_picker.visible = page == Page.TITLE
 	_difficulty_row.visible = page == Page.TITLE
@@ -306,9 +311,68 @@ func _open(page: Page, heading: String) -> void:
 
 
 func close_overlay() -> void:
+	_hide_gallery_view()
 	_page = Page.CLOSED
 	_curtain.hide()
 	_host.set_navigation_blocked(false)
+
+
+## 独立托管的永久图鉴覆盖层：仅通过宿主公开 getter 取数据，不触碰宿主私有状态。
+func show_gallery() -> void:
+	if _host == null:
+		return
+	_build_gallery_view()
+	if _gallery_view == null:
+		return
+	_gallery_return_page = _page if _page in [Page.TITLE, Page.MENU, Page.CLOSED] else Page.MENU
+	_page = Page.GALLERY
+	_curtain.hide()
+	_gallery_view.open()
+
+
+func _build_gallery_view() -> void:
+	if _gallery_view != null:
+		return
+	var registry: ArtworkCardRegistry = _host.get_artwork_registry()
+	var store: ArtGalleryStore = _host.get_art_gallery()
+	if registry == null or store == null:
+		return
+	_gallery_view = ArtworkGalleryView.new()
+	_gallery_view.name = "GalleryOverlay"
+	add_child(_gallery_view)
+	_gallery_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_gallery_view.setup(registry, store)
+	_gallery_view.close_requested.connect(_return_from_gallery)
+	_gallery_view.hide()
+
+
+func _hide_gallery_view() -> void:
+	if _gallery_view != null and _gallery_view.is_open():
+		_gallery_view.reset_to_list()
+		_gallery_view.close()
+
+
+## 按 Esc 或关闭按钮只退出图鉴返回来源页（主菜单 / 标题），绝不误关整个导航栏。
+func _return_from_gallery() -> void:
+	if _page != Page.GALLERY:
+		return
+	var target: Page = _gallery_return_page
+	_hide_gallery_view()
+	match target:
+		Page.TITLE:
+			show_title()
+		Page.MENU:
+			show_menu()
+		_:
+			close_overlay()
+
+
+func is_gallery() -> bool:
+	return _page == Page.GALLERY
+
+
+func get_gallery_view() -> ArtworkGalleryView:
+	return _gallery_view
 
 
 func _button(caption: String, action: Callable, disabled: bool = false) -> Button:
@@ -351,6 +415,11 @@ func _input(event: InputEvent) -> void:
 			_cancel_confirm()
 		Page.MENU:
 			close_overlay()
+		Page.GALLERY:
+			if _gallery_view != null and _gallery_view.handle_escape():
+				pass
+			else:
+				_return_from_gallery()
 		Page.CLOSED:
 			if _host.voyage.run_state != "running":
 				return

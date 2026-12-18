@@ -18,6 +18,7 @@
 	"description": "室内 · 轻型可挂载收藏画作（挂载后生效词条，不阻挡通行）",
 	"placement_zone": ["indoor"],
 	"max_per_ship": 3,
-	"traits": ["art_frame", "no_ladder_overlap", "no_platform_overlap"],
+	"allows_platform_pass": true,
+	"traits": ["art_frame", "no_ladder_overlap", "no_floor_support_required", "no_furniture_overlap"],
 	"passive_modifiers": []
 }

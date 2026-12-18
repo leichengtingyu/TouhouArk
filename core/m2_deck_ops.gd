@@ -36,6 +36,10 @@ const ERR_CANTILEVER_SUPPORT: StringName = &"cantilever_support"
 ## 通用防重叠词条：家具摆放 / 建梯 / 架台 / 拆板双向校验共用，不绑定具体家具 ID。
 const TRAIT_NO_LADDER_OVERLAP: String = "no_ladder_overlap"
 const TRAIT_NO_PLATFORM_OVERLAP: String = "no_platform_overlap"
+## 室内纯壁挂：免除脚底甲板/平台支撑，仍必须落在已建成室内舱室背景墙内，且不压在甲板承重上。
+const TRAIT_NO_FLOOR_SUPPORT_REQUIRED: String = "no_floor_support_required"
+## 严格独占：不得与任何其他家具（含壁挂件）同格重叠。
+const TRAIT_NO_FURNITURE_OVERLAP: String = "no_furniture_overlap"
 const ERR_NO_LADDER_OVERLAP: StringName = &"no_ladder_overlap"
 const ERR_NO_PLATFORM_OVERLAP: StringName = &"no_platform_overlap"
 
@@ -541,7 +545,8 @@ func check_build_ladder(cell: Vector2i) -> StringName:
 		return ERR_OUT_OF_BOUNDS
 	if not is_built_column_at(head):
 		return ERR_NOT_INTERIOR
-	# 反向拦截：梯子占头格 + 脚格；任一格有禁梯家具时拒绝（由 traits 驱动）。
+	# 反向拦截：一把完整竖梯在本层同时占据头格（window_row/梯钩）与脚格（floor_row/梯脚），
+	# 梯子将占据的任意一格存在禁梯家具时拒绝（由 traits 驱动）。
 	for probe: Vector2i in [head, foot]:
 		if _has_trait_occupant_at(probe, TRAIT_NO_LADDER_OVERLAP):
 			return ERR_NO_LADDER_OVERLAP
@@ -690,11 +695,28 @@ func check_furniture_trait_overlap(cell: Vector2i, card: BlockDefinition) -> Str
 	return OK
 
 
-## 格子 p 是否与任一梯子（头格 + 脚格）重叠。
+## 格子 p 是否被任一梯子的一段占据：
+## grid.ladders 只登记每层竖梯的头格键（window_row），脚格（floor_row）是同把梯子的下段，
+## 因此 p 命中头格键 / 旧式 LADDER 格型，或 p + UP 是头格键时都算有梯子。
+## 仅比较梯子自身占据的格子，跨楼板无接触的正上方格（如 2F 梯子与 1F 上半格）不会误判。
 func _is_ladder_overlapping(p: Vector2i) -> bool:
-	if _grid.ladders.has(p) or _grid.ladders.has(p + Vector2i.UP):
+	if _grid == null:
+		return false
+	if _grid.is_ladder(p) or _grid.ladders.has(p + Vector2i.UP):
 		return true
-	return _grid.get_cell_type(p) == GridModel.CellType.LADDER
+	return false
+
+
+## 指定占位是否带目标 trait（优先 occupant 词条，兼容按卡带表回查）。
+func _occupant_has_trait(occupant: GridModel.Occupant, trait_name: String) -> bool:
+	if occupant == null:
+		return false
+	if occupant.has_trait(trait_name):
+		return true
+	if _grid == null:
+		return false
+	var card: BlockDefinition = _grid.block_rules.get(occupant.block_type) as BlockDefinition
+	return card != null and card.traits.has(trait_name)
 
 
 ## 指定格座上是否存在带目标 trait 的家具（优先 occupant 词条，兼容按卡带表回查）。
@@ -702,12 +724,7 @@ func _has_trait_occupant_at(cell: Vector2i, trait_name: String) -> bool:
 	if _grid == null or not _grid.is_in_bounds(cell):
 		return false
 	for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
-		if occupant == null:
-			continue
-		if occupant.has_trait(trait_name):
-			return true
-		var card: BlockDefinition = _grid.block_rules.get(occupant.block_type) as BlockDefinition
-		if card != null and card.traits.has(trait_name):
+		if _occupant_has_trait(occupant, trait_name):
 			return true
 	return false
 
@@ -817,11 +834,12 @@ func get_removal_info(cell: Vector2i) -> Dictionary:
 		info["reason"] = ERR_NOT_OUTERMOST
 		return info
 
-	# 承重校验：这一列不能压着家具。
+	# 承重校验：这一列不能压着落地家具；纯壁挂（no_floor_support_required）不压在甲板上，可随舱壁同步清理。
 	for occupied: Vector2i in segment.cells:
-		if _grid.is_occupied(occupied):
-			info["reason"] = ERR_LOAD_BEARING
-			return info
+		for occupant: GridModel.Occupant in _grid.get_occupants_at(occupied):
+			if occupant != null and not _occupant_has_trait(occupant, TRAIT_NO_FLOOR_SUPPORT_REQUIRED):
+				info["reason"] = ERR_LOAD_BEARING
+				return info
 	if _segment_has_cantilever_dependency(deck, segment.column):
 		info["reason"] = ERR_CANTILEVER_DEPENDENCY
 		return info
@@ -871,6 +889,23 @@ func apply_remove_at(cell: Vector2i, notify := true) -> Dictionary:
 	if segment == null:
 		info["reason"] = ERR_NO_TARGET
 		return info
+	# 纯壁挂在甲板承重之外：随所在舱壁拆除同步清理（整件移除；撤销由快照恢复）。
+	var detached: Array[Dictionary] = []
+	for occupied: Vector2i in segment.cells:
+		for occupant: GridModel.Occupant in _grid.get_occupants_at(occupied):
+			if occupant == null or not _occupant_has_trait(occupant, TRAIT_NO_FLOOR_SUPPORT_REQUIRED):
+				continue
+			var seen: bool = false
+			for entry: Dictionary in detached:
+				if int(entry.get("id", GridModel.NO_OCCUPANT)) == occupant.id:
+					seen = true
+					break
+			if seen:
+				continue
+			detached.append({"id": occupant.id, "block_type": occupant.block_type, "origin": occupant.origin})
+	for entry: Dictionary in detached:
+		_grid.remove_occupant(int(entry["id"]))
+	info["detached_occupants"] = detached
 	for occupied: Vector2i in segment.cells:
 		_grid.set_cell_type(occupied, GridModel.CellType.VOID)
 		_grid.set_platform(occupied, false)

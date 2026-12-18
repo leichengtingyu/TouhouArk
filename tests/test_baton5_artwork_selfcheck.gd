@@ -41,6 +41,10 @@ func _run() -> void:
 	_test_furniture_and_mounting()
 	_test_bridge_and_undo()
 	_test_trait_overlap_blocking()
+	await _test_frontend_render_and_click()
+	_test_frontend_wonder_and_origins()
+	await _test_frontend_freeze_and_input_lock()
+	await _test_frontend_gallery_entries()
 	_test_save_load_and_gallery()
 	await get_tree().process_frame
 	# S19/S20 路径隔离总核验：全程未触碰正式图鉴文件。
@@ -198,6 +202,16 @@ func _expand_frame_zone(game: Node) -> void:
 
 func _on_placement_rejected(reason: StringName, _cell: Vector2i, _size: Vector2i) -> void:
 	_last_reject_reason = reason
+
+
+## 5.1B：首次获得巨作会经 call_deferred 弹出奇观演出；同步测试里手动触发该延迟调用并关闭，
+## 避免模态锁阻塞后续事件/建造断言。
+func _drain_artwork_wonder(game: Node) -> void:
+	var modal: ArtworkModal = game.get("_artwork_modal") as ArtworkModal
+	if bool(game.get("_presentation_scheduled")):
+		game.call("_deferred_present_wonder")
+	if modal != null and modal.is_open():
+		modal.close_all()
 
 
 func _preview_reason(ctl: BuildController, cell: Vector2i) -> StringName:
@@ -524,6 +538,7 @@ func _test_event_compatibility() -> void:
 	_check(str(ev.get_active_card().get("pool", "")) == "salvage",
 		"A22 活动事件属于 salvage 池")
 	var resolved: bool = ev.resolve_option(&"opt_scrap")
+	_drain_artwork_wonder(game)
 	var art_after: Dictionary = art.export_state()
 	_check(resolved and not ev.is_modal_open() and econ.get_scrap() == scrap_before + 5,
 		"A23 原事件废料 +5 奖励零偏差")
@@ -540,6 +555,7 @@ func _test_event_compatibility() -> void:
 		and int(game.call("get_day_ap_remaining")) == ap2 - 1 \
 		and int(art.export_state().get("salvage_serial", 0)) == serial_before_jade + 1,
 		"A23 原事件奉纳玉 +1 奖励与 AP 消耗零偏差")
+	_drain_artwork_wonder(game)
 	# 关闭弹窗不选择选项
 	game.call("refill_ap")
 	var state_close: Dictionary = art.export_state()
@@ -623,17 +639,21 @@ func _test_furniture_and_mounting() -> void:
 		and str(frame_entry.get("weight_class", "")) == "light" \
 		and frame_entry.get("placement_zone", []) == ["indoor"] \
 		and int(frame_entry.get("max_per_ship", 0)) == 3 \
-		and (frame_entry.get("traits", []) as Array) == ["art_frame", "no_ladder_overlap", "no_platform_overlap"] \
+		and frame_entry.get("traits", []) == ["art_frame", "no_ladder_overlap", "no_floor_support_required", "no_furniture_overlap"] \
+		and bool(frame_entry.get("allows_platform_pass", false)) \
 		and (frame_entry.get("passive_modifiers", [1]) as Array).is_empty() \
 		and int(frame_entry.get("cost", 0)) == 4,
-		"A30 art_frame_2x1 数据 Schema：2×1/passable/light/indoor/max3/art_frame+防重叠 traits/无静态 Buff/cost4")
+		"A30 art_frame_2x1 数据 Schema：2×1/passable/light/indoor/max3/art_frame+no_ladder_overlap+no_floor_support_required+no_furniture_overlap+allows_platform_pass/无静态 Buff/cost4")
 	var card_def: BlockDefinition = ctl.definition_for(FRAME_ID)
 	_check(card_def != null and card_def.size == Vector2i(2, 1) and card_def.passable \
 		and not card_def.blocking and card_def.weight_class == "light" \
 		and card_def.placement_zone.size() == 1 and card_def.placement_zone[0] == "indoor" \
 		and card_def.traits.has("art_frame") and card_def.traits.has("no_ladder_overlap") \
-		and card_def.traits.has("no_platform_overlap") and not card_def.traits.has("solid_body"),
-		"A30 BlockDefinition 解析 2×1 正确且不阻挡通行")
+		and card_def.traits.has("no_floor_support_required") and card_def.traits.has("no_furniture_overlap") \
+		and not card_def.traits.has("no_platform_overlap") and card_def.allows_platform_pass \
+		and not card_def.wall_mounted and card_def.slot_layer == GridModel.SLOT_FLOOR_SOLID \
+		and not card_def.traits.has("solid_body"),
+		"A30 BlockDefinition 解析 2×1 正确、室内纯壁挂 traits 生效且保持 floor_solid 完整矩形（不套用 wall_mount 压缩渲染）")
 	econ.add_scrap(100, ScrapEconomy.REASON_EVENT)
 	_expand_frame_zone(game)
 	var cells: Array[Vector2i] = []
@@ -982,12 +1002,12 @@ func _test_bridge_and_undo() -> void:
 	_free_game(new_game)
 	_free_game(game)
 
-# ———————————————————————— 5.1A 补丁：双向防重叠（A55–A59） ————————————————————————
+# ———————————————————————— 5.1A/5.1B 补丁：梯子全段防重叠 + 室内纯壁挂（A55–A69） ————————————————————————
 
 func _test_trait_overlap_blocking() -> void:
-	print("[Baton5 A55-A59 装饰框双向防重叠（traits 驱动）]")
+	print("[Baton5 A55-A69 装饰框双向防重叠 + 室内纯壁挂（traits 驱动）]")
 	EventBus.placement_rejected.connect(_on_placement_rejected)
-	# —— 场景 A：1F 实心甲板 · 梯子 / 层内中线平台 / 通行 / 反向补梯 ——
+	# —— 场景 A：1F 实心甲板 · 梯子头/脚全段防重叠 / 平台允许 / 反向补梯 / 通行 ——
 	var game_a: Node = _spawn_game(9101, _tmp_path("gallery_overlap_a.json"))
 	var ctl_a: BuildController = game_a.get("_controller") as BuildController
 	var grid_a: GridModel = game_a.get("_grid") as GridModel
@@ -997,49 +1017,67 @@ func _test_trait_overlap_blocking() -> void:
 	econ_a.add_scrap(500, ScrapEconomy.REASON_EVENT)
 	_expand_frame_zone(game_a)
 	_check(ops_a.get_built_columns(0).has(2) and ops_a.get_built_columns(0).has(9), "A55 测区 1F 已扩出 2..9 列")
-	# A55 正向：任一格已有梯子时，2×1 装饰框被实际建造路径拒绝（预览/点击同因）
+	# A55 正向：一把 1F 竖梯占 (2,7) 头格 + (2,8) 脚格，装饰框 2 格覆盖任一段都拒绝
 	_check(ctl_a._try_build_ladder(Vector2i(2, 8)) and grid_a.ladders.has(Vector2i(2, 7)), "A55 前置：2 列建梯成功")
 	ctl_a.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl_a.select_block(FRAME_ID)
-	var pr_ladder_first: StringName = _preview_reason(ctl_a, Vector2i(2, 8))
+	var pr_ladder_head: StringName = _preview_reason(ctl_a, Vector2i(2, 7))
 	_last_reject_reason = &""
-	var placed_ladder_first: bool = ctl_a.place_at(Vector2i(2, 8))
-	_check(not placed_ladder_first and pr_ladder_first == M2DeckOps.ERR_NO_LADDER_OVERLAP \
-		and _last_reject_reason == pr_ladder_first \
+	var placed_ladder_head: bool = ctl_a.place_at(Vector2i(2, 7))
+	_check(not placed_ladder_head and pr_ladder_head == M2DeckOps.ERR_NO_LADDER_OVERLAP \
+		and _last_reject_reason == pr_ladder_head \
+		and grid_a.get_occupant_id_at(Vector2i(2, 7)) == GridModel.NO_OCCUPANT,
+		"A55 梯子头段（梯钩格）在装饰框自身 2 格内时禁放（预览/建造同因拒绝）")
+	var pr_ladder_foot: StringName = _preview_reason(ctl_a, Vector2i(2, 8))
+	_last_reject_reason = &""
+	var placed_ladder_foot: bool = ctl_a.place_at(Vector2i(2, 8))
+	_check(not placed_ladder_foot and pr_ladder_foot == M2DeckOps.ERR_NO_LADDER_OVERLAP \
+		and _last_reject_reason == pr_ladder_foot \
 		and grid_a.get_occupant_id_at(Vector2i(2, 8)) == GridModel.NO_OCCUPANT,
-		"A55 有梯格禁放装饰框（梯占第 1 格）：预览与实际建造同因拒绝")
+		"A55 梯子下半段（梯脚格）在装饰框自身 2 格内时同样禁放（修复梯子下半段漏检回归）")
 	ctl_a.set_mode(BuildController.BuildMode.REMOVE)
 	_check(ctl_a.remove_at(Vector2i(2, 8)) and not grid_a.ladders.has(Vector2i(2, 7)), "A55 前置：拆 2 列梯子")
 	_check(ctl_a._try_build_ladder(Vector2i(3, 8)) and grid_a.ladders.has(Vector2i(3, 7)), "A55 前置：3 列建梯成功")
 	ctl_a.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl_a.select_block(FRAME_ID)
-	var pr_ladder_second: StringName = _preview_reason(ctl_a, Vector2i(2, 8))
+	var pr_ladder_foot_second: StringName = _preview_reason(ctl_a, Vector2i(2, 8))
 	_last_reject_reason = &""
-	var placed_ladder_second: bool = ctl_a.place_at(Vector2i(2, 8))
-	_check(not placed_ladder_second and pr_ladder_second == M2DeckOps.ERR_NO_LADDER_OVERLAP \
-		and _last_reject_reason == pr_ladder_second \
+	var placed_ladder_foot_second: bool = ctl_a.place_at(Vector2i(2, 8))
+	_check(not placed_ladder_foot_second and pr_ladder_foot_second == M2DeckOps.ERR_NO_LADDER_OVERLAP \
+		and _last_reject_reason == pr_ladder_foot_second \
 		and grid_a.get_occupant_id_at(Vector2i(2, 8)) == GridModel.NO_OCCUPANT,
-		"A55 有梯格禁放装饰框（梯占第 2 格）：预览与实际建造同因拒绝")
+		"A55 梯子下半段落在装饰框第 2 格时同样禁放")
 	ctl_a.set_mode(BuildController.BuildMode.REMOVE)
 	_check(ctl_a.remove_at(Vector2i(3, 8)) and not grid_a.ladders.has(Vector2i(3, 7)), "A55 前置：拆 3 列梯子")
-	# A56 正向：层内中线平台压覆任一格顶边 → 装饰框被拒
+	# A56 平台允许：装饰框带 allows_platform_pass 且免除脚底支撑，层内中线平台压覆任一格顶边时仍允许放置
 	_check(ctl_a._try_build_platform(Vector2i(2, 8)) and grid_a.is_platform(Vector2i(2, 7)), "A56 前置：2 列层内中线平台建成")
 	ctl_a.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl_a.select_block(FRAME_ID)
 	var pr_mid_first: StringName = _preview_reason(ctl_a, Vector2i(2, 8))
-	_last_reject_reason = &""
 	var placed_mid_first: bool = ctl_a.place_at(Vector2i(2, 8))
-	_check(not placed_mid_first and pr_mid_first == M2DeckOps.ERR_NO_PLATFORM_OVERLAP \
-		and _last_reject_reason == pr_mid_first, "A56 平台位禁放装饰框（中线平台压第 1 格顶边）")
+	_check(pr_mid_first == &"ok" and placed_mid_first \
+		and grid_a.get_occupant_id_at(Vector2i(2, 8)) > 0 \
+		and grid_a.get_occupant_id_at(Vector2i(2, 8)) == grid_a.get_occupant_id_at(Vector2i(3, 8)),
+		"A56 平台允许：中线平台压第 1 格顶边仍可放置 2×1 装饰框（预览与实际建造一致）")
+	ctl_a.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl_a.remove_at(Vector2i(2, 8)) and grid_a.get_occupant_id_at(Vector2i(2, 8)) == GridModel.NO_OCCUPANT
+		and grid_a.get_occupant_id_at(Vector2i(3, 8)) == GridModel.NO_OCCUPANT,
+		"A56 清理：拆掉中线平台上的装饰框")
 	_check(ctl_a._try_build_platform(Vector2i(4, 8)) and grid_a.is_platform(Vector2i(4, 7)), "A56 前置：4 列层内中线平台建成")
+	ctl_a.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl_a.select_block(FRAME_ID)
 	var pr_mid_second: StringName = _preview_reason(ctl_a, Vector2i(3, 8))
-	_last_reject_reason = &""
 	var placed_mid_second: bool = ctl_a.place_at(Vector2i(3, 8))
-	_check(not placed_mid_second and pr_mid_second == M2DeckOps.ERR_NO_PLATFORM_OVERLAP \
-		and _last_reject_reason == pr_mid_second, "A56 平台位禁放装饰框（中线平台压第 2 格顶边）")
+	_check(pr_mid_second == &"ok" and placed_mid_second \
+		and grid_a.get_occupant_id_at(Vector2i(3, 8)) > 0 \
+		and grid_a.get_occupant_id_at(Vector2i(3, 8)) == grid_a.get_occupant_id_at(Vector2i(4, 8)),
+		"A56 平台允许：中线平台压第 2 格顶边仍可放置 2×1 装饰框（预览与实际建造一致）")
+	ctl_a.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl_a.remove_at(Vector2i(3, 8)) and grid_a.get_occupant_id_at(Vector2i(4, 8)) == GridModel.NO_OCCUPANT,
+		"A56 清理：拆掉第二处中线平台上的装饰框")
 	_check(ctl_a._try_remove_m2(Vector2i(2, 7), M2DeckOps.REMOVE_PLATFORM) and not grid_a.is_platform(Vector2i(2, 7)), "A56 前置：拆 2 列平台")
 	_check(ctl_a._try_remove_m2(Vector2i(4, 7), M2DeckOps.REMOVE_PLATFORM) and not grid_a.is_platform(Vector2i(4, 7)), "A56 前置：拆 4 列平台")
-	# A57 反向：实心 2 格放好装饰框后，任一格补梯被拒；框外列仍可建梯
+	# A57 反向：实心 2 格放好装饰框后，在装饰框自身 2 格内补梯被拒（含仅梯脚格落入装饰框的反向漏检回归）
 	ctl_a.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl_a.select_block(FRAME_ID)
 	_check(ctl_a.place_at(Vector2i(3, 8)) and grid_a.get_occupant_id_at(Vector2i(3, 8)) > 0 \
@@ -1055,7 +1093,7 @@ func _test_trait_overlap_blocking() -> void:
 	_check(not ladder_rev_a and not ladder_rev_b and pr_ladder_rev_a == M2DeckOps.ERR_NO_LADDER_OVERLAP \
 		and pr_ladder_rev_b == M2DeckOps.ERR_NO_LADDER_OVERLAP and _last_reject_reason == pr_ladder_rev_b \
 		and not grid_a.ladders.has(Vector2i(3, 7)) and not grid_a.ladders.has(Vector2i(4, 7)),
-		"A57 已放装饰框禁补梯子（框占任意 1 格均拒绝且预览/建造一致）")
+		"A57 已放装饰框禁补梯子（含梯子脚格落入装饰框的退化情形，预览/建造一致）")
 	_check(ctl_a._try_build_ladder(Vector2i(5, 8)) and grid_a.ladders.has(Vector2i(5, 7)),
 		"A57 框外普通列仍可正常建梯（验证仅由 trait 局部拦截）")
 	ctl_a.set_mode(BuildController.BuildMode.REMOVE)
@@ -1076,7 +1114,7 @@ func _test_trait_overlap_blocking() -> void:
 	_check(walked and player_a.get_grid_cell() == Vector2i(2, 8),
 		"A58 船长可正常横向走过装饰框所在 2 格")
 	_free_game(game_a)
-	# —— 场景 B：2F 拆板位平台 / 拆板空洞 / 已放装饰框反向拦截拆板架台 ——
+	# —— 场景 B：2F 拆板位平台 / 拆板空洞纯壁挂 / 已放装饰框反向拦截拆板架台 ——
 	var game_b: Node = _spawn_game(9102, _tmp_path("gallery_overlap_b.json"))
 	var ctl_b: BuildController = game_b.get("_controller") as BuildController
 	var grid_b: GridModel = game_b.get("_grid") as GridModel
@@ -1094,26 +1132,41 @@ func _test_trait_overlap_blocking() -> void:
 	ctl_b.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl_b.select_block(FRAME_ID)
 	var pr_gap_first: StringName = _preview_reason(ctl_b, Vector2i(3, 6))
-	_last_reject_reason = &""
 	var placed_gap_first: bool = ctl_b.place_at(Vector2i(3, 6))
+	_check(pr_gap_first == &"ok" and placed_gap_first \
+		and grid_b.get_occupant_id_at(Vector2i(3, 6)) > 0 \
+		and grid_b.get_occupant_id_at(Vector2i(3, 6)) == grid_b.get_occupant_id_at(Vector2i(4, 6)),
+		"A56 平台允许：拆板位平台占 2×1 第 1 格时仍可放置装饰框")
+	ctl_b.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl_b.remove_at(Vector2i(3, 6)) and grid_b.get_occupant_id_at(Vector2i(3, 6)) == GridModel.NO_OCCUPANT,
+		"A56 清理：拆掉拆板位平台上的装饰框")
+	ctl_b.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl_b.select_block(FRAME_ID)
 	var pr_gap_second: StringName = _preview_reason(ctl_b, Vector2i(2, 6))
-	_last_reject_reason = &""
 	var placed_gap_second: bool = ctl_b.place_at(Vector2i(2, 6))
-	_check(not placed_gap_first and not placed_gap_second \
-		and pr_gap_first == M2DeckOps.ERR_NO_PLATFORM_OVERLAP \
-		and pr_gap_second == M2DeckOps.ERR_NO_PLATFORM_OVERLAP \
-		and _last_reject_reason == pr_gap_second,
-		"A56 平台位禁放装饰框（拆板位平台占 2 格任一侧均拒绝）")
+	_check(pr_gap_second == &"ok" and placed_gap_second \
+		and grid_b.get_occupant_id_at(Vector2i(2, 6)) > 0 \
+		and grid_b.get_occupant_id_at(Vector2i(2, 6)) == grid_b.get_occupant_id_at(Vector2i(3, 6)),
+		"A56 平台允许：拆板位平台占 2×1 第 2 格时仍可放置装饰框")
+	ctl_b.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl_b.remove_at(Vector2i(2, 6)) and grid_b.get_occupant_id_at(Vector2i(3, 6)) == GridModel.NO_OCCUPANT,
+		"A56 清理：拆掉第二处拆板位平台上的装饰框")
 	_check(ctl_b._try_toggle_floor(Vector2i(4, 6)) and grid_b.open_floors.has(Vector2i(4, 6)), "A56 前置：2F 4 列拆板留洞")
 	ctl_b.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl_b.select_block(FRAME_ID)
 	var pr_open_floor: StringName = _preview_reason(ctl_b, Vector2i(4, 6))
-	_last_reject_reason = &""
 	var placed_open_floor: bool = ctl_b.place_at(Vector2i(4, 6))
-	_check(not placed_open_floor and pr_open_floor == M2DeckOps.ERR_NO_PLATFORM_OVERLAP \
-		and _last_reject_reason == pr_open_floor,
-		"A56 脚底非完整实心楼板（拆板留洞）禁放装饰框")
-	# 2F 5..6 实心甲板放框，反向验证拆板 / 架台 / 紧邻边平台全被拒
+	_check(pr_open_floor == &"ok" and placed_open_floor \
+		and grid_b.get_occupant_id_at(Vector2i(4, 6)) > 0 \
+		and grid_b.get_occupant_id_at(Vector2i(4, 6)) == grid_b.get_occupant_id_at(Vector2i(5, 6)),
+		"A56 纯壁挂免脚底支撑：2F 拆板留洞（无实心楼板、无平台）仍在已建成室内舱壁范围内，可挂装饰框")
+	ctl_b.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl_b.remove_at(Vector2i(4, 6)) and grid_b.get_occupant_id_at(Vector2i(4, 6)) == GridModel.NO_OCCUPANT \
+		and grid_b.get_occupant_id_at(Vector2i(5, 6)) == GridModel.NO_OCCUPANT,
+		"A56 清理：拆掉拆板空洞上方的装饰框")
+	# 2F 5..6 实心甲板放框，反向验证拆板 / 架台 / 紧邻边平台
+	ctl_b.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl_b.select_block(FRAME_ID)
 	_check(ctl_b.place_at(Vector2i(5, 6)) and grid_b.get_occupant_id_at(Vector2i(5, 6)) > 0,
 		"A58 前置：2F 5..6 实心甲板建好装饰框")
 	ctl_b.set_mode(BuildController.BuildMode.TOGGLE_FLOOR)
@@ -1124,36 +1177,1277 @@ func _test_trait_overlap_blocking() -> void:
 	_last_reject_reason = &""
 	var toggle_6: bool = ctl_b._try_toggle_floor(Vector2i(6, 6))
 	_check(not toggle_5 and not toggle_6 \
-		and pr_toggle_5 == M2DeckOps.ERR_NO_PLATFORM_OVERLAP \
-		and pr_toggle_6 == M2DeckOps.ERR_NO_PLATFORM_OVERLAP \
+		and pr_toggle_5 == &"move_furniture" \
+		and pr_toggle_6 == &"move_furniture" \
 		and _last_reject_reason == pr_toggle_6 \
 		and not grid_b.open_floors.has(Vector2i(5, 6)) and not grid_b.open_floors.has(Vector2i(6, 6)),
-		"A58 已放装饰框禁拆脚底实心楼板（框占 2 格均拒绝且预览/建造一致）")
+		"A58 已放装饰框禁拆脚底实心楼板（改洞需先移走家具：原因 move_furniture，预览/建造一致）")
 	ctl_b.set_mode(BuildController.BuildMode.BUILD_PLATFORM)
 	var pr_plat_5: StringName = _preview_reason(ctl_b, Vector2i(5, 6))
-	_last_reject_reason = &""
 	var plat_5: bool = ctl_b._try_build_platform(Vector2i(5, 6))
 	var pr_plat_6: StringName = _preview_reason(ctl_b, Vector2i(6, 6))
-	_last_reject_reason = &""
 	var plat_6: bool = ctl_b._try_build_platform(Vector2i(6, 6))
-	_check(not plat_5 and not plat_6 \
-		and pr_plat_5 == M2DeckOps.ERR_NO_PLATFORM_OVERLAP \
-		and pr_plat_6 == M2DeckOps.ERR_NO_PLATFORM_OVERLAP \
-		and _last_reject_reason == pr_plat_6 \
-		and not grid_b.is_platform(Vector2i(5, 5)) and not grid_b.is_platform(Vector2i(6, 5)),
-		"A58 已放装饰框禁架重叠平台（中线上方与框占 2 格均拒绝）")
+	_check(pr_plat_5 == &"ok" and pr_plat_6 == &"ok" and plat_5 and plat_6 \
+		and grid_b.is_platform(Vector2i(5, 5)) and grid_b.is_platform(Vector2i(6, 5)),
+		"A58 框架台允许：已放装饰框的 2 格中线上方仍可架设平台（allows_platform_pass，预览/建造一致）")
 	var pr_plat_adj: StringName = _preview_reason(ctl_b, Vector2i(4, 6))
-	_last_reject_reason = &""
 	var plat_adj: bool = ctl_b._try_build_platform(Vector2i(4, 6))
-	_check(not plat_adj and pr_plat_adj == M2DeckOps.ERR_NO_PLATFORM_OVERLAP \
-		and _last_reject_reason == pr_plat_adj and not grid_b.is_platform(Vector2i(4, 6)),
-		"A58 紧邻装饰框的拆板位平台架设被拒绝（紧邻边拦截）")
+	_check(pr_plat_adj == &"ok" and plat_adj and grid_b.is_platform(Vector2i(4, 6)),
+		"A58 紧邻装饰框的拆板位平台架设允许（装饰框不再带 no_platform_overlap 邻近拦截）")
+	_free_game(game_b)
+	# —— 场景 C：2F 完整竖梯全段防重叠 + 室内纯壁挂（免支撑/禁叠家具/拆框撤销/拆舱清理） ——
+	var game_c: Node = _spawn_game(9103, _tmp_path("gallery_pure_wall_c.json"))
+	var ctl_c: BuildController = game_c.get("_controller") as BuildController
+	var grid_c: GridModel = game_c.get("_grid") as GridModel
+	var ops_c: M2DeckOps = game_c.get("_ops") as M2DeckOps
+	var econ_c: ScrapEconomy = game_c.get("_economy") as ScrapEconomy
+	var flood_c: FloodSystem = game_c.get("_flood") as FloodSystem
+	var art_c: ArtworkSystem = game_c.get("_artworks") as ArtworkSystem
+	var overlay_c: ArtworkFrameOverlay = game_c.get("_artwork_overlay") as ArtworkFrameOverlay
+	var view_c: GridView = game_c.get("_view") as GridView
+	var player_c: Player = game_c.get("_player") as Player
+	var cs_c: float = float(grid_c.cell_size)
+	econ_c.add_scrap(1000, ScrapEconomy.REASON_EVENT)
+	_expand_frame_zone(game_c)
+	var upper_c_ok: bool = true
+	for column: int in [4, 3, 2, 5, 6]:
+		if not ctl_c._try_build_upper_deck(Vector2i(column, 6)):
+			upper_c_ok = false
+	_check(upper_c_ok and ops_c.get_built_columns(1).has(2) and ops_c.get_built_columns(1).has(6),
+		"A62 前置：2F 2..6 列加盖成功")
+	_check(ctl_c._try_build_ladder(Vector2i(2, 6)) and grid_c.ladders.has(Vector2i(2, 5)),
+		"A62 前置：2F 2 列完整竖梯建成（头格 (2,5) + 脚格 (2,6)）")
+	# A62 全段防重叠：2F 装饰框 2 格覆盖梯脚格/梯钩格都拒绝
+	ctl_c.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl_c.select_block(FRAME_ID)
+	var pr_2f_foot: StringName = _preview_reason(ctl_c, Vector2i(2, 6))
+	_last_reject_reason = &""
+	var placed_2f_foot: bool = ctl_c.place_at(Vector2i(2, 6))
+	_check(not placed_2f_foot and pr_2f_foot == M2DeckOps.ERR_NO_LADDER_OVERLAP \
+		and _last_reject_reason == pr_2f_foot and grid_c.get_occupant_id_at(Vector2i(2, 6)) == GridModel.NO_OCCUPANT,
+		"A62 2F 下半格（梯脚所在格 (2,6)）禁放装饰框：预览/建造同因拒绝，梯子全段防重叠")
+	var pr_2f_head: StringName = _preview_reason(ctl_c, Vector2i(2, 5))
+	_last_reject_reason = &""
+	var placed_2f_head: bool = ctl_c.place_at(Vector2i(2, 5))
+	_check(not placed_2f_head and pr_2f_head == M2DeckOps.ERR_NO_LADDER_OVERLAP \
+		and _last_reject_reason == pr_2f_head and grid_c.get_occupant_id_at(Vector2i(2, 5)) == GridModel.NO_OCCUPANT,
+		"A62 2F 上半格（梯钩所在格 (2,5)）禁放装饰框")
+	# A63 纯壁挂：1F 上半格 (2,7)-(3,7) 脚下无平台、正上方 2F 有梯子（不穿过自身），仍可挂墙
+	_check(not grid_c.is_platform(Vector2i(2, 7)) and not grid_c.is_platform(Vector2i(3, 7)) \
+		and ops_c.get_built_columns(1).has(2) and grid_c.ladders.has(Vector2i(2, 5)),
+		"A63 前置：1F 上半格脚下无平台，正上方 2F 2 列存在完整竖梯")
+	ctl_c.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl_c.select_block(FRAME_ID)
+	var pv_under_frame: Dictionary = ctl_c.get_preview_state(Vector2i(2, 7))
+	var pr_under_frame: StringName = StringName(pv_under_frame.get("reason", &""))
+	_last_reject_reason = &""
+	var placed_under_frame: bool = ctl_c.place_at(Vector2i(2, 7))
+	var frame_under_id: int = grid_c.get_occupant_id_at(Vector2i(2, 7))
+	_check(pr_under_frame == &"ok" and placed_under_frame and _last_reject_reason == &"" \
+		and frame_under_id > 0 and frame_under_id == grid_c.get_occupant_id_at(Vector2i(3, 7)) \
+		and grid_c.ladders.has(Vector2i(2, 5)) and not grid_c.ladders.has(Vector2i(2, 7)),
+		"A63 1F 上半格（无平台、正上方 2F 有梯且自身无梯段穿过）成功挂墙放置 art_frame_2x1")
+	var pv_origin: Vector2i = pv_under_frame.get("origin", Vector2i.ZERO) as Vector2i
+	var pv_size: Vector2i = pv_under_frame.get("size", Vector2i.ZERO) as Vector2i
+	var pv_rect: Rect2 = Rect2(Vector2(pv_origin) * cs_c, Vector2(pv_size) * cs_c)
+	var under_entry: Dictionary = overlay_c.get_frame_entry(frame_under_id)
+	var under_occ: GridModel.Occupant = grid_c.get_occupant(frame_under_id)
+	var under_rect: Rect2 = under_entry.get("rect", Rect2()) as Rect2
+	_check(pv_origin == Vector2i(2, 7) and pv_size == Vector2i(2, 1) and under_occ != null \
+		and under_occ.origin == Vector2i(2, 7) and under_occ.size == Vector2i(2, 1) \
+		and under_rect == pv_rect and overlay_c.get_effective_z() == 11 \
+		and view_c.has_block_visual(frame_under_id),
+		"A63 纯壁挂悬空位置：ArtworkFrameOverlay（Z=11）2×1 实底矩形与建造预览框完全重合，BlockVisual 同格挂载")
+	# 挂画生效 Buff
+	_grant_artworks(game_c, [STARLIGHT_ID, LUOSHEN_ID])
+	flood_c.rebuild_topology()
+	var mount_under: Dictionary = art_c.try_mount(frame_under_id, STARLIGHT_ID)
+	_check(bool(mount_under.get("ok", false)) and art_c.get_artwork_holder(STARLIGHT_ID) == frame_under_id \
+		and is_equal_approx(flood_c.local_stat(Vector2i(2, 7), "crew.move_speed", 1.0), 1.10),
+		"A63 1F 纯壁挂装饰框挂入《星月夜》成功且船员移速 +10% 生效")
+	# A64 反向建梯：已有纯壁挂装饰框 (2,7)-(3,7)，1F 2/3 列建梯被拒；2F 正上方 3 列跨实心楼板补梯成功
+	ctl_c.set_mode(BuildController.BuildMode.BUILD_LADDER)
+	var pr_rev_c_2: StringName = _preview_reason(ctl_c, Vector2i(2, 8))
+	_last_reject_reason = &""
+	var ladder_rev_c_2: bool = ctl_c._try_build_ladder(Vector2i(2, 8))
+	_check(not ladder_rev_c_2 and pr_rev_c_2 == M2DeckOps.ERR_NO_LADDER_OVERLAP \
+		and _last_reject_reason == pr_rev_c_2 and not grid_c.ladders.has(Vector2i(2, 7)),
+		"A64 已挂于 1F 上半格的装饰框所在格尝试穿过建梯 → 拒绝（预览/建造同因）")
+	var pr_rev_c_3: StringName = _preview_reason(ctl_c, Vector2i(3, 8))
+	_last_reject_reason = &""
+	var ladder_rev_c_3: bool = ctl_c._try_build_ladder(Vector2i(3, 8))
+	_check(not ladder_rev_c_3 and pr_rev_c_3 == M2DeckOps.ERR_NO_LADDER_OVERLAP \
+		and _last_reject_reason == pr_rev_c_3 and not grid_c.ladders.has(Vector2i(3, 7)),
+		"A64 装饰框第 2 格所在 1F 3 列建梯同样拒绝")
+	var pr_ladder_above: StringName = _preview_reason(ctl_c, Vector2i(3, 6))
+	_last_reject_reason = &""
+	var ladder_above_ok: bool = ctl_c._try_build_ladder(Vector2i(3, 6))
+	_check(pr_ladder_above == &"ok" and ladder_above_ok and _last_reject_reason == &"" \
+		and grid_c.ladders.has(Vector2i(3, 5)) \
+		and grid_c.get_occupant_id_at(Vector2i(2, 7)) == frame_under_id \
+		and grid_c.get_occupant_id_at(Vector2i(3, 7)) == frame_under_id,
+		"A64 在装饰框正上方 2 楼（跨实心楼板、不触及 1F 格子）补建梯子 → 成功且不扰动画框")
+	# A65 2F 上半格空白墙面（两窗之间、无平台）纯壁挂成功
+	ctl_c.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl_c.select_block(FRAME_ID)
+	_check(not grid_c.is_platform(Vector2i(4, 5)) and not grid_c.is_platform(Vector2i(5, 5)) \
+		and ops_c.get_built_columns(1).has(4) and ops_c.get_built_columns(1).has(5),
+		"A65 前置：2F 4/5 列为空白背景墙且未铺平台")
+	var pv_blank: Dictionary = ctl_c.get_preview_state(Vector2i(4, 5))
+	var pr_blank: StringName = StringName(pv_blank.get("reason", &""))
+	var placed_blank: bool = ctl_c.place_at(Vector2i(4, 5))
+	var frame_blank_id: int = grid_c.get_occupant_id_at(Vector2i(4, 5))
+	var blank_entry: Dictionary = overlay_c.get_frame_entry(frame_blank_id)
+	_check(pr_blank == &"ok" and placed_blank \
+		and frame_blank_id > 0 and frame_blank_id == grid_c.get_occupant_id_at(Vector2i(5, 5)) \
+		and blank_entry.get("rect", Rect2()) == Rect2(Vector2(4, 5) * cs_c, Vector2(2, 1) * cs_c),
+		"A65 2F 上半格空白墙面（脚下不铺平台）纯壁挂成功且渲染矩形与 2×1 网格对齐")
+	ctl_c.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl_c.remove_at(Vector2i(4, 5)) and grid_c.get_occupant_id_at(Vector2i(4, 5)) == GridModel.NO_OCCUPANT \
+		and grid_c.get_occupant_id_at(Vector2i(5, 5)) == GridModel.NO_OCCUPANT \
+		and overlay_c.get_frame_entry(frame_blank_id).is_empty(),
+		"A65 清理：拆掉 2F 空白墙装饰框并同步清理渲染层条目")
+	# A66 禁止出舱/露天悬空：船外空气与露天屋顶格拒绝
+	ctl_c.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl_c.select_block(FRAME_ID)
+	var pr_air: StringName = _preview_reason(ctl_c, Vector2i(1, 8))
+	_last_reject_reason = &""
+	var placed_air: bool = ctl_c.place_at(Vector2i(1, 8))
+	_check(pr_air == GridModel.REASON_BLOCKED_CELL and not placed_air \
+		and _last_reject_reason == pr_air and grid_c.get_occupant_id_at(Vector2i(1, 8)) == GridModel.NO_OCCUPANT,
+		"A66 船外空气格（无舱壁）禁放装饰框：原因 blocked_cell")
+	_check(ops_c.is_roof_cell(Vector2i(4, 4)), "A66 前置：(4,4) 为 2F 露天屋顶格")
+	var pr_roof: StringName = _preview_reason(ctl_c, Vector2i(4, 4))
+	_last_reject_reason = &""
+	var placed_roof: bool = ctl_c.place_at(Vector2i(4, 4))
+	_check(pr_roof == &"wrong_zone" and not placed_roof \
+		and _last_reject_reason == pr_roof and grid_c.get_occupant_id_at(Vector2i(4, 4)) == GridModel.NO_OCCUPANT,
+		"A66 露天屋顶无舱壁格禁放装饰框：原因 wrong_zone（仅限室内）")
+	# A67 严禁与任何其他家具叠格（重型/轻型/壁挂），反向同样拒绝
+	_check(grid_c.is_occupied(Vector2i(7, 8)) \
+		and grid_c.get_occupant_at(Vector2i(7, 8)).block_type == &"donation_box_1x1" \
+		and grid_c.get_occupant_at(Vector2i(7, 8)).has_trait("main_breaker"),
+		"A67 前置：1F (7,8) 有重型地面家具（基础配电箱）")
+	var pr_over_heavy_first: StringName = _preview_reason(ctl_c, Vector2i(7, 8))
+	_last_reject_reason = &""
+	var placed_over_heavy_first: bool = ctl_c.place_at(Vector2i(7, 8))
+	_check(pr_over_heavy_first == GridModel.REASON_OCCUPIED and not placed_over_heavy_first \
+		and _last_reject_reason == pr_over_heavy_first \
+		and grid_c.get_occupant_id_at(Vector2i(7, 8)) > 0,
+		"A67 已有重型家具格（第 1 格）叠放装饰框 → 拒绝（occupied）")
+	var pr_over_heavy_second: StringName = _preview_reason(ctl_c, Vector2i(6, 8))
+	_last_reject_reason = &""
+	var placed_over_heavy_second: bool = ctl_c.place_at(Vector2i(6, 8))
+	_check(pr_over_heavy_second == GridModel.REASON_OCCUPIED and not placed_over_heavy_second \
+		and _last_reject_reason == pr_over_heavy_second \
+		and grid_c.get_occupant_id_at(Vector2i(6, 8)) == GridModel.NO_OCCUPANT,
+		"A67 已有重型家具落在装饰框第 2 格时同样拒绝（occupied）")
+	var crate_cell := Vector2i(-1, -1)
+	for column: int in ops_c.get_built_columns(0):
+		if column + 1 <= 9 and ops_c.has_built_column(0, column + 1) \
+			and not grid_c.is_occupied(Vector2i(column, 8)) and not grid_c.is_occupied(Vector2i(column + 1, 8)) \
+			and not grid_c.is_platform(Vector2i(column, 8)) and not grid_c.ladders.has(Vector2i(column, 7)):
+			crate_cell = Vector2i(column, 8)
+			break
+	_check(crate_cell != Vector2i(-1, -1), "A67 前置：找到 1F 连续 2 格空实心甲板用于轻型家具")
+	ctl_c.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl_c.select_block(&"crate_1x1")
+	var placed_crate: bool = ctl_c.place_at(crate_cell)
+	_check(placed_crate and grid_c.get_occupant_id_at(crate_cell) > 0, "A67 前置：轻型地面家具（防撞箱）放置成功")
+	ctl_c.select_block(FRAME_ID)
+	var pr_over_light: StringName = _preview_reason(ctl_c, crate_cell)
+	_last_reject_reason = &""
+	var placed_over_light: bool = ctl_c.place_at(crate_cell)
+	_check(pr_over_light == GridModel.REASON_OCCUPIED and not placed_over_light \
+		and _last_reject_reason == pr_over_light \
+		and grid_c.get_occupant_id_at(crate_cell + Vector2i(1, 0)) == GridModel.NO_OCCUPANT,
+		"A67 已有轻型家具格叠放装饰框 → 拒绝（occupied）")
+	ctl_c.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl_c.remove_at(crate_cell), "A67 清理：拆掉轻型测试家具")
+	# 壁挂家具同格同样严禁叠放（正向 + 反向）
+	var interlock_id: StringName = &"remote_power_interlock_1x1"
+	var wall_cell: Vector2i = _find_place_cell(game_c, interlock_id)
+	_check(wall_cell != Vector2i(-1, -1) and ctl_c.place_at(wall_cell) \
+		and grid_c.get_occupant_id_at(wall_cell) > 0,
+		"A67 前置：已有壁挂家具（远程配电联锁盘）放在 1F 自由甲板格")
+	ctl_c.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl_c.select_block(FRAME_ID)
+	var pr_over_wall: StringName = _preview_reason(ctl_c, wall_cell)
+	_last_reject_reason = &""
+	var placed_over_wall: bool = ctl_c.place_at(wall_cell)
+	_check(pr_over_wall == GridModel.REASON_OCCUPIED and not placed_over_wall \
+		and _last_reject_reason == pr_over_wall,
+		"A67 已有壁挂家具格叠放装饰框 → 拒绝（floor_solid 槽位不放过 wall_mount 占位）")
+	ctl_c.select_block(interlock_id)
+	var pr_wall_on_frame: StringName = _preview_reason(ctl_c, Vector2i(2, 7))
+	_last_reject_reason = &""
+	var placed_wall_on_frame: bool = ctl_c.place_at(Vector2i(2, 7))
+	_check(pr_wall_on_frame == GridModel.REASON_OCCUPIED and not placed_wall_on_frame \
+		and _last_reject_reason == pr_wall_on_frame,
+		"A67 反向：壁挂家具尝试叠放到已挂装饰框格 → 拒绝（occupied）")
+	ctl_c.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl_c.remove_at(wall_cell) and grid_c.get_occupant_id_at(wall_cell) == GridModel.NO_OCCUPANT,
+		"A67 清理：拆掉壁挂测试家具")
+	# A68 拆框 + Ctrl+Z 撤销：渲染条目 / Buff 清理与恢复
+	var frame_under_before: int = grid_c.get_occupant_id_at(Vector2i(2, 7))
+	_check(frame_under_before == frame_under_id and art_c.get_mounted_artwork(frame_under_before) == STARLIGHT_ID \
+		and is_equal_approx(flood_c.local_stat(Vector2i(2, 7), "crew.move_speed", 1.0), 1.10),
+		"A68 前置：1F 纯壁挂装饰框仍挂《星月夜》且 Buff 生效")
+	ctl_c.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl_c.remove_at(Vector2i(2, 7)) \
+		and grid_c.get_occupant_id_at(Vector2i(2, 7)) == GridModel.NO_OCCUPANT \
+		and grid_c.get_occupant_id_at(Vector2i(3, 7)) == GridModel.NO_OCCUPANT \
+		and overlay_c.get_frame_count() == 0 and overlay_c.get_frame_entry(frame_under_id).is_empty() \
+		and art_c.get_artwork_holder(STARLIGHT_ID) == GridModel.NO_OCCUPANT \
+		and is_equal_approx(flood_c.local_stat(Vector2i(2, 7), "crew.move_speed", 1.0), 1.0),
+		"A68 拆框后网格占用 / ArtworkFrameOverlay 条目 / 挂画与 Buff 同步清理")
+	_check(ctl_c.request_undo(), "A68 Ctrl+Z 撤销拆框")
+	var restored_under: int = grid_c.get_occupant_id_at(Vector2i(2, 7))
+	_check(restored_under == frame_under_before \
+		and grid_c.get_occupant_id_at(Vector2i(3, 7)) == frame_under_before \
+		and overlay_c.get_frame_count() == 1 \
+		and overlay_c.get_frame_entry(restored_under).get("rect", Rect2()) == pv_rect \
+		and art_c.get_mounted_artwork(restored_under) == STARLIGHT_ID \
+		and art_c.get_artwork_holder(STARLIGHT_ID) == restored_under \
+		and is_equal_approx(flood_c.local_stat(Vector2i(2, 7), "crew.move_speed", 1.0), 1.10),
+		"A68 撤销后恢复原装饰框 ID、渲染矩形、挂画归属与 +10% 移速 Buff")
+	# A69 拆舱清理：2F 壁挂框随最外侧舱壁拆除同步清理画框与 Buff，撤销可恢复
+	ctl_c.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl_c.select_block(FRAME_ID)
+	_check(ctl_c.place_at(Vector2i(5, 5)) and grid_c.get_occupant_id_at(Vector2i(5, 5)) > 0 \
+		and grid_c.get_occupant_id_at(Vector2i(5, 5)) == grid_c.get_occupant_id_at(Vector2i(6, 5)),
+		"A69 前置：2F 5..6 列空白墙面挂第 2 座装饰框（覆盖最外侧 6 列）")
+	var frame_side_id: int = grid_c.get_occupant_id_at(Vector2i(5, 5))
+	flood_c.rebuild_topology()
+	var comp_side: FloodSystem.Compartment = flood_c.get_compartment_at(Vector2i(5, 5))
+	var side_baseline: float = flood_c.get_compartment_pump_efficiency_multiplier(comp_side.id)
+	var mount_side: Dictionary = art_c.try_mount(frame_side_id, LUOSHEN_ID)
+	_check(bool(mount_side.get("ok", false)) \
+		and is_equal_approx(flood_c.get_compartment_pump_efficiency_multiplier(comp_side.id), side_baseline * 1.15) \
+		and overlay_c.get_frame_count() == 2,
+		"A69 前置：2F 壁挂框挂入《洛神赋图》，泵效倍率 +15% 且渲染层收录 2 座")
+	ctl_c.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl_c.remove_at(Vector2i(6, 6)) \
+		and not ops_c.get_built_columns(1).has(6) \
+		and grid_c.get_occupant_id_at(Vector2i(5, 5)) == GridModel.NO_OCCUPANT \
+		and grid_c.get_occupant_id_at(Vector2i(6, 5)) == GridModel.NO_OCCUPANT \
+		and overlay_c.get_frame_count() == 1 and overlay_c.get_frame_entry(frame_side_id).is_empty() \
+		and art_c.get_mounted_artwork(frame_side_id) == &"" \
+		and art_c.get_artwork_holder(LUOSHEN_ID) == GridModel.NO_OCCUPANT,
+		"A69 拆除 2F 最外侧 6 列舱壁时同步清理整座跨列装饰框与渲染条目/挂画归属")
+	var comp_side_after: FloodSystem.Compartment = flood_c.get_compartment_at(Vector2i(5, 5))
+	_check(comp_side_after != null \
+		and is_equal_approx(flood_c.get_compartment_pump_efficiency_multiplier(comp_side_after.id), side_baseline) \
+		and is_equal_approx(flood_c.local_stat(Vector2i(2, 7), "crew.move_speed", 1.0), 1.10),
+		"A69 拆舱同步清理挂画 Buff：泵效 +15% 消失且另一座框的移速 Buff 不受影响")
+	_check(ctl_c.request_undo(), "A69 Ctrl+Z 撤销拆舱")
+	var restored_side: int = grid_c.get_occupant_id_at(Vector2i(5, 5))
+	var comp_side_restored: FloodSystem.Compartment = flood_c.get_compartment_at(Vector2i(5, 5))
+	_check(ops_c.get_built_columns(1).has(6) and restored_side == frame_side_id \
+		and grid_c.get_occupant_id_at(Vector2i(6, 5)) == frame_side_id \
+		and overlay_c.get_frame_count() == 2 \
+		and art_c.get_mounted_artwork(restored_side) == LUOSHEN_ID \
+		and comp_side_restored != null \
+		and is_equal_approx(flood_c.get_compartment_pump_efficiency_multiplier(comp_side_restored.id), side_baseline * 1.15),
+		"A69 撤销拆舱后恢复 6 列舱壁、原装饰框 ID、渲染条目、挂画归属与 +15% 泵效 Buff")
+	# A69 通行：船长与船员仍可穿过 1F 纯壁挂装饰框所在 2 格下方甲板
+	var path_c: Array[Vector2i] = CrewNavigator.find_path(grid_c, ops_c, Vector2i(5, 8), Vector2i(2, 8))
+	_check(path_c == [Vector2i(5, 8), Vector2i(4, 8), Vector2i(3, 8), Vector2i(2, 8)] \
+		and CrewNavigator.can_stand(grid_c, ops_c, Vector2i(2, 8)) \
+		and CrewNavigator.can_stand(grid_c, ops_c, Vector2i(3, 8)),
+		"A69 船员寻路可正常穿过纯壁挂装饰框所在 2 格")
+	var player_c_start: Vector2i = player_c.get_grid_cell()
+	var walked_c: bool = player_c_start == Vector2i(5, 8)
+	for _step_c: int in range(3):
+		if not walked_c or not player_c.try_move(Vector2i(-1, 0)):
+			walked_c = false
+			break
+		player_c.advance(2.0)
+	_check(walked_c and player_c.get_grid_cell() == Vector2i(2, 8),
+		"A69 船长可正常航行穿过纯壁挂装饰框下方 2 格")
 	_check(FurnitureSpace.MESSAGES.get(M2DeckOps.ERR_NO_LADDER_OVERLAP, "") == "不能与梯子重叠" \
 		and FurnitureSpace.MESSAGES.get(M2DeckOps.ERR_NO_PLATFORM_OVERLAP, "") == "不能与平台重叠，需完整实心甲板",
-		"A59 两种防重叠拒绝均提供清晰中文提示")
-	_free_game(game_b)
+		"A59 防重叠拒绝原因仍保留清晰中文提示（梯子拦截沿用；平台提示常量兼容保留）")
+	_free_game(game_c)
 	EventBus.placement_rejected.disconnect(_on_placement_rejected)
 
+
+# ———————————————————————— 5.1B 前端展示层（B01–B44）辅助 ————————————————————————
+
+func _spawn_nav_game(gallery_path: String) -> Node:
+	var inst: Node = GAME.instantiate()
+	inst.show_navigation = true
+	inst.artwork_gallery_path = gallery_path
+	inst.set_auto_day_events_enabled(false)
+	add_child(inst)
+	return inst
+
+func _nav_of(game: Node) -> Variant:
+	var session: Node = game.get("session") as Node
+	return session.get("_navigation") if session != null else null
+
+func _find_named_button(root: Node, node_name: String) -> Button:
+	if root == null:
+		return null
+	return root.find_child(node_name, true, false) as Button
+
+func _stack_matches(actual: Array[String], expected: Array) -> bool:
+	if actual.size() != expected.size():
+		return false
+	for i: int in range(expected.size()):
+		if String(actual[i]) != String(expected[i]):
+			return false
+	return true
+
+func _push_key(vp: Viewport, keycode: Key, ctrl: bool = false) -> void:
+	var ev: InputEventKey = InputEventKey.new()
+	ev.keycode = keycode
+	ev.ctrl_pressed = ctrl
+	ev.pressed = true
+	vp.push_input(ev, true)
+
+func _push_left_click(vp: Viewport, point: Vector2) -> void:
+	var motion: InputEventMouseMotion = InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	vp.push_input(motion, true)
+	var press: InputEventMouseButton = InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.button_mask = MOUSE_BUTTON_MASK_LEFT
+	press.pressed = true
+	press.position = point
+	press.global_position = point
+	vp.push_input(press, true)
+	var release: InputEventMouseButton = InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.button_mask = 0
+	release.pressed = false
+	release.position = point
+	release.global_position = point
+	vp.push_input(release, true)
+
+func _cell_screen_point(game: Node, cell: Vector2i) -> Vector2:
+	var view: GridView = game.get("_view") as GridView
+	var cam: CameraRig = game.get("_camera") as CameraRig
+	var grid: GridModel = game.get("_grid") as GridModel
+	var cs: float = float(grid.cell_size)
+	var local: Vector2 = Vector2(cell) * cs + Vector2(cs, cs) * 0.5
+	var world: Vector2 = view.to_global(local)
+	return cam.world_to_screen(world, game.get_viewport().get_visible_rect().size)
+
+func _find_day_path_target(game: Node) -> Vector2i:
+	var grid: GridModel = game.get("_grid") as GridModel
+	var ops: M2DeckOps = game.get("_ops") as M2DeckOps
+	var player: Player = game.get("_player") as Player
+	var from: Vector2i = player.get_grid_cell()
+	for deck: M2DeckOps.DeckInfo in ops.get_decks():
+		if deck.index != 0:
+			continue
+		for x: int in ops.get_built_columns(deck.index):
+			var cell: Vector2i = Vector2i(x, deck.floor_row)
+			if cell == from or grid.is_occupied(cell):
+				continue
+			var path: Array[Vector2i] = CrewNavigator.find_path(grid, ops, from, cell)
+			if path.size() > 1:
+				return cell
+	return Vector2i(-1, -1)
+
+func _collect_descendant_texts(node: Node, out: Array[String], out_names: Array[String]) -> void:
+	for child: Node in node.get_children():
+		out_names.append(String(child.name))
+		if child is Label:
+			out.append((child as Label).text)
+		elif child is Button:
+			out.append((child as Button).text)
+			out.append((child as Button).tooltip_text)
+		_collect_descendant_texts(child, out, out_names)
+
+# ———————————————————————— 5.1B B01–B12 渲染、点击与面板 ————————————————————————
+
+func _test_frontend_render_and_click() -> void:
+	print("[Baton5 B01-B12 挂画渲染层、舱内点击与面板]")
+	var game: Node = _spawn_game(9501, _tmp_path("frontend_render.json"))
+	var view: GridView = game.get("_view") as GridView
+	var grid: GridModel = game.get("_grid") as GridModel
+	var ctl: BuildController = game.get("_controller") as BuildController
+	var cycle: GameCycle = game.get("_cycle") as GameCycle
+	var art: ArtworkSystem = game.get("_artworks") as ArtworkSystem
+	var player: Player = game.get("_player") as Player
+	var overlay: ArtworkFrameOverlay = game.get("_artwork_overlay") as ArtworkFrameOverlay
+	var interaction: ArtworkInteraction = game.get("_artwork_interaction") as ArtworkInteraction
+	var modal: ArtworkModal = game.get("_artwork_modal") as ArtworkModal
+	var reg: ArtworkCardRegistry = game.call("get_artwork_registry") as ArtworkCardRegistry
+	var vp: Viewport = game.get_viewport()
+	# —— B01 挂载归属 ——
+	_check(overlay != null and interaction != null and modal != null \
+		and overlay == game.call("get_artwork_overlay") and interaction == game.call("get_artwork_interaction") \
+		and modal == game.call("get_artwork_modal"), "B01 沙盒 getter 返回三类前端对象")
+	_check(overlay != null and overlay.get_parent() == view, "B01 挂画渲染层挂在 GridView（_view）子节点下")
+	_check(interaction != null and interaction.get_parent() == game, "B01 舱内点击交互挂在 M2Sandbox 子节点")
+	_check(modal != null and modal.get_parent() == game.get("_hud"), "B01 统一弹窗宿主挂在 HUD 下")
+	# —— B02 Z 序 ——
+	var composed_z: int = int(view.z_index if overlay.z_as_relative else 0) + overlay.get_effective_z()
+	_check(overlay.get_effective_z() == 11 and composed_z == 11 and ArtworkFrameOverlay.OVERLAY_Z == Z_LAYER.FURNITURE + 1 \
+		and composed_z > Z_LAYER.FURNITURE and composed_z < Z_LAYER.CREW \
+		and composed_z < Z_LAYER.OUTAGE and composed_z < Z_LAYER.COMPARTMENT_WATER,
+		"B02 挂画渲染层 Z=11（FURNITURE(10)+1），严格低于 CREW(15)/OUTAGE(17)/COMPARTMENT_WATER(18)")
+	# —— B03 空框条目 ——
+	_expand_frame_zone(game)
+	var frame_cell: Vector2i = _find_place_cell(game, FRAME_ID)
+	var frame_id: int = _place_frame(game, frame_cell)
+	ctl.set_mode(BuildController.BuildMode.NONE)
+	_check(frame_id != GridModel.NO_OCCUPANT and frame_cell != Vector2i(-1, -1) and overlay.get_frame_count() == 1 \
+		and not overlay.get_frame_entry(frame_id).is_empty(),
+		"B03 前置：实建 1 座 2×1 装饰框并被渲染层收录")
+	var cs: float = float(grid.cell_size)
+	var entry: Dictionary = overlay.get_frame_entry(frame_id)
+	var e_origin: Vector2i = entry.get("origin", Vector2i.ZERO)
+	var e_size: Vector2i = entry.get("size", Vector2i.ZERO)
+	var e_rect: Rect2 = entry.get("rect", Rect2())
+	var expected_rect: Rect2 = Rect2(Vector2(frame_cell) * cs, Vector2(2.0 * cs, 1.0 * cs))
+	_check(e_origin == frame_cell and e_size == Vector2i(2, 1) and e_rect == expected_rect,
+		"B03 装饰框矩形严格按 cell_size 计算（2×1 → 128×64 默认网格）")
+	_check(not overlay.has_semantic_texture(&"furniture.art_frame.empty") \
+		and not overlay.has_semantic_texture(&"furniture.art_frame.border") \
+		and overlay.get_semantic_texture_keys().has(&"furniture.art_frame.empty") \
+		and overlay.get_semantic_texture_keys().has(&"furniture.art_frame.border") \
+		and not ResourceLoader.exists("res://assets/sprites/blocks/general/art_frame_empty.png"),
+		"B03 无专用语义贴图时退回程序绘制（语义键保留、缺文件不报错）")
+	_check(entry.get("artwork_id", &"x") == &"" and str(entry.get("image_path", "x")) == "" \
+		and bool(entry.get("has_art", true)) == false and entry.get("texture", "x") == null \
+		and overlay.get_texture_load_count() == 0 and overlay.get_texture_cache().is_empty(),
+		"B03 空框条目：无作品/无贴图/无图片缓存加载")
+	await get_tree().process_frame
+	# —— B04 挂画与贴图缓存 ——
+	var luoshen_card: Dictionary = reg.get_card(LUOSHEN_ID)
+	var luoshen_image: String = str(luoshen_card.get("image", ""))
+	_grant_artworks(game, [LUOSHEN_ID])
+	var mount_res: Dictionary = art.try_mount(frame_id, LUOSHEN_ID)
+	_check(bool(mount_res.get("ok", false)), "B04 前置：白昼挂入《洛神赋图·洛水辞别》成功")
+	await get_tree().process_frame
+	entry = overlay.get_frame_entry(frame_id)
+	var tex: Texture2D = entry.get("texture", null) as Texture2D
+	var cache: Dictionary = overlay.get_texture_cache()
+	_check(bool(entry.get("has_art", false)) and entry.get("artwork_id", &"") == LUOSHEN_ID \
+		and str(entry.get("image_path", "")) == luoshen_image and luoshen_image != "" \
+		and tex != null and tex.get_size().x > 0.0 and tex.get_size().y > 0.0,
+		"B04 挂画后条目含作品 id / image 路径 / 有效 Texture2D")
+	_check(overlay.get_texture_load_count() == 1 and cache.has(luoshen_image) and cache[luoshen_image] == tex,
+		"B04 按 image 路径缓存贴图：仅加载 1 次且缓存复用同一 Texture2D")
+	var cavity: Rect2 = e_rect.grow(-ArtworkFrameOverlay.BORDER_WIDTH)
+	var fit: Rect2 = ArtworkFrameOverlay.fit_rect(tex.get_size(), cavity)
+	_check(cavity.size.x > 0.0 and cavity.size.y > 0.0 and fit.size.x <= cavity.size.x + 0.01 and fit.size.y <= cavity.size.y + 0.01 \
+		and is_equal_approx(fit.size.x / fit.size.y, tex.get_size().x / tex.get_size().y) \
+		and (cavity.position + cavity.size * 0.5).is_equal_approx(fit.position + fit.size * 0.5),
+		"B04 挂画等比完整适配在画框内框中（保持长宽比、居中、不拉伸）")
+	# —— B05 卸下回收 ——
+	var unmount_res: Dictionary = art.try_unmount(frame_id)
+	entry = overlay.get_frame_entry(frame_id)
+	cache = overlay.get_texture_cache()
+	_check(bool(unmount_res.get("ok", false)) and overlay.get_frame_count() == 1 \
+		and entry.get("artwork_id", &"x") == &"" and str(entry.get("image_path", "x")) == "" \
+		and bool(entry.get("has_art", true)) == false and entry.get("texture", "x") == null \
+		and (entry.get("card", {}) as Dictionary).is_empty(),
+		"B05 卸下后渲染层回收为程序绘制空框")
+	_check(cache.has(luoshen_image) and overlay.get_texture_load_count() == 1,
+		"B05 卸下后贴图缓存保留且不重复加载（load_count 仍为 1）")
+	# —— B06 拆除清条目 ——
+	ctl.set_mode(BuildController.BuildMode.REMOVE)
+	_check(ctl.remove_at(frame_cell), "B06 前置：REMOVE 模式拆除装饰框")
+	_check(overlay.get_frame_count() == 0 and overlay.get_frame_entry(frame_id).is_empty() \
+		and overlay.get_frame_entries().is_empty() and grid.get_occupant_id_at(frame_cell) == GridModel.NO_OCCUPANT,
+		"B06 拆除装饰框后渲染层条目与网格占用同步清空")
+	# —— B07 撤销重建 ——
+	var frame2: int = _place_frame(game, frame_cell)
+	ctl.set_mode(BuildController.BuildMode.NONE)
+	_check(frame2 != GridModel.NO_OCCUPANT and overlay.get_frame_count() == 1, "B07 前置：原地重建装饰框")
+	var undo_ok: bool = ctl.request_undo()
+	_check(undo_ok and overlay.get_frame_count() == 0 and grid.get_occupant_id_at(frame_cell) == GridModel.NO_OCCUPANT \
+		and overlay.get_frame_entry(frame2).is_empty(),
+		"B07 撤销重建后渲染层刷新：装饰框条目清空、无残留绘制")
+	# —— B08 白昼点击装饰框 ——
+	var frame3: int = _place_frame(game, frame_cell)
+	ctl.set_mode(BuildController.BuildMode.NONE)
+	var click_pt: Vector2 = _cell_screen_point(game, frame_cell)
+	_check(frame3 != GridModel.NO_OCCUPANT and ctl.pick_target(click_pt) == frame_cell \
+		and interaction.probe_frame_at(click_pt) == frame3,
+		"B08 前置：屏幕坐标反解命中装饰框格与 occupant id")
+	_push_left_click(vp, click_pt)
+	_check(modal.is_open() and modal.get_mode() == ArtworkModal.Mode.FRAME and modal.get_frame_id() == frame3 \
+		and not player.has_day_path(),
+		"B08 白昼无工具点击装饰框：打开挂画面板且不产生寻路")
+	_check(bool(game.call("is_event_modal_open")) and is_zero_approx(float(game.call("get_effective_sim_dt", 1.0))),
+		"B08 面板打开期间纳入统一模态（sim_dt == 0）")
+	# —— B09 关闭后恢复点击寻路 ——
+	modal.close_all()
+	_check(not modal.is_open() and not bool(game.call("is_event_modal_open")), "B09 前置：关闭挂画面板恢复模拟")
+	var walk_cell: Vector2i = _find_day_path_target(game)
+	var walk_pt: Vector2 = _cell_screen_point(game, walk_cell)
+	_push_left_click(vp, walk_pt)
+	_check(walk_cell != Vector2i(-1, -1) and not modal.is_open() and player.has_day_path(),
+		"B09 关闭面板后点击空甲板格：恢复白昼点击寻路且不再弹面板")
+	if player.has_day_path():
+		player.clear_day_path()
+	# —— B10 建造模式不抢点击 ——
+	ctl.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl.select_block(FRAME_ID)
+	_push_left_click(vp, click_pt)
+	_check(not modal.is_open() and ctl.get_mode() == BuildController.BuildMode.FURNITURE \
+		and overlay.get_frame_count() == 1 and grid.get_occupant_id_at(frame_cell) == frame3,
+		"B10 建造模式（FURNITURE 选中）点击装饰框：不弹面板、模式不变")
+	# —— B11 REMOVE 模式走拆除分支 ——
+	ctl.set_mode(BuildController.BuildMode.REMOVE)
+	_push_left_click(vp, click_pt)
+	_check(not modal.is_open() and ctl.get_mode() == BuildController.BuildMode.REMOVE \
+		and overlay.get_frame_count() == 0 and grid.get_occupant_id_at(frame_cell) == GridModel.NO_OCCUPANT \
+		and not player.has_day_path(),
+		"B11 X 拆除模式点击装饰框：走拆除分支删除占用、不弹面板")
+	# —— B12 夜间点击与锁定面板 ——
+	var frame4: int = _place_frame(game, frame_cell)
+	ctl.set_mode(BuildController.BuildMode.NONE)
+	_grant_artworks(game, [STARLIGHT_ID])
+	var star_card: Dictionary = reg.get_card(STARLIGHT_ID)
+	var night_mount: Dictionary = art.try_mount(frame4, STARLIGHT_ID)
+	_check(frame4 != GridModel.NO_OCCUPANT and bool(night_mount.get("ok", false)), "B12 前置：重新放框并挂入《星月夜》")
+	cycle.force_next_phase()
+	_check(cycle.phase == GameCycle.Phase.NIGHT and not art.can_edit(), "B12 前置：切入 NIGHT 阶段")
+	var night_pt: Vector2 = _cell_screen_point(game, frame_cell)
+	_push_left_click(vp, night_pt)
+	var detail: ArtworkDetailView = modal.get_frame_detail()
+	var lock_label: Label = modal.get_frame_lock_label()
+	_check(modal.is_open() and modal.get_mode() == ArtworkModal.Mode.FRAME and modal.get_frame_id() == frame4 \
+		and not player.has_day_path(),
+		"B12 夜间点击装饰框：仍打开 FRAME 面板（仅鉴赏，不寻路）")
+	_check(lock_label != null and lock_label.visible and lock_label.text == ArtworkModal.FRAME_NIGHT_LOCK_TEXT,
+		"B12 夜间面板显示锁定提示文案（白昼后可免费更换）")
+	_check(modal.get_frame_row_status(STARLIGHT_ID) == "[当前挂载]" \
+		and modal.get_frame_row_button(STARLIGHT_ID) != null and modal.get_frame_row_button(STARLIGHT_ID).disabled \
+		and not modal.get_frame_preview_button().disabled and modal.get_frame_rows().size() == 1,
+		"B12 夜间挂载行 [当前挂载] 且操作按钮禁用；全屏鉴赏按钮仍可用")
+	_check(detail != null and detail.get_title_text() == str(star_card.get("title", "")) \
+		and detail.is_origin_expanded() == false and detail.get_origin_button_text() == ArtworkDetailView.ORIGIN_COLLAPSED_TEXT \
+		and detail.image_frame.visible == false,
+		"B12 夜间面板详情展示当前作品标题、出处默认折叠、面板内不重复显示原图")
+	modal.close_all()
+	_free_game(game)
+
+# ———————————————————————— 5.1B B13–B23 奇观、出处折叠与面板 ————————————————————————
+
+func _test_frontend_wonder_and_origins() -> void:
+	print("[Baton5 B13-B23 奇观演出、Toast、出处折叠与装饰框面板]")
+	var game: Node = _spawn_game(9502, _tmp_path("frontend_wonder.json"))
+	var art: ArtworkSystem = game.get("_artworks") as ArtworkSystem
+	var modal: ArtworkModal = game.get("_artwork_modal") as ArtworkModal
+	var hud: SandboxHud = game.get("_hud") as SandboxHud
+	var reg: ArtworkCardRegistry = game.call("get_artwork_registry") as ArtworkCardRegistry
+	var store: ArtGalleryStore = game.get("_art_gallery") as ArtGalleryStore
+	var cycle: GameCycle = game.get("_cycle") as GameCycle
+	var ev: EventSystem = game.call("get_event_system") as EventSystem
+	var bp: BlueprintUnlockModal = game.get("blueprints") as BlueprintUnlockModal
+	var econ: ScrapEconomy = game.get("_economy") as ScrapEconomy
+	var ctl: BuildController = game.get("_controller") as BuildController
+	var grid: GridModel = game.get("_grid") as GridModel
+	var vp: Viewport = game.get_viewport()
+	var luoshen_card: Dictionary = reg.get_card(LUOSHEN_ID)
+	# —— B13 首次获得 → 奇观演出 ——
+	var hit: Dictionary = {}
+	var guard: int = 0
+	while hit.is_empty() and guard < 80:
+		hit = art.resolve_salvage(1 + guard / 20)
+		guard += 1
+	var first_id: StringName = StringName(str(hit.get("artwork_id", "")))
+	_check(not hit.is_empty() and first_id != &"" and StringName(str(hit.get("id", ""))) == first_id \
+		and str(hit.get("title", "")) != "" and hit.get("card", null) is Dictionary \
+		and bool(hit.get("first_global", false)) and art.get_owned_ids().has(first_id) \
+		and store.is_unlocked(String(first_id)),
+		"B13 前置：首次打捞命中巨作（返回 artwork_id/first_global/card 且永久图鉴解锁）")
+	_check(bool(game.get("_presentation_transition")) and not modal.is_open() \
+		and bool(game.call("is_event_modal_open")) and is_zero_approx(float(game.call("get_effective_sim_dt", 0.5))),
+		"B13 首次获得先进入奇观交接过渡态：推迟到下一帧、期间 sim_dt == 0 且输入被阻塞")
+	game.call("_deferred_present_wonder")
+	var heading: Label = modal.find_child("WonderHeading", true, false) as Label
+	_check(modal.is_open() and modal.get_mode() == ArtworkModal.Mode.WONDER \
+		and modal.get_wonder_artwork_id() == first_id and modal.is_wonder_tween_active() \
+		and heading != null and heading.text == ArtworkModal.WONDER_HEADING_TEXT \
+		and modal.get_wonder_detail().get_title_text() == str(hit.get("title", "")),
+		"B13 延迟帧打开 WONDER 奇观：id/标题正确、标题「巨作重现」、入场 Tween 激活")
+	_push_key(vp, KEY_ESCAPE)
+	_check(not modal.is_open() and not bool(game.call("is_event_modal_open")) \
+		and is_equal_approx(float(game.call("get_effective_sim_dt", 0.5)), 0.5) \
+		and (game.get("_artwork_pause_snapshot") as Dictionary).is_empty(),
+		"B13 Esc 跳过奇观：关闭模态、清空暂停快照、白昼 sim_dt 恢复")
+	# —— B14 非首获 Toast ——
+	art.acquired.emit(TITANIC_ID, false)
+	_check(hud.is_artwork_toast_visible() \
+		and hud.get_artwork_toast_text() == "打捞到巨作《泰坦尼克号》，可在白昼挂入舱内装饰框" \
+		and not modal.is_open() and not bool(game.call("is_event_modal_open")),
+		"B14 非首获 Toast：文案正确、非模态不打断且不开奇观")
+	hud.call("_tick_artwork_toast", 5.0)
+	_check(not hud.is_artwork_toast_visible() and hud.get_artwork_toast_text() == "",
+		"B14 Toast 超时自动隐藏并清空文本")
+	# —— B15 事件弹窗阻塞奇观 ——
+	var fixture: Dictionary = {
+		"id": "b15_probe_event", "title": "巨作展示层探针", "body": "仅用于验证奇观排队。",
+		"pool": "salvage", "weight": 1, "conditions": [],
+		"options": [{"id": "ack", "label": "知道了"}, {"id": "later", "label": "稍后再说"}],
+	}
+	_check(ev.get_registry().load_from_array([fixture]), "B15 前置：注册探针事件卡")
+	var ctx: Dictionary = game.call("build_event_context") as Dictionary
+	var opened_event: Dictionary = ev.trigger_card(&"b15_probe_event", ctx)
+	_check(not opened_event.is_empty() and ev.is_modal_open() and bool(game.call("is_event_modal_open")),
+		"B15 前置：探针事件弹窗打开")
+	art.acquired.emit(HOLLOW_ID, true)
+	var queue: Array = game.get("_artwork_presentations")
+	_check(not modal.is_open() and not bool(game.get("_presentation_transition")) and not bool(game.get("_presentation_scheduled")) \
+		and queue.size() == 1 and str((queue[0] as Dictionary).get("kind", "")) == "wonder" \
+		and StringName(str((queue[0] as Dictionary).get("id", ""))) == HOLLOW_ID,
+		"B15 事件弹窗打开时获得首获巨作：不弹奇观、不入过渡态，仅入队 1 条")
+	ev.close_modal_without_option()
+	_check(not ev.is_modal_open() and not modal.is_open() \
+		and bool(game.get("_presentation_transition")) and bool(game.get("_presentation_scheduled")) \
+		and bool(game.call("is_event_modal_open")) and is_zero_approx(float(game.call("get_effective_sim_dt", 0.5))),
+		"B15 事件弹窗关闭后仍不立即开奇观（过渡态 + 延迟帧），sim_dt 继续为 0")
+	game.call("_deferred_present_wonder")
+	_check(modal.is_open() and modal.get_mode() == ArtworkModal.Mode.WONDER and modal.get_wonder_artwork_id() == HOLLOW_ID \
+		and not bool(game.get("_presentation_transition")),
+		"B15 延迟帧后 WONDER 打开且过渡态解除")
+	modal.close_top()
+	# —— B16 蓝图解锁模态阻塞奇观 ——
+	bp.show()
+	_check(bp.visible and bool(game.call("is_event_modal_open")), "B16 前置：蓝图解锁模态显示")
+	art.acquired.emit(MATRIX_ID, true)
+	queue = game.get("_artwork_presentations")
+	_check(not modal.is_open() and not bool(game.get("_presentation_transition")) and queue.size() == 1 \
+		and StringName(str((queue[0] as Dictionary).get("id", ""))) == MATRIX_ID,
+		"B16 蓝图模态显示时首获巨作先入队等待（不弹、不入过渡态）")
+	bp.hide()
+	bp.changed.emit()
+	_check(not modal.is_open() and bool(game.get("_presentation_transition")) and bool(game.get("_presentation_scheduled")),
+		"B16 蓝图模态隐藏（changed）后进入过渡态并延迟排帧")
+	game.call("_deferred_present_wonder")
+	_check(modal.is_open() and modal.get_mode() == ArtworkModal.Mode.WONDER and modal.get_wonder_artwork_id() == MATRIX_ID,
+		"B16 延迟帧后 WONDER 打开对应巨作")
+	modal.close_all()
+	# —— B17 同一记 Esc 只关蓝图，不误关下一帧奇观 ——
+	bp.show()
+	bp._queue.clear()
+	art.acquired.emit(STARLIGHT_ID, true)
+	_check(bp.visible and not modal.is_open() and not bool(game.get("_presentation_transition")) \
+		and (game.get("_artwork_presentations") as Array).size() == 1,
+		"B17 前置：蓝图模态显示中入队 1 条待演出")
+	_push_key(vp, KEY_ESCAPE)
+	_check(not bp.visible and not modal.is_open() \
+		and bool(game.get("_presentation_transition")) and bool(game.get("_presentation_scheduled")),
+		"B17 同一记 Esc 仅关闭蓝图模态：奇观进入过渡态但同帧不打开（不被同一 Esc 误关）")
+	game.call("_deferred_present_wonder")
+	_check(modal.is_open() and modal.get_mode() == ArtworkModal.Mode.WONDER and modal.get_wonder_artwork_id() == STARLIGHT_ID \
+		and not bool(game.get("_presentation_scheduled")),
+		"B17 延迟帧后 WONDER 正常打开且未被上一记 Esc 关闭")
+	modal.close_top()
+	# —— B18 立即跳过与点击跳过 ——
+	_check(modal.open_wonder(MARIO_ID) and modal.is_open() and modal.get_mode() == ArtworkModal.Mode.WONDER \
+		and modal.is_wonder_tween_active(), "B18 open_wonder 打开：Tween 激活")
+	var wd: ArtworkDetailView = modal.get_wonder_detail()
+	_check(wd.is_origin_expanded() == false and wd.get_origin_button_text() == ArtworkDetailView.ORIGIN_COLLAPSED_TEXT \
+		and wd.get_visible_origin_text() == "" and wd.is_preview_mode() == false,
+		"B18 奇观详情默认折叠出处、非预览模式")
+	modal.close_top()
+	_check(not modal.is_open() and modal.get_wonder_tween() == null and modal.get_wonder_artwork_id() == &"" \
+		and wd.image_frame.scale == Vector2.ONE and wd.image_frame.modulate.a == 1.0 \
+		and modal.get_backdrop().modulate.a == 1.0 and wd.origin_button.modulate.a == 1.0 \
+		and wd.is_origin_expanded() == false and wd.is_preview_mode() == false,
+		"B18 立即跳过奇观（close_top）：Tween 终止、视觉复位、状态清空")
+	_check(modal.open_wonder(MARIO_ID) and modal.is_open(), "B18 重新打开奇观用于点击跳过")
+	_push_left_click(vp, Vector2(24.0, 360.0))
+	_check(not modal.is_open() and modal.get_mode() == ArtworkModal.Mode.CLOSED and modal.get_wonder_tween() == null,
+		"B18 点击奇观幕布任意位置即跳过并关闭")
+	# —— B19 连续三次打开/关闭无残留 ——
+	var tween_refs: Array[Tween] = []
+	var cycle_ok: bool = true
+	for i: int in range(3):
+		if not modal.open_wonder(LUOSHEN_ID):
+			cycle_ok = false
+		var t: Tween = modal.get_wonder_tween()
+		if t == null or not modal.is_wonder_tween_active():
+			cycle_ok = false
+		else:
+			tween_refs.append(t)
+		modal.close_top()
+		if modal.is_open() or modal.get_wonder_tween() != null or modal.get_wonder_artwork_id() != &"":
+			cycle_ok = false
+		var wd2: ArtworkDetailView = modal.get_wonder_detail()
+		if wd2.image_frame.scale != Vector2.ONE or wd2.image_frame.modulate.a != 1.0 \
+				or wd2.title_label.modulate.a != 1.0 or wd2.origin_button.modulate.a != 1.0 \
+				or modal.get_backdrop().modulate.a != 1.0:
+			cycle_ok = false
+	_check(cycle_ok and tween_refs.size() == 3 and tween_refs[0] != tween_refs[1] \
+		and tween_refs[1] != tween_refs[2] and tween_refs[0] != tween_refs[2],
+		"B19 奇观打开/跳过连续 3 次：每次使用新 Tween 且关闭后彻底复位（无残留 Tween/缩放/透明度）")
+	# —— B20 缺失揭示音效静默降级 ——
+	var original_sfx: Variant = reg.get("_reveal_sfx")
+	reg.set("_reveal_sfx", &"b20_missing_sfx_probe")
+	_check(reg.get_reveal_sfx_id() == "b20_missing_sfx_probe", "B20 前置：将揭示音效替换为不存在的 id")
+	_check(modal.open_wonder(HOLLOW_ID) and modal.is_wonder_tween_active(), "B20 前置：打开奇观 Tween 激活")
+	modal.call("_play_reveal_sfx", int(modal.get("_wonder_serial")))
+	_check(modal.has_wonder_sfx_played() and not modal.get_wonder_sfx_play_result() and modal.is_wonder_tween_active(),
+		"B20 缺失揭示音效静默跳过：记录已尝试、播放结果 false，奇观时间线/Tween 不受影响")
+	_check(AudioManager.play("b20_missing_sfx_probe") == false, "B20 AudioManager 对未知音效 id 返回 false")
+	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/sfx_manifest.json")) as Dictionary
+	var reveal_sfx: Dictionary = ((manifest.get("sounds", {}) as Dictionary).get("artwork_reveal", {})) as Dictionary
+	_check(str(reveal_sfx.get("path", "")) == "res://assets/audio/sfx/dawn_bell.wav" \
+		and ResourceLoader.exists("res://assets/audio/sfx/dawn_bell.wav") \
+		and int(reveal_sfx.get("min_interval_ms", 0)) > 0,
+		"B20 sfx_manifest 已登记 artwork_reveal → dawn_bell.wav（带节流且资源存在）")
+	modal.close_top()
+	reg.set("_reveal_sfx", original_sfx)
+	_check(reg.get_reveal_sfx_id() == "artwork_reveal", "B20 恢复默认揭示音效 id")
+	# —— B21 奇观出处折叠与被动点击穿透 ——
+	_check(modal.open_wonder(LUOSHEN_ID) and modal.is_open(), "B21 前置：打开奇观")
+	wd = modal.get_wonder_detail()
+	var ob: Button = wd.origin_button
+	_check(wd.is_origin_expanded() == false and ob.text == ArtworkDetailView.ORIGIN_COLLAPSED_TEXT \
+		and wd.origin_label.visible == false, "B21 奇观详情默认折叠出处（按钮文案与隐藏态一致）")
+	ob.pressed.emit()
+	_check(wd.is_origin_expanded() and wd.get_origin_button_text() == ArtworkDetailView.ORIGIN_EXPANDED_TEXT \
+		and wd.origin_label.visible and wd.get_visible_origin_text() == str(luoshen_card.get("origin_note", "")) \
+		and modal.is_open() and modal.get_mode() == ArtworkModal.Mode.WONDER,
+		"B21 点击 [查看原作与致敬] 展开出处原文且不关闭奇观")
+	_check(ob.mouse_filter == Control.MOUSE_FILTER_STOP \
+		and wd.image_frame.mouse_filter == Control.MOUSE_FILTER_IGNORE \
+		and wd.info_panel.mouse_filter == Control.MOUSE_FILTER_IGNORE \
+		and wd.modifier_box.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+		"B21 奇观被动模式下仅出处按钮响应鼠标（其余区域穿透供点击跳过）")
+	_check(modal.open_wonder(STARLIGHT_ID) and modal.get_wonder_detail().is_origin_expanded() == false \
+		and modal.get_wonder_detail().get_origin_button_text() == ArtworkDetailView.ORIGIN_COLLAPSED_TEXT \
+		and modal.get_wonder_detail().origin_label.visible == false,
+		"B21 切换/重开奇观时出处折叠复位")
+	modal.close_top()
+	# —— B22 装饰框面板换画与全屏鉴赏 ——
+	_expand_frame_zone(game)
+	var frame_cell: Vector2i = _find_place_cell(game, FRAME_ID)
+	var frame_id: int = _place_frame(game, frame_cell)
+	ctl.set_mode(BuildController.BuildMode.NONE)
+	_grant_artworks(game, [LUOSHEN_ID, TITANIC_ID])
+	var titanic_card: Dictionary = reg.get_card(TITANIC_ID)
+	var mounted: Dictionary = art.try_mount(frame_id, LUOSHEN_ID)
+	_check(frame_id != GridModel.NO_OCCUPANT and bool(mounted.get("ok", false)) \
+		and modal.open_frame(frame_id) and modal.get_mode() == ArtworkModal.Mode.FRAME,
+		"B22 前置：建框并挂入《洛神赋图》，打开 FRAME 面板")
+	var fd: ArtworkDetailView = modal.get_frame_detail()
+	_check(fd.is_origin_expanded() == false and fd.get_title_text() == str(luoshen_card.get("title", "")) \
+		and fd.image_frame.visible == false and fd.get_origin_button_text() == ArtworkDetailView.ORIGIN_COLLAPSED_TEXT \
+		and modal.get_frame_lock_label().visible == false,
+		"B22 装饰框面板详情：标题正确、出处折叠、不重复显示原图、白昼无锁定提示")
+	fd.origin_button.pressed.emit()
+	_check(fd.is_origin_expanded() and fd.get_visible_origin_text() == str(luoshen_card.get("origin_note", "")),
+		"B22 面板内可展开出处原文")
+	var titanic_btn: Button = modal.get_frame_row_button(TITANIC_ID)
+	var luoshen_btn: Button = modal.get_frame_row_button(LUOSHEN_ID)
+	_check(luoshen_btn != null and titanic_btn != null and not titanic_btn.disabled \
+		and modal.get_frame_row_status(LUOSHEN_ID) == "[当前挂载]" \
+		and modal.get_frame_row_status(TITANIC_ID) == "[可挂载]" \
+		and luoshen_btn.text == "卸下" and titanic_btn.text == "挂入",
+		"B22 前置：挂载行状态与按钮文案正确（[当前挂载]/[可挂载]）")
+	if titanic_btn != null:
+		titanic_btn.pressed.emit()
+	_check(art.get_mounted_artwork(frame_id) == TITANIC_ID \
+		and modal.get_frame_detail().get_title_text() == str(titanic_card.get("title", "")) \
+		and modal.get_frame_detail().is_origin_expanded() == false \
+		and modal.get_frame_row_status(TITANIC_ID) == "[当前挂载]" \
+		and modal.get_frame_row_status(LUOSHEN_ID) == "[可挂载]" \
+		and modal.get_frame_message().contains("《泰坦尼克号》") \
+		and modal.is_open() and modal.get_mode() == ArtworkModal.Mode.FRAME,
+		"B22 点击另一幅作品行完成换画：详情刷新且出处折叠复位、行状态互换、给出中文确认消息")
+	var preview_btn: Button = modal.get_frame_preview_button()
+	_check(not preview_btn.disabled, "B22 有挂画时全屏鉴赏按钮可用")
+	preview_btn.pressed.emit()
+	_check(modal.get_mode() == ArtworkModal.Mode.PREVIEW and modal.get_preview_artwork_id() == TITANIC_ID \
+		and modal.is_preview_from_frame() and _stack_matches(modal.get_screen_stack(), ["frame", "preview"]) \
+		and modal.is_open(), "B22 装饰框→全屏鉴赏：PREVIEW 压入返回栈且标记来源为装饰框")
+	modal.close_top()
+	_check(modal.is_open() and modal.get_mode() == ArtworkModal.Mode.FRAME and modal.get_frame_id() == frame_id \
+		and _stack_matches(modal.get_screen_stack(), ["frame"]),
+		"B22 全屏鉴赏 Esc 只退回装饰框面板（不直接关闭）")
+	modal.close_all()
+	_check(not modal.is_open(), "B22 close_all 关闭装饰框面板")
+	# —— B23 统一宿主内的图鉴层与出处复位 ——
+	_check(modal.open_gallery() and modal.get_mode() == ArtworkModal.Mode.GALLERY and modal.is_open(),
+		"B23 前置：打开 GALLERY 模态")
+	var gv: ArtworkGalleryView = modal.get_gallery_view()
+	_check(gv != null and gv.is_open() and _stack_matches(modal.get_screen_stack(), ["gallery"]) \
+		and _stack_matches(gv.get_screen_stack(), ["gallery"]), "B23 图鉴初始停留在列表层")
+	var got_ok: bool = gv.show_detail(first_id)
+	var got_card: Dictionary = reg.get_card(first_id)
+	var gd: ArtworkDetailView = gv.get_detail_view()
+	_check(got_ok and gv.get_stage() == ArtworkGalleryView.Stage.DETAIL \
+		and _stack_matches(modal.get_screen_stack(), ["gallery", "gallery_detail"]) \
+		and gd.is_origin_expanded() == false and gd.get_title_text() == str(got_card.get("title", "")),
+		"B23 图鉴详情：进入 DETAIL 层、标题正确、出处默认折叠")
+	gd.origin_button.pressed.emit()
+	_check(gd.is_origin_expanded() and gd.get_visible_origin_text() == str(got_card.get("origin_note", "")),
+		"B23 图鉴详情可展开出处原文")
+	var switch_id: StringName = TITANIC_ID if first_id != TITANIC_ID else LUOSHEN_ID
+	var switch_unlock: bool = store.unlock(String(switch_id))
+	var switch_ok: bool = gv.show_detail(switch_id)
+	var switch_card: Dictionary = reg.get_card(switch_id)
+	_check(switch_unlock and switch_ok and gd.is_origin_expanded() == false \
+		and gd.get_title_text() == str(switch_card.get("title", "")) \
+		and gd.get_origin_button_text() == ArtworkDetailView.ORIGIN_COLLAPSED_TEXT,
+		"B23 切换另一幅已解锁作品：详情刷新且出处折叠复位")
+	var gback_ok: bool = gv.handle_escape()
+	_check(gback_ok and gv.get_stage() == ArtworkGalleryView.Stage.LIST \
+		and _stack_matches(modal.get_screen_stack(), ["gallery"]) and modal.is_open(),
+		"B23 详情层 Esc/返回仅退回图鉴列表，模态仍开")
+	modal.close_all()
+	_check(not modal.is_open() and not gv.is_open() and gv.get_stage() == ArtworkGalleryView.Stage.LIST \
+		and not bool(game.call("is_event_modal_open")), "B23 close_all 关闭图鉴：复位到列表并释放模态")
+	_free_game(game)
+
+# ———————————————————————— 5.1B B24–B36 模态冻结与输入锁 ————————————————————————
+
+func _test_frontend_freeze_and_input_lock() -> void:
+	print("[Baton5 B24-B36 巨作模态冻结与输入锁]")
+	var game: Node = _spawn_game(9504, _tmp_path("frontend_freeze.json"))
+	var cycle: GameCycle = game.get("_cycle") as GameCycle
+	var flood: FloodSystem = game.get("_flood") as FloodSystem
+	var hazards: HazardManager = game.get("_hazards") as HazardManager
+	var crew: CrewSystem = game.get("_crew") as CrewSystem
+	var player: Player = game.get("_player") as Player
+	var ctl: BuildController = game.get("_controller") as BuildController
+	var modal: ArtworkModal = game.get("_artwork_modal") as ArtworkModal
+	var overlay: ArtworkFrameOverlay = game.get("_artwork_overlay") as ArtworkFrameOverlay
+	var undo_stack: BuildUndoStack = game.get("_undo_stack") as BuildUndoStack
+	var cam: CameraRig = game.get("_camera") as CameraRig
+	var vp: Viewport = game.get_viewport()
+	_expand_frame_zone(game)
+	var frame_cell: Vector2i = _find_place_cell(game, FRAME_ID)
+	var frame_id: int = _place_frame(game, frame_cell)
+	ctl.set_mode(BuildController.BuildMode.NONE)
+	_check(frame_id != GridModel.NO_OCCUPANT and overlay.get_frame_count() == 1, "B24 前置：白昼已建 1 座装饰框")
+	cycle.force_next_phase()
+	var leak_ok: bool = hazards.spawn_at(&"leak", Vector2i(6, 8))
+	game.set("night_speed_mult", 2.0)
+	var night_ready: bool = cycle.phase == GameCycle.Phase.NIGHT and leak_ok and hazards.get_active_count() >= 1
+	_check(night_ready, "B24 前置：切入 NIGHT 并生成 1 处漏水危机、夜间倍速设为 2x")
+	var opened_frame: bool = modal.open_frame(frame_id)
+	var snap: Dictionary = game.get("_artwork_pause_snapshot") as Dictionary
+	_check(opened_frame and modal.is_open() and modal.get_mode() == ArtworkModal.Mode.FRAME \
+		and bool(game.call("is_event_modal_open")) and is_zero_approx(float(game.call("get_effective_sim_dt", 1.0))) \
+		and bool(snap.get("valid", false)) and is_equal_approx(float(snap.get("night_speed_mult", 0.0)), 2.0) \
+		and not bool(snap.get("night_paused", true)),
+		"B24 夜间打开 FRAME 模态：纳入 is_event_modal_open、sim_dt==0，暂停快照记录 2x/未暂停")
+	# —— 基线 ——
+	var time_before: float = cycle.time_left
+	var water_before: float = flood.get_max_level()
+	var crew_before: String = JSON.stringify(crew.export_state())
+	var player_cell_before: Vector2i = player.get_grid_cell()
+	var hazards_before: String = JSON.stringify(hazards.export_state())
+	var active_before: int = hazards.get_active_count()
+	var undo_before: int = undo_stack.get_count()
+	var cam_pos_before: Vector2 = cam.position
+	var cam_zoom_before: float = cam.zoom.x
+	var stance_before: int = crew.get_stance()
+	for i: int in range(3):
+		game.call("_process", 0.5)
+		await get_tree().process_frame
+	_check(is_equal_approx(flood.get_max_level(), water_before), "B25 模态打开期间多帧 + _process(0.5)：进水水位不推进")
+	_check(JSON.stringify(crew.export_state()) == crew_before and player.get_grid_cell() == player_cell_before \
+		and not player.is_moving(),
+		"B26 模态打开期间船员状态与主角格位完全冻结")
+	_check(is_equal_approx(cycle.time_left, time_before), "B27 模态打开期间夜间倒计时不流逝")
+	_check(JSON.stringify(hazards.export_state()) == hazards_before and hazards.get_active_count() == active_before \
+		and active_before >= 1,
+		"B28 模态打开期间漏水危机进度/存活状态不推进")
+	# —— B29 WASD ——
+	_push_key(vp, KEY_W)
+	_push_key(vp, KEY_A)
+	_push_key(vp, KEY_S)
+	_push_key(vp, KEY_D)
+	_check(player.get_grid_cell() == player_cell_before and not player.has_day_path() and not player.is_moving(),
+		"B29 模态打开期间 WASD 被吞：主角不移动、不生成寻路")
+	# —— B30 X ——
+	_push_key(vp, KEY_X)
+	_check(ctl.get_mode() == BuildController.BuildMode.NONE, "B30 模态打开期间 X 键被吞：建造/拆除模式保持 NONE")
+	# —— B31 Q / C / 滚轮 ——
+	_push_key(vp, KEY_Q)
+	_push_key(vp, CrewSystem.STANCE_CYCLE_KEY)
+	var wheel_ev: InputEventMouseButton = InputEventMouseButton.new()
+	wheel_ev.button_index = MOUSE_BUTTON_WHEEL_UP
+	wheel_ev.pressed = true
+	wheel_ev.position = Vector2(640.0, 360.0)
+	wheel_ev.global_position = wheel_ev.position
+	vp.push_input(wheel_ev, true)
+	_check(ctl.get_mode() == BuildController.BuildMode.NONE and crew.get_stance() == stance_before \
+		and cam.position.is_equal_approx(cam_pos_before) and is_equal_approx(cam.zoom.x, cam_zoom_before),
+		"B31 模态打开期间 Q/C 快捷键与滚轮缩放被吞（模式/指令/相机均不变）")
+	# —— B32 Ctrl+Z / E / Space / F ——
+	_push_key(vp, KEY_Z, true)
+	_push_key(vp, KEY_E)
+	_push_key(vp, KEY_SPACE)
+	_push_key(vp, KEY_F)
+	_check(undo_stack.get_count() == undo_before and overlay.get_frame_count() == 1 \
+		and grid_occupant_ok(game, frame_cell, frame_id),
+		"B32 Ctrl+Z 被吞：撤销栈条数不变、装饰框仍在原位")
+	_check(not bool(game.get("night_paused")) and is_equal_approx(float(game.get("night_speed_mult")), 2.0) \
+		and ctl.get_mode() == BuildController.BuildMode.NONE,
+		"B32 E/Space/F 被吞：不触发建造/暂停切换/夜间倍速切换")
+	# —— B33 画面点击 ——
+	var deck_cell: Vector2i = _find_day_path_target(game)
+	var deck_pt: Vector2 = _cell_screen_point(game, deck_cell)
+	_push_left_click(vp, deck_pt)
+	_check(deck_cell != Vector2i(-1, -1) and not player.has_day_path() \
+		and player.get_grid_cell() == player_cell_before and ctl.get_mode() == BuildController.BuildMode.NONE \
+		and modal.is_open() and modal.get_mode() == ArtworkModal.Mode.FRAME and modal.get_frame_id() == frame_id,
+		"B33 模态打开期间点击空甲板不产生寻路、不切换工具、面板保持打开")
+	# —— B34 关闭后恢复推进 ——
+	modal.close_all()
+	_check(not modal.is_open() and not bool(game.call("is_event_modal_open")) \
+		and float(game.call("get_effective_sim_dt", 1.0)) > 0.0,
+		"B34 关闭模态：is_event_modal_open 复位、sim_dt 恢复正值")
+	var water_after_close: float = flood.get_max_level()
+	var time_after_close: float = cycle.time_left
+	game.call("_process", 1.0)
+	await get_tree().process_frame
+	_check(flood.get_max_level() > water_after_close and cycle.time_left < time_after_close,
+		"B34 关闭后模拟恢复推进：水位上升、倒计时递减")
+	# —— B35 夜间 2x 倍速精确还原 ——
+	var snap_after: Dictionary = game.get("_artwork_pause_snapshot") as Dictionary
+	_check(is_equal_approx(float(game.get("night_speed_mult")), 2.0) \
+		and is_equal_approx(float(game.call("get_effective_sim_dt", 1.0)), 2.0) and snap_after.is_empty(),
+		"B35 关闭后夜间 2x 倍速精确还原（未被重置为 1x）且暂停快照清空")
+	var reopen_ok: bool = modal.open_frame(frame_id)
+	var reopen_mult: float = float(game.get("night_speed_mult"))
+	var reopen_dt: float = float(game.call("get_effective_sim_dt", 1.0))
+	modal.close_all()
+	_check(reopen_ok and is_equal_approx(reopen_mult, 2.0) and is_zero_approx(reopen_dt) \
+		and is_equal_approx(float(game.get("night_speed_mult")), 2.0) \
+		and is_equal_approx(float(game.call("get_effective_sim_dt", 1.0)), 2.0),
+		"B35 二次打开/关闭：打开时记录 2x 并冻结，关闭后仍还原 2x")
+	# —— B36 手动暂停与模态共存 ——
+	game.call("set_night_paused", true)
+	_check(bool(game.get("night_paused")) and is_zero_approx(float(game.call("get_effective_sim_dt", 1.0))) \
+		and not cycle.is_processing(), "B36 前置：手动暂停生效（sim_dt==0 且倒计时停表）")
+	var paused_open: bool = modal.open_frame(frame_id)
+	var paused_during: bool = bool(game.get("night_paused"))
+	modal.close_all()
+	_check(paused_open and paused_during and bool(game.get("night_paused")) \
+		and is_equal_approx(float(game.get("night_speed_mult")), 2.0) \
+		and is_zero_approx(float(game.call("get_effective_sim_dt", 1.0))) \
+		and not cycle.is_processing(),
+		"B36 手动暂停中打开/关闭模态：暂停状态与 2x 设置均保留（不被模态关闭误恢复为运行）")
+	game.call("set_night_paused", false)
+	_free_game(game)
+
+func grid_occupant_ok(game: Node, cell: Vector2i, occupant_id: int) -> bool:
+	var grid: GridModel = game.get("_grid") as GridModel
+	return grid != null and grid.get_occupant_id_at(cell) == occupant_id
+
+# ———————————————————————— 5.1B B37–B44 永久图鉴双入口 ————————————————————————
+
+func _test_frontend_gallery_entries() -> void:
+	print("[Baton5 B37-B44 永久图鉴双入口、三分类与分层返回]")
+	# ———— A. 标题页 / 系统菜单入口（导航阻塞沙盒） ————
+	var nav_game: Node = _spawn_nav_game(_tmp_path("gallery_front_nav.json"))
+	var nav = _nav_of(nav_game)
+	var reg: ArtworkCardRegistry = nav_game.call("get_artwork_registry") as ArtworkCardRegistry
+	var store: ArtGalleryStore = nav_game.call("get_art_gallery") as ArtGalleryStore
+	var reg_total: int = reg.get_enabled_ids().size()
+	var vp: Viewport = get_viewport()
+	_check(nav != null and nav.is_title() and reg_total == 6, "B37 前置：主界面以标题态打开（6 幅启用巨作）")
+	_check(nav != null and nav_game.process_mode == Node.PROCESS_MODE_DISABLED \
+		and bool(nav_game.get("_navigation_blocked")) and nav.process_mode == Node.PROCESS_MODE_ALWAYS \
+		and int(nav.layer) == 110,
+		"B38 前置：导航阻塞沙盒进程（DISABLED）；导航覆盖层自身 PROCESS_MODE_ALWAYS / layer 110")
+	# —— B37 标题页入口 ——
+	var title_btn: Button = _find_named_button(nav, "TitleGallery") if nav != null else null
+	_check(title_btn != null and title_btn.text == "巨作图鉴" and not title_btn.disabled,
+		"B37 标题页存在可点的「巨作图鉴」按钮")
+	if title_btn != null:
+		title_btn.pressed.emit()
+	var gv: ArtworkGalleryView = nav.get_gallery_view() if nav != null else null
+	_check(nav.is_gallery() and gv != null and gv.is_open() and nav._curtain.visible == false \
+		and gv.get_progress_text() == "已解锁 0 / 6" and gv.get_unlocked_count() == 0 \
+		and gv.get_total_count() == reg_total,
+		"B37 标题页点「巨作图鉴」：进入 GALLERY 覆盖层、隐藏幕布、进度「已解锁 0 / 6」")
+	_check(gv != null and gv.can_process() and gv.get("_store") == store and gv.get("_registry") == reg,
+		"B37 宿主进程 DISABLED 时图鉴视图仍可处理（ALWAYS 继承）且复用宿主注册表与图鉴存储")
+	if gv != null and gv.is_open():
+		gv.get_close_button().pressed.emit()
+	_check(nav.is_title() and gv != null and not gv.is_open() and nav._curtain.visible == true \
+		and bool(nav_game.get("_navigation_blocked")),
+		"B37 图鉴关闭按钮：退出图鉴返回标题页、幕布恢复、导航仍阻塞沙盒")
+	# —— B38 系统菜单入口 ——
+	nav.show_menu()
+	var menu_btn: Button = _find_named_button(nav, "MenuGallery")
+	_check(menu_btn != null and menu_btn.text == "巨作图鉴" and not menu_btn.disabled \
+		and not nav.is_title() and not nav.is_gallery() and nav._curtain.visible == true,
+		"B38 系统菜单页存在「巨作图鉴」按钮")
+	if menu_btn != null:
+		menu_btn.pressed.emit()
+	var menu_gv: ArtworkGalleryView = nav.get_gallery_view()
+	_check(nav.is_gallery() and menu_gv != null and menu_gv.is_open() and nav._curtain.visible == false,
+		"B38 系统菜单点「巨作图鉴」：进入同一图鉴覆盖层")
+	var blocked_ok: bool = nav_game.process_mode == Node.PROCESS_MODE_DISABLED \
+		and bool(nav_game.get("_navigation_blocked"))
+	var film_tab: Button = menu_gv.get_category_button(ArtworkCardRegistry.CATEGORY_FILM_TV) if menu_gv != null else null
+	if film_tab != null:
+		film_tab.pressed.emit()
+	_check(blocked_ok and menu_gv != null and menu_gv.can_process() and film_tab != null \
+		and menu_gv.get_selected_category() == ArtworkCardRegistry.CATEGORY_FILM_TV \
+		and menu_gv.get_grid_item_count() == reg.get_category_ids(ArtworkCardRegistry.CATEGORY_FILM_TV).size(),
+		"B38 菜单阻塞沙盒期间图鉴页签仍可交互（切换分类并重建网格）")
+	if menu_gv != null and menu_gv.is_open():
+		menu_gv.get_close_button().pressed.emit()
+	_check(not nav.is_gallery() and nav._curtain.visible == true and menu_gv != null and not menu_gv.is_open() \
+		and not nav.is_title() and bool(nav_game.get("_navigation_blocked")),
+		"B38 菜单来源关闭图鉴：回到系统菜单页（不误关菜单、不恢复沙盒进程）")
+	# —— B43/B44 菜单 → 图鉴 Esc 逐层退栈与返回来源页 ——
+	var unlocked_a: bool = store.unlock(String(LUOSHEN_ID))
+	var unlocked_b: bool = store.unlock(String(TITANIC_ID))
+	nav.show_gallery()
+	gv = nav.get_gallery_view()
+	_check(unlocked_a and unlocked_b and nav.is_gallery() and gv.is_open() \
+		and gv.get_progress_text() == "已解锁 2 / 6" and gv.get("_store") == store,
+		"B43 前置：解锁 2 幅后从系统菜单打开图鉴（进度「已解锁 2 / 6」，与沙盒共用同一份存储）")
+	var opened_detail: bool = gv.show_detail(LUOSHEN_ID)
+	_check(opened_detail and gv.get_stage() == ArtworkGalleryView.Stage.DETAIL \
+		and _stack_matches(gv.get_screen_stack(), ["gallery", "gallery_detail"]) \
+		and gv.is_detail_visible() and not gv.is_list_visible(),
+		"B43 图鉴列表 → 详情：返回栈压入一层（gallery, gallery_detail）")
+	var opened_preview: bool = gv.show_preview()
+	_check(opened_preview and gv.get_stage() == ArtworkGalleryView.Stage.PREVIEW \
+		and _stack_matches(gv.get_screen_stack(), ["gallery", "gallery_detail", "preview"]) \
+		and gv.get_preview_detail() != null and gv.get_preview_detail().is_preview_mode() \
+		and gv.is_preview_visible() and not gv.is_detail_visible(),
+		"B43 详情 → 全屏预览：返回栈压入第二层（gallery, gallery_detail, preview）")
+	_push_key(vp, KEY_ESCAPE)
+	_check(nav.is_gallery() and gv.is_open() and gv.get_stage() == ArtworkGalleryView.Stage.DETAIL \
+		and _stack_matches(gv.get_screen_stack(), ["gallery", "gallery_detail"]) \
+		and not gv.get_preview_detail().is_preview_mode() and nav._curtain.visible == false,
+		"B43 第一次 Esc：PREVIEW → DETAIL，仅弹出栈顶一层、图鉴与导航页保持")
+	_push_key(vp, KEY_ESCAPE)
+	_check(nav.is_gallery() and gv.is_open() and gv.get_stage() == ArtworkGalleryView.Stage.LIST \
+		and _stack_matches(gv.get_screen_stack(), ["gallery"]) \
+		and gv.get_detail_artwork_id() == &"" and nav._curtain.visible == false,
+		"B43 第二次 Esc：DETAIL → LIST，仅弹出栈顶一层、图鉴仍打开")
+	_push_key(vp, KEY_ESCAPE)
+	_check(not nav.is_gallery() and not gv.is_open() and not nav.is_title() \
+		and nav._curtain.visible == true and bool(nav_game.get("_navigation_blocked")) \
+		and nav_game.process_mode == Node.PROCESS_MODE_DISABLED \
+		and _find_named_button(nav, "MenuGallery") != null,
+		"B44 第三次 Esc（LIST 根部）：退出图鉴回到系统菜单页，不误关导航、沙盒仍阻塞")
+	_push_key(vp, KEY_ESCAPE)
+	_check(not nav.is_gallery() and not nav.is_title() and nav._curtain.visible == false \
+		and not bool(nav_game.get("_navigation_blocked")),
+		"B44 回到菜单页后再按 Esc 才关闭菜单（导航状态机恢复原语义）")
+	nav.show_title()
+	nav.show_gallery()
+	gv = nav.get_gallery_view()
+	_check(nav.is_gallery() and gv.is_open(), "B44 标题页 → 图鉴 打开（前置）")
+	_push_key(vp, KEY_ESCAPE)
+	_check(nav.is_title() and not nav.is_gallery() and not gv.is_open() \
+		and nav._curtain.visible == true and bool(nav_game.get("_navigation_blocked")) \
+		and nav_game.process_mode == Node.PROCESS_MODE_DISABLED,
+		"B44 标题页图鉴按 Esc：只退出图鉴回到标题页（不误关标题/不解除沙盒阻塞）")
+	_free_game(nav_game)
+	# ———— B. HUD 顶栏入口（局内运行中 → 统一模态 GALLERY） ————
+	var game: Node = _spawn_game(9505, _tmp_path("gallery_front_hud.json"))
+	var hud: SandboxHud = game.get("_hud") as SandboxHud
+	var modal: ArtworkModal = game.get("_artwork_modal") as ArtworkModal
+	var reg2: ArtworkCardRegistry = game.call("get_artwork_registry") as ArtworkCardRegistry
+	var store2: ArtGalleryStore = game.call("get_art_gallery") as ArtGalleryStore
+	var total2: int = reg2.get_enabled_ids().size()
+	var gallery_btn: Button = hud.get_artwork_gallery_button()
+	var row: Node = hud.get("_row") as Node
+	var main_btn: Button = hud.get("_main_button") as Button
+	var timer_btn: Button = hud.get("_timer_toggle_button") as Button
+	_check(gallery_btn != null and gallery_btn.name == &"ArtworkGalleryButton" and gallery_btn.text == "巨作图鉴" \
+		and not gallery_btn.disabled and row != null and main_btn != null and timer_btn != null \
+		and gallery_btn.get_index() == timer_btn.get_index() + 1 and gallery_btn.get_index() == main_btn.get_index() - 1,
+		"B39 HUD 顶栏「巨作图鉴」按钮存在，位于计时按钮与主按钮之间")
+	if gallery_btn != null:
+		gallery_btn.pressed.emit()
+	var hgv: ArtworkGalleryView = modal.get_gallery_view()
+	_check(modal.is_open() and modal.get_mode() == ArtworkModal.Mode.GALLERY and hgv != null and hgv.is_open() \
+		and _stack_matches(modal.get_screen_stack(), ["gallery"]) and bool(game.call("is_event_modal_open")) \
+		and is_zero_approx(float(game.call("get_effective_sim_dt", 1.0))),
+		"B39 局内点 HUD「巨作图鉴」：统一模态宿主以 GALLERY 模式打开并冻结模拟")
+	_check(hgv != null and hgv.get("_store") == store2 and hgv.get("_registry") == reg2 \
+		and hgv.get_progress_text() == "已解锁 0 / 6",
+		"B39 局内图鉴复用同一份永久图鉴存储（初始「已解锁 0 / 6」）")
+	var hud_unlock: bool = store2.unlock(String(LUOSHEN_ID))
+	_check(hud_unlock and hgv != null and hgv.get_progress_text() == "已解锁 1 / 6" and hgv.get_unlocked_count() == 1,
+		"B39 图鉴解锁写入宿主同一存储后视图实时刷新（「已解锁 1 / 6」）")
+	# —— B40 三分类 ——
+	var expect_labels: Dictionary = {
+		ArtworkCardRegistry.CATEGORY_CLASSICAL: "古典名作",
+		ArtworkCardRegistry.CATEGORY_FILM_TV: "电影与电视",
+		ArtworkCardRegistry.CATEGORY_VIDEO_GAME: "电子游戏",
+	}
+	var tabs_text_ok: bool = true
+	var tabs_count_ok: bool = true
+	for cat_var: Variant in [ArtworkCardRegistry.CATEGORY_CLASSICAL, ArtworkCardRegistry.CATEGORY_FILM_TV, ArtworkCardRegistry.CATEGORY_VIDEO_GAME]:
+		var cat: String = str(cat_var)
+		var tab: Button = hgv.get_category_button(cat) if hgv != null else null
+		if tab == null or tab.text != str(expect_labels.get(cat, "")):
+			tabs_text_ok = false
+			continue
+		tab.pressed.emit()
+		if hgv.get_selected_category() != cat or hgv.get_grid_item_count() != reg2.get_category_ids(cat).size():
+			tabs_count_ok = false
+	_check(tabs_text_ok, "B40 三分类页签文案：古典名作 / 电影与电视 / 电子游戏")
+	_check(tabs_count_ok, "B40 三分类页签点击切换：当前分类与网格条目数同注册表一致")
+	# —— B41 未解锁占位不可泄露 ——
+	hgv.select_category(ArtworkCardRegistry.CATEGORY_FILM_TV)
+	var locked_ids: Array[StringName] = reg2.get_category_ids(ArtworkCardRegistry.CATEGORY_FILM_TV)
+	var locked_ok: bool = locked_ids.size() > 0 and hgv.get_grid_item_count() == locked_ids.size()
+	var forbidden: Array[String] = []
+	for lid: StringName in locked_ids:
+		var lcard: Dictionary = reg2.get_card(lid)
+		forbidden.append(String(lid))
+		forbidden.append(str(lcard.get("title", "")))
+		forbidden.append(str(lcard.get("epigraph", "")))
+		forbidden.append(str(lcard.get("origin_note", "")))
+		forbidden.append(str(lcard.get("image", "")))
+		forbidden.append(str(lcard.get("image", "")).get_file().get_basename())
+	for i: int in range(hgv.get_grid_item_count()):
+		var item: Dictionary = hgv.get_grid_item_by_index(i)
+		var ibtn: Button = item.get("button", null) as Button
+		var iname: Label = item.get("name_label", null) as Label
+		var isub: Label = item.get("sub_label", null) as Label
+		if str(item.get("status", "")) != "locked" or item.get("thumb", null) != null \
+				or iname == null or iname.text != ArtworkGalleryView.LOCKED_PLACEHOLDER_TEXT \
+				or isub == null or isub.text != ArtworkGalleryView.LOCKED_DETAIL_TEXT \
+				or ibtn == null or not ibtn.disabled or ibtn.tooltip_text != "" \
+				or String(ibtn.name) != "GalleryItem%d" % i or not ibtn.get_meta_list().is_empty():
+			locked_ok = false
+			continue
+		var texts: Array[String] = []
+		var names: Array[String] = []
+		_collect_descendant_texts(ibtn, texts, names)
+		names.append(String(ibtn.name))
+		texts.append(ibtn.tooltip_text)
+		for t: String in texts:
+			for bad: String in forbidden:
+				if bad != "" and t.contains(bad):
+					locked_ok = false
+		for nm: String in names:
+			for lid2: StringName in locked_ids:
+				if nm.contains(String(lid2)):
+					locked_ok = false
+	_check(locked_ok, "B41 未解锁项统一剪影占位（未发现/？）、不可点击、无 tooltip/metadata、不泄露标题或资源路径")
+	var film_locked_id: StringName = locked_ids[0] if locked_ids.size() > 0 else TITANIC_ID
+	var locked_detail_ok: bool = hgv.show_detail(film_locked_id)
+	_check(not locked_detail_ok and hgv.get_stage() == ArtworkGalleryView.Stage.LIST \
+		and _stack_matches(hgv.get_screen_stack(), ["gallery"]) and not hgv.is_detail_visible() \
+		and hgv.get_detail_artwork_id() == &"" and hgv.get_detail_view().get_title_text() == "" \
+		and hgv.get_detail_view().get_origin_button_text() == ArtworkDetailView.ORIGIN_COLLAPSED_TEXT,
+		"B41 未解锁项 show_detail 被拒：不进入详情、不暴露原图/出处/词条")
+	# —— B42 已解锁 → 详情 → 全屏鉴赏（缩放/平移/双击复位/逐层返回） ——
+	hgv.select_category(ArtworkCardRegistry.CATEGORY_CLASSICAL)
+	var luoshen_item: Dictionary = hgv.get_grid_item(LUOSHEN_ID)
+	var luoshen_btn: Button = luoshen_item.get("button", null) as Button
+	var luoshen_thumb: TextureRect = luoshen_item.get("thumb", null) as TextureRect
+	var luoshen_lbl: Label = luoshen_item.get("name_label", null) as Label
+	var luoshen_sub: Label = luoshen_item.get("sub_label", null) as Label
+	var luoshen_card2: Dictionary = reg2.get_card(LUOSHEN_ID)
+	_check(str(luoshen_item.get("status", "")) == "unlocked" and luoshen_btn != null and not luoshen_btn.disabled \
+		and luoshen_thumb != null and luoshen_thumb.texture != null \
+		and luoshen_lbl != null and luoshen_lbl.text == str(luoshen_card2.get("title", "")) \
+		and luoshen_sub != null and luoshen_sub.text == ArtworkGalleryView.UNLOCKED_SUBTITLE,
+		"B42 已解锁作品在网格中显示中文标题、副标题与缩略图且可点击")
+	if luoshen_btn != null:
+		luoshen_btn.pressed.emit()
+	var detail: ArtworkDetailView = hgv.get_detail_view()
+	var expected_mods: Array = luoshen_card2.get("modifiers", []) as Array
+	var mod_parts: PackedStringArray = PackedStringArray()
+	for mod_var: Variant in expected_mods:
+		mod_parts.append(ArtworkDetailView.describe_modifier_text(mod_var as Dictionary))
+	_check(hgv.get_stage() == ArtworkGalleryView.Stage.DETAIL and hgv.get_detail_artwork_id() == LUOSHEN_ID \
+		and _stack_matches(modal.get_screen_stack(), ["gallery", "gallery_detail"]) \
+		and modal.get_mode() == ArtworkModal.Mode.GALLERY \
+		and detail.get_title_text() == str(luoshen_card2.get("title", "")) \
+		and detail.get_category_text() == "古典名作" \
+		and detail.get_epigraph_text() == str(luoshen_card2.get("epigraph", "")) \
+		and detail.get_modifier_lines().size() == expected_mods.size() \
+		and detail.get_modifier_text() == " / ".join(mod_parts) \
+		and detail.is_origin_expanded() == false,
+		"B42 点击已解锁作品进入图鉴详情：标题/分类/题记/词条中文描述完整、出处默认折叠")
+	detail.origin_button.pressed.emit()
+	_check(detail.is_origin_expanded() and detail.get_visible_origin_text() == str(luoshen_card2.get("origin_note", "")),
+		"B42 图鉴详情展开出处原文")
+	var pv_btn: Button = hgv.get_preview_button()
+	pv_btn.pressed.emit()
+	_check(hgv.get_stage() == ArtworkGalleryView.Stage.PREVIEW \
+		and _stack_matches(modal.get_screen_stack(), ["gallery", "gallery_detail", "preview"]) \
+		and hgv.is_preview_visible() and not hgv.is_detail_visible(),
+		"B42 全屏鉴赏：进入 PREVIEW 层且返回栈为 gallery→detail→preview")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var pvd: ArtworkDetailView = hgv.get_preview_detail()
+	var frame_size: Vector2 = pvd.get_image_frame_size()
+	var fitted: Rect2 = pvd.get_fitted_image_rect()
+	var ptex: Texture2D = pvd.get_texture()
+	var aspect_ok: bool = frame_size.x > 0.0 and frame_size.y > 0.0 and ptex != null \
+		and fitted.size.x > 0.0 and fitted.size.y > 0.0 \
+		and is_equal_approx(fitted.size.x / fitted.size.y, ptex.get_size().x / ptex.get_size().y)
+	_check(pvd.is_preview_mode() and ptex != null \
+		and pvd.get_displayed_image_path() == str(luoshen_card2.get("image", "")) \
+		and aspect_ok and is_equal_approx(pvd.get_zoom_level(), 1.0) and pvd.get_pan_offset().is_zero_approx(),
+		"B42 全屏预览加载原图、等比适配画心、初始 1.0× 居中")
+	pvd.zoom_by(1.5)
+	var z_mid: float = pvd.get_zoom_level()
+	pvd.zoom_by(10.0)
+	var z_max: float = pvd.get_zoom_level()
+	pvd.zoom_by(0.001)
+	var z_min: float = pvd.get_zoom_level()
+	_check(is_equal_approx(z_mid, 1.5) and is_equal_approx(z_max, ArtworkDetailView.ZOOM_MAX) \
+		and is_equal_approx(z_min, ArtworkDetailView.ZOOM_MIN) and pvd.get_pan_offset().is_zero_approx(),
+		"B42 缩放范围钳位在 1.0×–4.0×（1.5 生效 / 超上限到 4.0 / 回 1.0 时平移归零）")
+	pvd.set_zoom_level(2.5)
+	var max_pan: Vector2 = pvd.get_max_pan_offset()
+	var can_pan: bool = max_pan.x > 0.0 or max_pan.y > 0.0
+	pvd.pan_by(Vector2(-99999.0, -99999.0))
+	var pan_neg: Vector2 = pvd.get_pan_offset()
+	pvd.pan_by(Vector2(99999.0, 99999.0))
+	var pan_pos: Vector2 = pvd.get_pan_offset()
+	var drawn: Rect2 = pvd.get_drawn_image_rect()
+	var img_center: Vector2 = frame_size * 0.5
+	_check(can_pan and pan_neg.x >= -max_pan.x - 0.001 and pan_neg.y >= -max_pan.y - 0.001 \
+		and pan_pos.x <= max_pan.x + 0.001 and pan_pos.y <= max_pan.y + 0.001 \
+		and is_equal_approx(pan_neg.x, -max_pan.x) and is_equal_approx(pan_neg.y, -max_pan.y) \
+		and is_equal_approx(pan_pos.x, max_pan.x) and is_equal_approx(pan_pos.y, max_pan.y) \
+		and drawn.position.is_equal_approx(img_center - drawn.size * 0.5 + pan_pos),
+		"B42 放大后拖动平移被边界钳位在 ±max_pan（不拖出画心）")
+	var dbl: InputEventMouseButton = InputEventMouseButton.new()
+	dbl.button_index = MOUSE_BUTTON_LEFT
+	dbl.pressed = true
+	dbl.double_click = true
+	dbl.position = frame_size * 0.5
+	pvd._gui_input(dbl)
+	_check(is_equal_approx(pvd.get_zoom_level(), ArtworkDetailView.ZOOM_MIN) and pvd.get_pan_offset().is_zero_approx() \
+		and is_equal_approx(pvd.get_drawn_image_rect().size.x, fitted.size.x),
+		"B42 全屏预览双击复位：回到 1.0× 居中适配")
+	var pback: bool = hgv.handle_escape()
+	_check(pback and hgv.get_stage() == ArtworkGalleryView.Stage.DETAIL \
+		and _stack_matches(modal.get_screen_stack(), ["gallery", "gallery_detail"]) \
+		and not pvd.is_preview_mode() and is_equal_approx(pvd.get_zoom_level(), ArtworkDetailView.ZOOM_MIN) \
+		and detail.is_origin_expanded() == false,
+		"B42 预览返回详情：收起预览、缩放复位、详情出处重新折叠")
+	var dback: bool = hgv.handle_escape()
+	_check(dback and hgv.get_stage() == ArtworkGalleryView.Stage.LIST \
+		and _stack_matches(modal.get_screen_stack(), ["gallery"]) and modal.is_open() \
+		and modal.get_mode() == ArtworkModal.Mode.GALLERY and not hgv.is_detail_visible() and hgv.is_list_visible(),
+		"B42 详情返回列表：返回栈回到 gallery，模态保持打开")
+	var root_back: bool = hgv.handle_escape()
+	_check(root_back == false and hgv.get_stage() == ArtworkGalleryView.Stage.LIST \
+		and modal.is_open() and modal.get_mode() == ArtworkModal.Mode.GALLERY,
+		"B42 LIST 根部 handle_escape 返回 false（交由宿主关闭）")
+	modal.close_all()
+	_check(not modal.is_open() and not hgv.is_open() and not bool(game.call("is_event_modal_open")) \
+		and is_equal_approx(float(game.call("get_effective_sim_dt", 1.0)), 1.0),
+		"B42 关闭图鉴模态：恢复白昼模拟时钟（sim_dt 恢复为 1.0）")
+	_free_game(game)
 
 # ———————————————————————— 6. 存读档与永久图鉴（S01–S20） ————————————————————————
 

@@ -58,6 +58,14 @@ var _art_gallery: ArtGalleryStore = null
 var _art_bridge: ArtworkModifierBridge = null
 var _artworks: ArtworkSystem = null
 var _salvage_context_event_id: StringName = &""
+## 5.1B 巨作展示层：Z=11 挂画渲染层、舱内点击交互、统一模态宿主与奇观演出队列。
+var _artwork_overlay: ArtworkFrameOverlay = null
+var _artwork_interaction: ArtworkInteraction = null
+var _artwork_modal: ArtworkModal = null
+var _artwork_presentations: Array[Dictionary] = []
+var _presentation_transition := false
+var _presentation_scheduled := false
+var _artwork_pause_snapshot: Dictionary = {}
 
 
 var debug_panel: PanelContainer
@@ -297,6 +305,26 @@ func _ready() -> void:
 	_art_bridge.setup(_flood, _hazards, _crew)
 	_artworks = ArtworkSystem.new()
 	_artworks.setup(_art_registry, _art_gallery, _grid, _cycle, _art_bridge, run_seed)
+	# Z=11 挂画渲染层：挂为 GridView 子节点（不改冻结的 core/grid_view.gd），严格低于船员 15 / 漏水 17 / 进水 18。
+	_artwork_overlay = ArtworkFrameOverlay.new()
+	_artwork_overlay.name = "ArtworkFrameOverlay"
+	_view.add_child(_artwork_overlay)
+	_artwork_overlay.setup(_grid, _artworks, _art_registry)
+	# 舱内点击交互：M2Sandbox 子节点，先于父节点收到 _unhandled_input，未命中装饰框则放行寻路。
+	_artwork_interaction = ArtworkInteraction.new()
+	_artwork_interaction.name = "ArtworkInteraction"
+	add_child(_artwork_interaction)
+	_artwork_interaction.setup(_is_artwork_interaction_blocked, _controller, _grid, _cycle, _artworks)
+	_artwork_interaction.frame_clicked.connect(_on_artwork_frame_clicked)
+	# 统一巨作模态宿主（奇观演出 / 装饰框面板 / 全屏预览 / 永久图鉴）。
+	_artwork_modal = ArtworkModal.new()
+	_artwork_modal.name = "ArtworkModal"
+	_hud.add_child(_artwork_modal)
+	_artwork_modal.setup(_art_registry, _art_gallery, _artworks, _cycle)
+	_artwork_modal.changed.connect(_sync_modal_pause_state)
+	_artwork_modal.closed.connect(_on_artwork_modal_closed)
+	_artworks.acquired.connect(_on_artwork_acquired)
+	_hud.artwork_gallery_requested.connect(_on_artwork_gallery_requested)
 	_undo_stack.undo_completed.connect(_on_undo_completed)
 	EventBus.event_option_resolved.connect(_on_event_option_resolved)
 
@@ -344,7 +372,7 @@ func _ready() -> void:
 	# 不再停在 “--” 空值占位上。
 	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
 	blueprints.setup(_hud, interactive)
-	blueprints.changed.connect(_sync_modal_pause_state)
+	blueprints.changed.connect(_on_blueprints_changed)
 	add_child(session)
 	session.setup(self, interactive)
 
@@ -485,6 +513,7 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 		return
 	if new_phase != GameCycle.Phase.NIGHT:
 		night_speed_mult = 1.0
+		_artwork_pause_snapshot = {}
 		set_night_paused(false)
 		_portal_overlay.clear_flashes()
 	if new_phase == GameCycle.Phase.NIGHT:
@@ -566,7 +595,8 @@ func _on_flood_dawn_damage(amount: int) -> void:
 
 
 func is_event_modal_open() -> bool:
-	return blueprints.visible or (_event_system != null and _event_system.is_modal_open())
+	return blueprints.visible or (_event_system != null and _event_system.is_modal_open()) \
+		or (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition
 
 
 func get_effective_sim_dt(delta: float) -> float:
@@ -589,6 +619,7 @@ func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> vo
 	_crew.refresh_forms()
 	blueprints.flush()
 	_sync_modal_pause_state()
+	_schedule_artwork_presentation()
 
 
 func _clear_salvage_context() -> void:
@@ -613,12 +644,42 @@ func _on_event_option_resolved(event_id: StringName, option_id: StringName, reso
 	_artworks.resolve_salvage(_cycle.day_index)
 
 
+## 仅由巨作模态（或奇观演出交接过渡）接管的暂停：首次接管时快照夜间二倍速 / 手动暂停，
+## 关闭后若仍处同一有效夜间且无其他阻塞则精确还原，避免夜间打开挂画面板被重置为 1x。
+func _artwork_pause_lock_active() -> bool:
+	return (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition
+
+
 func _sync_modal_pause_state() -> void:
 	var modal_open: bool = is_event_modal_open()
-	if modal_open or _navigation_blocked or voyage.run_state != "running":
-		night_paused = false
-		night_speed_mult = 1.0
+	var other_modal_block: bool = blueprints.visible or (_event_system != null and _event_system.is_modal_open())
+	var artwork_active: bool = _artwork_pause_lock_active() and not other_modal_block \
+		and not _navigation_blocked and voyage.run_state == "running"
+	if artwork_active:
+		if not bool(_artwork_pause_snapshot.get("valid", false)):
+			_artwork_pause_snapshot = {
+				"valid": true,
+				"phase": _cycle.phase if _cycle != null else -1,
+				"day": _cycle.day_index if _cycle != null else -1,
+				"night_paused": night_paused,
+				"night_speed_mult": night_speed_mult,
+			}
 		_controller.stroke.clear()
+	else:
+		var snapshot: Dictionary = _artwork_pause_snapshot
+		_artwork_pause_snapshot = {}
+		var restored: bool = false
+		if not snapshot.is_empty() and not modal_open and not _navigation_blocked and voyage.run_state == "running" \
+				and _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT \
+				and int(snapshot.get("phase", -1)) == GameCycle.Phase.NIGHT \
+				and int(snapshot.get("day", -1)) == _cycle.day_index:
+			night_paused = bool(snapshot.get("night_paused", false))
+			night_speed_mult = 2.0 if is_equal_approx(float(snapshot.get("night_speed_mult", 1.0)), 2.0) else 1.0
+			restored = true
+		if not restored and (modal_open or _navigation_blocked or voyage.run_state != "running" or not snapshot.is_empty()):
+			night_paused = false
+			night_speed_mult = 1.0
+			_controller.stroke.clear()
 	feedback.refresh_controls()
 	if _cycle != null:
 		_cycle.set_process(not modal_open and not night_paused and _cycle.is_running)
@@ -1084,6 +1145,8 @@ func _on_grid_changed() -> void:
 func _on_undo_completed(_label: String) -> void:
 	if not restoring and _artworks != null:
 		_artworks.reconcile_frames(true)
+	if _artwork_overlay != null:
+		_artwork_overlay.refresh()
 
 
 func get_artwork_system() -> ArtworkSystem:
@@ -1094,8 +1157,117 @@ func get_artwork_gallery() -> ArtGalleryStore:
 	return _art_gallery
 
 
+func get_art_gallery() -> ArtGalleryStore:
+	return _art_gallery
+
+
 func get_artwork_registry() -> ArtworkCardRegistry:
 	return _art_registry
+
+
+func get_artwork_overlay() -> ArtworkFrameOverlay:
+	return _artwork_overlay
+
+
+func get_artwork_interaction() -> ArtworkInteraction:
+	return _artwork_interaction
+
+
+func get_artwork_modal() -> ArtworkModal:
+	return _artwork_modal
+
+
+func _is_artwork_interaction_blocked() -> bool:
+	return is_event_modal_open() or _navigation_blocked or voyage.run_state != "running"
+
+
+func _on_artwork_frame_clicked(occupant_id: int) -> void:
+	if _artwork_modal == null or is_event_modal_open():
+		return
+	_artwork_modal.open_frame(occupant_id)
+
+
+func _on_artwork_gallery_requested() -> void:
+	if _artwork_modal == null:
+		return
+	# 仅运行中且未被导航/模态阻塞时打开；模态开着时被遮住的按钮不响应。
+	if voyage.run_state != "running" or _navigation_blocked or is_event_modal_open():
+		return
+	_artwork_modal.open_gallery()
+
+
+func _on_artwork_acquired(artwork_id: StringName, first_global: bool) -> void:
+	if restoring:
+		return
+	_artwork_presentations.append({"id": artwork_id, "kind": "wonder" if first_global else "toast"})
+	_schedule_artwork_presentation()
+
+
+func _on_artwork_modal_closed() -> void:
+	_sync_modal_pause_state()
+	_schedule_artwork_presentation()
+
+
+func _on_blueprints_changed() -> void:
+	_sync_modal_pause_state()
+	_schedule_artwork_presentation()
+
+
+func _can_present_wonder() -> bool:
+	if voyage.run_state != "running" or _navigation_blocked:
+		return false
+	if _artwork_modal == null or _artwork_modal.is_open():
+		return false
+	if blueprints.visible or (_event_system != null and _event_system.is_modal_open()):
+		return false
+	return true
+
+
+## 奇观演出队列：Toast 立即弹出（非模态、不打断）；奇观仅在无其他阻塞时经 call_deferred 延后一帧打开，
+## 避免事件结算同帧的 Esc 同时关掉事件卡与新开的奇观弹窗。
+func _schedule_artwork_presentation() -> void:
+	if restoring or _hud == null or _artwork_modal == null:
+		return
+	while not _artwork_presentations.is_empty() and str(_artwork_presentations[0].get("kind", "")) == "toast":
+		var toast_entry: Dictionary = _artwork_presentations.pop_front()
+		var card: Dictionary = _art_registry.get_card(StringName(str(toast_entry.get("id", ""))))
+		var title: String = str(card.get("title", ""))
+		if title == "":
+			title = str(toast_entry.get("id", ""))
+		_hud.show_artwork_toast("打捞到巨作《%s》，可在白昼挂入舱内装饰框" % title)
+	if _artwork_presentations.is_empty():
+		if _presentation_transition:
+			_presentation_transition = false
+			_presentation_scheduled = false
+			_sync_modal_pause_state()
+		return
+	if _presentation_scheduled or _presentation_transition:
+		return
+	if not _can_present_wonder():
+		return
+	_presentation_scheduled = true
+	_presentation_transition = true
+	_sync_modal_pause_state()
+	call_deferred("_deferred_present_wonder")
+
+
+func _deferred_present_wonder() -> void:
+	_presentation_scheduled = false
+	if _artwork_presentations.is_empty() or str(_artwork_presentations[0].get("kind", "")) != "wonder" \
+			or not _can_present_wonder():
+		if _presentation_transition:
+			_presentation_transition = false
+			_sync_modal_pause_state()
+			_schedule_artwork_presentation()
+		return
+	var entry: Dictionary = _artwork_presentations.pop_front()
+	var art_id: StringName = StringName(str(entry.get("id", "")))
+	_presentation_transition = false
+	if not _artwork_modal.open_wonder(art_id):
+		_sync_modal_pause_state()
+		_schedule_artwork_presentation()
+		return
+	_sync_modal_pause_state()
 
 
 func get_artwork_bridge() -> ArtworkModifierBridge:

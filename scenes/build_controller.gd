@@ -1292,6 +1292,17 @@ func _try_remove_m2(cell: Vector2i, edge: StringName = &"") -> bool:
 	_remove_edge_kind = &""
 	_push_undo_snapshot(undo_snap)
 
+	# 拆舱时随舱壁同步移除的纯壁挂家具（如壁挂装饰框）：清理视觉节点并广播，撤销走快照恢复。
+	for entry: Variant in applied.get("detached_occupants", []) as Array:
+		var detached: Dictionary = entry as Dictionary
+		var detached_id: int = int(detached.get("id", GridModel.NO_OCCUPANT))
+		var detached_type: StringName = StringName(detached.get("block_type", &""))
+		var raw_origin: Variant = detached.get("origin", origin)
+		var detached_origin: Vector2i = (raw_origin as Vector2i) if raw_origin is Vector2i else origin
+		if detached_id != GridModel.NO_OCCUPANT and _view != null:
+			_view.remove_block_visual(detached_id)
+		EventBus.block_removed.emit(detached_type, detached_origin, detached_id)
+
 	if removal_type == M2DeckOps.REMOVE_FURNITURE:
 		for occupant_id: int in occupant_ids:
 			_view.remove_block_visual(occupant_id)

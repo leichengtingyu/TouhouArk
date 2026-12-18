@@ -1,0 +1,654 @@
+class_name ArtworkGalleryView
+extends Control
+## 5.1B 永久图鉴界面（局内模态与导航覆盖层共用）。
+## 首轮为纯前端展示：数据仅依赖 ArtworkCardRegistry 与 ArtGalleryStore。
+## 列表：三分类页签 + 进度「已解锁 X / 总启用数」；未解锁仅显示统一暗色问号占位，
+## 绝不暴露标题、题词、原图路径、原图文件名或缩略图；已解锁可进入详情与全屏缩放预览。
+
+signal changed
+
+signal close_requested
+
+signal stage_changed(stage: int)
+
+signal detail_opened(artwork_id: StringName)
+
+signal preview_opened(artwork_id: StringName)
+
+enum Stage { LIST, DETAIL, PREVIEW }
+
+const BG_COLOR: Color = Color(0.03, 0.06, 0.10, 0.96)
+const LOCKED_PLACEHOLDER_TEXT: String = "未发现"
+const LOCKED_DETAIL_TEXT: String = "尚未打捞 · 占位"
+const UNLOCKED_SUBTITLE: String = "已解锁 · 点击进入鉴赏"
+const LOCKED_GLYPH: String = "？"
+
+var _registry: ArtworkCardRegistry = null
+var _store: ArtGalleryStore = null
+var _stage: Stage = Stage.LIST
+var _category: String = ""
+var _categories: Array[String] = []
+var _detail_artwork_id: StringName = &""
+var _is_open: bool = false
+var _unlocked_count: int = 0
+var _total_count: int = 0
+var _thumb_cache: Dictionary = {}
+
+var _bg: ColorRect
+var _content: MarginContainer
+var _list_layer: VBoxContainer
+var _detail_layer: VBoxContainer
+var _preview_layer: Control
+
+var _title_label: Label
+var _progress_label: Label
+var _close_button: Button
+var _tab_row: HBoxContainer
+var _category_buttons: Dictionary = {}
+var _grid_scroll: ScrollContainer
+var _grid: GridContainer
+var _grid_items: Dictionary = {}
+
+var _back_button: Button
+var _preview_button: Button
+var _detail_view: ArtworkDetailView
+
+var _preview_detail: ArtworkDetailView
+var _preview_back_button: Button
+var _preview_hint: Label
+
+
+func _init() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_ui()
+
+
+func _build_ui() -> void:
+	_bg = ColorRect.new()
+	_bg.name = "GalleryBackdrop"
+	_bg.color = BG_COLOR
+	_bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_bg)
+
+	_content = MarginContainer.new()
+	_content.name = "GalleryContent"
+	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side: String in ["left", "right", "top", "bottom"]:
+		_content.add_theme_constant_override("margin_" + side, 26)
+	add_child(_content)
+
+	# —— 列表页 ——
+	_list_layer = VBoxContainer.new()
+	_list_layer.name = "GalleryListLayer"
+	_list_layer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list_layer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list_layer.add_theme_constant_override("separation", 12)
+	_content.add_child(_list_layer)
+
+	var top_bar: HBoxContainer = HBoxContainer.new()
+	top_bar.add_theme_constant_override("separation", 12)
+	_list_layer.add_child(top_bar)
+	_title_label = Label.new()
+	_title_label.text = "巨作图鉴"
+	_title_label.add_theme_font_size_override("font_size", 26)
+	_title_label.add_theme_color_override("font_color", Color("e6cf96"))
+	top_bar.add_child(_title_label)
+	var top_spacer: Control = Control.new()
+	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_bar.add_child(top_spacer)
+	_progress_label = Label.new()
+	_progress_label.name = "GalleryProgressLabel"
+	_progress_label.add_theme_font_size_override("font_size", 16)
+	_progress_label.add_theme_color_override("font_color", Color("d6c49c"))
+	_progress_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top_bar.add_child(_progress_label)
+	_close_button = Button.new()
+	_close_button.name = "GalleryCloseButton"
+	_close_button.text = "返回 [Esc]"
+	_close_button.focus_mode = Control.FOCUS_NONE
+	_close_button.pressed.connect(func() -> void: close_requested.emit())
+	top_bar.add_child(_close_button)
+
+	_tab_row = HBoxContainer.new()
+	_tab_row.name = "GalleryTabs"
+	_tab_row.add_theme_constant_override("separation", 8)
+	_list_layer.add_child(_tab_row)
+
+	var hint_label: Label = Label.new()
+	hint_label.text = "已解锁作品可点击进入鉴赏；未解锁作品仅显示占位。"
+	hint_label.add_theme_font_size_override("font_size", 12)
+	hint_label.add_theme_color_override("font_color", Color("8794a8"))
+	_list_layer.add_child(hint_label)
+
+	_grid_scroll = ScrollContainer.new()
+	_grid_scroll.name = "GalleryScroll"
+	_grid_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_list_layer.add_child(_grid_scroll)
+
+	_grid = GridContainer.new()
+	_grid.name = "GalleryGrid"
+	_grid.columns = 2
+	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_grid.add_theme_constant_override("h_separation", 16)
+	_grid.add_theme_constant_override("v_separation", 16)
+	_grid_scroll.add_child(_grid)
+
+	# —— 详情页 ——
+	_detail_layer = VBoxContainer.new()
+	_detail_layer.name = "GalleryDetailLayer"
+	_detail_layer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_layer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detail_layer.add_theme_constant_override("separation", 10)
+	_detail_layer.visible = false
+	_content.add_child(_detail_layer)
+
+	var detail_bar: HBoxContainer = HBoxContainer.new()
+	detail_bar.add_theme_constant_override("separation", 12)
+	_detail_layer.add_child(detail_bar)
+	_back_button = Button.new()
+	_back_button.name = "GalleryBackButton"
+	_back_button.text = "← 返回图鉴 [Esc]"
+	_back_button.focus_mode = Control.FOCUS_NONE
+	_back_button.pressed.connect(_on_back_pressed)
+	detail_bar.add_child(_back_button)
+	var detail_spacer: Control = Control.new()
+	detail_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	detail_bar.add_child(detail_spacer)
+	_preview_button = Button.new()
+	_preview_button.name = "GalleryPreviewButton"
+	_preview_button.text = "全屏鉴赏"
+	_preview_button.focus_mode = Control.FOCUS_NONE
+	_preview_button.pressed.connect(_on_preview_pressed)
+	detail_bar.add_child(_preview_button)
+
+	_detail_view = ArtworkDetailView.new()
+	_detail_view.name = "GalleryDetailView"
+	_detail_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_detail_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_detail_view.custom_minimum_size = Vector2(0, 420)
+	_detail_layer.add_child(_detail_view)
+
+	# —— 全屏高清预览页 ——
+	_preview_layer = Control.new()
+	_preview_layer.name = "GalleryPreviewLayer"
+	_preview_layer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preview_layer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_preview_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_layer.visible = false
+	_content.add_child(_preview_layer)
+
+	_preview_detail = ArtworkDetailView.new()
+	_preview_detail.name = "GalleryPreviewDetail"
+	_preview_detail.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_preview_detail.offset_left = 4
+	_preview_detail.offset_top = 4
+	_preview_detail.offset_right = -4
+	_preview_detail.offset_bottom = -44
+	_preview_layer.add_child(_preview_detail)
+
+	_preview_hint = Label.new()
+	_preview_hint.text = ArtworkDetailView.PREVIEW_HINT_TEXT
+	_preview_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_preview_hint.add_theme_font_size_override("font_size", 13)
+	_preview_hint.add_theme_color_override("font_color", Color("a6b2c4"))
+	_preview_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_preview_hint.offset_top = -36
+	_preview_hint.offset_bottom = -8
+	_preview_layer.add_child(_preview_hint)
+
+	_preview_back_button = Button.new()
+	_preview_back_button.name = "GalleryPreviewBackButton"
+	_preview_back_button.text = "返回 [Esc]"
+	_preview_back_button.focus_mode = Control.FOCUS_NONE
+	_preview_back_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_preview_back_button.offset_left = -128
+	_preview_back_button.offset_right = -12
+	_preview_back_button.offset_top = 8
+	_preview_back_button.offset_bottom = 42
+	_preview_back_button.pressed.connect(_on_back_pressed)
+	_preview_layer.add_child(_preview_back_button)
+
+	_sync_layers()
+
+
+func _default_categories() -> Array[String]:
+	return [ArtworkCardRegistry.CATEGORY_CLASSICAL, ArtworkCardRegistry.CATEGORY_FILM_TV,
+		ArtworkCardRegistry.CATEGORY_VIDEO_GAME]
+
+
+func setup(registry: ArtworkCardRegistry, store: ArtGalleryStore) -> void:
+	_disconnect_signals()
+	_registry = registry
+	_store = store
+	if _store != null and not _store.changed.is_connected(_on_store_changed):
+		_store.changed.connect(_on_store_changed)
+	_categories = _default_categories()
+	if _category == "" or not _categories.has(_category):
+		_category = _categories[0]
+	_rebuild_tabs()
+	refresh()
+
+
+func _disconnect_signals() -> void:
+	if _store != null and is_instance_valid(_store) and _store.changed.is_connected(_on_store_changed):
+		_store.changed.disconnect(_on_store_changed)
+
+
+func _exit_tree() -> void:
+	_disconnect_signals()
+
+
+func _on_store_changed() -> void:
+	refresh()
+
+
+## 打开图鉴：回到列表页并刷新（主循环不会被此处暂停）。
+func open() -> void:
+	_is_open = true
+	_stage = Stage.LIST
+	_detail_artwork_id = &""
+	_preview_detail.set_preview_mode(false)
+	show()
+	refresh()
+	_sync_layers()
+	changed.emit()
+
+
+func close() -> void:
+	_is_open = false
+	hide()
+
+
+func reset_to_list() -> void:
+	_stage = Stage.LIST
+	_detail_artwork_id = &""
+	if _preview_detail.is_preview_mode():
+		_preview_detail.set_preview_mode(false)
+	_preview_detail.reset_zoom()
+	_detail_view.reset_origin_collapsed()
+	_sync_layers()
+
+
+func is_open() -> bool:
+	return _is_open
+
+
+func refresh() -> void:
+	if _registry != null and _store != null and _stage != Stage.LIST:
+		if not _is_unlocked_viewable(_detail_artwork_id):
+			_stage = Stage.LIST
+			_detail_artwork_id = &""
+	_update_progress()
+	_rebuild_grid()
+	_sync_layers()
+
+
+# ———————————————————————— 进度与分类页签 ————————————————————————
+
+func _update_progress() -> void:
+	_unlocked_count = 0
+	_total_count = 0
+	if _registry != null:
+		for id: StringName in _registry.get_enabled_ids():
+			_total_count += 1
+			if _store != null and _store.is_unlocked(String(id)):
+				_unlocked_count += 1
+	if _progress_label != null:
+		_progress_label.text = "已解锁 %d / %d" % [_unlocked_count, _total_count]
+
+
+func get_progress_text() -> String:
+	return _progress_label.text if _progress_label != null else ""
+
+
+func get_unlocked_count() -> int:
+	return _unlocked_count
+
+
+func get_total_count() -> int:
+	return _total_count
+
+
+func _rebuild_tabs() -> void:
+	for child: Node in _tab_row.get_children():
+		_tab_row.remove_child(child)
+		child.queue_free()
+	_category_buttons.clear()
+	for category: String in _categories:
+		var button: Button = Button.new()
+		button.name = "GalleryTab_" + category
+		button.text = ArtworkDetailView.category_display_name(category)
+		button.toggle_mode = true
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(0, 34)
+		button.pressed.connect(select_category.bind(category))
+		_tab_row.add_child(button)
+		_category_buttons[category] = button
+	_update_tab_states()
+
+
+func _update_tab_states() -> void:
+	for category: String in _category_buttons.keys():
+		var button: Button = _category_buttons[category] as Button
+		if button != null and is_instance_valid(button):
+			button.button_pressed = category == _category
+
+
+func select_category(category: String) -> void:
+	if not _categories.has(category):
+		return
+	_category = category
+	_update_tab_states()
+	_rebuild_grid()
+	changed.emit()
+
+
+func get_selected_category() -> String:
+	return _category
+
+
+func get_category_button(category: String) -> Button:
+	return _category_buttons.get(category, null) as Button
+
+
+# ———————————————————————— 列表网格 ————————————————————————
+
+func _is_unlocked_viewable(artwork_id: StringName) -> bool:
+	if _registry == null or _store == null:
+		return false
+	if not _registry.has_card(artwork_id) or not _registry.is_enabled(artwork_id):
+		return false
+	return _store.is_unlocked(String(artwork_id))
+
+
+func _thumb_for(image_path: String) -> Texture2D:
+	if _thumb_cache.has(image_path):
+		return _thumb_cache[image_path] as Texture2D
+	var tex: Texture2D = null
+	if image_path != "" and ResourceLoader.exists(image_path):
+		var res: Resource = load(image_path)
+		if res is Texture2D:
+			tex = res as Texture2D
+	_thumb_cache[image_path] = tex
+	return tex
+
+
+func _rebuild_grid() -> void:
+	for child: Node in _grid.get_children():
+		_grid.remove_child(child)
+		child.queue_free()
+	_grid_items.clear()
+	if _registry == null:
+		return
+	var ids: Array[StringName] = _registry.get_category_ids(_category)
+	var index: int = 0
+	for id: StringName in ids:
+		if not _registry.is_enabled(id):
+			continue
+		_build_grid_item(id, index)
+		index += 1
+
+
+func _build_grid_item(artwork_id: StringName, index: int) -> void:
+	var unlocked: bool = _is_unlocked_viewable(artwork_id)
+	var card: Dictionary = _registry.get_card(artwork_id) if unlocked else {}
+	var button: Button = Button.new()
+	button.name = "GalleryItem%d" % index
+	button.custom_minimum_size = Vector2(430, 148)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_contents = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.disabled = not unlocked
+	if not unlocked:
+		button.modulate = Color(0.62, 0.66, 0.74, 1.0)
+		button.tooltip_text = ""
+	_grid.add_child(button)
+
+	var margin: MarginContainer = MarginContainer.new()
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 10)
+	button.add_child(margin)
+
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margin.add_child(row)
+
+	var text_col: VBoxContainer = VBoxContainer.new()
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	text_col.add_theme_constant_override("separation", 6)
+	text_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var name_label: Label = Label.new()
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_label.add_theme_font_size_override("font_size", 18)
+	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sub_label: Label = Label.new()
+	sub_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub_label.add_theme_font_size_override("font_size", 12)
+	sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var entry: Dictionary = {
+		"button": button,
+		"status": "unlocked" if unlocked else "locked",
+		"name_label": name_label,
+		"sub_label": sub_label,
+		"thumb": null,
+	}
+
+	if unlocked:
+		var thumb: TextureRect = TextureRect.new()
+		thumb.custom_minimum_size = Vector2(224, 126)
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		thumb.texture = _thumb_for(str(card.get("image", "")))
+		row.add_child(thumb)
+		entry["thumb"] = thumb
+		name_label.text = str(card.get("title", ""))
+		name_label.add_theme_color_override("font_color", Color("ffe0a6"))
+		sub_label.text = UNLOCKED_SUBTITLE
+		sub_label.add_theme_color_override("font_color", Color("9ad6a8"))
+		button.pressed.connect(_on_grid_item_pressed.bind(artwork_id))
+	else:
+		# 未解锁：统一暗色剪影 + 未知问号占位；不创建缩略图、不写入任何标题/路径/文件名。
+		var glyph: Label = Label.new()
+		glyph.text = LOCKED_GLYPH
+		glyph.custom_minimum_size = Vector2(224, 126)
+		glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		glyph.add_theme_font_size_override("font_size", 40)
+		glyph.add_theme_color_override("font_color", Color(0.32, 0.35, 0.42))
+		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(glyph)
+		name_label.text = LOCKED_PLACEHOLDER_TEXT
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.add_theme_color_override("font_color", Color(0.55, 0.58, 0.65))
+		sub_label.text = LOCKED_DETAIL_TEXT
+		sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		sub_label.add_theme_color_override("font_color", Color(0.45, 0.48, 0.55))
+
+	text_col.add_child(name_label)
+	text_col.add_child(sub_label)
+	row.add_child(text_col)
+
+	_grid_items[artwork_id] = entry
+
+
+func _on_grid_item_pressed(artwork_id: StringName) -> void:
+	if not _is_unlocked_viewable(artwork_id):
+		return
+	if show_detail(artwork_id):
+		detail_opened.emit(artwork_id)
+		changed.emit()
+
+
+# ———————————————————————— 详情 / 预览 / 返回栈 ————————————————————————
+
+func show_detail(artwork_id: StringName) -> bool:
+	if not _is_unlocked_viewable(artwork_id):
+		return false
+	var card: Dictionary = _registry.get_card(artwork_id)
+	if card.is_empty():
+		return false
+	_detail_artwork_id = artwork_id
+	_detail_view.set_preview_mode(false)
+	_detail_view.show_card(card)
+	_stage = Stage.DETAIL
+	_sync_layers()
+	stage_changed.emit(_stage)
+	return true
+
+
+func show_preview() -> bool:
+	if _stage != Stage.DETAIL or not _is_unlocked_viewable(_detail_artwork_id):
+		return false
+	var card: Dictionary = _registry.get_card(_detail_artwork_id)
+	if card.is_empty():
+		return false
+	_preview_detail.set_preview_mode(true)
+	_preview_detail.show_card(card)
+	_preview_detail.reset_zoom()
+	_stage = Stage.PREVIEW
+	_sync_layers()
+	stage_changed.emit(_stage)
+	preview_opened.emit(_detail_artwork_id)
+	return true
+
+
+## 弹出一层：PREVIEW → DETAIL → LIST；已在 LIST 返回 false 交给宿主关闭。
+func handle_escape() -> bool:
+	match _stage:
+		Stage.PREVIEW:
+			_preview_detail.reset_zoom()
+			_preview_detail.set_preview_mode(false)
+			if _registry != null and _is_unlocked_viewable(_detail_artwork_id):
+				_detail_view.show_card(_registry.get_card(_detail_artwork_id))
+			_stage = Stage.DETAIL
+			_sync_layers()
+			stage_changed.emit(_stage)
+			changed.emit()
+			return true
+		Stage.DETAIL:
+			_stage = Stage.LIST
+			_detail_artwork_id = &""
+			_detail_view.reset_origin_collapsed()
+			_sync_layers()
+			stage_changed.emit(_stage)
+			changed.emit()
+			return true
+		_:
+			return false
+
+
+func go_back() -> bool:
+	return handle_escape()
+
+
+func _on_back_pressed() -> void:
+	handle_escape()
+
+
+func _on_preview_pressed() -> void:
+	show_preview()
+
+
+func _sync_layers() -> void:
+	_list_layer.visible = _stage == Stage.LIST
+	_detail_layer.visible = _stage == Stage.DETAIL
+	_preview_layer.visible = _stage == Stage.PREVIEW
+	if _stage == Stage.PREVIEW:
+		if not _preview_detail.is_preview_mode():
+			_preview_detail.set_preview_mode(true)
+	elif _preview_detail.is_preview_mode():
+		_preview_detail.set_preview_mode(false)
+
+
+# ———————————————————————— 查询接口 ————————————————————————
+
+func get_stage() -> int:
+	return _stage
+
+
+func get_stage_name() -> String:
+	match _stage:
+		Stage.DETAIL:
+			return "detail"
+		Stage.PREVIEW:
+			return "preview"
+		_:
+			return "list"
+
+
+## 供 ArtworkModal 拼装分层返回栈名称：["gallery"] / ["gallery", "gallery_detail"] / ["gallery", "gallery_detail", "preview"]。
+func get_screen_stack() -> Array[String]:
+	match _stage:
+		Stage.DETAIL:
+			return ["gallery", "gallery_detail"]
+		Stage.PREVIEW:
+			return ["gallery", "gallery_detail", "preview"]
+		_:
+			return ["gallery"]
+
+
+func get_detail_artwork_id() -> StringName:
+	return _detail_artwork_id
+
+
+func get_grid_item_count() -> int:
+	return _grid_items.size()
+
+
+func get_grid_item(artwork_id: StringName) -> Dictionary:
+	return _grid_items.get(artwork_id, {}) as Dictionary
+
+
+func get_grid_item_by_index(index: int) -> Dictionary:
+	var keys: Array = _grid_items.keys()
+	if index < 0 or index >= keys.size():
+		return {}
+	return _grid_items[keys[index]] as Dictionary
+
+
+func get_detail_view() -> ArtworkDetailView:
+	return _detail_view
+
+
+func get_preview_detail() -> ArtworkDetailView:
+	return _preview_detail
+
+
+func get_back_button() -> Button:
+	return _back_button
+
+
+func get_preview_button() -> Button:
+	return _preview_button
+
+
+func get_close_button() -> Button:
+	return _close_button
+
+
+func is_list_visible() -> bool:
+	return _list_layer.visible
+
+
+func is_detail_visible() -> bool:
+	return _detail_layer.visible
+
+
+func is_preview_visible() -> bool:
+	return _preview_layer.visible

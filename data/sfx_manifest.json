@@ -40,6 +40,11 @@
       "path": "res://assets/audio/sfx/dawn_bell.wav",
       "volume_db": -10,
       "min_interval_ms": 1100
+    },
+    "artwork_reveal": {
+      "path": "res://assets/audio/sfx/dawn_bell.wav",
+      "volume_db": -8,
+      "min_interval_ms": 900
     }
   }
 }

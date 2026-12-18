@@ -152,7 +152,7 @@ func _sounds() -> void:
 	check(not barks.line.visible and not barks.say(&"fictional", "repair", game._player), "actor throttle")
 	check(barks.say(&"other", "bail", game._player), "other allowed")
 	barks.reset()
-	check(AudioManager.players.is_empty() and AudioManager.sounds.size() == 8, "silent")
+	check(AudioManager.players.is_empty() and AudioManager.sounds.size() == 9, "silent")
 	AudioManager.last_play.clear()
 	for id in ["build_place", "build_demolish", "hazard_leak", "power_trip", "power_reset", "capsize_alarm", "event_open", "dawn_bell"]:
 		var path: String = AudioManager.sounds[id].path
