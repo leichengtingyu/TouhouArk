@@ -227,7 +227,7 @@ func _roster() -> void:
 	for item: Dictionary in crew.synergies.badges:
 		if not bool(item.get("active", false)):
 			previews += 1
-	check(crew.synergies.badges.size() == 18 and previews == 8, "internal previews retained")
+	check(crew.synergies.badges.size() == 22 and previews == 12, "internal previews retained")
 	for id in ids:
 		check(area.encloses(strip.get_card_button(id).get_global_rect()), "contained " + str(id))
 	for region in [area, badges, strip._slots.get_global_rect()]:

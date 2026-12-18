@@ -83,8 +83,8 @@ func _captains() -> void:
 	var captain_view: Node = game.get_children().filter(func(child: Node) -> bool: return child.has_method("_resolve_pose")).front()
 	var cards := crew.get_registry().get_playable_captain_cards()
 	var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
-	_check(viewport.size == Vector2(1280, 720) and cards.size() == 14 and crew.forms.cards.size() == 14
-		and nav._captain_options.get_child_count() == 14, "14 crew, evolutions and captain choices at 1280×720")
+	_check(viewport.size == Vector2(1280, 720) and cards.size() == 21 and crew.forms.cards.size() == 21
+		and nav._captain_options.get_child_count() == 21, "21 crew, evolutions and captain choices at 1280×720")
 	_check(viewport.encloses(picker.get_global_rect()) and viewport.encloses(standard.get_global_rect())
 		and viewport.encloses(endless.get_global_rect()) and viewport.encloses(resume.get_global_rect())
 		and picker.get_global_rect().end.y <= resume.get_global_rect().position.y, "title actions clear of the captain grid")
@@ -136,7 +136,7 @@ func _events() -> void:
 	var used := {}
 	var ids := {}
 	_check(entries.errors.is_empty() and registry.get_last_load_errors().is_empty()
-		and entries.cards.size() == 27 + 65 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 events, zero loader errors")
+		and entries.cards.size() == 27 + 65 + 7 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival events, zero loader errors")
 	for raw: Dictionary in entries.cards:
 		var data := registry.get_card(StringName(raw.id))
 		var key: String = raw.illustration_key
@@ -147,8 +147,8 @@ func _events() -> void:
 			"illustration resolves at 800×450 " + raw.id)
 		used[key] = true
 		ids[raw.id] = true
-	_check(index.size() == 70 and index.keys().all(func(key: String) -> bool: return used.has(key))
-		and modal.get_illustration_duplicates().is_empty(), "70 used event illustrations, no orphan or duplicate key")
+	_check(index.size() == 77 and index.keys().all(func(key: String) -> bool: return used.has(key))
+		and modal.get_illustration_duplicates().is_empty(), "77 used event illustrations, no orphan or duplicate key")
 	var image_files: Array[String] = []
 	EventModal._collect_image_files_recursive("res://assets/sprites/events", "", image_files)
 	_check(image_files.size() == index.size() and image_files.all(func(file: String) -> bool:
@@ -156,7 +156,7 @@ func _events() -> void:
 		"each raw event image is the sole file selected for its key")
 	_check(manifest.event_illustrations.keys().all(func(key: String) -> bool:
 		return used.has(key) and index.get(key) == manifest.event_illustrations[key])
-		and manifest.event_illustrations.size() == index.size(), "all 70 event paths are declared and resolve")
+		and manifest.event_illustrations.size() == index.size(), "all 77 event paths are declared and resolve")
 	for orphan: String in ORPHANS:
 		_check(not index.has(orphan) and not manifest.event_illustrations.has(orphan)
 			and not manifest.sprites.has(orphan), "excluded orphan " + orphan)
@@ -397,8 +397,8 @@ func _furniture_art_audit() -> void:
 	var signatures := CardLoader.load_card_entries(BlockCatalog.SIGNATURE_DIR)
 	var general := CardLoader.load_card_entries(BlockCatalog.GENERAL_DIR)
 	var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
-	_check(signatures.errors.is_empty() and general.errors.is_empty() and signatures.cards.size() == 14
-		and general.cards.size() == 7, "audit all fourteen signature and seven general furniture cards")
+	_check(signatures.errors.is_empty() and general.errors.is_empty() and signatures.cards.size() == 21
+		and general.cards.size() == 7, "audit all twenty-one signature and seven general furniture cards")
 	game._economy.add_scrap(500, ScrapEconomy.REASON_EVENT)
 	game._economy.add_spirit_jade(30, ScrapEconomy.REASON_EVENT)
 	game._hud.set_build_tab("special")

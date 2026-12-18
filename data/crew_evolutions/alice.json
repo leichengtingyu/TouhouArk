@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "alice",
+      "signature_evolution": {
+        "required_block_id": "alice_doll_rack_1x2",
+        "evolution_name": "上海自动整备班",
+        "evolution_summary": "七色傀儡工坊架让爱丽丝的人偶们分成整备班：同舱泵效光环由 +18% 提升到 +28%，所在分舱进水再降 18%；工坊架还让所在楼层修补耗时 -20%、破洞进水 -15%，同层 ≥2 台抽水泵时泵效再 +10%，全船建造废料消耗 -15%——漏缝还没来得及变大就被缝上了。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_pump_aura",
+            "pump_efficiency_bonus": 0.28
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.18
+          }
+        ]
+      }
+    }
+  ]
+}

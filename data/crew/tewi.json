@@ -1,0 +1,39 @@
+{
+  "id": "tewi",
+  "name": "因幡帝",
+  "short_tag": "帝",
+  "title": "迷途竹林的幸运兔",
+  "role_summary": "强运捡漏·危急反制",
+  "tags": ["eientei"],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#E4B4B4",
+    "accent": "#6C5454"
+  },
+  "art_key": "tewi",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.14,
+    "repair_rate_mult": 1.04,
+    "bail_rate_mult": 1.12,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 22,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "crisis_surge",
+      "repair_speed_mult": 1.15,
+      "bail_speed_mult": 1.25,
+      "flood_ratio_threshold": 0.55,
+      "trigger_on_capsize_crisis": true
+    }
+  ]
+}

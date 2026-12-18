@@ -1,0 +1,43 @@
+{
+	"id": "alice",
+	"name": "爱丽丝·玛格特罗伊德",
+	"short_tag": "爱",
+	"title": "七色的人偶使",
+	"role_summary": "人偶协修·精细操控",
+	"tags": ["three_witches"],
+	"role_tags": [
+		"companion"
+	],
+	"is_default_captain": false,
+	"palette": {
+		"primary": "#426BA0",
+		"accent": "#E8C67C"
+	},
+	"art_key": "alice",
+	"visual_scale": 0.96,
+	"stats": {
+		"move_speed_mult": 0.96,
+		"repair_rate_mult": 1.16,
+		"bail_rate_mult": 0.88,
+		"breaker_reset_sec": 2.4
+	},
+	"recruit_rule": {
+		"type": "milestone_rule",
+		"unlock_deck_cells": 18,
+		"unlock_required_block": "",
+		"unlock_requires_any_milestone": false
+	},
+	"traits": [
+		{
+			"type": "compartment_pump_aura",
+			"pump_efficiency_bonus": 0.18
+		},
+		{
+			"type": "compartment_stat_aura",
+			"target": "flood",
+			"stat_key": "leak_inflow_rate",
+			"op": "MULT",
+			"value": -0.08
+		}
+	]
+}

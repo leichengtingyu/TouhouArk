@@ -13,7 +13,7 @@ var _box := VBoxContainer.new()
 var _heading := Label.new()
 var _details := Label.new()
 var _status := Label.new()
-var _actions := VBoxContainer.new()
+var _actions := HFlowContainer.new()
 var _captain_picker := VBoxContainer.new()
 const CAPTAIN_CARD_SIZE := Vector2(164, 126)
 const CAPTAIN_CARD_GAP := 8
@@ -78,7 +78,9 @@ func setup(host: Node) -> void:
 	_difficulty_row.add_child(_difficulty_picker)
 	_box.add_child(_actions)
 	_box.move_child(_status, -1)
-	_actions.add_theme_constant_override("separation", 8)
+	_actions.alignment = FlowContainer.ALIGNMENT_CENTER
+	_actions.add_theme_constant_override("h_separation", 8)
+	_actions.add_theme_constant_override("v_separation", 8)
 
 
 func is_title() -> bool:
@@ -185,7 +187,7 @@ func _layout_captain_choices() -> void:
 	var rows := ceili(float(count) / columns)
 	var height := rows * (CAPTAIN_CARD_SIZE.y + CAPTAIN_CARD_GAP) - CAPTAIN_CARD_GAP
 	_captain_scroll.custom_minimum_size = Vector2(columns * stride - CAPTAIN_CARD_GAP + scrollbar_width,
-		clampf(height, CAPTAIN_CARD_SIZE.y, maxf(CAPTAIN_CARD_SIZE.y, view_size.y - 350)))
+		clampf(height, CAPTAIN_CARD_SIZE.y, maxf(CAPTAIN_CARD_SIZE.y, view_size.y - 320)))
 
 
 func _choose_captain(id: StringName) -> void:

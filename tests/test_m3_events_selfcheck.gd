@@ -102,8 +102,8 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	print("[m3.2a.1 事件卡 Schema 校验与非法芯片容错]")
 	var reg: EventCardRegistry = EventCardRegistry.new()
 	_check("成功加载 res://data/events 目录卡包", reg.load_from_file())
-	_check("三层目录共加载 71 个主题包且全量正式卡为 92 张",
-		reg.get_loaded_files().size() == 71 and reg.get_card_count() == 92 and reg.get_last_load_errors().is_empty())
+	_check("三层目录共加载 78 个主题包且全量正式卡为 99 张",
+		reg.get_loaded_files().size() == 78 and reg.get_card_count() == 99 and reg.get_last_load_errors().is_empty())
 
 	var seen_pools: Dictionary = {}
 	var all_valid: bool = true
@@ -1413,8 +1413,8 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 		if (not valid_layers.has(layer) and explicit_art.get(key) != path) or texture == null:
 			printerr("插图分层或加载错误: %s" % path)
 			all_indexed_art_ok = false
-	_check("70 张插图均来自分层目录或显式登记、可加载且零未声明重名",
-		index.size() == 70 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
+	_check("77 张插图均来自分层目录或显式登记、可加载且零未声明重名",
+		index.size() == 77 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
 
 	var seen_layers: Dictionary = {}
 	var all_art_ok: bool = true
@@ -1853,7 +1853,7 @@ func _test_recruit_cards() -> void:
 			and crew.has_recruited(member) and econ.get_spirit_jade() == 2 - price)
 		tested += 1
 		sandbox.free()
-	_check("十四位访客逐卡实测", tested == 14)
+	_check("二十一位访客逐卡实测", tested == 21)
 
 	var sandbox: Node = _spawn_sandbox()
 	var crew: CrewSystem = sandbox.get("_crew")

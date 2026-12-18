@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "utsuho_solar_furnace_2x2",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "炉心我看着呢！水嘛，烤一烤就自己跑掉啦——不过别靠太近，会烫到哦！",
+      "name": "微型太阳核聚变焙炉",
+      "display_name": "微型太阳核聚变焙炉",
+      "short_name": "太阳焙炉",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        2,
+        2
+      ],
+      "art_key": "utsuho_solar_furnace_2x2",
+      "speed_multiplier": 1,
+      "color": "#8A5A2B",
+      "description": "全船黎明排水比 +25%（0.60→0.75）· 上下相邻楼层供电容量与供电横扩各 +1 · 所在楼层跳闸延时缓冲 +4 秒 · 全船船体所受损伤 +5%（需灵乌路空在船，每船限 1 座）",
+      "cost": 20,
+      "spirit_jade_cost": 3,
+      "max_per_ship": 1,
+      "required_crew_onboard": "utsuho",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.25
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 1,
+          "target": "flood",
+          "stat_key": "power_capacity_bonus",
+          "op": "ADD",
+          "value": 1
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 1,
+          "target": "flood",
+          "stat_key": "power_range_x_bonus",
+          "op": "ADD",
+          "value": 1
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "flood",
+          "stat_key": "power_trip_delay_seconds",
+          "op": "ADD",
+          "value": 4.0
+        },
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": 0.05
+        }
+      ],
+      "note": "灵乌路空的微型太阳核聚变焙炉：厚重灰白混凝土防爆方座水平贴地，黄铜铸铁炉身正中嵌圆形厚铁栅炉窗，窗内封着一团暖金朱红的太阳黑子涡纹小太阳；两侧对称插着六棱黄铜制御棒与铜管，正面铆一颗深红八咫乌之眼圆纹章，炉顶两根铆接弯烟囱配暗绿铜压力表。为她专门腾出的 2×2 大舱位——炉温蒸水，积水自己跑得快，每船限造 1 座。"
+    }
+  ]
+}

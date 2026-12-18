@@ -1,0 +1,39 @@
+{
+  "id": "patchouli",
+  "name": "帕秋莉·诺蕾姬",
+  "short_tag": "帕",
+  "title": "不动的大图书馆",
+  "role_summary": "魔导防潮·静默稳压",
+  "tags": ["scarlet_mist", "scarlet_mansion", "scarlet_library", "three_witches"],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#B484B4",
+    "accent": "#845484"
+  },
+  "art_key": "patchouli",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 0.98,
+    "repair_rate_mult": 1.12,
+    "bail_rate_mult": 1.04,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 20,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "leak_inflow_rate",
+      "op": "MULT",
+      "value": -0.1
+    }
+  ]
+}

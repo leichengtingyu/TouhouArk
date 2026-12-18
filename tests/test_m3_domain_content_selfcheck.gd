@@ -140,7 +140,7 @@ func _test_domain_crew_poses(lib: CrewArtLibrary) -> void:
 			_check("域级船员姿势 %s 解析并显示原图" % key,
 				lib.has_entry(key) and actor.is_art_shown() and actor.get_art_pose_key() == key)
 		actor.free()
-	_check("船员目录的十一套域级立绘均已检验", loaded and checked == 11)
+	_check("船员目录的十八套域级立绘均已检验", loaded and checked == 18)
 
 
 # —— 2. 建造栏双页签、图标/Tooltip、暖金提示点与防点击失效守卫 ——
@@ -297,8 +297,8 @@ func _test_crew_migration_recruitment_and_full_strip() -> void:
 		not FileAccess.file_exists("res://data/crew_cards.json"))
 
 	var reg: CrewCardRegistry = CrewCardRegistry.new()
-	_check("CrewCardRegistry 从 res://data/crew 加载 14 张角色卡且零错误",
-		reg.load_from_file() and reg.get_loaded_files().size() == 14 and reg.get_card_count() == 14 and reg.get_last_load_errors().is_empty())
+	_check("CrewCardRegistry 从 res://data/crew 加载 21 张角色卡且零错误",
+		reg.load_from_file() and reg.get_loaded_files().size() == 21 and reg.get_card_count() == 21 and reg.get_last_load_errors().is_empty())
 
 	var sandbox: Node = _spawn_sandbox()
 	if sandbox == null:

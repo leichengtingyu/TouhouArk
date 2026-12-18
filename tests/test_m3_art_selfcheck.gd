@@ -150,7 +150,7 @@ func _test_manifest() -> void:
 	var manifest: Dictionary = ConfigLoader.load_dict(ART_MANIFEST_PATH)
 	_check("美术清单可读", not manifest.is_empty())
 	var sprites: Dictionary = manifest.get("sprites", {}) as Dictionary
-	_check("清单含升级专武并撤去三张纸窗", sprites.size() == 121)
+	_check("清单含升级专武并撤去三张纸窗", sprites.size() == 163)
 	var loaded: int = 0
 	for key: Variant in sprites.keys():
 		var entry: Dictionary = sprites[key] as Dictionary

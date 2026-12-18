@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "utsuho",
+      "signature_evolution": {
+        "required_block_id": "utsuho_solar_furnace_2x2",
+        "evolution_name": "受控太阳炉",
+        "evolution_summary": "微型太阳核聚变焙炉让阿空学会收着火力：所在分舱跳闸阈值由 -16 转为 +12，排水效率光环由 +20% 提升到 +30%；焙炉还让全船黎明排水比 +25%（0.60→0.75），上下相邻楼层供电容量与供电横扩各 +1、所在楼层跳闸延时缓冲 +4 秒，但全船船体所受损伤 +5%——过热不再把舱室拖下水。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "power_trip_threshold_pct",
+            "op": "ADD",
+            "value": 12
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "pump_efficiency",
+            "op": "MULT",
+            "value": 0.3
+          }
+        ]
+      }
+    }
+  ]
+}

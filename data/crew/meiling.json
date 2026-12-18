@@ -1,0 +1,44 @@
+{
+	"id": "meiling",
+	"name": "红美铃",
+	"short_tag": "美",
+	"title": "红魔馆的门番",
+	"role_summary": "稳守甲板·拳法抢修",
+	"tags": ["scarlet_mist", "scarlet_mansion"],
+	"role_tags": [
+		"companion"
+	],
+	"is_default_captain": false,
+	"palette": {
+		"primary": "#5F7B54",
+		"accent": "#B75752"
+	},
+	"art_key": "meiling",
+	"visual_scale": 0.96,
+	"stats": {
+		"move_speed_mult": 1.06,
+		"repair_rate_mult": 1.14,
+		"bail_rate_mult": 1.28,
+		"breaker_reset_sec": 2.4
+	},
+	"recruit_rule": {
+		"type": "milestone_rule",
+		"unlock_deck_cells": 16,
+		"unlock_required_block": "",
+		"unlock_requires_any_milestone": false
+	},
+	"traits": [
+		{
+			"type": "dry_work_bonus",
+			"max_water_pct": 25,
+			"repair_speed_bonus": 0.26
+		},
+		{
+			"type": "compartment_stat_aura",
+			"target": "flood",
+			"stat_key": "power_trip_threshold_pct",
+			"op": "ADD",
+			"value": 8
+		}
+	]
+}

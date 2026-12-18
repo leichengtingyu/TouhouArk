@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_alice",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「人偶们说，这艘船需要一位手巧的裁缝。」",
+      "body": "一艘装满丝线、布卷与木偶零件的小船缓缓靠近。金发少女站在船头，指尖牵着几根几乎看不见的细线，几只穿女仆裙的小小人偶正围着她转圈搬运线轴。\n「我是爱丽丝·玛格特罗伊德。上海人偶们能帮忙扯线、拧螺丝、递工具……你们的船若是漏了缝，缝缝补补这种事，交给我们便好。」",
+      "illustration_key": "evt_crew_alice_arrival",
+      "speaker_card_id": "alice",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 5
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 18
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "alice"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_alice"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_alice",
+          "label": "请她带着人偶们上船负责精细抢修",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 爱丽丝·玛格特罗伊德登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "alice"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "爱丽丝轻轻一拉丝线，几只人偶排着队跳上了甲板。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_alice",
+          "label": "先请她整理好线轴，改日再谈",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "爱丽丝低头理顺了缠在一起的丝线：「也好，下次再把她们带来。」"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_alice",
+          "label": "婉拒：船上没有空房间摆人偶工坊",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_alice",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

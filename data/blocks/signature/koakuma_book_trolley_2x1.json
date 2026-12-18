@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "koakuma_book_trolley_2x1",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "书我整理好了，梯子也搬来了！要补哪里？我这就推车过去——帕秋莉大人那边我也不会耽误！",
+      "name": "魔馆快跑滚轮书车",
+      "display_name": "魔馆快跑滚轮书车",
+      "short_name": "滚轮书车",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        2,
+        1
+      ],
+      "art_key": "koakuma_book_trolley_2x1",
+      "speed_multiplier": 1,
+      "color": "#6B4A2E",
+      "description": "所在楼层移速 +10% · 修补耗时 -15% · 复电耗时 -15% · 全船建造废料消耗 -12% · 日结算额外回收 +6 废料（需小恶魔在船，每船限 1 座）",
+      "cost": 14,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "koakuma",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "crew",
+          "stat_key": "move_speed",
+          "op": "MULT",
+          "value": 0.1
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "hazard",
+          "stat_key": "repair_seconds",
+          "op": "MULT",
+          "value": -0.15
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "crew",
+          "stat_key": "reset_seconds",
+          "op": "MULT",
+          "value": -0.15
+        },
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.12
+        },
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 6
+        }
+      ],
+      "note": "小恶魔的魔馆快跑滚轮书车：暖胡桃木双层滚轮推车，左侧手柄挂一枚暗黑蝙蝠翼黄铜饰牌，上层台面码着两摞朱红缎带交叉捆绑的古旧厚书与一盏暖黄玻璃小油灯、一只插暗红羽毛笔的陶瓷墨水瓶，下层隔板塞着草绳捆好的旧海图卷轴与一把双级木踏凳，两枚包黄铜箍的小木轮正圆平齐贴地。2×1 横向舱位，每船限造 1 座。"
+    }
+  ]
+}

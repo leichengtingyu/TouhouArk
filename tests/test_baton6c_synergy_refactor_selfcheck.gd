@@ -8,9 +8,8 @@ extends Node
 ## 用法：godot --headless --path <项目目录> res://tests/test_baton6c_synergy_refactor_selfcheck.tscn
 
 const GAME := preload("res://scenes/m2_sandbox.tscn")
-const NEWCOMERS := ["meiling", "sakuya", "alice", "utsuho", "patchouli", "koakuma", "tewi"]
-const DORMANT_PAIRS := ["pair_sakuyoumu", "pair_patchyalice", "pair_orinku", "pair_marialice",
-	"pair_maripatchy", "pair_meisaku", "pair_remisaku", "pair_reisentei"]
+const ALL_CREW := ["alice", "cirno", "flandre", "koakuma", "koishi", "marisa", "meiling", "murasa", "nitori",
+	"orin", "patchouli", "reimu", "reisen", "remilia", "sakuya", "sanae", "satori", "seija", "tewi", "utsuho", "youmu"]
 const RENAMED := {
 	"pair_reimari": "最初主角",
 	"pair_reiremi": "红雾与巫女",
@@ -172,27 +171,33 @@ func _test_cards_audit() -> void:
 # —— 2. 蕾米利亚全名与现役 tags ——
 
 func _test_crew_names_and_tags() -> void:
-	print("[6C.2 蕾米莉亚·斯卡雷特全名 / playable_cast 5 人收口 / 新阵营标签]")
+	print("[6C.2 蕾米莉亚·斯卡雷特全名 / playable_cast 6 人收口 / 新阵营标签]")
 	var remilia_raw: Dictionary = ConfigLoader.load_dict("res://data/crew/remilia.json")
 	_check("remilia.json carries full name 蕾米莉亚·斯卡雷特",
 		str(remilia_raw.get("id", "")) == "remilia" and str(remilia_raw.get("name", "")) == "蕾米莉亚·斯卡雷特")
 	var registry := CrewCardRegistry.new()
-	_check("crew registry loads 14 active cards", registry.load_from_file() and registry.get_card_count() == 14)
+	_check("crew registry loads 21 active cards", registry.load_from_file() and registry.get_card_count() == 21)
 	_check("registry exposes full Remilia name", str(registry.get_card(&"remilia").get("name", "")) == "蕾米莉亚·斯卡雷特")
 	var cast_ids: Array = []
 	for card: Dictionary in registry.get_all_cards():
 		if (card.get("tags", []) as Array).has("playable_cast"):
 			cast_ids.append(str(card.id))
 	cast_ids.sort()
-	_check("playable_cast is exactly the 5 active members (no cirno / seija)",
-		cast_ids == ["marisa", "reimu", "reisen", "sanae", "youmu"])
+	_check("playable_cast is exactly the 6 active members (no cirno / seija / alice / koakuma / meiling / patchouli / tewi / utsuho)",
+		cast_ids == ["marisa", "reimu", "reisen", "sakuya", "sanae", "youmu"])
 	var has_tag := func(cid: StringName, tag: String) -> bool:
 		return (registry.get_card(cid).get("tags", []) as Array).has(tag)
 	_check("new faction tags are attached to active crew",
 		has_tag.call(&"remilia", "scarlet_mansion") and has_tag.call(&"flandre", "scarlet_mansion")
+		and has_tag.call(&"sakuya", "scarlet_mansion") and has_tag.call(&"koakuma", "scarlet_mansion")
+		and has_tag.call(&"meiling", "scarlet_mansion") and has_tag.call(&"patchouli", "scarlet_mansion")
 		and has_tag.call(&"satori", "chireiden") and has_tag.call(&"koishi", "chireiden")
-		and has_tag.call(&"orin", "chireiden") and has_tag.call(&"marisa", "three_witches")
-		and has_tag.call(&"reisen", "eientei"))
+		and has_tag.call(&"orin", "chireiden") and has_tag.call(&"utsuho", "chireiden")
+		and has_tag.call(&"marisa", "three_witches") and has_tag.call(&"alice", "three_witches")
+		and has_tag.call(&"patchouli", "three_witches")
+		and has_tag.call(&"reisen", "eientei") and has_tag.call(&"tewi", "eientei")
+		and has_tag.call(&"koakuma", "scarlet_library") and has_tag.call(&"patchouli", "scarlet_library")
+		and has_tag.call(&"alice", "three_witches") and not has_tag.call(&"alice", "playable_cast"))
 
 
 # —— 3. HUD 徽章折叠与未合流新人休眠 ——
@@ -244,17 +249,26 @@ func _test_hud_badges_and_dormant_newcomers() -> void:
 	var raw := {}
 	for c: Dictionary in _crew.synergies.cards:
 		raw[str(c.id)] = c
-	_check("7 newcomers stay unmerged from data/crew",
-		NEWCOMERS.all(func(id: String) -> bool: return not registry.has_card(StringName(id))))
-	_check("8 dormant new pairs each reference an unmerged newcomer",
-		DORMANT_PAIRS.all(func(pid: String) -> bool:
-			return raw.has(pid) and (raw[pid].required_crew_ids as Array).any(func(id: String) -> bool: return NEWCOMERS.has(id))))
-	_check("pair_reisanae is the only new pair available with active crew",
-		not (raw["pair_reisanae"].required_crew_ids as Array).any(func(id: String) -> bool: return NEWCOMERS.has(id)))
-	_check("dormant newcomer pairs never enter internal badges or HUD",
-		DORMANT_PAIRS.all(func(pid: String) -> bool: return _find_synergy(pid).is_empty())
-		and _hud_badge_texts().all(func(t: String) -> bool:
-			return DORMANT_PAIRS.all(func(pid: String) -> bool: return not t.contains(str(raw[pid].name)))))
+	_check("all 21 crew cards are merged into data/crew",
+		ALL_CREW.size() == 21 and ALL_CREW.all(func(id: String) -> bool: return registry.has_card(StringName(id))))
+	var unresolved: Array[String] = []
+	for cid: String in raw:
+		var card_raw: Dictionary = raw[cid] as Dictionary
+		if str(card_raw.match_type) == "crew_pair":
+			if not (card_raw.required_crew_ids as Array).all(func(id: String) -> bool: return registry.has_card(StringName(id))):
+				unresolved.append(cid)
+		else:
+			var tag_name: String = str(card_raw.tag)
+			if not registry.get_all_cards().any(func(c: Dictionary) -> bool: return (c.tags as Array).has(tag_name)):
+				unresolved.append(cid)
+	_check("all 27 synergy cards resolve against merged crew (zero dormant for missing members)",
+		raw.size() == 27 and unresolved.is_empty() and (raw["pair_reisanae"].required_crew_ids as Array).all(func(id: String) -> bool: return registry.has_card(StringName(id))))
+	var full := SynergySystem.new()
+	_check("full synergy table loads for 21-crew activation audit", full.load_cards() and full.cards.size() == 27)
+	full.rebuild(registry, ALL_CREW, _flood, null, false)
+	_check("full 21-crew roster activates every one of the 27 cards",
+		full.badges.size() == 27 and full.badges.all(func(item: Dictionary) -> bool: return bool(item.get("active", false))))
+	full.clear_effects()
 
 	_check("reimu alone: internal preview 1/2 kept but HUD hides previews",
 		not _find_synergy("tag_playable_cast").is_empty() and not bool(_find_synergy("tag_playable_cast").active)
@@ -399,10 +413,7 @@ func _rng_state_for_roll_at_least(threshold: float) -> int:
 func _test_new_stat_keys_live() -> void:
 	print("[6C.4 新 stat_key 在 Flood / Hazard / Scrap / Weather 的真实生效值]")
 	var registry := CrewCardRegistry.new()
-	_check("virtual test registry loads", registry.load_from_file())
-	for virtual_id in ["alice", "patchouli", "tewi"]:
-		_check("register unmerged newcomer for dormant pair probe: " + virtual_id,
-			registry.register_card_override({"id": virtual_id, "name": virtual_id}))
+	_check("full 21-card crew registry loads for live stat probes", registry.load_from_file() and registry.get_card_count() == 21)
 
 	# ① power_trip_delay_seconds：pair_reisanae（reisen + sanae → +0.8s）真实延后跳闸。
 	var wa: Dictionary = _build_world(true)
@@ -422,20 +433,21 @@ func _test_new_stat_keys_live() -> void:
 		fa.is_power_tripped() and fa.circuit_state(Vector2i(7, 8)) < 0.0)
 	fa.dispose()
 
-	# ② scrap_gain_mult：pair_marialice（marisa + alice → +3%）真实放大入账。
+	# ② scrap_gain_mult：pair_marialice（marisa + alice → +3%）+ tag_three_witches（marisa + alice → +5%）真实放大入账。
 	var wb: Dictionary = _build_world(false)
 	var fb: FloodSystem = wb.flood as FloodSystem
 	var sb_stack: ModifierStack = fb.get_stat_modifier_stack()
 	_synergy_on(registry, ["marisa", "alice"], fb)
 	var eb: ScrapEconomy = _new_economy(sb_stack)
 	_set_econ(eb, 100)
-	_check("pair_marialice evaluates scrap_gain_mult = 1.03", is_equal_approx(sb_stack.evaluate(1.0, &"scrap_gain_mult"), 1.03))
+	_check("pair_marialice + three_witches evaluate scrap_gain_mult = 1.08",
+		is_equal_approx(sb_stack.evaluate(1.0, &"scrap_gain_mult"), 1.08))
 	eb.add_scrap(20, ScrapEconomy.REASON_EVENT)
-	_check("scrap_gain_mult +3% turns 20 scrap into 21", eb.get_scrap() == 121)
+	_check("scrap_gain_mult +8% turns 20 scrap into 22", eb.get_scrap() == 122)
 	eb.free()
 	fb.dispose()
 
-	# ③ scrap_cost_mult + power_surge_trip_chance：pair_patchyalice（patchouli + alice → −3% / −10%）。
+	# ③ scrap_cost_mult + power_surge_trip_chance：pair_patchyalice（patchouli + alice → −3% / −10%）+ tag_three_witches（−10%）。
 	var wc: Dictionary = _build_world(true)
 	var fc: FloodSystem = wc.flood as FloodSystem
 	var sc_stack: ModifierStack = fc.get_stat_modifier_stack()
@@ -444,8 +456,8 @@ func _test_new_stat_keys_live() -> void:
 	_check("pair_patchyalice evaluates scrap_cost_mult = 0.97 and quote 100 -> 97",
 		is_equal_approx(sc_stack.evaluate(1.0, &"scrap_cost_mult"), 0.97) and ec.quote_build_cost(100) == 97)
 	ec.free()
-	_check("pair_patchyalice lowers power_surge_trip_chance to 0.9",
-		is_equal_approx(fc.local_stat(Vector2i(7, 8), "power_surge_trip_chance", 1.0), 0.9))
+	_check("pair_patchyalice + three_witches lower power_surge_trip_chance to 0.8",
+		is_equal_approx(fc.local_stat(Vector2i(7, 8), "power_surge_trip_chance", 1.0), 0.8))
 	var wreg := WeatherCardRegistry.new()
 	var wreg_ok: bool = wreg.load_from_array([
 		{"id": "calm", "name": "平静", "short_tag": "静", "description": "无", "min_day": 1, "weight": 1, "ui_color": "#336699", "chips": []},
@@ -453,10 +465,10 @@ func _test_new_stat_keys_live() -> void:
 	var weather: WeatherSystem = WeatherSystem.new()
 	weather.setup(fc, null, wreg, 99)
 	_check("weather fixture ready (single source candidate)", wreg_ok and fc.get_sources().size() == 1)
-	# 取一个首掷 >= 0.9 的随机状态：0.9 概率下必 miss，若修饰器未生效（默认 1.0）则会直接命中。
-	weather.get_weather_rng().state = _rng_state_for_roll_at_least(0.9)
+	# 取一个首掷 >= 0.8 的随机状态：0.8 概率下必 miss，若修饰器未生效（默认 1.0）则会直接命中。
+	weather.get_weather_rng().state = _rng_state_for_roll_at_least(0.8)
 	var surge_miss: bool = weather.trigger_power_surge(1, "any", 0.0)
-	_check("power_surge_trip_chance 0.9 makes a 0.9+ roll miss (modifier is live)",
+	_check("power_surge_trip_chance 0.8 makes a 0.8+ roll miss (modifier is live)",
 		not surge_miss and fc.circuit_state(Vector2i(7, 8)) >= 0.0)
 	fc.set_stat_modifier(&"probe_force_surge", &"power_surge_trip_chance", ModifierStack.Op.OVERRIDE, 1.0)
 	_check("forcing chance to 1.0 hits the same breaker", weather.trigger_power_surge(1, "any", 0.0)

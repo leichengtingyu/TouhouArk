@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_tewi",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「听说这船上缺运气？我带了一筐过来。」",
+      "body": "一条小木舟晃晃悠悠地靠了过来，舟上的兔耳少女怀里抱着一只朱粉漆小木匣，脚边还堆着几根水灵灵的胡萝卜。她把木匣往船舷上一搁，笑得眼睛都弯了：\n「因幡帝，迷途竹林的。别的本事我不敢夸口，就是运气好——你们这船天天漏水又缺人手，让我上来住几天，说不定连废料都会自己多起来哦？」",
+      "illustration_key": "evt_crew_tewi_arrival",
+      "speaker_card_id": "tewi",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 10
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 22
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "tewi"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_tewi"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_tewi",
+          "label": "请她上船，舱室正好缺个懂行的",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 因幡帝登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "tewi"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "因幡帝把招福匣摆在舱门口，拍了拍手，说从今天起这船的运气由她接管。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_tewi",
+          "label": "先请她吃根胡萝卜，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "因幡帝啃着胡萝卜在船头吹风，说是等运气攒够了再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_tewi",
+          "label": "婉拒：这船运气够差了，不劳费心",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_tewi",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

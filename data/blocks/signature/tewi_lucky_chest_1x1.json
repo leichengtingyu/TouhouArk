@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "tewi_lucky_chest_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "嘿嘿，运气也是实力的一部分嘛。这只匣子放在这儿，说不定什么时候就蹦出好东西哦。",
+      "name": "强运胡萝卜招福匣",
+      "display_name": "强运胡萝卜招福匣",
+      "short_name": "招福匣",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "tewi_lucky_chest_1x1",
+      "speed_multiplier": 1,
+      "color": "#B5573C",
+      "description": "全船废料获取 +15% · 船体受损 20% 概率闪避并回收 6 废料（需因幡帝在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "tewi",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.15
+        },
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.2
+        },
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "hull_damage_evade_scrap_bonus",
+          "op": "ADD",
+          "value": 6
+        }
+      ],
+      "note": "因幡帝的强运胡萝卜招福匣：朱粉漆拼原木机关百宝箱，箱身嵌黄铜小锁扣与一枚橘红胡萝卜木徽，箱盖微掀，内部冒出一串黄铜古钱、两枚亮橘红胡萝卜挂饰与一对暖米白木雕小兔耳朵弹簧玩偶，箱底两块平底木脚水平贴地。1×1 小巧不占舱位，每船限造 1 座。"
+    }
+  ]
+}

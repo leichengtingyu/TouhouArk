@@ -21,7 +21,7 @@ func _run() -> void:
 	var registry := CrewCardRegistry.new()
 	_check("official cards load", registry.load_from_file())
 	var cards := registry.get_playable_captain_cards()
-	_check("all fourteen official cards are playable", cards.size() == 14)
+	_check("all twenty-one official cards are playable", cards.size() == 21)
 	var baseline := _boot(registry, DEFAULT_ID)
 	var ship: Dictionary = baseline._grid.serialize()
 	var scrap: int = baseline._economy.get_scrap()

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "patchouli_grimoire_altar_2x2",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "书湿了可不好办。把这座书阁放在这里，潮气自然就进不来了……嗯，别吵我看书。",
+      "name": "七曜避水魔导书阁",
+      "display_name": "七曜避水魔导书阁",
+      "short_name": "魔导书阁",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        2,
+        2
+      ],
+      "art_key": "patchouli_grimoire_altar_2x2",
+      "speed_multiplier": 1,
+      "color": "#5B3F6B",
+      "description": "所在楼层破洞进水 -18% · 跳闸阈值 +15 个百分点 · 供电横扩 +1 · 全船雷暴浪涌跳闸概率 -20%（需帕秋莉在船，每船限 1 座）",
+      "cost": 18,
+      "spirit_jade_cost": 2,
+      "max_per_ship": 1,
+      "required_crew_onboard": "patchouli",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.18
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 15
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "flood",
+          "stat_key": "power_range_x_bonus",
+          "op": "ADD",
+          "value": 1
+        },
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "power_surge_trip_chance",
+          "op": "ADD",
+          "value": -0.2
+        }
+      ],
+      "note": "帕秋莉的七曜避水魔导书阁：带黄铜包角的暖栗木与暗紫饰边双层拱形大书柜，格架上密密麻麻竖着粉紫、靛青、朱红、赭黄、墨绿的低饱和皮面厚魔导书（书脊只有星月几何纹样）；正中拱形壁龛里由黄铜三叉底托稳稳托着一具手绘浑天仪与金色新月饰环，环上对称嵌七颗火水木金土日月圆珠；柜顶缀一枚粉紫荷叶边红蓝丝带蝴蝶结，底部暗紫饰边底座水平贴地。2×2 大舱位，每船限造 1 座。"
+    }
+  ]
+}

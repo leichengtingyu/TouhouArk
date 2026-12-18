@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_koakuma",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「书我搬来了！要补哪里尽管说！」",
+      "body": "一条小木舟几乎是被浪推着撞过来的，舟上堆满了用麻绳捆好的书箱和卷轴。红发的小恶魔抱着最上面一摞书，背后的蝠翼还沾着水珠，却笑得格外精神：\n「我是红魔馆的图书管理员！帕秋莉大人嫌船上潮，可我闲不住啊——搬书、递工具、舀水，这些活我最拿手了！只要管口饭，我随叫随到！」",
+      "illustration_key": "evt_crew_koakuma_arrival",
+      "speaker_card_id": "koakuma",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 6
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 18
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "koakuma"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_koakuma"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_koakuma",
+          "label": "请她上船，舱室正好缺个懂行的",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -8 · 小恶魔登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -8
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "koakuma"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "小恶魔把书箱往甲板上一放，挽起袖子就跑去帮忙搬木板了。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_koakuma",
+          "label": "先让她歇口气，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "小恶魔坐在书箱上喘气，说歇够了再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_koakuma",
+          "label": "婉拒：这船活太杂，怕累着她",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_koakuma",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "patchouli",
+      "signature_evolution": {
+        "required_block_id": "patchouli_grimoire_altar_2x2",
+        "evolution_name": "不动的大图书馆结界",
+        "evolution_summary": "七曜避水魔导书阁撑开了整座图书馆的结界：所在分舱进水由 -10% 加深到 -18%，并额外抬高跳闸阈值 10 个百分点；书阁还让所在楼层破洞进水 -18%、跳闸阈值 +15 个百分点、供电横扩 +1，全船雷暴浪涌跳闸概率 -20%——潮气与停电都别想打扰她看书。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.18
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "power_trip_threshold_pct",
+            "op": "ADD",
+            "value": 10
+          }
+        ]
+      }
+    }
+  ]
+}

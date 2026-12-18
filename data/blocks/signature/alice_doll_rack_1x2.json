@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "alice_doll_rack_1x2",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "上海和蓬莱已经把线穿好了。漏水的舱室交给我们，一针一线都能补得漂漂亮亮。",
+      "name": "七色傀儡工坊架",
+      "display_name": "七色傀儡工坊架",
+      "short_name": "工坊架",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        2
+      ],
+      "art_key": "alice_doll_rack_1x2",
+      "speed_multiplier": 1,
+      "color": "#7A4A2B",
+      "description": "所在楼层修补耗时 -20% · 破洞进水 -15% · 同层 ≥2 台抽水泵时泵效 +10% · 全船建造废料消耗 -15%（需爱丽丝在船，每船限 1 座）",
+      "cost": 14,
+      "spirit_jade_cost": 2,
+      "max_per_ship": 1,
+      "required_crew_onboard": "alice",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "hazard",
+          "stat_key": "repair_seconds",
+          "op": "MULT",
+          "value": -0.2
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.15
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.1,
+          "condition": {
+            "type": "same_floor_trait_count_gte",
+            "trait": "powered_pump",
+            "min": 2
+          }
+        },
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.15
+        }
+      ],
+      "note": "爱丽丝的七色傀儡工坊架：暖胡桃木三层开放式高柜，顶层站着两只金发蓝瞳迷你木偶（一穿粉红结蓝裙、一穿暖红裙配米黄围裙），中层横杆串着红蓝暖金墨绿四色线卷与一枚黄铜小滑轮，垂下几根浅金细丝线，底层是两只带黄铜锁扣的暗红木抽屉与斜靠的黑色皮面锁扣魔导书，底部宽厚木底座水平贴地。1×2 瘦高造型，每船限造 1 座。"
+    }
+  ]
+}

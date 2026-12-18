@@ -22,7 +22,7 @@ func _ready() -> void:
 	game._economy.add_scrap(300, ScrapEconomy.REASON_EVENT)
 	game._economy.add_spirit_jade(20)
 	ctl.set_mode(BuildController.BuildMode.FURNITURE)
-	check("fourteen forms", crew.forms.cards.size() == 14)
+	check("twenty-one forms", crew.forms.cards.size() == 21)
 	for id: StringName in crew.forms.cards:
 		var key := StringName(crew.forms.cards[id].required_block_id)
 		check("owner + cost " + str(id), ctl._catalog[key].owner_crew_id == id and ctl.get_furniture_jade_cost(key) > 0)

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "tewi",
+      "signature_evolution": {
+        "required_block_id": "tewi_lucky_chest_1x1",
+        "evolution_name": "素兔反制机关",
+        "evolution_summary": "强运胡萝卜招福匣把因幡帝的运气拧成了机关：危急时刻抢修 +30% / 舀水 +40%，所在分舱进水再降 6%；招福匣还让全船废料获取 +15%，船体受损有 20% 概率闪避并回收 6 废料——想坑她的人，往往先被自己的坑绊倒。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "crisis_surge",
+            "repair_speed_mult": 1.3,
+            "bail_speed_mult": 1.4,
+            "flood_ratio_threshold": 0.5,
+            "trigger_on_capsize_crisis": true
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.06
+          }
+        ]
+      }
+    }
+  ]
+}

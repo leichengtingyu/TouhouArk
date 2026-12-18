@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "sakuya",
+      "signature_evolution": {
+        "required_block_id": "sakuya_chrono_clock_1x2",
+        "evolution_name": "永动银时仪",
+        "evolution_summary": "银时停摆钟柜把时间停在了最需要的一刻：连续抢修叠层更快更久（每层 +8% / 最多 4 层），所在分舱泵效率由 -10% 转为 +12%，合闸复位提速 35% 且局部停机阈值抬高 8 个百分点；钟柜还让所在楼层泵效 +12%、跳闸延时缓冲 +4 秒，全船复电耗时 -30% 且每日可自动复位 1 次。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "repair_streak_haste",
+            "bonus_per_stack": 0.08,
+            "max_stacks": 4,
+            "decay_sec": 20
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "pump_efficiency",
+            "op": "MULT",
+            "value": 0.12
+          },
+          {
+            "type": "power_guardian",
+            "reset_speed_mult": 1.35,
+            "local_trip_threshold_bonus": 8
+          }
+        ]
+      }
+    }
+  ]
+}

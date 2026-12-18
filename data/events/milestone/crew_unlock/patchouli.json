@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_patchouli",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「图书馆闭馆了，来你们船上借个位置。」",
+      "body": "一艘吃水很浅的小木舟顺着浪头靠了过来，舟上堆着成摞的皮面厚书。紫发少女撑着一柄荷叶边阳伞站在书堆旁，另一只手还夹着一本翻开的魔导书：\n「帕秋莉·诺蕾姬。红魔馆的图书馆最近潮得厉害，书页都卷了边——听说你们这艘船舱室干燥？让我借个位置放书，我顺手帮你们把漏水的口子按住就是。」",
+      "illustration_key": "evt_crew_patchouli_arrival",
+      "speaker_card_id": "patchouli",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 8
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 20
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "patchouli"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_patchouli"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_patchouli",
+          "label": "请她上船，舱室正好缺个懂行的",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -12 · 帕秋莉·诺蕾姬登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 12
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -12
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "patchouli"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "帕秋莉在舱里挑了个干燥角落摆好书堆，随手翻开一页，渗进来的水就自己退了回去。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_patchouli",
+          "label": "先请她把书晒一晒，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "帕秋莉在甲板上摊开书页吹风，说是等书干透了再谈上船的事。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_patchouli",
+          "label": "婉拒：这船太潮，怕糟蹋了书",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_patchouli",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

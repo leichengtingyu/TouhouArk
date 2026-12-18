@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sakuya_chrono_clock_1x2",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "钟摆停下的那几秒，足够把这片舱室收拾干净了。请不要打扰我。",
+      "name": "银时停摆钟柜",
+      "display_name": "银时停摆钟柜",
+      "short_name": "停摆钟柜",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        2
+      ],
+      "art_key": "sakuya_chrono_clock_1x2",
+      "speed_multiplier": 1,
+      "color": "#2E3F6B",
+      "description": "所在楼层排水效率 +12% · 全船复电耗时 -30% · 所在楼层跳闸延时缓冲 +4 秒 · 全船每日自动复位 +1 次（需十六夜咲夜在船，每船限 1 座）",
+      "cost": 14,
+      "spirit_jade_cost": 2,
+      "max_per_ship": 1,
+      "required_crew_onboard": "sakuya",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "scope": "ship",
+          "target": "crew",
+          "stat_key": "reset_seconds",
+          "op": "MULT",
+          "value": -0.3
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "flood",
+          "stat_key": "power_trip_delay_seconds",
+          "op": "ADD",
+          "value": 4.0
+        },
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "power_auto_reset_per_day",
+          "op": "ADD",
+          "value": 1
+        }
+      ],
+      "note": "十六夜咲夜的银时停摆钟柜：修长的深蓝漆胡桃木立式老爷钟，圆拱冠帽正中缀一簇翠绿丝带蝴蝶结，暖米黄钟盘只有极简墨点与两根黑指针，窄框玻璃门内悬着一枚银色怀表形大摆锤，柜身两侧对称挂着两把小巧银刀，底部宽厚木底座水平贴地。1×2 瘦高造型不占横向舱位，每船限造 1 座。"
+    }
+  ]
+}

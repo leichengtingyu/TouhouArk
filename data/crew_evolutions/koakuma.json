@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "koakuma",
+      "signature_evolution": {
+        "required_block_id": "koakuma_book_trolley_2x1",
+        "evolution_name": "大图书馆后勤链",
+        "evolution_summary": "魔馆快跑滚轮书车把小恶魔跑成了后勤链：连续抢修每层 +8% / 最多 4 层，所在分舱进水再降 6%；书车还让所在楼层移速 +10%、修补耗时 -15%、复电耗时 -15%，全船建造废料消耗 -12% 且日结算额外回收 +6 废料——书车推到哪儿，哪儿的活就顺手。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "repair_streak_haste",
+            "bonus_per_stack": 0.08,
+            "max_stacks": 4,
+            "decay_sec": 14
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.06
+          }
+        ]
+      }
+    }
+  ]
+}

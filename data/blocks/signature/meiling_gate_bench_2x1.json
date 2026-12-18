@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "meiling_gate_bench_2x1",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "站桩扎稳了，再大的浪也拍不散这艘船！练功台放这儿，谁也别想偷懒。",
+      "name": "红魔门番镇浪练功台",
+      "display_name": "红魔门番镇浪练功台",
+      "short_name": "镇浪练功台",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        2,
+        1
+      ],
+      "art_key": "meiling_gate_bench_2x1",
+      "speed_multiplier": 1,
+      "color": "#5F6B4A",
+      "description": "所在分舱破洞进水 -20% · 所在楼层修补耗时 -15% · 全船船体受损 -18% · 每日首次受击伤害减半（需红美铃在船，每船限 1 座）",
+      "cost": 14,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "meiling",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.2
+        },
+        {
+          "scope": "floor",
+          "floor_radius": 0,
+          "target": "hazard",
+          "stat_key": "repair_seconds",
+          "op": "MULT",
+          "value": -0.15
+        },
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.18
+        },
+        {
+          "scope": "ship",
+          "target": "flood",
+          "stat_key": "hull_daily_first_damage_mult",
+          "op": "OVERRIDE",
+          "value": 0.5,
+          "priority": 100
+        }
+      ],
+      "note": "红美铃的红魔门番镇浪练功台：整条暖灰青砖厚石座连成一体水平贴地，左侧立着缠麻绳的深绿漆金边圆木练功桩与米黄打靶软垫，中间朱红暖木低鼓架上架着一只绑红绸的青铜镇浪鼓（鼓面绘金边深绿五角星徽与太极盘龙纹）与练功石锁，右侧摆两只深绿瓷水缸与折叠蒲团。2×1 低矮稳固，不挡舱内走动，每船限造 1 座。"
+    }
+  ]
+}

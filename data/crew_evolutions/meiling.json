@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "meiling",
+      "signature_evolution": {
+        "required_block_id": "meiling_gate_bench_2x1",
+        "evolution_name": "彩光莲华护壁",
+        "evolution_summary": "红魔门番镇浪练功台让红美铃把拳法用在正处：所在分舱进水再降 10%，跳闸阈值升至 +14%，并获得深水涉水免疫；练功台还让所在楼层修补耗时 -15%、全船船体受损 -18%，并且每日首次受击伤害减半——水漫甲板也能稳稳站桩抢修。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.1
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "power_trip_threshold_pct",
+            "op": "ADD",
+            "value": 14
+          },
+          {
+            "type": "flood_wade_immunity"
+          }
+        ]
+      }
+    }
+  ]
+}

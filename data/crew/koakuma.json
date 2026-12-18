@@ -1,0 +1,38 @@
+{
+  "id": "koakuma",
+  "name": "小恶魔",
+  "short_tag": "魔",
+  "title": "红魔馆的图书管理员",
+  "role_summary": "跑腿补给·连修帮工",
+  "tags": ["scarlet_mist", "scarlet_mansion", "scarlet_library"],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#3C3C3C",
+    "accent": "#CC546C"
+  },
+  "art_key": "koakuma",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.1,
+    "repair_rate_mult": 1.08,
+    "bail_rate_mult": 1.1,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 18,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "repair_streak_haste",
+      "bonus_per_stack": 0.05,
+      "max_stacks": 3,
+      "decay_sec": 10
+    }
+  ]
+}

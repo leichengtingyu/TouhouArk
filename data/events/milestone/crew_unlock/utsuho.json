@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_utsuho",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「核融合的‘空’，来帮你们烧干积水！」",
+      "body": "夜空中落下一点暖橙色的光，长着黑色鸦翼的少女抱着一根发红的制御棒跌跌撞撞落在小船上，胸口的第三只眼还映着炉火。\n「哇——终于赶上了！我叫灵乌路空！阿燐说你们的船里全是积水，我的核能可会烧水了，抽水泵什么的交给我来轰——不过，要是偶尔跳个闸，可别骂我哦！」",
+      "illustration_key": "evt_crew_utsuho_arrival",
+      "speaker_card_id": "utsuho",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 6
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 18
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "utsuho"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_utsuho"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_utsuho",
+          "label": "请她当核能排水担当，先约法三章防跳闸",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 灵乌路空登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "utsuho"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "灵乌路空把制御棒往甲板上一立，暖橙色的火光映亮了半边船舱。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_utsuho",
+          "label": "让她先飞去天上把炉心降降温",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "灵乌路空挠了挠头：「那我先把热量散一散，下次再来！」"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_utsuho",
+          "label": "婉拒：这船恐怕经不起核融炉的热量",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_utsuho",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

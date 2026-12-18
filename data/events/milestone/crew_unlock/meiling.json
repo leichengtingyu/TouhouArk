@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_meiling",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「红魔馆门番，来帮忙看船！」",
+      "body": "一艘挂着红魔馆纹章的小木舟顺着浪头靠了过来。红发少女稳稳立在船头，绿帽上的金星在日光下一闪，她收拳吐气，把一截船桨往肩上一扛：\n「红魔馆的门番红美铃！听说你们这艘船天天漏水缺人手？搬木头、舀水、补破洞，这些体力活交给我准没错——不过先说好，饭要管饱啊！」",
+      "illustration_key": "evt_crew_meiling_arrival",
+      "speaker_card_id": "meiling",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 5
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 16
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "meiling"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_meiling"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_meiling",
+          "label": "请她上船当门番，顺便包下一日三餐",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -9 · 红美铃登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 9
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -9
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "meiling"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "红美铃把船桨往甲板上一杵，扎稳马步开始了她的门番值守。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_meiling",
+          "label": "先让她在船头打套拳歇一歇",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "红美铃在船头练起了太极，说是活动开了筋骨改日再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_meiling",
+          "label": "礼貌婉拒：这船庙小，怕管不起饭",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_meiling",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

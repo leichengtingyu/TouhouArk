@@ -1,0 +1,46 @@
+{
+	"id": "utsuho",
+	"name": "灵乌路空",
+	"short_tag": "空",
+	"title": "地狱鸦与核融炉",
+	"role_summary": "核能泵压·高热舀水",
+	"tags": ["outcast_abyss", "chireiden"],
+	"role_tags": [
+		"companion"
+	],
+	"is_default_captain": false,
+	"palette": {
+		"primary": "#578F69",
+		"accent": "#D67946"
+	},
+	"art_key": "utsuho",
+	"visual_scale": 0.96,
+	"stats": {
+		"move_speed_mult": 0.98,
+		"repair_rate_mult": 1.06,
+		"bail_rate_mult": 1.34,
+		"breaker_reset_sec": 2.4
+	},
+	"recruit_rule": {
+		"type": "milestone_rule",
+		"unlock_deck_cells": 18,
+		"unlock_required_block": "",
+		"unlock_requires_any_milestone": false
+	},
+	"traits": [
+		{
+			"type": "compartment_stat_aura",
+			"target": "flood",
+			"stat_key": "pump_efficiency",
+			"op": "MULT",
+			"value": 0.2
+		},
+		{
+			"type": "compartment_stat_aura",
+			"target": "flood",
+			"stat_key": "power_trip_threshold_pct",
+			"op": "ADD",
+			"value": -16
+		}
+	]
+}
