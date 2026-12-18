@@ -49,6 +49,19 @@ float edge(float d) {
 	return 1.0 - smoothstep(-0.75, 0.75, d);
 }
 
+// fract(cell) 收口参数：外墙立柱横向延伸宽度与水体舱底线纵向压低过渡宽度（世界像素）。
+const float WALL_PILLAR_PX = 7.0;
+const float BODY_CLOSE_WIDTH_PX = 34.0;
+
+float cabin_at(vec2 cell_index) {
+	if (cell_index.x < 0.0 || cell_index.y < 0.0 ||
+		cell_index.x >= cabin_mask_size.x || cell_index.y >= cabin_mask_size.y) {
+		return 0.0;
+	}
+	vec3 m = texture(cabin_mask, (cell_index + 0.5) / cabin_mask_size).rgb;
+	return (m.r > 0.5 || m.g > 0.5) ? 1.0 : 0.0;
+}
+
 vec3 sky(vec2 p, vec2 uv) {
 	float height = max(extent.y * 0.35, far_wave.y);
 	float t = clamp(p.y / height, 0.0, 1.0);
@@ -73,14 +86,15 @@ vec3 sky(vec2 p, vec2 uv) {
 }
 
 // 同一相位雕出不对称浪脊、逐渐散开的版线和断续飞沫。
-vec4 breaker(vec2 p, vec4 band, float travel, vec3 top, vec3 base) {
+vec4 breaker(vec2 p, vec4 band, float travel, vec3 top, vec3 base, float body_drop, out float foam_mask) {
 	float x = (p.x + band.x) / band.z;
 	float a = TAU * (x - travel);
 	float secondary = TAU * (0.62 * x + travel);
 	float roll = a + 0.53 * sin(a) - 0.36 * cos(a) + 0.24 * sin(secondary);
 	float swell = cos(roll) + 0.13 * sin(3.0 * roll) + 0.12 * sin(secondary);
 	float y = p.y - band.y;
-	float d = y + band.w * swell;
+	// body_drop 将局部水体表面向下压（仅在舱底/外墙收口带内非零），不靠 alpha 羽化。
+	float d = y + band.w * swell - body_drop;
 	float curl = smoothstep(-0.4, 0.97, swell);
 	float teeth = sin(13.0*a + secondary) + 0.48 * sin(25.0*a + 1.3);
 	float lip = 2.6 + curl * (5.3 + teeth * 2.1) + sin(6.0*a);
@@ -101,6 +115,8 @@ vec4 breaker(vec2 p, vec4 band, float travel, vec3 top, vec3 base) {
 	col = mix(col, ink.rgb, edge(ridge - 2.2));
 	float spray = length(vec2(sin(a * 8.0) * 5.5, d + 4.5 + 2.8 * sin(a * 5.0)));
 	float fleck = edge(spray - 2.15) * curl;
+	float lip_foam = edge(d - lip - 2.0);
+	foam_mask = max(lip_foam * coverage, fleck);
 	return vec4(mix(col, foam.rgb, fleck), max(coverage, fleck));
 }
 
@@ -115,25 +131,60 @@ void fragment() {
 			discard;
 		}
 		// 屏蔽 1~3 号背景远浪穿透：前浪未及窗格时只显露天色、远山与地平线。
-		vec4 water = breaker(p, porthole_wave, phase.w, ocean.rgb, abyss.rgb);
+		float unused_foam = 0.0;
+		vec4 water = breaker(p, porthole_wave, phase.w, ocean.rgb, abyss.rgb, 0.0, unused_foam);
 		vec3 outside = sky(p, UV);
 		result = vec4(mix(outside, water.rgb, water.a), 1.0);
 	} else if (foreground) {
 		// 红=船舱内腔、绿=圆舷窗；底龙骨不再遮罩，随船壳一起被前浪着色。
-		if (mask.r > 0.5 || mask.g > 0.5) {
-			discard;
-		}
+		bool masked = inside_mask && (mask.r > 0.5 || mask.g > 0.5);
 		if (p.y < front_wave.y - front_wave.w * 1.25 - 12.0) {
 			discard;
 		}
-		result = breaker(p, front_wave, phase.w, ocean.rgb, abyss.rgb);
-		result.a *= opacity;
+		vec2 cs = vec2(max(cabin_cell_size, 1.0));
+		vec2 cell_local = fract(cell);
+		vec2 cell_i = floor(cell);
+		// 用 fract(cell) 识别外墙立柱与舱底收口边缘：贴墙水主体在舱底线附近纵向压低，
+		// 避免高吃水时大块蓝绿水体竖直撞墙或形成只会 alpha 羽化的竖墙。
+		float wall_dist = 1e5;
+		float keel_rise = 0.0;
+		for (int side = -1; side <= 1; side += 2) {
+			vec2 neighbor = cell_i + vec2(float(side), 0.0);
+			bool neighbor_cabin = cabin_at(neighbor) > 0.5;
+			if (neighbor_cabin != masked) {
+				float edge_dist = side < 0 ? cell_local.x * cs.x : (1.0 - cell_local.x) * cs.x;
+				if (edge_dist < wall_dist) {
+					wall_dist = edge_dist;
+					float below_cabin = masked
+						? cabin_at(cell_i + vec2(0.0, 1.0))
+						: cabin_at(neighbor + vec2(0.0, 1.0));
+					keel_rise = below_cabin > 0.5 ? cs.y * 4.0 : (1.0 - cell_local.y) * cs.y;
+				}
+			}
+		}
+		float wall_blend = 1.0 - smoothstep(0.0, BODY_CLOSE_WIDTH_PX, wall_dist);
+		float foam_mask = 0.0;
+		vec4 water = breaker(p, front_wave, phase.w, ocean.rgb, abyss.rgb, keel_rise * wall_blend, foam_mask);
+		if (masked) {
+			// 舱室内部严格保留 discard 防穿透（家具、船员与积水不被外海覆盖）；
+			// 仅允许浪花与飞沫沿外墙立柱做 7px 横向 smoothstep 连续延伸。
+			float pillar_extend = 1.0 - smoothstep(0.0, WALL_PILLAR_PX, wall_dist);
+			float foam_alpha = pillar_extend * foam_mask * opacity;
+			if (foam_alpha <= 0.002) {
+				discard;
+			}
+			result = vec4(foam.rgb, foam_alpha);
+		} else {
+			result = water;
+			result.a *= opacity;
+		}
 	} else {
 		vec3 col = sky(p, UV);
 		if (p.y > far_wave.y - far_wave.w * 1.25 - 12.0) {
-			vec4 far = breaker(p, far_wave, phase.x, mist.rgb, shoal.rgb);
-			vec4 mid = breaker(p, mid_wave, phase.y, shoal.rgb, ocean.rgb);
-			vec4 close = breaker(p, near_wave, phase.z, ocean.rgb, abyss.rgb);
+			float foam_unused = 0.0;
+			vec4 far = breaker(p, far_wave, phase.x, mist.rgb, shoal.rgb, 0.0, foam_unused);
+			vec4 mid = breaker(p, mid_wave, phase.y, shoal.rgb, ocean.rgb, 0.0, foam_unused);
+			vec4 close = breaker(p, near_wave, phase.z, ocean.rgb, abyss.rgb, 0.0, foam_unused);
 			col = mix(col, far.rgb, far.a);
 			col = mix(col, mid.rgb, mid.a);
 			col = mix(col, close.rgb, close.a);

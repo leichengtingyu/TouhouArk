@@ -5,12 +5,19 @@ var rng := RandomNumberGenerator.new()
 var global_wait := 0.0
 var cooldown := {}
 var speaker: Node2D
-var line := Label.new()
+var line: Label
 
 
 func _ready() -> void:
 	z_index = Z_LAYER.BARK
-	add_child(line)
+	_ensure_line()
+	reset()
+
+
+func _ensure_line() -> void:
+	if line != null:
+		return
+	line = Label.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_theme_color_override("font_color", Color("202737"))
 	var paper := StyleBoxFlat.new()
@@ -18,13 +25,14 @@ func _ready() -> void:
 	paper.set_corner_radius_all(7)
 	paper.set_content_margin_all(5)
 	line.add_theme_stylebox_override("normal", paper)
-	reset()
+	add_child(line)
 
 
 func reset() -> void:
 	global_wait = 0
 	cooldown.clear()
-	line.hide()
+	if line != null:
+		line.hide()
 	speaker = null
 
 
@@ -41,6 +49,7 @@ func choose(id: StringName, kind: String) -> String:
 func say(id: StringName, kind: String, actor: Node2D) -> bool:
 	if global_wait > 0 or cooldown.get(id, 0.0) > 0 or not is_instance_valid(actor):
 		return false
+	_ensure_line()
 	var phrase := choose(id, kind)
 	if phrase.is_empty():
 		return false
@@ -55,6 +64,8 @@ func say(id: StringName, kind: String, actor: Node2D) -> bool:
 
 
 func _process(delta: float) -> void:
+	if line == null:
+		return
 	global_wait = maxf(global_wait - delta, 0)
 	for id in cooldown:
 		cooldown[id] = maxf(cooldown[id] - delta, 0)

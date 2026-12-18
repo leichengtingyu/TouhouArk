@@ -234,6 +234,51 @@ func _test_visual_polish() -> void:
 	_check(not ornament_source.contains("draw_colored_polygon(join") and not ornament_source.contains("Vector2(-42, 1)"),
 		"programmatic trapezoid corner guards at both keel ends are fully removed")
 
+	# 外挂吃水刻度 UV 归一化：1×（152×160）与 2×（304×328）贴图映射到同一逻辑世界坐标，且无越界采样。
+	var uv_map_ok: bool = true
+	var uv_bounds_ok: bool = true
+	for is_bow: bool in [true, false]:
+		for probe: Vector2 in [Vector2(17, -2), Vector2(17, -82), Vector2(-36, -2), Vector2(-36, -82), Vector2(0, -40)]:
+			var uv: Vector2 = g.hull.get_draft_mark_uv(is_bow, probe)
+			var px1: Vector2 = g.hull.get_draft_mark_source_pixel(is_bow, probe, Vector2(152, 160))
+			var px2: Vector2 = g.hull.get_draft_mark_source_pixel(is_bow, probe, Vector2(304, 328))
+			if not uv.is_equal_approx(px1 / Vector2(152, 160)) or not uv.is_equal_approx(px2 / Vector2(304, 328)):
+				uv_map_ok = false
+			if uv.x < 0.0 or uv.x > 1.0 or uv.y < 0.0 or uv.y > 1.0:
+				uv_bounds_ok = false
+			if not is_equal_approx(px2.x, px1.x * 2.0) or not is_equal_approx(px2.y, px1.y * (328.0 / 160.0)):
+				uv_map_ok = false
+	_check(uv_map_ok, "draft mark UV mapping is resolution independent for 1x and 2x textures")
+	_check(uv_bounds_ok, "draft mark UV probes stay in normalized bounds")
+	var stern_probe_uv: Vector2 = g.hull.get_draft_mark_uv(false, Vector2(-36, -2))
+	var tuck: float = float(g.hull.STERN_INNER_TUCK_PX)
+	var expected_stern_uv := Vector2((-36.0 - tuck + float(g.hull.REACH)) / (float(g.hull.UNIT) + float(g.hull.REACH)), (-2.0 + 140.0) / 160.0)
+	_check(stern_probe_uv.is_equal_approx(expected_stern_uv),
+		"stern draft mark sampling includes STERN_INNER_TUCK_PX origin offset")
+	var original_alpha_images: Dictionary = g.hull._hull_alpha_images.duplicate()
+	var probe_tex_1x: ImageTexture = _make_draft_probe_texture(Vector2i(152, 160))
+	g.hull.call("_cache_hull_alpha", true, probe_tex_1x)
+	g.hull.call("_cache_hull_alpha", false, probe_tex_1x)
+	var sample_probes: Array = [Vector2(0, -40), Vector2(17, -2), Vector2(60, -50), Vector2(-36, -2), Vector2(-70, -130), Vector2(1000, -50)]
+	var samples_1x: Array[bool] = []
+	for is_bow: bool in [true, false]:
+		for probe: Vector2 in sample_probes:
+			samples_1x.append(g.hull.is_draft_mark_inside_hull(is_bow, probe))
+	var probe_tex_2x: ImageTexture = _make_draft_probe_texture(Vector2i(304, 328))
+	g.hull.call("_cache_hull_alpha", true, probe_tex_2x)
+	g.hull.call("_cache_hull_alpha", false, probe_tex_2x)
+	var sample_match: bool = true
+	var probe_index: int = 0
+	for is_bow: bool in [true, false]:
+		for probe: Vector2 in sample_probes:
+			if g.hull.is_draft_mark_inside_hull(is_bow, probe) != samples_1x[probe_index]:
+				sample_match = false
+			probe_index += 1
+	_check(sample_match, "draft mark alpha sampling matches between 1x and 2x hull textures")
+	_check(g.hull.is_draft_mark_inside_hull(true, Vector2(0, -40)) and not g.hull.is_draft_mark_inside_hull(true, Vector2(1000, -50)),
+		"draft mark sampling resolves in-bounds opaque interior and rejects out-of-bounds pixels at 2x")
+	g.hull._hull_alpha_images = original_alpha_images
+
 	# 搭出高塔让船体高度逼近视口安全框，再检验深吃水镜头跟随与底边安全。
 	var two_deck_sink: float = 0.0
 	for deck_index in range(1, 4):
@@ -1956,3 +2001,14 @@ func _test_remove_partition_hover_consistency() -> void:
 	_check((away_pick["cell"] as Vector2i) == Vector2i(4, 8) and StringName(away_pick["edge"]) == &"",
 		"leaving thin wall hit area restores normal cell pick without stale partition edge")
 	EventBus.build_preview_changed.disconnect(preview_cb)
+
+
+func _make_draft_probe_texture(texture_size: Vector2i) -> ImageTexture:
+	var image := Image.create_empty(texture_size.x, texture_size.y, false, Image.FORMAT_RGBA8)
+	image.fill(Color(0, 0, 0, 0))
+	var x0: int = int(floor(float(texture_size.x) * 0.2))
+	var y0: int = int(floor(float(texture_size.y) * 0.2))
+	var x1: int = int(floor(float(texture_size.x) * 0.8))
+	var y1: int = int(floor(float(texture_size.y) * 0.8))
+	image.fill_rect(Rect2i(x0, y0, x1 - x0, y1 - y0), Color(1, 1, 1, 1))
+	return ImageTexture.create_from_image(image)

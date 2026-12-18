@@ -3,9 +3,10 @@ extends Node
 var host: Node
 var pause_button: Button
 var speed_button: Button
-var error := Label.new()
-var banner := preload("res://scenes/dawn_report.gd").new()
-var barks := preload("res://scenes/crew_barks.gd").new()
+## 延迟到 setup() 创建，避免未挂树实例析构时残留孤立 UI 节点。
+var error: Label
+var banner
+var barks
 var repairs := 0
 var resets := 0
 var bonus := 0
@@ -18,6 +19,9 @@ var high_water := false
 
 func setup(game: Node) -> void:
 	host = game
+	error = Label.new()
+	banner = preload("res://scenes/dawn_report.gd").new()
+	barks = preload("res://scenes/crew_barks.gd").new()
 	var hud: SandboxHud = host._hud
 	pause_button = hud._make_button("暂停 [Space]")
 	speed_button = hud._make_button("1x [F]")
@@ -62,7 +66,7 @@ func _night() -> bool:
 
 
 func refresh_controls() -> void:
-	if host == null:
+	if host == null or pause_button == null or error == null:
 		return
 	pause_button.visible = _night()
 	speed_button.visible = _night()
@@ -95,9 +99,12 @@ func restore_stats(stats: Dictionary) -> void:
 	high_water = false
 	alarm = false
 	mvp = &""
-	banner.hide()
-	error.hide()
-	barks.reset()
+	if banner != null:
+		banner.hide()
+	if error != null:
+		error.hide()
+	if barks != null:
+		barks.reset()
 
 
 func _phase(phase: int, previous: int) -> void:
@@ -109,13 +116,17 @@ func _phase(phase: int, previous: int) -> void:
 		bailed = 0
 		high_water = false
 		mvp = &""
-		banner.hide()
+		if banner != null:
+			banner.hide()
 	if previous == GameCycle.Phase.NIGHT:
-		barks.reset()
+		if barks != null:
+			barks.reset()
 		AudioManager.play("dawn_bell")
 
 
 func _preview(state: int, _cell: Vector2i, reason: StringName, detail: StringName) -> void:
+	if error == null:
+		return
 	error.hide()
 	if state == BuildController.PreviewState.OK or host._cycle.phase != GameCycle.Phase.DAY or host._controller.get_mode() == BuildController.BuildMode.NONE:
 		return
@@ -128,6 +139,8 @@ func _preview(state: int, _cell: Vector2i, reason: StringName, detail: StringNam
 
 
 func _position_error() -> void:
+	if error == null:
+		return
 	var vp := get_viewport()
 	error.position = (vp.get_mouse_position() + Vector2(17, 21)).clamp(Vector2.ZERO, vp.get_visible_rect().size - error.size)
 
@@ -152,7 +165,7 @@ func _resolved(_kind: StringName, _cell: Vector2i, outcome: StringName) -> void:
 
 func _trip() -> void:
 	AudioManager.play("power_trip")
-	if _night():
+	if _night() and barks != null:
 		barks.say(host._crew.get_captain_id(), "power_trip", host._player)
 
 
@@ -175,11 +188,12 @@ func warning(active: bool) -> void:
 func captain_bail(drop: float) -> void:
 	if _night() and drop > 0:
 		bailed += drop
-		barks.say(host._crew.get_captain_id(), "bail", host._player)
+		if barks != null:
+			barks.say(host._crew.get_captain_id(), "bail", host._player)
 
 
 func report() -> void:
-	if host._cycle.was_night_skipped or host.voyage.run_state != "running":
+	if banner == null or host._cycle.was_night_skipped or host.voyage.run_state != "running":
 		return
 	var crew: CrewSystem = host._crew
 	var best := 0.0
@@ -211,6 +225,8 @@ func report() -> void:
 
 
 func _layout_report() -> void:
+	if banner == null or host == null:
+		return
 	var hud: SandboxHud = host._hud
 	var right := get_viewport().get_visible_rect().end.x
 	var panel: Control = host.debug_panel
@@ -227,6 +243,8 @@ func _layout_report() -> void:
 
 
 func _process(delta: float) -> void:
+	if error == null or banner == null or barks == null or host == null:
+		return
 	if error.visible:
 		# GUI 截获悬停时不把下方甲板的错误带到按钮上。
 		error.modulate.a = 1.0 if get_viewport().gui_get_hovered_control() == null else 0.0

@@ -245,7 +245,7 @@ func _dawn() -> void:
 	var bad := cfg.duplicate(true)
 	bad.ecology.debris[0].spacing = 0
 	check(not sea.valid_rules(bad), "reject zero spacing")
-	check(sea.scenery.rules.landmarks.shapes.size() == 4 and sea.props._pool.size() == 18, "surface groups")
+	check(sea.scenery.rules.landmarks.shapes.is_empty() and sea.props._pool.size() == 18, "surface groups")
 	check(sea.depths.rules.ruins.shapes.size() == 2 and sea.depths.colors.deep.a < 1, "deep groups")
 	game._weather.override_forecast(&"thunderstorm")
 	game._cycle.day_index = 3

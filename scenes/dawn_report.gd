@@ -3,14 +3,15 @@ extends Button
 const INK := Color("342332")
 const RUST := Color("98382a")
 const GOLD := Color("ffdc78")
-var portrait := TextureRect.new()
-var close := Button.new()
-var fixed := Label.new()
-var restored := Label.new()
-var reward := Label.new()
-var payout := Label.new()
-var winner := Label.new()
-var actions := Label.new()
+## 延迟到 setup() 创建并挂为子节点，避免未挂树实例析构时残留孤立节点。
+var portrait: TextureRect
+var close: Button
+var fixed: Label
+var restored: Label
+var reward: Label
+var payout: Label
+var winner: Label
+var actions: Label
 
 
 func _label(node: Label, caption: String, box: Rect2, points: int, color := INK) -> void:
@@ -27,6 +28,14 @@ func _label(node: Label, caption: String, box: Rect2, points: int, color := INK)
 
 
 func setup() -> void:
+	portrait = TextureRect.new()
+	close = Button.new()
+	fixed = Label.new()
+	restored = Label.new()
+	reward = Label.new()
+	payout = Label.new()
+	winner = Label.new()
+	actions = Label.new()
 	name = "DawnReport"
 	clip_text = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -63,6 +72,8 @@ func setup() -> void:
 
 
 func populate(game: Node, stats: Node, name_text: String, contribution: Dictionary) -> void:
+	if fixed == null:
+		return
 	fixed.text = str(stats.repairs)
 	restored.text = str(stats.resets)
 	var base := int(game.voyage.climax_reward(game._cycle.day_index, not game.voyage.night_damaged).get("base", 0)) \

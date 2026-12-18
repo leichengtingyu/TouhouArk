@@ -87,12 +87,36 @@ func _cache_hull_alpha(is_bow: bool, texture: Texture2D) -> void:
 		_hull_alpha_images[is_bow] = image
 
 
+## 船首/船尾外饰贴图的 64px 局部绘制矩形（底缘预留 20px 入水）。
+func _ornament_local_rect(is_bow: bool) -> Rect2:
+	return Rect2(-UNIT if is_bow else -REACH, -140.0, UNIT + REACH, 160.0)
+
+
+## 外饰贴图绘制原点相对刻度锚点的局部偏移（船尾向右内收数像素）。
+func _ornament_local_offset(is_bow: bool) -> Vector2:
+	return Vector2(0.0 if is_bow else STERN_INNER_TUCK_PX, 0.0)
+
+
+## 将吃水刻度的 64px 局部坐标（相对 base_anchor）映射为船壳贴图归一化 UV。
+## 同一逻辑世界坐标在 1×/2× 贴图下得到相同 UV，再乘以实际贴图尺寸即得采样像素。
+func get_draft_mark_uv(is_bow: bool, local_point: Vector2) -> Vector2:
+	var rect := _ornament_local_rect(is_bow)
+	var hull_local := local_point - _ornament_local_offset(is_bow)
+	return (hull_local - rect.position) / rect.size
+
+
+## 将吃水刻度局部坐标映射为实际贴图像素坐标。
+func get_draft_mark_source_pixel(is_bow: bool, local_point: Vector2, texture_size: Vector2) -> Vector2:
+	return get_draft_mark_uv(is_bow, local_point) * texture_size
+
+
 ## 将 64px 局部坐标映射到船首/船尾贴图并采样 alpha；缺图时不做硬裁切。
 func is_draft_mark_inside_hull(is_bow: bool, local_point: Vector2) -> bool:
 	var image: Image = _hull_alpha_images.get(is_bow, null) as Image
 	if image == null:
 		return true
-	var source := Vector2(local_point.x + (UNIT if is_bow else REACH), local_point.y + 140.0)
+	var source := get_draft_mark_source_pixel(
+		is_bow, local_point, Vector2(image.get_width(), image.get_height()))
 	var px: int = int(floor(source.x))
 	var py: int = int(floor(source.y))
 	if px < 0 or py < 0 or px >= image.get_width() or py >= image.get_height():
@@ -274,7 +298,7 @@ func _draw() -> void:
 		if texture != null:
 			# 两张 PNG 均按屏幕朝向绘制，底部预留 20/160 给入水部分；船尾内侧贴进外墙立柱背后。
 			draw_set_transform(anchor, 0.0, Vector2.ONE * _scale)
-			draw_texture_rect(texture, Rect2(-UNIT if is_bow else -REACH, -140, UNIT+REACH, 160), false)
+			draw_texture_rect(texture, _ornament_local_rect(is_bow), false)
 		else:
 			draw_set_transform(anchor, 0.0, Vector2(1 if is_bow else -1, 1) * _scale)
 			_side(is_bow)
