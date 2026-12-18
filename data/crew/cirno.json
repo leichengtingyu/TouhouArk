@@ -2,7 +2,7 @@
 	"id": "cirno",
 	"name": "琪露诺",
 	"short_tag": "⑨",
-	"tags": ["playable_cast", "water_affinity", "scarlet_mist"],
+	"tags": ["water_affinity", "scarlet_mist"],
 	"role_tags": ["companion"],
 	"is_default_captain": false,
 	"palette": {

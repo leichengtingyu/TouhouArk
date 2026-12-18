@@ -57,9 +57,14 @@ func _valid(card: Dictionary) -> bool:
 		previous = int(tier.count)
 		if card.match_type == "crew_pair" and previous != card.required_crew_ids.size():
 			return false
+		var seen_stats := {}
 		for effect in tier.modifiers:
 			if not effect is Dictionary or not effect.get("stat_key") is String or effect.stat_key.is_empty():
 				return false
+			if seen_stats.has(effect.stat_key):
+				push_warning("Invalid synergy: %s 档位 %d 重复 stat_key %s" % [str(card.get("id", "")), int(tier.count), effect.stat_key])
+				return false
+			seen_stats[effect.stat_key] = true
 			if effect.get("op") not in ModifierStack.Op or typeof(effect.get("value")) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(effect.value):
 				return false
 			if effect.has("priority"):
@@ -112,11 +117,13 @@ func rebuild(registry: CrewCardRegistry, ids: Array, flood: FloodSystem, physics
 		var active := not current.is_empty()
 		if not active and upcoming.count > members.size() + 1:
 			continue
+		# active：人数达标；effective：人数达标且当前阶段实际写入修饰器（night_only 白昼休眠为 false）。
+		var effective: bool = active and _stack != null and (night or not bool(card.get("night_only", false)))
 		var badge := {"id": card.id, "name": card.name, "members": members,
-			"current": current, "next": upcoming, "active": active}
+			"current": current, "next": upcoming, "active": active, "effective": effective}
 		if active:
 			badges.append(badge)
-			if _stack != null and (night or not card.get("night_only", false)):
+			if effective:
 				_apply(card, current, physics)
 		else:
 			previews.append(badge)

@@ -1,0 +1,27 @@
+{
+	"id": "pair_remisaku",
+	"name": "命运的指针",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"remilia",
+		"sakuya"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "船体耐久损耗 −3%，抢修 +2%",
+			"modifiers": [
+				{
+					"stat_key": "hull_damage_taken_mult",
+					"op": "MULT",
+					"value": -0.03
+				},
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.02
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,27 @@
+{
+	"id": "pair_reisentei",
+	"name": "天地因幡",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"reisen",
+		"tewi"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "幸运闪避船体损伤 +4%，日结算回收 +1 废料",
+			"modifiers": [
+				{
+					"stat_key": "hull_damage_evade_chance",
+					"op": "ADD",
+					"value": 0.04
+				},
+				{
+					"stat_key": "scrap_daily_bonus",
+					"op": "ADD",
+					"value": 1
+				}
+			]
+		}
+	]
+}

@@ -98,6 +98,8 @@ func _exit_tree() -> void:
 		EventBus.crew_stance_changed.disconnect(_on_global_stance_changed)
 	if EventBus.companion_recruited.is_connected(_on_companion_recruited):
 		EventBus.companion_recruited.disconnect(_on_companion_recruited)
+	if EventBus.phase_changed.is_connected(_on_phase_changed_badges):
+		EventBus.phase_changed.disconnect(_on_phase_changed_badges)
 
 
 func setup(art_library: CrewArtLibrary = null) -> void:
@@ -293,6 +295,13 @@ func _connect_bus() -> void:
 		EventBus.crew_stance_changed.connect(_on_global_stance_changed)
 	if not EventBus.companion_recruited.is_connected(_on_companion_recruited):
 		EventBus.companion_recruited.connect(_on_companion_recruited)
+	if not EventBus.phase_changed.is_connected(_on_phase_changed_badges):
+		EventBus.phase_changed.connect(_on_phase_changed_badges)
+
+
+## 阶段切换后刷新羁绊徽章（night_only 的 effective 白昼/夜间状态会变化）。
+func _on_phase_changed_badges(_new_phase: int, _previous_phase: int) -> void:
+	_refresh_slots()
 
 
 func _on_member_override_changed(_card_id: StringName, _override_stance: String) -> void:

@@ -1,0 +1,24 @@
+{
+	"id": "tag_eientei",
+	"name": "永远亭",
+	"match_type": "tag",
+	"tag": "eientei",
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "船体耐久损耗 −5%，复电耗时 −4%",
+			"modifiers": [
+				{
+					"stat_key": "hull_damage_taken_mult",
+					"op": "MULT",
+					"value": -0.05
+				},
+				{
+					"stat_key": "crew.reset_seconds",
+					"op": "MULT",
+					"value": -0.04
+				}
+			]
+		}
+	]
+}

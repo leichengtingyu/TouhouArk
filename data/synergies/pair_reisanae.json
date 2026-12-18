@@ -1,0 +1,27 @@
+{
+	"id": "pair_reisanae",
+	"name": "外来者的归乡",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"reisen",
+		"sanae"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "破口进水 −2%，跳闸延时缓冲 +0.8s",
+			"modifiers": [
+				{
+					"stat_key": "leak_inflow_rate",
+					"op": "MULT",
+					"value": -0.02
+				},
+				{
+					"stat_key": "power_trip_delay_seconds",
+					"op": "ADD",
+					"value": 0.8
+				}
+			]
+		}
+	]
+}

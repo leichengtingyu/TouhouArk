@@ -1,8 +1,8 @@
 {
 	"id": "remilia",
-	"name": "蕾米莉亚",
+	"name": "蕾米莉亚·斯卡雷特",
 	"short_tag": "蕾",
-	"tags": ["mansion_sisters", "scarlet_mist"],
+	"tags": ["mansion_sisters", "scarlet_mist", "scarlet_mansion"],
 	"role_tags": ["companion"],
 	"is_default_captain": false,
 	"palette": {

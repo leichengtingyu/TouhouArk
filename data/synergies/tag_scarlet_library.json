@@ -1,0 +1,24 @@
+{
+	"id": "tag_scarlet_library",
+	"name": "红魔大图书馆",
+	"match_type": "tag",
+	"tag": "scarlet_library",
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "建造废料消耗 −5%，复电耗时 −5%",
+			"modifiers": [
+				{
+					"stat_key": "scrap_cost_mult",
+					"op": "MULT",
+					"value": -0.05
+				},
+				{
+					"stat_key": "crew.reset_seconds",
+					"op": "MULT",
+					"value": -0.05
+				}
+			]
+		}
+	]
+}

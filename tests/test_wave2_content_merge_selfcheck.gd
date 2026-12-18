@@ -11,10 +11,12 @@ const TOP := Vector2i(10, 4)
 const ORPHANS := ["evt_daily_remilia_koishi_raft", "evt_daily_satori_flandre_chest",
 	"evt_daily_satori_koishi_deck", "evt_special_quartet_sunset_tea"]
 const PAIRS := {
-	"pair_youreisen": [["youmu", "reisen"], ["crew.repair_speed", "crew.reset_seconds"]],
+	"pair_reimari": [["reimu", "marisa"], ["crew.repair_speed", "crew.move_speed"]],
 	"pair_reimuseija": [["reimu", "seija"], ["crew.repair_speed", "crew.bail_speed"]],
-	"pair_satorikoishi": [["satori", "koishi"], []],
+	"pair_reiremi": [["reimu", "remilia"], ["leak_inflow_rate", "power_trip_threshold_pct"]],
 	"pair_remiflan": [["remilia", "flandre"], ["leak_inflow_rate", "crew.repair_speed"]],
+	"pair_satorikoishi": [["satori", "koishi"], []],
+	"pair_youreisen": [["youmu", "reisen"], ["crew.repair_speed", "crew.reset_seconds"]],
 }
 
 var game: Node
@@ -114,6 +116,15 @@ func _captains() -> void:
 				"crew sprite %s %s" % [card.id, pose])
 			pose_keys[key] = true
 		_check(pose_keys.size() == 5, "five distinct pose keys " + str(card.id))
+	var remilia: Button = nav._captain_options.get_node("Captain_remilia")
+	var remilia_rect := remilia.get_global_rect()
+	var remilia_font := remilia.get_theme_font("font")
+	var remilia_font_size := remilia.get_theme_font_size("font_size")
+	_check(remilia.icon != null and remilia.text.contains("蕾米莉亚·斯卡雷特")
+		and remilia.text.contains("红地姊妹交流会") and remilia.text.contains("东方红魔乡") and remilia.text.contains("红魔馆")
+		and Array(remilia.text.split("\n")).all(func(line: String) -> bool:
+			return remilia_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, remilia_font_size).x < remilia_rect.size.x - 12),
+		"Remilia full name and three synergy tags fit the captain card")
 
 
 func _events() -> void:
@@ -194,7 +205,7 @@ func _traits_and_synergies() -> void:
 	_check(is_equal_approx(CrewTraits.work_rate(surge, cell, flood, &"repair", 1.0), 1.0), "Seija surge clears")
 	var synergy := SynergySystem.new()
 	var stack := flood.get_stat_modifier_stack()
-	_check(synergy.load_cards() and synergy.cards.size() == 13, "13 synergy cards load")
+	_check(synergy.load_cards() and synergy.cards.size() == 27, "27 synergy cards load")
 	for id: String in PAIRS:
 		var source := StringName("synergy:" + id)
 		var members: Array = PAIRS[id][0]
@@ -207,17 +218,25 @@ func _traits_and_synergies() -> void:
 		synergy.rebuild(registry, members, flood, ops.physics, true)
 		_check(stats.all(func(key: Variant) -> bool: return stack.has_modifier(source, StringName(key))), "both modifiers registered " + id)
 		if id == "pair_satorikoishi":
-			_check(is_equal_approx(stack.evaluate(0.0, &"power_trip_threshold_pct"), 3.0),
-				"Komeiji sisters also activate the shared ship-wide trip threshold tier")
+			_check(is_equal_approx(stack.evaluate(0.0, &"power_trip_threshold_pct"), 5.0)
+				and is_equal_approx(stack.evaluate(1.0, &"hull_damage_taken_mult"), 0.96),
+				"Komeiji sisters also activate mansion sisters and chireiden tiers")
 		synergy.rebuild(registry, members.slice(0, 1), flood, ops.physics, true)
 		_check(stats.all(func(key: Variant) -> bool: return not stack.has_modifier(source, StringName(key))), "modifiers removed " + id)
 	var quartet := &"synergy:tag_mansion_sisters"
 	synergy.rebuild(registry, ["remilia", "flandre", "satori", "koishi"], flood, ops.physics, true)
-	_check(is_equal_approx(stack.evaluate(0.0, &"power_trip_threshold_pct"), 5.0)
-		and is_equal_approx(stack.evaluate(1.0, &"crew.reset_seconds"), 0.92), "quartet reaches four-person tier alongside sister pair")
+	_check(is_equal_approx(stack.evaluate(0.0, &"power_trip_threshold_pct"), 7.0)
+		and is_equal_approx(stack.evaluate(1.0, &"crew.reset_seconds"), 0.92), "quartet reaches four-person tier alongside sister pair and chireiden")
+	_check(is_equal_approx(stack.evaluate(1.0, &"hull_damage_taken_mult"), 0.96)
+		and is_equal_approx(stack.evaluate(0.0, &"power_trip_delay_seconds"), 1.0)
+		and is_equal_approx(stack.evaluate(0.0, &"scrap_daily_bonus"), 1.0)
+		and is_equal_approx(stack.evaluate(1.0, &"crew.repair_speed"), 1.05)
+		and is_equal_approx(stack.evaluate(1.0, &"crew.move_speed"), 1.02), "quartet aggregates chireiden and scarlet mansion")
 	synergy.clear_effects()
 	_check(not stack.has_modifier(quartet, &"power_trip_threshold_pct")
-		and not stack.has_modifier(quartet, &"crew.reset_seconds"), "quartet modifiers removed")
+		and not stack.has_modifier(quartet, &"crew.reset_seconds")
+		and not stack.has_modifier(&"synergy:tag_chireiden", &"hull_damage_taken_mult")
+		and not stack.has_modifier(&"synergy:tag_scarlet_mansion", &"power_trip_delay_seconds"), "quartet modifiers removed")
 
 
 func _blueprints() -> void:

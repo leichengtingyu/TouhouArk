@@ -1,0 +1,27 @@
+{
+	"id": "pair_meisaku",
+	"name": "飞刀叫醒服务",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"meiling",
+		"sakuya"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "跳闸延时缓冲 +1.0s，复电耗时 −3%",
+			"modifiers": [
+				{
+					"stat_key": "power_trip_delay_seconds",
+					"op": "ADD",
+					"value": 1.0
+				},
+				{
+					"stat_key": "crew.reset_seconds",
+					"op": "MULT",
+					"value": -0.03
+				}
+			]
+		}
+	]
+}

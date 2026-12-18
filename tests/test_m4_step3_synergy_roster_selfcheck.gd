@@ -80,8 +80,8 @@ func _draft() -> void:
 
 func _cards() -> void:
 	var data := crew.synergies
-	check(data.cards.size() == 13 and data.labels.size() == 7, "13 cards")
-	check(data.cards.filter(func(c): return c.match_type == "crew_pair").size() == 6, "6 pairs")
+	check(data.cards.size() == 27 and data.labels.size() == 12, "27 cards")
+	check(data.cards.filter(func(c): return c.match_type == "crew_pair").size() == 15, "15 pairs")
 	var original := {
 		"reimu": [],
 		"marisa": [{"type":"wading_slip_timer","min_water_pct":30,"trigger_sec":3,"stun_sec":0.6,"cooldown_sec":4}],
@@ -96,13 +96,24 @@ func _cards() -> void:
 		var raw := ConfigLoader.load_dict("res://data/crew/%s.json" % id)
 		check(JSON.stringify(raw.traits) == JSON.stringify(JSON.parse_string(JSON.stringify(original[id]))), "original traits " + id)
 		check(not data.tag_text(crew.get_registry().get_card(id)).is_empty(), "tags " + id)
+	var renames := {
+		"pair_reimari": "最初主角",
+		"pair_reiremi": "红雾与巫女",
+		"pair_youreisen": "刀与枪",
+		"tag_mansion_sisters": "红地姊妹交流会",
+		"tag_scarlet_mist": "东方红魔乡",
+	}
+	for card_id: String in renames:
+		var renamed: Dictionary = data.cards.filter(func(c): return c.id == card_id).front()
+		check(renamed.name == renames[card_id], "renamed " + card_id)
+	check(data.tag_text(crew.get_registry().get_card(&"remilia")) == "红地姊妹交流会 · 东方红魔乡 · 红魔馆", "remilia tags text")
 	var nav: Node = game.session._navigation
 	nav.show_title()
 	check(nav._captain_options.get_node("Captain_reimu").text.contains("巫女组"), "picker")
 	nav.close_overlay()
 	var modal: EventModal = game._hud.get_event_modal()
 	modal.show_card(game._event_system.get_registry().get_card(&"milestone_recruit_marisa"))
-	check(modal.get_body_text().contains("自机组 · 红魔乡原点"), "recruit modal")
+	check(modal.get_body_text().contains("自机组 · 东方红魔乡 · 三魔女"), "recruit modal")
 	modal.hide()
 
 
@@ -118,17 +129,33 @@ func _badge(prefix: String) -> Label:
 	return null
 
 
+func _synergy_badge(id: String) -> Dictionary:
+	for item: Dictionary in crew.synergies.badges:
+		if str(item.id) == id:
+			return item
+	return {}
+
+
+func _hud_badge_count() -> int:
+	return game._hud.get_crew_strip().badges.get_child_count()
+
+
 func _matches() -> void:
-	check(_badge("自机组 1/2") != null and _stat(&"crew.repair_speed") == 1, "preview")
+	var preview := _synergy_badge("tag_playable_cast")
+	check(not preview.is_empty() and not bool(preview.active) and int(preview.next.count) == 2, "internal preview 1/2")
+	check(_stat(&"crew.repair_speed") == 1 and _badge("自机组") == null and _hud_badge_count() == 0, "preview hidden on HUD")
 	var initial: Dictionary = game.export_state()
 	crew.unlock_all_slots()
 	check(crew.get_max_crew_slots() == 7 and crew.get_unlocked_crew_slots() == 7, "debug unlock")
 	check(crew.recruit_companion(&"marisa") and is_equal_approx(_stat(&"crew.repair_speed"), 1.05), "pair + first tier")
 	var badge := _badge("自机组 2/2")
 	check(badge != null and badge.tooltip_text.contains("+3%") and badge.tooltip_text.contains("+5%") and badge.tooltip_text.contains("魔理沙") and badge.tooltip_text.contains("灵梦"), "details")
+	check(_badge("最初主角 2/2") != null and _hud_badge_count() == 3, "renamed pair and active badges only")
 	crew.set_phase(GameCycle.Phase.NIGHT)
 	check(is_equal_approx(_stat(&"crew.repair_speed"), 1.08) and is_equal_approx(_stat(&"crew.move_speed"), 1.05), "night")
+	check(bool(_synergy_badge("tag_scarlet_mist").get("active", false)) and bool(_synergy_badge("tag_scarlet_mist").get("effective", false)), "night badge effective")
 	crew.set_phase(GameCycle.Phase.DAY)
+	check(bool(_synergy_badge("tag_scarlet_mist").get("active", false)) and not bool(_synergy_badge("tag_scarlet_mist").get("effective", true)), "day dormant badge still active")
 	check(crew.recruit_companion(&"sanae") and is_equal_approx(_stat(&"crew.repair_speed"), 1.07), "tier 3")
 	check(is_equal_approx(_stat(&"dawn_drain_ratio", 0), 0.03) and is_equal_approx(_stat(&"leak_inflow_rate"), 0.95), "shrine")
 	var before_dawn: Dictionary = game.export_state()
@@ -137,12 +164,14 @@ func _matches() -> void:
 	game._cycle.force_next_phase()
 	check(is_equal_approx(flood.get_level_at(START), 18.5) and game._hud.get_dawn_summary_text().contains("63%"), "enhanced dawn")
 	check(game.import_state(before_dawn), "restore pre dawn")
-	check(crew.recruit_companion(&"cirno") and is_equal_approx(_stat(&"crew.repair_speed"), 1.10), "tier 4")
+	check(crew.recruit_companion(&"reisen") and is_equal_approx(_stat(&"crew.repair_speed"), 1.10), "tier 4")
+	check(is_equal_approx(_stat(&"leak_inflow_rate"), 0.93) and is_equal_approx(_stat(&"power_trip_delay_seconds", 0.0), 0.8), "reisanae pair")
+	check(_badge("外来者的归乡 2/2") != null and _hud_badge_count() == 5, "reisanae badge and five active full display")
 	var full: Dictionary = game.export_state()
 	check(game.import_state(full) and game.import_state(full) and is_equal_approx(_stat(&"crew.repair_speed"), 1.10), "idempotent restore")
 	check(crew.dismiss_companion(&"sanae") and is_equal_approx(_stat(&"crew.repair_speed"), 1.07) and _stat(&"leak_inflow_rate") == 1, "tier down")
 	check(crew.dismiss_companion(&"marisa") and is_equal_approx(_stat(&"crew.repair_speed"), 1.03), "lose pair")
-	check(game.import_state(initial) and _stat(&"crew.repair_speed") == 1 and _badge("自机组 1/2") != null, "empty restore")
+	check(game.import_state(initial) and _stat(&"crew.repair_speed") == 1 and not _synergy_badge("tag_playable_cast").is_empty() and _badge("自机组") == null and _hud_badge_count() == 0, "empty restore")
 
 
 func _roster() -> void:
@@ -162,7 +191,7 @@ func _roster() -> void:
 				check(crew.get_unlocked_crew_slots() == boundaries[n], "threshold %d" % n)
 	EventBus.grid_changed.emit()
 	check(built and ops.get_total_deck_columns() == 120 and crew.get_free_crew_slots() == 7, "full hull")
-	var ids := [&"cirno", &"marisa", &"murasa", &"nitori", &"remilia", &"sanae", &"satori"]
+	var ids := [&"reisen", &"marisa", &"murasa", &"nitori", &"remilia", &"sanae", &"satori"]
 	for id: StringName in ids:
 		check(crew.recruit_companion(id), "onboard " + str(id))
 	check(not crew.has_free_crew_slot() and crew.get_companion_count() == 7, "full roster")
@@ -170,7 +199,8 @@ func _roster() -> void:
 	check(crew.dismiss_companion(ids.front()) and game.session.load_formal(), "load eight")
 	check(crew.get_companions().map(func(c): return c.card_id) == ids, "all companions ordered")
 	check(is_equal_approx(_stat(&"crew.reset_seconds"), 0.95) and _stat(&"power_trip_threshold_pct", 0) == 4, "sisters and pair")
-	check(is_equal_approx(_stat(&"crew.bail_speed"), 1.08) and is_equal_approx(_stat(&"pump_efficiency"), 1.08), "water")
+	check(is_equal_approx(_stat(&"crew.bail_speed"), 1.05) and is_equal_approx(_stat(&"pump_efficiency"), 1.05), "water tier 2")
+	check(is_equal_approx(_stat(&"power_trip_delay_seconds", 0.0), 0.8), "reisanae delay")
 	var room := flood.get_compartment_at(START)
 	check(is_equal_approx(_stat(ShipPhysics.wave_key(room.id)), ops.physics.wave + ops.physics.tier.inflow - 1 - 0.04 - 0.05), "outer and bottom")
 	var hud: SandboxHud = game._hud
@@ -180,7 +210,24 @@ func _roster() -> void:
 	var strip := hud.get_crew_strip()
 	var area := strip.get_global_rect()
 	var badges := strip.badges.get_global_rect()
-	check(get_viewport().get_visible_rect().size == Vector2(1280,720) and strip.get_card_count() == 7 and strip.badges.get_child_count() == 12, "full UI")
+	check(get_viewport().get_visible_rect().size == Vector2(1280,720) and strip.get_card_count() == 7 and strip.badges.columns == 6 and strip.badges.get_child_count() == 6, "full UI")
+	var active_hud := 0
+	var overflow: Label = null
+	for child in strip.badges.get_children():
+		if child is Label and child.name == "SynergyOverflow":
+			overflow = child
+		elif child is Label:
+			active_hud += 1
+	check(active_hud == 5 and overflow != null and overflow.text == "+5"
+		and overflow.tooltip_text.contains("自机组") and overflow.tooltip_text.contains("+8%")
+		and overflow.tooltip_text.contains("东方红魔乡") and overflow.tooltip_text.contains("白昼休眠")
+		and overflow.tooltip_text.contains("巫女组") and overflow.tooltip_text.contains("水与冰之灵")
+		and overflow.tooltip_text.contains("妖怪之山"), "5 badges + +N capsule tooltip")
+	var previews := 0
+	for item: Dictionary in crew.synergies.badges:
+		if not bool(item.get("active", false)):
+			previews += 1
+	check(crew.synergies.badges.size() == 18 and previews == 8, "internal previews retained")
 	for id in ids:
 		check(area.encloses(strip.get_card_button(id).get_global_rect()), "contained " + str(id))
 	for region in [area, badges, strip._slots.get_global_rect()]:

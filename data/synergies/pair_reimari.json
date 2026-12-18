@@ -1,6 +1,6 @@
 {
 	"id": "pair_reimari",
-	"name": "主角组彩蛋",
+	"name": "最初主角",
 	"match_type": "crew_pair",
 	"required_crew_ids": [
 		"reimu",

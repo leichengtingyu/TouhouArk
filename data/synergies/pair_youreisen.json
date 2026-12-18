@@ -1,6 +1,6 @@
 {
 	"id": "pair_youreisen",
-	"name": "妖铃组",
+	"name": "刀与枪",
 	"match_type": "crew_pair",
 	"required_crew_ids": [
 		"youmu",

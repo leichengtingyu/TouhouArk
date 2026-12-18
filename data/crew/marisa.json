@@ -2,7 +2,7 @@
 	"id": "marisa",
 	"name": "雾雨魔理沙",
 	"short_tag": "魔",
-	"tags": ["playable_cast", "scarlet_mist"],
+	"tags": ["playable_cast", "scarlet_mist", "three_witches"],
 	"role_tags": ["captain_eligible", "companion"],
 	"is_default_captain": false,
 	"palette": {

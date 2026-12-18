@@ -298,7 +298,7 @@ func modify_hull(delta: int, source: StringName = &"generic", meta: Dictionary =
 
 	# Step 1：欧皇概率反制（无每日次数锁；仅 chance > 0 时对本次受击掷骰 1 次）。
 	var chance: float = get_evade_chance()
-	if chance > 0.0 and _evade_rng.randf() < chance:
+	if chance > 0.0 and _evade_rng.randf_range(0.0, 1.0) < chance:
 		var bonus: int = maxi(0, roundi(shared_eval(0.0, STAT_HULL_EVADE_SCRAP_BONUS)))
 		var gained: int = 0
 		if bonus > 0:

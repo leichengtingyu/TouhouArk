@@ -2,7 +2,7 @@
 	"id": "satori",
 	"name": "古明地觉",
 	"short_tag": "觉",
-	"tags": ["mansion_sisters", "outcast_abyss"],
+	"tags": ["mansion_sisters", "outcast_abyss", "chireiden"],
 	"role_tags": ["companion"],
 	"is_default_captain": false,
 	"palette": {

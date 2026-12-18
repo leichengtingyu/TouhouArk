@@ -1,0 +1,27 @@
+{
+	"id": "pair_maripatchy",
+	"name": "书库攻防",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"marisa",
+		"patchouli"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "移速 +2%，日结算回收 +1 废料",
+			"modifiers": [
+				{
+					"stat_key": "crew.move_speed",
+					"op": "MULT",
+					"value": 0.02
+				},
+				{
+					"stat_key": "scrap_daily_bonus",
+					"op": "ADD",
+					"value": 1
+				}
+			]
+		}
+	]
+}

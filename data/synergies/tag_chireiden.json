@@ -1,0 +1,56 @@
+{
+	"id": "tag_chireiden",
+	"name": "地灵殿",
+	"match_type": "tag",
+	"tag": "chireiden",
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "船体耐久损耗 −4%，跳闸线 +2 个百分点",
+			"modifiers": [
+				{
+					"stat_key": "hull_damage_taken_mult",
+					"op": "MULT",
+					"value": -0.04
+				},
+				{
+					"stat_key": "power_trip_threshold_pct",
+					"op": "ADD",
+					"value": 2
+				}
+			]
+		},
+		{
+			"count": 3,
+			"summary": "船体耐久损耗 −6%，跳闸线 +4 个百分点",
+			"modifiers": [
+				{
+					"stat_key": "hull_damage_taken_mult",
+					"op": "MULT",
+					"value": -0.06
+				},
+				{
+					"stat_key": "power_trip_threshold_pct",
+					"op": "ADD",
+					"value": 4
+				}
+			]
+		},
+		{
+			"count": 4,
+			"summary": "船体耐久损耗 −9%，跳闸线 +6 个百分点",
+			"modifiers": [
+				{
+					"stat_key": "hull_damage_taken_mult",
+					"op": "MULT",
+					"value": -0.09
+				},
+				{
+					"stat_key": "power_trip_threshold_pct",
+					"op": "ADD",
+					"value": 6
+				}
+			]
+		}
+	]
+}

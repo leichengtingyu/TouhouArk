@@ -1,0 +1,27 @@
+{
+	"id": "pair_marialice",
+	"name": "禁咒的咏唱",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"marisa",
+		"alice"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "抢修 +2%，废料获取 +3%",
+			"modifiers": [
+				{
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.02
+				},
+				{
+					"stat_key": "scrap_gain_mult",
+					"op": "MULT",
+					"value": 0.03
+				}
+			]
+		}
+	]
+}

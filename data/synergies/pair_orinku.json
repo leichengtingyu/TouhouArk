@@ -1,0 +1,27 @@
+{
+	"id": "pair_orinku",
+	"name": "灼热地狱的猫与鸦",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"orin",
+		"utsuho"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "跳闸线 +2 个百分点，泵效 +3%",
+			"modifiers": [
+				{
+					"stat_key": "power_trip_threshold_pct",
+					"op": "ADD",
+					"value": 2
+				},
+				{
+					"stat_key": "pump_efficiency",
+					"op": "MULT",
+					"value": 0.03
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,27 @@
+{
+	"id": "pair_patchyalice",
+	"name": "七曜与七色",
+	"match_type": "crew_pair",
+	"required_crew_ids": [
+		"patchouli",
+		"alice"
+	],
+	"tiers": [
+		{
+			"count": 2,
+			"summary": "雷暴跳闸率 −10%，建造废料消耗 −3%",
+			"modifiers": [
+				{
+					"stat_key": "power_surge_trip_chance",
+					"op": "ADD",
+					"value": -0.1
+				},
+				{
+					"stat_key": "scrap_cost_mult",
+					"op": "MULT",
+					"value": -0.03
+				}
+			]
+		}
+	]
+}
