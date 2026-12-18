@@ -379,7 +379,7 @@ func _furniture_art_audit() -> void:
 	var general := CardLoader.load_card_entries(BlockCatalog.GENERAL_DIR)
 	var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
 	_check(signatures.errors.is_empty() and general.errors.is_empty() and signatures.cards.size() == 14
-		and general.cards.size() == 6, "audit all fourteen signature and six general furniture cards")
+		and general.cards.size() == 7, "audit all fourteen signature and seven general furniture cards")
 	game._economy.add_scrap(500, ScrapEconomy.REASON_EVENT)
 	game._economy.add_spirit_jade(30, ScrapEconomy.REASON_EVENT)
 	game._hud.set_build_tab("special")

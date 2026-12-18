@@ -11,6 +11,7 @@ const MAX_UNDO_STEPS: int = 20
 
 signal stack_changed(count: int, latest_label: String)
 signal undo_executed(label: String)
+signal undo_completed(label: String)
 
 var _grid: GridModel = null
 var _ops: M2DeckOps = null
@@ -24,6 +25,7 @@ var _camera: Node = null
 var _entries: Array[Dictionary] = []
 var _phase: int = GameCycle.Phase.DAY
 var _bus_connected: bool = false
+var _undo_in_progress: bool = false
 
 
 func setup(
@@ -131,15 +133,23 @@ func push_snapshot(entry: Dictionary) -> void:
 	stack_changed.emit(get_count(), get_latest_label())
 
 
+## 当前是否处于撤销快照还原过程中（供画作系统识别真实撤销还原）。
+func is_undo_in_progress() -> bool:
+	return _undo_in_progress
+
+
 ## 执行一步原子撤销回退，并全链路同步视图、水电、镜头与 HUD。
 func undo() -> bool:
 	if not can_undo() or _grid == null:
 		return false
 	var entry: Dictionary = _entries.pop_back()
+	_undo_in_progress = true
 	var restored := restore_snapshot(entry)
+	_undo_in_progress = false
 	stack_changed.emit(get_count(), get_latest_label())
 	if restored:
 		undo_executed.emit(str(entry.get("label", "")))
+		undo_completed.emit(str(entry.get("label", "")))
 	return restored
 
 

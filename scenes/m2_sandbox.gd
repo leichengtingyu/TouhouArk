@@ -52,6 +52,12 @@ var _day_ap_max: int = 1
 var _prayed_today: bool = false
 var _prayer_modifier_sources: Array[StringName] = []
 var _night_start_hull: int = -1
+## 收藏画作子系统（注册表 / 永久图鉴 / 词条桥 / 局内挂载系统）。
+var _art_registry: ArtworkCardRegistry = null
+var _art_gallery: ArtGalleryStore = null
+var _art_bridge: ArtworkModifierBridge = null
+var _artworks: ArtworkSystem = null
+var _salvage_context_event_id: StringName = &""
 
 
 var debug_panel: PanelContainer
@@ -73,6 +79,8 @@ var launch_captain_id: StringName = &""
 var launch_difficulty_id: String = ""
 var crew_registry_override: CrewCardRegistry
 var formal_save_path := ""
+## 无头测试可在进入场景树前注入隔离图鉴路径，避免读写玩家正式文件。
+var artwork_gallery_path := "user://art_gallery.json"
 var show_navigation := false
 var blueprints := BlueprintUnlockModal.new()
 var session := preload("res://scenes/voyage_session.gd").new()
@@ -281,6 +289,17 @@ func _ready() -> void:
 	_controller.bind_undo_stack(_undo_stack)
 	_hud.bind_undo_stack(_undo_stack)
 
+	_art_gallery = ArtGalleryStore.new(artwork_gallery_path)
+	_art_gallery.load_store()
+	_art_registry = ArtworkCardRegistry.new()
+	_art_registry.load_from_file()
+	_art_bridge = ArtworkModifierBridge.new()
+	_art_bridge.setup(_flood, _hazards, _crew)
+	_artworks = ArtworkSystem.new()
+	_artworks.setup(_art_registry, _art_gallery, _grid, _cycle, _art_bridge, run_seed)
+	_undo_stack.undo_completed.connect(_on_undo_completed)
+	EventBus.event_option_resolved.connect(_on_event_option_resolved)
+
 	_player.repair_held.connect(_on_player_repair_held)
 	_hud.repair_requested.connect(_on_repair_requested)
 	_hud.undo_requested.connect(_on_undo_requested)
@@ -427,6 +446,8 @@ func _fit_view() -> void:
 
 
 func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
+	if new_phase != GameCycle.Phase.DAY:
+		_clear_salvage_context()
 	if new_phase == GameCycle.Phase.NIGHT:
 		_sync_voyage()
 		voyage.night_damaged = false
@@ -555,15 +576,41 @@ func get_effective_sim_dt(delta: float) -> float:
 
 
 func _on_event_modal_opened(_event_id: StringName, _card_data: Dictionary) -> void:
+	if _salvage_context_event_id != &"" and _event_id != _salvage_context_event_id:
+		_clear_salvage_context()
 	_sync_modal_pause_state()
 
 
 func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> void:
+	if _salvage_context_event_id != &"" and _event_id == _salvage_context_event_id:
+		_clear_salvage_context()
 	if voyage.run_state != "running":
 		return
 	_crew.refresh_forms()
 	blueprints.flush()
 	_sync_modal_pause_state()
+
+
+func _clear_salvage_context() -> void:
+	_salvage_context_event_id = &""
+
+
+## 打捞事件选项真实结算后触发一次画作掉落；不改动原事件奖励，也不额外扣 AP。
+func _on_event_option_resolved(event_id: StringName, option_id: StringName, resolved_card: Dictionary) -> void:
+	if restoring or _artworks == null:
+		return
+	if voyage.run_state != "running":
+		return
+	if _cycle == null or _cycle.phase != GameCycle.Phase.DAY:
+		return
+	if event_id == &"" or option_id == &"":
+		return
+	if _salvage_context_event_id == &"" or event_id != _salvage_context_event_id:
+		return
+	_salvage_context_event_id = &""
+	if str(resolved_card.get("pool", "")) != EventCardRegistry.POOL_SALVAGE:
+		return
+	_artworks.resolve_salvage(_cycle.day_index)
 
 
 func _sync_modal_pause_state() -> void:
@@ -757,6 +804,8 @@ func trigger_salvage_event() -> Dictionary:
 	if voyage.run_state != "running" or _event_system == null:
 		return {}
 	var card: Dictionary = _event_system.trigger_pool(EventCardRegistry.POOL_SALVAGE, build_event_context())
+	if not card.is_empty():
+		_salvage_context_event_id = StringName(str(card.get("id", "")))
 	_sync_modal_pause_state()
 	return card
 
@@ -884,6 +933,8 @@ func _apply_prayer_buffs() -> void:
 func _on_compartment_topology_changed(_compartment_count: int) -> void:
 	if _prayed_today:
 		_apply_prayer_buffs()
+	if _artworks != null and not restoring:
+		_artworks.on_topology_changed()
 
 
 func _evaluate_hazard_night_jade_reward() -> void:
@@ -930,7 +981,18 @@ func import_day_actions_state(data: Dictionary) -> void:
 
 
 func _exit_tree() -> void:
+	_clear_salvage_context()
 	_clear_prayer_buffs()
+	if EventBus.event_option_resolved.is_connected(_on_event_option_resolved):
+		EventBus.event_option_resolved.disconnect(_on_event_option_resolved)
+	if _undo_stack != null and _undo_stack.undo_completed.is_connected(_on_undo_completed):
+		_undo_stack.undo_completed.disconnect(_on_undo_completed)
+	if _artworks != null:
+		_artworks.dispose()
+		_artworks = null
+	_art_bridge = null
+	_art_registry = null
+	_art_gallery = null
 	if EventBus.compartment_topology_changed.is_connected(_on_compartment_topology_changed):
 		EventBus.compartment_topology_changed.disconnect(_on_compartment_topology_changed)
 	if EventBus.crew_member_selected.is_connected(_on_crew_member_selected):
@@ -1014,6 +1076,30 @@ func _on_grid_changed() -> void:
 		_hazards.set_window_cells(_ops.get_window_cells())
 	if _hud != null:
 		_hud.refresh_special_furniture_buttons()
+	if not restoring and _artworks != null:
+		var undo_restore: bool = _undo_stack != null and _undo_stack.is_undo_in_progress()
+		_artworks.reconcile_frames(undo_restore)
+
+
+func _on_undo_completed(_label: String) -> void:
+	if not restoring and _artworks != null:
+		_artworks.reconcile_frames(true)
+
+
+func get_artwork_system() -> ArtworkSystem:
+	return _artworks
+
+
+func get_artwork_gallery() -> ArtGalleryStore:
+	return _art_gallery
+
+
+func get_artwork_registry() -> ArtworkCardRegistry:
+	return _art_registry
+
+
+func get_artwork_bridge() -> ArtworkModifierBridge:
+	return _art_bridge
 
 
 func _on_block_placed(_block_id: StringName, _cell: Vector2i, _occupant_id: int) -> void:
@@ -1110,7 +1196,8 @@ func export_state() -> Dictionary:
 		"actions": export_day_actions_state(), "hazards": _hazards.export_state(), "player": _player.export_state(),
 		"start_hull": _night_start_hull, "surged": _flood.export_surged_windows(),
 		"night_stats": feedback.export_stats(), "night_speed": night_speed_mult,
-		"paused": night_paused, "next_weather": String(next_weather)}
+		"paused": night_paused, "next_weather": String(next_weather),
+		"artworks": _artworks.export_state() if _artworks != null else {}}
 
 
 func import_state(data: Dictionary) -> bool:
@@ -1191,6 +1278,10 @@ func import_state(data: Dictionary) -> bool:
 	next_weather = StringName(data.next_weather)
 	import_day_actions_state(data.actions)
 	_apply_difficulty_runtime()
+	_clear_salvage_context()
+	if _artworks != null:
+		var art_data: Variant = data.get("artworks", {})
+		_artworks.import_state(art_data as Dictionary if art_data is Dictionary else {}, run_seed)
 	feedback.restore_stats(data.get("night_stats", {}))
 	night_speed_mult = 2.0 if _cycle.phase == GameCycle.Phase.NIGHT and data.get("night_speed") == 2.0 else 1.0
 	set_night_paused(data.paused)

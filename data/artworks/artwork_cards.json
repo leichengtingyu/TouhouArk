@@ -1,0 +1,132 @@
+{
+	"version": 1,
+	"reveal_sfx": "artwork_reveal",
+	"cards": [
+		{
+			"id": "art_luoshen_farewell",
+			"title": "洛神赋图·洛水辞别",
+			"category": "classical_art",
+			"image": "res://assets/artworks/art_luoshen_farewell.webp",
+			"epigraph": "洛水汤汤，一别千年；舟行不息，水自归渠。",
+			"origin_note": "顾恺之《洛神赋图》宋摹本长卷中洛水辞别一段，绘人神相望、扁舟凌波之景。",
+			"modifiers": [
+				{
+					"target": "flood",
+					"stat_key": "pump_efficiency",
+					"op": "MULT",
+					"value": 0.15
+				}
+			],
+			"enabled": true
+		},
+		{
+			"id": "art_the_starry_night",
+			"title": "星月夜",
+			"category": "classical_art",
+			"image": "res://assets/artworks/art_the_starry_night.webp",
+			"epigraph": "夜空翻涌如潮，而灯火之下，脚步轻快。",
+			"origin_note": "文森特·梵高 1889 年油画《星月夜》，以旋涡状笔触描绘圣雷米疗养院窗外的夜空。",
+			"modifiers": [
+				{
+					"target": "flood",
+					"stat_key": "crew.move_speed",
+					"op": "MULT",
+					"value": 0.10
+				}
+			],
+			"enabled": true
+		},
+		{
+			"id": "art_titanic",
+			"title": "泰坦尼克号",
+			"category": "film_tv",
+			"image": "res://assets/artworks/art_titanic.webp",
+			"epigraph": "明知水寒，仍要舀干每一寸甲板。",
+			"origin_note": "取材自 1997 年电影《泰坦尼克号》的经典船首与冰海意象。",
+			"modifiers": [
+				{
+					"target": "flood",
+					"stat_key": "crew.bail_speed",
+					"op": "MULT",
+					"value": 0.25
+				},
+				{
+					"target": "flood",
+					"stat_key": "leak_inflow_rate",
+					"op": "MULT",
+					"value": 0.10
+				}
+			],
+			"enabled": true
+		},
+		{
+			"id": "art_the_matrix",
+			"title": "黑客帝国",
+			"category": "film_tv",
+			"image": "res://assets/artworks/art_the_matrix.webp",
+			"epigraph": "看清缝隙里的代码，再决定如何穿过它。",
+			"origin_note": "取材自 1999 年电影《黑客帝国》，绿色字符雨与数字世界的冷峻轮廓。",
+			"modifiers": [
+				{
+					"target": "flood",
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.20
+				},
+				{
+					"target": "flood",
+					"stat_key": "crew.move_speed",
+					"op": "MULT",
+					"value": -0.08
+				}
+			],
+			"enabled": true
+		},
+		{
+			"id": "art_super_mario",
+			"title": "超级马力欧",
+			"category": "video_game",
+			"image": "res://assets/artworks/art_super_mario.webp",
+			"epigraph": "踩过水管与砖块，船长自然要高大一分。",
+			"origin_note": "取材自任天堂《超级马力欧》系列，红帽、背带裤与跳跃姿态构成像素时代的经典剪影。",
+			"modifiers": [
+				{
+					"target": "captain",
+					"stat_key": "captain_scale_mult",
+					"op": "MULT",
+					"value": 0.50
+				},
+				{
+					"target": "flood",
+					"stat_key": "crew.repair_speed",
+					"op": "MULT",
+					"value": 0.15
+				},
+				{
+					"target": "flood",
+					"stat_key": "crew.move_speed",
+					"op": "MULT",
+					"value": -0.10
+				}
+			],
+			"enabled": true
+		},
+		{
+			"id": "art_hollow_knight",
+			"title": "空洞骑士",
+			"category": "video_game",
+			"image": "res://assets/artworks/art_hollow_knight.webp",
+			"epigraph": "在寂静的深巢中等待，重启只需更短的片刻。",
+			"origin_note": "取材自独立游戏《空洞骑士》，苍白面具、虫角与幽蓝地下王国圣巢。",
+			"modifiers": [
+				{
+					"target": "flood",
+					"stat_key": "crew.reset_seconds",
+					"op": "MULT",
+					"value": -0.20
+				}
+			],
+			"enabled": true
+		}
+	]
+}

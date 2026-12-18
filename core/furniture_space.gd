@@ -18,6 +18,8 @@ const MESSAGES := {
 	&"cannot_cover": "下方有露天设施，不可加盖",
 	&"wrong_zone": "仅限指定区域",
 	&"cantilever_capacity": "外部挑台仅支持轻型 1×1 设施",
+	&"no_ladder_overlap": "不能与梯子重叠",
+	&"no_platform_overlap": "不能与平台重叠，需完整实心甲板",
 }
 
 ## 摆放域中文名（与 BlockDefinition 允许的 placement_zone 取值一一对应）。

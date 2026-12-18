@@ -553,6 +553,11 @@ func _on_selection_requested(block_id: StringName) -> void:
 func _check_furniture(cell: Vector2i, card: BlockDefinition) -> StringName:
 	if _grid.is_exclusive_locked(card):
 		return &"permanent_exclusive_lock"
+	if _ops != null:
+		# 通用 traits 防重叠（梯子 / 平台）优先于常规摆放校验，预览与点击共用。
+		var overlap: StringName = _ops.check_furniture_trait_overlap(cell, card)
+		if overlap != OK:
+			return overlap
 	var reason := FurnitureSpace.check(_grid, _ops, cell, card)
 	if reason == &"open_sky":
 		return reason

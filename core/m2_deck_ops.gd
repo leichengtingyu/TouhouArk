@@ -33,6 +33,11 @@ const ERR_CANTILEVER_LIMIT: StringName = &"cantilever_limit"
 const ERR_CANTILEVER_CHAIN: StringName = &"cantilever_chain"
 const ERR_CANTILEVER_DEPENDENCY: StringName = &"cantilever_dependency"
 const ERR_CANTILEVER_SUPPORT: StringName = &"cantilever_support"
+## 通用防重叠词条：家具摆放 / 建梯 / 架台 / 拆板双向校验共用，不绑定具体家具 ID。
+const TRAIT_NO_LADDER_OVERLAP: String = "no_ladder_overlap"
+const TRAIT_NO_PLATFORM_OVERLAP: String = "no_platform_overlap"
+const ERR_NO_LADDER_OVERLAP: StringName = &"no_ladder_overlap"
+const ERR_NO_PLATFORM_OVERLAP: StringName = &"no_platform_overlap"
 
 static var BREAKER_BOX_BLOCK_ID: StringName:
 	get:
@@ -60,6 +65,11 @@ const DETAIL_PLATFORM_CHAIN: StringName = &"platform_chain"
 ## 四邻域偏移。
 const NEIGHBOR_OFFSETS: Array[Vector2i] = [
 	Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)
+]
+
+## 平台 / 楼板防重叠探测：自身格 + 紧邻四格（共享边的相邻格）。
+const OVERLAP_PROBE_OFFSETS: Array[Vector2i] = [
+	Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)
 ]
 
 ## 一层甲板的行信息。
@@ -400,6 +410,11 @@ func check_floor_toggle(foot: Vector2i) -> StringName:
 	if not _grid.has_h_edge(foot):
 		return &"no_seam"
 	var closing := _grid.open_floors.has(foot)
+	if not closing:
+		# 拆实心楼板（改洞/后续铺平台）前，拦截受影响格及紧邻边上的禁平台家具。
+		for offset: Vector2i in OVERLAP_PROBE_OFFSETS:
+			if _has_trait_occupant_at(foot + offset, TRAIT_NO_PLATFORM_OVERLAP):
+				return ERR_NO_PLATFORM_OVERLAP
 	for item in _grid.get_occupants_at(foot):
 		var box := FurnitureSpace.bounds(item.origin, item.size, item.row_step)
 		if closing and box.end.y > foot.y + 1:
@@ -521,10 +536,15 @@ func ladder_head(cell: Vector2i) -> Vector2i:
 
 func check_build_ladder(cell: Vector2i) -> StringName:
 	var head := ladder_head(cell)
+	var foot := normalize_cell(cell)
 	if not _column_in_range(cell.x):
 		return ERR_OUT_OF_BOUNDS
 	if not is_built_column_at(head):
 		return ERR_NOT_INTERIOR
+	# 反向拦截：梯子占头格 + 脚格；任一格有禁梯家具时拒绝（由 traits 驱动）。
+	for probe: Vector2i in [head, foot]:
+		if _has_trait_occupant_at(probe, TRAIT_NO_LADDER_OVERLAP):
+			return ERR_NO_LADDER_OVERLAP
 	# 竹梯允许穿过层内/层间平台（平台侧不再一刀切拦截）。
 	if _grid.ladders.has(head) or _grid.is_occupied(head):
 		return ERR_OCCUPIED
@@ -597,6 +617,10 @@ func apply_build_upper_deck(deck_index: int, column: int, notify := true) -> boo
 
 func check_build_platform(cell: Vector2i) -> StringName:
 	var head := platform_target(cell)
+	# 反向拦截：平台格自身及紧邻边上存在禁平台家具时，禁止架台 / 拆板改台。
+	for offset: Vector2i in OVERLAP_PROBE_OFFSETS:
+		if _has_trait_occupant_at(head + offset, TRAIT_NO_PLATFORM_OVERLAP):
+			return ERR_NO_PLATFORM_OVERLAP
 	if _grid.has_h_edge(head) and _grid.open_floors.has(head):
 		# 已拆楼板位：平台直接架在开洞单格，依旧完全透水。
 		if _grid.is_platform(head):
@@ -640,6 +664,52 @@ func platform_removal(head: Vector2i) -> Dictionary:
 
 func remove_platform(head: Vector2i) -> bool:
 	return platform_removal(head).reason == OK and _grid.set_platform(head, false)
+
+
+## 家具摆放前的通用 traits 防重叠校验（预览与真实建造共用同一结果）。
+func check_furniture_trait_overlap(cell: Vector2i, card: BlockDefinition) -> StringName:
+	if _grid == null or card == null:
+		return OK
+	var forbid_ladder: bool = card.traits.has(TRAIT_NO_LADDER_OVERLAP)
+	var forbid_platform: bool = card.traits.has(TRAIT_NO_PLATFORM_OVERLAP)
+	if not forbid_ladder and not forbid_platform:
+		return OK
+	var box: Rect2i = FurnitureSpace.bounds(cell, card.occupied_size(), furniture_step(card))
+	var bottom: int = box.end.y - 1
+	for y: int in range(box.position.y, box.end.y):
+		for x: int in range(box.position.x, box.end.x):
+			var p: Vector2i = Vector2i(x, y)
+			if forbid_ladder and _is_ladder_overlapping(p):
+				return ERR_NO_LADDER_OVERLAP
+			if forbid_platform and (_grid.is_platform(p) or _grid.is_platform(p + Vector2i.UP)):
+				return ERR_NO_PLATFORM_OVERLAP
+	if forbid_platform:
+		for x: int in range(box.position.x, box.end.x):
+			if not has_floor_below(Vector2i(x, bottom)):
+				return ERR_NO_PLATFORM_OVERLAP
+	return OK
+
+
+## 格子 p 是否与任一梯子（头格 + 脚格）重叠。
+func _is_ladder_overlapping(p: Vector2i) -> bool:
+	if _grid.ladders.has(p) or _grid.ladders.has(p + Vector2i.UP):
+		return true
+	return _grid.get_cell_type(p) == GridModel.CellType.LADDER
+
+
+## 指定格座上是否存在带目标 trait 的家具（优先 occupant 词条，兼容按卡带表回查）。
+func _has_trait_occupant_at(cell: Vector2i, trait_name: String) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return false
+	for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
+		if occupant == null:
+			continue
+		if occupant.has_trait(trait_name):
+			return true
+		var card: BlockDefinition = _grid.block_rules.get(occupant.block_type) as BlockDefinition
+		if card != null and card.traits.has(trait_name):
+			return true
+	return false
 
 
 func check_build_partition(cell: Vector2i) -> StringName:

@@ -1,0 +1,23 @@
+{
+	"id": "art_frame_2x1",
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "light",
+	"display_name": "装饰画框",
+	"short_name": "画框",
+	"size": {
+		"x": 2,
+		"y": 1
+	},
+	"cost": 4,
+	"weight": 1,
+	"speed_multiplier": 1,
+	"art_key": "art_frame_2x1",
+	"color": "#7a5a36",
+	"motif": "plaque",
+	"description": "室内 · 轻型可挂载收藏画作（挂载后生效词条，不阻挡通行）",
+	"placement_zone": ["indoor"],
+	"max_per_ship": 3,
+	"traits": ["art_frame", "no_ladder_overlap", "no_platform_overlap"],
+	"passive_modifiers": []
+}
