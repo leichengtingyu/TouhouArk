@@ -68,6 +68,8 @@ class Occupant:
 	var slot_layer: StringName = &"floor_solid"
 	## 原子词条（M2 起），如 "solid_body" / "flood_walkway" / "water_barrier"。
 	var traits: Array[String] = []
+	## 第 6B 棒：建造时实付废料（-1 = 旧档缺失哨兵；合法实付 0 必须保留）。
+	var paid_scrap: int = -1
 
 	## 是否带有某个词条。
 	func has_trait(trait_name: String) -> bool:
@@ -83,6 +85,10 @@ var ladders := {}
 var platform_edges := {}
 ## 船体外延的和风悬造挑台（非室内水密格，不进入分舱 BFS）。
 var cantilever_cells := {}
+## 第 6B 棒：梯子 / 平台 / 挑台各自实付废料记录（Cell -> int；缺失表示旧档，回退原价）。
+var ladder_paid_scrap := {}
+var platform_paid_scrap := {}
+var cantilever_paid_scrap := {}
 var permanent_run_exclusive_locks: Dictionary = {}
 var block_rules: Dictionary = {}
 
@@ -126,9 +132,11 @@ func prune_edges() -> void:
 	for head: Vector2i in ladders.keys():
 		if not has_cabin(head + Vector2i.DOWN):
 			ladders.erase(head)
+			ladder_paid_scrap.erase(head)
 	for head: Vector2i in platform_edges.keys():
 		if head != floor_cell(head) + Vector2i.UP or not has_cabin(head + Vector2i.DOWN):
 			platform_edges.erase(head)
+			platform_paid_scrap.erase(head)
 
 
 var width: int = 0
@@ -249,8 +257,11 @@ func fill(type: CellType) -> void:
 		push_error("GridModel: fill() 不接受 WINDOW，舷窗请用 set_cell_type() 逐格放置")
 		return
 	platform_edges.clear()
+	platform_paid_scrap.clear()
 	cantilever_cells.clear()
+	cantilever_paid_scrap.clear()
 	ladders.clear()
+	ladder_paid_scrap.clear()
 	open_floors.clear()
 	bulkheads.clear()
 	if type == CellType.VOID:
@@ -293,7 +304,20 @@ func set_platform(pos: Vector2i, enabled: bool) -> bool:
 		platform_edges[pos] = true
 	else:
 		platform_edges.erase(pos)
+		platform_paid_scrap.erase(pos)
 	return true
+
+
+## 平台实付废料记录（-1 表示旧档缺失，拆除时回退原价）。
+func set_platform_paid_scrap(pos: Vector2i, paid: int) -> void:
+	if paid < 0:
+		platform_paid_scrap.erase(pos)
+	else:
+		platform_paid_scrap[pos] = paid
+
+
+func get_platform_paid_scrap(pos: Vector2i) -> int:
+	return int(platform_paid_scrap.get(pos, -1))
 
 
 ## 当前所有高架平台格（按 y、x 排序，保证序列化往返稳定）。
@@ -322,7 +346,32 @@ func set_cantilever(pos: Vector2i, enabled: bool) -> bool:
 		cantilever_cells[pos] = true
 	else:
 		cantilever_cells.erase(pos)
+		cantilever_paid_scrap.erase(pos)
 	return true
+
+
+## 挑台实付废料记录（-1 表示旧档缺失，拆除时回退原价）。
+func set_cantilever_paid_scrap(pos: Vector2i, paid: int) -> void:
+	if paid < 0:
+		cantilever_paid_scrap.erase(pos)
+	else:
+		cantilever_paid_scrap[pos] = paid
+
+
+func get_cantilever_paid_scrap(pos: Vector2i) -> int:
+	return int(cantilever_paid_scrap.get(pos, -1))
+
+
+## 梯子实付废料记录（按头格键登记；-1 表示旧档缺失，拆除时回退原价）。
+func set_ladder_paid_scrap(head: Vector2i, paid: int) -> void:
+	if paid < 0:
+		ladder_paid_scrap.erase(head)
+	else:
+		ladder_paid_scrap[head] = paid
+
+
+func get_ladder_paid_scrap(head: Vector2i) -> int:
+	return int(ladder_paid_scrap.get(head, -1))
 
 
 func get_cantilever_cells() -> Array[Vector2i]:
@@ -623,6 +672,7 @@ func serialize() -> Dictionary:
 			"speed_multiplier": occupant.speed_multiplier,
 			"slot_layer": str(occupant.slot_layer),
 			"traits": occupant.traits.duplicate(),
+			"paid_scrap": occupant.paid_scrap,
 		})
 
 	return {
@@ -637,9 +687,45 @@ func serialize() -> Dictionary:
 			return edges.keys().map(func(p: Vector2i) -> Array: return [p.x, p.y])),
 		"platform_edges": platform_list,
 		"cantilever_cells": cantilever_list,
+		"structure_paid": {
+			"ladders": _serialize_paid_map(ladder_paid_scrap),
+			"platforms": _serialize_paid_map(platform_paid_scrap),
+			"cantilevers": _serialize_paid_map(cantilever_paid_scrap),
+		},
 		"occupants": occupant_list,
 		"next_occupant_id": _next_occupant_id,
 	}
+
+
+## 结构实付记录稳定序列化：按 y、x 排序的 [x, y, paid] 三元组。
+func _serialize_paid_map(source: Dictionary) -> Array:
+	var keys: Array[Vector2i] = []
+	for key: Variant in source.keys():
+		keys.append(key as Vector2i)
+	keys.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x)
+	var result: Array = []
+	for key: Vector2i in keys:
+		result.append([key.x, key.y, int(source[key])])
+	return result
+
+
+func _restore_paid_map(raw: Variant, target: Dictionary, valid_cells: Dictionary) -> void:
+	target.clear()
+	if not (raw is Array):
+		return
+	for entry_var: Variant in raw as Array:
+		if not (entry_var is Array) or (entry_var as Array).size() < 3:
+			continue
+		var entry: Array = entry_var as Array
+		var cell: Vector2i = Vector2i(int(entry[0]), int(entry[1]))
+		if not valid_cells.has(cell):
+			continue
+		var paid: int = int(entry[2])
+		if paid >= 0:
+			target[cell] = paid
 
 
 ## 从 serialize() 的数据还原整张网格。数据非法时返回 false 且不改动当前状态。
@@ -674,8 +760,11 @@ func deserialize(data: Dictionary) -> bool:
 	_cell_occupants.clear()
 	_slot_occupants.clear()
 	platform_edges.clear()
+	platform_paid_scrap.clear()
 	cantilever_cells.clear()
+	cantilever_paid_scrap.clear()
 	ladders.clear()
+	ladder_paid_scrap.clear()
 	open_floors.clear()
 	bulkheads.clear()
 	_occupants.clear()
@@ -716,6 +805,17 @@ func deserialize(data: Dictionary) -> bool:
 				if is_in_bounds(cantilever_cell):
 					cantilever_cells[cantilever_cell] = true
 
+	# 第 6B 棒：结构实付可选字段（旧档缺失 → 全空，拆除回退原价）。
+	ladder_paid_scrap.clear()
+	platform_paid_scrap.clear()
+	cantilever_paid_scrap.clear()
+	var raw_paid: Variant = data.get("structure_paid", null)
+	if raw_paid is Dictionary:
+		var paid_map: Dictionary = raw_paid as Dictionary
+		_restore_paid_map(paid_map.get("ladders", null), ladder_paid_scrap, ladders)
+		_restore_paid_map(paid_map.get("platforms", null), platform_paid_scrap, platform_edges)
+		_restore_paid_map(paid_map.get("cantilevers", null), cantilever_paid_scrap, cantilever_cells)
+
 	var raw_occupants: Variant = data.get("occupants", [])
 	if typeof(raw_occupants) == TYPE_ARRAY:
 		var occupant_list: Array = raw_occupants as Array
@@ -752,6 +852,10 @@ func _restore_occupant(entry: Dictionary) -> void:
 		for value: Variant in raw_traits as Array:
 			restored_traits.append(str(value))
 	occupant.traits = restored_traits
+	# 第 6B 棒：旧档缺失哨兵 -1；合法实付 0 保留。
+	var raw_paid_scrap: Variant = entry.get("paid_scrap", -1)
+	var parsed_paid: int = int(raw_paid_scrap) if (raw_paid_scrap is int or raw_paid_scrap is float) else -1
+	occupant.paid_scrap = parsed_paid if parsed_paid >= 0 else -1
 	_occupants[occupant.id] = occupant
 	_index_occupant(occupant)
 

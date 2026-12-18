@@ -127,6 +127,13 @@ func capture_snapshot(label: String) -> Dictionary:
 func push_snapshot(entry: Dictionary) -> void:
 	if _phase != GameCycle.Phase.DAY or entry.is_empty():
 		return
+	# BUILD_UNDO 货币逆向增量：记录本次建造/拆除动作的实际废料与奉纳玉收支变化量。
+	# 正式存档仍保留完整 economy 快照（capture_snapshot 中的 economy 字段）。
+	if _economy != null and entry.has("economy"):
+		var econ_before: Dictionary = entry.get("economy", {}) as Dictionary
+		if not econ_before.is_empty():
+			entry["scrap_delta"] = _economy.get_scrap() - int(econ_before.get("scrap", _economy.get_scrap()))
+			entry["jade_delta"] = _economy.get_spirit_jade() - int(econ_before.get("spirit_jade", _economy.get_spirit_jade()))
 	_entries.append(entry)
 	while _entries.size() > MAX_UNDO_STEPS:
 		_entries.pop_front()
@@ -142,9 +149,13 @@ func is_undo_in_progress() -> bool:
 func undo() -> bool:
 	if not can_undo() or _grid == null:
 		return false
+	var peek: Dictionary = _entries[_entries.size() - 1]
+	# 撤销拆除时若玩家已花光退款、余额不足以逆向扣回：撤销前拦截并返回失败提示。
+	if not _can_apply_undo_currency(peek):
+		return false
 	var entry: Dictionary = _entries.pop_back()
 	_undo_in_progress = true
-	var restored := restore_snapshot(entry)
+	var restored := restore_snapshot(entry, true)
 	_undo_in_progress = false
 	stack_changed.emit(get_count(), get_latest_label())
 	if restored:
@@ -153,7 +164,44 @@ func undo() -> bool:
 	return restored
 
 
-func restore_snapshot(entry: Dictionary) -> bool:
+## 撤销前货币余额校验：撤销拆除需逆向扣回当时入账的退款，余额不足则拦截并提示。
+func _can_apply_undo_currency(entry: Dictionary) -> bool:
+	if _economy == null or not (entry.has("scrap_delta") and entry.has("jade_delta")):
+		return true
+	var scrap_delta: int = int(entry.get("scrap_delta", 0))
+	var jade_delta: int = int(entry.get("jade_delta", 0))
+	# 动作正向入账（拆除退款）→ 撤销需逆向扣回；余额不足则拦截。
+	if scrap_delta > 0 and _economy.get_scrap() < scrap_delta:
+		EventBus.event_toast.emit("废料不足，无法撤销拆除（需返还 %d 废料）" % scrap_delta, &"")
+		return false
+	if jade_delta > 0 and not _economy.can_spend_spirit_jade(jade_delta):
+		EventBus.event_toast.emit("奉纳玉不足，无法撤销拆除（需返还 %d 奉纳玉）" % jade_delta, &"")
+		return false
+	return true
+
+
+## 逆向应用本次动作的实际货币收支变化量（不覆盖期间事件/祈愿获得的收益）。
+func _apply_undo_currency_delta(scrap_delta: int, jade_delta: int) -> void:
+	if _economy == null:
+		return
+	var inverse_scrap: int = -scrap_delta
+	if inverse_scrap > 0:
+		_economy.add_scrap(inverse_scrap, ScrapEconomy.REASON_REFUND)
+	elif inverse_scrap < 0:
+		_economy.spend_scrap(-inverse_scrap, ScrapEconomy.REASON_BUILD)
+	var inverse_jade: int = -jade_delta
+	if inverse_jade > 0:
+		_economy.add_spirit_jade(inverse_jade, ScrapEconomy.REASON_REFUND)
+	elif inverse_jade < 0:
+		_economy.spend_spirit_jade(-inverse_jade, ScrapEconomy.REASON_BUILD)
+
+
+## undo_mode = true：白昼建造撤销语义（货币按增量逆向应用；水电每日计数不回滚）。
+## undo_mode = false：正式读档语义（完整还原 economy / flood 快照）。
+func restore_snapshot(entry: Dictionary, undo_mode: bool = false) -> bool:
+	var flood_daily_before: Dictionary = {}
+	if undo_mode and _flood != null:
+		flood_daily_before = _flood.export_undo_daily_state()
 
 	if _ops != null and entry.has("grid") and entry.get("deck_ops", {}).has("registry"):
 		entry = preload("res://core/legacy_cabin_layout.gd").migrate_ship(entry, _grid, _catalog)
@@ -174,8 +222,11 @@ func restore_snapshot(entry: Dictionary) -> bool:
 		_restore_furniture_layouts()
 
 	if _economy != null:
-		var econ_data: Dictionary = entry.get("economy", {}) as Dictionary
-		_economy.restore_snapshot(econ_data)
+		if undo_mode and entry.has("scrap_delta") and entry.has("jade_delta"):
+			_apply_undo_currency_delta(int(entry.get("scrap_delta", 0)), int(entry.get("jade_delta", 0)))
+		else:
+			var econ_data: Dictionary = entry.get("economy", {}) as Dictionary
+			_economy.restore_snapshot(econ_data)
 
 	if _controller != null and _controller.has_method("restore_refunded_segment_ids"):
 		var refunded_data: Dictionary = entry.get("refunded_segment_ids", {}) as Dictionary
@@ -190,6 +241,9 @@ func restore_snapshot(entry: Dictionary) -> bool:
 	if _flood != null:
 		var flood_data: Dictionary = entry.get("flood", {}) as Dictionary
 		_flood.restore_snapshot(flood_data)
+		if undo_mode:
+			# Ctrl+Z 不回滚 auto_reset_used_today；trip_delay_timers 仅保留存续且仍满足条件设备的当前计时。
+			_flood.restore_undo_daily_state(flood_daily_before)
 
 	if _view != null:
 		_view.refresh_cells()

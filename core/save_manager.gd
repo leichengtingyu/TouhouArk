@@ -105,9 +105,15 @@ static func _valid_day_state(state: Dictionary, meta: Dictionary) -> bool:
 		return false
 	if not state.hazards.has_all(["active", "phase", "running", "survived", "hull", "repairs", "timer", "index", "rng", "serial"]):
 		return false
+	if not _valid_hazard_optional_fields(state.hazards):
+		return false
 	for key: String in ["grid", "deck_ops", "economy", "flood"]:
 		if not state.ship.get(key) is Dictionary or state.ship[key].is_empty():
 			return false
+	if not _valid_flood_optional_fields(state.ship.flood):
+		return false
+	if not _valid_grid_optional_fields(state.ship.grid):
+		return false
 	var grid: Dictionary = state.ship.grid
 	if not _integer_in_range(grid.get("width"), GridModel.MIN_DIMENSION, GridModel.MAX_DIMENSION):
 		return false
@@ -162,3 +168,79 @@ static func _positive_integer(value: Variant) -> bool:
 
 static func _integer_in_range(value: Variant, minimum: int, maximum: int) -> bool:
 	return (value is int or value is float) and value >= minimum and value <= maximum and value == floor(value)
+
+
+## 第 6B 棒新增可选字段校验：旧档缺失全部放行；存在时严格校验类型与范围。
+static func _valid_hazard_optional_fields(hazards: Dictionary) -> bool:
+	if hazards.has("mitigation_bank"):
+		var bank: Variant = hazards["mitigation_bank"]
+		if not (bank is int or bank is float) or not is_finite(float(bank)):
+			return false
+	if hazards.has("daily_first_damage_used") and not hazards["daily_first_damage_used"] is bool:
+		return false
+	if hazards.has("evade_rng_state"):
+		var evade_state: Variant = hazards["evade_rng_state"]
+		if not evade_state is String or (evade_state as String).strip_edges().is_empty():
+			return false
+	return true
+
+
+static func _valid_flood_optional_fields(flood: Dictionary) -> bool:
+	if flood.has("auto_reset_used_today"):
+		if not _non_negative_integer(flood["auto_reset_used_today"]):
+			return false
+	if flood.has("trip_delay_timers"):
+		var timers: Variant = flood["trip_delay_timers"]
+		if not timers is Array:
+			return false
+		for item_var: Variant in timers as Array:
+			if not item_var is Dictionary:
+				return false
+			var item: Dictionary = item_var as Dictionary
+			if not _integer_number(item.get("x")) or not _integer_number(item.get("y")):
+				return false
+			var sec: Variant = item.get("sec")
+			if not (sec is int or sec is float) or not is_finite(float(sec)) or float(sec) < 0.0:
+				return false
+	return true
+
+
+static func _valid_grid_optional_fields(grid: Dictionary) -> bool:
+	var occupants: Variant = grid.get("occupants", [])
+	if not occupants is Array:
+		return false
+	for entry_var: Variant in occupants as Array:
+		if not entry_var is Dictionary:
+			continue
+		var entry: Dictionary = entry_var as Dictionary
+		if entry.has("paid_scrap"):
+			var paid: Variant = entry["paid_scrap"]
+			if not _integer_number(paid) or int(paid) < -1:
+				return false
+	if grid.has("structure_paid"):
+		var raw_paid: Variant = grid["structure_paid"]
+		if not raw_paid is Dictionary:
+			return false
+		var paid_map: Dictionary = raw_paid as Dictionary
+		for key: String in ["ladders", "platforms", "cantilevers"]:
+			if not paid_map.has(key):
+				continue
+			var entries: Variant = paid_map[key]
+			if not entries is Array:
+				return false
+			for item_var: Variant in entries as Array:
+				if not item_var is Array or (item_var as Array).size() < 3:
+					return false
+				var triple: Array = item_var as Array
+				if not _integer_number(triple[0]) or not _integer_number(triple[1]) \
+						or not _integer_number(triple[2]) or int(triple[2]) < 0:
+					return false
+	return true
+
+
+static func _non_negative_integer(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and value >= 0 and value == floor(value)
+
+
+static func _integer_number(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and value == floor(value)

@@ -751,33 +751,40 @@ func _preview_shape(cell: Vector2i, picked_edge: StringName = &"") -> Dictionary
 	return {"origin": origin, "size": size}
 
 
-## 当前模式的建造成本（拆除模式不花钱）。
+## 统一建造报价：委托 ScrapEconomy.quote_build_cost（读取共享 scrap_cost_mult，正数最低 1）。
+func _quote_build_cost(base_cost: int) -> int:
+	if _economy != null:
+		return _economy.quote_build_cost(base_cost)
+	return 0 if base_cost <= 0 else base_cost
+
+
+## 当前模式的建造成本（拆除模式不花钱；所有报价统一走 quote_build_cost）。
 func _mode_cost(cell: Vector2i) -> int:
 	if _ops == null:
 		return 0
 	match _mode:
 		BuildMode.EXPAND_DECK:
-			return _ops.get_cost_expand(cell.x)
+			return _quote_build_cost(_ops.get_cost_expand(cell.x))
 		BuildMode.BUILD_LADDER:
-			return _ops.get_cost_ladder()
+			return _quote_build_cost(_ops.get_cost_ladder())
 		BuildMode.TOGGLE_FLOOR:
 			return 0
 		BuildMode.BUILD_PLATFORM:
-			return 0 if _grid.is_platform(_ops.platform_target(cell)) else _ops.get_cost_platform()
+			return 0 if _grid.is_platform(_ops.platform_target(cell)) else _quote_build_cost(_ops.get_cost_platform())
 		BuildMode.CANTILEVER:
-			return _ops.get_cost_cantilever()
+			return _quote_build_cost(_ops.get_cost_cantilever())
 		BuildMode.BUILD_PARTITION:
-			return _ops.get_cost_partition()
+			return _quote_build_cost(_ops.get_cost_partition())
 		BuildMode.BUILD_UPPER:
 			var deck := _ops.get_deck_at_row(cell.y)
-			return _ops.get_cost_upper(deck.index, cell.x) if deck != null else _ops.get_cost_upper()
+			return _quote_build_cost(_ops.get_cost_upper(deck.index, cell.x)) if deck != null else _quote_build_cost(_ops.get_cost_upper())
 		BuildMode.REMOVE, BuildMode.NONE:
 			return 0
 		_:
 			var definition: BlockDefinition = _current_definition()
 			if definition == null:
 				return 0
-			return _furniture_cost(definition.id)
+			return _quote_build_cost(_furniture_cost(definition.id))
 
 
 ## 预览状态没变就不重复广播，避免每次鼠标移动都刷 HUD。
@@ -913,7 +920,7 @@ func place_at(cell: Vector2i) -> bool:
 		EventBus.placement_rejected.emit(reason, cell, definition.size)
 		return false
 
-	var cost: int = _furniture_cost(definition.id)
+	var cost: int = _quote_build_cost(_furniture_cost(definition.id))
 	if _economy != null and cost > 0 and not _economy.can_afford(cost):
 		EventBus.placement_rejected.emit(REASON_NO_SCRAP, cell, definition.size)
 		return false
@@ -964,6 +971,8 @@ func place_at(cell: Vector2i) -> bool:
 	_push_undo_snapshot(undo_snap)
 	var occupant: GridModel.Occupant = _grid.get_occupant(occupant_id)
 	if occupant != null:
+		# 成功落位后、广播 block_placed / grid_changed 前写入实付值（0 也为合法实付）。
+		occupant.paid_scrap = cost if spent else 0
 		if _ops != null and definition.clears_internal_h_edges:
 			_ops.clear_internal_edges(occupant, false)
 		_view.add_block_visual(occupant, definition)
@@ -1002,7 +1011,8 @@ func remove_at(cell: Vector2i) -> bool:
 	_view.remove_block_visual(occupant_id)
 
 	if _economy != null:
-		var refund: int = _furniture_refund(block_id)
+		# 退款按实例实付（-1 旧档哨兵回退卡表原价）；合法实付 0 退 0。
+		var refund: int = _occupant_refund(occupant, block_id)
 		if refund > 0:
 			_economy.add_scrap(refund, ScrapEconomy.REASON_REFUND)
 		var jade_refund: int = get_furniture_jade_cost(block_id)
@@ -1060,9 +1070,10 @@ func _try_expand_deck(cell: Vector2i) -> bool:
 		return false
 	var deck_index: int = deck.index
 	var column: int = cell.x
+	var paid_cost: int = _quote_build_cost(_ops.get_cost_expand(column))
 	return _pay_and_apply(
-		_ops.get_cost_expand(column),
-		func() -> bool: return _ops.apply_expand_deck(deck_index, column, false),
+		paid_cost,
+		func() -> bool: return _ops.apply_expand_deck(deck_index, column, false, paid_cost),
 		cell,
 		Vector2i(1, 2),
 		"扩建甲板"
@@ -1077,9 +1088,10 @@ func _try_build_ladder(cell: Vector2i) -> bool:
 		EventBus.placement_rejected.emit(reason, cell, Vector2i(1, 1))
 		return false
 	var target: Vector2i = cell
+	var paid_cost: int = _quote_build_cost(_ops.get_cost_ladder())
 	return _pay_and_apply(
-		_ops.get_cost_ladder(),
-		func() -> bool: return _ops.apply_build_ladder(target),
+		paid_cost,
+		func() -> bool: return _ops.apply_build_ladder(target, paid_cost),
 		cell,
 		Vector2i(1, 1),
 		"架设梯子"
@@ -1108,9 +1120,10 @@ func _try_build_platform(cell: Vector2i) -> bool:
 		EventBus.placement_rejected.emit(reason, cell, Vector2i(1, 1))
 		return false
 	var target: Vector2i = cell
+	var paid_cost: int = _quote_build_cost(_ops.get_cost_platform())
 	return _pay_and_apply(
-		_ops.get_cost_platform(),
-		func() -> bool: return _ops.apply_build_platform(target),
+		paid_cost,
+		func() -> bool: return _ops.apply_build_platform(target, paid_cost),
 		cell,
 		Vector2i(1, 1),
 		"铺设平台"
@@ -1124,9 +1137,10 @@ func _try_build_cantilever(cell: Vector2i) -> bool:
 	if reason != M2DeckOps.OK:
 		EventBus.placement_rejected.emit(reason, cell, Vector2i(1, 1))
 		return false
+	var paid_cost: int = _quote_build_cost(_ops.get_cost_cantilever())
 	return _pay_and_apply(
-		_ops.get_cost_cantilever(),
-		func() -> bool: return _ops.apply_build_cantilever(cell),
+		paid_cost,
+		func() -> bool: return _ops.apply_build_cantilever(cell, paid_cost),
 		cell,
 		Vector2i(1, 1),
 		"挑出外部挑台"
@@ -1143,8 +1157,9 @@ func _try_build_partition(cell: Vector2i) -> bool:
 		EventBus.placement_rejected.emit(reason, cell, Vector2i(1, 2))
 		return false
 	var target: Vector2i = cell
+	var paid_cost: int = _quote_build_cost(_ops.get_cost_partition())
 	return _pay_and_apply(
-		_ops.get_cost_partition(),
+		paid_cost,
 		func() -> bool: return _ops.apply_build_partition(target, false),
 		cell,
 		Vector2i(1, 2),
@@ -1166,9 +1181,10 @@ func _try_build_upper_deck(cell: Vector2i) -> bool:
 		return false
 	var deck_index: int = deck.index
 	var column: int = cell.x
+	var paid_cost: int = _quote_build_cost(_ops.get_cost_upper(deck_index, column))
 	return _pay_and_apply(
-		_ops.get_cost_upper(deck_index, column),
-		func() -> bool: return _ops.apply_build_upper_deck(deck_index, column, false),
+		paid_cost,
+		func() -> bool: return _ops.apply_build_upper_deck(deck_index, column, false, paid_cost),
 		cell,
 		Vector2i(1, 2),
 		"加盖上层"
@@ -1201,11 +1217,11 @@ func _removal_info_at(cell: Vector2i, edge: StringName = &"") -> Dictionary:
 		var definition: BlockDefinition = _catalog.get(occ.block_type)
 		if definition != null and definition.is_power_source:
 			return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.OK,
-				"occupant_ids": [occ.id], "refund": _furniture_cost(occ.block_type), "source": true}
+				"occupant_ids": [occ.id], "refund": _occupant_refund(occ, occ.block_type), "source": true}
 	var target := _cross_deck_removal_target(cell)
 	if target != null:
 		return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.OK,
-			"occupant_ids": [target.id], "refund": _ops.get_furniture_refund(target.block_type), "remove_by_id": true}
+			"occupant_ids": [target.id], "refund": _occupant_refund(target, target.block_type), "remove_by_id": true}
 	return _ops.get_removal_info(cell)
 
 
@@ -1290,7 +1306,7 @@ func _try_remove_m2(cell: Vector2i, edge: StringName = &"") -> bool:
 	if not bool(applied.get("removed", false)):
 		return false
 	_remove_edge_kind = &""
-	_push_undo_snapshot(undo_snap)
+	# 注意：撤销快照延后至本次退款入账之后压栈，确保记录的是本次拆除的完整实际收支变化量。
 
 	# 拆舱时随舱壁同步移除的纯壁挂家具（如壁挂装饰框）：清理视觉节点并广播，撤销走快照恢复。
 	for entry: Variant in applied.get("detached_occupants", []) as Array:
@@ -1333,6 +1349,8 @@ func _try_remove_m2(cell: Vector2i, edge: StringName = &"") -> bool:
 		var jade_refund: int = get_furniture_jade_cost(block_id)
 		if jade_refund > 0:
 			_economy.add_spirit_jade(jade_refund, ScrapEconomy.REASON_REFUND)
+	# 退款入账后再压栈：撤销时按本次实际收支增量逆向应用，不覆盖期间事件/祈愿收益。
+	_push_undo_snapshot(undo_snap)
 
 	EventBus.grid_changed.emit()
 	# 拆除成功立即重算同格预览并清除旧提示，不必等待下一次鼠标移动。
@@ -1374,6 +1392,14 @@ func _on_furniture_crushed(occupant_id: int, _cell: Vector2i) -> void:
 		_view.remove_block_visual(occupant_id)
 
 
+## 家具实例退款：优先实付 paid_scrap（-1 旧档哨兵回退卡表原价；合法实付 0 退 0）。
+func _occupant_refund(occupant: GridModel.Occupant, fallback_block_id: StringName) -> int:
+	if occupant != null and occupant.paid_scrap >= 0:
+		return occupant.paid_scrap
+	return _furniture_refund(fallback_block_id)
+
+
+## 家具原价（未计折扣，供报价基准）。
 func _furniture_cost(block_id: StringName) -> int:
 	var ops_cost: int = _ops.get_furniture_cost(block_id) if _ops != null else 0
 	if ops_cost > 0:

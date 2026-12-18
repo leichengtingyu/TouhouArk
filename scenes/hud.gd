@@ -89,6 +89,11 @@ var _dawn_summary_active: bool = false
 var _dawn_summary_text: String = ""
 var _dawn_crew_summary_text: String = ""
 var _dawn_flood_damaged: bool = false
+## 第 6B 棒：HUD 标价/悬停报价统一走 ScrapEconomy.quote_build_cost。
+var _economy: ScrapEconomy = null
+var _tool_quote_specs: Dictionary = {}
+var _furniture_quote_specs: Dictionary = {}
+var _last_quote_signature: String = ""
 ## 建造提示文本（只在白昼有意义）。
 var _hint_text: String = ""
 ## 视角模式胶囊（M2 Step 3a）：放在右下角安全区外侧，不挤占顶栏与水电告警横幅。
@@ -297,6 +302,91 @@ func refresh_now(hull: int, hull_max: int, scrap: int, spirit_jade: int = -1) ->
 		_update_main_button_text()
 	_refresh_status()
 	_refresh_repair_button()
+	refresh_build_quotes()
+
+
+## 绑定废料经济（HUD 标价与建造报价统一读取 quote_build_cost）。
+func bind_economy(economy: ScrapEconomy) -> void:
+	_economy = economy
+	refresh_build_quotes()
+
+
+## HUD 报价：委托 ScrapEconomy.quote_build_cost（未绑定时回退原价）。
+func _quote_cost(base_cost: int) -> int:
+	if _economy != null:
+		return _economy.quote_build_cost(base_cost)
+	return 0 if base_cost <= 0 else base_cost
+
+
+func _special_base_label(meta: Dictionary, scrap_cost: int) -> String:
+	var jade_cost: int = int(meta.get("jade_cost", 0))
+	if str(meta.get("label_style", "default")) == "general":
+		var label: String = "进阶  %s  %s  ·  %d 废料" % [str(meta.get("short_name", "")), str(meta.get("size_text", "")), scrap_cost]
+		if jade_cost > 0:
+			label += " + %d 玉" % jade_cost
+		return label
+	return "%s  ·  %d 废料 + %d 玉" % [str(meta.get("short_name", "")), scrap_cost, jade_cost]
+
+
+func _special_details_text(meta: Dictionary, scrap_cost: int) -> String:
+	return "%s（%s · %s）\n花费：%d 废料 + %d 奉纳玉\n%s" % [
+		str(meta.get("full_title", "")), str(meta.get("size_text", "")), str(meta.get("cap_text", "")),
+		scrap_cost, int(meta.get("jade_cost", 0)), str(meta.get("desc_text", ""))]
+
+
+## 仅刷新标价文案与 meta（不触碰按钮状态/显隐）。
+func _refresh_quote_labels_only() -> void:
+	if _toolbar_row == null:
+		return
+	for mode_key: Variant in _tool_quote_specs.keys():
+		var spec: Dictionary = _tool_quote_specs[mode_key] as Dictionary
+		var btn: Button = _tool_buttons.get(mode_key, null) as Button
+		if btn != null:
+			btn.text = "%s%d%s" % [str(spec.get("prefix", "")), _quote_cost(int(spec.get("base", 0))), str(spec.get("suffix", ""))]
+	for bid_key: Variant in _furniture_quote_specs.keys():
+		var fspec: Dictionary = _furniture_quote_specs[bid_key] as Dictionary
+		var fbtn: Button = _furniture_buttons.get(bid_key, null) as Button
+		if fbtn != null:
+			fbtn.text = "%s%d" % [str(fspec.get("prefix", "")), _quote_cost(int(fspec.get("base", 0)))]
+	for bid_var: Variant in _special_furniture_meta.keys():
+		var meta: Dictionary = _special_furniture_meta[bid_var] as Dictionary
+		if not meta.has("scrap_base"):
+			continue
+		var quoted: int = _quote_cost(int(meta["scrap_base"]))
+		meta["scrap_cost"] = quoted
+		meta["base_label"] = _special_base_label(meta, quoted)
+		meta["details"] = _special_details_text(meta, quoted)
+
+
+## 刷新全部建造标价（工具栏 / 普通家具 / 特殊家具）。
+func refresh_build_quotes() -> void:
+	_refresh_quote_labels_only()
+	if drawer != null:
+		refresh_special_furniture_buttons()
+
+
+func _quote_signature() -> String:
+	if _economy == null or _toolbar_row == null:
+		return ""
+	var parts: PackedStringArray = PackedStringArray()
+	for mode_key: Variant in _tool_quote_specs.keys():
+		parts.append(str(_quote_cost(int((_tool_quote_specs[mode_key] as Dictionary).get("base", 0)))))
+	for bid_key: Variant in _furniture_quote_specs.keys():
+		parts.append(str(_quote_cost(int((_furniture_quote_specs[bid_key] as Dictionary).get("base", 0)))))
+	for bid_var: Variant in _special_furniture_meta.keys():
+		var meta: Dictionary = _special_furniture_meta[bid_var] as Dictionary
+		if meta.has("scrap_base"):
+			parts.append(str(_quote_cost(int(meta["scrap_base"]))))
+	return "|".join(parts)
+
+
+## 共享修饰器变化导致报价变动时自动刷新 HUD 标价（每帧仅做轻量签名比较）。
+func _sync_quotes_if_changed() -> void:
+	var sig: String = _quote_signature()
+	if sig == _last_quote_signature:
+		return
+	_last_quote_signature = sig
+	refresh_build_quotes()
 
 
 ## 打开 M2 建造工具栏（白昼工具栏 + 废料显示）。
@@ -366,19 +456,21 @@ func enable_m2(config: Dictionary) -> void:
 			name_text = definition.short_name
 		var furniture_cost: int = ConfigLoader.get_int(furniture_costs, str(block_id), 0)
 		var icon: String = "hud_icon_pump" if definition != null and definition.traits.has(FloodSystem.PUMP_TRAIT) else ""
-		_add_furniture_button("[%d] %s · %d" % [index + 1, name_text, furniture_cost], block_id, icon)
+		var label_prefix: String = "[%d] %s · " % [index + 1, name_text]
+		_furniture_quote_specs[block_id] = {"prefix": label_prefix, "base": furniture_cost}
+		_add_furniture_button("%s%d" % [label_prefix, _quote_cost(furniture_cost)], block_id, icon)
 
-	# 建造工具：按钮末尾字母提示快捷键。
+	# 建造工具：按钮末尾字母提示快捷键，标价统一走 quote_build_cost。
 	var key_labels: Array = BuildController.TOOL_KEY_LABELS
-	_add_tool_button("扩建%d起·%s" % [cost_expand, key_labels[0]], BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
-	_add_tool_button("梯子%d·%s" % [cost_ladder, key_labels[1]], BuildController.BuildMode.BUILD_LADDER, "hud_icon_ladder")
-	_add_tool_button("上层%d起·%s" % [cost_upper, key_labels[2]], BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
+	_add_quoted_tool_button("扩建", "起·%s" % key_labels[0], cost_expand, BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
+	_add_quoted_tool_button("梯子", "·%s" % key_labels[1], cost_ladder, BuildController.BuildMode.BUILD_LADDER, "hud_icon_ladder")
+	_add_quoted_tool_button("上层", "起·%s" % key_labels[2], cost_upper, BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
 	_add_tool_button("楼板·%s" % key_labels[3], BuildController.BuildMode.TOGGLE_FLOOR)
 	_tool_buttons[BuildController.BuildMode.TOGGLE_FLOOR].tooltip_text = "点击上下舱之间的接缝，拆开或补回楼板"
-	_add_tool_button("薄墙%d·%s" % [int(build.get("build_partition", 3)), key_labels[5]], BuildController.BuildMode.BUILD_PARTITION)
+	_add_quoted_tool_button("薄墙", "·%s" % key_labels[5], int(build.get("build_partition", 3)), BuildController.BuildMode.BUILD_PARTITION)
 	_tool_buttons[BuildController.BuildMode.BUILD_PARTITION].tooltip_text = "薄水密隔墙 · 人可通行，水不通过。用拆除工具点击接缝拆下"
-	_add_tool_button("平台%d·%s" % [cost_platform, key_labels[4]], BuildController.BuildMode.BUILD_PLATFORM)
-	_add_tool_button("挑台%d·%s" % [ConfigLoader.get_int(build, "build_cantilever", 4), key_labels[7]],
+	_add_quoted_tool_button("平台", "·%s" % key_labels[4], cost_platform, BuildController.BuildMode.BUILD_PLATFORM)
+	_add_quoted_tool_button("挑台", "·%s" % key_labels[7], ConfigLoader.get_int(build, "build_cantilever", 4),
 		BuildController.BuildMode.CANTILEVER)
 	_add_tool_button("拆除[%s]" % key_labels[6], BuildController.BuildMode.REMOVE)
 
@@ -396,6 +488,12 @@ func enable_m2(config: Dictionary) -> void:
 	_refresh_toolbar_highlights()
 	_build_special_furniture_row(furniture_costs)
 	refresh_special_furniture_buttons()
+
+
+## 带报价的建造工具按钮：记录原价基准，标价由 quote_build_cost 生成。
+func _add_quoted_tool_button(prefix: String, suffix: String, base_cost: int, mode: int, icon_key: String = "") -> void:
+	_tool_quote_specs[mode] = {"prefix": prefix, "suffix": suffix, "base": base_cost}
+	_add_tool_button("%s%d%s" % [prefix, _quote_cost(base_cost), suffix], mode, icon_key)
 
 
 func _add_tool_button(text: String, mode: int, icon_key: String = "") -> void:
@@ -538,6 +636,7 @@ func _process(delta: float) -> void:
 		_crew_strip.refresh_status_dots()
 	_tick_weather_warning(delta)
 	_tick_artwork_toast(delta)
+	_sync_quotes_if_changed()
 
 
 ## 轻量非模态 Toast：非首次获得巨作时无打断提示，不占模态锁、不拦输入。
@@ -942,6 +1041,7 @@ func _on_scrap_changed(current_scrap: int, _delta: int, _reason: StringName) -> 
 	_scrap = current_scrap
 	_scrap_label.text = "废料 %d" % current_scrap
 	_refresh_repair_button()
+	refresh_build_quotes()
 
 
 func _on_spirit_jade_changed(current_jade: int, _delta: int, _reason: StringName) -> void:
@@ -992,6 +1092,7 @@ func _on_placement_rejected(reason: StringName, _origin: Vector2i, _size: Vector
 func _on_build_preview_changed(state: int, _cell: Vector2i, reason: StringName, detail: StringName) -> void:
 	if _phase != GameCycle.Phase.DAY:
 		return
+	_sync_quotes_if_changed()
 	if _report_active:
 		return
 	match state:
@@ -1246,17 +1347,24 @@ func set_dawn_flood_summary(
 	crew_contribution_summary: String = "",
 	repair_scrap: int = 0,
 	repair_cap: int = -1,
-	drain_ratio: float = FloodSystem.FLOOD_CONFIG.dawn_drain_ratio
+	drain_ratio: float = FloodSystem.FLOOD_CONFIG.dawn_drain_ratio,
+	damage_actual: int = -1
 ) -> void:
-	_dawn_flood_damaged = flood_damaged
+	# damage_actual < 0（旧调用方）按旧语义推导；0 表示触发但已免损；>0 为实际扣血。
+	var actual_damage: int = damage_actual
+	if actual_damage < 0:
+		actual_damage = 1 if flood_damaged else 0
+	_dawn_flood_damaged = flood_damaged and actual_damage > 0
 	var pct: int = roundi(residual_max_level)
 	var power_text: String = "仍处跳闸停电"
 	if not power_tripped:
 		power_text = "供电已随黎明恢复" if power_restored else "供电正常"
 	var drained := roundi(drain_ratio * 100)
 	var base_flood_text: String = ""
-	if flood_damaged:
-		base_flood_text = "黎明水电结算：高水位 >=80%% 触发泡水扣 1 船体耐久！已排去 %d%% 积水，残余最高 %d%%（%s）" % [drained, pct, power_text]
+	if flood_damaged and actual_damage <= 0:
+		base_flood_text = "黎明水电结算：高水位 >=80%% 触发泡水，但本次伤害已完全减免（免损，实扣 0 船体耐久）· 已排去 %d%% 积水，残余最高 %d%%（%s）" % [drained, pct, power_text]
+	elif flood_damaged:
+		base_flood_text = "黎明水电结算：高水位 >=80%% 触发泡水扣 %d 船体耐久！已排去 %d%% 积水，残余最高 %d%%（%s）" % [actual_damage, drained, pct, power_text]
 	else:
 		base_flood_text = "黎明水电结算：未达 80%% 泡水红线（安全）· 已自动排去 %d%% 积水，残余最高 %d%%（%s）" % [drained, pct, power_text]
 
@@ -1276,7 +1384,11 @@ func set_dawn_flood_summary(
 
 	_dawn_summary_active = true
 	if _report_active and _report_text != "":
-		var short_flood: String = "泡水-1耐久" if flood_damaged else ("余水%d%%" % pct)
+		var short_flood: String = "余水%d%%" % pct
+		if actual_damage > 0:
+			short_flood = "泡水-%d耐久" % actual_damage
+		elif flood_damaged:
+			short_flood = "泡水免损"
 		if not _report_text.contains("泡水") and not _report_text.contains("余水"):
 			_report_text = "%s · %s" % [_report_text, short_flood]
 		_refresh_status()
@@ -1576,12 +1688,18 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var art_key: String = def.art_key if (def != null and def.art_key != "") else str(entry.get("art_key", ""))
 		var desc_text: String = def.description if (def != null and def.description != "") else str(entry.get("description", str(entry.get("note", full_title))))
 		var size_vec: Vector2i = def.size if def != null else BlockCatalog._parse(entry).size
-		var base_label := "%s  ·  %d 废料 + %d 玉" % [short_name, scrap_cost, jade_cost]
-
-		if entry.get("general", false):
-			base_label = "进阶  %s  %d×%d  ·  %d 废料" % [short_name, size_vec.x, size_vec.y, scrap_cost]
-			if jade_cost > 0:
-				base_label += " + %d 玉" % jade_cost
+		var quoted_scrap: int = _quote_cost(scrap_cost)
+		var meta_seed: Dictionary = {
+			"label_style": "general" if entry.get("general", false) else "default",
+			"short_name": short_name,
+			"size_text": "%d×%d" % [size_vec.x, size_vec.y],
+			"full_title": full_title,
+			"cap_text": ("限 %d 座" % max_per_ship) if max_per_ship > 0 else "不限",
+			"desc_text": desc_text,
+			"jade_cost": jade_cost,
+			"scrap_base": scrap_cost,
+		}
+		var base_label: String = _special_base_label(meta_seed, quoted_scrap)
 		var btn: Button = _make_button(base_label, "", 22)
 		btn.name = "SpecialFurniture_%s" % id_str
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1592,9 +1710,7 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 				btn.expand_icon = true
 				btn.add_theme_constant_override("icon_max_width", 54)
 				btn.add_theme_constant_override("h_separation", 2)
-		var cap_text: String = ("限 %d 座" % max_per_ship) if max_per_ship > 0 else "不限"
-		var cost_text := "%d 废料 + %d 奉纳玉" % [scrap_cost, jade_cost]
-		btn.tooltip_text = "%s（%d×%d · %s）\n花费：%s\n%s" % [full_title, size_vec.x, size_vec.y, cap_text, cost_text, desc_text]
+		btn.tooltip_text = _special_details_text(meta_seed, quoted_scrap)
 		var tt_theme: Theme = Theme.new()
 		tt_theme.set_font_size("font_size", "TooltipLabel", 14)
 		btn.theme = tt_theme
@@ -1603,15 +1719,18 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 			set_build_tab("normal"))
 		drawer.add_card(btn)
 		_furniture_buttons[bid] = btn
-		_special_furniture_meta[bid] = {
-			"art_key": art_key,
-			"owner": StringName(BlockCatalog.owner(entry)),
-			"required_flag": req_flag,
-			"max_per_ship": max_per_ship,
-			"base_label": base_label,
-			"details": btn.tooltip_text, "title": full_title, "effect": desc_text,
-			"quote": def.unlock_quote if def != null else "",
-		}
+		var meta: Dictionary = meta_seed.duplicate(true)
+		meta["art_key"] = art_key
+		meta["owner"] = StringName(BlockCatalog.owner(entry))
+		meta["required_flag"] = req_flag
+		meta["max_per_ship"] = max_per_ship
+		meta["base_label"] = base_label
+		meta["details"] = btn.tooltip_text
+		meta["title"] = full_title
+		meta["effect"] = desc_text
+		meta["quote"] = def.unlock_quote if def != null else ""
+		meta["scrap_cost"] = quoted_scrap
+		_special_furniture_meta[bid] = meta
 
 
 func set_build_tab(tab_name: String) -> void:
@@ -1656,6 +1775,7 @@ func refresh_special_furniture_buttons() -> void:
 	var is_special_tab: bool = (_active_build_tab == "special")
 	if drawer == null:
 		return
+	_refresh_quote_labels_only()
 	drawer.set_expanded(is_special_tab)
 	var count := 0
 	for bid_var: Variant in _special_furniture_meta.keys():
@@ -1695,6 +1815,7 @@ func refresh_special_furniture_buttons() -> void:
 
 
 func get_special_furniture_button(block_id: StringName) -> Button:
+	_sync_quotes_if_changed()
 	return _furniture_buttons.get(block_id, null) as Button
 
 

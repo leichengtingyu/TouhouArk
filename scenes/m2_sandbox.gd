@@ -39,7 +39,8 @@ var _auto_day_events_enabled: bool = true
 var _auto_day_events_override_set: bool = false
 var _dawn_flood_damaged: bool = false
 var _dawn_flood_damage_amount: int = 0
-var _pre_dawn_hull: int = -1
+## 第 6B 棒：本次黎明泡水经统一受击管线结算后的实际伤害（0 = 闪避/免损/减免）。
+var _dawn_flood_damage_actual: int = 0
 ## M3 Step 2b 白昼硬封顶行动点（AP）、零弹窗祈愿与高危夜奉纳玉保底。
 var _day_action_base_ap: int = 1
 var _day_action_bonus_threshold: int = 24
@@ -168,6 +169,12 @@ func _ready() -> void:
 	_hazards.setup(config, _grid, true, _ops.get_window_cells(), _ops.get_leak_rows())
 	# 船体上限随甲板列数动态增长（为后期巨舰扩容留足上限）。
 	_hazards.bind_hull_ops(_ops)
+	# 第 6B 棒：共享修饰器栈（羁绊/家具通用）注入 HazardManager 与 ScrapEconomy；
+	# HazardManager 原危机专用 _stat_modifiers 保留，职责分离。
+	var shared_modifier_stack: ModifierStack = _flood.get_stat_modifier_stack()
+	_hazards.bind_shared_modifier_stack(shared_modifier_stack)
+	_hazards.bind_economy(_economy)
+	_economy.bind_shared_modifier_stack(shared_modifier_stack)
 	_apply_difficulty_runtime()
 
 	_crew_layer = Node2D.new()
@@ -241,6 +248,7 @@ func _ready() -> void:
 	_hud.name = "Hud"
 	add_child(_hud)
 	_hud.setup(catalog, _cycle)
+	_hud.bind_economy(_economy)
 	_hud.enable_m2(config)
 	_hud.set_selected_block(_controller.get_selected_id())
 	_hud.sync_build_mode(_controller.get_mode())
@@ -488,9 +496,6 @@ func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
 		_sync_voyage()
 		if _weather != null and _weather.is_active():
 			_weather.deactivate_night()
-	if new_phase == GameCycle.Phase.SUMMARY and previous_phase == GameCycle.Phase.NIGHT and _hazards != null:
-		_pre_dawn_hull = _hazards.get_hull()
-		_dawn_flood_damage_amount = 0
 
 
 func _get_deck_cell_count() -> int:
@@ -535,18 +540,13 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 				_flood.add_leak(hazard.get_cell())
 		_dawn_flood_damaged = false
 		_dawn_flood_damage_amount = 0
-		_pre_dawn_hull = -1
+		_dawn_flood_damage_actual = 0
 	# 结算与白昼立即清场：严禁黑夜漏水点 / 撞窗危机残留到结算与白昼甲板上。
 	if _hazards != null and new_phase != GameCycle.Phase.NIGHT:
 		_hazards.clear_all_hazards()
 	if new_phase == GameCycle.Phase.SUMMARY:
-		if previous_phase == GameCycle.Phase.NIGHT and _hazards != null and _dawn_flood_damaged and _pre_dawn_hull > 0:
-			var target_hull: int = maxi(_pre_dawn_hull - _dawn_flood_damage_amount, 0)
-			var excess: int = _hazards.get_hull() - target_hull
-			if excess > 0:
-				_hazards.apply_flood_damage(excess)
-				if voyage.run_state != "running":
-					return
+		# 第 6B 棒：黎明泡水伤害唯一事务由 _on_flood_dawn_damage 提交，
+		# 已移除依赖 _pre_dawn_hull 的 SUMMARY 二次补扣；HUD 按实际伤害区分三态文案。
 		if _hud != null and _flood != null:
 			var crew_report: String = _crew.build_dawn_contribution_summary() if _crew != null else ""
 			_hud.set_dawn_flood_summary(
@@ -557,7 +557,8 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 				crew_report,
 				_economy.get_night_repair_scrap(),
 				_economy.get_night_repair_cap(),
-				_flood.dawn_drain_ratio()
+				_flood.dawn_drain_ratio(),
+				_dawn_flood_damage_actual
 			)
 		if previous_phase == GameCycle.Phase.NIGHT:
 			_evaluate_hazard_night_jade_reward()
@@ -584,14 +585,25 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	_refresh_highlight()
 
 
-## 黎明泡水损伤：交给危机系统扣减船体耐久。
+## 黎明泡水损伤：唯一提交一次黎明泡水伤害事务（走统一受击管线 modify_hull）。
 func _on_flood_dawn_damage(amount: int) -> void:
-	if amount > 0:
+	if amount <= 0:
+		return
+	_dawn_flood_damaged = true
+	_dawn_flood_damage_amount += amount
+	if _hazards == null:
+		return
+	var result: Dictionary = _hazards.modify_hull(-amount, &"flood", {"dawn": true})
+	var actual_damage: int = int(result.get("actual_damage", 0))
+	_dawn_flood_damage_actual = actual_damage
+	# 黎明回调执行时阶段已切至 SUMMARY，不能只靠 NIGHT 监听，按实伤显式更新夜损标记。
+	if actual_damage > 0:
 		voyage.night_damaged = true
-		_dawn_flood_damaged = true
-		_dawn_flood_damage_amount += amount
-	if _hazards != null:
-		_hazards.apply_flood_damage(amount)
+
+
+## 本次黎明泡水是否造成有效实伤（自检只读）。
+func get_dawn_flood_actual_damage() -> int:
+	return _dawn_flood_damage_actual
 
 
 func is_event_modal_open() -> bool:

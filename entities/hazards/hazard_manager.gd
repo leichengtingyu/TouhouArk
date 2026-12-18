@@ -15,6 +15,15 @@ extends Node2D
 
 const OUTCOME_REPAIRED: StringName = &"repaired"
 const OUTCOME_BREACHED: StringName = &"breached"
+## 第 6B 棒：船体受击管线的通用 stat_key（由共享修饰器栈求值，禁止硬编码角色/家具 ID）。
+const STAT_HULL_EVADE_CHANCE: StringName = &"hull_damage_evade_chance"
+const STAT_HULL_EVADE_SCRAP_BONUS: StringName = &"hull_damage_evade_scrap_bonus"
+const STAT_HULL_DAILY_FIRST_MULT: StringName = &"hull_daily_first_damage_mult"
+const STAT_HULL_DAMAGE_TAKEN_MULT: StringName = &"hull_damage_taken_mult"
+## 欧皇闪避独立随机流默认种子（与危机生成 RNG 彻底隔离）。
+const EVADE_RNG_SEED: int = 0x45564144
+const EVADE_CHANCE_CAP: float = 0.60
+const MITIGATION_EPSILON: float = 1e-6
 ## 交互半径（切比雪夫距离）：同格或相邻格。
 const REACH_RADIUS: int = 1
 ## 动态压力曲线安全下限与默认参数（缺失 dynamic_difficulty 配置时使用）。
@@ -44,6 +53,20 @@ var _hull_max: int = 3
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _stat_modifiers: ModifierStack = ModifierStack.new()
 var _target_biases: Array[Dictionary] = []
+## —— 第 6B 棒：跨系统共享修饰器栈 / 船体受击管线状态 ——
+## 与 FloodSystem.get_stat_modifier_stack() 共享的同一引用（羁绊/家具通用修饰器），
+## 与上方危机专用 _stat_modifiers 职责分离。
+var _shared_modifiers: ModifierStack = null
+## 闪避奖励入账目标（由沙盒/独立测试组装入口注入）。
+var _economy: ScrapEconomy = null
+## 减伤/易伤积蓄池（跨日保留；正数吸收伤害，负数追加伤害）。
+var _mitigation_bank: float = 0.0
+## 每日首次受击保护是否已消耗（仅在真实进入新 Phase.DAY 时清零，读档不得清零）。
+var _daily_first_damage_used: bool = false
+## 独立播种的欧皇闪避随机流（严禁复用危机生成 _rng）。
+var _evade_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## 本次黎明是否已发生有效泡水实伤（供 _end_night 决定是否跳过过夜回血）。
+var _dawn_flood_real_damage: bool = false
 
 ## —— M2 Step 4a 复合亚线性动态夜间压力配置 ——
 var _dd_enabled: bool = true
@@ -106,6 +129,10 @@ func setup(config: Dictionary, grid: GridModel, auto_phase: bool = true, window_
 	_hull_max = maxi(ConfigLoader.get_int(crisis, "hull_max", 3), 1)
 	_hull = _hull_max
 	_rng.seed = 0x48415A41
+	_evade_rng.seed = EVADE_RNG_SEED
+	_mitigation_bank = 0.0
+	_daily_first_damage_used = false
+	_dawn_flood_real_damage = false
 	_stat_modifiers.clear()
 	_target_biases.clear()
 	_load_dynamic_difficulty_config(config)
@@ -177,17 +204,154 @@ func repair_hull(economy: ScrapEconomy) -> bool:
 	return true
 
 
-## 泡水损伤（M2 Step 2）：黎明结算时仍有分舱高水位，额外扣减船体耐久。
+## 注入共享修饰器栈（与 FloodSystem.get_stat_modifier_stack() 同一引用）。
+## 仅用于羁绊/家具通用 stat_key（船体受击管线等）；危机专用修正仍留在 _stat_modifiers。
+func bind_shared_modifier_stack(stack: ModifierStack) -> void:
+	_shared_modifiers = stack
+
+
+## set_shared_modifier_stack 语义别名（独立测试组装入口/外部接线用）。
+func set_shared_modifier_stack(stack: ModifierStack) -> void:
+	_shared_modifiers = stack
+
+
+## 当前注入的共享修饰器栈（未注入返回 null）。
+func get_shared_modifier_stack() -> ModifierStack:
+	return _shared_modifiers
+
+
+## 注入闪避奖励入账的废料经济引用（可选；未注入时闪避照常生效但不发奖励）。
+func bind_economy(economy: ScrapEconomy) -> void:
+	_economy = economy
+
+
+## 注入闪避奖励入账的废料经济引用（set 语义别名）。
+func set_economy(economy: ScrapEconomy) -> void:
+	_economy = economy
+
+
+## 共享修饰器栈求值（未注入时返回 base，保证独立旧测试行为不变）。
+func shared_eval(base_value: float, stat_key: StringName) -> float:
+	if _shared_modifiers == null:
+		return base_value
+	return _shared_modifiers.evaluate(base_value, stat_key)
+
+
+## 当前受击生效的欧皇闪避概率（已夹紧到 [0, 0.60]，供调试/自检）。
+func get_evade_chance() -> float:
+	var raw: float = shared_eval(0.0, STAT_HULL_EVADE_CHANCE)
+	if not is_finite(raw):
+		return 0.0
+	return clampf(raw, 0.0, EVADE_CHANCE_CAP)
+
+
+## 当前减伤/易伤积蓄池数值（自检只读）。
+func get_mitigation_bank() -> float:
+	return _mitigation_bank
+
+
+## 每日首次受击保护是否已消耗（自检只读）。
+func is_daily_first_damage_used() -> bool:
+	return _daily_first_damage_used
+
+
+func _hull_result(
+	raw_damage: int,
+	actual_damage: int,
+	evaded: bool,
+	first_shield_used: bool,
+	scrap_gained: int,
+	hull: int
+) -> Dictionary:
+	return {
+		"raw_damage": raw_damage,
+		"actual_damage": actual_damage,
+		"evaded": evaded,
+		"first_shield_used": first_shield_used,
+		"scrap_gained": scrap_gained,
+		"lethal": hull <= 0,
+		"hull": hull,
+	}
+
+
+## 泡水损伤（M2 Step 2）：兼容旧调用者与测试的公开包装，内部统一转发 modify_hull。
 ## 独立旧场景保留最低耐久，航程启用致命泡水时允许扣至零。
-func apply_flood_damage(amount: int) -> void:
+func apply_flood_damage(amount: int) -> Dictionary:
 	if amount <= 0:
-		return
-	if voyage_frozen:
-		return
-	_hull = maxi(_hull - amount, 0 if lethal_flood else 1)
-	if _hull == 0:
+		return _hull_result(0, 0, false, false, 0, _hull)
+	return modify_hull(-amount, &"flood", {})
+
+
+## 第 6B 棒：船体耐久统一通道。正负耐久变更全部经此入口。
+## - delta > 0：直接恢复（不超过上限），不经过闪避、首次保护与减伤池；
+## - delta < 0：按「欧皇闪避 → 每日首次免损/减半 → 常驻损耗倍率积蓄池」顺序严格结算；
+## - 致命边界：先提交 _hull 与 _survived，再广播 hull_changed。
+func modify_hull(delta: int, source: StringName = &"generic", meta: Dictionary = {}) -> Dictionary:
+	if delta == 0 or voyage_frozen:
+		return _hull_result(0, 0, false, false, 0, _hull)
+	if delta > 0:
+		_hull = clampi(_hull + delta, 1, _hull_max)
+		EventBus.hull_changed.emit(_hull, _hull_max)
+		return _hull_result(0, 0, false, false, 0, _hull)
+
+	var raw: int = -delta
+
+	# Step 1：欧皇概率反制（无每日次数锁；仅 chance > 0 时对本次受击掷骰 1 次）。
+	var chance: float = get_evade_chance()
+	if chance > 0.0 and _evade_rng.randf() < chance:
+		var bonus: int = maxi(0, roundi(shared_eval(0.0, STAT_HULL_EVADE_SCRAP_BONUS)))
+		var gained: int = 0
+		if bonus > 0:
+			if _economy != null:
+				var before_scrap: int = _economy.get_scrap()
+				_economy.add_scrap(bonus, ScrapEconomy.REASON_EVENT)
+				gained = maxi(0, _economy.get_scrap() - before_scrap)
+			EventBus.event_toast.emit("船体闪避了本次损伤，回收废料 +%d" % (gained if gained > 0 else bonus), &"")
+		return _hull_result(raw, 0, true, false, gained, _hull)
+
+	# Step 2：每日首次免损 / 减半（走 OVERRIDE 优先级，免损 priority > 减半 priority）。
+	var damage: int = raw
+	var first_shield_used: bool = false
+	if not _daily_first_damage_used:
+		var raw_first: float = shared_eval(1.0, STAT_HULL_DAILY_FIRST_MULT)
+		var first_mult: float = clampf(raw_first, 0.0, 1.0) if is_finite(raw_first) else 1.0
+		if first_mult < 1.0:
+			damage = floori(float(raw) * first_mult)
+			_daily_first_damage_used = true
+			first_shield_used = true
+			if damage <= 0:
+				EventBus.event_toast.emit("今日首次受击保护生效：本次船体损伤完全免损", &"")
+				return _hull_result(raw, 0, false, true, 0, _hull)
+			EventBus.event_toast.emit("今日首次受击保护生效：伤害 %d → %d" % [raw, damage], &"")
+
+	# Step 3：常驻损耗倍率（减伤积蓄池跨日保留）。
+	var raw_mult: float = shared_eval(1.0, STAT_HULL_DAMAGE_TAKEN_MULT)
+	var taken_mult: float = maxf(0.0, raw_mult) if is_finite(raw_mult) else 1.0
+	_mitigation_bank += float(damage) * (1.0 - taken_mult)
+	var actual: int = damage
+	if _mitigation_bank >= 1.0 - MITIGATION_EPSILON:
+		var settled: int = int(floor(_mitigation_bank + MITIGATION_EPSILON))
+		actual = maxi(0, damage - settled)
+		_mitigation_bank -= float(settled)
+	elif _mitigation_bank <= -1.0 + MITIGATION_EPSILON:
+		var settled_neg: int = int(floor(-_mitigation_bank + MITIGATION_EPSILON))
+		actual = damage + settled_neg
+		_mitigation_bank += float(settled_neg)
+	if absf(_mitigation_bank) < 1e-9:
+		_mitigation_bank = 0.0
+
+	# 致命边界：破窗允许扣至 0；其余来源遵守 lethal_flood / 最低存活钳制。
+	var floor_hull: int = 0 if (source == &"breach" or lethal_flood) else 1
+	var hull_before: int = _hull
+	_hull = maxi(_hull - actual, floor_hull)
+	if _hull <= 0:
+		_hull = 0
 		_survived = false
-	EventBus.hull_changed.emit(_hull, _hull_max)
+	if bool(meta.get("dawn", false)):
+		_dawn_flood_real_damage = actual > 0
+	if _hull != hull_before or actual > 0:
+		EventBus.hull_changed.emit(_hull, _hull_max)
+	return _hull_result(raw, actual, false, first_shield_used, 0, _hull)
 
 
 ## 扩建 / 拆除甲板后重算船体上限：
@@ -213,7 +377,11 @@ func _on_grid_changed_for_hull() -> void:
 func set_phase(new_phase: int) -> void:
 	if voyage_frozen:
 		return
+	var entering_new_day: bool = new_phase == GameCycle.Phase.DAY and _phase != GameCycle.Phase.DAY
 	_phase = new_phase
+	if entering_new_day:
+		# 仅在真实进入新 Phase.DAY 时清零；读档走 import_state，绝不经此清零。
+		_daily_first_damage_used = false
 	if new_phase == GameCycle.Phase.NIGHT:
 		_begin_night()
 		return
@@ -816,6 +984,7 @@ func get_spawn_interval() -> float:
 func _begin_night() -> void:
 	_apply_night_pressure_profile()
 	_repairs = 0
+	_dawn_flood_real_damage = false
 	if _dynamic_hull:
 		# 动态船体：血量跨昼夜延续，只做上下限保护。
 		_hull = clampi(_hull, 1, _hull_max)
@@ -830,10 +999,17 @@ func _begin_night() -> void:
 func _end_night() -> void:
 	_running = false
 	EventBus.night_report.emit(_repairs, _survived)
-	# 过夜自动回血：熬过一整夜进入结算时，船体未满则自动 +1。
-	if _dynamic_hull and not voyage_frozen and _hull < _hull_max:
+	# 过夜自动回血：熬过一整夜进入结算时，船体未满则自动 +1；
+	# 但本次黎明若已发生有效泡水实伤，则跳过回血，保证一次黎明只有一次伤害事务。
+	var real_dawn_damage: bool = _dawn_flood_real_damage
+	if _dynamic_hull and not voyage_frozen and _hull < _hull_max and not real_dawn_damage:
 		_hull = mini(_hull + 1, _hull_max)
 		EventBus.hull_changed.emit(_hull, _hull_max)
+
+
+## 本次黎明是否发生了有效泡水实伤（自检只读）。
+func had_real_dawn_flood_damage() -> bool:
+	return _dawn_flood_real_damage
 
 
 ## 立即清空并销毁所有残余危机及其视觉节点（结算 / 白昼清场用）。
@@ -884,11 +1060,8 @@ func _tick_hazards(delta: float) -> void:
 
 
 func _breach(hazard: Interactable) -> void:
-	_hull -= 1
-	if _hull <= 0:
-		_hull = 0
-		_survived = false
-	EventBus.hull_changed.emit(_hull, _hull_max)
+	# 统一走受击管线（破窗允许扣至 0）；即使免伤也必须结算危机，防止反复触发。
+	modify_hull(-1, &"breach", {"hazard": hazard.get_kind() if hazard != null else &""})
 	_resolve(hazard, OUTCOME_BREACHED)
 
 
@@ -1128,7 +1301,9 @@ func export_state() -> Dictionary:
 		entries.append([String(hazard.get_kind()), cell.x, cell.y, hazard.get_progress(), _ages.get(hazard.get_instance_id(), 0.0)])
 	return {"active": entries, "phase": _phase, "running": _running, "survived": _survived,
 		"hull": _hull, "repairs": _repairs, "timer": _spawn_timer, "index": _spawn_index,
-		"rng": str(_rng.state), "serial": _hazard_serial}
+		"rng": str(_rng.state), "serial": _hazard_serial,
+		"mitigation_bank": _mitigation_bank, "daily_first_damage_used": _daily_first_damage_used,
+		"evade_rng_state": str(_evade_rng.state)}
 
 
 func import_state(data: Dictionary, legacy_windows := false) -> void:
@@ -1141,6 +1316,19 @@ func import_state(data: Dictionary, legacy_windows := false) -> void:
 	_spawn_timer = data.timer
 	_spawn_index = int(data.index)
 	_rng.state = int(data.rng)
+	# 第 6B 棒新增字段：全部按可选字段读取，旧档缺省安全回退，读档绝不经 set_phase 清零。
+	var raw_bank: Variant = data.get("mitigation_bank", 0.0)
+	_mitigation_bank = float(raw_bank) if (raw_bank is int or raw_bank is float) and is_finite(float(raw_bank)) else 0.0
+	var raw_first: Variant = data.get("daily_first_damage_used", false)
+	_daily_first_damage_used = raw_first if raw_first is bool else false
+	var raw_evade: Variant = data.get("evade_rng_state", null)
+	if raw_evade is String and not (raw_evade as String).strip_edges().is_empty():
+		_evade_rng.state = int(raw_evade as String)
+	elif raw_evade is int or raw_evade is float:
+		_evade_rng.state = int(raw_evade)
+	else:
+		_evade_rng.seed = EVADE_RNG_SEED
+	_dawn_flood_real_damage = false
 	_hazard_serial = maxi(0, int(data.serial) - data.active.size())
 	for entry: Array in data.active:
 		var kind := StringName(entry[0])

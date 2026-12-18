@@ -564,14 +564,10 @@ func _execute_effect(eff: Dictionary, event_id_str: String, opt_id_str: String, 
 		EventCardRegistry.EFF_MODIFY_HULL:
 			if _hazards != null:
 				var delta: int = int(params.get("delta", 0))
-				if delta < 0:
-					_hazards.apply_flood_damage(-delta)
-				elif delta > 0:
-					var cur_hull: int = _hazards.get_hull()
-					var max_hull: int = _hazards.get_hull_max()
-					var next_hull: int = clampi(cur_hull + delta, 1, max_hull)
-					_hazards.set("_hull", next_hull)
-					EventBus.hull_changed.emit(next_hull, max_hull)
+				if delta != 0:
+					# 正负耐久变更统一走 modify_hull（正向恢复不经闪避/首次保护/减伤池；
+					# 负向遵守原 lethal_flood / 致命规则；若已沉船/冻结则在循环处立即终止后续效果）。
+					_hazards.modify_hull(delta, &"event", {"event_id": event_id_str, "option_id": opt_id_str})
 		EventCardRegistry.EFF_ADD_TEMP_MODIFIER:
 			var target: String = str(params.get("target", "")).to_lower()
 			var stat_key: String = str(params.get("stat_key", ""))

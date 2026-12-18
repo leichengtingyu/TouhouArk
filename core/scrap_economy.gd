@@ -17,6 +17,13 @@ const REASON_NIGHT_REPAIR: StringName = &"night_repair"
 const REASON_NIGHT_SURVIVE: StringName = &"night_survive"
 const REASON_HULL_REPAIR: StringName = &"hull_repair"
 const REASON_EVENT: StringName = &"event"
+## 第 6B 棒：日结算额外废料奖励（享受 scrap_gain_mult）。
+const REASON_DAILY_BONUS: StringName = &"daily_bonus"
+
+## 正向产出倍率白名单（仅这些正向收入享受 scrap_gain_mult）。
+const GAIN_MULT_REASONS: Array[StringName] = [
+	&"event", &"night_repair", &"night_survive", &"daily_bonus",
+]
 
 var _scrap: int = 0
 var _spirit_jade: int = 0
@@ -26,6 +33,9 @@ var _repair_cap: int = DEFAULT_REPAIR_CAP
 var _repair_earned: int = 0
 var _per_repair: int = 0
 var _survive_night: int = 0
+## 第 6B 棒：与 FloodSystem.get_stat_modifier_stack() 共享的同一修饰器栈引用。
+## 严禁反向依赖 CrewSystem 或自行复制羁绊效果，只做纯求值。
+var _shared_modifiers: ModifierStack = null
 
 
 ## 读取 M2 配置并接管夜间奖励。enabled = false 时只做记账不发奖励。
@@ -113,12 +123,70 @@ func spend_scrap(cost: int, reason: StringName) -> bool:
 	return true
 
 
-## 加废料。
-func add_scrap(amount: int, reason: StringName) -> void:
+## 注入共享修饰器栈（与 FloodSystem.get_stat_modifier_stack() 同一引用）。
+func bind_shared_modifier_stack(stack: ModifierStack) -> void:
+	_shared_modifiers = stack
+
+
+## set_shared_modifier_stack 语义别名（独立测试组装入口/外部接线用）。
+func set_shared_modifier_stack(stack: ModifierStack) -> void:
+	_shared_modifiers = stack
+
+
+## 当前注入的共享修饰器栈（未注入返回 null）。
+func get_shared_modifier_stack() -> ModifierStack:
+	return _shared_modifiers
+
+
+## 共享修饰器栈求值（未注入时返回 base）。
+func shared_eval(base_value: float, stat_key: StringName) -> float:
+	if _shared_modifiers == null:
+		return base_value
+	return _shared_modifiers.evaluate(base_value, stat_key)
+
+
+## 统一建造报价：base_cost <= 0 免费；> 0 时按 scrap_cost_mult 求值并至少为 1。
+## 仅作用于约定的建造支出，事件扣款与船体维修保持独立协议。
+func quote_build_cost(base_cost: int) -> int:
+	if base_cost <= 0:
+		return 0
+	var mult: float = shared_eval(1.0, &"scrap_cost_mult")
+	if not is_finite(mult):
+		mult = 1.0
+	mult = maxf(mult, 0.0)
+	return maxi(1, roundi(float(base_cost) * mult))
+
+
+func _is_gain_mult_reason(reason: StringName) -> bool:
+	return GAIN_MULT_REASONS.has(reason)
+
+
+## 计算正向收入经 scrap_gain_mult 后的实际入账额（非白名单原样返回）。
+func _compute_gain_amount(amount: int, reason: StringName) -> int:
+	if amount <= 0:
+		return 0
+	if not _is_gain_mult_reason(reason):
+		return amount
+	var mult: float = shared_eval(1.0, &"scrap_gain_mult")
+	if not is_finite(mult):
+		mult = 1.0
+	mult = maxf(mult, 0.0)
+	return maxi(0, roundi(float(amount) * mult))
+
+
+func _credit_scrap(amount: int, reason: StringName) -> void:
 	if amount <= 0:
 		return
 	_scrap += amount
 	EventBus.scrap_changed.emit(_scrap, amount, reason)
+
+
+## 加废料。白名单来源（事件/抢修/过夜/日结算额外）享受正向产出倍率；
+## REASON_REFUND / REASON_INITIAL / 建造失败回滚等绝不乘倍率。
+func add_scrap(amount: int, reason: StringName) -> void:
+	if amount <= 0:
+		return
+	_credit_scrap(_compute_gain_amount(amount, reason), reason)
 
 
 func get_night_repair_scrap() -> int:
@@ -137,9 +205,14 @@ func _on_hazard_resolved(_kind: StringName, _cell: Vector2i, outcome: StringName
 	if not _enabled:
 		return
 	if outcome == &"repaired":
-		var reward: int = mini(_per_repair, _repair_cap - _repair_earned)
-		_repair_earned += reward
-		add_scrap(reward, REASON_NIGHT_REPAIR)
+		# 先按 scrap_gain_mult 算实际奖励，再按剩余额度截断；记入 _repair_earned 的必须是真实入账值。
+		var computed: int = _compute_gain_amount(_per_repair, REASON_NIGHT_REPAIR)
+		var headroom: int = maxi(_repair_cap - _repair_earned, 0)
+		var credited: int = mini(computed, headroom)
+		if credited <= 0:
+			return
+		_repair_earned += credited
+		_credit_scrap(credited, REASON_NIGHT_REPAIR)
 
 
 func _on_night_report(_repairs: int, survived: bool) -> void:
@@ -148,6 +221,11 @@ func _on_night_report(_repairs: int, survived: bool) -> void:
 	# 战报仍表示船体存活，跳过只取消过夜奖励。
 	if survived and (_cycle == null or not _cycle.was_night_skipped):
 		add_scrap(_survive_night, REASON_NIGHT_SURVIVE)
+		# 日结算额外废料：沿用存活且未跳夜的奖励条件，bonus > 0 才入账（享受 scrap_gain_mult）。
+		var raw_bonus: float = shared_eval(0.0, &"scrap_daily_bonus")
+		var bonus: int = maxi(0, roundi(raw_bonus)) if is_finite(raw_bonus) else 0
+		if bonus > 0:
+			add_scrap(bonus, REASON_DAILY_BONUS)
 
 
 ## —— 纯数据序列化（为长局巨舰存档预留）——

@@ -512,7 +512,8 @@ func check_expand_deck(deck_index: int, column: int) -> StringName:
 
 
 ## 执行同层横向扩建：铺 1×2 甲板并让舷窗自动外推。
-func apply_expand_deck(deck_index: int, column: int, notify := true) -> bool:
+## paid_cost >= 0 时把实际付掉（折后）的废料写入 DeckRegistry.Segment.cost，拆除按实付退款。
+func apply_expand_deck(deck_index: int, column: int, notify := true, paid_cost := -1) -> bool:
 	if check_expand_deck(deck_index, column) != OK:
 		return false
 	var deck: DeckInfo = _deck_at(deck_index)
@@ -524,7 +525,7 @@ func apply_expand_deck(deck_index: int, column: int, notify := true) -> bool:
 	]
 	for cell: Vector2i in cells:
 		_grid.set_cell_type(cell, GridModel.CellType.FLOOR)
-	_registry.add_segment(KIND_HORIZONTAL, cells, get_cost_expand(column), deck_index, column)
+	_registry.add_segment(KIND_HORIZONTAL, cells, paid_cost if paid_cost >= 0 else get_cost_expand(column), deck_index, column)
 	_registry.add_built_column(deck.index, column)
 	_refresh_windows()
 	reconcile_external_mounts()
@@ -556,10 +557,13 @@ func check_build_ladder(cell: Vector2i) -> StringName:
 	return OK
 
 
-func apply_build_ladder(cell: Vector2i) -> bool:
+func apply_build_ladder(cell: Vector2i, paid_cost := -1) -> bool:
 	if check_build_ladder(cell) != OK:
 		return false
-	_grid.ladders[ladder_head(cell)] = true
+	var head: Vector2i = ladder_head(cell)
+	_grid.ladders[head] = true
+	if paid_cost >= 0:
+		_grid.set_ladder_paid_scrap(head, paid_cost)
 	return true
 
 
@@ -601,7 +605,7 @@ func check_build_upper_deck(deck_index: int, column: int) -> StringName:
 	return OK
 
 
-func apply_build_upper_deck(deck_index: int, column: int, notify := true) -> bool:
+func apply_build_upper_deck(deck_index: int, column: int, notify := true, paid_cost := -1) -> bool:
 	if check_build_upper_deck(deck_index, column) != OK:
 		return false
 	var deck: DeckInfo = _deck_at(deck_index)
@@ -610,7 +614,7 @@ func apply_build_upper_deck(deck_index: int, column: int, notify := true) -> boo
 	var cells: Array[Vector2i] = [Vector2i(column, deck.window_row), Vector2i(column, deck.floor_row)]
 	for cell in cells:
 		_grid.set_cell_type(cell, GridModel.CellType.FLOOR)
-	_registry.add_segment(KIND_UPPER, cells, get_cost_upper(deck_index, column), deck_index, column)
+	_registry.add_segment(KIND_UPPER, cells, paid_cost if paid_cost >= 0 else get_cost_upper(deck_index, column), deck_index, column)
 	_registry.add_built_column(deck_index, column)
 	_refresh_windows()
 	reconcile_external_mounts()
@@ -653,18 +657,25 @@ func _occupants_allow_platform(cell: Vector2i) -> bool:
 	return true
 
 
-func apply_build_platform(cell: Vector2i) -> bool:
+func apply_build_platform(cell: Vector2i, paid_cost := -1) -> bool:
 	if check_build_platform(cell) != OK:
 		return false
-	return _grid.set_platform(platform_target(cell), true)
+	var head: Vector2i = platform_target(cell)
+	if not _grid.set_platform(head, true):
+		return false
+	if paid_cost >= 0:
+		_grid.set_platform_paid_scrap(head, paid_cost)
+	return true
 
 
 func platform_removal(head: Vector2i) -> Dictionary:
 	var reason := ERR_NO_TARGET
 	if _grid.is_platform(head):
 		reason = &"move_furniture" if _grid.is_occupied(head) else OK
+	var paid: int = _grid.get_platform_paid_scrap(head)
+	var base_cost: int = paid if paid >= 0 else _cost_platform
 	return {"type": REMOVE_PLATFORM, "reason": reason,
-		"cost": _cost_platform, "refund": floori(_cost_platform * _refund_platform_rate)}
+		"cost": _cost_platform, "refund": floori(float(base_cost) * _refund_platform_rate)}
 
 
 func remove_platform(head: Vector2i) -> bool:
@@ -789,7 +800,8 @@ func get_removal_info(cell: Vector2i) -> Dictionary:
 		info["type"] = REMOVE_FURNITURE
 		info["reason"] = OK
 		info["cost"] = _furniture_cost(target.block_type)
-		info["refund"] = get_furniture_refund(target.block_type)
+		# 实付优先（-1 旧档哨兵回退卡表原价）；合法实付 0 按 0 退。
+		info["refund"] = target.paid_scrap if target.paid_scrap >= 0 else get_furniture_refund(target.block_type)
 		info["occupant_ids"] = [target.id]
 		return info
 
@@ -797,13 +809,17 @@ func get_removal_info(cell: Vector2i) -> Dictionary:
 		info.head = ladder_head(cell)
 		info.type = REMOVE_LADDER
 		info.cost = _cost_ladder
-		info.refund = floori(_cost_ladder * _refund_ladder_rate)
+		var ladder_paid: int = _grid.get_ladder_paid_scrap(info.head)
+		var ladder_base: int = ladder_paid if ladder_paid >= 0 else _cost_ladder
+		info.refund = floori(float(ladder_base) * _refund_ladder_rate)
 		info.reason = OK
 		return info
 	if _grid.is_cantilever(cell):
 		info["type"] = REMOVE_CANTILEVER
 		info["cost"] = get_cost_cantilever()
-		info["refund"] = floori(float(get_cost_cantilever()) * _refund_cantilever_rate)
+		var cantilever_paid: int = _grid.get_cantilever_paid_scrap(cell)
+		var cantilever_base: int = cantilever_paid if cantilever_paid >= 0 else get_cost_cantilever()
+		info["refund"] = floori(float(cantilever_base) * _refund_cantilever_rate)
 		info["reason"] = ERR_CANTILEVER_CHAIN if _has_outer_cantilever(cell) else OK
 		return info
 	# 归一化：点击甲板任意一格都映射到该层登记键 (x, y_bottom)。
@@ -880,6 +896,8 @@ func apply_remove_at(cell: Vector2i, notify := true) -> Dictionary:
 
 	if removal_type == REMOVE_LADDER:
 		info.removed = _grid.ladders.erase(info.head)
+		if info.removed:
+			_grid.set_ladder_paid_scrap(info.head, -1)
 		return info
 	if removal_type == REMOVE_CANTILEVER:
 		info.removed = _grid.set_cantilever(cell, false)
@@ -1230,10 +1248,14 @@ func check_build_cantilever(cell: Vector2i) -> StringName:
 	return OK
 
 
-func apply_build_cantilever(cell: Vector2i) -> bool:
+func apply_build_cantilever(cell: Vector2i, paid_cost := -1) -> bool:
 	if check_build_cantilever(cell) != OK:
 		return false
-	return _grid.set_cantilever(cell, true)
+	if not _grid.set_cantilever(cell, true):
+		return false
+	if paid_cost >= 0:
+		_grid.set_cantilever_paid_scrap(cell, paid_cost)
+	return true
 
 
 func _has_outer_cantilever(cell: Vector2i) -> bool:
@@ -1251,9 +1273,11 @@ func cantilever_removal_info(cell: Vector2i) -> Dictionary:
 	var reason: StringName = ERR_NO_TARGET
 	if _grid != null and _grid.is_cantilever(cell):
 		reason = ERR_CANTILEVER_CHAIN if _has_outer_cantilever(cell) else OK
+	var paid: int = _grid.get_cantilever_paid_scrap(cell) if _grid != null else -1
+	var base_cost: int = paid if paid >= 0 else get_cost_cantilever()
 	return {"type": REMOVE_CANTILEVER, "reason": reason,
 		"cost": get_cost_cantilever(),
-		"refund": floori(float(get_cost_cantilever()) * _refund_cantilever_rate)}
+		"refund": floori(float(base_cost) * _refund_cantilever_rate)}
 
 
 func remove_cantilever(cell: Vector2i) -> bool:

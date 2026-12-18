@@ -3616,3 +3616,36 @@ func restore_phase(phase: int, surged: Array) -> void:
 
 func export_surged_windows() -> Array:
 	return _surged_windows.keys().map(func(p: Vector2i) -> Array: return [p.x, p.y])
+
+
+## 第 6B 棒 BUILD_UNDO：导出不随 Ctrl+Z 回滚的水电每日状态。
+func export_undo_daily_state() -> Dictionary:
+	return {
+		"auto_reset_used_today": _auto_reset_used_today,
+		"trip_delay_timers": _trip_delay_timers.duplicate(),
+	}
+
+
+## 第 6B 棒 BUILD_UNDO：撤销恢复网格/水位后，保留当前 auto_reset_used_today，
+## 且 trip_delay_timers 仅保留存续（仍是电源设备）且仍满足延时条件的当前计时。
+func restore_undo_daily_state(state: Dictionary) -> void:
+	_auto_reset_used_today = maxi(0, int(state.get("auto_reset_used_today", _auto_reset_used_today)))
+	_trip_delay_timers.clear()
+	_trip_delay_decrement_step.clear()
+	var kept: Variant = state.get("trip_delay_timers", null)
+	if not (kept is Dictionary):
+		return
+	var kept_map: Dictionary = kept as Dictionary
+	for key_var: Variant in kept_map.keys():
+		if not (key_var is Vector2i):
+			continue
+		var key: Vector2i = key_var as Vector2i
+		var sec_raw: Variant = kept_map[key_var]
+		if not (sec_raw is int or sec_raw is float):
+			continue
+		var sec_f: float = float(sec_raw)
+		if not is_finite(sec_f) or sec_f <= 0.0:
+			continue
+		if not _sources.has(key) or circuit_state(key) != 0:
+			continue
+		_trip_delay_timers[key] = sec_f
