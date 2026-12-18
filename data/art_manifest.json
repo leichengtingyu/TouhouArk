@@ -20,7 +20,8 @@
   },
   "hull_ornaments": {
     "hull_bow_ornament": "res://assets/sprites/hull/hull_bow_ornament.png",
-    "hull_stern_ornament": "res://assets/sprites/hull/hull_stern_ornament.png"
+    "hull_stern_ornament": "res://assets/sprites/hull/hull_stern_ornament.png",
+    "hull_keel_hd": "res://assets/sprites/hull/hull_keel_hd.png"
   },
   "event_illustrations": {
     "evt_crew_reimu_arrival": "res://assets/sprites/events/evt_crew_reimu_arrival.png",

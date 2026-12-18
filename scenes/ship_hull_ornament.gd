@@ -2,13 +2,19 @@ extends Node2D
 ## 锚点取含外舷窗的网格包围盒下角。绘制层在所有格子之后，内侧一格承接窗下龙骨。
 
 const UNIT := 64.0
+## 总览取景留白与海面漂浮物间距（1× 逻辑像素）。贴图绘制宽度不再由它决定（改按自然宽高比）。
+## 新版外挂实际外伸量更大（船尾 171 / 船头 193），超出此留白；为保持既定总览缩放不在此放大。
 const REACH := 88.0
 ## 左侧船尾弧形木壳内侧边缘向主船舱中轴方向微移的像素（压进 1 楼最左深棕外墙竖边框背后，消除透光竖缝）。
 const STERN_INNER_TUCK_PX := 4.0
+## 外挂绘制高度：上沿 140 + 底龙骨厚，底缘与龙骨底缘（龙骨顶 + KEEL_HEIGHT）齐平，消除船尾 12px / 船头 4px 台阶。
+const ORNAMENT_TOP := 140.0
+const ORNAMENT_HEIGHT := 140.0 + CabinEdgesView.KEEL_HEIGHT
 ## 红白吃水刻度：整体略微上移并向船腹内收，逐段用船壳贴图 alpha 轮廓做边界约束。
+## 间距按新版船壳收窄：船头红舷缘占局部 y -70.5 ~ -52.5，9 段须全部落在舷缘下方的木板上。
 const DRAFT_MARK_COUNT := 9
 const DRAFT_MARK_TOP_Y := -2.0
-const DRAFT_MARK_STEP := 10.0
+const DRAFT_MARK_STEP := 5.5
 const DRAFT_MARK_BOW_X := 17.0
 const DRAFT_MARK_STERN_X := -36.0
 const DRAFT_MARK_SAMPLES := 5
@@ -87,9 +93,19 @@ func _cache_hull_alpha(is_bow: bool, texture: Texture2D) -> void:
 		_hull_alpha_images[is_bow] = image
 
 
-## 船首/船尾外饰贴图的 64px 局部绘制矩形（底缘预留 20px 入水）。
+## 外挂贴图按绘制高度等比换算的 1× 逻辑宽度；缺图回退到程序化木壳时沿用旧占位宽度。
+func _ornament_width(is_bow: bool) -> float:
+	var texture: Texture2D = bow_texture if is_bow else stern_texture
+	if texture == null or texture.get_height() <= 0:
+		return UNIT + REACH
+	return ORNAMENT_HEIGHT * float(texture.get_width()) / float(texture.get_height())
+
+
+## 船首/船尾外饰贴图的 64px 局部绘制矩形：高度恒为上沿 140 + 龙骨厚，宽度随贴图自然宽高比。
+## 接缝侧固定不动（船尾右缘恒在锚点 +UNIT、船头左缘恒在锚点 -UNIT），多出的宽度向船外延伸，不压扁贴图。
 func _ornament_local_rect(is_bow: bool) -> Rect2:
-	return Rect2(-UNIT if is_bow else -REACH, -140.0, UNIT + REACH, 160.0)
+	var width := _ornament_width(is_bow)
+	return Rect2(-UNIT if is_bow else UNIT - width, -ORNAMENT_TOP, width, ORNAMENT_HEIGHT)
 
 
 ## 外饰贴图绘制原点相对刻度锚点的局部偏移（船尾向右内收数像素）。
@@ -285,7 +301,7 @@ func _ornament_origin(is_bow: bool, anchor: Vector2) -> Vector2:
 ## 船首/船尾外饰贴图当前世界绘制矩形（自检用）。
 func get_hull_ornament_draw_rect(is_bow: bool) -> Rect2:
 	var origin: Vector2 = _ornament_origin(is_bow, base_anchor(is_bow))
-	var local := Rect2(-UNIT if is_bow else -REACH, -140, UNIT + REACH, 160)
+	var local: Rect2 = _ornament_local_rect(is_bow)
 	return Rect2(origin + local.position * _scale, local.size * _scale)
 
 
@@ -296,7 +312,7 @@ func _draw() -> void:
 		var anchor := _ornament_origin(is_bow, base_anchor(is_bow))
 		var texture := bow_texture if is_bow else stern_texture
 		if texture != null:
-			# 两张 PNG 均按屏幕朝向绘制，底部预留 20/160 给入水部分；船尾内侧贴进外墙立柱背后。
+			# 两张 PNG 均按屏幕朝向绘制，底缘落在龙骨底缘；船尾内侧贴进外墙立柱背后。
 			draw_set_transform(anchor, 0.0, Vector2.ONE * _scale)
 			draw_texture_rect(texture, _ornament_local_rect(is_bow), false)
 		else:

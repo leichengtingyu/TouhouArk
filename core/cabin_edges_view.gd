@@ -5,11 +5,9 @@ const SLIDE_TIME := 0.15
 const RADIUS := 0.48
 const THICKNESS := 8.0
 const KEEL_HEIGHT := 24.0
-## 精准裁切 hull_keel 贴图中的深色重木与重型铁箍有效段；左右两端护角不进入裁切。
-## 只取中央单道铁箍与两侧深木，彻底避开贴图两端的斜向铁质护角。
-const KEEL_CROP_LEFT := 46.0
-const KEEL_CROP_WIDTH := 38.0
-const KEEL_CROP_TOP := 64.0
+## 2× 高清底龙骨（高度 48 = 2 × KEEL_HEIGHT，横向无缝平铺段）：整张贴图按 KEEL_HEIGHT 绘制，
+## 不再裁切放大 batch1/hull_keel.png 的 38×14.25 局部。登记于 art_manifest.json 的 hull_ornaments.hull_keel_hd。
+const KEEL_HD_TEXTURE := "res://assets/sprites/hull/hull_keel_hd.png"
 const FLOOR_SURFACE_INSET := 6.0
 const KEEL_TINT_DEFAULT := Color("e0c9a6")
 var grid: GridModel
@@ -34,7 +32,16 @@ func setup(model: GridModel, slots: Dictionary, entries: Dictionary) -> void:
 		var source := Image.load_from_file(path)
 		if source != null and not source.is_empty():
 			texture = ImageTexture.create_from_image(source)
-	keel = entries.get(slots.keel, {}).get("texture")
+	keel = _load_keel_texture()
+
+
+## 底龙骨固定使用高清平铺段（与船首/船尾外挂同批登记）；不再读取 sprites.hull_keel 指向的 batch1 旧图。
+func _load_keel_texture() -> Texture2D:
+	var ornaments: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json").get("hull_ornaments", {}) as Dictionary
+	var path: String = str(ornaments.get("hull_keel_hd", KEEL_HD_TEXTURE))
+	if path.is_empty() or not ResourceLoader.exists(path, "Texture2D"):
+		return null
+	return ResourceLoader.load(path, "Texture2D") as Texture2D
 
 
 ## 由海面配置传入的暗暖木色调制，使底龙骨与船首/船尾暗木船壳融合。
@@ -105,10 +112,11 @@ func keel_rect(x: int) -> Rect2:
 	return Rect2(x * grid.cell_size, (grid.cell_y(0) + 1) * grid.cell_size, grid.cell_size, KEEL_HEIGHT)
 
 
-## 当前底龙骨贴图裁切段（自检与调参用）。
+## 当前底龙骨贴图取样段（自检与调参用）：高清图整张绘制，取样段即整张贴图。
 func keel_crop_rect() -> Rect2:
-	var crop_height: float = KEEL_CROP_WIDTH * KEEL_HEIGHT / float(maxi(grid.cell_size, 1))
-	return Rect2(KEEL_CROP_LEFT, KEEL_CROP_TOP, KEEL_CROP_WIDTH, crop_height)
+	if keel == null:
+		return Rect2()
+	return Rect2(Vector2.ZERO, keel.get_size())
 
 
 func _draw_trim() -> void:

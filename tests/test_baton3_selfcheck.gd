@@ -15,6 +15,7 @@ func _run() -> void:
 	await get_tree().process_frame
 	_test_single_layer_draft_visual()
 	_test_visual_polish()
+	_test_ornament_seam_alignment()
 	_test_water_fx()
 	_test_pour_sources_follow_opened_h_edges()
 	_test_open_h_edge_gravity_refill()
@@ -99,13 +100,9 @@ func _test_single_layer_draft_visual() -> void:
 	_check(window_cell.x >= 0 and mask_image.get_pixel(window_cell.x, window_cell.y + grid.top_extent).g > 0.5,
 		"porthole glass remains marked in the sea mask")
 
-	# 底龙骨中央裁切与暗暖色融合，彻底避开两端三角/梯形护角。
+	# 底龙骨：2× 高清横向无缝平铺段整张绘制（不再裁切放大 batch1 旧图），并与暗暖色调融合。
 	var edges: CabinEdgesView = g._view.edges
-	var crop: Rect2 = edges.keel_crop_rect()
-	var source_size: Vector2 = edges.keel.get_size()
-	_check(crop.position.x >= 30.0 and crop.end.x <= source_size.x - 30.0,
-		"keel crop is taken from the central strap only, excluding both end guards")
-	_check(crop.size.x <= source_size.x * 0.35, "keel crop width stays within the central third")
+	_check_keel_hd(g, "single-layer")
 	_check(edges.get_keel_tint().r < 0.95 and edges.get_keel_tint().r > edges.get_keel_tint().b,
 		"keel tint is slightly darkened and warmed")
 	var marks_metrics: Dictionary = g.hull.get_draft_mark_metrics()
@@ -196,20 +193,13 @@ func _test_visual_polish() -> void:
 	var cell_size: int = grid.cell_size
 	var single_sink_before: float = ops.physics.get_max_sink_px()
 
-	# 底龙骨：精准裁切重木/铁箍段、20~24px、无两端护角，并与船首/船尾底缘衔接。
+	# 底龙骨：2× 高清横向无缝平铺段整张绘制、20~24px，并与船首/船尾底缘衔接。
 	var edges: CabinEdgesView = view.edges
 	_check(edges != null and edges.keel != null, "hull_keel texture loaded")
 	if edges != null and edges.keel != null:
-		var crop: Rect2 = edges.keel_crop_rect()
-		var source_size: Vector2 = edges.keel.get_size()
 		_check(CabinEdgesView.KEEL_HEIGHT >= 20.0 and CabinEdgesView.KEEL_HEIGHT <= 24.0, "keel thickness within 20~24px")
 		_check(edges.keel_rect(5).size.y >= 20.0 and edges.keel_rect(5).size.y <= 24.0, "keel render height within 20~24px")
-		_check(crop.position.x >= 30.0 and crop.end.x <= source_size.x - 30.0, "keel crop removes both trapezoid ears")
-		_check(crop.position.y >= 44.0 and crop.end.y <= source_size.y, "keel crop selects heavy timber/iron band, not light top planks")
-		var image: Image = edges.keel.get_image()
-		var old_top_luma: float = _average_luma(image, Rect2i(0, 0, int(source_size.x), 48))
-		var crop_luma: float = _average_luma(image, Rect2i(int(crop.position.x), int(crop.position.y), int(crop.size.x), int(crop.size.y)))
-		_check(image != null and crop_luma < old_top_luma, "crop segment is darker/heavier than old top plank strip")
+		_check_keel_hd(g, "visual")
 		var first_col: int = 0
 		var last_col: int = -1
 		for x in grid.width:
@@ -234,50 +224,67 @@ func _test_visual_polish() -> void:
 	_check(not ornament_source.contains("draw_colored_polygon(join") and not ornament_source.contains("Vector2(-42, 1)"),
 		"programmatic trapezoid corner guards at both keel ends are fully removed")
 
-	# 外挂吃水刻度 UV 归一化：1×（152×160）与 2×（304×328）贴图映射到同一逻辑世界坐标，且无越界采样。
+	# 外挂绘制矩形：高度恒为 140 + KEEL_HEIGHT，宽度按贴图自然宽高比等比换算，接缝侧边缘固定（不再硬编码 152×160）。
+	var rect_ok: bool = true
+	for is_bow: bool in [true, false]:
+		var local_rect: Rect2 = g.hull.call("_ornament_local_rect", is_bow)
+		var side_texture: Texture2D = g.hull.bow_texture if is_bow else g.hull.stern_texture
+		var tex_size := Vector2(side_texture.get_width(), side_texture.get_height())
+		var seam_x: float = local_rect.end.x if not is_bow else local_rect.position.x
+		var seam_expect: float = float(g.hull.UNIT) if not is_bow else -float(g.hull.UNIT)
+		var side_ok: bool = (is_equal_approx(local_rect.size.x / local_rect.size.y, tex_size.x / tex_size.y)
+			and is_equal_approx(local_rect.size.y, 140.0 + CabinEdgesView.KEEL_HEIGHT)
+			and is_equal_approx(local_rect.position.y, -140.0)
+			and is_equal_approx(seam_x, seam_expect))
+		rect_ok = rect_ok and side_ok
+	_check(rect_ok, "ornament draw rect keeps the texture aspect ratio at height 140 + KEEL_HEIGHT with a fixed seam edge")
+
+	# 外挂吃水刻度 UV 归一化：同一逻辑坐标在 1×（逻辑尺寸）与 2×（实际贴图）下映射到同一 UV，且无越界采样。
 	var uv_map_ok: bool = true
 	var uv_bounds_ok: bool = true
 	for is_bow: bool in [true, false]:
-		for probe: Vector2 in [Vector2(17, -2), Vector2(17, -82), Vector2(-36, -2), Vector2(-36, -82), Vector2(0, -40)]:
+		var uv_texture: Texture2D = g.hull.bow_texture if is_bow else g.hull.stern_texture
+		var uv_tex_size := Vector2(uv_texture.get_width(), uv_texture.get_height())
+		for probe: Vector2 in [Vector2(17, -2), Vector2(17, -62), Vector2(-36, -2), Vector2(-36, -62), Vector2(0, -40)]:
 			var uv: Vector2 = g.hull.get_draft_mark_uv(is_bow, probe)
-			var px1: Vector2 = g.hull.get_draft_mark_source_pixel(is_bow, probe, Vector2(152, 160))
-			var px2: Vector2 = g.hull.get_draft_mark_source_pixel(is_bow, probe, Vector2(304, 328))
-			if not uv.is_equal_approx(px1 / Vector2(152, 160)) or not uv.is_equal_approx(px2 / Vector2(304, 328)):
+			var px1: Vector2 = g.hull.get_draft_mark_source_pixel(is_bow, probe, uv_tex_size * 0.5)
+			var px2: Vector2 = g.hull.get_draft_mark_source_pixel(is_bow, probe, uv_tex_size)
+			if not uv.is_equal_approx(px1 / (uv_tex_size * 0.5)) or not uv.is_equal_approx(px2 / uv_tex_size):
+				uv_map_ok = false
+			if not px2.is_equal_approx(px1 * 2.0):
 				uv_map_ok = false
 			if uv.x < 0.0 or uv.x > 1.0 or uv.y < 0.0 or uv.y > 1.0:
 				uv_bounds_ok = false
-			if not is_equal_approx(px2.x, px1.x * 2.0) or not is_equal_approx(px2.y, px1.y * (328.0 / 160.0)):
-				uv_map_ok = false
 	_check(uv_map_ok, "draft mark UV mapping is resolution independent for 1x and 2x textures")
 	_check(uv_bounds_ok, "draft mark UV probes stay in normalized bounds")
-	var stern_probe_uv: Vector2 = g.hull.get_draft_mark_uv(false, Vector2(-36, -2))
+	# 船尾取样含 STERN_INNER_TUCK_PX 原点偏移：期望 UV 按贴图自然宽度独立推算。
+	var stern_texture: Texture2D = g.hull.stern_texture
+	var stern_tex_size := Vector2(stern_texture.get_width(), stern_texture.get_height())
+	var stern_width: float = (140.0 + CabinEdgesView.KEEL_HEIGHT) * stern_tex_size.x / stern_tex_size.y
 	var tuck: float = float(g.hull.STERN_INNER_TUCK_PX)
-	var expected_stern_uv := Vector2((-36.0 - tuck + float(g.hull.REACH)) / (float(g.hull.UNIT) + float(g.hull.REACH)), (-2.0 + 140.0) / 160.0)
-	_check(stern_probe_uv.is_equal_approx(expected_stern_uv),
+	var expected_stern_uv := Vector2(
+		(-36.0 - tuck - (float(g.hull.UNIT) - stern_width)) / stern_width,
+		(-2.0 + 140.0) / (140.0 + CabinEdgesView.KEEL_HEIGHT))
+	_check(g.hull.get_draft_mark_uv(false, Vector2(-36, -2)).is_equal_approx(expected_stern_uv),
 		"stern draft mark sampling includes STERN_INNER_TUCK_PX origin offset")
+	# 1× 与 2× 船壳贴图（同一不透明占位形状）下，吃水刻度 alpha 采样结论一致，且越界像素被拒绝。
 	var original_alpha_images: Dictionary = g.hull._hull_alpha_images.duplicate()
-	var probe_tex_1x: ImageTexture = _make_draft_probe_texture(Vector2i(152, 160))
-	g.hull.call("_cache_hull_alpha", true, probe_tex_1x)
-	g.hull.call("_cache_hull_alpha", false, probe_tex_1x)
 	var sample_probes: Array = [Vector2(0, -40), Vector2(17, -2), Vector2(60, -50), Vector2(-36, -2), Vector2(-70, -130), Vector2(1000, -50)]
-	var samples_1x: Array[bool] = []
-	for is_bow: bool in [true, false]:
-		for probe: Vector2 in sample_probes:
-			samples_1x.append(g.hull.is_draft_mark_inside_hull(is_bow, probe))
-	var probe_tex_2x: ImageTexture = _make_draft_probe_texture(Vector2i(304, 328))
-	g.hull.call("_cache_hull_alpha", true, probe_tex_2x)
-	g.hull.call("_cache_hull_alpha", false, probe_tex_2x)
-	var sample_match: bool = true
-	var probe_index: int = 0
-	for is_bow: bool in [true, false]:
-		for probe: Vector2 in sample_probes:
-			if g.hull.is_draft_mark_inside_hull(is_bow, probe) != samples_1x[probe_index]:
-				sample_match = false
-			probe_index += 1
-	_check(sample_match, "draft mark alpha sampling matches between 1x and 2x hull textures")
-	_check(g.hull.is_draft_mark_inside_hull(true, Vector2(0, -40)) and not g.hull.is_draft_mark_inside_hull(true, Vector2(1000, -50)),
-		"draft mark sampling resolves in-bounds opaque interior and rejects out-of-bounds pixels at 2x")
+	var samples: Array = []
+	for pass_index: int in 2:
+		var pass_samples: Array[bool] = []
+		for is_bow: bool in [true, false]:
+			var side_texture: Texture2D = g.hull.bow_texture if is_bow else g.hull.stern_texture
+			var full_size := Vector2i(side_texture.get_width(), side_texture.get_height())
+			g.hull.call("_cache_hull_alpha", is_bow, _make_draft_probe_texture(full_size / 2 if pass_index == 0 else full_size))
+		for is_bow: bool in [true, false]:
+			for probe: Vector2 in sample_probes:
+				pass_samples.append(g.hull.is_draft_mark_inside_hull(is_bow, probe))
+		samples.append(pass_samples)
 	g.hull._hull_alpha_images = original_alpha_images
+	_check(samples[0] == samples[1], "draft mark alpha sampling matches between 1x and 2x hull textures")
+	_check(samples[1][0] and not samples[1][5],
+		"draft mark sampling resolves in-bounds opaque interior and rejects out-of-bounds pixels at 2x")
 
 	# 搭出高塔让船体高度逼近视口安全框，再检验深吃水镜头跟随与底边安全。
 	var two_deck_sink: float = 0.0
@@ -2001,6 +2008,108 @@ func _test_remove_partition_hover_consistency() -> void:
 	_check((away_pick["cell"] as Vector2i) == Vector2i(4, 8) and StringName(away_pick["edge"]) == &"",
 		"leaving thin wall hit area restores normal cell pick without stale partition edge")
 	EventBus.build_preview_changed.disconnect(preview_cb)
+
+
+## 底龙骨高清贴图契约：登记路径、2× 高度、偶数宽度的无缝平铺段、整张绘制、底缘满实、横向环绕无缝。
+func _check_keel_hd(g: Node, label: String) -> void:
+	var edges: CabinEdgesView = g._view.edges
+	_check(edges != null and edges.keel != null, "%s hull_keel_hd texture loaded" % label)
+	if edges == null or edges.keel == null:
+		return
+	var source_size: Vector2 = edges.keel.get_size()
+	_check(edges.keel.resource_path == "res://assets/sprites/hull/hull_keel_hd.png",
+		"%s keel uses the 2x HD texture instead of the batch1 sub-crop" % label)
+	_check(is_equal_approx(source_size.y, 2.0 * CabinEdgesView.KEEL_HEIGHT)
+		and is_equal_approx(float(int(source_size.x)), source_size.x) and int(source_size.x) % 2 == 0,
+		"%s keel texture is exactly 2x KEEL_HEIGHT tall with an even tile width (%dx%d)" % [label, int(source_size.x), int(source_size.y)])
+	_check(edges.keel_crop_rect() == Rect2(Vector2.ZERO, source_size),
+		"%s keel draws the whole HD texture (no magnified sub-crop)" % label)
+	var image: Image = edges.keel.get_image()
+	if image == null or image.is_empty():
+		_check(false, "%s keel image is readable" % label)
+		return
+	image.convert(Image.FORMAT_RGBA8)
+	var bottom_solid: bool = true
+	for x: int in range(0, image.get_width()):
+		if image.get_pixel(x, image.get_height() - 1).a <= 0.98:
+			bottom_solid = false
+	_check(bottom_solid, "%s keel bottom row is fully opaque (no transparent margin)" % label)
+	var wrap_diff: float = 0.0
+	var inner_diff: float = 0.0
+	var pairs: int = 0
+	var width: int = image.get_width()
+	for y: int in range(0, image.get_height()):
+		wrap_diff += _rgba_distance(image.get_pixel(width - 1, y), image.get_pixel(0, y))
+		for x: int in range(4, width - 4, 4):
+			inner_diff += _rgba_distance(image.get_pixel(x, y), image.get_pixel(x + 1, y))
+			pairs += 1
+	var wrap_mean: float = wrap_diff / float(image.get_height())
+	var inner_mean: float = inner_diff / float(maxi(pairs, 1))
+	_check(wrap_mean <= 1.5 * inner_mean,
+		"%s keel wraps horizontally without a visible seam (wrap %.4f vs neighbour %.4f)" % [label, wrap_mean, inner_mean])
+	print("[9B keel] %s: %dx%d, bottom row solid=%s, wrap diff=%.4f vs neighbour diff=%.4f" % [label, int(source_size.x), int(source_size.y), bottom_solid, wrap_mean, inner_mean])
+
+
+func _rgba_distance(a: Color, b: Color) -> float:
+	return absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) + absf(a.a - b.a)
+
+
+## 第 9B：船首/船尾外挂接缝列的实测不透明底缘映射回世界坐标后，与龙骨底缘（Row 0 脚下 + KEEL_HEIGHT，64px 格即 Y=600）纵向误差 ≤ 2px。
+func _test_ornament_seam_alignment() -> void:
+	var g: Node = _spawn_game()
+	var hull: Node = g.hull
+	var grid: GridModel = g._grid
+	var cell: float = float(grid.cell_size)
+	var unit_scale: float = cell / float(hull.UNIT)
+	var keel_bottom: float = (grid.cell_y(0) + 1) * cell + CabinEdgesView.KEEL_HEIGHT * unit_scale
+	var keel_bottom_view: float = g._view.edges.keel_rect(5).end.y
+	_check(is_equal_approx(keel_bottom, keel_bottom_view)
+		and is_equal_approx(hull.bow.y + CabinEdgesView.KEEL_HEIGHT * unit_scale, keel_bottom),
+		"keel bottom (Row 0 foot + KEEL_HEIGHT) agrees between hull anchor and CabinEdgesView (%.1f)" % keel_bottom)
+	_check(is_equal_approx(140.0 + CabinEdgesView.KEEL_HEIGHT, 164.0) and is_equal_approx(float(hull.ORNAMENT_HEIGHT), 164.0),
+		"ornament draw height is 140 + KEEL_HEIGHT = 164")
+	for is_bow: bool in [true, false]:
+		var label: String = "bow" if is_bow else "stern"
+		var texture: Texture2D = hull.bow_texture if is_bow else hull.stern_texture
+		_check(texture != null, "%s ornament texture registered" % label)
+		if texture == null:
+			continue
+		var image: Image = texture.get_image()
+		image.convert(Image.FORMAT_RGBA8)
+		var tex_w: int = image.get_width()
+		var tex_h: int = image.get_height()
+		var rect: Rect2 = hull.call("get_hull_ornament_draw_rect", is_bow)
+		_check(tex_h == 328 and tex_w % 2 == 0 and tex_w >= 304,
+			"%s ornament is 328px tall (2x of 164) with an even natural width (%dx%d)" % [label, tex_w, tex_h])
+		_check(is_equal_approx(rect.size.x / rect.size.y, float(tex_w) / float(tex_h))
+			and is_equal_approx(rect.size.y, float(hull.ORNAMENT_HEIGHT) * unit_scale),
+			"%s ornament draw rect follows the texture aspect ratio at height 164 (no squash)" % label)
+		_check(absf(rect.end.y - keel_bottom) <= 0.01, "%s ornament draw rect bottom lands on the keel bottom" % label)
+		# 接缝列：船头取最左列 x=0；船尾取距右缘 8 贴图像素处（2× 下对应 STERN_INNER_TUCK_PX 的 4px 内缩）。
+		var seam_x: int = 0 if is_bow else tex_w - int(round(float(hull.STERN_INNER_TUCK_PX) * 2.0))
+		var y_bottom: int = -1
+		for y: int in range(tex_h - 1, -1, -1):
+			if image.get_pixel(seam_x, y).a > 0.10:
+				y_bottom = y
+				break
+		_check(y_bottom >= 0, "%s seam column x=%d has opaque pixels" % [label, seam_x])
+		if y_bottom < 0:
+			continue
+		var world_bottom: float = rect.position.y + float(y_bottom + 1) * rect.size.y / float(tex_h)
+		print("[9B seam] %s: texture %dx%d, draw rect %s, seam column x=%d, y_bottom(alpha>0.10)=%d, world bottom Y=%.2f, keel bottom Y=%.2f, error=%.2fpx" % [label, tex_w, tex_h, rect, seam_x, y_bottom, world_bottom, keel_bottom, absf(world_bottom - keel_bottom)])
+		_check(absf(world_bottom - keel_bottom) <= 2.0 * unit_scale,
+			"%s seam column opaque bottom (texel row %d -> world Y %.2f) is within 2px of the keel bottom %.2f" % [label, y_bottom, world_bottom, keel_bottom])
+		_check(y_bottom >= tex_h - 2 and image.get_pixel(seam_x, tex_h - 1).a > 0.5,
+			"%s seam column is solid down to the last texture row (y_bottom=%d)" % [label, y_bottom])
+	# 默认 1280×720 视口、初始船体下，船首/船尾外挂两端都在总览安全区内（取景留白保持封板时的 REACH）。
+	var safe: Rect2 = g._camera.compute_safe_viewport_rect()
+	var stern_rect: Rect2 = hull.call("get_hull_ornament_draw_rect", false)
+	var bow_rect: Rect2 = hull.call("get_hull_ornament_draw_rect", true)
+	var left_screen: float = g._camera.world_to_screen(stern_rect.position).x
+	var right_screen: float = g._camera.world_to_screen(bow_rect.end).x
+	_check(left_screen >= safe.position.x - 0.5 and right_screen <= safe.end.x + 0.5,
+		"ornament tips stay inside the overview safe frame at 1280x720 with the starting hull (%.1f..%.1f in %.1f..%.1f)" % [left_screen, right_screen, safe.position.x, safe.end.x])
+	print("[9B seam] overview padding x=%.1f (1x px, unchanged), stern rect %s, bow rect %s, safe frame x %.0f..%.0f" % [float(hull.REACH), stern_rect, bow_rect, safe.position.x, safe.end.x])
 
 
 func _make_draft_probe_texture(texture_size: Vector2i) -> ImageTexture:

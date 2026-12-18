@@ -164,6 +164,11 @@ func _test_furniture(cards: Dictionary) -> void:
 	else:
 		_check("龙骨柱放置", false)
 	_check("底龙骨置于脚下", view.edges.keel_rect(5) == Rect2(320, 576, 64, 24) and view.edges.keel != null)
+	# 第 9B：底龙骨改用 2× 高清横向无缝平铺段，整张贴图按 KEEL_HEIGHT 绘制（不再裁切放大 batch1 旧图）。
+	_check("底龙骨使用 2× 高清平铺段整张绘制", view.edges.keel != null
+		and view.edges.keel.resource_path == "res://assets/sprites/hull/hull_keel_hd.png"
+		and is_equal_approx(view.edges.keel.get_height(), 2.0 * CabinEdgesView.KEEL_HEIGHT)
+		and view.edges.keel_crop_rect() == Rect2(Vector2.ZERO, view.edges.keel.get_size()))
 	ctl.select_block(&"gap_portal_1x1")
 	if ctl.place_at(SEAM):
 		var portal: BlockVisual = view._visuals[grid.get_occupant_id_at(SEAM)]
