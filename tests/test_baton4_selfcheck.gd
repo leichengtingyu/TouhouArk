@@ -29,7 +29,10 @@ func _run() -> void:
 	_test_roof_and_external_mounts()
 	_test_exterior_slot_highlight_and_zone_text()
 	_test_cantilever()
+	_test_baton9c_cantilever_hotfix_and_bridge()
 	await _test_exterior_visual_polish()
+	await _test_baton9c_hd_deck_art()
+	_test_baton9c_wide_hull_overview_framing()
 	_test_sea_props_scale()
 	_test_placement_zone_schema_and_redlines()
 	if game != null and is_instance_valid(game):
@@ -1146,6 +1149,116 @@ func _test_cantilever() -> void:
 	g2.free()
 
 
+func _test_baton9c_cantilever_hotfix_and_bridge() -> void:
+	# 1) 2F 偏右、左侧露 1F 屋顶的错位船型下，左侧悬挑绝对封顶 2 格，第 3 格返回 ERR_CANTILEVER_LIMIT。
+	var g1: Node = _new_game(&"", 9011)
+	var ops1: M2DeckOps = g1._ops
+	g1._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	# 1F 默认 4..7；2F 仅建 6..7，导致 (4,6) 与 (5,6) 露出 1F 屋顶。
+	_check(ops1.apply_build_upper_deck(1, 6) and ops1.apply_build_upper_deck(1, 7),
+		"9C offset fixture builds 2F columns 6-7 only")
+	_check(ops1.check_build_cantilever(Vector2i(3, 6)) == M2DeckOps.OK
+		and ops1.apply_build_cantilever(Vector2i(3, 6)),
+		"9C offset fixture allows 1st left cantilever past exposed 1F roof")
+	_check(ops1.check_build_cantilever(Vector2i(2, 6)) == M2DeckOps.OK
+		and ops1.apply_build_cantilever(Vector2i(2, 6)),
+		"9C offset fixture allows 2nd left cantilever")
+	_check(ops1.check_build_cantilever(Vector2i(1, 6)) == M2DeckOps.ERR_CANTILEVER_LIMIT,
+		"9C offset fixture rejects 3rd left cantilever with ERR_CANTILEVER_LIMIT")
+	g1.free()
+
+	# 2) 双塔简支廊桥：间距 1 格与 2 格可建、间距 3 格被拒、禁放家具、禁加盖、可寻路、可正常拆除。
+	var g2: Node = _new_game(&"", 9012)
+	var grid2: GridModel = g2._grid
+	var ops2: M2DeckOps = g2._ops
+	var ctl2: BuildController = g2._controller
+	g2._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	var lamp := BlockDefinition.new()
+	lamp.id = &"test_bridge_lamp_9c"
+	lamp.display_name = "Test Bridge Lamp"
+	lamp.size = Vector2i.ONE
+	lamp.weight_class = "light"
+	lamp.placement_zone = ["cantilever"]
+	# 扩建 1F 到 4..10。
+	for x: int in [8, 9, 10]:
+		_check(ops2.apply_expand_deck(0, x), "9C bridge fixture expands 1F col %d" % x)
+	# 双塔 1 格间距：2F/3F 建 4-5 与 7。
+	for x: int in [4, 5, 7]:
+		_check(ops2.apply_build_upper_deck(1, x) and ops2.apply_build_upper_deck(2, x),
+			"9C 1-gap fixture builds 2F/3F col %d" % x)
+	_check(ops2.check_build_cantilever(Vector2i(6, 4)) == M2DeckOps.OK
+		and ops2.apply_build_cantilever(Vector2i(6, 4)),
+		"9C 1-cell bridge builds between two towers")
+	_check(ops2.is_cantilever_bridge(Vector2i(6, 4)),
+		"9C 1-cell bridge is recognized by is_cantilever_bridge")
+	_check(FurnitureSpace.check(grid2, ops2, Vector2i(6, 4), lamp) == &"cantilever_bridge",
+		"9C 1-cell bridge rejects cantilever furniture placement")
+	_check(ops2.check_build_upper_deck(2, 6) == M2DeckOps.ERR_CANTILEVER_DEPENDENCY,
+		"9C 1-cell bridge rejects building upper deck on top")
+	var path1: Array[Vector2i] = CrewNavigator.find_path(grid2, ops2, Vector2i(5, 4), Vector2i(7, 4))
+	_check(not path1.is_empty() and path1.has(Vector2i(6, 4)),
+		"9C crew navigator walks across 1-cell bridge between towers")
+	var ext2: Node2D = g2._view.get_node_or_null("ExteriorDeckView") as Node2D
+	if ext2 != null and ext2.has_method("get_cantilever_segments"):
+		var segs: Array = ext2.call("get_cantilever_segments")
+		var found_bridge := false
+		for seg: Dictionary in segs:
+			if int(seg.get("row", -99)) == 4 and int(seg.get("min_x", -99)) == 6:
+				found_bridge = bool(seg.get("is_bridge", false)) and bool(seg.get("brace_clipped", false))
+		_check(found_bridge, "9C 1-cell bridge renders as horizontal walkway without diagonal brace")
+	_check(ops2.cantilever_removal_info(Vector2i(6, 4)).reason == M2DeckOps.OK
+		and ops2.remove_cantilever(Vector2i(6, 4)),
+		"9C 1-cell bridge removes cleanly without chain lock")
+	g2.free()
+
+	# 3) 2 格间距廊桥：可建、任意一格可先拆不卡锁、禁放家具。
+	var g3: Node = _new_game(&"", 9013)
+	var grid3: GridModel = g3._grid
+	var ops3: M2DeckOps = g3._ops
+	g3._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	for x: int in [8, 9, 10]:
+		_check(ops3.apply_expand_deck(0, x), "9C 2-gap fixture expands 1F col %d" % x)
+	for x: int in [4, 5, 8, 9]:
+		_check(ops3.apply_build_upper_deck(1, x) and ops3.apply_build_upper_deck(2, x),
+			"9C 2-gap fixture builds 2F/3F col %d" % x)
+	_check(ops3.check_build_cantilever(Vector2i(6, 4)) == M2DeckOps.OK
+		and ops3.apply_build_cantilever(Vector2i(6, 4)),
+		"9C 2-cell bridge builds first cell")
+	_check(ops3.check_build_cantilever(Vector2i(7, 4)) == M2DeckOps.OK
+		and ops3.apply_build_cantilever(Vector2i(7, 4)),
+		"9C 2-cell bridge builds second cell")
+	_check(ops3.is_cantilever_bridge(Vector2i(6, 4)) and ops3.is_cantilever_bridge(Vector2i(7, 4)),
+		"9C 2-cell bridge cells recognized by is_cantilever_bridge")
+	_check(FurnitureSpace.check(grid3, ops3, Vector2i(6, 4), lamp) == &"cantilever_bridge"
+		and FurnitureSpace.check(grid3, ops3, Vector2i(7, 4), lamp) == &"cantilever_bridge",
+		"9C 2-cell bridge rejects furniture on both cells")
+	var path2: Array[Vector2i] = CrewNavigator.find_path(grid3, ops3, Vector2i(5, 4), Vector2i(8, 4))
+	_check(not path2.is_empty() and path2.has(Vector2i(6, 4)) and path2.has(Vector2i(7, 4)),
+		"9C crew navigator walks across 2-cell bridge between towers")
+	_check(ops3.cantilever_removal_info(Vector2i(6, 4)).reason == M2DeckOps.OK
+		and ops3.remove_cantilever(Vector2i(6, 4)),
+		"9C 2-cell bridge first cell removes without ERR_CANTILEVER_CHAIN")
+	_check(ops3.cantilever_removal_info(Vector2i(7, 4)).reason == M2DeckOps.OK
+		and ops3.remove_cantilever(Vector2i(7, 4)),
+		"9C 2-cell bridge second cell removes cleanly")
+	g3.free()
+
+	# 4) 3 格间距空档：超跨度且下方有低层船舱时必须被拒。
+	var g4: Node = _new_game(&"", 9014)
+	var ops4: M2DeckOps = g4._ops
+	g4._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	for x: int in [8, 9, 10]:
+		_check(ops4.apply_expand_deck(0, x), "9C 3-gap fixture expands 1F col %d" % x)
+	for x: int in [4, 5, 9, 10]:
+		_check(ops4.apply_build_upper_deck(1, x) and ops4.apply_build_upper_deck(2, x),
+			"9C 3-gap fixture builds 2F/3F col %d" % x)
+	_check(ops4.check_build_cantilever(Vector2i(6, 4)) != M2DeckOps.OK,
+		"9C 3-cell gap rejects bridge construction")
+	_check(ops4.check_build_cantilever(Vector2i(8, 4)) != M2DeckOps.OK,
+		"9C 3-cell gap rejects bridge construction from right tower")
+	g4.free()
+
+
 # —— 第 4.5B 棒（二）：3 处视觉细节抛光 ——
 
 func _test_exterior_visual_polish() -> void:
@@ -1237,6 +1350,133 @@ func _test_exterior_visual_polish() -> void:
 	_check(left_pillar2.size.x > 0.0 and stern_rect2.end.x > left_pillar2.position.x
 		and stern_rect2.end.x <= left_pillar2.end.x,
 		"expanded hull keeps the stern shell tucked behind the new leftmost pillar")
+
+
+# —— 第 9C 棒：高清栏杆 / 悬挑贴图合流 + 两段式宽船相机取景 ——
+
+func _test_baton9c_hd_deck_art() -> void:
+	var g: Node = _spawn_game("normal", 9611)
+	var grid: GridModel = g._grid
+	var ctl: BuildController = g._controller
+	g._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	var ext: Node2D = g._view.get_node_or_null("ExteriorDeckView") as Node2D
+	_check(ext != null and ext.name == "ExteriorDeckView" and ext.get_parent() == g._view
+		and ext.z_index == Z_LAYER.SEAM,
+		"ExteriorDeckView keeps node name / GridView parent / SEAM z layer")
+	_check(ext != null and ext.has_method("get_roof_railing_runs") and ext.has_method("get_cantilever_segments"),
+		"ExteriorDeckView keeps roof contract and exposes merged cantilever segments")
+	if ext == null:
+		return
+	_check(ext.get("_tex_railing_tile") != null and ext.get("_tex_railing_post") != null
+		and ext.get("_tex_cantilever_1") != null and ext.get("_tex_cantilever_2") != null,
+		"four exterior deck PNGs load from art_manifest exterior_deck block")
+	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
+	var block: Dictionary = manifest.get("exterior_deck", {}) as Dictionary
+	var paths_ok: bool = block.size() == 4
+	for key: String in ["deck_railing_tile", "deck_railing_post", "cantilever_deck_1cell", "cantilever_deck_2cell"]:
+		var p: String = str(block.get(key, ""))
+		if not p.begins_with("res://assets/sprites/hull/") or not ResourceLoader.exists(p, "Texture2D"):
+			paths_ok = false
+	_check(paths_ok, "art_manifest exterior_deck registers all four hull sprite paths")
+	for x: int in [4, 5, 6, 7]:
+		_check(ctl._try_build_upper_deck(Vector2i(x, 6)), "HD deck fixture builds 2F column %d" % x)
+	_check(ctl._try_build_cantilever(Vector2i(3, 6)) and ctl._try_build_cantilever(Vector2i(2, 6))
+		and ctl._try_build_cantilever(Vector2i(8, 6)),
+		"HD deck fixture builds left 2-cell and right 1-cell cantilevers")
+	ext.call("_on_grid_changed")
+	ext.queue_redraw()
+	await get_tree().process_frame
+	var segs: Array = ext.call("get_cantilever_segments")
+	_check(segs.size() == 2, "contiguous cantilever cells merge into two segments (%d)" % segs.size())
+	if segs.size() == 2:
+		var left_seg: Dictionary = segs[0] as Dictionary
+		var right_seg: Dictionary = segs[1] as Dictionary
+		var cs: float = float(grid.cell_size)
+		_check(int(left_seg["length"]) == 2 and int(left_seg["dir"]) == -1
+			and int(left_seg["min_x"]) == 2 and int(left_seg["max_x"]) == 3
+			and is_equal_approx(float(left_seg["wall_edge_x"]), 4.0 * cs),
+			"left 2-cell cantilever merges into one dir=-1 segment with wall plate on mother wall edge")
+		_check(int(right_seg["length"]) == 1 and int(right_seg["dir"]) == 1
+			and int(right_seg["min_x"]) == 8 and int(right_seg["max_x"]) == 8
+			and is_equal_approx(float(right_seg["wall_edge_x"]), 8.0 * cs),
+			"right 1-cell cantilever stays a dir=+1 segment with wall plate on mother wall edge")
+		_check(is_equal_approx(float(left_seg["board_bottom_y"]), 7.0 * cs)
+			and is_equal_approx(float(right_seg["board_bottom_y"]), 7.0 * cs),
+			"cantilever deck board bottom sits on the 2F floor line surface_y")
+		var hull_bottom: float = float(grid.cell_y(0) + 1) * cs
+		_check(bool(left_seg["brace_clipped"])
+			and float(left_seg["brace_bottom_y"]) <= float(left_seg["surface_y"]) + 0.001,
+			"2F brace is trimmed above the lower porthole cell when a WINDOW sits directly below")
+		_check(float(left_seg["full_brace_bottom_y"]) <= hull_bottom
+			and float(right_seg["full_brace_bottom_y"]) <= hull_bottom,
+			"even untrimmed cantilever brace bottom stays above the hull bottom")
+		var roof_runs: Array = ext.call("get_roof_railing_runs")
+		_check(not roof_runs.is_empty(), "HD roof railing runs remain available after cantilever build")
+
+
+func _test_baton9c_wide_hull_overview_framing() -> void:
+	var cfg: Dictionary = CameraRig.CAMERA_CONFIG
+	_check(is_equal_approx(float(cfg.get("ornament_overhang_left", -1.0)), 0.0)
+		and is_equal_approx(float(cfg.get("ornament_overhang_right", -1.0)), 0.0)
+		and is_equal_approx(float(cfg.get("viewport_edge_margin", -1.0)), 0.0),
+		"CAMERA_CONFIG adds zero-default overhang keys without changing legacy defaults")
+	# 768×640 初始 4 列船体：外挂包络 748 <= 可用宽 752，总览缩放仍严格 1.0。
+	var g0: Node = _spawn_game("normal", 9401)
+	var cam0: CameraRig = g0._camera
+	cam0.set_viewport_size_override(Vector2(768.0, 640.0))
+	cam0.snap_to_target()
+	var c0: Dictionary = cam0.get_config()
+	var o_l: float = float(c0.get("ornament_overhang_left", 0.0))
+	var o_r: float = float(c0.get("ornament_overhang_right", 0.0))
+	_check(is_equal_approx(o_l, 171.0) and is_equal_approx(o_r, 193.0)
+		and is_equal_approx(float(c0.get("viewport_edge_margin", 0.0)), 8.0),
+		"hull ornament injects actual overhang (%.1f / %.1f) and 8px edge margin" % [o_l, o_r])
+	_check(is_equal_approx(cam0.get_target_zoom(), 1.0) and cam0.zoom.x == 1.0,
+		"768x640 initial 4-column hull overview zoom stays strictly 1.0")
+	# 1280×720 宽船：14 / 15 / 16 列（含 2 舷窗）外挂完整入屏且缩放不低于 0.55。
+	var vp := Vector2(1280.0, 720.0)
+	for total_cols: int in [14, 15, 16]:
+		var g: Node = _spawn_game("normal", 9400 + total_cols)
+		var cam: CameraRig = g._camera
+		var grid: GridModel = g._grid
+		var ctl: BuildController = g._controller
+		g._economy.add_scrap(20000, ScrapEconomy.REASON_EVENT)
+		var deck_cols: int = total_cols - 2
+		var expanded_ok: bool = true
+		for x: int in range(8, 4 + deck_cols):
+			if not ctl._try_expand_deck(Vector2i(x, 8)):
+				expanded_ok = false
+		_check(expanded_ok, "%d-column hull expands to %d 1F deck columns" % [total_cols, deck_cols])
+		g.hull.call("refresh")
+		cam.set_viewport_size_override(vp)
+		cam.snap_to_target()
+		var bounds: Rect2 = cam.compute_hull_world_bounds()
+		_check(is_equal_approx(bounds.size.x, float(total_cols) * float(grid.cell_size)),
+			"%d-column hull bounds width = %d px" % [total_cols, total_cols * grid.cell_size])
+		var z: float = cam.get_target_zoom()
+		_check(z >= 0.55 - 0.0001 and cam.zoom.x >= 0.55 - 0.0001,
+			"%d-column hull overview zoom %.4f stays >= 0.55" % [total_cols, z])
+		var overhang_raw: Variant = g.hull.call("get_ornament_overhang")
+		var overhang: Vector2 = overhang_raw
+		var expected_center_x: float = bounds.position.x + bounds.size.x * 0.5 + (overhang.y - overhang.x) * 0.5
+		_check(is_equal_approx(cam.get_desired_position().x, expected_center_x),
+			"%d-column hull centers decorated envelope (center.x = hull_center + (O_R-O_L)/2)" % total_cols)
+		var stern_raw: Variant = g.hull.call("get_hull_ornament_draw_rect", false)
+		var bow_raw: Variant = g.hull.call("get_hull_ornament_draw_rect", true)
+		var stern_rect: Rect2 = stern_raw
+		var bow_rect: Rect2 = bow_raw
+		var stern_tl: Vector2 = cam.world_to_screen(stern_rect.position, vp)
+		var stern_br: Vector2 = cam.world_to_screen(stern_rect.end, vp)
+		var bow_tl: Vector2 = cam.world_to_screen(bow_rect.position, vp)
+		var bow_br: Vector2 = cam.world_to_screen(bow_rect.end, vp)
+		var stern_inside: bool = stern_tl.x >= -0.01 and stern_tl.y >= -0.01 \
+			and stern_br.x <= vp.x + 0.01 and stern_br.y <= vp.y + 0.01
+		var bow_inside: bool = bow_tl.x >= -0.01 and bow_tl.y >= -0.01 \
+			and bow_br.x <= vp.x + 0.01 and bow_br.y <= vp.y + 0.01
+		_check(stern_inside and bow_inside,
+			"%d-column hull stern rudder & bow outer end fully inside 1280x720 viewport" % total_cols)
+		_check(stern_tl.x >= 8.0 - 0.75 and bow_br.x <= vp.x - 8.0 + 0.75,
+			"%d-column hull ornaments respect 8px viewport edge margin (%.2f / %.2f)" % [total_cols, stern_tl.x, bow_br.x])
 
 
 func _test_sea_props_scale() -> void:

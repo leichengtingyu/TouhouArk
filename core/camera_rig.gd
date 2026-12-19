@@ -26,6 +26,11 @@ const CAMERA_CONFIG: Dictionary = {
 	"max_zoom": 1.35,
 	"overview_max_zoom": 1.0,
 	"overview_padding_x": 0.0,
+	## 外挂（船尾/船首）相对船体包围盒的左右外伸量与视口边缘最小留白；
+	## 默认 0：未注入时两段式取景逐位退化为旧版单段公式。
+	"ornament_overhang_left": 0.0,
+	"ornament_overhang_right": 0.0,
+	"viewport_edge_margin": 0.0,
 	"follow_default_zoom": 1.10,
 	"zoom_step": 0.10,
 	"safe_margin_top": 80.0,
@@ -314,6 +319,18 @@ func compute_safe_overview_frame(
 	var safe_center_screen: Vector2 = safe_rect.position + safe_rect.size * 0.5
 	var delta_screen: Vector2 = safe_center_screen - vp * 0.5
 	var hull_center: Vector2 = hull.position + hull.size * 0.5
+	# 第二段：外挂包络。船首/船尾贴图超出 hull 包围盒时，按“船体 + 左右外伸”总宽
+	# 复核可用视口宽度并居中；外伸量不对称时同步平移中心。结果不低于 auto_min（0.55）。
+	var overhang_left: float = float(_config.get("ornament_overhang_left", 0.0))
+	var overhang_right: float = float(_config.get("ornament_overhang_right", 0.0))
+	var overhang_total: float = overhang_left + overhang_right
+	if overhang_total > 0.0:
+		var vis_w: float = hull.size.x + overhang_total
+		var edge_margin: float = maxf(float(_config.get("viewport_edge_margin", 0.0)), 0.0)
+		var avail: float = maxf(vp.x - 2.0 * edge_margin, 1.0)
+		if vis_w * target_zoom > avail:
+			target_zoom = clampf(avail / maxf(vis_w, 1.0), auto_min, overview_max)
+		hull_center.x += (overhang_right - overhang_left) * 0.5
 	var target_center: Vector2 = hull_center - delta_screen / maxf(target_zoom, 0.01)
 	target_center = _clamp_bottom_safety(target_center, target_zoom, hull, vp)
 

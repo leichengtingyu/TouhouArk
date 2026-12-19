@@ -1213,8 +1213,60 @@ func _has_lower_roof_or_cabin(cell: Vector2i, deck: DeckInfo) -> bool:
 	return false
 
 
+## 判定某格是否处于同层两个实体支撑（舱室或屋顶）之间的简支空档，且总跨度 <= max_cells。
+func _is_in_bridge_gap(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell) or _is_cantilever_support(cell):
+		return false
+	var max_cells: int = get_max_cantilever_cells()
+	var left_support: bool = false
+	var left_edge: int = cell.x
+	for step: int in range(1, max_cells + 1):
+		var lx: int = cell.x - step
+		var p := Vector2i(lx, cell.y)
+		if not _grid.is_in_bounds(p):
+			break
+		if _is_cantilever_support(p):
+			left_support = true
+			left_edge = lx + 1
+			break
+	if not left_support:
+		return false
+	var right_support: bool = false
+	var right_edge: int = cell.x
+	for step: int in range(1, max_cells + 1):
+		var rx: int = cell.x + step
+		var p := Vector2i(rx, cell.y)
+		if not _grid.is_in_bounds(p):
+			break
+		if _is_cantilever_support(p):
+			right_support = true
+			right_edge = rx - 1
+			break
+	if not right_support:
+		return false
+	var span: int = right_edge - left_edge + 1
+	return span >= 1 and span <= max_cells
+
+
+## 只读判定：已建挑台格是否属于两端被同层实体支撑夹持且跨度 <= max_cells 的简支廊桥。
+func is_cantilever_bridge(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell) or not _grid.is_cantilever(cell):
+		return false
+	var lx: int = cell.x
+	while _grid.is_in_bounds(Vector2i(lx - 1, cell.y)) and _grid.is_cantilever(Vector2i(lx - 1, cell.y)):
+		lx -= 1
+	var rx: int = cell.x
+	while _grid.is_in_bounds(Vector2i(rx + 1, cell.y)) and _grid.is_cantilever(Vector2i(rx + 1, cell.y)):
+		rx += 1
+	var span: int = rx - lx + 1
+	if span < 1 or span > get_max_cantilever_cells():
+		return false
+	return _is_cantilever_support(Vector2i(lx - 1, cell.y)) and _is_cantilever_support(Vector2i(rx + 1, cell.y))
+
+
 ## 校验外部挑台：仅允许从 2 楼及以上（floor >= 1）最外侧船舱墙向外挑至真正悬空的外部空域，
 ## 单侧最多 max_cells 格；1 楼两侧、屋顶栏杆正上方与低层屋顶/船舱正上方一律拦截。
+## 例外：同层两实体支撑（舱室或屋顶）之间总跨 <= max_cells 的封闭空档允许作为简支廊桥建造。
 func check_build_cantilever(cell: Vector2i) -> StringName:
 	if _grid == null or not _grid.is_in_bounds(cell):
 		return ERR_OUT_OF_BOUNDS
@@ -1225,6 +1277,13 @@ func check_build_cantilever(cell: Vector2i) -> StringName:
 	var deck: DeckInfo = get_deck_at_row(cell.y)
 	if deck == null or deck.index < 1 or deck.floor_row != cell.y:
 		return ERR_CANTILEVER_SUPPORT
+	# 简支廊桥通道：双端夹持且总跨 <= max_cells，紧邻任一侧实体支撑或已建挑台即可建造。
+	if _is_in_bridge_gap(cell):
+		var left_n := cell + Vector2i.LEFT
+		var right_n := cell + Vector2i.RIGHT
+		var attached: bool = _is_cantilever_support(left_n) or _grid.is_cantilever(left_n) \
+			or _is_cantilever_support(right_n) or _grid.is_cantilever(right_n)
+		return OK if attached else ERR_CANTILEVER_SUPPORT
 	if _has_lower_roof_or_cabin(cell, deck):
 		return ERR_CANTILEVER_SUPPORT
 	var bounds: Vector2i = _cantilever_row_bounds(cell.y)
@@ -1238,11 +1297,12 @@ func check_build_cantilever(cell: Vector2i) -> StringName:
 	if not (_is_cantilever_support(inward) or _grid.is_cantilever(inward)):
 		return ERR_CANTILEVER_SUPPORT
 	var max_cells: int = get_max_cantilever_cells()
+	var step_inward: int = 1 if left_side else -1
 	var run: int = 0
-	var probe_x: int = bounds.x - 1 if left_side else bounds.y + 1
+	var probe_x: int = cell.x + step_inward
 	while _grid.is_in_bounds(Vector2i(probe_x, cell.y)) and _grid.is_cantilever(Vector2i(probe_x, cell.y)):
 		run += 1
-		probe_x += -1 if left_side else 1
+		probe_x += step_inward
 	if run >= max_cells:
 		return ERR_CANTILEVER_LIMIT
 	return OK
@@ -1259,6 +1319,8 @@ func apply_build_cantilever(cell: Vector2i, paid_cost := -1) -> bool:
 
 
 func _has_outer_cantilever(cell: Vector2i) -> bool:
+	if is_cantilever_bridge(cell):
+		return false
 	var bounds: Vector2i = _cantilever_row_bounds(cell.y)
 	if bounds.y < 0:
 		return false

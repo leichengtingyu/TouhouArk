@@ -19,7 +19,7 @@
     "opacity": 0.88,
     "band": 0
   },
-  "draft_marks": { "long": 7.5, "short": 4.8, "outline_width": 3.6, "color_width": 2.0 },
+  "draft_marks": { "long": 6.5, "short": 4.0, "outline_width": 3.0, "color_width": 1.6 },
   "layers": [
     { "above_keel":  8, "amplitude":  6, "wavelength": 174, "speed":  8, "parallax": 0.18 },
     { "above_keel": -2, "amplitude":  8, "wavelength": 263, "speed": -14, "parallax": 0.43 },
@@ -125,5 +125,5 @@
     }
   },
   "wood": { "outline": "241d28", "shadow": "543132", "plank": "955035", "grain": "d08b50", "brass": "f6cd7d", "lacquer": "ac3725",
-    "keel_tint": "e0c9a6", "draft_white": "e3d0a6", "draft_red": "b64a37" }
+    "keel_tint": "e0c9a6", "draft_white": "d9c9a4", "draft_red": "9c6a55" }
 }

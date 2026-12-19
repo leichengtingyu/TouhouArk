@@ -72,11 +72,36 @@ func setup(camera: CameraRig, grid: GridModel, view: GridView, wood: Dictionary,
 	stern_texture = _texture(slots.get("hull_stern_ornament", ""))
 	_cache_hull_alpha(true, bow_texture)
 	_cache_hull_alpha(false, stern_texture)
-	_camera.configure({"overview_padding_x": REACH * _scale})
 	EventBus.grid_changed.connect(refresh)
 	if view._art_backdrop != null:
 		view._art_backdrop.visibility_changed.connect(refresh)
 	refresh()
+
+
+## 船首/船尾外挂相对船体包围盒的真实左右外伸量（世界像素）。
+func get_ornament_overhang() -> Vector2:
+	if _camera == null or _grid == null:
+		return Vector2.ZERO
+	var bounds: Rect2 = _camera.compute_hull_world_bounds()
+	var stern_rect: Rect2 = get_hull_ornament_draw_rect(false)
+	var bow_rect: Rect2 = get_hull_ornament_draw_rect(true)
+	return Vector2(
+		maxf(0.0, bounds.position.x - stern_rect.position.x),
+		maxf(0.0, bow_rect.end.x - bounds.end.x)
+	)
+
+
+## 向相机同步两段式取景参数：基础留白 + 外挂外伸量 + 视口边缘最小留白 8px。
+func _sync_camera_framing() -> void:
+	if _camera == null:
+		return
+	var overhang: Vector2 = get_ornament_overhang()
+	_camera.configure({
+		"overview_padding_x": REACH * _scale,
+		"ornament_overhang_left": overhang.x,
+		"ornament_overhang_right": overhang.y,
+		"viewport_edge_margin": 8.0,
+	})
 
 
 func _texture(path: String) -> Texture2D:
@@ -189,6 +214,7 @@ func refresh() -> void:
 	queue_redraw()
 	sill.queue_redraw()
 	marks.queue_redraw()
+	_sync_camera_framing()
 
 
 func _draw_draft_marks() -> void:
@@ -228,13 +254,15 @@ func _draw_sills() -> void:
 		var frame := PackedVector2Array([Vector2(-65,-65),Vector2(-8,-65),Vector2(0,-70),Vector2(0,-122)])
 		var strut := PackedVector2Array([Vector2(-1,-96),Vector2(8,-81),Vector2(26,-71)])
 		for edge in [frame, strut]:
-			sill.draw_polyline(edge, _wood.outline, 10, true)
-			sill.draw_polyline(edge, _wood.plank, 7, true)
-			sill.draw_polyline(edge, _wood.grain, 2, true)
-		sill.draw_polyline([Vector2(-64,-61),Vector2(-8,-61),Vector2(25,-68)], _wood.lacquer, 4, true)
+			sill.draw_polyline(edge, _wood.outline, 6, true)
+			sill.draw_polyline(edge, _wood.shadow, 4, true)
+			sill.draw_polyline(edge, _wood.grain, 1, true)
+		# 暗木细线替代原橙红漆线，避免与高清朱红舷缘形成双重红条。
+		sill.draw_polyline([Vector2(-64,-61),Vector2(-8,-61),Vector2(25,-68)], _wood.shadow, 1.4, true)
+		var nail: Color = (_wood.brass as Color).darkened(0.45)
 		for p in [Vector2(-53,-65),Vector2(-7,-66),Vector2(0,-92),Vector2(0,-116)]:
-			sill.draw_circle(p, 3.4, _wood.outline)
-			sill.draw_circle(p, 1.9, _wood.brass)
+			sill.draw_circle(p, 2.4, _wood.outline)
+			sill.draw_circle(p, 1.2, nail)
 
 
 func _stroke(points: PackedVector2Array, color: Color, width: float) -> void:

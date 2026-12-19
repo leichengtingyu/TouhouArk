@@ -23,7 +23,7 @@
 	"structural_support": {
 		"exempt_floor_count": 2,
 		"required_per_column": 1.0,
-		"undersupported_hole_weight": 1.45,
+		"undersupported_hole_weight": 2.0,
 		"supported_hole_weight": 0.85,
 		"upper_floor_leak_candidates": true,
 		"badge": "结构欠支",

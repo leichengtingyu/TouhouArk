@@ -23,6 +23,12 @@
     "hull_stern_ornament": "res://assets/sprites/hull/hull_stern_ornament.png",
     "hull_keel_hd": "res://assets/sprites/hull/hull_keel_hd.png"
   },
+  "exterior_deck": {
+    "deck_railing_tile": "res://assets/sprites/hull/deck_railing_tile.png",
+    "deck_railing_post": "res://assets/sprites/hull/deck_railing_post.png",
+    "cantilever_deck_1cell": "res://assets/sprites/hull/cantilever_deck_1cell.png",
+    "cantilever_deck_2cell": "res://assets/sprites/hull/cantilever_deck_2cell.png"
+  },
   "event_illustrations": {
     "evt_crew_reimu_arrival": "res://assets/sprites/events/evt_crew_reimu_arrival.png",
     "evt_bg_salvage_torii": "res://assets/sprites/events/generic/evt_bg_salvage_torii.png",

@@ -18,6 +18,7 @@ const MESSAGES := {
 	&"cannot_cover": "下方有露天设施，不可加盖",
 	&"wrong_zone": "仅限指定区域",
 	&"cantilever_capacity": "外部挑台仅支持轻型 1×1 设施",
+	&"cantilever_bridge": "廊桥仅限通行，不可放置家具",
 	&"no_ladder_overlap": "不能与梯子重叠",
 	&"no_platform_overlap": "不能与平台重叠，需完整实心甲板",
 }
@@ -70,6 +71,10 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 	var box := bounds(cell, size, step)
 	var bottom := box.end.y - 1
 	# —— 外部摆放域：露天顶甲板 / 舷侧外挂槽 / 和风悬造挑台 ——
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			if ops.is_cantilever_bridge(Vector2i(x, y)):
+				return &"cantilever_bridge"
 	var exterior_zone: String = _exterior_zone_at(grid, ops, cell, bottom)
 	if exterior_zone != "":
 		if not card.allows_zone(exterior_zone):
