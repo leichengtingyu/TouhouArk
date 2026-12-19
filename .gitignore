@@ -1,2 +1,6 @@
 ﻿.godot/
 *.tmp
+releases/
+*.exe
+*.pck
+*.zip

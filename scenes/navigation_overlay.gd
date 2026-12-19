@@ -25,6 +25,7 @@ var _gallery_view: ArtworkGalleryView = null
 var _gallery_return_page: Page = Page.MENU
 var _curtain := ColorRect.new()
 var _cover_gradient := TextureRect.new()
+var _cover_version := Label.new()
 var _content_host := MarginContainer.new()
 var _box := VBoxContainer.new()
 var _heading := Label.new()
@@ -67,6 +68,21 @@ func setup(host: Node) -> void:
 	_cover_gradient.stretch_mode = TextureRect.STRETCH_SCALE
 	_cover_gradient.hide()
 	_curtain.add_child(_cover_gradient)
+	_cover_version.name = "CoverVersionLabel"
+	_cover_version.text = "v0.1.0"
+	_cover_version.theme_type_variation = &"CaptionLabel"
+	_cover_version.modulate = Color(0.91, 0.86, 0.75, 0.58)
+	_cover_version.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover_version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_cover_version.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_cover_version.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_cover_version.offset_left = -80
+	_cover_version.offset_right = -24
+	_cover_version.offset_top = -32
+	_cover_version.offset_bottom = -16
+	_cover_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_cover_version.hide()
+	_curtain.add_child(_cover_version)
 	_content_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_curtain.add_child(_content_host)
 	_content_host.add_child(_box)
@@ -678,6 +694,7 @@ func _open(page: Page, heading: String) -> void:
 	_difficulty_row.visible = is_prep_page
 	_prep_preview.visible = is_prep_page
 	_cover_gradient.visible = is_cover_page
+	_cover_version.visible = is_cover_page
 	_curtain.color = Color(0, 0, 0, 0) if is_cover_page else SOLID_CURTAIN_COLOR
 	_apply_layout_for_page(page)
 	_set_hud_visible(page not in [Page.COVER, Page.TITLE, Page.SETTINGS])

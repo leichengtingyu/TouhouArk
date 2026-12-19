@@ -331,7 +331,20 @@ func _test_fullscreen_and_1920x1080_layout() -> void:
 
 	var nav: CanvasLayer = game.session._navigation
 	var vp1920: Rect2 = get_viewport().get_visible_rect()
-	_check(vp1920.size == Vector2(1920, 1080), "1920x1080 logical viewport active", str(vp1920))
+	var stretch_mode: String = str(ProjectSettings.get_setting("display/window/stretch/mode", ""))
+	var stretch_aspect: String = str(ProjectSettings.get_setting("display/window/stretch/aspect", ""))
+	var base_w: float = float(ProjectSettings.get_setting("display/window/size/viewport_width", 1280))
+	var base_h: float = float(ProjectSettings.get_setting("display/window/size/viewport_height", 720))
+	var expected_logical := Vector2(base_w, base_h)
+	# 在 stretch/mode=canvas_items + aspect=expand 下，1920x1080（与 1280x720 同为 16:9）
+	# 逻辑视口保持基准尺寸 1280x720 并等比放大 1.5x；若物理尺寸存在差异也必须等比一致。
+	_check(
+		stretch_mode == "canvas_items" and stretch_aspect == "expand"
+		and is_equal_approx(vp1920.size.x, expected_logical.x)
+		and is_equal_approx(vp1920.size.y, expected_logical.y),
+		"1920x1080 logical viewport matches canvas_items+expand rule",
+		"mode=%s aspect=%s vp=%s" % [stretch_mode, stretch_aspect, str(vp1920)]
+	)
 
 	# 封面幕布在 1920x1080 无偏移无黑边
 	_check(nav.is_cover() and nav._curtain.get_global_rect().size == vp1920.size

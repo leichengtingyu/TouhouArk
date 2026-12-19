@@ -1,5 +1,18 @@
 # STATUS.md · TouhouArk 交接
 
+## 第 13 棒 · `v0.1.0-playable` 发布工程收口与打包就绪（纯代码 0 次 `--import`）
+- 任务 1（修复 `test_baton12` 遗留 1 条断言）：`project.godot` 启用 `stretch/mode="canvas_items"` + `aspect="expand"`，1920x1080（与 1280x720 同为 16:9）下逻辑视口保持 `1280x720` 属引擎正常行为；已将 `tests/test_baton12_ui_polish_fullscreen_selfcheck.gd` 断言修正为校验 `canvas_items` + `expand` 规则下的逻辑视口一致性。
+- 任务 2（全仓 `.pck` 导出兼容性审计与加固）：
+  - `scenes/event_modal.gd:rebuild_illustration_index()` 先加载 `manifest` 中经 `ResourceLoader.exists` 校验的条目（不因目录枚举失败跳过），`_collect_image_files_recursive()` 优先调用 Godot 4 的 `ResourceLoader.list_directory()` 并回退 `DirAccess`（`_normalize_pck_entry_name()` 剥离 `.import`/`.remap` 后缀并去重）；
+  - `core/card_loader.gd:_collect_json_files_recursive()` 剥离潜在 `.remap`/`.import` 后缀并去重；
+  - `core/art_gallery_store.gd` 与 `core/save_manager.gd` 仅操作 `user://` / 存档绝对路径；全仓 `core/` 与 `scenes/` 零运行时硬编码本地磁盘路径（仅 `scenes/sandbox_mvp.gd:7` 为注释示例）。
+- 任务 3（发布版体验与安全收口）：
+  - `scenes/debug_panel.gd` 新增纯函数 `is_debug_panel_allowed(is_debug_build, cmdline_args)`，正式 Release 默认禁用 `F1` 测试面板，仅在调试构建或携带 `--dev` 启动参数时解锁；
+  - `scenes/navigation_overlay.gd` 在 `Page.COVER` 右下角安全区新增纯 ASCII 半透明版本号角标 `CoverVersionLabel`（`v0.1.0`、`CaptionLabel` 12px、切入 `Page.TITLE` 等其他页自动隐藏）；
+  - `project.godot` 补充 `config/version="0.1.0"`，确认 `config/name="TouhouArk"`、主场景 `res://scenes/m2_sandbox.tscn`。
+- 任务 4（Windows 导出预设与随包资料）：新增 `export_presets.cfg`（`Windows Desktop` / `x86_64`、`include_filter="*.json,*.txt,*.md,*.cfg"`、`exclude_filter="tests/*,docs/*,STATUS.md"`、无硬编码导出路径、保留 `.uid`）；新增 `docs/RELEASE_README.txt`；`.gitignore` 兜底屏蔽 `releases/`、`*.exe`、`*.pck`、`*.zip`。
+- 任务 5：新增 `tests/test_baton13_release_readiness_selfcheck.tscn/.gd`（0 全局 `class_name`）。零触碰冻结文件，0 次 `--import`，未执行 `git commit`。
+
 ## 第 12 棒 · UI 语义色/粗体深度精修 + 富文本自定义 Tooltip + 无边框全屏模式（纯代码 0 次 `--import`）
 - 任务 1（`UkiyoRichLabel` 极性感知与真实粗体落地）：
   - `assets/ui/touhou_ark_theme.tres` 为 `RichTextLabel` 显式绑定 `fonts/normal_font = touhouark_serif_regular.otf`、`fonts/bold_font = touhouark_serif_bold.otf` 及 14px 默认字号/色；

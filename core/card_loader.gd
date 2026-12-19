@@ -92,15 +92,24 @@ static func _collect_json_files_recursive(base_dir: String, rel_prefix: String, 
 	var dir: DirAccess = DirAccess.open(full_dir)
 	if dir == null:
 		return
+	var seen: Dictionary = {}
 	dir.list_dir_begin()
 	var entry_name: String = dir.get_next()
 	while entry_name != "":
 		if not entry_name.begins_with("."):
-			var next_rel: String = entry_name if rel_prefix == "" else "%s/%s" % [rel_prefix, entry_name]
 			if dir.current_is_dir():
-				_collect_json_files_recursive(base_dir, next_rel, out_rel_paths)
-			elif entry_name.to_lower().ends_with(".json"):
-				out_rel_paths.append(next_rel)
+				var next_dir_rel: String = entry_name if rel_prefix == "" else "%s/%s" % [rel_prefix, entry_name]
+				_collect_json_files_recursive(base_dir, next_dir_rel, out_rel_paths)
+			else:
+				var normalized: String = entry_name
+				if normalized.ends_with(".remap"):
+					normalized = normalized.trim_suffix(".remap")
+				elif normalized.ends_with(".import"):
+					normalized = normalized.trim_suffix(".import")
+				if normalized.to_lower().ends_with(".json") and not seen.has(normalized):
+					seen[normalized] = true
+					var next_rel: String = normalized if rel_prefix == "" else "%s/%s" % [rel_prefix, normalized]
+					out_rel_paths.append(next_rel)
 		entry_name = dir.get_next()
 	dir.list_dir_end()
 

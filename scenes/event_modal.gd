@@ -458,13 +458,15 @@ func _refresh_illustration(illustration_key: String) -> void:
 
 
 ## 递归扫描事件插图目录（支持 generic/、special/、weather/ 等分层子目录）建立 key -> res://... 索引。
+## .pck 导出兼容：先加载 manifest 中由 ResourceLoader.exists 校验的条目（不因目录枚举失败而跳过），
+## 再优先使用 Godot 4 的 ResourceLoader.list_directory() 枚举并回退 DirAccess（剥离 .import/.remap 并去重）。
 func rebuild_illustration_index(root_dir: String = EVENT_SPRITE_DIR) -> Dictionary:
 	var clean_root: String = root_dir.strip_edges().trim_suffix("/")
 	_illustration_index_root = clean_root
 	_illustration_index_built = true
 	_illustration_index.clear()
 	_illustration_duplicates.clear()
-	if clean_root == "" or DirAccess.open(clean_root) == null:
+	if clean_root == "":
 		return {}
 
 	var declared: Dictionary = {}
@@ -514,8 +516,38 @@ func get_illustration_duplicates() -> Array[String]:
 	return _illustration_duplicates.duplicate()
 
 
+static func _normalize_pck_entry_name(entry_name: String) -> String:
+	var normalized: String = entry_name
+	if normalized.ends_with(".import"):
+		normalized = normalized.trim_suffix(".import")
+	elif normalized.ends_with(".remap"):
+		normalized = normalized.trim_suffix(".remap")
+	return normalized
+
+
 static func _collect_image_files_recursive(base_dir: String, rel_prefix: String, out_rel_paths: Array[String]) -> void:
 	var full_dir: String = base_dir if rel_prefix == "" else "%s/%s" % [base_dir, rel_prefix]
+	var seen: Dictionary = {}
+	var used_resource_list := false
+	if full_dir.begins_with("res://"):
+		var entries: PackedStringArray = ResourceLoader.list_directory(full_dir)
+		if not entries.is_empty():
+			used_resource_list = true
+			for raw_entry: String in entries:
+				if raw_entry == "" or raw_entry.begins_with("."):
+					continue
+				if raw_entry.ends_with("/"):
+					var sub_name: String = raw_entry.trim_suffix("/")
+					var next_dir_rel: String = sub_name if rel_prefix == "" else "%s/%s" % [rel_prefix, sub_name]
+					_collect_image_files_recursive(base_dir, next_dir_rel, out_rel_paths)
+				else:
+					var normalized: String = _normalize_pck_entry_name(raw_entry)
+					if ALLOWED_IMAGE_EXTS.has(normalized.get_extension().to_lower()) and not seen.has(normalized):
+						seen[normalized] = true
+						var next_rel: String = normalized if rel_prefix == "" else "%s/%s" % [rel_prefix, normalized]
+						out_rel_paths.append(next_rel)
+	if used_resource_list:
+		return
 	var dir: DirAccess = DirAccess.open(full_dir)
 	if dir == null:
 		return
@@ -523,11 +555,15 @@ static func _collect_image_files_recursive(base_dir: String, rel_prefix: String,
 	var entry_name: String = dir.get_next()
 	while entry_name != "":
 		if not entry_name.begins_with("."):
-			var next_rel: String = entry_name if rel_prefix == "" else "%s/%s" % [rel_prefix, entry_name]
 			if dir.current_is_dir():
-				_collect_image_files_recursive(base_dir, next_rel, out_rel_paths)
-			elif ALLOWED_IMAGE_EXTS.has(entry_name.get_extension().to_lower()):
-				out_rel_paths.append(next_rel)
+				var next_dir_rel: String = entry_name if rel_prefix == "" else "%s/%s" % [rel_prefix, entry_name]
+				_collect_image_files_recursive(base_dir, next_dir_rel, out_rel_paths)
+			else:
+				var normalized: String = _normalize_pck_entry_name(entry_name)
+				if ALLOWED_IMAGE_EXTS.has(normalized.get_extension().to_lower()) and not seen.has(normalized):
+					seen[normalized] = true
+					var next_rel: String = normalized if rel_prefix == "" else "%s/%s" % [rel_prefix, normalized]
+					out_rel_paths.append(next_rel)
 		entry_name = dir.get_next()
 	dir.list_dir_end()
 

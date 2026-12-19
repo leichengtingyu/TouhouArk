@@ -273,8 +273,16 @@ func _sync_mode() -> void:
 	_mode.text = ["F1   测试面板", "注水点选中   ·   Esc 退出", "破口点选中   ·   Esc 退出"][tool]
 
 
+## 纯函数：仅在调试构建或启动参数包含 --dev 时允许呼出 F1 测试面板。
+static func is_debug_panel_allowed(is_debug_build: bool, cmdline_args: PackedStringArray) -> bool:
+	return is_debug_build or cmdline_args.has("--dev")
+
+
 func _input(event: InputEvent) -> void:
-	if not (OS.has_feature("editor") or OS.is_debug_build()) or _host.is_event_modal_open():
+	var args := PackedStringArray()
+	args.append_array(OS.get_cmdline_args())
+	args.append_array(OS.get_cmdline_user_args())
+	if not is_debug_panel_allowed(OS.is_debug_build(), args) or _host.is_event_modal_open():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_F1:
