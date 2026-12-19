@@ -17,24 +17,38 @@ func setup(view: GridView, crew: CrewSystem, art: CrewArtLibrary, player: Player
 
 
 func _process(_delta: float) -> void:
+	refresh_now()
+
+
+## 立即同步船长立绘；封面冻结态可传入 display_override（如存档船长）预览，不改动任何模拟状态。
+func refresh_now(card_override: Dictionary = {}) -> void:
 	if _view == null or _crew == null or _player == null or _art == null:
 		return
 	var sprite := _view.get("_art_player_sprite") as Sprite2D
-	if sprite == null:
+	if sprite == null or not is_instance_valid(sprite):
+		_view._update_player_art()
+		sprite = _view.get("_art_player_sprite") as Sprite2D
+	if sprite == null or not is_instance_valid(sprite):
 		return
-	var card := _crew.get_captain_card()
+	var card: Dictionary = card_override if not card_override.is_empty() else _crew.get_captain_card()
 	var action: String = _view.get_player_art_key()
-	var pose: String = action.get_slice("_", action.count("_"))
-	if _player.is_crew_slip_stunned() or (_player.form_traits != null and _player.form_traits.is_water_phobia_active):
+	var pose: String = "idle" if not card_override.is_empty() else action.get_slice("_", action.count("_"))
+	if card_override.is_empty() and (_player.is_crew_slip_stunned() or (_player.form_traits != null and _player.form_traits.is_water_phobia_active)):
 		pose = "panic"
 	var key: String = _resolve_pose(card, pose)
 	var texture: Texture2D = _art.get_texture(key)
 	var art_shown: bool = texture != null and not _view.is_art_whitebox_mode()
 	sprite.visible = art_shown
-	for property: StringName in [&"_art_player_body", &"_art_player_tag"]:
-		var whitebox := _view.get(property) as CanvasItem
-		if whitebox != null:
-			whitebox.visible = not art_shown
+	var body_node := _view.get("_art_player_body") as CanvasItem
+	if body_node == null:
+		body_node = _player.get("_rect") as CanvasItem
+	if body_node != null:
+		body_node.visible = not art_shown
+	var tag_node := _view.get("_art_player_tag") as CanvasItem
+	if tag_node == null:
+		tag_node = _player.get("_label") as CanvasItem
+	if tag_node != null:
+		tag_node.visible = not art_shown
 	if not art_shown:
 		return
 	sprite.texture = texture

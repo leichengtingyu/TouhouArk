@@ -21,7 +21,7 @@ func _run() -> void:
 	var registry := CrewCardRegistry.new()
 	_check("official cards load", registry.load_from_file())
 	var cards := registry.get_playable_captain_cards()
-	_check("all twenty-one official cards are playable", cards.size() == 21)
+	_check("all twenty-one official cards are playable", registry.get_card_count() == 21 and cards.size() == 21)
 	var baseline := _boot(registry, DEFAULT_ID)
 	var ship: Dictionary = baseline._grid.serialize()
 	var scrap: int = baseline._economy.get_scrap()
@@ -69,6 +69,8 @@ func _run() -> void:
 	get_tree().current_scene = title
 	var nav: CanvasLayer = title.session._navigation
 	await get_tree().process_frame
+	_button(nav, "NewVoyage").pressed.emit()
+	await get_tree().process_frame
 	await get_tree().process_frame
 	var scroll := nav.find_child("CaptainScroll", true, false) as ScrollContainer
 	var standard := _button(nav, "NewStandard")
@@ -100,6 +102,7 @@ func _run() -> void:
 		game._player.try_move(Vector2i.RIGHT) and is_equal_approx(game._player.get_move_speed(), Player.BASE_SPEED * 1.32))
 	game.session.return_to_title()
 	nav = game.session._navigation
+	_button(nav, "NewVoyage").pressed.emit()
 	_button(nav, "Captain_marisa").pressed.emit()
 	_button(nav, "NewEndless").pressed.emit()
 	_button(nav, "ConfirmNew").pressed.emit()

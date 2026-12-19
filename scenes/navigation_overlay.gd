@@ -1,7 +1,16 @@
 extends CanvasLayer
-## Functional title, system menu and new-run confirmation.
+## Two-act live ark cover, sortie prep, system menu, settings and new-run confirmation.
 
-enum Page { CLOSED, TITLE, MENU, CONFIRM, GALLERY }
+enum Page { CLOSED, COVER, TITLE, MENU, CONFIRM, GALLERY, SETTINGS }
+
+const SOLID_CURTAIN_COLOR := Color("07121cf5")
+const COVER_GRADIENT_LEFT := Color(0.03, 0.07, 0.11, 0.85)
+const COVER_GRADIENT_MID := Color(0.03, 0.07, 0.11, 0.58)
+const COVER_GRADIENT_RIGHT := Color(0.03, 0.07, 0.11, 0.26)
+const CAPTAIN_CARD_SIZE := Vector2(164, 108)
+const CAPTAIN_CARD_GAP := 6
+const CAPTAIN_MAX_COLUMNS := 7
+const DEFAULT_BASE_SCRAP := 20
 
 var _host: Node
 var _page := Page.CLOSED
@@ -9,20 +18,20 @@ var _previous := Page.CLOSED
 var _gallery_view: ArtworkGalleryView = null
 var _gallery_return_page: Page = Page.MENU
 var _curtain := ColorRect.new()
+var _cover_gradient := TextureRect.new()
+var _content_host := MarginContainer.new()
 var _box := VBoxContainer.new()
 var _heading := Label.new()
 var _details := Label.new()
 var _status := Label.new()
 var _actions := HFlowContainer.new()
 var _captain_picker := VBoxContainer.new()
-const CAPTAIN_CARD_SIZE := Vector2(164, 126)
-const CAPTAIN_CARD_GAP := 8
-const CAPTAIN_MAX_COLUMNS := 7
-
 var _captain_scroll := ScrollContainer.new()
 var _captain_options := GridContainer.new()
 var _difficulty_row := HBoxContainer.new()
 var _difficulty_picker := OptionButton.new()
+var _prep_preview := PanelContainer.new()
+var _preview_label := Label.new()
 var _picked_captain: StringName
 var _confirmed_captain: StringName
 var _picked_difficulty: String = "normal"
@@ -41,14 +50,21 @@ func setup(host: Node) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_curtain)
 	_curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_curtain.color = Color("07121cf5")
+	_curtain.color = SOLID_CURTAIN_COLOR
 	_curtain.hide()
-	var center := CenterContainer.new()
-	_curtain.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.add_child(_box)
+	_cover_gradient.name = "CoverGradient"
+	_cover_gradient.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cover_gradient.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover_gradient.texture = _make_cover_gradient()
+	_cover_gradient.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cover_gradient.stretch_mode = TextureRect.STRETCH_SCALE
+	_cover_gradient.hide()
+	_curtain.add_child(_cover_gradient)
+	_content_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_curtain.add_child(_content_host)
+	_content_host.add_child(_box)
 	_box.custom_minimum_size.x = 340
-	_box.add_theme_constant_override("separation", 14)
+	_box.add_theme_constant_override("separation", 12)
 	for label: Label in [_heading, _details, _status]:
 		_box.add_child(label)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -76,27 +92,144 @@ func setup(host: Node) -> void:
 	_difficulty_picker.custom_minimum_size.y = 30
 	_difficulty_picker.item_selected.connect(_choose_difficulty_index)
 	_difficulty_row.add_child(_difficulty_picker)
+	_setup_prep_preview()
 	_box.add_child(_actions)
 	_box.move_child(_status, -1)
 	_actions.alignment = FlowContainer.ALIGNMENT_CENTER
 	_actions.add_theme_constant_override("h_separation", 8)
 	_actions.add_theme_constant_override("v_separation", 8)
+	# Pre-build Act 2 controls so startup-state probes and tests see valid choices immediately.
+	_picked_difficulty = Difficulty.normalize_id(_host.voyage.difficulty_id)
+	_build_captain_choices()
+	_build_difficulty_choices()
+	_refresh_prep_preview()
+
+
+func _make_cover_gradient() -> GradientTexture2D:
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.36, 0.72, 1.0])
+	grad.colors = PackedColorArray([
+		COVER_GRADIENT_LEFT,
+		COVER_GRADIENT_MID,
+		Color(0.03, 0.07, 0.11, 0.30),
+		COVER_GRADIENT_RIGHT,
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill_from = Vector2(0.0, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = 256
+	tex.height = 16
+	return tex
+
+
+func _setup_prep_preview() -> void:
+	_prep_preview.name = "PrepPreview"
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.12, 0.18, 0.88)
+	style.border_color = Color("b69c6a")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 10
+	style.content_margin_right = 10
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	_prep_preview.add_theme_stylebox_override("panel", style)
+	_preview_label.name = "PrepPreviewLabel"
+	_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_preview_label.add_theme_color_override("font_color", Color("ece2cb"))
+	_prep_preview.add_child(_preview_label)
+	_box.add_child(_prep_preview)
+	_prep_preview.hide()
 
 
 func is_title() -> bool:
-	return _page == Page.TITLE
+	return _page in [Page.COVER, Page.TITLE]
+
+
+func is_cover() -> bool:
+	return _page == Page.COVER
+
+
+func is_settings() -> bool:
+	return _page == Page.SETTINGS
 
 
 func is_confirm() -> bool:
 	return _page == Page.CONFIRM
 
 
+func show_cover() -> void:
+	_open(Page.COVER, str(ProjectSettings.get_setting("application/config/name")))
+	var slot: Dictionary = _host.session.formal_slot()
+	_fill_slot_summary(slot)
+	_refresh_cover_captain(slot)
+	var start_btn := _button("开始新航程", show_title)
+	start_btn.name = "NewVoyage"
+	start_btn.custom_minimum_size.x = 240
+	var continue_btn := _button("继续航行", _continue, slot.error != OK)
+	continue_btn.name = "ContinueVoyage"
+	continue_btn.custom_minimum_size.x = 240
+	var gallery_btn := _button("名作图鉴", show_gallery)
+	gallery_btn.name = "TitleGallery"
+	gallery_btn.custom_minimum_size.x = 240
+	var settings_btn := _button("设置", show_settings)
+	settings_btn.name = "Settings"
+	settings_btn.custom_minimum_size.x = 240
+	if _is_interactive():
+		var quit_btn := _button("退出游戏", _quit_game)
+		quit_btn.name = "QuitGame"
+		quit_btn.custom_minimum_size.x = 240
+	(continue_btn if slot.error == OK else start_btn).grab_focus()
+
+
+func _refresh_cover_captain(slot: Dictionary) -> void:
+	if _host == null or _host._form_view == null:
+		return
+	var display_card: Dictionary = {}
+	if slot.error == OK:
+		var saved_id := StringName(slot.meta.get("captain_id", ""))
+		display_card = _host._crew.get_registry().get_card(saved_id)
+		if display_card.is_empty():
+			display_card = _host._crew.get_default_captain_card()
+	else:
+		display_card = _host._crew.get_captain_card()
+		if display_card.is_empty():
+			display_card = _host._crew.get_default_captain_card()
+	_host._form_view.refresh_now(display_card)
+
+
 func show_title() -> void:
-	_open(Page.TITLE, ProjectSettings.get_setting("application/config/name"))
+	_open(Page.TITLE, "出航整备")
 	var slot: Dictionary = _host.session.formal_slot()
 	_picked_difficulty = Difficulty.normalize_id(_host.voyage.difficulty_id)
 	_build_captain_choices()
 	_build_difficulty_choices()
+	_fill_slot_summary(slot)
+	_refresh_prep_preview()
+	var no_captain := _picked_captain == &""
+	var standard := _button("开始 9 日标准航行", request_new.bind("standard"), no_captain)
+	standard.name = "NewStandard"
+	_button("开始无尽漂流", request_new.bind("endless"), no_captain).name = "NewEndless"
+	_button("返回封面", show_cover).name = "BackToCover"
+	if no_captain:
+		_status.text = "没有可选船长。"
+	standard.grab_focus()
+
+
+func show_settings() -> void:
+	_open(Page.SETTINGS, "设置")
+	_details.text = "调整航行音效档位；游戏内 Esc 菜单也可随时切换。"
+	var sound := _button("", _toggle_sound)
+	sound.name = "SoundToggle"
+	sound.pressed.connect(_refresh_sound.bind(sound))
+	_refresh_sound(sound)
+	var back := _button("返回封面", show_cover)
+	back.name = "SettingsBack"
+	sound.grab_focus()
+
+
+func _fill_slot_summary(slot: Dictionary) -> void:
 	if slot.error == OK:
 		var meta: Dictionary = slot.meta
 		var captain: Dictionary = _host._crew.get_registry().get_card(StringName(meta.get("captain_id", "")))
@@ -109,15 +242,6 @@ func show_title() -> void:
 			str(slot.meta.get("difficulty_id", slot.state.get("difficulty_id", "normal"))))
 	else:
 		_status.text = _slot_notice(slot.error)
-	_button("继续航行", _continue, slot.error != OK).name = "ContinueVoyage"
-	var no_captain := _picked_captain == &""
-	var standard := _button("开始 9 日标准航行", request_new.bind("standard"), no_captain)
-	standard.name = "NewStandard"
-	_button("开始无尽漂流", request_new.bind("endless"), no_captain).name = "NewEndless"
-	_button("名作图鉴", show_gallery).name = "TitleGallery"
-	if no_captain:
-		_status.text = "没有可选船长。"
-	(_actions.get_child(0) if slot.error == OK else standard).grab_focus()
 
 
 func _build_captain_choices() -> void:
@@ -128,6 +252,9 @@ func _build_captain_choices() -> void:
 	if not registry.get_card(_picked_captain).get("playable_captain", false):
 		_picked_captain = _host._crew.get_default_captain_card().get("id", &"")
 	var group := ButtonGroup.new()
+	var normal_style := _make_card_style(Color(0.10, 0.15, 0.22, 0.90), Color(0.47, 0.56, 0.67, 0.85), 1)
+	var hover_style := _make_card_style(Color(0.15, 0.22, 0.31, 0.95), Color("d5b473"), 2)
+	var pressed_style := _make_card_style(Color(0.21, 0.27, 0.37, 0.98), Color("f0c970"), 2)
 	for card: Dictionary in registry.get_playable_captain_cards():
 		var choice := Button.new()
 		choice.name = "Captain_" + String(card.id)
@@ -136,10 +263,18 @@ func _build_captain_choices() -> void:
 		choice.toggle_mode = true
 		choice.button_group = group
 		choice.button_pressed = card.id == _picked_captain
+		choice.add_theme_stylebox_override("normal", normal_style)
+		choice.add_theme_stylebox_override("hover", hover_style)
+		choice.add_theme_stylebox_override("pressed", pressed_style)
+		choice.add_theme_stylebox_override("hover_pressed", pressed_style)
+		choice.add_theme_color_override("font_color", Color("e8dcc0"))
+		choice.add_theme_color_override("font_hover_color", Color("fff2d0"))
+		choice.add_theme_color_override("font_pressed_color", Color("ffe6a0"))
+		choice.add_theme_color_override("font_focus_color", Color("fff2d0"))
 		var portrait: Texture2D = _host._crew_art.get_texture(str(card.art_key) + "_idle")
 		choice.icon = portrait
 		choice.expand_icon = true
-		choice.add_theme_constant_override("icon_max_width", 56)
+		choice.add_theme_constant_override("icon_max_width", 44)
 		choice.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		var display_name := str(card.name) if portrait != null else "%s  %s" % [card.short_tag, card.name]
 		var tags: String = _host._crew.synergies.tag_text(card)
@@ -150,6 +285,19 @@ func _build_captain_choices() -> void:
 		choice.pressed.connect(_choose_captain.bind(card.id))
 		_captain_options.add_child(choice)
 	_layout_captain_choices()
+
+
+static func _make_card_style(bg: Color, border: Color, border_width: int) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = bg
+	style.border_color = border
+	style.set_border_width_all(border_width)
+	style.set_corner_radius_all(4)
+	style.content_margin_left = 6
+	style.content_margin_right = 6
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	return style
 
 
 func _build_difficulty_choices() -> void:
@@ -169,29 +317,94 @@ func _choose_difficulty_index(index: int) -> void:
 		return
 	var picked: String = str(_difficulty_picker.get_item_metadata(index))
 	_picked_difficulty = Difficulty.normalize_id(picked)
+	_refresh_prep_preview()
 
 
 func _choose_difficulty(id: String) -> void:
 	_picked_difficulty = Difficulty.normalize_id(id)
 	_build_difficulty_choices()
+	_refresh_prep_preview()
 
 
 func _layout_captain_choices() -> void:
 	var view_size := get_viewport().get_visible_rect().size
 	var scrollbar_width := _captain_scroll.get_v_scroll_bar().get_combined_minimum_size().x
 	var stride := CAPTAIN_CARD_SIZE.x + CAPTAIN_CARD_GAP
-	var columns := clampi(floori((view_size.x - 32 - scrollbar_width + CAPTAIN_CARD_GAP) / stride), 1, CAPTAIN_MAX_COLUMNS)
+	var max_cols := mini(CAPTAIN_MAX_COLUMNS, maxi(_captain_options.get_child_count(), 1))
+	var columns := clampi(floori((view_size.x - 32 - scrollbar_width + CAPTAIN_CARD_GAP) / stride), 1, max_cols)
 	var count := _captain_options.get_child_count()
 	columns = mini(columns, maxi(count, 1))
 	_captain_options.columns = columns
 	var rows := ceili(float(count) / columns)
-	var height := rows * (CAPTAIN_CARD_SIZE.y + CAPTAIN_CARD_GAP) - CAPTAIN_CARD_GAP
-	_captain_scroll.custom_minimum_size = Vector2(columns * stride - CAPTAIN_CARD_GAP + scrollbar_width,
-		clampf(height, CAPTAIN_CARD_SIZE.y, maxf(CAPTAIN_CARD_SIZE.y, view_size.y - 320)))
+	var est_height := rows * (CAPTAIN_CARD_SIZE.y + CAPTAIN_CARD_GAP) - CAPTAIN_CARD_GAP
+	var real_height := _captain_options.get_combined_minimum_size().y
+	var target_height := maxf(est_height, real_height) + 4.0
+	# Reserve room for heading, difficulty, compact 2-line preview, actions & margins.
+	# At 1280x720 (490px max), all 3 rows x 7 cards (incl. 5-line tag cards) fit with zero scrollbar/clipping.
+	var reserve_y := 230.0 if view_size.y >= 700.0 else 270.0
+	var max_height := maxf(CAPTAIN_CARD_SIZE.y, view_size.y - reserve_y)
+	_captain_scroll.custom_minimum_size = Vector2(
+		columns * stride - CAPTAIN_CARD_GAP + scrollbar_width,
+		clampf(target_height, CAPTAIN_CARD_SIZE.y, max_height))
 
 
 func _choose_captain(id: StringName) -> void:
 	_picked_captain = id
+	_refresh_prep_preview()
+
+
+func _refresh_prep_preview() -> void:
+	if _host == null:
+		return
+	var card: Dictionary = _host._crew.get_registry().get_card(_picked_captain)
+	if card.is_empty():
+		_preview_label.text = "请选择一位船长查看出航船况。"
+		return
+	var title_text := str(card.get("title", "")).strip_edges()
+	var header := str(card.name) if title_text.is_empty() else "%s（%s）" % [card.name, title_text]
+	var traits_text := _trait_summary(card)
+	var tags_text: String = _host._crew.synergies.tag_text(card)
+	if tags_text.is_empty():
+		tags_text = "无"
+	var form: Dictionary = _host._crew.forms.cards.get(card.id, {})
+	var weapon_id := str(form.get("required_block_id", ""))
+	var weapon_name := _block_display_name(weapon_id)
+	var evo_name := str(form.get("evolution_name", ""))
+	var sig_text := "无"
+	if not weapon_name.is_empty() and not evo_name.is_empty():
+		sig_text = "%s → 「%s」" % [weapon_name, evo_name]
+	elif not weapon_name.is_empty():
+		sig_text = weapon_name
+	elif not evo_name.is_empty():
+		sig_text = evo_name
+	var diff_id := Difficulty.normalize_id(_picked_difficulty)
+	var res_mult := Difficulty.mult(diff_id, "starting_resource_mult")
+	var haz_mult := Difficulty.mult(diff_id, "hazard_rate_mult")
+	var leak_mult := Difficulty.mult(diff_id, "leak_rate_mult")
+	var sink_mult := Difficulty.mult(diff_id, "sink_pressure_mult")
+	var start_scrap := maxi(roundi(float(DEFAULT_BASE_SCRAP) * res_mult), 0)
+	_preview_label.text = "%s · %s | 羁绊：%s | 专武：%s\n难度：%s（资源 %.2f× · 灾害 %.2f× · 进水 %.2f× · 沉没 %.2f×） | 初始废料：%d" % [
+		header, traits_text, tags_text, sig_text,
+		Difficulty.display_name(diff_id), res_mult, haz_mult, leak_mult, sink_mult, start_scrap,
+	]
+
+
+func _block_display_name(block_id: String) -> String:
+	if block_id.is_empty() or _host == null:
+		return ""
+	var block_key := StringName(block_id)
+	var catalog: Variant = _host._event_system.block_catalog if _host._event_system != null else null
+	if catalog is Dictionary:
+		var entry: Variant = (catalog as Dictionary).get(block_key, (catalog as Dictionary).get(block_id, null))
+		if entry is BlockDefinition:
+			var disp := str((entry as BlockDefinition).display_name).strip_edges()
+			if not disp.is_empty():
+				return disp
+		elif entry is Dictionary:
+			var disp_dict := str((entry as Dictionary).get("display_name", (entry as Dictionary).get("name", ""))).strip_edges()
+			if not disp_dict.is_empty():
+				return disp_dict
+	return block_id
 
 
 static func _trait_summary(card: Dictionary) -> String:
@@ -235,7 +448,7 @@ func show_menu() -> void:
 	sound.pressed.connect(_refresh_sound.bind(sound))
 	_refresh_sound(sound)
 	_button("重新开始新航行", request_new.bind(_host.voyage.voyage_mode))
-	_button("返回开局界面", show_title)
+	_button("返回封面", show_cover)
 	_button("名作图鉴", show_gallery).name = "MenuGallery"
 	_button("关闭菜单", close_overlay).grab_focus()
 
@@ -289,6 +502,8 @@ func show_launch_error() -> void:
 
 func _cancel_confirm() -> void:
 	match _previous:
+		Page.COVER:
+			show_cover()
 		Page.TITLE:
 			show_title()
 		Page.MENU:
@@ -300,8 +515,15 @@ func _cancel_confirm() -> void:
 func _open(page: Page, heading: String) -> void:
 	_hide_gallery_view()
 	_page = page
-	_captain_picker.visible = page == Page.TITLE
-	_difficulty_row.visible = page == Page.TITLE
+	var is_cover_page := page == Page.COVER
+	var is_prep_page := page == Page.TITLE
+	_captain_picker.visible = is_prep_page
+	_difficulty_row.visible = is_prep_page
+	_prep_preview.visible = is_prep_page
+	_cover_gradient.visible = is_cover_page
+	_curtain.color = Color(0, 0, 0, 0) if is_cover_page else SOLID_CURTAIN_COLOR
+	_apply_layout_for_page(page)
+	_set_hud_visible(page not in [Page.COVER, Page.TITLE, Page.SETTINGS])
 	for button in _actions.get_children():
 		_actions.remove_child(button)
 		button.queue_free()
@@ -312,10 +534,68 @@ func _open(page: Page, heading: String) -> void:
 	_host.set_navigation_blocked(true)
 
 
+func _apply_layout_for_page(page: Page) -> void:
+	if page == Page.COVER:
+		_content_host.add_theme_constant_override("margin_left", 64)
+		_content_host.add_theme_constant_override("margin_right", 64)
+		_content_host.add_theme_constant_override("margin_top", 48)
+		_content_host.add_theme_constant_override("margin_bottom", 56)
+		_box.add_theme_constant_override("separation", 12)
+		_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_box.size_flags_vertical = Control.SIZE_SHRINK_END
+		_box.custom_minimum_size.x = 280
+		_actions.custom_minimum_size.x = 260
+		_actions.alignment = FlowContainer.ALIGNMENT_BEGIN
+		_details.visible = true
+		_status.visible = true
+		for label: Label in [_heading, _details, _status]:
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	elif page == Page.TITLE:
+		_content_host.add_theme_constant_override("margin_left", 16)
+		_content_host.add_theme_constant_override("margin_right", 16)
+		_content_host.add_theme_constant_override("margin_top", 6)
+		_content_host.add_theme_constant_override("margin_bottom", 6)
+		_box.add_theme_constant_override("separation", 6)
+		_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_box.custom_minimum_size.x = 340
+		_actions.custom_minimum_size.x = 0
+		_actions.alignment = FlowContainer.ALIGNMENT_CENTER
+		# Second act focuses on captain cards, difficulty & compact 2-line preview;
+		# save details already live on Act 1 cover, saving ~44px vertically so 7x3 never clips at 1280x720.
+		_details.visible = false
+		_status.visible = not _status.text.is_empty()
+		for label: Label in [_heading, _details, _status]:
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	else:
+		_content_host.add_theme_constant_override("margin_left", 16)
+		_content_host.add_theme_constant_override("margin_right", 16)
+		_content_host.add_theme_constant_override("margin_top", 16)
+		_content_host.add_theme_constant_override("margin_bottom", 16)
+		_box.add_theme_constant_override("separation", 12)
+		_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		_box.custom_minimum_size.x = 340
+		_actions.custom_minimum_size.x = 0
+		_actions.alignment = FlowContainer.ALIGNMENT_CENTER
+		_details.visible = true
+		_status.visible = true
+		for label: Label in [_heading, _details, _status]:
+			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _set_hud_visible(show_hud: bool) -> void:
+	if _host != null and _host._hud != null:
+		_host._hud.visible = show_hud
+
+
 func close_overlay() -> void:
 	_hide_gallery_view()
 	_page = Page.CLOSED
 	_curtain.hide()
+	_set_hud_visible(true)
+	if _host != null and _host._form_view != null:
+		_host._form_view.refresh_now()
 	_host.set_navigation_blocked(false)
 
 
@@ -326,7 +606,7 @@ func show_gallery() -> void:
 	_build_gallery_view()
 	if _gallery_view == null:
 		return
-	_gallery_return_page = _page if _page in [Page.TITLE, Page.MENU, Page.CLOSED] else Page.MENU
+	_gallery_return_page = _page if _page in [Page.COVER, Page.TITLE, Page.MENU, Page.SETTINGS, Page.CLOSED] else Page.MENU
 	_page = Page.GALLERY
 	_curtain.hide()
 	_gallery_view.open()
@@ -354,15 +634,19 @@ func _hide_gallery_view() -> void:
 		_gallery_view.close()
 
 
-## 按 Esc 或关闭按钮只退出图鉴返回来源页（主菜单 / 标题），绝不误关整个导航栏。
+## 按 Esc 或关闭按钮只退出图鉴返回来源页（封面 / 出航整备 / 主菜单 / 设置），绝不误关整个导航栏。
 func _return_from_gallery() -> void:
 	if _page != Page.GALLERY:
 		return
 	var target: Page = _gallery_return_page
 	_hide_gallery_view()
 	match target:
+		Page.COVER:
+			show_cover()
 		Page.TITLE:
 			show_title()
+		Page.SETTINGS:
+			show_settings()
 		Page.MENU:
 			show_menu()
 		_:
@@ -389,7 +673,7 @@ func _button(caption: String, action: Callable, disabled: bool = false) -> Butto
 
 func _continue() -> void:
 	if not _host.session.continue_from_title():
-		show_title()
+		show_cover()
 		_status.text = "无法恢复此存档。"
 
 
@@ -405,14 +689,26 @@ func _load() -> void:
 		_status.text = "无法恢复此存档。"
 
 
+func _is_interactive() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+
+func _quit_game() -> void:
+	get_tree().quit()
+
+
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or event.keycode != KEY_ESCAPE or not event.pressed or event.echo:
 		return
 	if _launching or _host.is_event_modal_open() and _page == Page.CLOSED:
 		return
 	match _page:
-		Page.TITLE:
+		Page.COVER:
 			return
+		Page.TITLE:
+			show_cover()
+		Page.SETTINGS:
+			show_cover()
 		Page.CONFIRM:
 			_cancel_confirm()
 		Page.MENU:

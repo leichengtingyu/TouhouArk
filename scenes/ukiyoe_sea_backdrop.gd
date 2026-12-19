@@ -224,10 +224,17 @@ func sync_state() -> void:
 
 
 func _process(delta: float) -> void:
-	var dt: float = _game.get_effective_sim_dt(delta)
+	var sim_dt: float = _game.get_effective_sim_dt(delta)
+	var dt: float = sim_dt
+	var cover_mode := false
+	if sim_dt <= 0.0 and bool(_game.get("_navigation_blocked")):
+		var cover_speed := float(rules.get("cover_speed", 0.65))
+		dt = minf(delta, 1.0 / 30.0) * maxf(cover_speed, 0.0)
+		cover_mode = true
 	if dt > 0.0:
-		_blend(1.0 - exp(-dt / float(rules.transition_seconds)))
-		elapsed += dt
+		if not cover_mode:
+			_blend(1.0 - exp(-dt / float(rules.transition_seconds)))
+			elapsed += dt
 		_drift += dt * float(rules.cloud_speed)
 		for i in BANDS.size():
 			var layer: Dictionary = rules.layers[i]

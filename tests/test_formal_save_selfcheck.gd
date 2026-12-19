@@ -21,6 +21,7 @@ func _run() -> void:
 	_check("title freezes before starting", nav.is_title() and not g.can_process())
 	_check("missing file, continue disabled", g.session.formal_slot().error == ERR_FILE_NOT_FOUND and _button(nav, "ContinueVoyage").disabled)
 	_check("title has not written a slot", not FileAccess.file_exists(_path) and not g.session.save_formal())
+	_button(nav, "NewVoyage").pressed.emit()
 	_button(nav, "NewStandard").pressed.emit()
 	await get_tree().scene_changed
 	g = get_tree().current_scene
@@ -30,6 +31,7 @@ func _run() -> void:
 	g.session.return_to_title()
 	nav = g.session._navigation
 	var original := FileAccess.get_file_as_string(_path)
+	_button(nav, "NewVoyage").pressed.emit()
 	_button(nav, "NewEndless").pressed.emit()
 	_check("new launch requires confirmation", _button(nav, "ConfirmNew") != null and FileAccess.get_file_as_string(_path) == original)
 	_press_escape()

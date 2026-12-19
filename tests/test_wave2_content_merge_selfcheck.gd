@@ -79,15 +79,15 @@ func _captains() -> void:
 	var picker: ScrollContainer = nav.find_child("CaptainScroll", true, false)
 	var standard: Button = nav.find_child("NewStandard", true, false)
 	var endless: Button = nav.find_child("NewEndless", true, false)
-	var resume: Button = nav.find_child("ContinueVoyage", true, false)
+	var back: Button = nav.find_child("BackToCover", true, false)
 	var captain_view: Node = game.get_children().filter(func(child: Node) -> bool: return child.has_method("_resolve_pose")).front()
 	var cards := crew.get_registry().get_playable_captain_cards()
 	var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
 	_check(viewport.size == Vector2(1280, 720) and cards.size() == 21 and crew.forms.cards.size() == 21
 		and nav._captain_options.get_child_count() == 21, "21 crew, evolutions and captain choices at 1280×720")
 	_check(viewport.encloses(picker.get_global_rect()) and viewport.encloses(standard.get_global_rect())
-		and viewport.encloses(endless.get_global_rect()) and viewport.encloses(resume.get_global_rect())
-		and picker.get_global_rect().end.y <= resume.get_global_rect().position.y, "title actions clear of the captain grid")
+		and viewport.encloses(endless.get_global_rect()) and back != null and viewport.encloses(back.get_global_rect())
+		and picker.get_global_rect().end.y <= standard.get_global_rect().position.y, "title actions clear of the captain grid")
 	var rects: Array[Rect2] = []
 	for card: Dictionary in cards:
 		var button: Button = nav._captain_options.get_node("Captain_" + str(card.id))

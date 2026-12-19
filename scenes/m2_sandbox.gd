@@ -29,6 +29,7 @@ var _crew_layer: Node2D = null
 var _companion_actors: Dictionary = {}
 ## 同伴立绘解析器（纯表现层；清单缺条目时 CompanionActor 自动回退白盒）。
 var _crew_art: CrewArtLibrary = null
+var _form_view: Node = null
 ## M3 Step 1 夜间灾害天气卡带主板（纯逻辑，不进场景树）。
 var _weather: WeatherSystem = null
 ## M3 Step 2a 通用声明式事件引擎主板（纯逻辑，不进场景树）。
@@ -272,10 +273,11 @@ func _ready() -> void:
 	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, run_seed)
 	_controller.crew = _crew
 	_crew.forms.events = _event_system
-	var form_view := preload("res://scenes/captain_form_view.gd").new()
-	form_view.setup(_view, _crew, _crew_art, _player)
-	add_child(form_view)
+	_form_view = preload("res://scenes/captain_form_view.gd").new()
+	_form_view.setup(_view, _crew, _crew_art, _player)
+	add_child(_form_view)
 	_crew.refresh_forms()
+	_form_view.refresh_now()
 	_controller.bind_flood_system(_flood)
 	var overlay := preload("res://scenes/power_overlay_view.gd").new()
 	_view.add_child(overlay)
@@ -373,6 +375,7 @@ func _ready() -> void:
 	_cycle.start()
 	_view.add_child(hull)
 	sea.top_level = true
+	sea.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(sea)
 	sea.setup(self)
 	_reset_day_actions_for_new_day()

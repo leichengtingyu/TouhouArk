@@ -23,7 +23,7 @@ func setup(host: Node, interactive: bool) -> void:
 		add_child(_navigation)
 		_navigation.setup(host)
 		if host.launch_seed == null:
-			_navigation.show_title()
+			_navigation.show_cover()
 	_has_run = host.launch_seed != null or _navigation == null
 	if _save_manager != null and _has_run:
 		_autosave()
@@ -114,7 +114,7 @@ func retry_day() -> bool:
 
 func return_to_title() -> void:
 	if _navigation != null:
-		_navigation.show_title()
+		_navigation.show_cover()
 
 
 func make_new_voyage(mode: String, seed_override: Variant = null, captain_id: StringName = &"",

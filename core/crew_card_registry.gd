@@ -160,6 +160,7 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 		"id": StringName(raw_id),
 		"name": display_name,
 		"short_tag": short_tag,
+		"title": str(raw.get("title", "")).strip_edges(),
 		"role_tags": role_tags,
 		"tags": tags,
 		"playable_captain": playable,

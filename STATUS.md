@@ -1,5 +1,14 @@
 # STATUS.md · TouhouArk 交接
 
+## 第 10B 棒 · 实景方舟两幕动态封面 + 21 全员可选船长精准收口热修（待本机一键复测）
+- 根治封面首帧红方块占位符（`test_baton10b` 唯一失败项）：定位精确根因为 `core/grid_view.gd` 的 `_art_player_sprite` 在 `_update_player_art()` 内懒创建，而 `show_cover()` 首帧冻结沙盒导致 `_process()` 从未运行，故 `_art_player_sprite` 为 `null` 并触发提前返回。已在 `scenes/captain_form_view.gd:refresh_now()`（零改动冻结文件 `core/grid_view.gd`）中于 `sprite == null` 时主动调用 `_view._update_player_art()`，并兜底同步 `_player._rect` / `_player._label` 显隐，确保封面首帧即渲染真实船长立绘且彻底隐藏占位方块。
+- 修复第二幕 7×3 卡片底行垂直裁切（`test_wave2` 7 项失败）：
+  - 根因：`CaptainScroll` 此前仅按 `rows * (CAPTAIN_CARD_SIZE.y + gap)` 估算 3 行高度（约 354px），低估了 5 行文本卡片（立绘 + 角色名 + 4 羁绊标签）的真实最小高度，导致第 3 行 7 张卡片溢出 `CaptainScroll` 底边。
+  - 修复（`scenes/navigation_overlay.gd`）：`_layout_captain_choices()` 改为取 `maxf(est_height, _captain_options.get_combined_minimum_size().y) + 4.0` 并受 `max_height` 约束（1280×720 下 `reserve_y = 230` → 490px 上限；768×640 下 `reserve_y = 270` 保持可滚动）；同时微调卡片 `icon_max_width 52 → 44`、上下内边距 `6 → 4px`、`CAPTAIN_CARD_SIZE.y 114 → 108`（保留 12px `CaptionButton` 字体与 3 行羁绊清晰显示）。
+  - 同步保留此前垂直压缩：外边距 `16 → 6px`、`_box` 间距 `12 → 6px`、`PrepPreview` 紧凑 2 行且上下内边距 `4px`、隐藏冗余 `_details` 与空 `_status`。
+- 修正 `_tmp_run_baton10b.ps1` 结果解析正则：兼容 `RESULT:\s*(\d+)\s+passed,\s*(\d+)\s+failed` 与 `\[[^\]]+\]\s*passed=(\d+)\s+failed=(\d+)` 两种格式，消除对 `test_baton10a_theme_synergy_selfcheck.tscn` 的误报。
+- 保留前置 10B 热修成果：21 全员可选船长、预览区通过 `_host._event_system.block_catalog` 读取 `BlockDefinition.display_name` 显示中文专武名、`COVER` / `TITLE` / `SETTINGS` 三页隐藏主 HUD。0 次 `--import`，未触碰冻结文件，未执行 `git commit`。
+
 ## 第 10A 棒 · 字体子集化、全局浮世绘和纸 Theme 与羁绊徽章修复
 - 字体子集化与白名单合流：使用本机 Python + `fontTools 4.66.1` 对 `SourceHanSerifSC-{Bold,SemiBold,Regular}.otf` 与 `LXGWWenKai-Medium.ttf` 子集化并合规去 RFN 重命名（暂存区输出 `E:\TouhouArk_ArtStaging\baton10_fonts\subset_out\`），仅白名单合流 4 份字体至 `assets/fonts/`，授权文件与 OFL 1.1 声明落盘 `assets/fonts/LICENSES/`。全仓 405 份 `.json/.gd/.tscn` 共 2,499 个唯一可打印字符覆盖率均达 **100.00%（0 缺字）**，0 RFN 违规。
   - `touhouark_serif_bold.otf`：1,674.71 KB（1.635 MB），5,186 字形，100.00%
