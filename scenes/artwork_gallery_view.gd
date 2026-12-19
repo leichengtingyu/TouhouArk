@@ -487,6 +487,9 @@ func _build_grid_item(artwork_id: StringName, index: int) -> void:
 
 	var name_label: Label = Label.new()
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.max_lines_visible = 3
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.theme_type_variation = &"SubheadingLabel"
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sub_label: Label = Label.new()

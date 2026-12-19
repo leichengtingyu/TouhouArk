@@ -1,6 +1,19 @@
 # STATUS.md · TouhouArk 交接
 
-## 第 10D 棒 · 账本按钮根因避让 + 方案 A 极简等高选船长 + 名作三分类文案更名（纯代码 0 次 `--import`，待本机无头回归）
+## 第 11 棒 · 名作池扩容 48 → 99（+51 新增拍板展名）+ 3 幅重绘换图 + 4 份 OFL 子集字体增量重打（代码/数据/测试已就绪，待本机执行一键转码导入脚本）
+- 增量盘点（严格 1 对 1 核对 `artwork_cards.json` 与桌面原图）：48 张现役 + **51 张纯新增** = **99 张总池**（97 基础 + 2 隐藏差分 `art_the_son_of_man_alt` / `art_the_shining_axe`；图鉴分母按 `ArtworkGalleryView._base_ids_for_category()` 仅计基础名作，故 `46 → 97`）。三类明细：
+  - `classical_art`（艺术名作）：现役 24（23 基础 + 1 差分）+ 新增 **19** = **43**（42 基础 + 1 差分）；
+  - `film_tv`（影视漫画）：现役 10（9 基础 + 1 差分）+ 新增 **15** = **25**（24 基础 + 1 差分）；
+  - `video_game`（电子游戏）：现役 14（14 基础）+ 新增 **17** = **31**（31 基础）。
+  - 边界去重与 3 幅重绘定位：`art_grand_theft_auto_v`（`GTFⅢ`）确认为既有 48 幅之一无需重复建卡；`art_sonic_the_hedgehog`（`《刺猬索尼克》.png`，NEAREST+无损 WebP）、`art_super_mario`（`《超级马力欧》.png`，NEAREST+无损 WebP）、`art_fireboy_and_watergirl`（`《森林冰火人》.png`，LANCZOS+q84）仅原地覆盖 `.webp`，JSON 字段零改动。
+- 数据、排版与测试更新：
+  - `data/artworks/artwork_cards.json`：51 条新增记录全部严格覆写为拍板 `title`（一字不改，含 `It's dangerous to go alone! Take this.` 与 `野蛮与“核”平（仅限游戏）`），同步微调冲突题词；既有 48 条记录零改动，全部 `modifiers` 落于 `ALLOWED_TARGET_STATS`。
+  - `scenes/artwork_gallery_view.gd` / `scenes/artwork_detail_view.gd`：长标题排版防爆保护——图鉴卡片 `name_label` 增补 `SIZE_EXPAND_FILL`、`max_lines_visible = 3` 与 `OVERRUN_TRIM_ELLIPSIS`；详情页 `title_label` 显式补齐 `SIZE_EXPAND_FILL` 并保留 `AUTOWRAP_WORD_SMART` 完整折行显示。
+  - 同步更新 `tests/test_baton5_artwork_selfcheck.gd`、`tests/test_baton8_artworks_48_selfcheck.gd`、`tests/test_baton10d_prep_polish_selfcheck.gd` 中名作总数与图鉴分母断言（`48→99`、`46→97`、`23/9/14→42/24/31`），不削弱既有校验。
+  - 更新 `tests/test_baton11_artworks_expansion_selfcheck.tscn/.gd`（0 全局 `class_name`）：硬性逐字断言全部 51 条新增拍板 `title`、3 幅重绘贴图可加载、`art_grand_theft_auto_v == "GTFⅢ"`、99 幅图鉴全量渲染及超长标题（#42 / #46）防爆校验。
+- 本地一键管线：`E:\TouhouArk_ArtStaging\baton11_artworks_webp\run_baton11_pipeline.py`（自动兼容源目录 `前两轮\` 子目录，封装步骤 2 转码 51 张新增 + 3 张重绘替换 `.webp` 与 `artworks_manifest.json` 同步、步骤 4 `fontTools` 增量重打 4 份 OFL 字体并校验 `Ⅲ/“/”/…` 及新增生僻字 `missing=0`、步骤 5 恰好 1 次 `--import` + 隔离 `APPDATA` 跑通 4 套名作测试）。零触碰冻结文件，未执行 `git commit`。
+
+## 第 10D 棒 · 账本按钮根因避让 + 方案 A 极简等高选船长 + 名作三分类文案更名（已封板基线 `v0.10d.1-baton10d` / `8e338d8`）
 - 任务 1（账本避让天气状态条）：
   - 根因定位：`scenes/hud_ledger.gd:166` 中 `var hud: Control = get_parent() as Control`，因 `SandboxHud`（`scenes/hud.gd:2`）继承 `CanvasLayer` 而非 `Control`，该强转恒返回 `null`，导致 `_compute_safe_toggle_top()` 跳过全部检测并返回硬编码 `58.0`，直接压住同在 `y=58.0` 的 `WeatherForecastLabel`（`scenes/hud.gd:2007-2013`）。
   - 修复：改为 `var hud: Node = get_parent()`，使用 `is_visible_in_tree()` 与 `get_global_rect()` 读取 `AlertBanner`、`WeatherWarningBanner`、`WeatherForecastLabel` 并保留 `6px` 净空（常态与单警告态均位于 `SpecialBuildDrawer` 的 `offset_top = 150` 上方）。

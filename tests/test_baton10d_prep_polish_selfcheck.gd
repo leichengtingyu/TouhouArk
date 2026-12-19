@@ -163,7 +163,7 @@ func _test_artwork_category_labels_and_48_titles() -> void:
 	var reg := ArtworkCardRegistry.new()
 	_check(reg.load_from_file(), "artwork registry loads cleanly")
 	var all_ids: Array[StringName] = reg.get_all_ids()
-	var titles_ok: bool = all_ids.size() == 48 and reg.get_card_count() == 48
+	var titles_ok: bool = all_ids.size() == 99 and reg.get_card_count() == 99
 	var expected_cat_labels := {"艺术名作": true, "影视漫画": true, "电子游戏": true}
 	var categories_ok: bool = true
 	for cid: StringName in all_ids:
@@ -173,7 +173,7 @@ func _test_artwork_category_labels_and_48_titles() -> void:
 		var disp: String = ArtworkDetailView.category_display_name(str(card.get("category", "")))
 		if not expected_cat_labels.has(disp):
 			categories_ok = false
-	_check(titles_ok and categories_ok, "exact 48 artwork titles and 3 renamed category labels intact", "actual=%d" % all_ids.size())
+	_check(titles_ok and categories_ok, "exact 99 artwork titles and 3 renamed category labels intact", "actual=%d" % all_ids.size())
 
 
 func _test_ledger_avoids_weather_bar() -> void:
