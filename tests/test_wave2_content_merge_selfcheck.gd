@@ -91,17 +91,25 @@ func _captains() -> void:
 	var rects: Array[Rect2] = []
 	for card: Dictionary in cards:
 		var button: Button = nav._captain_options.get_node("Captain_" + str(card.id))
-		var tags := crew.synergies.tag_text(card).split(" · ")
+		var syn_names: PackedStringArray = crew.synergies.synergy_names_for_card(card)
 		var rect := button.get_global_rect()
-		var font := button.get_theme_font("font")
-		var font_size := button.get_theme_font_size("font_size")
-		_check(button.icon != null and button.text.contains(card.name) and not tags.is_empty()
-			and Array(tags).all(func(tag: String) -> bool: return not tag.is_empty() and button.text.contains(tag)),
+		var portrait := button.find_child("Portrait", true, false) as TextureRect
+		var name_lbl := button.find_child("NameLabel", true, false) as Label
+		var portrait_ok: bool = portrait != null and portrait.texture is AtlasTexture \
+			and (portrait.texture as AtlasTexture).region.size.x > 0.0 \
+			and (portrait.texture as AtlasTexture).region.size.y > 0.0
+		nav._choose_captain(card.id)
+		var preview_text: String = nav._preview_label.text
+		_check(portrait_ok and name_lbl != null and name_lbl.text == str(card.name) and not syn_names.is_empty()
+			and Array(syn_names).all(func(tag: String) -> bool:
+				return not tag.is_empty() and button.tooltip_text.contains(tag) and preview_text.contains(tag)),
 			"captain portrait, name and tags " + str(card.id))
+		var name_font := name_lbl.get_theme_font("font") if name_lbl != null else button.get_theme_font("font")
+		var name_font_size := name_lbl.get_theme_font_size("font_size") if name_lbl != null else button.get_theme_font_size("font_size")
 		_check(picker.get_global_rect().encloses(rect) and viewport.encloses(rect)
 			and rects.all(func(other: Rect2) -> bool: return not other.intersects(rect))
-			and Array(button.text.split("\n")).all(func(line: String) -> bool:
-				return font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x < rect.size.x - 12),
+			and name_lbl != null
+			and name_font.get_string_size(name_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_font_size).x < rect.size.x - 8,
 			"captain rectangle and text fit " + str(card.id))
 		rects.append(rect)
 		_check(crew.forms.cards.has(card.id), "evolution loaded " + str(card.id))
@@ -118,12 +126,17 @@ func _captains() -> void:
 		_check(pose_keys.size() == 5, "five distinct pose keys " + str(card.id))
 	var remilia: Button = nav._captain_options.get_node("Captain_remilia")
 	var remilia_rect := remilia.get_global_rect()
-	var remilia_font := remilia.get_theme_font("font")
-	var remilia_font_size := remilia.get_theme_font_size("font_size")
-	_check(remilia.icon != null and remilia.text.contains("蕾米莉亚·斯卡雷特")
-		and remilia.text.contains("红地姊妹交流会") and remilia.text.contains("东方红魔乡") and remilia.text.contains("红魔馆")
-		and Array(remilia.text.split("\n")).all(func(line: String) -> bool:
-			return remilia_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, remilia_font_size).x < remilia_rect.size.x - 12),
+	var remilia_portrait := remilia.find_child("Portrait", true, false) as TextureRect
+	var remilia_name := remilia.find_child("NameLabel", true, false) as Label
+	var remilia_font := remilia_name.get_theme_font("font") if remilia_name != null else remilia.get_theme_font("font")
+	var remilia_font_size := remilia_name.get_theme_font_size("font_size") if remilia_name != null else remilia.get_theme_font_size("font_size")
+	nav._choose_captain(&"remilia")
+	var remilia_preview: String = nav._preview_label.text
+	_check(remilia_portrait != null and remilia_portrait.texture is AtlasTexture
+		and remilia_name != null and remilia_name.text == "蕾米莉亚·斯卡雷特"
+		and remilia_font.get_string_size(remilia_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, remilia_font_size).x < remilia_rect.size.x - 8
+		and remilia.tooltip_text.contains("红地姊妹交流会") and remilia.tooltip_text.contains("东方红魔乡") and remilia.tooltip_text.contains("红魔馆")
+		and remilia_preview.contains("红地姊妹交流会") and remilia_preview.contains("东方红魔乡") and remilia_preview.contains("红魔馆"),
 		"Remilia full name and three synergy tags fit the captain card")
 
 

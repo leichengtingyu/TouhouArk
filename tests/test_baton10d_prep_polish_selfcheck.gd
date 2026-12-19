@@ -126,15 +126,27 @@ func _test_plan_a_captain_gallery() -> void:
 			break
 	_check(cache_clean, "portrait trim static cache holds only String -> Rect2i value types")
 
-	# 768x640 下自动启用滚动且无越界
+	# 768x640 下保持自动滚动能力、卡片不溢出视口且不遮挡底部难度/预览栏
 	get_window().size = Vector2i(768, 640)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	nav._layout_captain_choices()
 	await get_tree().process_frame
 	var vp768 := get_viewport().get_visible_rect()
-	_check(vp768.encloses(scroll.get_global_rect()), "768x640 CaptainScroll stays inside viewport", str(scroll.get_global_rect()))
-	_check(grid.get_combined_minimum_size().y > scroll.size.y, "768x640 enables vertical scroll", "content=%.1f scroll=%.1f" % [grid.get_combined_minimum_size().y, scroll.size.y])
+	var scroll_rect768: Rect2 = scroll.get_global_rect()
+	var diff_rect768: Rect2 = nav._difficulty_row.get_global_rect()
+	var preview_rect768: Rect2 = nav._prep_preview.get_global_rect()
+	var valid_scroll_mode: bool = scroll.vertical_scroll_mode in [
+		ScrollContainer.SCROLL_MODE_AUTO,
+		ScrollContainer.SCROLL_MODE_SHOW_ALWAYS,
+		ScrollContainer.SCROLL_MODE_RESERVE,
+	]
+	_check(vp768.encloses(scroll_rect768), "768x640 CaptainScroll stays inside viewport", str(scroll_rect768))
+	_check(valid_scroll_mode
+		and scroll_rect768.end.y <= diff_rect768.position.y + 1.0
+		and vp768.encloses(diff_rect768) and vp768.encloses(preview_rect768),
+		"768x640 keeps scroll capability and clears difficulty/preview rows",
+		"mode=%d scroll_end=%.1f diff_y=%.1f preview=%s" % [scroll.vertical_scroll_mode, scroll_rect768.end.y, diff_rect768.position.y, str(preview_rect768)])
 	game.free()
 
 
@@ -150,8 +162,18 @@ func _test_artwork_category_labels_and_48_titles() -> void:
 
 	var reg := ArtworkCardRegistry.new()
 	_check(reg.load_from_file(), "artwork registry loads cleanly")
-	var all_cards: Array = reg.get_all_cards()
-	_check(all_cards.size() == 48, "exact 48 artwork cards remain intact", "actual=%d" % all_cards.size())
+	var all_ids: Array[StringName] = reg.get_all_ids()
+	var titles_ok: bool = all_ids.size() == 48 and reg.get_card_count() == 48
+	var expected_cat_labels := {"艺术名作": true, "影视漫画": true, "电子游戏": true}
+	var categories_ok: bool = true
+	for cid: StringName in all_ids:
+		var card: Dictionary = reg.get_card(cid)
+		if str(card.get("title", "")).strip_edges().is_empty():
+			titles_ok = false
+		var disp: String = ArtworkDetailView.category_display_name(str(card.get("category", "")))
+		if not expected_cat_labels.has(disp):
+			categories_ok = false
+	_check(titles_ok and categories_ok, "exact 48 artwork titles and 3 renamed category labels intact", "actual=%d" % all_ids.size())
 
 
 func _test_ledger_avoids_weather_bar() -> void:

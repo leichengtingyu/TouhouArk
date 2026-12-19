@@ -109,7 +109,14 @@ func _cards() -> void:
 	check(data.tag_text(crew.get_registry().get_card(&"remilia")) == "红地姊妹交流会 · 东方红魔乡 · 红魔馆", "remilia tags text")
 	var nav: Node = game.session._navigation
 	nav.show_title()
-	check(nav._captain_options.get_node("Captain_reimu").text.contains("巫女组"), "picker")
+	var reimu_btn: Button = nav._captain_options.get_node("Captain_reimu")
+	var reimu_name := reimu_btn.find_child("NameLabel", true, false) as Label
+	var reimu_portrait := reimu_btn.find_child("Portrait", true, false) as TextureRect
+	nav._choose_captain(&"reimu")
+	check(reimu_portrait != null and reimu_portrait.texture is AtlasTexture
+		and reimu_name != null and reimu_name.text == "博丽灵梦"
+		and reimu_btn.tooltip_text.contains("巫女组")
+		and nav._preview_label.text.contains("巫女组"), "picker")
 	nav.close_overlay()
 	var modal: EventModal = game._hud.get_event_modal()
 	modal.show_card(game._event_system.get_registry().get_card(&"milestone_recruit_marisa"))

@@ -236,9 +236,15 @@ func _check_ledger_toggle_no_overlap(game: Node, ledger: HudLedger, vp_tag: Stri
 func _test_prep_page_synergies_match_system() -> void:
 	get_window().size = Vector2i(1280, 720)
 	var game := preload("res://scenes/m2_sandbox.tscn").instantiate()
+	game.show_navigation = true
 	add_child(game)
 	await get_tree().process_frame
+	await get_tree().process_frame
 	var nav: CanvasLayer = game.session._navigation
+	check(nav != null, "navigation overlay initialized when show_navigation=true")
+	if nav == null:
+		game.free()
+		return
 	var new_btn := nav.find_child("NewVoyage", true, false) as Button
 	check(new_btn != null, "found NewVoyage button on cover")
 	if new_btn == null:
