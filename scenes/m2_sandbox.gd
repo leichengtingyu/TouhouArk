@@ -259,6 +259,10 @@ func _ready() -> void:
 	_hud.bind_hazard_manager(_hazards)
 	_hud.bind_grid(_grid)
 	_hud.add_child(ShipReadout.new(_ops.physics, _controller))
+	var ledger := preload("res://scenes/hud_ledger.gd").new()
+	ledger.name = "HudLedger"
+	_hud.add_child(ledger)
+	ledger.setup(self)
 	_support_overlay = preload("res://scenes/structural_support_overlay.gd").new()
 	_support_overlay.name = "StructuralSupportOverlay"
 	_view.add_child(_support_overlay)

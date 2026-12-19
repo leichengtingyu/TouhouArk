@@ -1,0 +1,438 @@
+extends Control
+## 第 10C 棒：HUD 透明「船况数值账本」（7 组 28 行）。
+## 严格遵循 docs/overnight_audit_9c_10_balance.md §4.8，只“读”不“算”，不引入任何新结算。
+## - 默认折叠收起，折叠态绝不每帧查询 ModifierStack；
+## - 展开态使用独立浮层 PanelContainer + ScrollContainer，在 1280x720 与 768x640 下均不溢出视口；
+## - 展开态通过脏标记或 >=0.25s 低频节流刷新；
+## - 按 Esc 或再次点击入口可收起（仅展开态拦截 Esc，不与系统菜单/图鉴冲突）；
+## - 所有指标数值/修正来源明细复用 UkiyoRichLabel 语义上色。
+
+const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
+
+const REFRESH_INTERVAL_SEC: float = 0.25
+const GROUP_COUNT: int = 7
+const ROW_COUNT: int = 28
+
+const SCRAP_COST_MULT_MIN: float = 0.5
+const SCRAP_GAIN_MULT_MAX: float = 2.0
+const SCRAP_DAILY_BONUS_MAX: float = 12.0
+
+var _host: Node = null
+var _expanded: bool = false
+var _dirty: bool = true
+var _refresh_accum: float = 0.0
+var _toggle_button: Button = null
+var _panel: PanelContainer = null
+var _scroll: ScrollContainer = null
+var _content_box: VBoxContainer = null
+var _cached_rows: Array[Dictionary] = []
+var _last_viewport_size: Vector2 = Vector2.ZERO
+
+
+func _init() -> void:
+	name = "HudLedger"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_ui()
+
+
+func _build_ui() -> void:
+	_toggle_button = Button.new()
+	_toggle_button.name = "LedgerToggleButton"
+	_toggle_button.text = "账本"
+	_toggle_button.tooltip_text = "展开/收起船况数值账本（7 组 28 行）"
+	_toggle_button.focus_mode = Control.FOCUS_NONE
+	_toggle_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	_toggle_button.theme_type_variation = &"CaptionButton"
+	_toggle_button.position = Vector2(8.0, 58.0)
+	_toggle_button.custom_minimum_size = Vector2(56.0, 24.0)
+	_toggle_button.size = Vector2(56.0, 24.0)
+	_toggle_button.pressed.connect(toggle_expanded)
+	add_child(_toggle_button)
+
+	_panel = PanelContainer.new()
+	_panel.name = "LedgerPanel"
+	_panel.visible = false
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_panel.z_index = 20
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.10, 0.15, 0.94)
+	sb.border_color = Color(0.76, 0.65, 0.42, 0.85)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 10.0
+	sb.content_margin_right = 10.0
+	sb.content_margin_top = 8.0
+	sb.content_margin_bottom = 8.0
+	_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_panel)
+
+	var outer_vbox := VBoxContainer.new()
+	outer_vbox.add_theme_constant_override("separation", 6)
+	_panel.add_child(outer_vbox)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	outer_vbox.add_child(header)
+
+	var title := Label.new()
+	title.name = "LedgerTitle"
+	title.text = "船况数值账本"
+	title.theme_type_variation = &"SubheadingLabel"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+
+	var close_btn := Button.new()
+	close_btn.name = "LedgerCloseButton"
+	close_btn.text = "收起 [Esc]"
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.theme_type_variation = &"CaptionButton"
+	close_btn.pressed.connect(set_expanded.bind(false))
+	header.add_child(close_btn)
+
+	_scroll = ScrollContainer.new()
+	_scroll.name = "LedgerScroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer_vbox.add_child(_scroll)
+
+	_content_box = VBoxContainer.new()
+	_content_box.name = "LedgerContent"
+	_content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content_box.add_theme_constant_override("separation", 4)
+	_scroll.add_child(_content_box)
+
+
+func setup(host: Node) -> void:
+	_host = host
+	_layout_panel()
+	_connect_dirty_signals()
+	mark_dirty()
+
+
+func _connect_dirty_signals() -> void:
+	for sig_name: String in [
+		"grid_changed", "phase_changed", "night_started", "day_started",
+		"scrap_changed", "spirit_jade_changed", "hull_changed",
+		"companion_recruited", "compartment_topology_changed",
+	]:
+		if EventBus.has_signal(sig_name):
+			var sig: Signal = EventBus.get(sig_name)
+			if not sig.is_connected(mark_dirty):
+				sig.connect(mark_dirty)
+
+
+func mark_dirty(_a: Variant = null, _b: Variant = null, _c: Variant = null, _d: Variant = null) -> void:
+	_dirty = true
+
+
+func is_expanded() -> bool:
+	return _expanded
+
+
+func get_toggle_button() -> Button:
+	return _toggle_button
+
+
+func get_panel() -> PanelContainer:
+	return _panel
+
+
+func get_cached_rows() -> Array[Dictionary]:
+	return _cached_rows
+
+
+func toggle_expanded() -> void:
+	set_expanded(not _expanded)
+
+
+func set_expanded(expanded: bool) -> void:
+	if _expanded == expanded:
+		return
+	_expanded = expanded
+	_panel.visible = _expanded
+	_toggle_button.text = "收起" if _expanded else "账本"
+	if _expanded:
+		_layout_panel()
+		_refresh_accum = 0.0
+		_dirty = true
+		refresh_now()
+
+
+func _process(delta: float) -> void:
+	# 折叠态严禁每帧查询 ModifierStack！
+	if not _expanded or not visible:
+		return
+	var vp_size := get_viewport_rect().size
+	if vp_size != _last_viewport_size:
+		_layout_panel()
+	_refresh_accum += delta
+	if _dirty and _refresh_accum >= REFRESH_INTERVAL_SEC:
+		_refresh_accum = 0.0
+		refresh_now()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _expanded or not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		set_expanded(false)
+		get_viewport().set_input_as_handled()
+
+
+func _layout_panel() -> void:
+	var vp_size := get_viewport_rect().size
+	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
+		vp_size = Vector2(1280.0, 720.0)
+	_last_viewport_size = vp_size
+	var left: float = 8.0
+	var top: float = 86.0
+	var max_w: float = minf(660.0, vp_size.x - left * 2.0)
+	var bottom_reserve: float = 52.0
+	var max_h: float = maxf(160.0, vp_size.y - top - bottom_reserve)
+	_panel.position = Vector2(left, top)
+	_panel.custom_minimum_size = Vector2(max_w, 0.0)
+	_panel.size = Vector2(max_w, max_h)
+	_scroll.custom_minimum_size = Vector2(max_w - 22.0, maxf(100.0, max_h - 52.0))
+
+
+func _format_modifier_entries(stack: ModifierStack, key: StringName, base_val: float, effective_val: float, clamp_note: String = "") -> String:
+	if stack == null:
+		return "基础值 %.2f（无修饰栈）%s" % [base_val, clamp_note]
+	var rows: Array[Dictionary] = stack.entries_for(key)
+	if rows.is_empty():
+		return "基础值 %.2f（无外部修正）%s" % [base_val, clamp_note]
+	var parts := PackedStringArray()
+	for entry: Dictionary in rows:
+		var src: String = str(entry.get("source_id", ""))
+		var op: int = int(entry.get("op", ModifierStack.Op.ADD))
+		var val: float = float(entry.get("value", 0.0))
+		var prio: int = int(entry.get("priority", 0))
+		var op_str: String = "ADD" if op == ModifierStack.Op.ADD else ("MULT" if op == ModifierStack.Op.MULT else "OVERRIDE")
+		var val_str: String = "%+.2f" % val if op != ModifierStack.Op.OVERRIDE else "%.2f(p%d)" % [val, prio]
+		parts.append("%s %s %s" % [src, op_str, val_str])
+	return "基础 %.2f -> %.2f | 来源：%s%s" % [base_val, effective_val, "；".join(parts), clamp_note]
+
+
+func _collect_rows() -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	if _host == null:
+		return rows
+	var flood: FloodSystem = _host.get("_flood") as FloodSystem
+	var hazards: HazardManager = _host.get("_hazards") as HazardManager
+	var economy: ScrapEconomy = _host.get("_economy") as ScrapEconomy
+	var crew: CrewSystem = _host.get("_crew") as CrewSystem
+	var weather: WeatherSystem = _host.get("_weather") as WeatherSystem
+	var ops: M2DeckOps = _host.get("_ops") as M2DeckOps
+	var physics: ShipPhysics = ops.physics if ops != null else null
+	var voyage: Variant = _host.get("voyage")
+	var cycle: GameCycle = _host.get("_cycle") as GameCycle
+	var artworks: ArtworkSystem = _host.get("_artworks") as ArtworkSystem
+	var shared_stack: ModifierStack = flood.get_stat_modifier_stack() if flood != null else null
+
+	# ── 组 1：船体（4 行）──
+	var hull_cur: int = hazards.get_hull() if hazards != null else 0
+	var hull_max: int = hazards.get_hull_max() if hazards != null else 0
+	rows.append({"group": "船体", "index": 1, "name": "船体 HP / 上限", "value": "%d / %d" % [hull_cur, hull_max],
+		"detail": "上限 clamp(3 + floor((列-4)/2), 3, 20)；过夜 +1 回血"})
+
+	var dmg_taken: float = hazards.shared_eval(1.0, &"hull_damage_taken_mult") if hazards != null else 1.0
+	var dmg_clamp: String = " [护栏生效：下限 0]" if dmg_taken < 0.0 else ""
+	rows.append({"group": "船体", "index": 2, "name": "受击乘区", "value": "×%.2f" % maxf(dmg_taken, 0.0),
+		"detail": _format_modifier_entries(shared_stack, &"hull_damage_taken_mult", 1.0, maxf(dmg_taken, 0.0), dmg_clamp)})
+
+	var raw_evade: float = shared_stack.evaluate(0.0, &"hull_damage_evade_chance") if shared_stack != null else 0.0
+	var evade: float = hazards.get_evade_chance() if hazards != null else clampf(raw_evade, 0.0, 0.60)
+	var first_dmg: float = hazards.shared_eval(1.0, &"hull_daily_first_damage_mult") if hazards != null else 1.0
+	var mit_bank: float = hazards.get_mitigation_bank() if hazards != null else 0.0
+	var evade_clamp: String = " [护栏生效：闪避上限 60%]" if raw_evade > 0.60 else ""
+	rows.append({"group": "船体", "index": 3, "name": "闪避率 / 首伤 / 小数池", "value": "%.0f%% / ×%.2f / %.2f" % [evade * 100.0, first_dmg, mit_bank],
+		"detail": _format_modifier_entries(shared_stack, &"hull_damage_evade_chance", 0.0, evade, evade_clamp)})
+
+	var cap_rem: float = voyage.remaining() if voyage != null else 0.0
+	rows.append({"group": "船体", "index": 4, "name": "倾覆倒计时", "value": "%.1f s" % cap_rem,
+		"detail": "加权水位 ≥ 75% 持续 10s 倾覆"})
+
+	# ── 组 2：水密（6 行）──
+	var w_ratio: float = _host.water_ratio() if _host.has_method("water_ratio") else 0.0
+	var comps: Array = flood.get_compartments() if flood != null else []
+	rows.append({"group": "水密", "index": 5, "name": "全船水占比 / 舱数", "value": "%.1f%%（%d 舱）" % [w_ratio * 100.0, comps.size()],
+		"detail": "按格数加权计算"})
+
+	var leak_rate: float = flood.get_effective_leak_inflow_rate() if flood != null else 0.0
+	var raw_leak: float = shared_stack.evaluate(2.5, &"leak_inflow_rate") if shared_stack != null else 2.5
+	var leak_clamp: String = " [护栏生效：下限 0.5%/s]" if raw_leak < 0.5 else ""
+	rows.append({"group": "水密", "index": 6, "name": "进水速率", "value": "%.2f %%/s" % leak_rate,
+		"detail": _format_modifier_entries(shared_stack, &"leak_inflow_rate", 2.5, leak_rate, leak_clamp)})
+
+	var eff_pumps: int = 0
+	var red_pumps: int = 0
+	var fault_pumps: int = 0
+	if flood != null:
+		for load_cell: Variant in flood.get_load_cells():
+			var cell: Vector2i = load_cell as Vector2i
+			if flood.is_pump_cell_redundant(cell):
+				red_pumps += 1
+			elif flood.is_pump_cell_effective(cell):
+				eff_pumps += 1
+			if flood.power_status(cell) != "":
+				fault_pumps += 1
+	rows.append({"group": "水密", "index": 7, "name": "泵盘点", "value": "生效 %d / 待机 %d / 异常 %d" % [eff_pumps, red_pumps, fault_pumps],
+		"detail": "单舱生效泵上限 1 台"})
+
+	var pump_eff: float = flood.get_stat(&"pump_efficiency", 1.0) if flood != null else 1.0
+	var pump_clamp: String = " [护栏生效：下限 0]" if pump_eff < 0.0 else ""
+	rows.append({"group": "水密", "index": 8, "name": "泵效乘区", "value": "×%.2f" % maxf(pump_eff, 0.0),
+		"detail": _format_modifier_entries(shared_stack, &"pump_efficiency", 1.0, maxf(pump_eff, 0.0), pump_clamp)})
+
+	var dawn_drain: float = flood.dawn_drain_ratio() if flood != null else 0.6
+	rows.append({"group": "水密", "index": 9, "name": "黎明排水比 / 泡水伤", "value": "%.0f%% / 1 点" % (dawn_drain * 100.0),
+		"detail": "排水比范围 0~100%；任一舱 ≥ 80% 黎明固定 -1 船体"})
+
+	var tier_label: String = str(physics.tier.label) if physics != null else "常态"
+	var load_ratio: float = float(physics.load_ratio) if physics != null else 0.0
+	var flood_frac: float = float(physics.flood_fraction) if physics != null else 0.0
+	rows.append({"group": "水密", "index": 10, "name": "吃水档 / 载荷比", "value": "%s（%.0f%% / 进水 %.0f%%）" % [tier_label, load_ratio * 100.0, flood_frac * 100.0],
+		"detail": "换档改变底舱漏率乘区"})
+
+	# ── 组 3：电力（4 行）──
+	var trip_pct: float = flood.get_effective_power_trip_threshold_pct() if flood != null else 65.0
+	var raw_trip: float = shared_stack.evaluate(65.0, &"power_trip_threshold_pct") if shared_stack != null else 65.0
+	var trip_clamp: String = " [护栏生效：20~95%]" if (raw_trip < 20.0 or raw_trip > 95.0) else ""
+	rows.append({"group": "电力", "index": 11, "name": "跳闸阈值 / 安全裕度", "value": "%.0f%%" % trip_pct,
+		"detail": _format_modifier_entries(shared_stack, &"power_trip_threshold_pct", 65.0, trip_pct, trip_clamp)})
+
+	var trip_delay: float = flood.get_stat(&"power_trip_delay_seconds", 0.0) if flood != null else 0.0
+	var auto_reset: float = flood.get_stat(&"power_auto_reset_per_day", 0.0) if flood != null else 0.0
+	var surge_pct: float = clampf(flood.get_stat(&"power_surge_trip_chance", 1.0) if flood != null else 1.0, 0.0, 1.0)
+	rows.append({"group": "电力", "index": 12, "name": "延时 / 自动合闸 / 浪涌率", "value": "%.1fs / %d 次 / %.0f%%" % [maxf(trip_delay, 0.0), roundi(maxf(auto_reset, 0.0)), surge_pct * 100.0],
+		"detail": _format_modifier_entries(shared_stack, &"power_trip_delay_seconds", 0.0, maxf(trip_delay, 0.0))})
+
+	var reset_sec: float = CrewTraits.reset_seconds(null, Vector2i(-1, -1), flood, 1.2)
+	var reset_clamp: String = " [护栏生效：下限 0.5s]" if reset_sec <= 0.5 else ""
+	rows.append({"group": "电力", "index": 13, "name": "合闸用时", "value": "%.2f s" % reset_sec,
+		"detail": _format_modifier_entries(shared_stack, &"crew.reset_seconds", 1.2, reset_sec, reset_clamp)})
+
+	var src_count: int = flood.get_sources().size() if flood != null else 0
+	var load_count: int = flood.get_load_cells().size() if flood != null else 0
+	var fault_count: int = flood.get_fault_cells().size() if flood != null else 0
+	rows.append({"group": "电力", "index": 14, "name": "电源 / 负载 / 故障", "value": "%d 源 / %d 载 / %d 故障" % [src_count, load_count, fault_count],
+		"detail": "区分无电与超载"})
+
+	# ── 组 4：危机（4 行）──
+	var spawn_iv: float = hazards.get_spawn_interval() if hazards != null else 6.0
+	var max_act: int = hazards.get_max_active() if hazards != null else 4
+	rows.append({"group": "危机", "index": 15, "name": "灾害间隔 / 并发上限", "value": "%.2f s / %d" % [spawn_iv, max_act],
+		"detail": _format_modifier_entries(hazards.get_stat_modifier_stack() if hazards != null else null, &"spawn_rate_mult", 1.0, spawn_iv)})
+
+	var rep_s: float = hazards.get_repair_seconds() if hazards != null else 3.0
+	var brk_s: float = hazards.get_breach_seconds() if hazards != null else 25.0
+	rows.append({"group": "危机", "index": 16, "name": "单洞修补 / 超时", "value": "%.1f s / %.0f s" % [rep_s, brk_s],
+		"detail": "超时固定 -1 船体"})
+
+	var shortfall: Array = physics.support_shortfall_floors if physics != null else []
+	rows.append({"group": "危机", "index": 17, "name": "结构欠支", "value": "无欠支" if shortfall.is_empty() else "%d 层欠支" % shortfall.size(),
+		"detail": "3 层起每列需正下层支撑"})
+
+	var weather_id: String = str(weather.get_active_card_id()) if weather != null else "none"
+	rows.append({"group": "危机", "index": 18, "name": "天气状态", "value": weather_id,
+		"detail": "巨浪第 4 夜准入；雷暴降低跳闸阈值"})
+
+	# ── 组 5：经济（3 行）──
+	var scrap: int = economy.get_scrap() if economy != null else 0
+	var jade: int = economy.get_spirit_jade() if economy != null else 0
+	rows.append({"group": "经济", "index": 19, "name": "废料 / 奉纳玉", "value": "%d / %d" % [scrap, jade],
+		"detail": "当前可用资源余额"})
+
+	var raw_gain: float = economy.shared_eval(1.0, &"scrap_gain_mult") if economy != null else 1.0
+	var gain_mult: float = clampf(raw_gain, 0.0, SCRAP_GAIN_MULT_MAX) if is_finite(raw_gain) else 1.0
+	var raw_daily: float = economy.shared_eval(0.0, &"scrap_daily_bonus") if economy != null else 0.0
+	var daily_bonus: int = roundi(clampf(raw_daily, 0.0, SCRAP_DAILY_BONUS_MAX)) if is_finite(raw_daily) else 0
+	var est_repair: int = economy.get_night_repair_cap() if economy != null else 25
+	var est_total: int = roundi(float(est_repair + 15 + daily_bonus) * gain_mult)
+	rows.append({"group": "经济", "index": 20, "name": "今晚预期收入", "value": "约 +%d 废料" % est_total,
+		"detail": "修补封顶 %d + 过夜 15 + 日结 +%d × 产出 %.2f" % [est_repair, daily_bonus, gain_mult]})
+
+	var raw_cost: float = economy.shared_eval(1.0, &"scrap_cost_mult") if economy != null else 1.0
+	var cost_mult: float = maxf(raw_cost, SCRAP_COST_MULT_MIN) if is_finite(raw_cost) else 1.0
+	var econ_flags := PackedStringArray()
+	if raw_cost < SCRAP_COST_MULT_MIN:
+		econ_flags.append("造价护栏≥0.5")
+	if raw_gain > SCRAP_GAIN_MULT_MAX:
+		econ_flags.append("产出护栏≤2.0")
+	if raw_daily > SCRAP_DAILY_BONUS_MAX:
+		econ_flags.append("日结护栏≤12")
+	var econ_clamp: String = " [护栏生效：%s]" % "、".join(econ_flags) if not econ_flags.is_empty() else ""
+	rows.append({"group": "经济", "index": 21, "name": "产出 / 造价 / 日结", "value": "×%.2f / ×%.2f / +%d" % [gain_mult, cost_mult, daily_bonus],
+		"detail": _format_modifier_entries(shared_stack, &"scrap_gain_mult", 1.0, gain_mult, econ_clamp)})
+
+	# ── 组 6：船员（4 行）──
+	var slots: int = crew.get_unlocked_crew_slots() if crew != null else 0
+	var next_col: int = crew.get_next_slot_threshold(slots) if crew != null else -1
+	var cur_col: int = ops.get_total_deck_columns() if ops != null and ops.has_method("get_total_deck_columns") else 0
+	rows.append({"group": "船员", "index": 22, "name": "槽位进度", "value": "%d 槽（%d 列）" % [slots, cur_col],
+		"detail": "下一槽：%d 列" % next_col if next_col > 0 else "已满槽"})
+
+	var rep_spd: float = flood.get_stat(&"crew.repair_speed", 1.0) if flood != null else 1.0
+	var bail_spd: float = flood.get_stat(&"crew.bail_speed", 1.0) if flood != null else 1.0
+	var mv_spd: float = flood.get_stat(&"crew.move_speed", 1.0) if flood != null else 1.0
+	rows.append({"group": "船员", "index": 23, "name": "工作乘区（修/舀/移）", "value": "×%.2f / ×%.2f / ×%.2f" % [rep_spd, bail_spd, mv_spd],
+		"detail": _format_modifier_entries(shared_stack, &"crew.repair_speed", 1.0, rep_spd)})
+
+	var syn_badges: Array = crew.synergies.badges if crew != null and crew.synergies != null else []
+	var syn_active: int = 0
+	for b: Dictionary in syn_badges:
+		if bool(b.get("active", false)):
+			syn_active += 1
+	rows.append({"group": "船员", "index": 24, "name": "羁绊账目", "value": "激活 %d / 显示 %d" % [syn_active, syn_badges.size()],
+		"detail": "同卡仅取最高已达成档位"})
+
+	var mounted_count: int = 0
+	if artworks != null and artworks.has_method("get_mounted_count"):
+		mounted_count = int(artworks.get_mounted_count())
+	rows.append({"group": "船员", "index": 25, "name": "专武 / 觉醒 / 名作", "value": "挂画 %d / 3 幅" % mounted_count,
+		"detail": "专武每船限 1；画框上限 3"})
+
+	# ── 组 7：航程（3 行）──
+	var day_num: int = cycle.day_index if cycle != null else 1
+	var pressure: float = voyage.pressure(day_num) if voyage != null else 1.0
+	var climax_txt: String = "（高潮夜）" if (voyage != null and voyage.climax(day_num)) else ""
+	rows.append({"group": "航程", "index": 26, "name": "天数 / 压力倍率", "value": "第 %d 天%s · ×%.2f" % [day_num, climax_txt, pressure],
+		"detail": "终局夜与无尽模式压力递增"})
+
+	var diff_id: String = voyage.difficulty_id if voyage != null else "normal"
+	rows.append({"group": "航程", "index": 27, "name": "难度系数", "value": Difficulty.display_name(diff_id),
+		"detail": Difficulty.summary(diff_id)})
+
+	var ap_rem: int = _host.get_day_ap_remaining() if _host.has_method("get_day_ap_remaining") else 0
+	var ap_max: int = _host.get_day_ap_max() if _host.has_method("get_day_ap_max") else 0
+	var night_dur: float = cycle._get_duration(GameCycle.Phase.NIGHT) if cycle != null else 60.0
+	rows.append({"group": "航程", "index": 28, "name": "白昼 AP / 今夜夜长", "value": "%d / %d AP · %.0f s" % [ap_rem, ap_max, night_dur],
+		"detail": "夜间时长随难度系数缩放"})
+
+	return rows
+
+
+func refresh_now() -> void:
+	_dirty = false
+	_cached_rows = _collect_rows()
+	for child: Node in _content_box.get_children():
+		_content_box.remove_child(child)
+		child.queue_free()
+
+	var current_group: String = ""
+	for row: Dictionary in _cached_rows:
+		var grp: String = str(row["group"])
+		if grp != current_group:
+			current_group = grp
+			var hdr := Label.new()
+			hdr.text = "· %s ·" % grp
+			hdr.theme_type_variation = &"SubheadingLabel"
+			_content_box.add_child(hdr)
+
+		var line := UkiyoRichLabel.new()
+		line.set_text_variation(&"CaptionLabel")
+		var raw: String = "%02d. %s：%s  |  %s" % [int(row["index"]), str(row["name"]), str(row["value"]), str(row["detail"])]
+		line.set_semantic_text(raw, &"dark")
+		_content_box.add_child(line)

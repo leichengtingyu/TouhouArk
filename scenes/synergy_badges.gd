@@ -63,9 +63,9 @@ func _badge(item: Dictionary) -> Label:
 		current = "%s（白昼休眠）" % tier.summary
 	var tier_count: int = maxi(int(item.get("tier_count", 1)), 1)
 	var tier_index: int = int(item.get("tier_index", 0 if active else -1))
-	var tier_line := "档位　第 %d / %d 档" % [tier_index + 1 if active and tier_index >= 0 else 0, tier_count]
+	var tier_ladder_text: String = format_tier_ladder_tooltip(item, top_count, tier_index, tier_count, active)
 	var upcoming := "已达最高档" if item.next.is_empty() else "%d 人 · %s" % [item.next.count, item.next.summary]
-	label.tooltip_text = "%s\n%s\n当前　%s\n下一档　%s\n在船　%s" % [item.name, tier_line, current, upcoming, "、".join(item.members)]
+	label.tooltip_text = "%s\n%s\n当前　%s\n下一档　%s\n在船　%s" % [item.name, tier_ladder_text, current, upcoming, "、".join(item.members)]
 	var font_color: Color = Color("ffdf96")
 	var bg_color: Color = Color("38281bf2")
 	var border_color: Color = Color("d5a451")
@@ -126,3 +126,22 @@ func _overflow_capsule(folded: Array) -> Label:
 	box.content_margin_bottom = 1
 	label.add_theme_stylebox_override("normal", box)
 	return label
+
+
+## 动态生成完整档位阶梯与满档人数说明（例如“档位：2 / 3 / 4 人（满档 4 人）  当前第 1 / 3 档”）。
+static func format_tier_ladder_tooltip(item: Dictionary, top_count: int, tier_index: int, tier_count: int, active: bool) -> String:
+	var raw_counts: Variant = item.get("tier_counts", [])
+	var counts: Array[int] = []
+	if raw_counts is Array and not (raw_counts as Array).is_empty():
+		for c: Variant in raw_counts as Array:
+			counts.append(int(c))
+	if counts.is_empty():
+		if top_count > 0:
+			counts.append(top_count)
+	var parts := PackedStringArray()
+	for c: int in counts:
+		parts.append(str(c))
+	var full_count: int = counts.back() if not counts.is_empty() else top_count
+	var ladder := "%s 人（满档 %d 人）" % [" / ".join(parts), full_count]
+	var progress := "第 %d / %d 档" % [tier_index + 1 if active and tier_index >= 0 else 0, maxi(tier_count, 1)]
+	return "档位：%s · %s" % [ladder, progress]

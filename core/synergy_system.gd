@@ -122,9 +122,12 @@ func rebuild(registry: CrewCardRegistry, ids: Array, flood: FloodSystem, physics
 		var top_count: int = int(card.tiers.back().count) if not card.tiers.is_empty() else 0
 		var tier_index: int = card.tiers.find(current) if active else -1
 		var tier_count: int = card.tiers.size()
+		var tier_counts: Array[int] = []
+		for t: Dictionary in card.tiers:
+			tier_counts.append(int(t.get("count", 0)))
 		var badge := {"id": card.id, "name": card.name, "members": members,
 			"current": current, "next": upcoming, "active": active, "effective": effective,
-			"top": top_count, "tier_index": tier_index, "tier_count": tier_count}
+			"top": top_count, "tier_index": tier_index, "tier_count": tier_count, "tier_counts": tier_counts}
 		if active:
 			badges.append(badge)
 			if effective:

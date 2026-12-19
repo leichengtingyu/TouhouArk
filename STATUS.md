@@ -1,5 +1,13 @@
 # STATUS.md · TouhouArk 交接
 
+## 第 10C 棒 · BBCode 语义上色器、船况数值账本与羁绊 Tooltip 精修（代码已落盘，待本机命令复测）
+- 新增 `scenes/ukiyo_rich_label.gd`（继承 `RichTextLabel`，无全局 `class_name`，统一 `const UkiyoRichLabel = preload(...)`）：实现两段式管线（先将 `[` 转义为 `[lb]`，再单遍非重叠最长匹配执行 R0–R13 规则上色，支持 `dark` / `washi` 双配色），内置 `format_semantic_bbcode()` / `validate_bbcode_tags()` / `to_visible_text()` 静态纯函数；控件默认 `bbcode_enabled = true`、`fit_content = true`、`scroll_active = false`、`AUTOWRAP_WORD_SMART`、`MOUSE_FILTER_IGNORE` 并继承全局 Theme 四级字阶。
+- 白名单接入：`scenes/artwork_detail_view.gd:_rebuild_modifiers()` 词条行、`scenes/hud.gd:_artwork_toast_label` 与 `scenes/hud_ledger.gd` 全部 28 行均已接入 `UkiyoRichLabel`。严格排除 `scenes/event_modal.gd` 的 `EventBodyLabel`（224 条事件剧情正文零改写）。
+- 新增 `scenes/hud_ledger.gd` 并挂载至 `scenes/m2_sandbox.gd` 主 HUD 下（`HudLedger`）：严格按 `docs/overnight_audit_9c_10_balance.md` §4.8 实现 7 组 28 行实时船况数值账本，通过 `ModifierStack.entries_for()` 展示修正来源与 9D 护栏生效提示（`scrap_cost_mult >= 0.5`、`scrap_gain_mult <= 2.0`、`scrap_daily_bonus <= 12.0` 等）；默认折叠且折叠态零查询，展开态 `>=0.25s` 节流刷新，`PanelContainer + ScrollContainer` 适配 `1280x720` 与 `768x640` 并支持 `Esc` 收起。
+- 羁绊徽章 Tooltip 精修：`core/synergy_system.gd` 增补只读 `tier_counts`；`scenes/synergy_badges.gd` 新增 `format_tier_ladder_tooltip()` 动态输出完整档位阶梯与满档人数（如“档位：2 / 3 / 4 人（满档 4 人）· 第 1 / 3 档”），保留 10A 多档分母与铜/银/金阶梯描边逻辑不变。
+- 新增专项无头测试：`tests/test_baton10c_rich_ledger_selfcheck.tscn/.gd`。0 次 `--import`，未触碰冻结文件与既有 JSON，未执行 `git commit`。
+- **待本机复核**：受当前会话 `client:run_command` 后端策略异常限制，本机 `fontTools` 4 份字体扫描、10C 专项无头测试、全量 38/38 回归及真实 `user://` 存档 SHA-256 前后比对尚待在本机 PowerShell 执行确认。
+
 ## 第 10B 棒 · 实景方舟两幕动态封面 + 21 全员可选船长精准收口热修（待本机一键复测）
 - 根治封面首帧红方块占位符（`test_baton10b` 唯一失败项）：定位精确根因为 `core/grid_view.gd` 的 `_art_player_sprite` 在 `_update_player_art()` 内懒创建，而 `show_cover()` 首帧冻结沙盒导致 `_process()` 从未运行，故 `_art_player_sprite` 为 `null` 并触发提前返回。已在 `scenes/captain_form_view.gd:refresh_now()`（零改动冻结文件 `core/grid_view.gd`）中于 `sprite == null` 时主动调用 `_view._update_player_art()`，并兜底同步 `_player._rect` / `_player._label` 显隐，确保封面首帧即渲染真实船长立绘且彻底隐藏占位方块。
 - 修复第二幕 7×3 卡片底行垂直裁切（`test_wave2` 7 项失败）：

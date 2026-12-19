@@ -65,8 +65,10 @@ var _timer_toggle_button: Button = null
 var _repair_button: Button = null
 var _undo_button: Button = null
 var _artwork_gallery_button: Button = null
+const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
+
 var _artwork_toast_panel: PanelContainer = null
-var _artwork_toast_label: Label = null
+var _artwork_toast_label: RichTextLabel = null
 var _artwork_toast_timer: float = 0.0
 var _artwork_toast_message: String = ""
 
@@ -646,7 +648,7 @@ func show_artwork_toast(message: String, duration: float = 4.5) -> void:
 	_artwork_toast_message = message
 	_artwork_toast_timer = maxf(duration, 0.1)
 	if _artwork_toast_label != null:
-		_artwork_toast_label.text = message
+		_artwork_toast_label.set_semantic_text(message, &"dark")
 	if _artwork_toast_panel != null:
 		_artwork_toast_panel.modulate.a = 1.0
 		_artwork_toast_panel.visible = true
@@ -682,14 +684,12 @@ func _build_artwork_toast() -> void:
 	style.set_corner_radius_all(4)
 	style.set_content_margin_all(10)
 	_artwork_toast_panel.add_theme_stylebox_override("panel", style)
-	_artwork_toast_label = Label.new()
+	_artwork_toast_label = UkiyoRichLabel.new()
 	_artwork_toast_label.name = "ArtworkToastLabel"
+	_artwork_toast_label.set_text_variation(&"SubheadingLabel")
 	_artwork_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_artwork_toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_artwork_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_artwork_toast_label.theme_type_variation = &"SubheadingLabel"
-	_artwork_toast_label.add_theme_color_override("font_color", Color("ffe0a6"))
-	_artwork_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_artwork_toast_label.add_theme_color_override("default_color", Color("ffe0a6"))
 	_artwork_toast_panel.add_child(_artwork_toast_label)
 	_artwork_toast_panel.visible = false
 	add_child(_artwork_toast_panel)

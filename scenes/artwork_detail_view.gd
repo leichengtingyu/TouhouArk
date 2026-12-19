@@ -6,6 +6,7 @@ extends Control
 
 signal origin_toggled(expanded: bool)
 
+const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
 const ORIGIN_COLLAPSED_TEXT: String = "[ 查看原作与致敬 ]"
 const ORIGIN_EXPANDED_TEXT: String = "[ 收起原作与致敬 ]"
 const EMPTY_TEXT: String = "暂无可鉴赏的名作"
@@ -353,14 +354,12 @@ func _rebuild_modifiers(modifiers: Array) -> void:
 			continue
 		var line: Dictionary = describe_modifier(raw as Dictionary)
 		_modifier_lines.append(line)
-		var label: Label = Label.new()
-		label.text = str(line.get("text", ""))
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.theme_type_variation = &"SubheadingLabel"
-		label.add_theme_color_override("font_color", line.get("color", COLOR_NEUTRAL) as Color)
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		modifier_box.add_child(label)
+		var rich_label := UkiyoRichLabel.new()
+		rich_label.set_text_variation(&"SubheadingLabel")
+		rich_label.set_semantic_text(str(line.get("text", "")), &"dark")
+		rich_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rich_label.add_theme_color_override("default_color", line.get("color", COLOR_NEUTRAL) as Color)
+		modifier_box.add_child(rich_label)
 
 
 ## 词条中文可读说明：正确翻译 MULT / ADD / OVERRIDE 增量，并按增量正负着色。
