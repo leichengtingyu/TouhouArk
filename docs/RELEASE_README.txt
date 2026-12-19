@@ -34,3 +34,19 @@ Windows 默认路径：
 2. 字体授权说明（SIL OFL 1.1）：
    本游戏内置字体基于 SIL Open Font License 1.1 协议授权并进行了子集化打包。
    完整授权文本与子集说明见随包 `LICENSES\` 目录（LICENSE.txt、OFL_1.1_SUBSET_NOTICE.md）。
+
+作品信息
+----------
+企划和作者：leichengtingyu
+所有程序均为ai完成
+所有美术素材均为ai绘制
+使用ai包括：gemini、chatgpt、deepseek、minimax、GLM
+美术素材绘制：chatgpt、gemini、minimax
+
+致谢
+----------
+本作是基于上海爱丽丝幻乐团（ZUN）《东方 Project》创作的非官方同人非盈利游戏。感谢原作，也感谢参与制作、提供建议和试玩反馈的朋友。
+“名作图鉴”系列向绘画、电影、漫画和游戏致敬，相关原作权利归各自权利人所有。
+
+作者联系方式：ysy1826899254@163.com
+项目源代码：https://github.com/leichengtingyu/TouhouArk
