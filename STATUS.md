@@ -1,5 +1,20 @@
 # STATUS.md · TouhouArk 交接
 
+## 第 12 棒 · UI 语义色/粗体深度精修 + 富文本自定义 Tooltip + 无边框全屏模式（纯代码 0 次 `--import`）
+- 任务 1（`UkiyoRichLabel` 极性感知与真实粗体落地）：
+  - `assets/ui/touhou_ark_theme.tres` 为 `RichTextLabel` 显式绑定 `fonts/normal_font = touhouark_serif_regular.otf`、`fonts/bold_font = touhouark_serif_bold.otf` 及 14px 默认字号/色；
+  - `scenes/ukiyo_rich_label.gd` 修复 `set_text_variation()` 此前将 `bold_font` 误覆写为 Regular/Medium 的缺陷，强制兜底绑定 `touhouark_serif_bold.otf`；重构极性规则表同时覆盖「名词在前」与「数值在前」双语序（正向指标 `+` 绿 / `-` 红，负向指标 `-` 绿 / `+` 红，适配 `dark` / `washi` 双配色）；仅对数值变化量、`[需...]` 条件、9D 护栏提示、简短觉醒/专武名与关键警报词加粗 `[b][color=...]...[/color][/b]`，严禁整句加粗；`validate_bbcode_tags()` 与 `to_visible_text()` 校验全部 34 条 `[需...]` 零丢字。
+- 任务 2（高频界面覆盖 + 富文本自定义 Tooltip）：
+  - 在 `UkiyoRichLabel` 内新增静态工厂 `make_tooltip_panel(for_text, variant, max_width)`，新增无全局 `class_name` 的轻量悬停控件 `scenes/ukiyo_tooltip_button.gd` 与 `scenes/ukiyo_tooltip_label.gd`，保留全部既有 `tooltip_text` 纯文本契约零改动；接入羁绊徽章（`scenes/synergy_badges.gd`）、船员头像条（`scenes/hud_crew_strip.gd`）、HUD 顶/底栏及蓝图抽屉按钮（`scenes/hud.gd`）、选船长卡片（`scenes/navigation_overlay.gd`）；
+  - 非按钮高频展示位升级 `UkiyoRichLabel`：`scenes/dawn_report.gd`（`reward` / `payout` 走 `dark`，`actions` 走 `washi`）、`scenes/blueprint_unlock_modal.gd`（`details`）、`scenes/navigation_overlay.gd`（`_preview_label`），并同步受影响测试的纯文本读取至 `.get_parsed_text()`（零削弱断言）；`scenes/event_modal.gd` 224 条剧情正文 `_body_label` 保持纯 `Label` 零侵入，选项按钮保留纯文本以杜绝双层重影与 224 卡高度溢出风险。
+- 任务 3（无边框全屏模式 + 快捷键 + 持久化）：
+  - 复用 `AudioManager`（`scenes/audio_manager.gd`）统一将音效档位与全屏状态持久化至 `user://settings.cfg`（支持测试注入隔离路径 `settings_path`）；切全屏统一采用 `DisplayServer.WINDOW_MODE_FULLSCREEN`（严禁独占全屏），切回窗口恢复进入前尺寸（默认 `1280x720`）并基于 `screen_get_usable_rect()` 居中防标题栏越界；headless 下仅更新内存与配置、跳过 OS 窗口调用；
+  - `Page.SETTINGS` 新增 `DisplayModeToggle` 按钮，`AudioManager._input()` 全局响应 `F11` 与 `Alt+Enter`（标记事件已处理防穿透，并通过 `display_mode_changed` 信号实时同步设置页按钮文案）。
+- 任务 4：新增 `tests/test_baton12_ui_polish_fullscreen_selfcheck.tscn/.gd`（0 全局 `class_name`）。零触碰冻结文件，0 次 `--import`，未执行 `git commit`。
+- 热修补丁（第 12 棒）：
+  - 修复 `tests/test_baton12_ui_polish_fullscreen_selfcheck.gd` 在 `--headless` 下因两处静态类型解析错误（`dialog._body_label is RichTextLabel` 静态类型为 `Label`、以及 `var gallery := nav.get_gallery_view()` 无法从 `Variant` 推断类型）导致脚本未编译执行 `_ready()/get_tree().quit()` 而挂起的问题，并显式标注 `report` / `bp_details` / `body_ctrl` / `gallery` 类型；
+  - 扩展 `scenes/ukiyo_rich_label.gd` 的 `SIGNED_VALUE_PATTERN`、`R9a`、`R13` 同时识别 ASCII `-`、Unicode 数学减号 `−`（U+2212）与 en-dash `–`（U+2013）及多档斜杠串与 `个百分点` 单位，并补全全部 27 张羁绊卡的简写正负指标词表（如 `抢修`、`修补`、`舀水`、`排水`、`抽水`、`复电速度`、`跳闸线`、`跳闸延时缓冲`、`幸运闪避船体损伤`、`破口/底舱/外缘舱浪压进水`、`建造废料消耗`、`船体耐久损耗`）；在 `test_baton12` 新增 `"当前  抢修 +3%，复电耗时 −4%"` 与 `SynergySystem` 全量 27 卡（含全部数值档位）绿字加粗硬断言。
+
 ## 第 11 棒 · 名作池扩容 48 → 99（+51 新增拍板展名）+ 3 幅重绘换图 + 4 份 OFL 子集字体增量重打（代码/数据/测试已就绪，待本机执行一键转码导入脚本）
 - 增量盘点（严格 1 对 1 核对 `artwork_cards.json` 与桌面原图）：48 张现役 + **51 张纯新增** = **99 张总池**（97 基础 + 2 隐藏差分 `art_the_son_of_man_alt` / `art_the_shining_axe`；图鉴分母按 `ArtworkGalleryView._base_ids_for_category()` 仅计基础名作，故 `46 → 97`）。三类明细：
   - `classical_art`（艺术名作）：现役 24（23 基础 + 1 差分）+ 新增 **19** = **43**（42 基础 + 1 差分）；

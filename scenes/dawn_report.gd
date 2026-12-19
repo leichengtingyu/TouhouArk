@@ -1,5 +1,7 @@
 extends Button
 ## 保留 Button.text 作为整张卡的无障碍摘要。分栏内容独立排版。
+const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
+
 const INK := Color("342332")
 const RUST := Color("98382a")
 const GOLD := Color("ffdc78")
@@ -8,10 +10,10 @@ var portrait: TextureRect
 var close: Button
 var fixed: Label
 var restored: Label
-var reward: Label
-var payout: Label
+var reward: RichTextLabel
+var payout: RichTextLabel
 var winner: Label
-var actions: Label
+var actions: RichTextLabel
 
 
 func _label(node: Label, caption: String, box: Rect2, points: int, color := INK) -> void:
@@ -27,15 +29,29 @@ func _label(node: Label, caption: String, box: Rect2, points: int, color := INK)
 	add_child(node)
 
 
+func _rich_label(node: RichTextLabel, box: Rect2, points: int, color := INK) -> void:
+	node.fit_content = false
+	node.scroll_active = false
+	node.position = box.position
+	node.size = box.size
+	node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.add_theme_color_override("default_color", color)
+	node.add_theme_font_size_override("normal_font_size", points)
+	node.add_theme_font_size_override("bold_font_size", points)
+	add_child(node)
+
+
 func setup() -> void:
 	portrait = TextureRect.new()
 	close = Button.new()
 	fixed = Label.new()
 	restored = Label.new()
-	reward = Label.new()
-	payout = Label.new()
+	reward = UkiyoRichLabel.new()
+	payout = UkiyoRichLabel.new()
 	winner = Label.new()
-	actions = Label.new()
+	actions = UkiyoRichLabel.new()
 	name = "DawnReport"
 	clip_text = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -48,8 +64,8 @@ func setup() -> void:
 	_label(Label.new(), "复电", Rect2(131,78,110,31), 17)
 	_label(fixed, "", Rect2(21,108,110,66), 43, RUST)
 	_label(restored, "", Rect2(131,108,110,66), 43)
-	_label(reward, "", Rect2(252,83,208,40), 16, GOLD)
-	_label(payout, "", Rect2(252,123,208,47), 26, GOLD)
+	_rich_label(reward, Rect2(252,83,208,40), 16, GOLD)
+	_rich_label(payout, Rect2(252,123,208,47), 26, GOLD)
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -57,7 +73,7 @@ func setup() -> void:
 	portrait.size = Vector2(78,86)
 	add_child(portrait)
 	_label(winner, "", Rect2(560,77,171,38), 18, RUST)
-	_label(actions, "", Rect2(560,116,171,62), 15)
+	_rich_label(actions, Rect2(560,116,171,62), 15, INK)
 	close.text = "×"
 	close.flat = true
 	close.focus_mode = Control.FOCUS_NONE
@@ -78,12 +94,13 @@ func populate(game: Node, stats: Node, name_text: String, contribution: Dictiona
 	restored.text = str(stats.resets)
 	var base := int(game.voyage.climax_reward(game._cycle.day_index, not game.voyage.night_damaged).get("base", 0)) \
 		if game.voyage.climax(game._cycle.day_index) else 0
-	reward.text = "船体受损" if game.voyage.night_damaged else "无伤奖励  +%d 玉" % stats.bonus
+	var reward_raw := "船体受损" if game.voyage.night_damaged else "无伤奖励  +%d 玉" % stats.bonus
 	if base == 0 and stats.bonus == 0:
-		reward.text = "普通夜 · " + ("船体受损" if game.voyage.night_damaged else "无伤")
-	payout.text = "奉纳玉  +%d" % (base + stats.bonus)
+		reward_raw = "普通夜 · " + ("船体受损" if game.voyage.night_damaged else "无伤")
+	reward.set_semantic_text(reward_raw, &"dark")
+	payout.set_semantic_text("奉纳玉  +%d" % (base + stats.bonus), &"dark")
 	winner.text = "MVP   " + name_text
-	actions.text = "修补 %d   复电 %d\n舀水 %d%%" % [contribution.repairs_completed, contribution.breakers_reset, roundi(contribution.water_bailed_pct)]
+	var actions_raw := "修补 %d   复电 %d\n舀水 %d%%" % [contribution.repairs_completed, contribution.breakers_reset, roundi(contribution.water_bailed_pct)]
 	portrait.texture = null
 	if stats.mvp != &"":
 		var card: Dictionary = game._crew.get_registry().get_card(stats.mvp)
@@ -93,7 +110,8 @@ func populate(game: Node, stats: Node, name_text: String, contribution: Dictiona
 			if portrait.texture:
 				break
 	else:
-		actions.text = "昨夜平静"
+		actions_raw = "昨夜平静"
+	actions.set_semantic_text(actions_raw, &"washi")
 
 
 func _draw() -> void:

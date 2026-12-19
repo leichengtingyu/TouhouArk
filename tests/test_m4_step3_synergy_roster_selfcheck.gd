@@ -116,7 +116,7 @@ func _cards() -> void:
 	check(reimu_portrait != null and reimu_portrait.texture is AtlasTexture
 		and reimu_name != null and reimu_name.text == "博丽灵梦"
 		and reimu_btn.tooltip_text.contains("巫女组")
-		and nav._preview_label.text.contains("巫女组"), "picker")
+		and nav._preview_label.get_parsed_text().contains("巫女组"), "picker")
 	nav.close_overlay()
 	var modal: EventModal = game._hud.get_event_modal()
 	modal.show_card(game._event_system.get_registry().get_card(&"milestone_recruit_marisa"))

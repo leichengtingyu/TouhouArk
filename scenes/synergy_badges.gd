@@ -7,6 +7,7 @@ extends GridContainer
 
 const MAX_VISIBLE: int = 5
 const COLUMNS: int = MAX_VISIBLE + 1
+const UkiyoTooltipLabel = preload("res://scenes/ukiyo_tooltip_label.gd")
 
 var _last: Array = []
 
@@ -49,7 +50,7 @@ func refresh(items: Array, bottom: float) -> void:
 
 
 func _badge(item: Dictionary) -> Label:
-	var label := Label.new()
+	var label: Label = UkiyoTooltipLabel.new()
 	label.name = "SynergyBadge_%s" % str(item.get("id", ""))
 	label.mouse_filter = Control.MOUSE_FILTER_STOP
 	label.theme_type_variation = &"CaptionLabel"
@@ -102,7 +103,7 @@ func _badge(item: Dictionary) -> Label:
 
 
 func _overflow_capsule(folded: Array) -> Label:
-	var label := Label.new()
+	var label: Label = UkiyoTooltipLabel.new()
 	label.name = "SynergyOverflow"
 	label.mouse_filter = Control.MOUSE_FILTER_STOP
 	label.theme_type_variation = &"CaptionLabel"

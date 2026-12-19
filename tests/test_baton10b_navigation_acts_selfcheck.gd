@@ -89,23 +89,27 @@ func _run() -> void:
 		and nav._captain_options.columns == 7
 		and _button(nav, "Captain_cirno") != null and _button(nav, "Captain_remilia") != null
 		and _button(nav, "Captain_nitori") != null)
-	var preview: Label = nav._preview_label
+	var preview: RichTextLabel = nav._preview_label
+	var preview_plain: String = preview.get_parsed_text()
 	_check("initial preview shows Reimu info, Chinese signature weapon name and no raw English ID",
-		preview.text.contains("博丽灵梦") and preview.text.contains("博丽阴阳玉座")
-		and preview.text.contains("博丽御水结界") and not preview.text.contains("reimu_yinyang_altar_1x1")
-		and preview.text.contains("初始废料：20"))
+		preview_plain.contains("博丽灵梦") and preview_plain.contains("博丽阴阳玉座")
+		and preview_plain.contains("博丽御水结界") and not preview_plain.contains("reimu_yinyang_altar_1x1")
+		and preview_plain.contains("初始废料：20"))
 
 	_button(nav, "Captain_sakuya").pressed.emit()
+	preview_plain = preview.get_parsed_text()
 	_check("switching captain updates preview to Sakuya title, Chinese weapon name and no raw ID",
-		preview.text.contains("十六夜咲夜") and preview.text.contains("红魔馆的女仆长")
-		and not preview.text.contains("sakuya_chrono_clock_1x2") and preview.text.contains("初始废料：20"))
+		preview_plain.contains("十六夜咲夜") and preview_plain.contains("红魔馆的女仆长")
+		and not preview_plain.contains("sakuya_chrono_clock_1x2") and preview_plain.contains("初始废料：20"))
 
 	nav._choose_difficulty("hard")
+	preview_plain = preview.get_parsed_text()
 	_check("switching difficulty updates preview multiplier and starting scrap",
-		preview.text.contains("初始废料：18") and preview.text.contains("0.90×"))
+		preview_plain.contains("初始废料：18") and preview_plain.contains("0.90×"))
 	nav._choose_difficulty("easy")
+	preview_plain = preview.get_parsed_text()
 	_check("easy difficulty updates preview starting scrap to 27",
-		preview.text.contains("初始废料：27") and preview.text.contains("1.35×"))
+		preview_plain.contains("初始废料：27") and preview_plain.contains("1.35×"))
 
 	# 图鉴从第二幕往返不丢来源页。
 	nav.show_gallery()

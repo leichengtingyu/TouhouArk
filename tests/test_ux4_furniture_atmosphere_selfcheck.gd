@@ -270,10 +270,10 @@ func _dawn() -> void:
 	var report: Button = game.feedback.banner
 	var rect := report.get_global_rect()
 	check(report.visible and report.portrait.texture != null and report.winner.text.contains("MVP"), "MVP portrait")
-	check(report.fixed.text == "3" and report.restored.text == "2" and report.actions.text.contains("修补 3"), "report stats")
+	check(report.fixed.text == "3" and report.restored.text == "2" and report.actions.get_parsed_text().contains("修补 3"), "report stats")
 	check(rect.size.y >= 200 and get_viewport().get_visible_rect().encloses(rect), "report bounds")
 	check(not game.debug_panel.get_global_rect().intersects(rect) and rect.position.y > game._hud._alert_label.get_global_rect().end.y, "safe layout")
-	check(report.reward.text.contains("+1 玉") and report.payout.text.contains("+2") and game._economy.get_spirit_jade() == 2, "bonus + actual jade")
+	check(report.reward.get_parsed_text().contains("+1 玉") and report.payout.get_parsed_text().contains("+2") and game._economy.get_spirit_jade() == 2, "bonus + actual jade")
 	report.close.pressed.emit()
 	check(not report.visible, "close button")
 	game.feedback.report()

@@ -66,6 +66,7 @@ var _repair_button: Button = null
 var _undo_button: Button = null
 var _artwork_gallery_button: Button = null
 const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
+const UkiyoTooltipButton = preload("res://scenes/ukiyo_tooltip_button.gd")
 
 var _artwork_toast_panel: PanelContainer = null
 var _artwork_toast_label: RichTextLabel = null
@@ -522,7 +523,7 @@ func _add_furniture_button(text: String, block_id: StringName, icon_key: String 
 
 
 func _make_button(text: String, icon_key: String = "", icon_px: int = HUD_TOOLBAR_ICON_SIZE) -> Button:
-	var button: Button = Button.new()
+	var button: Button = UkiyoTooltipButton.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.theme_type_variation = &"HudToolbarButton"

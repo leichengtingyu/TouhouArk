@@ -13,6 +13,8 @@ const CAPTAIN_MAX_COLUMNS := 7
 const CAPTAIN_PORTRAIT_HEIGHT := 74.0
 const ALPHA_TRIM_THRESHOLD := 0.08
 const DEFAULT_BASE_SCRAP := 20
+const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
+const UkiyoTooltipButton = preload("res://scenes/ukiyo_tooltip_button.gd")
 ## 纯值类型静态缓存：resource_path (String) -> 可见像素包围盒 (Rect2i)，严禁缓存任何 Resource/Texture 对象。
 static var _portrait_trim_cache: Dictionary = {}
 
@@ -35,7 +37,8 @@ var _captain_options := GridContainer.new()
 var _difficulty_row := HBoxContainer.new()
 var _difficulty_picker := OptionButton.new()
 var _prep_preview := PanelContainer.new()
-var _preview_label := Label.new()
+var _preview_label: RichTextLabel = UkiyoRichLabel.new()
+var _display_mode_button: Button = null
 var _picked_captain: StringName
 var _confirmed_captain: StringName
 var _picked_difficulty: String = "normal"
@@ -107,6 +110,13 @@ func setup(host: Node) -> void:
 	_build_captain_choices()
 	_build_difficulty_choices()
 	_refresh_prep_preview()
+	if not AudioManager.display_mode_changed.is_connected(_on_display_mode_changed):
+		AudioManager.display_mode_changed.connect(_on_display_mode_changed)
+
+
+func _exit_tree() -> void:
+	if AudioManager.display_mode_changed.is_connected(_on_display_mode_changed):
+		AudioManager.display_mode_changed.disconnect(_on_display_mode_changed)
 
 
 func _make_cover_gradient() -> GradientTexture2D:
@@ -140,8 +150,10 @@ func _setup_prep_preview() -> void:
 	style.content_margin_bottom = 4
 	_prep_preview.add_theme_stylebox_override("panel", style)
 	_preview_label.name = "PrepPreviewLabel"
+	_preview_label.set_text_variation(&"BodyLabel")
+	_preview_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_preview_label.add_theme_color_override("font_color", Color("ece2cb"))
+	_preview_label.add_theme_color_override("default_color", Color("ece2cb"))
 	_prep_preview.add_child(_preview_label)
 	_box.add_child(_prep_preview)
 	_prep_preview.hide()
@@ -223,11 +235,15 @@ func show_title() -> void:
 
 func show_settings() -> void:
 	_open(Page.SETTINGS, "设置")
-	_details.text = "调整航行音效档位；游戏内 Esc 菜单也可随时切换。"
+	_details.text = "调整航行音效档位与显示模式；游戏内 Esc 菜单或按 F11 / Alt+Enter 可随时切换。"
 	var sound := _button("", _toggle_sound)
 	sound.name = "SoundToggle"
 	sound.pressed.connect(_refresh_sound.bind(sound))
 	_refresh_sound(sound)
+	var display_btn := _button("", _toggle_display_mode)
+	display_btn.name = "DisplayModeToggle"
+	_display_mode_button = display_btn
+	_refresh_display_mode(display_btn)
 	var back := _button("返回封面", show_cover)
 	back.name = "SettingsBack"
 	sound.grab_focus()
@@ -260,7 +276,7 @@ func _build_captain_choices() -> void:
 	var hover_style := _make_card_style(Color(0.15, 0.22, 0.31, 0.95), Color("d5b473"), 2)
 	var pressed_style := _make_card_style(Color(0.21, 0.27, 0.37, 0.98), Color("f0c970"), 2)
 	for card: Dictionary in registry.get_playable_captain_cards():
-		var choice := Button.new()
+		var choice: Button = UkiyoTooltipButton.new()
 		choice.name = "Captain_" + String(card.id)
 		choice.custom_minimum_size = CAPTAIN_CARD_SIZE
 		choice.theme_type_variation = &"CaptionButton"
@@ -484,7 +500,7 @@ func _refresh_prep_preview() -> void:
 		return
 	var card: Dictionary = _host._crew.get_registry().get_card(_picked_captain)
 	if card.is_empty():
-		_preview_label.text = "请选择一位船长查看出航船况。"
+		_preview_label.set_semantic_text("请选择一位船长查看出航船况。", &"dark")
 		return
 	var title_text := str(card.get("title", "")).strip_edges()
 	var header := str(card.name) if title_text.is_empty() else "%s（%s）" % [card.name, title_text]
@@ -509,10 +525,11 @@ func _refresh_prep_preview() -> void:
 	var leak_mult := Difficulty.mult(diff_id, "leak_rate_mult")
 	var sink_mult := Difficulty.mult(diff_id, "sink_pressure_mult")
 	var start_scrap := maxi(roundi(float(DEFAULT_BASE_SCRAP) * res_mult), 0)
-	_preview_label.text = "%s · %s | 羁绊：%s | 专武：%s\n难度：%s（资源 %.2f× · 灾害 %.2f× · 进水 %.2f× · 沉没 %.2f×） | 初始废料：%d" % [
+	var summary_text := "%s · %s | 羁绊：%s | 专武：%s\n难度：%s（资源 %.2f× · 灾害 %.2f× · 进水 %.2f× · 沉没 %.2f×） | 初始废料：%d" % [
 		header, traits_text, tags_text, sig_text,
 		Difficulty.display_name(diff_id), res_mult, haz_mult, leak_mult, sink_mult, start_scrap,
 	]
+	_preview_label.set_semantic_text(summary_text, &"dark")
 
 
 func _block_display_name(block_id: String) -> String:
@@ -559,6 +576,20 @@ func _toggle_sound() -> void:
 
 func _refresh_sound(button: Button) -> void:
 	button.text = "音效  %s  ·  点击切换" % ("关闭" if AudioManager.level == 0 else "%d%%" % (25 * AudioManager.level))
+
+
+func _toggle_display_mode() -> void:
+	AudioManager.toggle_fullscreen(true)
+
+
+func _refresh_display_mode(button: Button) -> void:
+	if button == null or not is_instance_valid(button):
+		return
+	button.text = "显示模式  %s  ·  点击切换 [F11]" % ("全屏" if AudioManager.fullscreen else "窗口")
+
+
+func _on_display_mode_changed(_is_fullscreen: bool) -> void:
+	_refresh_display_mode(_display_mode_button)
 
 
 func show_menu() -> void:
@@ -650,6 +681,7 @@ func _open(page: Page, heading: String) -> void:
 	_curtain.color = Color(0, 0, 0, 0) if is_cover_page else SOLID_CURTAIN_COLOR
 	_apply_layout_for_page(page)
 	_set_hud_visible(page not in [Page.COVER, Page.TITLE, Page.SETTINGS])
+	_display_mode_button = null
 	for button in _actions.get_children():
 		_actions.remove_child(button)
 		button.queue_free()

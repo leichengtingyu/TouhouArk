@@ -16,6 +16,7 @@ const STRIP_MARGIN_BOTTOM: float = -50.0
 const HUD_PAPER_KEY: String = "hud_panel_paper"
 const PAPER_MARGIN_PX: float = 12.0
 const TOOLTIP_FONT_SIZE: int = 13
+const UkiyoTooltipButton = preload("res://scenes/ukiyo_tooltip_button.gd")
 
 const COLOR_DOT_WORKING: Color = Color(0.32, 0.94, 0.46, 1.0)
 const COLOR_DOT_IDLE: Color = Color(0.60, 0.65, 0.72, 0.96)
@@ -377,7 +378,7 @@ func _rebuild_cards(companions: Array[CrewSystem.CompanionState]) -> void:
 	_row.add_theme_constant_override("separation", 2 if companions.size() * (CARD_WIDTH + CARD_SEPARATION) > 260 else CARD_SEPARATION)
 	for comp: CrewSystem.CompanionState in companions:
 		var card_id: StringName = comp.card_id
-		var btn: Button = Button.new()
+		var btn: Button = UkiyoTooltipButton.new()
 		btn.name = "CrewCard_%s" % str(card_id)
 		btn.custom_minimum_size = Vector2(CARD_WIDTH, CARD_HEIGHT)
 		btn.focus_mode = Control.FOCUS_NONE

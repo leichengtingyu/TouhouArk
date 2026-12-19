@@ -1,16 +1,19 @@
 extends RichTextLabel
-## 第 10C 棒：浮世绘和纸语义自动上色 RichTextLabel。
+## 第 10C / 12 棒：浮世绘和纸语义自动上色 + 极性感知 + 选择性粗体 RichTextLabel。
 ## 两段式管线：
 ## 1) 先转义：将原始纯文本中的所有 "[" 替换为 "[lb]"，彻底防止 34 条 "[需…]" 及其他方括号内容被误判为 BBCode 标签。
-## 2) 再上色：严格按 docs/overnight_audit_9c_10_balance.md §3.4 的 R0-R13 规则做单遍非重叠最长匹配注入合法 [color=...] 标签。
+## 2) 再上色：单遍非重叠最长匹配注入合法 [color=...] 与选择性 [b][color=...]...[/color][/b] 标签。
 ## 严禁将本组件接入 224 条事件卡的剧情正文段落（EventBodyLabel）。
 
+const FONT_REGULAR: FontFile = preload("res://assets/fonts/touhouark_serif_regular.otf")
+const FONT_BOLD: FontFile = preload("res://assets/fonts/touhouark_serif_bold.otf")
+
 const PALETTE_DARK := {
-	"G": "#9ad6a8", # 青玉绿（正向收益 / 耗时或进水下降）
-	"R": "#e0705f", # 朱红（负面 / 船体损耗 / 耗时或进水上升）
-	"A": "#e0a86a", # 琥珀（资源成本 / 前置条件）
+	"G": "#9ad6a8", # 青玉绿（正向收益 / 负向指标降低）
+	"R": "#e0705f", # 朱红（减益 / 负向指标升高 / 关键警报）
+	"A": "#e0a86a", # 琥珀（资源成本 / 前置条件 / 9D 护栏）
 	"I": "#9fb0c8", # 靛青（时效词）
-	"T": "#e6cf96", # 纸金（机制词 / 纯时长 / 兜底带符号数）
+	"T": "#e6cf96", # 纸金（机制词 / 觉醒专武 / 纯时长 / 兜底带符号数）
 	"M": "#8794a8", # 青灰（比较与极值词）
 	"J": "#7fd4c8", # 奉纳玉 / 灵玉青
 }
@@ -25,6 +28,14 @@ const PALETTE_WASHI := {
 	"J": "#18635c", # 深玉青
 }
 
+## 正向指标词表：+ 为增益绿（G），-/−/– 为减益红（R）。
+const POSITIVE_METRICS_PATTERN := "(?:全船|今夜|夜间|黎明|天内|同舱|每日|基础|初始|额外|破洞)?(?:废料产出|废料获取|废料收益|废料倍率|日结废料|船体上限|船体耐久|船体回复|船体|排水效率|排水速度|排水量|排水|抽水效率|抽水速度|抽水量|抽水|泵效|复电速度|修补速度|抢修速度|维修速度|作业速度|抢修|修补|舀水速度|舀水效率|舀水|移动速度|行走速度|攀爬速度|移速|幸运闪避船体损伤|闪避船体损伤|幸运闪避|闪避概率|闪避率|免损率|减伤率|格挡率|跳闸延时缓冲|延时缓冲|跳闸阈值|跳闸线|过载缓冲|宽限时间|护电时长|行动点|编制上限)"
+
+## 负向（极性翻转）指标词表：-/−/– 为增益绿（G），+ 为减益红（R）。
+const NEGATIVE_METRICS_PATTERN := "(?:全船|今夜|夜间|天内|同舱|危机|破洞|底舱破口与涌浪|破口|底舱|外缘舱浪压|涌浪|浪压|雷暴|建造|船体|全舰)?(?:建造废料消耗|废料消耗|建造造价|建造花费|建造成本|造价|成本|花费|费用|消耗|进水速率|进水速度|进水率|进水|灌水速率|灌水率|漏水速率|漏水率|积水速率|沉没压力|沉没速度|受击伤害|泡水伤害|泡水伤|船体耐久损耗|船体损耗|伤害|损耗|灾害频率|危机频率|危机刷新倍率|危机倍率|刷新倍率|刷新频率|修补耗时|修补用时|抢修耗时|作业耗时|合闸用时|合闸耗时|复位用时|复位耗时|复电耗时|跳闸概率|跳闸率|短路概率|短路率|打滑概率|打滑率|倾覆速度)"
+
+const SIGNED_VALUE_PATTERN := "[+\\-−–]\\d+(?:\\.\\d+)?\\s*(?:%|s|秒)?(?:/[+\\-−–]\\d+(?:\\.\\d+)?\\s*(?:%|s|秒)?)*(?:\\s*个百分点)?"
+
 static var _rules_cache: Array[Dictionary] = []
 
 
@@ -37,27 +48,85 @@ func _init() -> void:
 	set_text_variation(&"BodyLabel")
 
 
-## 应用全局 Theme 四级字阶（HeadingLabel 26 / SubheadingLabel 16 / BodyLabel 14 / CaptionLabel 12）。
+## 应用全局 Theme 四级字阶（HeadingLabel 26 / SubheadingLabel 16 / BodyLabel 14 / CaptionLabel 12），
+## 同时确保 bold_font 始终落到 touhouark_serif_bold.otf，绝不与 Regular 混淆。
 func set_text_variation(variation: StringName) -> void:
 	theme_type_variation = variation
 	var project_theme: Theme = ThemeDB.get_project_theme()
-	if project_theme == null:
-		return
-	var target_font: Font = project_theme.get_font("font", variation)
-	var target_size: int = project_theme.get_font_size("font_size", variation)
-	var target_color: Color = project_theme.get_color("font_color", variation)
-	if target_font != null:
-		add_theme_font_override("normal_font", target_font)
-		add_theme_font_override("bold_font", target_font)
+	var normal_font: Font = null
+	var bold_font: Font = null
+	var target_size: int = 14
+	var target_color: Color = Color(0.909804, 0.862745, 0.752941, 1.0)
+	if project_theme != null:
+		if project_theme.has_font("font", variation):
+			normal_font = project_theme.get_font("font", variation)
+		elif project_theme.has_font("normal_font", "RichTextLabel"):
+			normal_font = project_theme.get_font("normal_font", "RichTextLabel")
+		if project_theme.has_font("bold_font", "RichTextLabel"):
+			bold_font = project_theme.get_font("bold_font", "RichTextLabel")
+		if project_theme.has_font_size("font_size", variation):
+			target_size = project_theme.get_font_size("font_size", variation)
+		if project_theme.has_color("font_color", variation):
+			target_color = project_theme.get_color("font_color", variation)
+	if normal_font == null:
+		normal_font = FONT_REGULAR
+	if bold_font == null:
+		bold_font = FONT_BOLD
+	add_theme_font_override("normal_font", normal_font)
+	add_theme_font_override("bold_font", bold_font)
 	if target_size > 0:
 		add_theme_font_size_override("normal_font_size", target_size)
 		add_theme_font_size_override("bold_font_size", target_size)
 	add_theme_color_override("default_color", target_color)
 
 
-## 设置原始纯文本并自动执行两段式转义 + R0-R13 语义上色。
+## 设置原始纯文本并自动执行两段式转义 + 极性感知上色 + 选择性粗体。
 func set_semantic_text(raw_text: String, theme_variant: StringName = &"dark", include_mechanic_words: bool = true) -> void:
 	text = format_semantic_bbcode(raw_text, theme_variant, include_mechanic_words)
+
+
+## 轻量通用富文本 Tooltip 构造工厂（零全局 class_name）。
+## 自动限制最大宽度并启用智能换行，防超长单行撑出屏幕。
+static func make_tooltip_panel(for_text: String, variant: StringName = &"dark", max_width: float = 360.0) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.name = "UkiyoTooltipPanel"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new()
+	if variant == &"washi":
+		sb.bg_color = Color(0.937255, 0.894118, 0.784314, 0.98)
+		sb.border_color = Color(0.431373, 0.337255, 0.227451, 0.92)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+	else:
+		sb.bg_color = Color(0.0745098, 0.113725, 0.168627, 0.96)
+		sb.border_color = Color(0.768627, 0.658824, 0.427451, 0.85)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(5)
+	sb.content_margin_left = 10.0
+	sb.content_margin_right = 10.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
+	panel.add_theme_stylebox_override("panel", sb)
+
+	var rich := new()
+	rich.name = "TooltipRichLabel"
+	rich.set_text_variation(&"InkBodyLabel" if variant == &"washi" else &"BodyLabel")
+	rich.add_theme_font_size_override("normal_font_size", 13)
+	rich.add_theme_font_size_override("bold_font_size", 13)
+	rich.set_semantic_text(for_text, variant)
+
+	var measure_font: Font = rich.get_theme_font("normal_font")
+	if measure_font == null:
+		measure_font = FONT_REGULAR
+	var max_line_w: float = 0.0
+	for line: String in for_text.split("\n"):
+		var line_w: float = measure_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		if line_w > max_line_w:
+			max_line_w = line_w
+	var clamped_w: float = clampf(ceilf(max_line_w) + 16.0, 96.0, maxf(max_width, 160.0))
+	rich.custom_minimum_size = Vector2(clamped_w, 0.0)
+	panel.add_child(rich)
+	return panel
 
 
 static func _get_palette(theme_variant: StringName) -> Dictionary:
@@ -75,39 +144,44 @@ static func _ensure_rules() -> void:
 		return
 	# 单遍非重叠扫描规则表：priority 越小越先抢占（同起点按最长匹配胜出）。
 	_rules_cache = [
-		# R0: 行首 [需...] 前置条件（已转义为 [lb]需...]）
-		{"id": "R0", "priority": 0, "rx": _compile_regex("^\\[lb\\]需[^\\]]*\\]")},
-		# R1: 废料 ±N（名词淡金，数值 +G / -A）
-		{"id": "R1", "priority": 1, "rx": _compile_regex("(废料\\s*)([+-]\\d+(?:\\.\\d+)?)")},
-		# R2: (奉纳玉|灵玉) ±N（名词青色，数值 +G / -A）
-		{"id": "R2", "priority": 1, "rx": _compile_regex("((?:奉纳玉|灵玉)\\s*)([+-]\\d+(?:\\.\\d+)?)")},
-		# R3: 船体(耐久)? ±N（+G / -R）
-		{"id": "R3", "priority": 1, "rx": _compile_regex("(船体(?:耐久)?\\s*)([+-]\\d+(?:\\.\\d+)?)")},
-		# R4: …修补耗时 ±Ns/%（不良名词：-G / +R）
-		{"id": "R4", "priority": 1, "rx": _compile_regex("((?:全船|今夜|危机|破洞)?修补耗时\\s*)([+-]\\d+(?:\\.\\d+)?\\s*(?:s|秒|%)?)")},
-		# R5: …进水(速)?率 ±N%（不良名词：-G / +R）
-		{"id": "R5", "priority": 1, "rx": _compile_regex("((?:全船|今夜|破洞)?进水(?:速)?率\\s*)([+-]\\d+(?:\\.\\d+)?\\s*%?)")},
-		# R6: …排水效率 ±N%（+G / -R）
-		{"id": "R6", "priority": 1, "rx": _compile_regex("((?:全船|今夜)?排水效率\\s*)([+-]\\d+(?:\\.\\d+)?\\s*%?)")},
-		# R7b: 跳闸率/概率 ±N%（不良名词：-G / +R）
-		{"id": "R7b", "priority": 1, "rx": _compile_regex("((?:今夜|天内|全船)?跳闸(?:概率|率)\\s*)([+-]\\d+(?:\\.\\d+)?\\s*%?)")},
-		# R7: …跳闸阈值 ±N%（+G / -R）
-		{"id": "R7", "priority": 1, "rx": _compile_regex("((?:今夜|天内|全船)?跳闸阈值\\s*)([+-]\\d+(?:\\.\\d+)?\\s*%?)")},
-		# R8: …泵效 ±N%（+G / -R）
-		{"id": "R8", "priority": 1, "rx": _compile_regex("((?:今夜|天内|同舱|全船)?泵效\\s*)([+-]\\d+(?:\\.\\d+)?\\s*%?)")},
-		# R9: 危机刷新倍率 +N% / ×N.N
-		{"id": "R9a", "priority": 1, "rx": _compile_regex("危机刷新倍率\\s*[+-]?\\d+(?:\\.\\d+)?%?")},
-		{"id": "R9b", "priority": 2, "rx": _compile_regex("×\\d+(?:\\.\\d+)?")},
-		# R10: 时效词
-		{"id": "R10", "priority": 3, "rx": _compile_regex("今夜|当夜|\\d+\\s*天内|本局|永久|每日|黎明")},
-		# R11: 机制词（仅 description / summary 类字段开启）
-		{"id": "R11", "priority": 4, "rx": _compile_regex("高潮夜|终局夜|大异变夜|羁绊|觉醒|进化|专武|名作|奇观|图鉴|登船|招募|编制|互斥|每船限")},
-		# R12: 比较词与极值词
-		{"id": "R12", "priority": 5, "rx": _compile_regex(">=|≥|≤|最多|最少|上限|封顶|保底|翻倍|减半")},
+		# R0: [需...] 前置条件标签（已转义为 [lb]需...]），琥珀色加粗
+		{"id": "R0", "priority": 0, "rx": _compile_regex("\\[lb\\]需[^\\]]*\\]")},
+		# G9D: 9D 护栏生效提示，琥珀色加粗
+		{"id": "G9D", "priority": 0, "rx": _compile_regex("9D\\s*护栏|护栏生效|护栏钳制")},
+		# NEG_NOUN: 负向指标 名词在前（如 造价 -20% / 进水速率 +20% / 修补耗时 -20%），-绿 +红 且数值加粗
+		{"id": "NEG_NOUN", "priority": 1, "rx": _compile_regex("(" + NEGATIVE_METRICS_PATTERN + "\\s*)(" + SIGNED_VALUE_PATTERN + ")")},
+		# NEG_VAL: 负向指标 数值在前（如 -20% 造价 / +20% 进水速率 / -15% 受击伤害），-绿 +红 且数值加粗
+		{"id": "NEG_VAL", "priority": 1, "rx": _compile_regex("(" + SIGNED_VALUE_PATTERN + ")(\\s*" + NEGATIVE_METRICS_PATTERN + ")")},
+		# POS_NOUN: 正向指标 名词在前（如 废料产出 +20% / 船体上限 +2 / 泵效 -20% / 跳闸阈值 +10%），+绿 -红 且数值加粗
+		{"id": "POS_NOUN", "priority": 1, "rx": _compile_regex("(" + POSITIVE_METRICS_PATTERN + "\\s*)(" + SIGNED_VALUE_PATTERN + ")")},
+		# POS_VAL: 正向指标 数值在前（如 +20% 废料产出 / -20% 泵效 / +15% 移速），+绿 -红 且数值加粗
+		{"id": "POS_VAL", "priority": 1, "rx": _compile_regex("(" + SIGNED_VALUE_PATTERN + ")(\\s*" + POSITIVE_METRICS_PATTERN + ")")},
+		# R1: 废料 ±N（名词淡金，数值 +G / -A 且加粗）
+		{"id": "R1", "priority": 2, "rx": _compile_regex("(废料\\s*)(" + SIGNED_VALUE_PATTERN + ")")},
+		{"id": "R1_VAL", "priority": 2, "rx": _compile_regex("(" + SIGNED_VALUE_PATTERN + ")(\\s*废料)")},
+		# R2: (奉纳玉|灵玉|玉) ±N（名词青色，数值 +G / -A 且加粗）
+		{"id": "R2", "priority": 2, "rx": _compile_regex("((?:奉纳玉|灵玉)\\s*)(" + SIGNED_VALUE_PATTERN + ")")},
+		{"id": "R2_VAL", "priority": 2, "rx": _compile_regex("(" + SIGNED_VALUE_PATTERN + ")(\\s*(?:奉纳玉|灵玉|玉))")},
+		# R9a: 危机刷新倍率无符号或带符号兜底
+		{"id": "R9a", "priority": 2, "rx": _compile_regex("危机刷新倍率\\s*[+\\-−–]?\\d+(?:\\.\\d+)?%?")},
+		# R9b: 倍率表达式（×1.5 / x1.5 / 1.35×），纸金加粗
+		{"id": "R9b", "priority": 2, "rx": _compile_regex("(?:[×xX]\\d+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?×)")},
+		# ALERT: 关键警报 / 倾覆 / 跳闸提示词，朱红加粗
+		{"id": "ALERT", "priority": 3, "rx": _compile_regex("电源跳闸|船体受损|倾覆|跳闸|短路")},
+		# SIG_NAME: 简短觉醒 / 专武书名号名称（2~12 字且不含句读，避免整句加粗），纸金加粗
+		{"id": "SIG_NAME", "priority": 3, "rx": _compile_regex("「[^」\\n，。！？、；：]{2,12}」")},
+		# R10: 时效词（靛青，不加粗）
+		{"id": "R10", "priority": 4, "rx": _compile_regex("今夜|当夜|\\d+\\s*天内|本局|永久|每日|黎明")},
+		# R11_BOLD: 高危夜态 / 觉醒专武重点词（纸金加粗）
+		{"id": "R11_BOLD", "priority": 4, "rx": _compile_regex("高潮夜|终局夜|大异变夜|高危夜|觉醒|专武")},
+		# R11: 其余机制词（纸金，不加粗）
+		{"id": "R11", "priority": 5, "rx": _compile_regex("羁绊|进化|名作|奇观|图鉴|登船|招募|编制|互斥|每船限")},
+		# R12: 比较词与极值词（青灰）
+		{"id": "R12", "priority": 6, "rx": _compile_regex(">=|≥|≤|最多|最少|上限|封顶|保底|翻倍|减半")},
 		# R13: 纯时长 Ns / N 秒（无符号）
-		{"id": "R13", "priority": 6, "rx": _compile_regex("(?<![+\\-\\d.])\\d+(?:\\.\\d+)?\\s*(?:s|秒)")},
-		# 兜底：无名词的带符号数值（淡金，不着绿/红防误染）
-		{"id": "FALLBACK", "priority": 7, "rx": _compile_regex("[+-]\\d+(?:\\.\\d+)?%?")},
+		{"id": "R13", "priority": 7, "rx": _compile_regex("(?<![+\\-−–\\d.])\\d+(?:\\.\\d+)?\\s*(?:s|秒)")},
+		# FALLBACK: 无名词的带符号数值（纸金加粗，不误染绿/红）
+		{"id": "FALLBACK", "priority": 8, "rx": _compile_regex(SIGNED_VALUE_PATTERN)},
 	]
 
 
@@ -125,7 +199,7 @@ static func format_semantic_bbcode(raw_text: String, theme_variant: StringName =
 	var candidates: Array[Dictionary] = []
 	for rule: Dictionary in _rules_cache:
 		var rule_id: String = str(rule["id"])
-		if rule_id == "R11" and not include_mechanic_words:
+		if (rule_id == "R11" or rule_id == "R11_BOLD") and not include_mechanic_words:
 			continue
 		var rx: RegEx = rule["rx"] as RegEx
 		var matches: Array[RegExMatch] = rx.search_all(escaped)
@@ -176,26 +250,39 @@ static func _render_match(cand: Dictionary, pal: Dictionary) -> String:
 	var full: String = str(cand["text"])
 	var g1: String = str(cand["g1"])
 	var g2: String = str(cand["g2"])
-	var is_plus: bool = g2.begins_with("+")
 	match id:
-		"R0":
+		"R0", "G9D":
 			return "[b][color=%s]%s[/color][/b]" % [pal["A"], full]
+		"POS_NOUN":
+			var pos_col: String = pal["G"] if g2.begins_with("+") else pal["R"]
+			return "%s[b][color=%s]%s[/color][/b]" % [g1, pos_col, g2]
+		"POS_VAL":
+			var pos_col_v: String = pal["G"] if g1.begins_with("+") else pal["R"]
+			return "[b][color=%s]%s[/color][/b]%s" % [pos_col_v, g1, g2]
+		"NEG_NOUN":
+			# 负向指标：减号为增益绿（G），加号为减益红（R）
+			var neg_col: String = pal["R"] if g2.begins_with("+") else pal["G"]
+			return "%s[b][color=%s]%s[/color][/b]" % [g1, neg_col, g2]
+		"NEG_VAL":
+			var neg_col_v: String = pal["R"] if g1.begins_with("+") else pal["G"]
+			return "[b][color=%s]%s[/color][/b]%s" % [neg_col_v, g1, g2]
 		"R1":
-			var num_col: String = pal["G"] if is_plus else pal["A"]
-			return "[color=%s]%s[/color][color=%s]%s[/color]" % [pal["T"], g1, num_col, g2]
+			var scrap_col: String = pal["G"] if g2.begins_with("+") else pal["A"]
+			return "[color=%s]%s[/color][b][color=%s]%s[/color][/b]" % [pal["T"], g1, scrap_col, g2]
+		"R1_VAL":
+			var scrap_col_v: String = pal["G"] if g1.begins_with("+") else pal["A"]
+			return "[b][color=%s]%s[/color][/b][color=%s]%s[/color]" % [scrap_col_v, g1, pal["T"], g2]
 		"R2":
-			var jade_col: String = pal["G"] if is_plus else pal["A"]
-			return "[color=%s]%s[/color][color=%s]%s[/color]" % [pal["J"], g1, jade_col, g2]
-		"R3", "R6", "R7", "R8":
-			var pos_col: String = pal["G"] if is_plus else pal["R"]
-			return "%s[color=%s]%s[/color]" % [g1, pos_col, g2]
-		"R4", "R5", "R7b":
-			# 不良指标名词：减号为绿（好），加号为红（坏）
-			var inv_col: String = pal["R"] if is_plus else pal["G"]
-			return "%s[color=%s]%s[/color]" % [g1, inv_col, g2]
-		"R9a":
-			return "[color=%s]%s[/color]" % [pal["R"], full]
-		"R9b", "R11", "R13", "FALLBACK":
+			var jade_col: String = pal["G"] if g2.begins_with("+") else pal["A"]
+			return "[color=%s]%s[/color][b][color=%s]%s[/color][/b]" % [pal["J"], g1, jade_col, g2]
+		"R2_VAL":
+			var jade_col_v: String = pal["G"] if g1.begins_with("+") else pal["A"]
+			return "[b][color=%s]%s[/color][/b][color=%s]%s[/color]" % [jade_col_v, g1, pal["J"], g2]
+		"R9a", "ALERT":
+			return "[b][color=%s]%s[/color][/b]" % [pal["R"], full]
+		"R9b", "SIG_NAME", "R11_BOLD", "FALLBACK":
+			return "[b][color=%s]%s[/color][/b]" % [pal["T"], full]
+		"R11", "R13":
 			return "[color=%s]%s[/color]" % [pal["T"], full]
 		"R10":
 			return "[color=%s]%s[/color]" % [pal["I"], full]

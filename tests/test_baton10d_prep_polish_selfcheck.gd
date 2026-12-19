@@ -102,7 +102,7 @@ func _test_plan_a_captain_gallery() -> void:
 			if not btn.tooltip_text.contains(exp_name):
 				tooltip_ok = false
 		nav._choose_captain(cid)
-		var preview_text: String = nav._preview_label.text
+		var preview_text: String = nav._preview_label.get_parsed_text()
 		var preview_ok: bool = preview_text.contains("羁绊：" + expected_text)
 		if tooltip_ok and preview_ok:
 			syn_ok_count += 1

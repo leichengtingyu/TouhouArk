@@ -1,12 +1,14 @@
 class_name BlueprintUnlockModal
 extends ColorRect
 
+const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
+
 signal changed
 
 var enabled := false
 var title := Label.new()
 var picture := TextureRect.new()
-var details := Label.new()
+var details: RichTextLabel = UkiyoRichLabel.new()
 var confirm := Button.new()
 var _pending: Array[StringName] = []
 var _queue: Array[StringName] = []
@@ -49,8 +51,10 @@ func setup(hud: SandboxHud, interactive: bool) -> void:
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	box.add_child(details)
+	details.set_text_variation(&"BodyLabel")
+	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	details.add_theme_constant_override("line_spacing", 5)
+	details.add_theme_constant_override("line_separation", 5)
 	box.add_child(confirm)
 	confirm.text = "收下蓝图"
 	confirm.pressed.connect(_advance)
@@ -83,7 +87,7 @@ func _advance() -> void:
 		var card := _hud.get_special_furniture_button(id)
 		title.text = "新蓝图解锁  ·  " + str(_hud._special_furniture_meta[id].title)
 		picture.texture = card.icon
-		details.text = card.tooltip_text
+		details.set_semantic_text(card.tooltip_text, &"dark")
 		show()
 	changed.emit()
 

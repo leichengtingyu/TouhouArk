@@ -282,7 +282,7 @@ func _test_prep_page_synergies_match_system() -> void:
 				tooltip_ok = false
 				print("MISSING SYNERGY IN TOOLTIP ", cid, ": ", exp_name)
 		nav._choose_captain(cid)
-		var preview_text: String = nav._preview_label.text
+		var preview_text: String = nav._preview_label.get_parsed_text()
 		var preview_ok: bool = preview_text.contains("羁绊：" + expected_text)
 		if not preview_ok:
 			print("PREVIEW MISMATCH ", cid, " expected=", expected_text, " actual=", preview_text)

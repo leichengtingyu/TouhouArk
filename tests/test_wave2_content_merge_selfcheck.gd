@@ -99,7 +99,7 @@ func _captains() -> void:
 			and (portrait.texture as AtlasTexture).region.size.x > 0.0 \
 			and (portrait.texture as AtlasTexture).region.size.y > 0.0
 		nav._choose_captain(card.id)
-		var preview_text: String = nav._preview_label.text
+		var preview_text: String = nav._preview_label.get_parsed_text()
 		_check(portrait_ok and name_lbl != null and name_lbl.text == str(card.name) and not syn_names.is_empty()
 			and Array(syn_names).all(func(tag: String) -> bool:
 				return not tag.is_empty() and button.tooltip_text.contains(tag) and preview_text.contains(tag)),
@@ -131,7 +131,7 @@ func _captains() -> void:
 	var remilia_font := remilia_name.get_theme_font("font") if remilia_name != null else remilia.get_theme_font("font")
 	var remilia_font_size := remilia_name.get_theme_font_size("font_size") if remilia_name != null else remilia.get_theme_font_size("font_size")
 	nav._choose_captain(&"remilia")
-	var remilia_preview: String = nav._preview_label.text
+	var remilia_preview: String = nav._preview_label.get_parsed_text()
 	_check(remilia_portrait != null and remilia_portrait.texture is AtlasTexture
 		and remilia_name != null and remilia_name.text == "蕾米莉亚·斯卡雷特"
 		and remilia_font.get_string_size(remilia_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, remilia_font_size).x < remilia_rect.size.x - 8
@@ -263,7 +263,7 @@ func _blueprints() -> void:
 			"locked blueprint has quote and thumbnail " + str(bid))
 		_check(crew.recruit_companion(id), "recruit " + str(id))
 		_check(button.visible and game.blueprints.visible and game.blueprints.picture.texture == button.icon
-			and game.blueprints.details.text.contains(card.unlock_quote), "unlock modal with quote and thumbnail " + str(bid))
+			and game.blueprints.details.get_parsed_text().contains(card.unlock_quote), "unlock modal with quote and thumbnail " + str(bid))
 		game.blueprints.confirm.pressed.emit()
 		_check(not game.blueprints.visible, "dismiss blueprint " + str(bid))
 		if id != &"flandre":
