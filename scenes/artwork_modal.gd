@@ -175,8 +175,7 @@ func _build_wonder_layer() -> void:
 	_wonder_title.name = "WonderHeading"
 	_wonder_title.text = WONDER_HEADING_TEXT
 	_wonder_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_wonder_title.add_theme_font_size_override("font_size", 26)
-	_wonder_title.add_theme_color_override("font_color", Color("d8c187"))
+	_wonder_title.theme_type_variation = &"HeadingLabel"
 	_wonder_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_wonder_title)
 
@@ -191,8 +190,7 @@ func _build_wonder_layer() -> void:
 	_wonder_hint.name = "WonderHint"
 	_wonder_hint.text = WONDER_HINT_TEXT
 	_wonder_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_wonder_hint.add_theme_font_size_override("font_size", 13)
-	_wonder_hint.add_theme_color_override("font_color", Color("9aa7ba"))
+	_wonder_hint.theme_type_variation = &"CaptionLabel"
 	_wonder_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(_wonder_hint)
 
@@ -226,8 +224,7 @@ func _build_frame_layer() -> void:
 	box.add_child(header)
 	_frame_heading = Label.new()
 	_frame_heading.text = FRAME_HEADING_TEXT
-	_frame_heading.add_theme_font_size_override("font_size", 22)
-	_frame_heading.add_theme_color_override("font_color", Color("e6cf96"))
+	_frame_heading.theme_type_variation = &"HeadingLabel"
 	header.add_child(_frame_heading)
 	var header_spacer: Control = Control.new()
 	header_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -290,23 +287,22 @@ func _build_frame_layer() -> void:
 	_frame_lock_label.name = "FrameLockLabel"
 	_frame_lock_label.text = FRAME_NIGHT_LOCK_TEXT
 	_frame_lock_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_frame_lock_label.theme_type_variation = &"BodyLabel"
 	_frame_lock_label.add_theme_color_override("font_color", Color("ffcf7a"))
-	_frame_lock_label.add_theme_font_size_override("font_size", 14)
 	_frame_lock_label.visible = false
 	box.add_child(_frame_lock_label)
 
 	_frame_message_label = Label.new()
 	_frame_message_label.name = "FrameMessageLabel"
 	_frame_message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_frame_message_label.theme_type_variation = &"BodyLabel"
 	_frame_message_label.add_theme_color_override("font_color", Color("9ad6a8"))
-	_frame_message_label.add_theme_font_size_override("font_size", 14)
 	_frame_message_label.visible = false
 	box.add_child(_frame_message_label)
 
 	_frame_inventory_title = Label.new()
 	_frame_inventory_title.name = "FrameInventoryTitle"
-	_frame_inventory_title.add_theme_font_size_override("font_size", 15)
-	_frame_inventory_title.add_theme_color_override("font_color", Color("d6c49c"))
+	_frame_inventory_title.theme_type_variation = &"SubheadingLabel"
 	box.add_child(_frame_inventory_title)
 
 	_frame_scroll = ScrollContainer.new()
@@ -350,8 +346,7 @@ func _build_preview_layer() -> void:
 	_preview_hint = Label.new()
 	_preview_hint.text = ArtworkDetailView.PREVIEW_HINT_TEXT
 	_preview_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_preview_hint.add_theme_font_size_override("font_size", 13)
-	_preview_hint.add_theme_color_override("font_color", Color("a6b2c4"))
+	_preview_hint.theme_type_variation = &"CaptionLabel"
 	_preview_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_preview_hint.offset_top = -36
@@ -845,7 +840,7 @@ func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
 
 	var title: Label = Label.new()
 	title.text = str(card.get("title", ""))
-	title.add_theme_font_size_override("font_size", 15)
+	title.theme_type_variation = &"SubheadingLabel"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -853,7 +848,7 @@ func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
 
 	var status_label: Label = Label.new()
 	status_label.text = status_text
-	status_label.add_theme_font_size_override("font_size", 13)
+	status_label.theme_type_variation = &"CaptionLabel"
 	if is_here:
 		status_label.add_theme_color_override("font_color", Color("9ad6a8"))
 	elif is_elsewhere:

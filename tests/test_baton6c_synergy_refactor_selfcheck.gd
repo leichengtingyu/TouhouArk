@@ -275,7 +275,7 @@ func _test_hud_badges_and_dormant_newcomers() -> void:
 		and strip.badges.get_child_count() == 0 and not strip.badges.visible)
 	_check("recruit marisa", _crew.recruit_companion(&"marisa"))
 	_check("3 active badges all shown without overflow and no previews",
-		strip.badges.get_child_count() == 3 and _hud_badge_texts() == ["最初主角 2/2", "自机组 2/2", "东方红魔乡 2/2"])
+		strip.badges.get_child_count() == 3 and _hud_badge_texts() == ["最初主角 2/2", "自机组 2/4", "东方红魔乡 2/3"])
 	var scarlet_label: Label = null
 	for child in _hud_labels():
 		if child is Label and (child as Label).text.begins_with("东方红魔乡"):
@@ -311,10 +311,10 @@ func _test_hud_badges_and_dormant_newcomers() -> void:
 	for child in _hud_labels():
 		if child is Label and (child as Label).text.begins_with("东方红魔乡"):
 			night_label = child as Label
-	_check("night flips night_only badge to effective gold style",
+	_check("night flips night_only badge to effective tier-1 copper style",
 		night_label != null and not night_label.tooltip_text.contains("白昼休眠")
 		and night_label.tooltip_text.contains("夜间抢修")
-		and night_label.get_theme_color("font_color") == Color("ffdf96"))
+		and night_label.get_theme_color("font_color") == Color("ffd9a8"))
 	_crew.set_phase(GameCycle.Phase.DAY)
 	hud.refresh_crew_strip()
 	_game.free()

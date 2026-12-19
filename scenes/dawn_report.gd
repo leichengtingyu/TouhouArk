@@ -61,9 +61,9 @@ func setup() -> void:
 	close.text = "×"
 	close.flat = true
 	close.focus_mode = Control.FOCUS_NONE
+	close.theme_type_variation = &"HeadingButton"
 	close.add_theme_color_override("font_color", INK)
 	close.add_theme_color_override("font_hover_color", RUST)
-	close.add_theme_font_size_override("font_size", 25)
 	close.position = Vector2(689,12)
 	close.size = Vector2(44,42)
 	close.tooltip_text = "收起战报"

@@ -558,14 +558,16 @@ func _apply_status_dot_style(dot: Panel, status_key: String) -> void:
 
 
 func _apply_compact_tooltip_theme() -> void:
-	var tip_theme: Theme = Theme.new()
+	var base_theme: Theme = ThemeDB.get_project_theme()
+	var tip_theme: Theme = base_theme.duplicate() if base_theme != null else Theme.new()
 	tip_theme.set_font_size("font_size", "TooltipLabel", TOOLTIP_FONT_SIZE)
-	tip_theme.set_color("font_color", "TooltipLabel", Color(0.95, 0.96, 0.99, 1.0))
-	var tip_box: StyleBoxFlat = StyleBoxFlat.new()
-	tip_box.bg_color = Color(0.08, 0.10, 0.14, 0.94)
-	tip_box.border_color = Color(0.46, 0.56, 0.70, 0.85)
-	tip_box.set_border_width_all(1)
-	tip_box.set_corner_radius_all(4)
+	var base_tip: StyleBox = tip_theme.get_stylebox("panel", "TooltipPanel")
+	var tip_box: StyleBoxFlat = base_tip.duplicate() as StyleBoxFlat if base_tip is StyleBoxFlat else StyleBoxFlat.new()
+	if not (base_tip is StyleBoxFlat):
+		tip_box.bg_color = Color(0.08, 0.10, 0.14, 0.94)
+		tip_box.border_color = Color(0.46, 0.56, 0.70, 0.85)
+		tip_box.set_border_width_all(1)
+		tip_box.set_corner_radius_all(4)
 	tip_box.content_margin_left = 6.0
 	tip_box.content_margin_right = 6.0
 	tip_box.content_margin_top = 3.0

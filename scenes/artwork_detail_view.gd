@@ -168,16 +168,14 @@ func _build_ui() -> void:
 	title_label.name = "TitleLabel"
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title_label.add_theme_font_size_override("font_size", 22)
-	title_label.add_theme_color_override("font_color", Color("ffdda0"))
+	title_label.theme_type_variation = &"HeadingLabel"
 	title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_panel.add_child(title_label)
 
 	category_label = Label.new()
 	category_label.name = "CategoryLabel"
 	category_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	category_label.add_theme_font_size_override("font_size", 13)
-	category_label.add_theme_color_override("font_color", Color("9fb0c8"))
+	category_label.theme_type_variation = &"CaptionLabel"
 	category_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_panel.add_child(category_label)
 
@@ -185,7 +183,7 @@ func _build_ui() -> void:
 	epigraph_label.name = "EpigraphLabel"
 	epigraph_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	epigraph_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	epigraph_label.add_theme_font_size_override("font_size", 15)
+	epigraph_label.theme_type_variation = &"SubheadingLabel"
 	epigraph_label.add_theme_color_override("font_color", Color("e8dcc0"))
 	epigraph_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_panel.add_child(epigraph_label)
@@ -202,7 +200,7 @@ func _build_ui() -> void:
 	origin_button.focus_mode = Control.FOCUS_NONE
 	origin_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	origin_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	origin_button.add_theme_font_size_override("font_size", 13)
+	origin_button.theme_type_variation = &"CaptionButton"
 	origin_button.pressed.connect(_toggle_origin)
 	info_panel.add_child(origin_button)
 
@@ -210,7 +208,7 @@ func _build_ui() -> void:
 	origin_label.name = "OriginLabel"
 	origin_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	origin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	origin_label.add_theme_font_size_override("font_size", 13)
+	origin_label.theme_type_variation = &"CaptionLabel"
 	origin_label.add_theme_color_override("font_color", Color("c9bfa8"))
 	origin_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	origin_label.visible = false
@@ -359,7 +357,7 @@ func _rebuild_modifiers(modifiers: Array) -> void:
 		label.text = str(line.get("text", ""))
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_font_size_override("font_size", 15)
+		label.theme_type_variation = &"SubheadingLabel"
 		label.add_theme_color_override("font_color", line.get("color", COLOR_NEUTRAL) as Color)
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		modifier_box.add_child(label)

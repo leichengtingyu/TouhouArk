@@ -52,7 +52,7 @@ func setup(host: Node) -> void:
 	for label: Label in [_heading, _details, _status]:
 		_box.add_child(label)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_heading.add_theme_font_size_override("font_size", 28)
+	_heading.theme_type_variation = &"HeadingLabel"
 	_status.modulate = Color("ffd39b")
 	_box.add_child(_captain_picker)
 	var picker_label := Label.new()
@@ -132,7 +132,7 @@ func _build_captain_choices() -> void:
 		var choice := Button.new()
 		choice.name = "Captain_" + String(card.id)
 		choice.custom_minimum_size = CAPTAIN_CARD_SIZE
-		choice.add_theme_font_size_override("font_size", 13)
+		choice.theme_type_variation = &"CaptionButton"
 		choice.toggle_mode = true
 		choice.button_group = group
 		choice.button_pressed = card.id == _picked_captain

@@ -14,7 +14,7 @@ func _init(physics: ShipPhysics, controller: BuildController) -> void:
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	offset_top = SandboxHud.HUD_HEIGHT
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	add_theme_font_size_override("font_size", 14)
+	theme_type_variation = &"BodyLabel"
 	add_theme_constant_override("outline_size", 5)
 	add_theme_color_override("font_outline_color", Color("101d2a"))
 	EventBus.flood_updated.connect(_refresh)

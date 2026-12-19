@@ -190,10 +190,13 @@ func _support_badge_text() -> String:
 	return "%s ×%.2f" % [badge_text, multiplier]
 
 
+const BADGE_FONT: Font = preload("res://assets/fonts/touhouark_serif_semibold.otf")
+
+
 func _measure_badge_size(text: String) -> Vector2:
 	if text == "":
 		return Vector2.ZERO
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = BADGE_FONT if BADGE_FONT != null else ThemeDB.fallback_font
 	if font == null:
 		return Vector2(float(text.length()) * 8.0, 18.0) + Vector2(BADGE_PADDING * 2.0, BADGE_PADDING * 1.4)
 	var text_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)
@@ -209,7 +212,7 @@ func _draw_badge(text: String, pos: Vector2, bg: Color, border: Color, fg: Color
 
 
 func _draw_badge_rect(text: String, box: Rect2, bg: Color, border: Color, fg: Color) -> void:
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = BADGE_FONT if BADGE_FONT != null else ThemeDB.fallback_font
 	if font == null:
 		return
 	var text_size: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)

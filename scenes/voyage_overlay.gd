@@ -17,7 +17,7 @@ func setup(host: Node) -> void:
 	warning.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	warning.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	warning.offset_top = 110
-	warning.add_theme_font_size_override("font_size", 24)
+	warning.theme_type_variation = &"HeadingLabel"
 	warning.add_theme_color_override("font_color", Color("ffab70"))
 	warning.add_theme_constant_override("outline_size", 6)
 	warning.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -34,7 +34,7 @@ func setup(host: Node) -> void:
 	box.add_theme_constant_override("separation", 18)
 	box.add_child(report)
 	report.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	report.add_theme_font_size_override("font_size", 22)
+	report.theme_type_variation = &"HeadingLabel"
 	box.add_child(resume)
 	resume.text = "继续无尽航行"
 	resume.pressed.connect(host.continue_endless)

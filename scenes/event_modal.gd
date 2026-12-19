@@ -307,7 +307,7 @@ func _build_ui() -> void:
 	_placeholder_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_placeholder_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_placeholder_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_placeholder_label.add_theme_font_size_override("font_size", 12)
+	_placeholder_label.theme_type_variation = &"CaptionLabel"
 	_placeholder_label.add_theme_color_override("font_color", Color(0.32, 0.24, 0.16, 0.95))
 	_placeholder_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_illustration_placeholder.add_child(_placeholder_label)
@@ -333,7 +333,7 @@ func _build_ui() -> void:
 	_speaker_fallback.name = "SpeakerFallback"
 	_speaker_fallback.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_speaker_fallback.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_speaker_fallback.add_theme_font_size_override("font_size", 15)
+	_speaker_fallback.theme_type_variation = &"SubheadingLabel"
 	_speaker_fallback.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_speaker_fallback.visible = false
 	_speaker_badge.add_child(_speaker_fallback)
@@ -341,14 +341,14 @@ func _build_ui() -> void:
 	_title_label = Label.new()
 	_title_label.name = "EventTitleLabel"
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_title_label.add_theme_font_size_override("font_size", 15)
+	_title_label.theme_type_variation = &"SubheadingLabel"
 	_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(_title_label)
 
 	_body_label = Label.new()
 	_body_label.name = "EventBodyLabel"
 	_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body_label.add_theme_font_size_override("font_size", 14)
+	_body_label.theme_type_variation = &"BodyLabel"
 	_body_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(_body_label)
 
@@ -617,7 +617,7 @@ func _rebuild_options(options: Array) -> void:
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.disabled = not unlocked
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
-		btn.add_theme_font_size_override("font_size", 14)
+		btn.theme_type_variation = &"HudToolbarButton"
 		if hint_text != "":
 			btn.text = "%s  —  %s" % [label_text, hint_text]
 		else:

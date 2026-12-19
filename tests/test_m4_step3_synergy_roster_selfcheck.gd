@@ -148,7 +148,7 @@ func _matches() -> void:
 	crew.unlock_all_slots()
 	check(crew.get_max_crew_slots() == 7 and crew.get_unlocked_crew_slots() == 7, "debug unlock")
 	check(crew.recruit_companion(&"marisa") and is_equal_approx(_stat(&"crew.repair_speed"), 1.05), "pair + first tier")
-	var badge := _badge("自机组 2/2")
+	var badge := _badge("自机组 2/4")
 	check(badge != null and badge.tooltip_text.contains("+3%") and badge.tooltip_text.contains("+5%") and badge.tooltip_text.contains("魔理沙") and badge.tooltip_text.contains("灵梦"), "details")
 	check(_badge("最初主角 2/2") != null and _hud_badge_count() == 3, "renamed pair and active badges only")
 	crew.set_phase(GameCycle.Phase.NIGHT)

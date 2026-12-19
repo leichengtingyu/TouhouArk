@@ -56,8 +56,7 @@ func _ready() -> void:
 	_ap_label.text = "白昼行动：1/1"
 	_ap_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_ap_label.add_theme_font_size_override("font_size", 14)
-	_ap_label.add_theme_color_override("font_color", COLOR_NORMAL)
+	_ap_label.theme_type_variation = &"BodyLabel"
 	vbox.add_child(_ap_label)
 
 	var btn_row: HBoxContainer = HBoxContainer.new()
@@ -85,9 +84,7 @@ func _make_action_button(text: String, node_name: String, bg: Color) -> Button:
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.custom_minimum_size = Vector2(96.0, 24.0)
-	btn.add_theme_font_size_override("font_size", 14)
-	btn.add_theme_color_override("font_color", COLOR_NORMAL)
-	btn.add_theme_color_override("font_disabled_color", COLOR_MUTED)
+	btn.theme_type_variation = &"HudToolbarButton"
 	var states: Dictionary = {
 		"normal": bg,
 		"hover": bg.lightened(0.14),

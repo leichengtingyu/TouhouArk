@@ -88,9 +88,12 @@ func _draw_link(entrance: Vector2i, exit: Vector2i) -> void:
 			start.lerp(end, b) + Vector2.UP * sin(b * PI) * bend, Color(LILAC, 0.74), 2.0, true)
 
 
+const HINT_FONT: Font = preload("res://assets/fonts/touhouark_serif_regular.otf")
+
+
 func _draw_unpaired_hint(cell: Vector2i) -> void:
 	const FONT_SIZE := 15
-	var font := ThemeDB.fallback_font
+	var font: Font = HINT_FONT if HINT_FONT != null else ThemeDB.fallback_font
 	var hint := PortalNetwork.UNPAIRED_HINT
 	var width := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 	var center := _grid.cell_to_world_center(cell)

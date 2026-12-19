@@ -43,8 +43,7 @@ func setup(hud: SandboxHud, interactive: bool) -> void:
 	box.add_theme_constant_override("separation", 14)
 	box.add_child(title)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_color_override("font_color", Color("ffda91"))
-	title.add_theme_font_size_override("font_size", 22)
+	title.theme_type_variation = &"HeadingLabel"
 	box.add_child(picture)
 	picture.custom_minimum_size.y = 164
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

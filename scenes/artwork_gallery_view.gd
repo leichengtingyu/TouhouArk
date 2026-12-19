@@ -100,8 +100,7 @@ func _build_ui() -> void:
 	_list_layer.add_child(top_bar)
 	_title_label = Label.new()
 	_title_label.text = "名作图鉴"
-	_title_label.add_theme_font_size_override("font_size", 26)
-	_title_label.add_theme_color_override("font_color", Color("e6cf96"))
+	_title_label.theme_type_variation = &"HeadingLabel"
 	top_bar.add_child(_title_label)
 	var top_spacer: Control = Control.new()
 	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -109,8 +108,7 @@ func _build_ui() -> void:
 	top_bar.add_child(top_spacer)
 	_progress_label = Label.new()
 	_progress_label.name = "GalleryProgressLabel"
-	_progress_label.add_theme_font_size_override("font_size", 16)
-	_progress_label.add_theme_color_override("font_color", Color("d6c49c"))
+	_progress_label.theme_type_variation = &"SubheadingLabel"
 	_progress_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	top_bar.add_child(_progress_label)
 	_close_button = Button.new()
@@ -127,8 +125,7 @@ func _build_ui() -> void:
 
 	var hint_label: Label = Label.new()
 	hint_label.text = "已解锁作品可点击进入鉴赏；未解锁作品仅显示占位。"
-	hint_label.add_theme_font_size_override("font_size", 12)
-	hint_label.add_theme_color_override("font_color", Color("8794a8"))
+	hint_label.theme_type_variation = &"CaptionLabel"
 	_list_layer.add_child(hint_label)
 
 	_grid_scroll = ScrollContainer.new()
@@ -203,8 +200,7 @@ func _build_ui() -> void:
 	_preview_hint = Label.new()
 	_preview_hint.text = ArtworkDetailView.PREVIEW_HINT_TEXT
 	_preview_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_preview_hint.add_theme_font_size_override("font_size", 13)
-	_preview_hint.add_theme_color_override("font_color", Color("a6b2c4"))
+	_preview_hint.theme_type_variation = &"CaptionLabel"
 	_preview_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_preview_hint.offset_top = -36
@@ -491,11 +487,11 @@ func _build_grid_item(artwork_id: StringName, index: int) -> void:
 
 	var name_label: Label = Label.new()
 	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_label.add_theme_font_size_override("font_size", 18)
+	name_label.theme_type_variation = &"SubheadingLabel"
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sub_label: Label = Label.new()
 	sub_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub_label.add_theme_font_size_override("font_size", 12)
+	sub_label.theme_type_variation = &"CaptionLabel"
 	sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	var entry: Dictionary = {
@@ -527,7 +523,7 @@ func _build_grid_item(artwork_id: StringName, index: int) -> void:
 			var badge: Label = Label.new()
 			badge.name = "VariantBadge"
 			badge.text = VARIANT_BADGE_TEXT
-			badge.add_theme_font_size_override("font_size", 12)
+			badge.theme_type_variation = &"CaptionLabel"
 			badge.add_theme_color_override("font_color", VARIANT_BADGE_COLOR)
 			badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE

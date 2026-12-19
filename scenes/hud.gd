@@ -523,7 +523,7 @@ func _make_button(text: String, icon_key: String = "", icon_px: int = HUD_TOOLBA
 	var button: Button = Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", TOOLBAR_FONT_SIZE)
+	button.theme_type_variation = &"HudToolbarButton"
 	if icon_key != "":
 		var icon_tex: Texture2D = _get_hud_icon(icon_key)
 		if icon_tex != null:
@@ -687,7 +687,7 @@ func _build_artwork_toast() -> void:
 	_artwork_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_artwork_toast_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_artwork_toast_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_artwork_toast_label.add_theme_font_size_override("font_size", 15)
+	_artwork_toast_label.theme_type_variation = &"SubheadingLabel"
 	_artwork_toast_label.add_theme_color_override("font_color", Color("ffe0a6"))
 	_artwork_toast_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_artwork_toast_panel.add_child(_artwork_toast_label)
@@ -769,7 +769,7 @@ func _make_label(text: String) -> Label:
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_size_override("font_size", STATUS_FONT_SIZE)
+	label.theme_type_variation = &"HudStatusLabel"
 	label.add_theme_color_override("font_color", COLOR_NORMAL)
 	label.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 0.92))
 	label.add_theme_constant_override("outline_size", 2)
@@ -1293,7 +1293,7 @@ func _build_alert_banner() -> void:
 	_alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_alert_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_alert_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_alert_label.add_theme_font_size_override("font_size", ALERT_FONT_SIZE)
+	_alert_label.theme_type_variation = &"HudAlertLabel"
 	_alert_label.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0))
 	_alert_label.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 0.92))
 	_alert_label.add_theme_constant_override("outline_size", 2)
@@ -1322,7 +1322,7 @@ func _build_alert_banner() -> void:
 	_weather_warning_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_weather_warning_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_weather_warning_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_weather_warning_label.add_theme_font_size_override("font_size", ALERT_FONT_SIZE)
+	_weather_warning_label.theme_type_variation = &"HudAlertLabel"
 	_weather_warning_label.add_theme_color_override("font_color", Color(1.0, 0.97, 0.90))
 	_weather_warning_label.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 0.94))
 	_weather_warning_label.add_theme_constant_override("outline_size", 2)
@@ -1499,7 +1499,7 @@ func _build_camera_capsule() -> void:
 	_camera_capsule_button.custom_minimum_size = Vector2(0.0, 22.0)
 	_camera_capsule_button.focus_mode = Control.FOCUS_NONE
 	_camera_capsule_button.tooltip_text = "点击或按 Tab 切换视角（总览 / 跟随灵梦）· 滚轮光标缩放 · 右键/中键拖拽 · Home 复位"
-	_camera_capsule_button.add_theme_font_size_override("font_size", 11)
+	_camera_capsule_button.theme_type_variation = &"HudCameraCapsuleButton"
 	_camera_capsule_button.add_theme_color_override("font_color", COLOR_NORMAL)
 	_apply_capsule_style(_camera_capsule_button)
 	_camera_capsule_button.pressed.connect(func() -> void: EventBus.camera_mode_toggle_requested.emit())
@@ -1711,7 +1711,8 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 				btn.add_theme_constant_override("icon_max_width", 54)
 				btn.add_theme_constant_override("h_separation", 2)
 		btn.tooltip_text = _special_details_text(meta_seed, quoted_scrap)
-		var tt_theme: Theme = Theme.new()
+		var base_theme: Theme = ThemeDB.get_project_theme()
+		var tt_theme: Theme = base_theme.duplicate() if base_theme != null else Theme.new()
 		tt_theme.set_font_size("font_size", "TooltipLabel", 14)
 		btn.theme = tt_theme
 		btn.pressed.connect(func() -> void:
@@ -1984,7 +1985,7 @@ func _build_weather_badge() -> void:
 	_weather_label.name = "WeatherForecastLabel"
 	_weather_label.clip_text = false
 	_weather_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_weather_label.add_theme_font_size_override("font_size", 13)
+	_weather_label.theme_type_variation = &"CaptionLabel"
 	var badge_sb: StyleBoxFlat = StyleBoxFlat.new()
 	badge_sb.bg_color = Color(0.10, 0.13, 0.19, 0.88)
 	badge_sb.border_color = Color(0.42, 0.54, 0.70, 0.78)
@@ -2020,7 +2021,7 @@ func _build_difficulty_badge() -> void:
 	_difficulty_label.name = "DifficultyLabel"
 	_difficulty_label.clip_text = false
 	_difficulty_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_difficulty_label.add_theme_font_size_override("font_size", 13)
+	_difficulty_label.theme_type_variation = &"CaptionLabel"
 	_difficulty_label.add_theme_color_override("font_color", Color(0.86, 0.92, 1.0))
 	var badge_sb := StyleBoxFlat.new()
 	badge_sb.bg_color = Color(0.10, 0.13, 0.19, 0.88)

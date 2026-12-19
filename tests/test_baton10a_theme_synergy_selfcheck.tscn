@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_baton10a_theme_synergy_selfcheck.gd" id="1_baton10a"]
+
+[node name="Baton10AThemeSynergySelfCheck" type="Node"]
+script = ExtResource("1_baton10a")

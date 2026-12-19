@@ -90,4 +90,5 @@ func _draw_status(cell: Vector2i) -> void:
 	var progress := _flood.reset_progress_at(cell)
 	if progress > 0:
 		draw_rect(Rect2(pos + Vector2(0, 21), Vector2(width * progress, 4)), Color("64ffb3"))
-	draw_string(ThemeDB.fallback_font, pos + Vector2(0, 16), label, HORIZONTAL_ALIGNMENT_CENTER, width, 14, ink)
+	var font: Font = preload("res://assets/fonts/touhouark_serif_regular.otf")
+	draw_string(font if font != null else ThemeDB.fallback_font, pos + Vector2(0, 16), label, HORIZONTAL_ALIGNMENT_CENTER, width, 14, ink)

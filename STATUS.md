@@ -1,5 +1,15 @@
 # STATUS.md · TouhouArk 交接
 
+## 第 10A 棒 · 字体子集化、全局浮世绘和纸 Theme 与羁绊徽章修复
+- 字体子集化与白名单合流：使用本机 Python + `fontTools 4.66.1` 对 `SourceHanSerifSC-{Bold,SemiBold,Regular}.otf` 与 `LXGWWenKai-Medium.ttf` 子集化并合规去 RFN 重命名（暂存区输出 `E:\TouhouArk_ArtStaging\baton10_fonts\subset_out\`），仅白名单合流 4 份字体至 `assets/fonts/`，授权文件与 OFL 1.1 声明落盘 `assets/fonts/LICENSES/`。全仓 405 份 `.json/.gd/.tscn` 共 2,499 个唯一可打印字符覆盖率均达 **100.00%（0 缺字）**，0 RFN 违规。
+  - `touhouark_serif_bold.otf`：1,674.71 KB（1.635 MB），5,186 字形，100.00%
+  - `touhouark_serif_semibold.otf`：1,644.28 KB（1.606 MB），5,186 字形，100.00%
+  - `touhouark_serif_regular.otf`：1,629.70 KB（1.591 MB），5,186 字形，100.00%
+  - `touhouark_kai_medium.ttf`：1,192.62 KB（1.165 MB），3,220 字形，100.00%
+- 全局浮世绘和纸 Theme：新建 `assets/ui/touhou_ark_theme.tres` 并注册 `project.godot` 的 `gui/theme/custom`，定义 4 级字阶与和纸/墨蓝语义色板（正文 14px `#e8dcc0` / 和纸墨色 `#202737`、标题 26px `#e6cf96`、副标题 16px `#d6c49c`、标注 12px `#9aa7ba`）及 Panel/Button/TooltipPanel/TooltipLabel 样式。按 `docs/overnight_audit_9c_10_balance.md` §3.3 完成清册 A（12 份 `scenes/*.gd`）、清册 B（保留冻结 `core/grid_view.gd` 未触碰及世界空间/锁定 HUD 字号并继承新字体）、清册 C（6 处 `ThemeDB.fallback_font` 改用预加载子集字体资源，2 处独立 Tooltip `Theme.new()` 改为继承全局 Theme）。
+- 羁绊徽章分母修复与阶梯描边：`core/synergy_system.gd` 徽章字典增补向后兼容只读字段 `top`、`tier_index`、`tier_count`；`scenes/synergy_badges.gd` 主徽章与折叠胶囊分母改用 `int(item.get("top", tier.count))`、Tooltip 增补「档位　第 x / y 档」、接入 5 态阶梯描边与字色（未激活/白昼休眠/铜/银/金，不改盒尺寸与内边距）。同步更新 `tests/test_m4_step3_synergy_roster_selfcheck.gd` 与 `tests/test_baton6c_synergy_refactor_selfcheck.gd` 断言，新增专项自检 `tests/test_baton10a_theme_synergy_selfcheck.tscn/.gd`（29 passed, 0 failed）。
+- 导入与全量回归：本棒恰好执行 1 次 `godot --headless --import`（exit 0，0 报错，4 份子集字体成功导入）；隔离 `APPDATA` 串行跑通全量 **36/36** 场 `tests/test_*.tscn`（01–26 场合计 5,896 passed；27–36 场补跑核验合计 2,193 passed，**总计 8,089 passed / 0 failed / 0 SCRIPT ERROR / 0 leaks**），核验真实 `user://` 存档哈希未变化（`saves_unchanged=True`）；收尾核查 `E:\TouhouArk\Microsoft\` 已不存在，仓库根目录无残留临时 `.txt` 日志。未执行 `git commit`。
+
 ## 第 9D 棒 · 同伴性能与数值护栏
 - 同伴调度采用曼哈顿距离前三候选、不可达顺延、本轮路径复用与 0.75 秒周期重评。生成灾害、任务失效、跳闸和可工作的空闲同伴保留即时调度。白昼最多抽查 4 个站位。
 - 巨浪第 4 夜进入天气池。瞬时破窗灌水在 6 列以上继续随舱宽稀释，复电后下游泵享 4 秒宽限。13 列双窗夹具由 58% 升至 70.31%。

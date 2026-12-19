@@ -119,8 +119,12 @@ func rebuild(registry: CrewCardRegistry, ids: Array, flood: FloodSystem, physics
 			continue
 		# active：人数达标；effective：人数达标且当前阶段实际写入修饰器（night_only 白昼休眠为 false）。
 		var effective: bool = active and _stack != null and (night or not bool(card.get("night_only", false)))
+		var top_count: int = int(card.tiers.back().count) if not card.tiers.is_empty() else 0
+		var tier_index: int = card.tiers.find(current) if active else -1
+		var tier_count: int = card.tiers.size()
 		var badge := {"id": card.id, "name": card.name, "members": members,
-			"current": current, "next": upcoming, "active": active, "effective": effective}
+			"current": current, "next": upcoming, "active": active, "effective": effective,
+			"top": top_count, "tier_index": tier_index, "tier_count": tier_count}
 		if active:
 			badges.append(badge)
 			if effective:
