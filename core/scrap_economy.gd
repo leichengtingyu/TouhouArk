@@ -153,7 +153,7 @@ func quote_build_cost(base_cost: int) -> int:
 	var mult: float = shared_eval(1.0, &"scrap_cost_mult")
 	if not is_finite(mult):
 		mult = 1.0
-	mult = maxf(mult, 0.0)
+	mult = maxf(mult, 0.5)
 	return maxi(1, roundi(float(base_cost) * mult))
 
 
@@ -170,7 +170,7 @@ func _compute_gain_amount(amount: int, reason: StringName) -> int:
 	var mult: float = shared_eval(1.0, &"scrap_gain_mult")
 	if not is_finite(mult):
 		mult = 1.0
-	mult = maxf(mult, 0.0)
+	mult = clampf(mult, 0.0, 2.0)
 	return maxi(0, roundi(float(amount) * mult))
 
 
@@ -223,7 +223,7 @@ func _on_night_report(_repairs: int, survived: bool) -> void:
 		add_scrap(_survive_night, REASON_NIGHT_SURVIVE)
 		# 日结算额外废料：沿用存活且未跳夜的奖励条件，bonus > 0 才入账（享受 scrap_gain_mult）。
 		var raw_bonus: float = shared_eval(0.0, &"scrap_daily_bonus")
-		var bonus: int = maxi(0, roundi(raw_bonus)) if is_finite(raw_bonus) else 0
+		var bonus: int = roundi(clampf(raw_bonus, 0.0, 12.0)) if is_finite(raw_bonus) else 0
 		if bonus > 0:
 			add_scrap(bonus, REASON_DAILY_BONUS)
 

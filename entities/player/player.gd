@@ -811,7 +811,7 @@ func _begin_step_to(target: Vector2i, climbing: bool) -> bool:
 	var speed := BASE_SPEED * _speed_multiplier(target) * wading
 	speed *= float(_crew_stats.get("move_speed_mult", 1.0))
 	speed *= CrewTraits.evaluate_water_phobia(form_traits, _cell, _flood)
-	_move_speed = maxf(_flood.local_stat(_cell, "crew.move_speed", speed) if _flood != null else speed, 1.0)
+	_move_speed = CrewTraits.move_speed(_cell, _flood, speed, BASE_SPEED)
 	return true
 
 

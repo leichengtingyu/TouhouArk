@@ -26,6 +26,7 @@ func _ready() -> void:
 	_test_first_shield_and_evade()
 	_test_dawn_single_transaction()
 	_test_scrap_economy_and_quotes()
+	_test_baton9d_economy_limits_and_entries()
 	_test_paid_scrap_full_paths()
 	_test_full_save_vs_build_undo()
 
@@ -33,6 +34,53 @@ func _ready() -> void:
 	print("")
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _test_baton9d_economy_limits_and_entries() -> void:
+	var stack := ModifierStack.new()
+	var econ := _new_economy(stack)
+	_set_econ(econ, 0, 0, 5, 25, 10, 0)
+	stack.set_modifier(&"price", &"scrap_cost_mult", ModifierStack.Op.OVERRIDE, -100.0)
+	_check("9D construction cost floor", econ.quote_build_cost(20) == 10)
+	stack.set_modifier(&"gain", &"scrap_gain_mult", ModifierStack.Op.OVERRIDE, -100.0)
+	econ.add_scrap(10, ScrapEconomy.REASON_EVENT)
+	_check("9D scrap gain floor", econ.get_scrap() == 0)
+	stack.set_modifier(&"gain", &"scrap_gain_mult", ModifierStack.Op.OVERRIDE, 100.0)
+	stack.set_modifier(&"daily", &"scrap_daily_bonus", ModifierStack.Op.OVERRIDE, -100.0)
+	econ._on_night_report(0, true)
+	_check("9D scrap gain ceiling and daily bonus floor", econ.get_scrap() == 20)
+	stack.set_modifier(&"daily", &"scrap_daily_bonus", ModifierStack.Op.OVERRIDE, 20.0)
+	var before_bonus := econ.get_scrap()
+	econ._on_night_report(0, true)
+	_check("9D daily bonus caps at 12 before the settlement multiplier",
+		econ.get_scrap() - before_bonus == (10 + 12) * 2)
+	econ.free()
+
+	for upper: bool in [false, true]:
+		var hull := _new_hazard(30)
+		hull.bind_shared_modifier_stack(stack)
+		stack.set_modifier(&"damage", &"hull_damage_taken_mult", ModifierStack.Op.OVERRIDE, 100.0 if upper else -100.0)
+		var result := hull.modify_hull(-10, &"generic", {})
+		_check("9D hull damage multiplier limit %s" % upper,
+			result.actual_damage == (20 if upper else 2)
+			and is_equal_approx(hull.get_mitigation_bank(), 0.0 if upper else 0.5))
+		hull.free()
+
+	var key := &"probe_key"
+	stack.set_modifier(&"test", key, ModifierStack.Op.ADD, 4.0, 1.0, 13)
+	stack.set_modifier(&"later", key, ModifierStack.Op.MULT, 0.25)
+	var rows := stack.entries_for(key)
+	_check("9D ledger returns both entries with exactly the declared fields",
+		rows == [
+			{"source_id": &"later", "op": ModifierStack.Op.MULT, "value": 0.25, "priority": 0},
+			{"source_id": &"test", "op": ModifierStack.Op.ADD, "value": 4.0, "priority": 13},
+		])
+	if rows.size() == 2:
+		rows[1]["value"] = 500.0
+	_check("9D ledger result is a detached copy", is_equal_approx(stack.evaluate(0.0, key), 5.0))
+	stack.tick(1.0)
+	_check("9D ledger omits expired entries and returns an empty array for unknown keys",
+		stack.entries_for(key).size() == 1 and stack.entries_for(&"unknown").is_empty())
 
 
 func _on_toast(message: String, _event_id: StringName) -> void:
@@ -330,11 +378,11 @@ func _test_scrap_economy_and_quotes() -> void:
 
 	_check("报价：原价0免费、原价正数1:1", econ.quote_build_cost(0) == 0 and econ.quote_build_cost(7) == 7)
 	stack.set_modifier(&"cost", &"scrap_cost_mult", ModifierStack.Op.MULT, -0.6) # ×0.4
-	_check("scrap_cost_mult=0.4：10→4、5→2、3→1",
-		econ.quote_build_cost(10) == 4 and econ.quote_build_cost(5) == 2 and econ.quote_build_cost(3) == 1)
+	_check("scrap_cost_mult=0.4 触发半价护栏：10→5、5→3、3→2",
+		econ.quote_build_cost(10) == 5 and econ.quote_build_cost(5) == 3 and econ.quote_build_cost(3) == 2)
 	stack.set_modifier(&"cost", &"scrap_cost_mult", ModifierStack.Op.OVERRIDE, 0.0)
 	_check("报价下限：原价正数最低实付1、原价0仍免费",
-		econ.quote_build_cost(10) == 1 and econ.quote_build_cost(1) == 1 and econ.quote_build_cost(0) == 0)
+		econ.quote_build_cost(10) == 5 and econ.quote_build_cost(1) == 1 and econ.quote_build_cost(0) == 0)
 	stack.remove_modifier(&"cost", &"scrap_cost_mult")
 
 	# 正向产出倍率白名单
@@ -398,14 +446,14 @@ func _test_paid_scrap_full_paths() -> void:
 	var stack: ModifierStack = flood.get_stat_modifier_stack()
 
 	_set_econ(econ, 500)
-	stack.set_modifier(&"test_cost", &"scrap_cost_mult", ModifierStack.Op.MULT, -0.6) # ×0.4
+	stack.set_modifier(&"test_cost", &"scrap_cost_mult", ModifierStack.Op.MULT, -0.6) # 钳制为 ×0.5
 	stack.set_modifier(&"test_gain", &"scrap_gain_mult", ModifierStack.Op.MULT, 0.5) # ×1.5
 	hud.refresh_build_quotes()
 	var mat_btn: Button = hud._furniture_buttons.get(&"mat_2x1", null) as Button
 	var expand_btn: Button = hud._tool_buttons.get(BuildController.BuildMode.EXPAND_DECK, null) as Button
-	_check("HUD 标价走 quote_build_cost：减速垫(原价3)·1、扩建(原价10)4起·Q",
-		mat_btn != null and mat_btn.text.ends_with("· 1") \
-		and expand_btn != null and expand_btn.text == "扩建4起·Q")
+	_check("HUD 标价走 quote_build_cost：减速垫(原价3)·2、扩建(原价10)5起·Q",
+		mat_btn != null and mat_btn.text.ends_with("· 2") \
+		and expand_btn != null and expand_btn.text == "扩建5起·Q")
 
 	# 普通家具：原价2 → 报价1；拆后退1（不乘 gain_mult）
 	controller.set_mode(BuildController.BuildMode.FURNITURE)
@@ -421,19 +469,19 @@ func _test_paid_scrap_full_paths() -> void:
 	_check("拆除普通家具按实付退1且不乘 scrap_gain_mult",
 		controller.remove_at(Vector2i(4, 8)) and econ.get_scrap() == before + 1)
 
-	# 电源（应急蓄电柜）：原价10 → 报价4；拆后退4
+	# 电源（应急蓄电柜）：原价10 → 报价5；拆后退5
 	controller.select_block(&"emergency_capacitor_1x1")
 	var pv_power: Dictionary = controller.get_preview_state(Vector2i(4, 8))
-	_check("电源家具悬停预览报价4", int(pv_power.get("cost", -1)) == 4)
+	_check("电源家具悬停预览报价5", int(pv_power.get("cost", -1)) == 5)
 	before = econ.get_scrap()
-	_check("折扣建造电源扣实付4", controller.place_at(Vector2i(4, 8)) and econ.get_scrap() == before - 4)
+	_check("折扣建造电源扣实付5", controller.place_at(Vector2i(4, 8)) and econ.get_scrap() == before - 5)
 	var occ_power: GridModel.Occupant = grid.get_occupant_at(Vector2i(4, 8))
-	_check("电源家具写入 paid_scrap=4", occ_power != null and occ_power.paid_scrap == 4)
+	_check("电源家具写入 paid_scrap=5", occ_power != null and occ_power.paid_scrap == 5)
 	var remove_power: Dictionary = controller._removal_info_at(Vector2i(4, 8))
-	_check("电源拆除预览按实付显示退款4", int(remove_power.get("refund", -1)) == 4)
+	_check("电源拆除预览按实付显示退款5", int(remove_power.get("refund", -1)) == 5)
 	before = econ.get_scrap()
-	_check("拆除电源按实付退4且不乘 scrap_gain_mult",
-		controller.remove_at(Vector2i(4, 8)) and econ.get_scrap() == before + 4)
+	_check("拆除电源按实付退5且不乘 scrap_gain_mult",
+		controller.remove_at(Vector2i(4, 8)) and econ.get_scrap() == before + 5)
 
 	# 甲板横向扩建：Segment.cost 保存实付；拆按实付×0.8
 	var base_expand: int = ops.get_cost_expand(3)
@@ -471,7 +519,7 @@ func _test_paid_scrap_full_paths() -> void:
 	_check("拆除上层甲板按实付×0.8退款",
 		controller.remove_at(Vector2i(4, 6)) and econ.get_scrap() == before + int(floor(float(quote_upper) * 0.8)))
 
-	# 梯子：原价8 → 报价3；拆退 floor(3×0.8)=2
+	# 梯子：原价8 → 报价4；拆退 floor(4×0.8)=3
 	controller.set_mode(BuildController.BuildMode.NONE)
 	var quote_ladder: int = econ.quote_build_cost(8)
 	before = econ.get_scrap()
@@ -482,14 +530,14 @@ func _test_paid_scrap_full_paths() -> void:
 		controller.remove_at(Vector2i(4, 8)) and not grid.ladders.has(Vector2i(4, 7)) \
 		and econ.get_scrap() == before + int(floor(float(quote_ladder) * 0.8)))
 
-	# 平台：原价3 → 报价1；拆退 floor(1×0.8)=0（若按原价会退2，证明走实付）
+	# 平台：原价3 → 报价2；拆退 floor(2×0.8)=1（若按原价会退2，证明走实付）
 	var quote_platform: int = econ.quote_build_cost(3)
 	before = econ.get_scrap()
 	_check("折扣铺设平台扣实付", controller._try_build_platform(Vector2i(4, 7)) and econ.get_scrap() == before - quote_platform)
 	_check("平台头格登记实付", grid.is_platform(Vector2i(4, 7)) and grid.get_platform_paid_scrap(Vector2i(4, 7)) == quote_platform)
 	before = econ.get_scrap()
-	_check("拆除平台按实付×0.8退款为0（不按原价退2）",
-		controller._try_build_platform(Vector2i(4, 7)) and econ.get_scrap() == before \
+	_check("拆除平台按实付×0.8退款为1（不按原价退2）",
+		controller._try_build_platform(Vector2i(4, 7)) and econ.get_scrap() == before + 1 \
 		and not grid.is_platform(Vector2i(4, 7)))
 
 	# 旧档缺 paid_scrap 哨兵 -1：拆除回退卡表原价

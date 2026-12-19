@@ -547,7 +547,19 @@ func _test_inflow() -> void:
 	_flood.advance(1.0)
 	_check("十列舱漏水与预估速率一致", is_equal_approx(wide.level, 2.5 / 1.5) and is_equal_approx(_flood.get_compartment_net_rate(wide.id), wide.level))
 	_flood.inject_window_surge(Vector2i(1, 7))
-	_check("十列舱破窗同样按六列稀释", is_equal_approx(wide.level, 22.5 / 1.5))
+	_check("十列舱破窗按实际舱宽稀释，持续漏水保持六列口径", is_equal_approx(wide.level, 2.5 / 1.5 + 20.0 / 2.5))
+	_rebuild_world()
+	_set_scrap(4000)
+	for x: int in [3, 2, 8, 9, 10, 11, 12, 13, 14]:
+		_controller._try_expand_deck(Vector2i(x, 8))
+	_flood.set_phase(GameCycle.Phase.NIGHT)
+	_flood.set_level_at(Vector2i(5, 8), 58.0)
+	_flood.inject_window_surge(Vector2i(1, 7))
+	_flood.inject_window_surge(Vector2i(15, 7))
+	wide = _flood.get_compartment_at(Vector2i(5, 8))
+	_check("十三列单舱双窗齐破由 58% 升至约 70.31%，低于 73% 跳闸线",
+		wide.total_columns == 13 and is_equal_approx(wide.level, 58.0 + 2 * 20.0 / 3.25)
+		and wide.level < 73.0)
 
 	# 舷窗撞击破窗：瞬时灌水 20%。
 	_rebuild_world()

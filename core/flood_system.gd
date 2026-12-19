@@ -20,6 +20,8 @@ const FLOOD_CONFIG: Dictionary = {
 
 ## 容量归一化的基准列数与钳制范围。
 const CAPACITY_BASE_COLUMNS: float = 4.0
+const WINDOW_SURGE_DILUTION_START_COLUMNS := 6.0
+const RESET_PUMP_GRACE_SECONDS := 4.0
 const CAPACITY_MIN: float = 0.75
 const CAPACITY_MAX: float = 2.5
 
@@ -1878,8 +1880,10 @@ func get_compartment_effective_power_trip_threshold_pct(compartment_id: int, dev
 		var deck_idx: int = _deck_index_at_row(device_cell.y)
 		if deck_idx >= 0:
 			value = _stat_modifiers.evaluate(value, floor_stat_key(STAT_POWER_TRIP_THRESHOLD_PCT, deck_idx))
+	var source: BlockDefinition = _sources.get(device_cell)
+	var device_bonus := source.power_trip_threshold_bonus_pct if source != null else 0.0
 	return clampf(
-		_stat_modifiers.evaluate(value, power_trip_threshold_stat_key(compartment_id)),
+		_stat_modifiers.evaluate(value, power_trip_threshold_stat_key(compartment_id)) + device_bonus,
 		MIN_POWER_TRIP_THRESHOLD_PCT,
 		MAX_POWER_TRIP_THRESHOLD_PCT
 	)
@@ -2202,13 +2206,13 @@ func _refresh_furniture_passive_modifiers() -> void:
 	mark_power_distribution_dirty()
 
 
-## 有效破洞漏水进水速率（%/s 原始水量）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧 >= 0.5。
+## 有效破洞漏水进水速率（%/s 原始水量）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧在 [0.5, 5.0]。
 func get_effective_leak_inflow_rate() -> float:
 	var base: float = get_value("hole_leak_rate")
-	return maxf(_stat_modifiers.evaluate(base, STAT_LEAK_INFLOW_RATE), MIN_LEAK_INFLOW_RATE)
+	return clampf(_stat_modifiers.evaluate(base, STAT_LEAK_INFLOW_RATE), MIN_LEAK_INFLOW_RATE, 5.0)
 
 
-## 分舱有效破洞漏水进水速率（%/s 原始水量）：全船 -> 漏点所在楼层 -> 分舱叠加，夹紧 >= 0.5。
+## 分舱有效破洞漏水进水速率（%/s 原始水量）：全船 -> 漏点所在楼层 -> 分舱叠加，夹紧在 [0.5, 5.0]。
 func get_compartment_effective_leak_inflow_rate(compartment_id: int, leak_cell: Vector2i = Vector2i(-1, -1)) -> float:
 	var ship_eff: float = get_effective_leak_inflow_rate()
 	if compartment_id < 0:
@@ -2218,9 +2222,10 @@ func get_compartment_effective_leak_inflow_rate(compartment_id: int, leak_cell: 
 		var deck_idx: int = _deck_index_at_row(leak_cell.y)
 		if deck_idx >= 0:
 			value = _stat_modifiers.evaluate(value, floor_stat_key(STAT_LEAK_INFLOW_RATE, deck_idx))
-	return maxf(
+	return clampf(
 		_stat_modifiers.evaluate(value, leak_inflow_rate_stat_key(compartment_id)),
-		MIN_LEAK_INFLOW_RATE
+		MIN_LEAK_INFLOW_RATE,
+		5.0
 	)
 
 
@@ -2417,7 +2422,7 @@ func get_compartment_pump_efficiency_multiplier(compartment_id: int, pump_cell: 
 		var deck_idx: int = _deck_index_at_row(actual_pump_cell.y)
 		if deck_idx >= 0:
 			value = _pump_modifiers.evaluate(value, floor_stat_key(&"pump_efficiency", deck_idx))
-	return maxf(_pump_modifiers.evaluate(value, pump_efficiency_stat_key(compartment_id)), 0.0)
+	return clampf(_pump_modifiers.evaluate(value, pump_efficiency_stat_key(compartment_id)), 0.0, 2.0)
 
 
 ## 只读查询：指定分舱当前生效泵的实际原始排水速率（未除以 capacity_factor）。
@@ -2562,11 +2567,11 @@ func inject_window_surge(window_cell: Vector2i) -> bool:
 		var adjacent: Vector2i = _adjacent_cabin_cell(window_cell)
 		if adjacent.x >= 0 and int(_cell_index.get(adjacent, -1)) == compartment.id:
 			seed_cell = adjacent
-	_add_inflow(
-		compartment,
-		_stat_modifiers.evaluate(get_value("window_surge_amount"), ShipPhysics.wave_key(compartment.id)),
-		seed_cell
-	)
+	var base := _stat_modifiers.evaluate(get_value("window_surge_amount"), &"ship.window_surge")
+	var surge := clampf(_stat_modifiers.evaluate(base, ShipPhysics.wave_key(compartment.id)), 5.0, 30.0)
+	# 持续漏水沿用容量封顶；瞬时浪涌在六列后继续按实际舱宽稀释。
+	var dilution := WINDOW_SURGE_DILUTION_START_COLUMNS / maxf(compartment.total_columns, WINDOW_SURGE_DILUTION_START_COLUMNS)
+	_add_inflow(compartment, surge * dilution, seed_cell)
 	_publish_flood()
 	return false
 
@@ -3030,10 +3035,20 @@ func _reset_breaker(cell: Vector2i, auto_reset: bool = false, extra_faults: Arra
 	var panels := active_interlocks()
 	var linked := not panels.is_empty() and (panels.has(cell) or _sources.has(cell))
 	var protection := maxf(get_value("overload_buffer_sec"), 0.0)
+	var restored_sources: Dictionary = {}
 	for fault in get_fault_cells():
 		if linked or fault == cell or extra_faults.has(fault):
 			_circuits[fault] = protection
+			if not auto_reset and _sources.has(fault):
+				restored_sources[fault] = true
 	_distribute()
+	# 手动合闸时，让新供电的泵有时间降水位，防止电源仍受保护但泵立刻跳闸。
+	if not restored_sources.is_empty():
+		for load_cell: Vector2i in _supply:
+			var room := get_compartment_at(load_cell)
+			if restored_sources.has(_supply[load_cell]) and room != null and room.effective_pump_cell == load_cell:
+				_circuits[load_cell] = maxf(circuit_state(load_cell), RESET_PUMP_GRACE_SECONDS)
+				_overload_buffer_timer = maxf(_overload_buffer_timer, RESET_PUMP_GRACE_SECONDS)
 	_last_reset_was_auto = auto_reset
 	EventBus.breaker_reset.emit()
 	EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
@@ -3053,7 +3068,7 @@ func _get_auto_reset_quota() -> int:
 	var raw: float = get_stat(STAT_POWER_AUTO_RESET_PER_DAY, 0.0)
 	if not is_finite(raw):
 		return 0
-	return maxi(0, roundi(raw))
+	return roundi(clampf(raw, 0.0, 2.0))
 
 
 ## 统一故障提交入口：水位延时到期与雷暴浪涌共用。
@@ -3090,7 +3105,7 @@ func _power_trip_delay_seconds_at(cell: Vector2i) -> float:
 	var delay: float = local_stat(cell, String(STAT_POWER_TRIP_DELAY_SECONDS), 0.0)
 	if not is_finite(delay) or delay <= 0.0:
 		return 0.0
-	return delay
+	return minf(delay, 8.0)
 
 
 ## 水位/涉水过载跳闸延时缓冲：返回 true 表示仍在等待（不跳闸），false 表示可提交故障。
@@ -3119,10 +3134,9 @@ func _check_breaker_trip() -> bool:
 	var due_sources: Array[Vector2i] = []
 	for p: Vector2i in get_surge_candidates():
 		var comp := get_compartment_at(p)
-		var source: BlockDefinition = _sources[p]
 		var over: bool = comp != null \
 			and (not _grid.is_platform(p) or is_cell_wet(p)) \
-			and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id, p) + source.power_trip_threshold_bonus_pct
+			and comp.level >= get_compartment_effective_power_trip_threshold_pct(comp.id, p)
 		if not over:
 			continue
 		if _auto_reset_step_guard.has(p):

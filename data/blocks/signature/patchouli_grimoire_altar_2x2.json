@@ -20,7 +20,7 @@
       "color": "#5B3F6B",
       "description": "所在楼层破洞进水 -18% · 跳闸阈值 +15 个百分点 · 供电横扩 +1 · 全船雷暴浪涌跳闸概率 -20%（需帕秋莉在船，每船限 1 座）",
       "cost": 18,
-      "spirit_jade_cost": 2,
+      "spirit_jade_cost": 1,
       "max_per_ship": 1,
       "required_crew_onboard": "patchouli",
       "required_flag": "",

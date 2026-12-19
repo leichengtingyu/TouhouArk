@@ -20,7 +20,7 @@
       "color": "#2E3F6B",
       "description": "所在楼层排水效率 +12% · 全船复电耗时 -30% · 所在楼层跳闸延时缓冲 +4 秒 · 全船每日自动复位 +1 次（需十六夜咲夜在船，每船限 1 座）",
       "cost": 14,
-      "spirit_jade_cost": 2,
+      "spirit_jade_cost": 1,
       "max_per_ship": 1,
       "required_crew_onboard": "sakuya",
       "required_flag": "",

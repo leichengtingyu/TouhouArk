@@ -326,7 +326,7 @@ func modify_hull(delta: int, source: StringName = &"generic", meta: Dictionary =
 
 	# Step 3：常驻损耗倍率（减伤积蓄池跨日保留）。
 	var raw_mult: float = shared_eval(1.0, STAT_HULL_DAMAGE_TAKEN_MULT)
-	var taken_mult: float = maxf(0.0, raw_mult) if is_finite(raw_mult) else 1.0
+	var taken_mult: float = clampf(raw_mult, 0.15, 2.0) if is_finite(raw_mult) else 1.0
 	_mitigation_bank += float(damage) * (1.0 - taken_mult)
 	var actual: int = damage
 	if _mitigation_bank >= 1.0 - MITIGATION_EPSILON:

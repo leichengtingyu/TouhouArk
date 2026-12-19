@@ -20,7 +20,7 @@
       "color": "#8A5A2B",
       "description": "全船黎明排水比 +25%（0.60→0.75）· 上下相邻楼层供电容量与供电横扩各 +1 · 所在楼层跳闸延时缓冲 +4 秒 · 全船船体所受损伤 +5%（需灵乌路空在船，每船限 1 座）",
       "cost": 20,
-      "spirit_jade_cost": 3,
+      "spirit_jade_cost": 2,
       "max_per_ship": 1,
       "required_crew_onboard": "utsuho",
       "required_flag": "",

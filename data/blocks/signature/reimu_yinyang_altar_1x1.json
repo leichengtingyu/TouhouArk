@@ -18,7 +18,7 @@
 			"color": "#D94A4A",
 			"description": "所在分舱破洞进水速率 -10%（同舱堵漏，与应急蓄电柜 / 镇浪风铃错位）。需博丽灵梦在船，每船限 1 座",
 			"cost": 12,
-			"spirit_jade_cost": 2,
+			"spirit_jade_cost": 1,
 			"max_per_ship": 1,
 			"required_crew_onboard": "reimu",
 			"required_flag": "",

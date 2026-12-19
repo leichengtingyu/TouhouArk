@@ -36,6 +36,7 @@ func _ready() -> void:
 	_test_power_bonus_and_distribution_dirty()
 	_test_trip_delay_auto_reset_and_snapshot()
 	_test_weather_weight_and_surge()
+	_test_baton9d_flood_and_crew_limits()
 
 	print("")
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
@@ -127,9 +128,10 @@ func _test_crew_reset_and_furniture_validation() -> void:
 	var rt: CrewTraits.RuntimeState = CrewTraits.create_runtime(&"test_crew", [])
 	_check("CrewTraits.reset_seconds 默认速度下读入家具修饰",
 		is_equal_approx(CrewTraits.reset_seconds(rt, low, flood, 1.0), 2.0))
-	rt.work.set_modifier(&"speed_probe", &"reset", ModifierStack.Op.MULT, 7.0, -1.0)
+	rt.work.set_modifier(&"speed_probe", &"reset", ModifierStack.Op.MULT, 1.0, -1.0)
 	_check("CrewTraits.reset_seconds 除以 speed 后正常值不被误钳",
-		is_equal_approx(CrewTraits.reset_seconds(rt, low, flood, 4.0), 0.625))
+		is_equal_approx(CrewTraits.reset_seconds(rt, low, flood, 4.0), 2.5))
+	rt.work.set_modifier(&"speed_probe", &"reset", ModifierStack.Op.MULT, 7.0, -1.0)
 	_check("CrewTraits.reset_seconds 除以 speed 后最终下限 0.5s",
 		is_equal_approx(CrewTraits.reset_seconds(rt, low, flood, 0.8), 0.5))
 
@@ -158,7 +160,7 @@ func _test_three_layer_and_bypasses() -> void:
 		{"target": "flood", "stat_key": "power_trip_threshold_pct", "scope": "floor", "op": "ADD", "value": -20.0}
 	])
 	_add_spec(flood, &"t_floor_leak", [
-		{"target": "flood", "stat_key": "leak_inflow_rate", "scope": "floor", "op": "ADD", "value": 3.0}
+		{"target": "flood", "stat_key": "leak_inflow_rate", "scope": "floor", "op": "ADD", "value": 2.0}
 	])
 	_add_spec(flood, &"t_floor_pump", [
 		{"target": "flood", "stat_key": "pump_efficiency", "scope": "floor", "op": "MULT", "value": 0.5}
@@ -217,13 +219,13 @@ func _test_three_layer_and_bypasses() -> void:
 	# 旁路 2：分舱漏水与净流量预测
 	var base_leak: float = flood.get_effective_leak_inflow_rate()
 	_check("漏水旁路：漏点在上层叠加楼层层",
-		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(upper_comp.id, up), base_leak + 3.0))
+		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(upper_comp.id, up), base_leak + 2.0))
 	_check("漏水旁路：漏点在下层仅全船层",
 		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(upper_comp.id, low), base_leak))
 	flood.set_phase(GameCycle.Phase.NIGHT)
 	flood.add_leak(up)
 	var raw_inflows: Dictionary = flood._compute_compartment_inflow_raw_rates()
-	var expected_inflow: float = flood._scaled_inflow(upper_comp, base_leak + 3.0)
+	var expected_inflow: float = flood._scaled_inflow(upper_comp, base_leak + 2.0)
 	_check("净流量预测同步叠加楼层漏水修饰",
 		is_equal_approx(float(raw_inflows.get(upper_comp.id, 0.0)), expected_inflow))
 	flood.trip_source(Vector2i(7, 8))
@@ -242,6 +244,65 @@ func _test_three_layer_and_bypasses() -> void:
 		is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(upper_comp.id), 1.5 * 1.25))
 	flood.remove_compartment_stat_modifiers_by_source(&"probe_pump")
 
+	flood.dispose()
+
+
+func _test_baton9d_flood_and_crew_limits() -> void:
+	var w := _build_world()
+	var flood: FloodSystem = w.flood
+	var grid: GridModel = w.grid
+	var source := Vector2i(7, 8)
+	var pump := Vector2i(5, 8)
+	_place(grid, pump, &"pump_1x1", ["powered_pump"])
+	var room := flood.get_compartment_at(pump)
+	var rt := CrewTraits.create_runtime(&"test_bounds", [])
+	var source_definition: BlockDefinition = flood.get_sources()[source]
+	var original_bonus := source_definition.power_trip_threshold_bonus_pct
+	for upper: bool in [false, true]:
+		var extreme := 1000.0 if upper else -1000.0
+		source_definition.power_trip_threshold_bonus_pct = 12.0 if upper else -12.0
+		for stat: StringName in [&"power_trip_threshold_pct", &"power_trip_delay_seconds",
+			&"power_auto_reset_per_day", &"leak_inflow_rate", &"pump_efficiency",
+			&"crew.repair_speed", &"crew.bail_speed", &"crew.move_speed"]:
+			flood.set_stat_modifier(&"probe", stat, ModifierStack.Op.OVERRIDE, extreme)
+		flood.set_compartment_stat_modifier(room.id, &"probe", &"leak_inflow_rate", ModifierStack.Op.OVERRIDE, extreme)
+		flood.set_compartment_stat_modifier(room.id, &"probe", &"pump_efficiency", ModifierStack.Op.OVERRIDE, extreme)
+		_check("9D ship and compartment leak limit %s" % upper,
+			is_equal_approx(flood.get_effective_leak_inflow_rate(), 5.0 if upper else 0.5)
+			and is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(room.id, pump), 5.0 if upper else 0.5))
+		_check("9D pump limit %s" % upper,
+			is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(room.id, pump), 2.0 if upper else 0.0))
+		_check("9D breaker threshold, delay and quota limits %s" % upper,
+			flood.get_compartment_effective_power_trip_threshold_pct(room.id, source) == (95.0 if upper else 20.0)
+			and flood._power_trip_delay_seconds_at(source) == (8.0 if upper else 0.0)
+			and flood._get_auto_reset_quota() == (2 if upper else 0))
+		var rate := 3.0 if upper else 0.25
+		_check("9D repair, bail and movement limits %s" % upper,
+			CrewTraits.work_rate(rt, pump, flood, &"repair", 1.0) == rate
+			and CrewTraits.work_rate(rt, pump, flood, &"bail", 1.0) == rate
+			and CrewTraits.move_speed(pump, flood, 220, 220) == 220 * rate)
+		rt.work.set_modifier(&"probe", &"reset", ModifierStack.Op.OVERRIDE, extreme)
+		_check("9D breaker reset speed limit %s" % upper,
+			is_equal_approx(CrewTraits.reset_seconds(rt, pump, flood, 3.0), 3.0 / rate))
+		flood.set_stat_modifier(&"probe", &"ship.window_surge", ModifierStack.Op.OVERRIDE, extreme)
+		flood.drain_all()
+		flood.inject_window_surge(Vector2i(3, 7))
+		_check("9D window surge limit %s" % upper,
+			is_equal_approx(room.level, 30.0 if upper else 5.0))
+	source_definition.power_trip_threshold_bonus_pct = original_bonus
+	flood.remove_stat_modifiers_by_source(&"probe")
+	flood.remove_compartment_stat_modifiers_by_source(&"probe")
+	flood.set_stat_modifier(&"no_drain", &"pump_efficiency", ModifierStack.Op.OVERRIDE, 0.0)
+	flood.set_phase(GameCycle.Phase.NIGHT)
+	flood.set_level_at(pump, 85.0)
+	flood.advance(0.1)
+	_check("9D first water fault stays immediate", flood.is_power_tripped())
+	_check("9D manual reset restores the pump with four seconds of grace",
+		flood.hold_breaker_reset(source, 10.0) and flood.circuit_state(pump) == 4.0)
+	flood.advance(3.9)
+	_check("9D downstream pump stays online during the grace", not flood.is_power_tripped())
+	flood.advance(0.11)
+	_check("9D sustained high water trips pump after grace ends", flood.circuit_state(pump) < 0.0)
 	flood.dispose()
 
 

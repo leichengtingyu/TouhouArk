@@ -180,7 +180,10 @@ func _roster() -> void:
 		built = ops.apply_expand_deck(0, x) and built
 	for x in range(8, 31):
 		built = ops.apply_expand_deck(0, x) and built
-	var boundaries := {63:3, 64:4, 83:4, 84:5, 101:5, 102:6, 113:6, 114:7}
+		var n := ops.get_total_deck_columns()
+		if n == 23 or n == 24:
+			check(crew.get_unlocked_crew_slots() == (3 if n == 23 else 4), "threshold %d" % n)
+	var boundaries := {31:4, 32:5, 41:5, 42:6, 53:6, 54:7}
 	for deck in range(1, 4):
 		for x in range(1, 31):
 			built = ops.apply_build_upper_deck(deck, x) and built
@@ -234,6 +237,36 @@ func _roster() -> void:
 		check(get_viewport().get_visible_rect().encloses(region) and not region.intersects(hud._toolbar_row.get_global_rect()) and not region.intersects(hud.drawer.get_global_rect()), "clearance " + str(region))
 	check(not area.intersects(badges) and not strip._slots.get_global_rect().intersects(badges), "badge clearance")
 	hud.set_build_tab("normal")
+	_test_baton9d_full_roster_repairs()
+
+
+func _test_baton9d_full_roster_repairs() -> void:
+	var hazards: HazardManager = game._hazards
+	hazards.set_phase(GameCycle.Phase.NIGHT)
+	crew.set_phase(GameCycle.Phase.NIGHT)
+	crew.advance(0.01)
+	hazards._max_active = 7
+	var cells: Array[Vector2i] = []
+	for x in range(9, 16):
+		var cell := Vector2i(x, 8)
+		check(hazards.spawn_at(FloodSystem.LEAK_KIND, cell), "9D full roster spawns leak at " + str(cell))
+		cells.append(cell)
+	crew.advance(0.01)
+	var assigned: Dictionary = {}
+	for companion: CrewSystem.CompanionState in crew.get_companions():
+		if companion.task_kind == CrewSystem.ACTION_REPAIR:
+			assigned[companion.target_cell] = true
+	check(assigned.size() == cells.size() and cells.all(func(cell): return assigned.has(cell)),
+		"9D first tick assigns all seven reachable hazards with an eight-person roster")
+	for tick in 200:
+		if hazards.get_active_count() == 0:
+			break
+		crew.advance(0.1)
+	check(hazards.get_active_count() == 0 and hazards.get_repairs() == cells.size(),
+		"9D all seven hazards are repaired by companions")
+	hazards.clear_all_hazards()
+	hazards.set_phase(GameCycle.Phase.DAY)
+	crew.set_phase(GameCycle.Phase.DAY)
 
 
 func _fiction() -> void:

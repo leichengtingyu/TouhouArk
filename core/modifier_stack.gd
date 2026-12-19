@@ -229,6 +229,23 @@ func evaluate(base_value: float, stat_key: StringName) -> float:
 	return (base_value + sum_add) * (1.0 + sum_mult)
 
 
+## 返回该键仍在栈内的修饰条目。结果可由调用方独立修改。
+func entries_for(stat_key: StringName) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var bucket: Dictionary = _buckets.get(stat_key, {})
+	var sources := bucket.keys()
+	sources.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	for source: StringName in sources:
+		var entry: ModifierEntry = bucket[source]
+		rows.append({
+			"source_id": entry.source_id,
+			"op": entry.op,
+			"value": entry.value,
+			"priority": entry.priority,
+		})
+	return rows
+
+
 ## 导出版本化纯数据快照。
 func export_state() -> Dictionary:
 	var entries_data: Array[Dictionary] = []

@@ -22,7 +22,7 @@
       "color": "#8FD4E6",
       "description": "全船抽水效率 +15% · 所在分舱跳闸阈值 +15 个百分点（需琪露诺在船，每船限 1 座）",
       "cost": 24,
-      "spirit_jade_cost": 3,
+      "spirit_jade_cost": 2,
       "max_per_ship": 1,
       "required_crew_onboard": "cirno",
       "required_flag": "",

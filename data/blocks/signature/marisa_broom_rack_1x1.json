@@ -20,7 +20,7 @@
 			"color": "#E8C43A",
 			"description": "所在分舱抢修时间 -0.5 秒（约 -17%）· 同舱移动 +10%。需魔理沙在船，每船限 1 座",
 			"cost": 14,
-			"spirit_jade_cost": 2,
+			"spirit_jade_cost": 1,
 			"max_per_ship": 1,
 			"required_crew_onboard": "marisa",
 			"required_flag": "",

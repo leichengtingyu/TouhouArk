@@ -16,7 +16,7 @@
 			"name": "巨浪袭舷",
 			"short_tag": "齐射破窗",
 			"description": "周期性巨浪拍击外缘舷窗，提前预警后齐射爆发破窗危机。",
-			"min_day": 2,
+			"min_day": 4,
 			"weight": 30,
 			"ui_color": "#3A7BD5",
 			"chips": [

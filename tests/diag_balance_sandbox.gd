@@ -12,6 +12,8 @@ extends Node
 ##       --crates=N   仅 A 生效：每个舷窗保持的防撞箱数覆盖（对照实验用）
 ##       --trace      逐秒追踪船长 Bot（水位 / 泵 / 跳闸 / 意图），输出 DIAG_TRACE / DIAG_CRATE 行
 ##       --profile    同伴 AI 微基准（带副作用，只用于一次性诊断）
+##       --natural-slots  C / D 沿用原流派策略，禁用槽位注入。
+##       --flex-signatures  专武在各层尝试选址，遇到放不下的卡继续尝试后续卡。
 ##       --seed-at=N  种子序号起点（单进程跑单段航程时用，种子 = SEED_BASE + 序号 × SEED_STRIDE）
 ##       --probe  只输出相机 / 外挂数值探针后退出
 ## 输出：每段航程一行 DIAG_VOYAGE<TAB>{json}；结束打印 DIAG_DONE<TAB>{json}。
@@ -264,12 +266,13 @@ func _remove_gallery(path: String) -> void:
 
 
 func _run_voyage(arch: String, diff: String, seed: int, days: int) -> Dictionary:
-	var g: Node = _spawn(String(CAPTAIN[arch]), diff, seed, bool(FULL_SLOTS[arch]))
+	var inject_slots := bool(FULL_SLOTS[arch]) and not _args.has("natural-slots")
+	var g: Node = _spawn(String(CAPTAIN[arch]), diff, seed, inject_slots)
 	var bailed := {"v": 0.0}
 	g._player.water_bailed.connect(func(drop: float) -> void: bailed["v"] = float(bailed["v"]) + drop)
 	_rec = {
 		"arch": arch, "diff": diff, "seed": seed, "captain": CAPTAIN[arch],
-		"slots_injected": bool(FULL_SLOTS[arch]), "partition_failed": false,
+		"slots_injected": inject_slots, "flex_signatures": _args.has("flex-signatures"), "partition_failed": false,
 		"days": [], "recruits": [], "builds": [], "mounts": [], "events": [],
 		"cur": {}, "phase": "day", "night": {}, "mods_min": {}, "mods_max": {},
 	}
@@ -644,7 +647,7 @@ func _place(g: Node, block_id: String, cells: Array[Vector2i]) -> bool:
 
 func _step_recruit(g: Node, arch: String) -> bool:
 	# 每次网格变更引擎会把恢复槽位清零，这里按流派假设重新解锁。
-	if bool(FULL_SLOTS[arch]):
+	if bool(_rec.get("slots_injected", false)):
 		g._crew.unlock_all_slots()
 	for id_var: Variant in (WISHLIST[arch] as Array):
 		var id := String(id_var)
@@ -731,7 +734,11 @@ func _step_signature(g: Node, arch: String) -> bool:
 		var jade: int = g._controller.get_furniture_jade_cost(StringName(block_id))
 		if not _can_pay(g, arch, cost, jade):
 			continue
-		return _place(g, block_id, _free_area_cells(g, 0, def.size.x, def.size.y))
+		if not _args.has("flex-signatures"):
+			return _place(g, block_id, _free_area_cells(g, 0, def.size.x, def.size.y))
+		for deck: M2DeckOps.DeckInfo in g._ops.get_decks():
+			if _place(g, block_id, _free_area_cells(g, deck.index, def.size.x, def.size.y)):
+				return true
 	return false
 
 

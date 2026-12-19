@@ -608,11 +608,18 @@ static func work_rate(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem,
 			else:
 				runtime.work.remove_source(chip.source)
 		base = runtime.work.evaluate(base, action)
-	return flood.local_stat(cell, "crew.%s_speed" % action, base) if flood != null else base
+	var rate := flood.local_stat(cell, "crew.%s_speed" % action, base) if flood != null else base
+	return clampf(rate, 0.25, 3.0)
+
+
+static func move_speed(cell: Vector2i, flood: FloodSystem, speed: float, base_speed: float) -> float:
+	var raw := flood.local_stat(cell, "crew.move_speed", speed) if flood != null else speed
+	return clampf(raw / base_speed, 0.25, 3.0) * base_speed
 
 
 static func reset_seconds(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem, base: float) -> float:
 	var speed := runtime.work.evaluate(1.0, &"reset") if runtime != null else 1.0
 	var raw: float = flood.local_stat(cell, "crew.reset_seconds", base) if flood != null else base
-	# 除以角色自身复位速度之后再统一钳制最终下限 0.5s（合法低耗时不会被误判回退默认值）。
-	return maxf(raw / maxf(speed, TIME_EPSILON), 0.5)
+	# 把耗时修饰换算为相对基准的速度，并保留实际合闸操作的 0.5 秒下限。
+	var effective_speed := speed * base / maxf(raw, TIME_EPSILON)
+	return maxf(base / clampf(effective_speed, 0.25, 3.0), 0.5)

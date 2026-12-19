@@ -114,13 +114,13 @@ const SUMMARY_KEYWORDS := {
 	"tewi": ["废料获取 +15%", "20% 概率闪避"],
 	"utsuho": ["黎明排水比 +25%", "供电容量与供电横扩各 +1", "船体所受损伤 +5%"],
 }
-## 5 项高危禁覆文件原始 SHA-256。
+## 5 项高危文件 SHA-256，9D 仅更新两张专武玉价后的卡片指纹。
 const PROTECTED_SHA := {
 	"res://assets/sprites/events/evt_crew_reimu_arrival.png": "8551e5bc9c81f4648f0103439903cf334945fdc4ac782722adb5918d949aaaa0",
 	"res://assets/sprites/events/special/evt_daily_satori_deck.png": "6c64c505800c8cd3be11ed0a411aab19e2571c89d4d0d1309c7d2de47e6fb75f",
 	"res://assets/sprites/events/special/evt_touhou_remilia_water.png": "d0960a974cb0fd2a9e352e262a8ab131cd76c73eea15dd5cf9f9640dde32dbf0",
-	"res://data/blocks/signature/cirno_fumo_icemaker_2x4.json": "8fa74f44a2ecdd55828a1e229d0187d508d68477a09d3c44402b3a93dc70002a",
-	"res://data/blocks/signature/marisa_broom_rack_1x2.json": "182ec407578f6c1a62a68e9331fa13952524a92a9bfe3dce4ba0861352cfeb64",
+	"res://data/blocks/signature/cirno_fumo_icemaker_2x4.json": "8da28cdd44da7ba0bdf0786272226ca00e7f6272277caff1feb49c09996f300c",
+	"res://data/blocks/signature/marisa_broom_rack_1x2.json": "7ac58b3ad7b726ae10fd5918606bba523b07519ef55100d1a52774b8e0ad91d0",
 }
 ## 11 项人工审定通过的同名覆盖图 SHA-256。
 const OVERWRITE_SHA := {

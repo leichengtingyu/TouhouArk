@@ -81,6 +81,7 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	var reg: WeatherCardRegistry = WeatherCardRegistry.new()
 	_check("成功加载 data/weather_cards.json", reg.load_from_file())
 	_check("首批正式天气卡数量严格为 4 张", reg.get_card_count() == 4)
+	_check("9D 巨浪袭舷第 4 夜起进入自然天气池", int(reg.get_card(&"rogue_wave").get("min_day", 0)) == 4)
 
 	var all_cards: Array[Dictionary] = reg.get_all_cards()
 	var day1_count: int = 0
