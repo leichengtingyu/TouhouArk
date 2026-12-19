@@ -2309,8 +2309,8 @@ func _test_frontend_gallery_entries() -> void:
 		"B39 图鉴解锁写入宿主同一存储后视图实时刷新（「已解锁 1 / 46」）")
 	# —— B40 三分类 ——
 	var expect_labels: Dictionary = {
-		ArtworkCardRegistry.CATEGORY_CLASSICAL: "美术巨作",
-		ArtworkCardRegistry.CATEGORY_FILM_TV: "电影与电视",
+		ArtworkCardRegistry.CATEGORY_CLASSICAL: "艺术名作",
+		ArtworkCardRegistry.CATEGORY_FILM_TV: "影视漫画",
 		ArtworkCardRegistry.CATEGORY_VIDEO_GAME: "电子游戏",
 	}
 	var tabs_text_ok: bool = true
@@ -2324,7 +2324,7 @@ func _test_frontend_gallery_entries() -> void:
 		tab.pressed.emit()
 		if hgv.get_selected_category() != cat or hgv.get_grid_item_count() != _base_category_count(reg2, cat):
 			tabs_count_ok = false
-	_check(tabs_text_ok, "B40 三分类页签文案：美术巨作 / 电影与电视 / 电子游戏")
+	_check(tabs_text_ok, "B40 三分类页签文案：艺术名作 / 影视漫画 / 电子游戏")
 	_check(tabs_count_ok, "B40 三分类页签点击切换：当前分类与网格条目数同注册表一致")
 	# —— B41 未解锁占位不可泄露 ——
 	hgv.select_category(ArtworkCardRegistry.CATEGORY_FILM_TV)
@@ -2399,7 +2399,7 @@ func _test_frontend_gallery_entries() -> void:
 		and _stack_matches(modal.get_screen_stack(), ["gallery", "gallery_detail"]) \
 		and modal.get_mode() == ArtworkModal.Mode.GALLERY \
 		and detail.get_title_text() == str(luoshen_card2.get("title", "")) \
-		and detail.get_category_text() == "美术巨作" \
+		and detail.get_category_text() == "艺术名作" \
 		and detail.get_epigraph_text() == str(luoshen_card2.get("epigraph", "")) \
 		and detail.get_modifier_lines().size() == expected_mods.size() \
 		and detail.get_modifier_text() == " / ".join(mod_parts) \

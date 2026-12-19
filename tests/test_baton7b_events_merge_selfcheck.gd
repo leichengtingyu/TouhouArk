@@ -7,9 +7,11 @@ const TEWI_PATH: String = "res://data/events/milestone/crew_unlock/tewi.json"
 const MEILING_PATH: String = "res://data/events/milestone/crew_unlock/meiling.json"
 
 ## 展示文案口径用拼接构造，避免本文件自身被文案扫描误判。
-const ART_CATEGORY: String = "美术" + "巨作"
+const ART_CATEGORY: String = "艺术" + "名作"
+const FILM_CATEGORY: String = "影视" + "漫画"
 const LEGACY_CATEGORY: String = "古典" + "名作"
 const LEGACY_TERM: String = "巨" + "作"
+const LEGACY_FILM: String = "电影" + "与电视"
 const FORBIDDEN_NEW: String = "美术" + "名作"
 
 ## 7B 合入的 125 个纯新增插图键（每键对应唯一一张新卡）。
@@ -303,9 +305,9 @@ func _recruit_intact(card: Dictionary, crew_id: String, scrap_cost: int) -> bool
 func _artwork_labels() -> void:
 	var labels: Dictionary = ArtworkDetailView.CATEGORY_LABELS
 	_check(str(labels.get("classical_art", "")) == ART_CATEGORY
-		and str(labels.get("film_tv", "")) == "电影与电视"
+		and str(labels.get("film_tv", "")) == FILM_CATEGORY
 		and str(labels.get("video_game", "")) == "电子游戏",
-		"三分类显示名为 " + ART_CATEGORY + " / 电影与电视 / 电子游戏")
+		"三分类显示名为 " + ART_CATEGORY + " / " + FILM_CATEGORY + " / 电子游戏")
 	_check(ArtworkCardRegistry.CATEGORY_CLASSICAL == "classical_art"
 		and ArtworkCardRegistry.ALLOWED_CATEGORIES.has("classical_art")
 		and ArtworkCardRegistry.CATEGORY_FILM_TV == "film_tv"
@@ -348,7 +350,7 @@ func _scan_dir(dir_path: String, offenders: Array[String]) -> void:
 			elif [".gd", ".json", ".tscn"].has(entry.get_extension().to_lower()):
 				var text: String = FileAccess.get_file_as_string(full)
 				if text.contains(LEGACY_CATEGORY) or text.contains(FORBIDDEN_NEW) \
-						or text.count(LEGACY_TERM) != text.count(ART_CATEGORY):
+						or text.contains(LEGACY_TERM) or text.contains(LEGACY_FILM):
 					offenders.append(full)
 		entry = dir.get_next()
 	dir.list_dir_end()

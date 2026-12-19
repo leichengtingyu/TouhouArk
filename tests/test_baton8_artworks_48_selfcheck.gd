@@ -517,11 +517,11 @@ func _test_gallery_plan_a_ui() -> void:
 	view.select_category(ArtworkCardRegistry.CATEGORY_CLASSICAL)
 	_check(view.get_total_count() == 23 and view.get_grid_item_count() == 23 \
 		and view.get_progress_text() == "已解锁 0 / 23",
-		"D04 美术巨作分类：分母 23、进度「已解锁 0 / 23」、网格 23 格")
+		"D04 艺术名作分类：分母 23、进度「已解锁 0 / 23」、网格 23 格")
 	view.select_category(ArtworkCardRegistry.CATEGORY_FILM_TV)
 	_check(view.get_total_count() == 9 and view.get_grid_item_count() == 9 \
 		and view.get_progress_text() == "已解锁 0 / 9",
-		"D04 电影与电视分类：分母 9、进度「已解锁 0 / 9」、网格 9 格")
+		"D04 影视漫画分类：分母 9、进度「已解锁 0 / 9」、网格 9 格")
 	view.select_category(ArtworkCardRegistry.CATEGORY_VIDEO_GAME)
 	_check(view.get_total_count() == 14 and view.get_grid_item_count() == 14 \
 		and view.get_progress_text() == "已解锁 0 / 14",
@@ -549,11 +549,11 @@ func _test_gallery_plan_a_ui() -> void:
 	_check(view.get_grid_item_count() == 10 \
 		and view.get_progress_text() == "已解锁 0 / 9（含隐藏彩蛋 +1）" \
 		and not view.get_grid_item(SHINE_AXE).is_empty() and view.get_grid_item(SON_ALT).is_empty(),
-		"D07 电影与电视分类：解锁差分后 10 格、进度「已解锁 0 / 9（含隐藏彩蛋 +1）」")
+		"D07 影视漫画分类：解锁差分后 10 格、进度「已解锁 0 / 9（含隐藏彩蛋 +1）」")
 	view.select_category(ArtworkCardRegistry.CATEGORY_CLASSICAL)
 	_check(view.get_grid_item_count() == 23 and view.get_progress_text() == "已解锁 0 / 23" \
 		and view.get_grid_item(SON_ALT).is_empty(),
-		"D07 美术巨作分类不受其他组差分影响：仍 23 格、进度「已解锁 0 / 23」")
+		"D07 艺术名作分类不受其他组差分影响：仍 23 格、进度「已解锁 0 / 23」")
 	# 解锁第二张差分 + 两张基础卡，验证基础/差分计数分离
 	store.unlock(String(SON_ALT))
 	store.unlock(String(SON_BASE))
@@ -568,7 +568,7 @@ func _test_gallery_plan_a_ui() -> void:
 	_check(view.get_unlocked_count() == 2 and view.get_hidden_unlocked_count() == 1 \
 		and view.get_grid_item_count() == 24 \
 		and view.get_progress_text() == "已解锁 2 / 23（含隐藏彩蛋 +1）",
-		"D08 美术巨作分类：24 格、进度「已解锁 2 / 23（含隐藏彩蛋 +1）」")
+		"D08 艺术名作分类：24 格、进度「已解锁 2 / 23（含隐藏彩蛋 +1）」")
 	# 点击差分格进入详情
 	view.select_category(ArtworkGalleryView.CATEGORY_ALL)
 	await get_tree().process_frame

@@ -27,6 +27,7 @@ var _scroll: ScrollContainer = null
 var _content_box: VBoxContainer = null
 var _cached_rows: Array[Dictionary] = []
 var _last_viewport_size: Vector2 = Vector2.ZERO
+var _last_toggle_top: float = -1.0
 
 
 func _init() -> void:
@@ -160,13 +161,54 @@ func set_expanded(expanded: bool) -> void:
 		refresh_now()
 
 
+func _compute_safe_toggle_top() -> float:
+	var base_top: float = 58.0
+	var hud: Node = get_parent()
+	if hud == null:
+		return base_top
+	if hud.has_method("get_total_height"):
+		base_top = float(hud.call("get_total_height")) + 2.0
+	var alert_node: Control = hud.get_node_or_null("AlertBanner") as Control
+	if alert_node != null and alert_node.is_visible_in_tree():
+		var ar: Rect2 = alert_node.get_global_rect()
+		if ar.size.y > 0.0:
+			base_top = maxf(base_top, ar.end.y + 6.0)
+	var warn_node: Control = hud.get_node_or_null("WeatherWarningBanner") as Control
+	if warn_node != null and warn_node.is_visible_in_tree():
+		var wnr: Rect2 = warn_node.get_global_rect()
+		if wnr.size.y > 0.0:
+			base_top = maxf(base_top, wnr.end.y + 6.0)
+	var weather_rect := Rect2()
+	if hud.has_method("is_weather_label_visible") and hud.has_method("get_weather_label_rect"):
+		if bool(hud.call("is_weather_label_visible")):
+			weather_rect = hud.call("get_weather_label_rect")
+	else:
+		var weather_node: Control = hud.get_node_or_null("WeatherForecastLabel") as Control
+		if weather_node != null and weather_node.is_visible_in_tree():
+			weather_rect = weather_node.get_global_rect()
+	if weather_rect.size.y > 0.0:
+		base_top = maxf(base_top, weather_rect.end.y + 6.0)
+	return base_top
+
+
+func _sync_toggle_position() -> float:
+	var target_top: float = _compute_safe_toggle_top()
+	if _toggle_button != null and (absf(target_top - _last_toggle_top) > 0.5 or absf(_toggle_button.position.y - target_top) > 0.5):
+		_last_toggle_top = target_top
+		_toggle_button.position = Vector2(8.0, target_top)
+	return target_top
+
+
 func _process(delta: float) -> void:
-	# 折叠态严禁每帧查询 ModifierStack！
-	if not _expanded or not visible:
+	if not visible:
 		return
 	var vp_size := get_viewport_rect().size
-	if vp_size != _last_viewport_size:
+	var target_top: float = _compute_safe_toggle_top()
+	if absf(target_top - _last_toggle_top) > 0.5 or vp_size != _last_viewport_size:
 		_layout_panel()
+	# 折叠态严禁每帧查询 ModifierStack！
+	if not _expanded:
+		return
 	_refresh_accum += delta
 	if _dirty and _refresh_accum >= REFRESH_INTERVAL_SEC:
 		_refresh_accum = 0.0
@@ -186,8 +228,10 @@ func _layout_panel() -> void:
 	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
 		vp_size = Vector2(1280.0, 720.0)
 	_last_viewport_size = vp_size
+	var toggle_top: float = _sync_toggle_position()
+	var toggle_h: float = _toggle_button.size.y if _toggle_button != null else 24.0
 	var left: float = 8.0
-	var top: float = 86.0
+	var top: float = toggle_top + toggle_h + 4.0
 	var max_w: float = minf(660.0, vp_size.x - left * 2.0)
 	var bottom_reserve: float = 52.0
 	var max_h: float = maxf(160.0, vp_size.y - top - bottom_reserve)

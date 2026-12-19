@@ -84,6 +84,33 @@ func tag_text(card: Dictionary) -> String:
 	return " · ".join(names)
 
 
+## 单一数据源：推导某张船员卡所属的全部羁绊中文名（含 tag 与 crew_pair）。
+func synergy_names_for_card(card: Dictionary) -> PackedStringArray:
+	var names := PackedStringArray()
+	if card.is_empty():
+		return names
+	var crew_id: String = str(card.get("id", ""))
+	var tags: Array = card.get("tags", []) if card.get("tags", []) is Array else []
+	for syn_card: Dictionary in cards:
+		var match_type: String = str(syn_card.get("match_type", ""))
+		var matched: bool = false
+		if match_type == "crew_pair":
+			var req: Array = syn_card.get("required_crew_ids", [])
+			matched = not crew_id.is_empty() and req.has(crew_id)
+		elif match_type == "tag":
+			var tag: String = str(syn_card.get("tag", ""))
+			matched = not tag.is_empty() and tags.has(tag)
+		if matched:
+			var syn_name: String = str(syn_card.get("name", ""))
+			if not syn_name.is_empty() and not names.has(syn_name):
+				names.append(syn_name)
+	return names
+
+
+func all_synergy_text(card: Dictionary) -> String:
+	return " · ".join(synergy_names_for_card(card))
+
+
 func clear_effects() -> void:
 	for source in _sources:
 		_stack.remove_source(source)

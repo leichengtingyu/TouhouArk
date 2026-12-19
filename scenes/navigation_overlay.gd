@@ -10,7 +10,11 @@ const COVER_GRADIENT_RIGHT := Color(0.03, 0.07, 0.11, 0.26)
 const CAPTAIN_CARD_SIZE := Vector2(164, 108)
 const CAPTAIN_CARD_GAP := 6
 const CAPTAIN_MAX_COLUMNS := 7
+const CAPTAIN_PORTRAIT_HEIGHT := 74.0
+const ALPHA_TRIM_THRESHOLD := 0.08
 const DEFAULT_BASE_SCRAP := 20
+## 纯值类型静态缓存：resource_path (String) -> 可见像素包围盒 (Rect2i)，严禁缓存任何 Resource/Texture 对象。
+static var _portrait_trim_cache: Dictionary = {}
 
 var _host: Node
 var _page := Page.CLOSED
@@ -272,19 +276,141 @@ func _build_captain_choices() -> void:
 		choice.add_theme_color_override("font_pressed_color", Color("ffe6a0"))
 		choice.add_theme_color_override("font_focus_color", Color("fff2d0"))
 		var portrait: Texture2D = _host._crew_art.get_texture(str(card.art_key) + "_idle")
+		# 保留 Button.icon 引用兼容既有 test_captain_selfcheck.gd，但设为透明零宽避免与子 TextureRect 重影。
 		choice.icon = portrait
 		choice.expand_icon = true
-		choice.add_theme_constant_override("icon_max_width", 44)
-		choice.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		choice.add_theme_constant_override("icon_max_width", 0)
+		choice.add_theme_color_override("icon_normal_color", Color(0, 0, 0, 0))
+		choice.add_theme_color_override("icon_hover_color", Color(0, 0, 0, 0))
+		choice.add_theme_color_override("icon_pressed_color", Color(0, 0, 0, 0))
+		choice.add_theme_color_override("icon_hover_pressed_color", Color(0, 0, 0, 0))
+		choice.add_theme_color_override("icon_focus_color", Color(0, 0, 0, 0))
+		choice.text = ""
 		var display_name := str(card.name) if portrait != null else "%s  %s" % [card.short_tag, card.name]
-		var tags: String = _host._crew.synergies.tag_text(card)
-		choice.text = display_name if tags.is_empty() else display_name + "\n" + tags.replace(" · ", "\n")
-		choice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		choice.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		choice.tooltip_text = choice.text + "\n" + _trait_summary(card)
+		var syn_names: PackedStringArray = _host._crew.synergies.synergy_names_for_card(card)
+		var tooltip_tags: String = " · ".join(syn_names)
+		choice.tooltip_text = (display_name if tooltip_tags.is_empty() else display_name + "\n" + tooltip_tags) + "\n" + _trait_summary(card)
+
+		var margin := MarginContainer.new()
+		margin.name = "CardMargin"
+		margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		margin.add_theme_constant_override("margin_left", 4)
+		margin.add_theme_constant_override("margin_right", 4)
+		margin.add_theme_constant_override("margin_top", 5)
+		margin.add_theme_constant_override("margin_bottom", 4)
+		choice.add_child(margin)
+
+		var vbox := VBoxContainer.new()
+		vbox.name = "CardVBox"
+		vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		vbox.add_theme_constant_override("separation", 3)
+		margin.add_child(vbox)
+
+		var portrait_rect := TextureRect.new()
+		portrait_rect.name = "Portrait"
+		portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait_rect.custom_minimum_size = Vector2(0.0, CAPTAIN_PORTRAIT_HEIGHT)
+		portrait_rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		portrait_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		portrait_rect.texture = _make_trimmed_atlas(portrait)
+		vbox.add_child(portrait_rect)
+
+		var name_label := Label.new()
+		name_label.name = "NameLabel"
+		name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		name_label.theme_type_variation = &"CaptionLabel"
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_label.text = display_name
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name_label.add_theme_color_override("font_color", Color("e8dcc0"))
+		vbox.add_child(name_label)
+
 		choice.pressed.connect(_choose_captain.bind(card.id))
 		_captain_options.add_child(choice)
 	_layout_captain_choices()
+
+
+static func get_trimmed_portrait_region(tex: Texture2D) -> Rect2i:
+	if tex == null:
+		return Rect2i()
+	var key: String = tex.resource_path
+	if not key.is_empty() and _portrait_trim_cache.has(key):
+		return _portrait_trim_cache[key] as Rect2i
+	var w: int = int(tex.get_width())
+	var h: int = int(tex.get_height())
+	var full_rect := Rect2i(0, 0, w, h)
+	var img: Image = tex.get_image()
+	if img == null or img.is_empty() or w <= 0 or h <= 0:
+		if not key.is_empty():
+			_portrait_trim_cache[key] = full_rect
+		return full_rect
+	var iw: int = img.get_width()
+	var ih: int = img.get_height()
+	var top: int = -1
+	for y: int in range(ih):
+		for x: int in range(iw):
+			if img.get_pixel(x, y).a >= ALPHA_TRIM_THRESHOLD:
+				top = y
+				break
+		if top >= 0:
+			break
+	if top < 0:
+		if not key.is_empty():
+			_portrait_trim_cache[key] = full_rect
+		return full_rect
+	var bottom: int = top
+	for y: int in range(ih - 1, top - 1, -1):
+		var found: bool = false
+		for x: int in range(iw):
+			if img.get_pixel(x, y).a >= ALPHA_TRIM_THRESHOLD:
+				bottom = y
+				found = true
+				break
+		if found:
+			break
+	var left: int = iw - 1
+	for x: int in range(iw):
+		var found_l: bool = false
+		for y: int in range(top, bottom + 1):
+			if img.get_pixel(x, y).a >= ALPHA_TRIM_THRESHOLD:
+				left = x
+				found_l = true
+				break
+		if found_l:
+			break
+	var right: int = left
+	for x: int in range(iw - 1, left - 1, -1):
+		var found_r: bool = false
+		for y: int in range(top, bottom + 1):
+			if img.get_pixel(x, y).a >= ALPHA_TRIM_THRESHOLD:
+				right = x
+				found_r = true
+				break
+		if found_r:
+			break
+	var trimmed := Rect2i(left, top, right - left + 1, bottom - top + 1)
+	var final_rect := trimmed if trimmed.size.x > 0 and trimmed.size.y > 0 else full_rect
+	if not key.is_empty():
+		_portrait_trim_cache[key] = final_rect
+	return final_rect
+
+
+static func _make_trimmed_atlas(tex: Texture2D) -> AtlasTexture:
+	if tex == null:
+		return null
+	var atlas := AtlasTexture.new()
+	atlas.atlas = tex
+	atlas.region = Rect2(get_trimmed_portrait_region(tex))
+	atlas.filter_clip = true
+	return atlas
 
 
 static func _make_card_style(bg: Color, border: Color, border_width: int) -> StyleBoxFlat:
@@ -363,7 +489,7 @@ func _refresh_prep_preview() -> void:
 	var title_text := str(card.get("title", "")).strip_edges()
 	var header := str(card.name) if title_text.is_empty() else "%s（%s）" % [card.name, title_text]
 	var traits_text := _trait_summary(card)
-	var tags_text: String = _host._crew.synergies.tag_text(card)
+	var tags_text: String = _host._crew.synergies.all_synergy_text(card)
 	if tags_text.is_empty():
 		tags_text = "无"
 	var form: Dictionary = _host._crew.forms.cards.get(card.id, {})

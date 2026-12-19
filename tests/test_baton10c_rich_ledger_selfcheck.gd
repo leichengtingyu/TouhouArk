@@ -32,6 +32,7 @@ func _run() -> void:
 	_test_all_need_brackets_in_events()
 	await _test_event_body_untouched()
 	await _test_hud_ledger()
+	await _test_prep_page_synergies_match_system()
 	_test_synergy_tooltip_ladder()
 	print("RESULT: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -180,7 +181,10 @@ func _test_hud_ledger() -> void:
 	check(row21_detail.contains("护栏生效"), "ledger marks guardrail active", row21_detail)
 
 	var vp1280 := get_viewport().get_visible_rect()
+	ledger._layout_panel()
+	await get_tree().process_frame
 	check(vp1280.encloses(ledger.get_panel().get_global_rect()), "ledger fits 1280x720", str(ledger.get_panel().get_global_rect()))
+	_check_ledger_toggle_no_overlap(game, ledger, "1280x720")
 
 	get_window().size = Vector2i(768, 640)
 	await get_tree().process_frame
@@ -188,6 +192,7 @@ func _test_hud_ledger() -> void:
 	ledger._layout_panel()
 	var vp768 := get_viewport().get_visible_rect()
 	check(vp768.encloses(ledger.get_panel().get_global_rect()), "ledger fits 768x640", str(ledger.get_panel().get_global_rect()))
+	_check_ledger_toggle_no_overlap(game, ledger, "768x640")
 
 	# Esc 收起
 	var esc := InputEventKey.new()
@@ -197,6 +202,94 @@ func _test_hud_ledger() -> void:
 	check(not ledger.is_expanded() and not ledger.get_panel().visible, "Esc collapses HudLedger")
 
 	stack.remove_source(&"test_guardrail")
+	game.free()
+
+
+func _check_ledger_toggle_no_overlap(game: Node, ledger: HudLedger, vp_tag: String) -> void:
+	var btn := ledger.get_toggle_button()
+	var btn_rect: Rect2 = btn.get_global_rect()
+	var vp := get_viewport().get_visible_rect()
+	check(vp.encloses(btn_rect), "LedgerToggleButton inside %s" % vp_tag, str(btn_rect))
+	var top_bar := game._hud.get_node_or_null("HudPanel") as Control
+	check(top_bar != null and top_bar.is_visible_in_tree(), "HudPanel visible at %s" % vp_tag)
+	if top_bar != null:
+		check(not btn_rect.intersects(top_bar.get_global_rect()), "LedgerToggleButton avoids HudPanel at %s" % vp_tag, "btn=%s top=%s" % [str(btn_rect), str(top_bar.get_global_rect())])
+	var weather_lbl := game._hud.get_node_or_null("WeatherForecastLabel") as Control
+	check(weather_lbl != null, "WeatherForecastLabel exists at %s" % vp_tag)
+	if weather_lbl != null:
+		check(weather_lbl.is_visible_in_tree(), "WeatherForecastLabel visible_in_tree at %s" % vp_tag)
+		var weather_rect: Rect2 = weather_lbl.get_global_rect()
+		check(weather_rect.size.x > 0.0 and weather_rect.size.y > 0.0, "WeatherForecastLabel rect valid at %s" % vp_tag, str(weather_rect))
+		check(btn_rect.position.y >= weather_rect.end.y + 4.0, "LedgerToggleButton below WeatherForecastLabel (+4px) at %s" % vp_tag, "btn_y=%.1f weather_end=%.1f" % [btn_rect.position.y, weather_rect.end.y])
+		check(not btn_rect.intersects(weather_rect), "LedgerToggleButton avoids WeatherForecastLabel at %s" % vp_tag, "btn=%s weather=%s" % [str(btn_rect), str(weather_rect)])
+	var bp_btn: Control = game._hud.get_build_tab_button("special") as Control
+	if bp_btn != null and bp_btn.is_visible_in_tree():
+		check(not btn_rect.intersects(bp_btn.get_global_rect()), "LedgerToggleButton avoids BuildTabSpecial at %s" % vp_tag, "btn=%s bp=%s" % [str(btn_rect), str(bp_btn.get_global_rect())])
+	var readout := game._hud.get_node_or_null("ShipReadout") as Control
+	if readout != null and readout.is_visible_in_tree():
+		check(not btn_rect.intersects(readout.get_global_rect()), "LedgerToggleButton avoids ShipReadout at %s" % vp_tag, "btn=%s readout=%s" % [str(btn_rect), str(readout.get_global_rect())])
+	var toolbar: Control = game._hud.get("_toolbar_row") as Control
+	if toolbar != null and toolbar.is_visible_in_tree():
+		check(not btn_rect.intersects(toolbar.get_global_rect()), "LedgerToggleButton avoids bottom toolbar at %s" % vp_tag, "btn=%s bar=%s" % [str(btn_rect), str(toolbar.get_global_rect())])
+
+
+func _test_prep_page_synergies_match_system() -> void:
+	get_window().size = Vector2i(1280, 720)
+	var game := preload("res://scenes/m2_sandbox.tscn").instantiate()
+	add_child(game)
+	await get_tree().process_frame
+	var nav: CanvasLayer = game.session._navigation
+	var new_btn := nav.find_child("NewVoyage", true, false) as Button
+	check(new_btn != null, "found NewVoyage button on cover")
+	if new_btn == null:
+		game.free()
+		return
+	new_btn.pressed.emit()
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	var registry: CrewCardRegistry = game._crew.get_registry()
+	var syn: SynergySystem = game._crew.synergies
+	var cards: Array = registry.get_playable_captain_cards()
+	check(cards.size() == 21, "prep page checks all 21 playable captains", "actual=%d" % cards.size())
+	check(nav._captain_options.get_combined_minimum_size().y <= nav._captain_scroll.size.y + 1.0,
+		"1280x720 captain grid fits without vertical scrollbar",
+		"content=%.1f scroll=%.1f" % [nav._captain_options.get_combined_minimum_size().y, nav._captain_scroll.size.y])
+
+	var mismatch_count: int = 0
+	var reisen_ok: bool = false
+	var youmu_ok: bool = false
+	for card: Dictionary in cards:
+		var cid: StringName = card.id
+		var expected: PackedStringArray = syn.synergy_names_for_card(card)
+		var expected_text: String = " · ".join(expected) if not expected.is_empty() else "无"
+		var btn := nav.find_child("Captain_" + String(cid), true, false) as Button
+		if btn == null:
+			mismatch_count += 1
+			print("MISSING CAPTAIN BUTTON: ", cid)
+			continue
+		var name_lbl := btn.find_child("NameLabel", true, false) as Label
+		var face_ok: bool = btn.text.is_empty() and name_lbl != null and name_lbl.text == str(card.name)
+		var tooltip_ok: bool = true
+		for exp_name: String in expected:
+			if not btn.tooltip_text.contains(exp_name):
+				tooltip_ok = false
+				print("MISSING SYNERGY IN TOOLTIP ", cid, ": ", exp_name)
+		nav._choose_captain(cid)
+		var preview_text: String = nav._preview_label.text
+		var preview_ok: bool = preview_text.contains("羁绊：" + expected_text)
+		if not preview_ok:
+			print("PREVIEW MISMATCH ", cid, " expected=", expected_text, " actual=", preview_text)
+		if not face_ok or not tooltip_ok or not preview_ok:
+			mismatch_count += 1
+		if cid == &"reisen":
+			reisen_ok = face_ok and btn.tooltip_text.contains("刀与枪") and preview_text.contains("刀与枪")
+		elif cid == &"youmu":
+			youmu_ok = face_ok and btn.tooltip_text.contains("刀与枪") and preview_text.contains("刀与枪")
+
+	check(mismatch_count == 0, "all 21 captain cards show name only, tooltip and preview match SynergySystem", "mismatches=%d" % mismatch_count)
+	check(reisen_ok, "reisen tooltip and preview include 刀与枪")
+	check(youmu_ok, "youmu tooltip and preview include 刀与枪")
 	game.free()
 
 

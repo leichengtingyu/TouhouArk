@@ -1,21 +1,36 @@
 # STATUS.md · TouhouArk 交接
 
-## 第 10C 棒 · BBCode 语义上色器、船况数值账本与羁绊 Tooltip 精修（代码已落盘，待本机命令复测）
+## 第 10D 棒 · 账本按钮根因避让 + 方案 A 极简等高选船长 + 名作三分类文案更名（纯代码 0 次 `--import`，待本机无头回归）
+- 任务 1（账本避让天气状态条）：
+  - 根因定位：`scenes/hud_ledger.gd:166` 中 `var hud: Control = get_parent() as Control`，因 `SandboxHud`（`scenes/hud.gd:2`）继承 `CanvasLayer` 而非 `Control`，该强转恒返回 `null`，导致 `_compute_safe_toggle_top()` 跳过全部检测并返回硬编码 `58.0`，直接压住同在 `y=58.0` 的 `WeatherForecastLabel`（`scenes/hud.gd:2007-2013`）。
+  - 修复：改为 `var hud: Node = get_parent()`，使用 `is_visible_in_tree()` 与 `get_global_rect()` 读取 `AlertBanner`、`WeatherWarningBanner`、`WeatherForecastLabel` 并保留 `6px` 净空（常态与单警告态均位于 `SpecialBuildDrawer` 的 `offset_top = 150` 上方）。
+  - 防假通过：`tests/test_baton10c_rich_ledger_selfcheck.gd:_check_ledger_toggle_no_overlap()` 移除静默 `if node != null:` 跳过，硬性断言天气条非空、`is_visible_in_tree()`、宽高 > 0、`btn.position.y >= weather_rect.end.y + 4.0` 且零相交。
+- 任务 2（方案 A 极简等高选船长卡片，`scenes/navigation_overlay.gd`）：
+  - 新增纯函数 `get_trimmed_portrait_region()`（`alpha >= 0.08` 四向提前退出扫描）与 `_make_trimmed_atlas()`（`filter_clip = true` 零像素拷贝），静态缓存 `_portrait_trim_cache` 仅存 `String -> Rect2i` 纯值类型，杜绝 `ObjectDB/RID` 泄漏。
+  - 21 张船员卡片重排为 `Button -> MarginContainer -> VBoxContainer -> TextureRect(Portrait, 固定 74px 高, EXPAND_IGNORE_SIZE, STRETCH_KEEP_ASPECT_CENTERED) + Label(NameLabel, CaptionLabel)`，内部控件全部 `MOUSE_FILTER_IGNORE`；卡片表面仅显示角色全名，保留透明零宽 `Button.icon` 兼容既有 `test_captain_selfcheck.gd:81`；完整 `SynergySystem` 羁绊（含“刀与枪”等 15 条 `crew_pair`）保留在 Tooltip 与底部出航船况预览区。
+- 任务 3（名作三分类展示文案更名）：仅更新 `scenes/artwork_detail_view.gd:CATEGORY_LABELS`（内部 ID 与 48 份作品名/JSON 零改动）：`classical_art` → `艺术名作`、`film_tv` → `影视漫画`、`video_game` → `电子游戏`；同步更新 `test_baton5_artwork_selfcheck.gd`、`test_baton7b_events_merge_selfcheck.gd`、`test_baton8_artworks_48_selfcheck.gd` 中精确字符串预期值。
+- 任务 4：同步更新 `tests/test_baton10c_rich_ledger_selfcheck.gd` 方案 A 断言，新增 `tests/test_baton10d_prep_polish_selfcheck.tscn/.gd`。0 次 `--import`、0 新增 `class_name`、未执行 `git commit`。
+
+## 第 10C 棒 · BBCode 语义上色器、船况数值账本与羁绊 Tooltip 精修（已封板基线 `v0.10c-baton10c` / `5acb76d`，38/38 全绿）
 - 新增 `scenes/ukiyo_rich_label.gd`（继承 `RichTextLabel`，无全局 `class_name`，统一 `const UkiyoRichLabel = preload(...)`）：实现两段式管线（先将 `[` 转义为 `[lb]`，再单遍非重叠最长匹配执行 R0–R13 规则上色，支持 `dark` / `washi` 双配色），内置 `format_semantic_bbcode()` / `validate_bbcode_tags()` / `to_visible_text()` 静态纯函数；控件默认 `bbcode_enabled = true`、`fit_content = true`、`scroll_active = false`、`AUTOWRAP_WORD_SMART`、`MOUSE_FILTER_IGNORE` 并继承全局 Theme 四级字阶。
 - 白名单接入：`scenes/artwork_detail_view.gd:_rebuild_modifiers()` 词条行、`scenes/hud.gd:_artwork_toast_label` 与 `scenes/hud_ledger.gd` 全部 28 行均已接入 `UkiyoRichLabel`。严格排除 `scenes/event_modal.gd` 的 `EventBodyLabel`（224 条事件剧情正文零改写）。
 - 新增 `scenes/hud_ledger.gd` 并挂载至 `scenes/m2_sandbox.gd` 主 HUD 下（`HudLedger`）：严格按 `docs/overnight_audit_9c_10_balance.md` §4.8 实现 7 组 28 行实时船况数值账本，通过 `ModifierStack.entries_for()` 展示修正来源与 9D 护栏生效提示（`scrap_cost_mult >= 0.5`、`scrap_gain_mult <= 2.0`、`scrap_daily_bonus <= 12.0` 等）；默认折叠且折叠态零查询，展开态 `>=0.25s` 节流刷新，`PanelContainer + ScrollContainer` 适配 `1280x720` 与 `768x640` 并支持 `Esc` 收起。
 - 羁绊徽章 Tooltip 精修：`core/synergy_system.gd` 增补只读 `tier_counts`；`scenes/synergy_badges.gd` 新增 `format_tier_ladder_tooltip()` 动态输出完整档位阶梯与满档人数（如“档位：2 / 3 / 4 人（满档 4 人）· 第 1 / 3 档”），保留 10A 多档分母与铜/银/金阶梯描边逻辑不变。
+- 前置本机验证记录（热修前）：`fontTools 4.66.1` 扫描 4 份子集字体共 266 个非 ASCII UI 字符均 `missing=0`；全量 38 场无头回归 37/38 通过（0 `SCRIPT ERROR`、0 leak、`saves_unchanged=True`），唯一失败项 `test_baton10c`（`61 passed, 1 failed`）系 `event_modal.gd` 对 21 张招募卡追加纯文本后缀，已修复测试断言。
+- 封板前实机热修（纯代码 0 次 `--import`）：
+  1. 修复左上角 `LedgerToggleButton` 遮挡天气状态条（`WeatherForecastLabel`）：在 `scenes/hud_ledger.gd` 新增 `_compute_safe_toggle_top()` 与 `_sync_toggle_position()`，动态锚定在顶栏、`AlertBanner`、`WeatherWarningBanner` 与 `WeatherForecastLabel` 正下方（留 6px 间距，折叠态仍零 `ModifierStack` 查询），面板顶部同步下移并保留 `1280x720` / `768x640` 视口内收约束。
+  2. 修复出航整备页漏显「刀与枪」等 `crew_pair` 羁绊：在 `core/synergy_system.gd` 保留 `tag_text()` 原有契约不变，新增只读单一数据源方法 `synergy_names_for_card()` 与 `all_synergy_text()`（覆盖全部 `tag` 与 `crew_pair` 羁绊）；`scenes/navigation_overlay.gd` 的 21 人选船长卡片与底部出航船况预览统一改读该接口，卡片按行宽紧凑排布避免 7×3 溢出。
+  3. 同步在 `tests/test_baton10c_rich_ledger_selfcheck.gd` 补充两项硬性断言：`1280x720` 与 `768x640` 下 `LedgerToggleButton` 与顶栏/天气条/蓝图条/`ShipReadout`/底栏零相交；遍历全部 21 名船员验证出航页卡片、Tooltip 与底部预览羁绊集合与 `SynergySystem` 一致且铃仙/妖梦均含「刀与枪」。
 - 新增专项无头测试：`tests/test_baton10c_rich_ledger_selfcheck.tscn/.gd`。0 次 `--import`，未触碰冻结文件与既有 JSON，未执行 `git commit`。
-- **待本机复核**：受当前会话 `client:run_command` 后端策略异常限制，本机 `fontTools` 4 份字体扫描、10C 专项无头测试、全量 38/38 回归及真实 `user://` 存档 SHA-256 前后比对尚待在本机 PowerShell 执行确认。
 
-## 第 10B 棒 · 实景方舟两幕动态封面 + 21 全员可选船长精准收口热修（待本机一键复测）
+## 第 10B 棒 · 实景方舟两幕动态封面 + 21 全员可选船长精准收口热修（本机已验收封板）
 - 根治封面首帧红方块占位符（`test_baton10b` 唯一失败项）：定位精确根因为 `core/grid_view.gd` 的 `_art_player_sprite` 在 `_update_player_art()` 内懒创建，而 `show_cover()` 首帧冻结沙盒导致 `_process()` 从未运行，故 `_art_player_sprite` 为 `null` 并触发提前返回。已在 `scenes/captain_form_view.gd:refresh_now()`（零改动冻结文件 `core/grid_view.gd`）中于 `sprite == null` 时主动调用 `_view._update_player_art()`，并兜底同步 `_player._rect` / `_player._label` 显隐，确保封面首帧即渲染真实船长立绘且彻底隐藏占位方块。
 - 修复第二幕 7×3 卡片底行垂直裁切（`test_wave2` 7 项失败）：
   - 根因：`CaptainScroll` 此前仅按 `rows * (CAPTAIN_CARD_SIZE.y + gap)` 估算 3 行高度（约 354px），低估了 5 行文本卡片（立绘 + 角色名 + 4 羁绊标签）的真实最小高度，导致第 3 行 7 张卡片溢出 `CaptainScroll` 底边。
   - 修复（`scenes/navigation_overlay.gd`）：`_layout_captain_choices()` 改为取 `maxf(est_height, _captain_options.get_combined_minimum_size().y) + 4.0` 并受 `max_height` 约束（1280×720 下 `reserve_y = 230` → 490px 上限；768×640 下 `reserve_y = 270` 保持可滚动）；同时微调卡片 `icon_max_width 52 → 44`、上下内边距 `6 → 4px`、`CAPTAIN_CARD_SIZE.y 114 → 108`（保留 12px `CaptionButton` 字体与 3 行羁绊清晰显示）。
   - 同步保留此前垂直压缩：外边距 `16 → 6px`、`_box` 间距 `12 → 6px`、`PrepPreview` 紧凑 2 行且上下内边距 `4px`、隐藏冗余 `_details` 与空 `_status`。
 - 修正 `_tmp_run_baton10b.ps1` 结果解析正则：兼容 `RESULT:\s*(\d+)\s+passed,\s*(\d+)\s+failed` 与 `\[[^\]]+\]\s*passed=(\d+)\s+failed=(\d+)` 两种格式，消除对 `test_baton10a_theme_synergy_selfcheck.tscn` 的误报。
-- 保留前置 10B 热修成果：21 全员可选船长、预览区通过 `_host._event_system.block_catalog` 读取 `BlockDefinition.display_name` 显示中文专武名、`COVER` / `TITLE` / `SETTINGS` 三页隐藏主 HUD。0 次 `--import`，未触碰冻结文件，未执行 `git commit`。
+- 保留前置 10B 热修成果：21 全员可选船长、预览区通过 `_host._event_system.block_catalog` 读取 `BlockDefinition.display_name` 显示中文专武名、`COVER` / `TITLE` / `SETTINGS` 三页隐藏主 HUD。0 次 `--import`，未触碰冻结文件，已封板基线 tag `v0.10b-baton10b`（37/37 无头回归全绿）。
 
 ## 第 10A 棒 · 字体子集化、全局浮世绘和纸 Theme 与羁绊徽章修复
 - 字体子集化与白名单合流：使用本机 Python + `fontTools 4.66.1` 对 `SourceHanSerifSC-{Bold,SemiBold,Regular}.otf` 与 `LXGWWenKai-Medium.ttf` 子集化并合规去 RFN 重命名（暂存区输出 `E:\TouhouArk_ArtStaging\baton10_fonts\subset_out\`），仅白名单合流 4 份字体至 `assets/fonts/`，授权文件与 OFL 1.1 声明落盘 `assets/fonts/LICENSES/`。全仓 405 份 `.json/.gd/.tscn` 共 2,499 个唯一可打印字符覆盖率均达 **100.00%（0 缺字）**，0 RFN 违规。

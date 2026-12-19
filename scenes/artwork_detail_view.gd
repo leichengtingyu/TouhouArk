@@ -22,8 +22,8 @@ const COLOR_NEGATIVE: Color = Color(0.98, 0.55, 0.50)
 const COLOR_NEUTRAL: Color = Color(0.93, 0.95, 0.98)
 
 const CATEGORY_LABELS: Dictionary = {
-	"classical_art": "美术巨作",
-	"film_tv": "电影与电视",
+	"classical_art": "艺术名作",
+	"film_tv": "影视漫画",
 	"video_game": "电子游戏",
 }
 
