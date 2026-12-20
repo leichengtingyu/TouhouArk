@@ -13,29 +13,53 @@
 			"illustration_key": "evt_daily_murasa_hull",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "crew_onboard", "params": { "card_id": "murasa" } }
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "murasa"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "reinforce_weak_waterline",
 					"label": "按她指出的吃水线薄弱点应急加固",
-					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "吃水线加固完毕：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "吃水线加固完毕：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
 					"id": "learn_fast_drain",
 					"label": "请她传授老水手的快速排水手法",
 					"effect_hint": "今夜全船泵效 +12% · 今夜全船跳闸阈值 -6.0%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -58,19 +82,33 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "排水手法学上手：今夜泵效 +12%，跳闸阈值 -6%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "排水手法学上手：今夜泵效 +12%，跳闸阈值 -6%"
+							}
+						}
 					]
 				},
 				{
 					"id": "store_ropes_and_wedges",
 					"label": "把她顺手捞上来的绳索和木楔收进仓库",
 					"effect_hint": "废料 +4",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 4 } },
-						{ "type": "emit_toast", "params": { "message": "绳索木楔入库：废料 +4" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "绳索木楔入库：废料 +4"
+							}
+						}
 					]
 				}
 			]

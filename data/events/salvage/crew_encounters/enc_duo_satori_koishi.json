@@ -51,12 +51,12 @@
 				{
 					"id": "reinforce_their_platform",
 					"label": "送几块结实干木帮姐妹俩加固脚下西洋浮台",
-					"effect_hint": "废料 -4 · 船体耐久 +1 · 2 天内破洞进水速率 -10%",
+					"effect_hint": "废料 -6 · 船体耐久 +1 · 2 天内破洞进水速率 -10%",
 					"conditions": [
 						{
 							"type": "min_scrap",
 							"params": {
-								"amount": 4
+								"amount": 6
 							}
 						}
 					],
@@ -65,7 +65,7 @@
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": -4
+								"amount": -6
 							}
 						},
 						{

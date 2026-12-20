@@ -13,41 +13,74 @@
 			"illustration_key": "evt_enc_nitori_dive",
 			"speaker_card_id": "nitori",
 			"conditions": [
-				{ "type": "crew_not_onboard", "params": { "card_id": "nitori" } }
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "nitori"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "buy_copper_and_rivets",
 					"label": "低价收购她刚拆出的标准铜管与铆钉",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "收购水下拆出的铜管铆钉：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "收购水下拆出的铜管铆钉：废料 +7"
+							}
+						}
 					]
 				},
 				{
 					"id": "pay_for_underwater_patch",
 					"label": "付费请她从水下顺手焊补船底裂缝",
-					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "水下顺手补缝：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "水下顺手补缝：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
 					"id": "trade_turbo_impeller",
 					"label": "换一套河童临时增压叶轮",
 					"effect_hint": "今夜全船泵效 +14% · 今夜全船跳闸阈值 -6.0%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -70,7 +103,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "换上临时增压叶轮：今夜泵效 +14%，跳闸阈值 -6%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "换上临时增压叶轮：今夜泵效 +14%，跳闸阈值 -6%"
+							}
+						}
 					]
 				}
 			]

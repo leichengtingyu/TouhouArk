@@ -1507,10 +1507,10 @@ func get_total_deck_columns() -> int:
 	return total
 
 
-## 动态船体上限：clamp(base + int((总列数 - 4) / 2) × 每 2 列增量, base, cap)。
+## 动态船体上限：clamp(base + int((总列数 - 4) / 4) × 增量, base, cap)。
 func compute_max_hull_hp() -> int:
 	var columns: int = get_total_deck_columns()
-	var steps: int = maxi(int(floor(float(columns - 4) / 2.0)), 0)
+	var steps: int = maxi(int(floor(float(columns - 4) / 4.0)), 0)
 	var raw: int = _base_hull_hp + steps * _hull_hp_per_2_columns
 	return clampi(raw, _base_hull_hp, _max_hull_hp_cap)
 

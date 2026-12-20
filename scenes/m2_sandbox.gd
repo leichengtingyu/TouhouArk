@@ -1444,7 +1444,10 @@ func import_state(data: Dictionary) -> bool:
 	for actor: CompanionActor in _companion_actors.values():
 		actor.queue_free()
 	_companion_actors.clear()
+	# 读档恢复活动危机：破洞只重新登记漏点，绝不重放"生成瞬时涌水"（防止读档凭空加水）。
+	_flood.set_leak_spawn_surge_suppressed(true)
 	_hazards.import_state(data.hazards, int(data.ship.deck_ops.get("flush_hull_version", 0)) < FlushHullLayout.VERSION)
+	_flood.set_leak_spawn_surge_suppressed(false)
 	_crew.set_phase(_cycle.phase)
 	_event_system.import_state(data.events)
 	_crew.import_state(data.crew)

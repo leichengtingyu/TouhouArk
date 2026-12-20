@@ -4,7 +4,7 @@
 		{
 			"id": "salvage_seawater_filter",
 			"pool": "salvage",
-			"priority": 10,
+			"priority": 0,
 			"weight": 18,
 			"unique_per_run": true,
 			"cooldown_days": 0,
@@ -43,7 +43,7 @@
 				{
 					"id": "unlock_blueprint",
 					"label": "拆解滤芯留作镇船蓝图",
-					"effect_hint": "[需废料 >= 4] 废料 -4 · 解锁限定设施「魔改海水过滤器」",
+					"effect_hint": "[需废料 >= 4] 废料 -4 · 2 天内跳闸阈值 +15% · 记下滤芯联动",
 					"conditions": [
 						{
 							"type": "min_scrap",
@@ -61,6 +61,16 @@
 							}
 						},
 						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 15.0,
+								"duration_days": 2
+							}
+						},
+						{
 							"type": "set_flag",
 							"params": {
 								"flag": "unlocked_seawater_filter",
@@ -70,7 +80,7 @@
 						{
 							"type": "emit_toast",
 							"params": {
-								"message": "已解锁限定蓝图：魔改海水过滤器！"
+								"message": "拆解滤芯加固防短路：2 天内跳闸阈值 +15%！"
 							}
 						}
 					]
@@ -93,7 +103,7 @@
 				{
 					"id": "kappa_ultimate_mod",
 					"label": "【河童工坊】荷取现场魔改！",
-					"effect_hint": "[需荷取在船及同舱泵光环词条] 免费解锁「魔改海水过滤器」· 今夜泵效 +12%",
+					"effect_hint": "[需荷取在船及同舱泵光环词条] 2 天内泵效 +15% · 跳闸阈值 +12% · 记下滤芯联动",
 					"conditions": [
 						{ "type": "crew_onboard", "params": { "card_id": "nitori" } },
 						{
@@ -118,14 +128,24 @@
 								"target": "flood",
 								"stat_key": "pump_efficiency",
 								"op": "MULT",
-								"value": 0.12,
-								"duration_days": 1
+								"value": 0.15,
+								"duration_days": 2
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 12.0,
+								"duration_days": 2
 							}
 						},
 						{
 							"type": "emit_toast",
 							"params": {
-								"message": "河童魔改完成！解锁蓝图并获今夜泵效 +12%"
+								"message": "河童魔改完成：2 天内泵效 +15% · 跳闸阈值 +12%！"
 							}
 						}
 					]

@@ -598,6 +598,8 @@ func _test_upper_window_breach_and_top_deck_surge() -> void:
 	if upper_win.x >= 0:
 		var spawned_win: bool = hazards.spawn_at(&"window_threat", upper_win)
 		_check("二层最外侧舷窗可生成 window_threat", spawned_win)
+		# 第 16 棒：隔离自动刷洞，避免 25s 决堤观察窗口内新刷普通破洞的 +4% 瞬涌污染底层 0% 断言。
+		hazards._spawn_timer = 9999.0
 		var breach_steps: int = int(ceilf(hazards.get_breach_seconds())) + 2
 		for _step: int in range(breach_steps):
 			if hazards.get_active_count() == 0:
@@ -1001,6 +1003,7 @@ func _test_debug_panel() -> void:
 	var temp := FileAccess.create_temp(FileAccess.READ_WRITE, "ta_f1_", "json")
 	var path := temp.get_path_absolute()
 	temp.close()
+	var saved_water: float = flood.get_level_at(cell)
 	_check("独立临时槽保存", panel.save_snapshot(path))
 	panel._manage(false)
 	_check("移出同伴清理角色", not crew.has_recruited(fake.id) and ship.get_companion_actor(fake.id) == null)
@@ -1009,6 +1012,8 @@ func _test_debug_panel() -> void:
 	panel.advance_phase(GameCycle.Phase.NIGHT)
 	_check("跳夜退出暂停且无双币", not ship.night_paused and cycle.was_night_skipped and economy.get_scrap() == before and economy.get_spirit_jade() == jade)
 	_check("恢复现场", panel.load_snapshot(path))
+	# 第 16 棒：调试面板刷破洞会叠加生成瞬时涌水（水位高于注水的 35%）；读档必须原样恢复保存时水位，不得重放涌水。
 	_check("跨阶段恢复夜间危机、水电、同伴与暂停", cycle.phase == GameCycle.Phase.NIGHT and ship.night_paused and hazards.get_active_count() == 1
-		and ship.get_companion_actor(fake.id) != null and flood.circuit_state(source) < 0 and is_equal_approx(flood.get_level_at(cell), 35))
+		and ship.get_companion_actor(fake.id) != null and flood.circuit_state(source) < 0
+		and saved_water > 35.0 and is_equal_approx(flood.get_level_at(cell), saved_water))
 	ship.free()

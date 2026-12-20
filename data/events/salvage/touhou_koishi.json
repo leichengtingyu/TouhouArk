@@ -83,12 +83,12 @@
         {
           "id": "salvage_plank_for_hull",
           "label": "取下匣中厚实的防水木板应急补船",
-          "effect_hint": "废料 -4 · 船体耐久 +1",
+          "effect_hint": "废料 -6 · 船体耐久 +1",
           "conditions": [
             {
               "type": "min_scrap",
               "params": {
-                "amount": 4
+                "amount": 6
               }
             }
           ],
@@ -97,7 +97,7 @@
             {
               "type": "add_scrap",
               "params": {
-                "amount": -4
+                "amount": -6
               }
             },
             {

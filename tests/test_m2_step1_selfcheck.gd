@@ -251,10 +251,10 @@ func _test_config() -> void:
 	_check("外缘保留 1 列", ConfigLoader.get_int(boundary, "reserve_edge_columns", 0) == 1)
 	_check("已移除单梯悬挑上限", not boundary.has("max_ladder_cantilever"))
 	var hull: Dictionary = ConfigLoader.get_dict(_config, "hull")
-	_check("基础船体 3", ConfigLoader.get_int(hull, "base_hull_hp", 0) == 3)
-	_check("每 2 列 +1", ConfigLoader.get_int(hull, "hull_hp_per_2_columns", 0) == 1)
-	_check("船体硬上限 20", ConfigLoader.get_int(hull, "max_hull_hp_cap", 0) == 20)
-	_check("修船成本 10", ConfigLoader.get_int(hull, "hull_repair_cost", 0) == 10)
+	_check("基础船体 4", ConfigLoader.get_int(hull, "base_hull_hp", 0) == 4)
+	_check("每 4 列 +1 上限", ConfigLoader.get_int(hull, "hull_hp_per_2_columns", 0) == 1)
+	_check("船体硬上限 12", ConfigLoader.get_int(hull, "max_hull_hp_cap", 0) == 12)
+	_check("修船成本 8", ConfigLoader.get_int(hull, "hull_repair_cost", 0) == 8)
 
 
 # —— 开局世界 ——
@@ -275,7 +275,7 @@ func _test_initial_world() -> void:
 	_check("其余是虚空", _grid.get_cell_type(Vector2i(1, 1)) == GridModel.CellType.VOID and _grid.get_cell_type(Vector2i(14, 8)) == GridModel.CellType.VOID)
 	_check("甲板列范围放宽为 x = 1..14", _ops.get_deck_column_range() == Vector2i(1, 14))
 	_check("初始甲板列数 4", _ops.get_total_deck_columns() == 4)
-	_check("开局 HUD 首帧显示船体 3/3", _hud.get_hull_text() == "船体 3/3")
+	_check("开局 HUD 首帧显示船体 4/4", _hud.get_hull_text() == "船体 4/4")
 	_check("开局 HUD 首帧显示废料 20", _hud.get_scrap_text() == "废料 20")
 
 
@@ -883,40 +883,46 @@ func _test_wall_mount_coexist() -> void:
 func _test_dynamic_hull() -> void:
 	print("[step1.6 动态船体]")
 	_rebuild_world()
-	_check("基础船体 3", _ops.get_base_hull_hp() == 3)
-	_check("船体硬上限 20", _ops.get_max_hull_hp_cap() == 20)
-	_check("初始 4 列 → 上限 3", _ops.get_total_deck_columns() == 4 and _ops.compute_max_hull_hp() == 3)
-	_check("开局船体 3/3", _hazards.get_hull() == 3 and _hazards.get_hull_max() == 3)
+	_check("基础船体 4", _ops.get_base_hull_hp() == 4)
+	_check("船体硬上限 12", _ops.get_max_hull_hp_cap() == 12)
+	_check("初始 4 列 → 上限 4", _ops.get_total_deck_columns() == 4 and _ops.compute_max_hull_hp() == 4)
+	_check("开局船体 4/4", _hazards.get_hull() == 4 and _hazards.get_hull_max() == 4)
 
 	_set_scrap(800)
 	_check("扩建到 5 列", _controller._try_expand_deck(Vector2i(8, 8)))
-	_check("5 列仍为上限 3", _ops.compute_max_hull_hp() == 3)
+	_check("5 列仍为上限 4", _ops.compute_max_hull_hp() == 4)
 	_check("扩建到 6 列", _controller._try_expand_deck(Vector2i(3, 8)))
-	_check("6 列 → 上限 4", _ops.get_total_deck_columns() == 6 and _ops.compute_max_hull_hp() == 4)
-	_check("上限 +1 时当前血量同步 +1", _hazards.get_hull() == 4 and _hazards.get_hull_max() == 4)
+	_check("6 列仍为上限 4（每 4 列 +1 上限）", _ops.get_total_deck_columns() == 6 and _ops.compute_max_hull_hp() == 4)
+	_check("扩列不白加当前血量", _hazards.get_hull() == 4 and _hazards.get_hull_max() == 4)
 	_check("扩建到 7 列", _controller._try_expand_deck(Vector2i(9, 8)))
 	_check("7 列仍为上限 4", _ops.compute_max_hull_hp() == 4)
 	_check("扩建到 8 列", _controller._try_expand_deck(Vector2i(2, 8)))
 	_check("8 列 → 上限 5", _ops.compute_max_hull_hp() == 5)
-	_check("当前血量同步到 5", _hazards.get_hull() == 5 and _hazards.get_hull_max() == 5)
+	_check("上限提升不白加当前血量", _hazards.get_hull() == 4 and _hazards.get_hull_max() == 5)
 
 	_check("拆除 x=2", _controller._try_remove_m2(Vector2i(2, 8)))
 	_check("拆除 x=9", _controller._try_remove_m2(Vector2i(9, 8)))
 	_check("6 列 → 上限回落到 4", _ops.compute_max_hull_hp() == 4)
-	_check("回落时当前血量被向下钳制", _hazards.get_hull() == 4 and _hazards.get_hull_max() == 4)
+	_check("回落时当前血量保持 4 不损失", _hazards.get_hull() == 4 and _hazards.get_hull_max() == 4)
 
 	_check("重新扩建 x=2", _controller._try_expand_deck(Vector2i(2, 8)))
 	_check("重新扩建 x=9", _controller._try_expand_deck(Vector2i(9, 8)))
-	_check("重新扩建回到 5", _hazards.get_hull() == 5 and _hazards.get_hull_max() == 5)
+	_check("重新扩建只回到上限 5 且不白加当前血量", _hazards.get_hull() == 4 and _hazards.get_hull_max() == 5)
 	_check("再次拆除 x=2", _controller._try_remove_m2(Vector2i(2, 8)))
 	_check("再次拆除 x=9", _controller._try_remove_m2(Vector2i(9, 8)))
 	_check("反复建拆刷不出额外血量", _hazards.get_hull() == 4 and _hazards.get_hull_max() == 4)
+
+	# 继续扩列至 12 列验证每 4 列 +1 上限公式（12 列 → 4 + floor((12-4)/4) = 6）。
+	for col: int in [2, 1, 9, 10, 11, 12]:
+		_controller._try_expand_deck(Vector2i(col, 8))
+	_check("12 列 → 上限 6（每 4 列 +1）", _ops.get_total_deck_columns() == 12 and _ops.compute_max_hull_hp() == 6)
+	_check("12 列扩列后当前血量仍不白加", _hazards.get_hull() == 4 and _hazards.get_hull_max() == 6)
 
 
 func _test_hull_repair_and_overnight() -> void:
 	print("[step1.6 双轨修船]")
 	_rebuild_world()
-	_check("修船成本 10", _hazards.get_hull_repair_cost() == 10)
+	_check("修船成本 8", _hazards.get_hull_repair_cost() == 8)
 	_set_scrap(100)
 	_check("满血时不能修船", not _hazards.can_repair_hull(_economy))
 	_check("满血时修船被拒", not _hazards.repair_hull(_economy))
@@ -925,38 +931,38 @@ func _test_hull_repair_and_overnight() -> void:
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_check("刷两处漏水", _hazards.spawn_at(&"leak", Vector2i(6, 8)) and _hazards.spawn_at(&"leak", Vector2i(7, 8)))
 	_hazards.advance(_hazards.get_breach_seconds() + 1.0)
-	_check("两处爆发扣到 1", _hazards.get_hull() == 1)
+	_check("两处爆发扣到 2", _hazards.get_hull() == 2)
 	_check("黑夜不能修船", not _hazards.can_repair_hull(_economy))
 
 	_hazards.set_phase(GameCycle.Phase.SUMMARY)
-	_check("过夜自动 +1（1 → 2）", _hazards.get_hull() == 2)
+	_check("过夜自动 +1（2 → 3）", _hazards.get_hull() == 3)
 
 	_hazards.set_phase(GameCycle.Phase.DAY)
 	var before: int = _economy.get_scrap()
 	_check("白昼可以修船", _hazards.can_repair_hull(_economy))
 	_check("白昼花废料修船成功", _hazards.repair_hull(_economy))
-	_check("修船 +1 船体", _hazards.get_hull() == 3)
-	_check("修船扣 10 废料", _economy.get_scrap() == before - 10)
+	_check("修船 +1 船体", _hazards.get_hull() == 4)
+	_check("修船扣 8 废料", _economy.get_scrap() == before - 8)
 	_check("满血后不能再修", not _hazards.can_repair_hull(_economy))
 
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_check("再刷两处漏水", _hazards.spawn_at(&"leak", Vector2i(6, 8)) and _hazards.spawn_at(&"leak", Vector2i(7, 8)))
 	_hazards.advance(_hazards.get_breach_seconds() + 1.0)
-	_check("再次扣到 1", _hazards.get_hull() == 1)
+	_check("再次扣到 2", _hazards.get_hull() == 2)
 	_hazards.set_phase(GameCycle.Phase.SUMMARY)
-	_check("过夜回血到 2", _hazards.get_hull() == 2)
+	_check("过夜回血到 3", _hazards.get_hull() == 3)
 	_hazards.set_phase(GameCycle.Phase.DAY)
 	_set_scrap(5)
 	_check("废料不足时不能修船", not _hazards.can_repair_hull(_economy))
 	_check("废料不足时修船被拒", not _hazards.repair_hull(_economy))
 	_check("被拒不扣废料", _economy.get_scrap() == 5)
-	_check("被拒船体不变", _hazards.get_hull() == 2)
+	_check("被拒船体不变", _hazards.get_hull() == 3)
 
-	_hud.refresh_now(3, 3, 100)
+	_hud.refresh_now(4, 4, 100)
 	_check("满血时修船按钮禁用", not _hud.is_repair_enabled())
-	_hud.refresh_now(2, 3, 5)
+	_hud.refresh_now(3, 4, 5)
 	_check("废料不足时修船按钮禁用", not _hud.is_repair_enabled())
-	_hud.refresh_now(2, 3, 100)
+	_hud.refresh_now(3, 4, 100)
 	_check("可修时修船按钮启用", _hud.is_repair_enabled())
 
 
@@ -1027,7 +1033,7 @@ func _test_sandbox_scene() -> void:
 		sandbox.free()
 		return
 
-	_check("开局首帧 HUD 显示船体 3/3", hud.get_hull_text() == "船体 3/3")
+	_check("开局首帧 HUD 显示船体 4/4", hud.get_hull_text() == "船体 4/4")
 	_check("开局首帧 HUD 显示废料 20", hud.get_scrap_text() == "废料 20")
 	_check("主角开局出生在 (5,8)", player.get_grid_cell() == Vector2i(5, 8))
 
@@ -1123,7 +1129,7 @@ func _test_hud_layout() -> void:
 	_rebuild_world()
 	_check("工具栏保留高架平台并提供楼板工具", _hud._tool_buttons.has(BuildController.BuildMode.BUILD_PLATFORM)
 		and _hud._tool_buttons.has(BuildController.BuildMode.TOGGLE_FLOOR))
-	_check("修船按钮文案完整", _hud.get_repair_button_text() == "修补船体 (10)")
+	_check("修船按钮文案完整", _hud.get_repair_button_text() == "修补船体 (8)")
 	_check("工具栏最小宽度不超过视口", _hud.get_toolbar_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
 	_check("顶部状态栏最小宽度不超过视口", _hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
 
@@ -1182,7 +1188,7 @@ func _test_hud_768_layout() -> void:
 	_rebuild_world()
 	_check("工具栏保留高架平台并提供楼板工具", _hud._tool_buttons.has(BuildController.BuildMode.BUILD_PLATFORM)
 		and _hud._tool_buttons.has(BuildController.BuildMode.TOGGLE_FLOOR))
-	_check("修船按钮文案完整", _hud.get_repair_button_text() == "修补船体 (10)")
+	_check("修船按钮文案完整", _hud.get_repair_button_text() == "修补船体 (8)")
 
 	# 3 位数废料 + 2 位数船体血量。
 	_hud.refresh_now(12, 12, 155)

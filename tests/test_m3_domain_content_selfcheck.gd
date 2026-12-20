@@ -482,6 +482,9 @@ func _test_fictional_furniture_and_crew_decoupling() -> void:
 	var ops: M2DeckOps = M2DeckOps.new()
 	ops.setup(grid, cfg)
 	ops.build_initial_world(cfg)
+	# 第 16 棒：6 列才解锁首同伴槽，先扩建两列再测虚构家具与同伴双光环。
+	ops.apply_expand_deck(0, 3)
+	ops.apply_expand_deck(0, 8)
 	var flood: FloodSystem = FloodSystem.new()
 	flood.setup(grid, ops, cfg.get("flood", {}) as Dictionary)
 	flood.rebuild_topology()

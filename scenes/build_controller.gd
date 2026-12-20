@@ -270,8 +270,11 @@ func set_phase(new_phase: int) -> void:
 	if _undo_stack != null:
 		_undo_stack.set_phase(new_phase)
 	if not _enabled:
-		if _mode != BuildMode.NONE:
-			_mode = BuildMode.NONE
+		var had_tool: bool = _mode != BuildMode.NONE or _selected_id != &""
+		_mode = BuildMode.NONE
+		_selected_id = &""
+		if had_tool:
+			EventBus.block_selection_changed.emit(&"")
 			EventBus.build_mode_changed.emit(BuildMode.NONE)
 		if _view != null:
 			_view.hide_preview()

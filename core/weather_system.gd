@@ -378,8 +378,11 @@ func trigger_power_surge(target_count: int = 1, target_zone: String = "any", min
 		candidates.append(p)
 	if candidates.is_empty():
 		return false
-	# 3) 楼层优先排序（top_deck 高->低 / bottom_deck 低->高），同层用 _weather_rng 随机；不硬过滤最高层。
+	# 3) 楼层优先排序（top_deck 高->低 / bottom_deck 低->高），同层用 _weather_rng 随机；
+	# 单层船无上层电源时（top_deck 找不到 deck_idx > 0 候选），自动回退现存最高楼层（即底舱）的有效电源。
 	var ordered: Array[Vector2i] = _order_surge_candidates_by_zone(candidates, zone)
+	if ordered.is_empty():
+		ordered = _order_surge_candidates_by_zone(candidates, "any")
 	var take: int = mini(target_count, ordered.size())
 	var any_hit: bool = false
 	for i: int in range(take):

@@ -83,12 +83,12 @@
         {
           "id": "use_mat_and_plank",
           "label": "拆下防水草席与厚木车板应急堵漏补船",
-          "effect_hint": "废料 -4 · 船体耐久 +1",
+          "effect_hint": "废料 -6 · 船体耐久 +1",
           "conditions": [
             {
               "type": "min_scrap",
               "params": {
-                "amount": 4
+                "amount": 6
               }
             }
           ],
@@ -97,7 +97,7 @@
             {
               "type": "add_scrap",
               "params": {
-                "amount": -4
+                "amount": -6
               }
             },
             {

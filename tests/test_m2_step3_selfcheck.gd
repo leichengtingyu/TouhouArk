@@ -1065,6 +1065,7 @@ func _test_crew_card_registry_and_virtual_card() -> void:
 
 	economy.add_scrap(100, &"test_setup")
 	_check("扩建 +1 列 (3,8) 成功", controller._try_expand_deck(Vector2i(3, 8)) and crew.get_net_expanded_columns() == 1)
+	_check("再扩建 +1 列 (8,8) 至 6 列开启首同伴槽", controller._try_expand_deck(Vector2i(8, 8)))
 	cycle.force_next_phase() # DAY -> NIGHT
 	cycle.force_next_phase() # NIGHT -> SUMMARY
 	crew.recruit_companion(&"test_fairy")
@@ -1519,6 +1520,7 @@ func _test_step3c_virtual_card_dual_chips() -> void:
 
 	economy.add_scrap(2000, &"test_setup")
 	_check("扩建 1 列 (3,8) 准备测试场地", controller._try_expand_deck(Vector2i(3, 8)))
+	_check("再扩建 1 列 (8,8) 至 6 列开启首同伴槽", controller._try_expand_deck(Vector2i(8, 8)))
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY -> 招募 test_kappa_witch
 	crew.recruit_companion(&"test_kappa_witch")
@@ -1676,6 +1678,9 @@ func _test_step3c_pump_aura_and_n3_fix_compat() -> void:
 	flood.set_level_at(Vector2i(5, 8), 20.0)
 	cycle.force_next_phase() # SUMMARY (水位排至 8% < 65% 自动复电)
 	cycle.force_next_phase() # DAY
+	# 第 16 棒：入夜清空建造选中态，回到白昼后需重新选中抽水泵再放置第 2 台。
+	controller.set_mode(BuildController.BuildMode.FURNITURE)
+	controller.select_block(&"pump_1x1")
 	# 在右侧 4 列舱中间 (5,8) 砌临时隔墙，在 (6,8) 放第 2 台泵，再拆掉 (5,8) 合并回 4 列双泵通舱 (capacity_factor=1.0)
 	_check("在 (5,8) 砌临时隔墙并在 (6,8) 放第 2 台泵",
 		controller._try_build_partition(Vector2i(5, 8)) and controller.place_at(Vector2i(6, 8)))
@@ -1969,6 +1974,8 @@ func _test_step3c_dawn_report_f3_and_zero_hardcode() -> void:
 	hazards.clear_all_hazards()
 	for _i: int in range(6):
 		crew.advance(0.1)
+	# 第 16 棒：破洞瞬涌使前段 AUTO 阶段累计了少量自动舀水，清零该累计后隔离本段 15% 精准舀水验证。
+	crew._ensure_contribution_entry(&"marisa")["water_bailed_pct"] = 0.0
 	flood.set_level_at(Vector2i(8, 8), 50.0)
 	crew.place_companion_at(&"marisa", Vector2i(8, 8))
 	crew.set_stance(CrewSystem.CrewStance.BAIL)
@@ -2198,7 +2205,7 @@ func _test_step4a_dynamic_difficulty_and_ux() -> void:
 	var fb_two: Dictionary = fallback_hm.compute_night_pressure_profile(1, 8, 2)
 	_check("缺失 dynamic_difficulty 配置时安全回退内置默认值",
 		is_equal_approx(float(fb_base.get("rate_multiplier", -1.0)), 1.0) \
-		and is_equal_approx(float(fb_two.get("rate_multiplier", -1.0)), 1.45) \
+		and is_equal_approx(float(fb_two.get("rate_multiplier", -1.0)), 1.65) \
 		and int(fb_two.get("effective_max_concurrent", -1)) == 5)
 	fallback_hm.free()
 
@@ -2208,14 +2215,14 @@ func _test_step4a_dynamic_difficulty_and_ux() -> void:
 	var p_3c: Dictionary = hazards.compute_night_pressure_profile(1, 8, 3)
 	var p_4c: Dictionary = hazards.compute_night_pressure_profile(1, 8, 4)
 	var p_5c: Dictionary = hazards.compute_night_pressure_profile(1, 8, 5)
-	_check("同伴压力亚线性查表精准命中 [0, 0.25, 0.45, 0.65, 0.80] 且 5 人起 +0.15/人",
-		is_equal_approx(float(p_1c["rate_multiplier"]), 1.25) \
-		and is_equal_approx(float(p_2c["rate_multiplier"]), 1.45) \
-		and is_equal_approx(float(p_3c["rate_multiplier"]), 1.65) \
-		and is_equal_approx(float(p_4c["rate_multiplier"]), 1.80) \
-		and is_equal_approx(float(p_5c["rate_multiplier"]), 1.95))
-	_check("同伴并发上限步长每满 2 名 +1（2人=5, 4人=6）",
-		int(p_1c["effective_max_concurrent"]) == 4 \
+	_check("同伴压力亚线性查表精准命中 [0, 0.45, 0.65, 0.85, 1.00] 且 5 人起 +0.15/人",
+		is_equal_approx(float(p_1c["rate_multiplier"]), 1.45) \
+		and is_equal_approx(float(p_2c["rate_multiplier"]), 1.65) \
+		and is_equal_approx(float(p_3c["rate_multiplier"]), 1.85) \
+		and is_equal_approx(float(p_4c["rate_multiplier"]), 2.00) \
+		and is_equal_approx(float(p_5c["rate_multiplier"]), 2.15))
+	_check("同伴并发上限步长 ceil(n/2)（1人=5, 2人=5, 4人=6）",
+		int(p_1c["effective_max_concurrent"]) == 5 \
 		and int(p_2c["effective_max_concurrent"]) == 5 \
 		and int(p_4c["effective_max_concurrent"]) == 6)
 
@@ -2300,24 +2307,24 @@ func _test_step4a_dynamic_difficulty_and_ux() -> void:
 	_check("动态招募 2 名虚构同伴入队 (test_zeta + test_alpha)",
 		crew.get_companion_count() == 2)
 
-	# 切入第 2 夜：day=2 (+0.06), deck_cells=10 (extra=2 -> +0.03), companions=2 (+0.45) => rate=1.54x, conc=5
+	# 切入第 2 夜：day=2 (+0.06), deck_cells=10 (extra=2 -> +0.03), companions=2 (+0.65) => rate=1.74x, conc=5
 	cycle.force_next_phase() # DAY 2 -> NIGHT 2
 	var live_profile: Dictionary = hazards.get_current_pressure_profile()
-	_check("第 2 夜入夜自动应用复合压力：rate=1.54x 且 max_active=5",
-		is_equal_approx(float(live_profile.get("rate_multiplier", -1.0)), 1.54) \
+	_check("第 2 夜入夜自动应用复合压力：rate=1.74x 且 max_active=5",
+		is_equal_approx(float(live_profile.get("rate_multiplier", -1.0)), 1.74) \
 		and int(live_profile.get("effective_max_concurrent", -1)) == 5 \
 		and hazards.get_max_active() == 5 \
-		and is_equal_approx(hazards.get_spawn_interval(), 6.0 / 1.54))
-	_check("第 2 夜顶栏实时展示 危机 0/5 · 压力 1.54x",
-		hud.get_status_text() == "危机 0/5 · 压力 1.54x")
+		and is_equal_approx(hazards.get_spawn_interval(), 6.0 / 1.74))
+	_check("第 2 夜顶栏实时展示 危机 0/5 · 压力 1.74x",
+		hud.get_status_text() == "危机 0/5 · 压力 1.74x")
 
 	# 验证并发上限真能刷出第 5 个并发危机（突破旧基线 4 上限）
 	for sx: int in [3, 4, 5, 6]:
 		hazards.spawn_at(&"leak", Vector2i(sx, 8))
 	_check("5 并发上限允许生成第 5 个同步危机（2,7 舷窗）",
 		hazards.spawn_at(&"window_threat", Vector2i(2, 7)) and hazards.get_active_count() == 5)
-	_check("顶栏实时刷新为 危机 5/5 · 压力 1.54x",
-		hud.get_status_text() == "危机 5/5 · 压力 1.54x")
+	_check("顶栏实时刷新为 危机 5/5 · 压力 1.74x",
+		hud.get_status_text() == "危机 5/5 · 压力 1.74x")
 
 	# 同格 2 名虚构同伴视觉对称水平错位（card_id 字典序：test_alpha < test_zeta => -7px / +7px）
 	var shared_cell: Vector2i = Vector2i(5, 8)
@@ -2712,13 +2719,15 @@ func _test_slot_thresholds() -> void:
 	var crew: CrewSystem = sandbox.get("_crew")
 	var ops: M2DeckOps = sandbox.get("_ops")
 	var pool: Array[Dictionary] = crew.get_registry().get_recruitable_companion_cards()
-	_check("开局一槽，拒绝船长和未注册卡", crew.get_unlocked_crew_slots() == 1 and not crew.recruit_companion(crew.get_captain_id()) and not crew.recruit_companion(&"unknown_guest"))
+	_check("开局 4 列 0 槽，拒绝船长和未注册卡", crew.get_unlocked_crew_slots() == 0 and not crew.recruit_companion(crew.get_captain_id()) and not crew.recruit_companion(&"unknown_guest"))
 	ops.apply_build_ladder(Vector2i(5, 6))
 	for x: int in [3, 2, 1, 8, 9, 10, 11, 12, 13, 14]:
 		ops.apply_expand_deck(0, x)
 		var cells: int = ops.get_total_deck_columns() * 2
-		var expected: int = 3 if cells >= 30 else (2 if cells >= 18 else 1)
+		var expected: int = 3 if cells >= 30 else (2 if cells >= 18 else (1 if cells >= 12 else 0))
 		_check("扩建到 %d 格只更新空位" % cells, crew.get_free_crew_slots() == expected and crew.get_companion_count() == 0)
+		if cells == 12:
+			_check("6 列 1 槽（首槽门槛 6 列）", crew.get_unlocked_crew_slots() == 1)
 	_check("28格仍为两槽", ops.get_total_deck_columns() == 14 and crew.get_unlocked_crew_slots() == 2)
 	ops.apply_build_upper_deck(1, 5)
 	_check("30格解锁第三槽", ops.get_total_deck_columns() == 15 and crew.get_max_crew_slots() == 7 and crew.get_free_crew_slots() == 3)

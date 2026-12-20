@@ -13,29 +13,53 @@
 			"illustration_key": "evt_daily_seija_flip",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "crew_onboard", "params": { "card_id": "seija" } }
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "seija"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "provoke_her_to_patch",
 					"label": "故意激将：“你肯定不敢老老实实修补船缝吧！”",
-					"effect_hint": "废料 -3 · 船体耐久 +1",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 3 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -3 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "被激将的鬼人认真补缝：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "被激将的鬼人认真补缝：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
 					"id": "bet_on_reverse_circuit",
 					"label": "顺着她的“反向电路”赌一把极端超频",
 					"effect_hint": "今夜全船跳闸阈值 +18.0% · 今夜全船泵效 -12%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -58,19 +82,33 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "反向超频启动：今夜跳闸阈值 +18%，泵效 -12%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "反向超频启动：今夜跳闸阈值 +18%，泵效 -12%"
+							}
+						}
 					]
 				},
 				{
 					"id": "collect_her_loose_copper",
 					"label": "趁她得意忘形，把她拆下来炫耀的铜件全收走",
 					"effect_hint": "废料 +4",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 4 } },
-						{ "type": "emit_toast", "params": { "message": "铜件全被收走：废料 +4" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "铜件全被收走：废料 +4"
+							}
+						}
 					]
 				}
 			]

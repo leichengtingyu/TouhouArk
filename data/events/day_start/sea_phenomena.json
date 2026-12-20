@@ -13,41 +13,74 @@
 			"illustration_key": "evt_bg_deck_dawn",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "min_day", "params": { "day": 3 } }
+				{
+					"type": "min_day",
+					"params": {
+						"day": 3
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "gather_driftwood",
 					"label": "趁海面平静捞起船侧漂浮杂木",
 					"effect_hint": "废料 +4",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 4 } },
-						{ "type": "emit_toast", "params": { "message": "捞起船侧杂木：废料 +4" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "捞起船侧杂木：废料 +4"
+							}
+						}
 					]
 				},
 				{
 					"id": "seal_hull_seams_now",
 					"label": "赶紧趁稳当给漏风船缝打胶补船",
-					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "趁平静补好船缝：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "趁平静补好船缝：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
 					"id": "pump_to_standby",
 					"label": "提前把水泵调至高负荷戒备状态",
 					"effect_hint": "今夜全船泵效 +12% · 今夜全船跳闸阈值 -8.0%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -70,7 +103,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "水泵进入戒备：今夜泵效 +12%，跳闸阈值 -8%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "水泵进入戒备：今夜泵效 +12%，跳闸阈值 -8%"
+							}
+						}
 					]
 				}
 			]
@@ -86,19 +124,27 @@
 			"body": "清晨的潮水带来一层薄薄海雾，木板甲板上凝了一层湿漉漉的露水，舷侧的挂网和麻绳都潮透了。电路受潮最怕，得趁早烘干。",
 			"illustration_key": "evt_bg_deck_dawn",
 			"speaker_card_id": "",
-			"conditions": [
-			],
+			"conditions": [],
 			"options": [
 				{
 					"id": "collect_net_cords",
 					"label": "收起挂网的细木条与旧麻绳",
 					"effect_hint": "废料 +3",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 3 } },
-						{ "type": "emit_toast", "params": { "message": "收起细木条与旧麻绳：废料 +3" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 3
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "收起细木条与旧麻绳：废料 +3"
+							}
+						}
 					]
 				},
 				{
@@ -106,11 +152,21 @@
 					"label": "花点碎木生火烘干甲板电路",
 					"effect_hint": "废料 -4 · 今夜全船跳闸阈值 +10.0%",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
@@ -121,15 +177,19 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "烘干甲板电路：今夜全船跳闸阈值 +10%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "烘干甲板电路：今夜全船跳闸阈值 +10%"
+							}
+						}
 					]
 				},
 				{
 					"id": "hone_repair_tools",
 					"label": "省下木料不烘干，专心打磨修补工具",
 					"effect_hint": "今夜全船修补耗时 -0.30s · 今夜全船跳闸阈值 -6.0%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -152,7 +212,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "工具磨利：今夜修补提速，跳闸阈值 -6%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "工具磨利：今夜修补提速，跳闸阈值 -6%"
+							}
+						}
 					]
 				}
 			]

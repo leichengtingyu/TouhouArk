@@ -204,11 +204,13 @@ func _test_difficulty_curve_and_climax_jade() -> void:
 
 	# 1. 刷洞间隔下限与并发上限。
 	_check(is_equal_approx(HazardManager.MIN_EFFECTIVE_SPAWN_INTERVAL_SEC, 1.3), "T3: MIN_EFFECTIVE_SPAWN_INTERVAL_SEC must be 1.3")
-	# 第 1–3 夜零变动保护。
+	# 第 1–3 夜 0 同伴零变动保护；第 16 棒新规则：1 同伴并发 4 -> 5（ceil(1/2) = +1）。
 	var p_d1: Dictionary = hazards.compute_night_pressure_profile(1, 8, 0)
 	var p_d3: Dictionary = hazards.compute_night_pressure_profile(3, 12, 1)
+	var p_d3_zero: Dictionary = hazards.compute_night_pressure_profile(3, 12, 0)
 	_check(int(p_d1.get("effective_max_concurrent", 0)) == 4, "T3: Day 1 concurrent must stay 4")
-	_check(int(p_d3.get("effective_max_concurrent", 0)) == 4, "T3: Day 3 concurrent must stay 4")
+	_check(int(p_d3_zero.get("effective_max_concurrent", 0)) == 4, "T3: Day 3 0-companion concurrent must stay 4")
+	_check(int(p_d3.get("effective_max_concurrent", 0)) == 5, "T3: Day 3 1-companion concurrent rises to 5")
 	# 常规夜上限 7，终局/无尽上限 8。
 	var p_late: Dictionary = hazards.compute_night_pressure_profile(12, 60, 4)
 	_check(int(p_late.get("effective_max_concurrent", 0)) == 7, "T3: normal late night concurrent cap must be 7")

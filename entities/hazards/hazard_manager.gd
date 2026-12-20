@@ -31,7 +31,7 @@ const MIN_EFFECTIVE_SPAWN_INTERVAL_SEC: float = 1.3
 const DEFAULT_BASELINE_DECK_CELLS: int = 8
 const DEFAULT_DAY_RATE_BONUS_PER_DAY: float = 0.06
 const DEFAULT_DECK_RATE_BONUS_PER_EXTRA_CELL: float = 0.015
-const DEFAULT_COMPANION_RATE_BONUSES: Array[float] = [0.0, 0.25, 0.45, 0.65, 0.80]
+const DEFAULT_COMPANION_RATE_BONUSES: Array[float] = [0.0, 0.45, 0.65, 0.85, 1.00]
 const DEFAULT_COMPANION_EXTRA_TAIL_BONUS: float = 0.15
 const DEFAULT_COMPANION_CONCURRENT_STEP: int = 2
 const DEFAULT_DECK_CONCURRENT_EXTRA_CELLS_STEP: int = 18
@@ -368,9 +368,8 @@ func _on_grid_changed_for_hull() -> void:
 	var new_max: int = _ops.compute_max_hull_hp()
 	if new_max == _hull_max:
 		return
-	if new_max > _hull_max:
-		_hull += new_max - _hull_max
-	else:
+	# 第 16 棒：扩列只提升 max_hull，绝不白送 current_hull；仅拆除降上限时向下钳制。
+	if new_max < _hull_max:
 		_hull = mini(_hull, new_max)
 	_hull = clampi(_hull, 1, new_max)
 	_hull_max = new_max
@@ -741,7 +740,7 @@ func compute_night_pressure_profile(day: int, deck_cell_count: int, companion_co
 	var rate_multiplier: float = clampf(raw_mult, 1.0, _dd_max_rate_multiplier)
 	var effective_interval: float = maxf(_base_spawn_interval / rate_multiplier, min_interval)
 
-	var comp_conc: int = (safe_companions / _dd_companion_concurrent_step) if _dd_companion_concurrent_step > 0 else 0
+	var comp_conc: int = int(ceil(float(safe_companions) / float(_dd_companion_concurrent_step))) if _dd_companion_concurrent_step > 0 else 0
 	var deck_conc: int = (extra_cells / _dd_deck_concurrent_extra_cells_step) if _dd_deck_concurrent_extra_cells_step > 0 else 0
 	var day_conc: int = (day_steps / _dd_day_concurrent_step) if _dd_day_concurrent_step > 0 else 0
 	var concurrent_bonus: int = comp_conc + deck_conc + day_conc
@@ -1333,7 +1332,8 @@ func import_state(data: Dictionary, legacy_windows := false) -> void:
 	_phase = int(data.phase)
 	_running = data.running
 	_survived = data.survived
-	_hull = int(data.hull)
+	var raw_hull: int = int(data.hull)
+	_hull = clampi(raw_hull, 0 if not _survived else 1, _hull_max)
 	_repairs = int(data.repairs)
 	_spawn_timer = data.timer
 	_spawn_index = int(data.index)

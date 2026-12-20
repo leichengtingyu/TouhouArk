@@ -61,12 +61,12 @@
 				{
 					"id": "patch_seams",
 					"label": "用干木板贴缝补船",
-					"effect_hint": "[需废料 >= 4] 废料 -4 · 船体 +1",
+					"effect_hint": "[需废料 >= 6] 废料 -6 · 船体 +1",
 					"conditions": [
 						{
 							"type": "min_scrap",
 							"params": {
-								"amount": 4
+								"amount": 6
 							}
 						}
 					],
@@ -75,7 +75,7 @@
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": -4
+								"amount": -6
 							}
 						},
 						{

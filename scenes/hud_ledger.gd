@@ -302,6 +302,10 @@ func _display_source_name(source: String) -> String:
 			return "吃水档"
 		"external_pump_bonus":
 			return "外部泵效"
+		"hull_status:damaged":
+			return "船体受损"
+		"hull_status:critical":
+			return "船体重损"
 	return src
 
 
@@ -426,7 +430,7 @@ func _collect_rows() -> Array[Dictionary]:
 	var hull_cur: int = hazards.get_hull() if hazards != null else 0
 	var hull_max: int = hazards.get_hull_max() if hazards != null else 0
 	rows.append({"group": "船体", "index": 1, "name": "船体 HP / 上限", "value": "%d / %d" % [hull_cur, hull_max],
-		"detail": "上限 clamp(3 + floor((列-4)/2), 3, 20)；过夜 +1 回血"})
+		"detail": "上限 clamp(4 + floor((列-4)/4), 4, 12)；过夜 +1 回血"})
 
 	var dmg_taken: float = hazards.shared_eval(1.0, &"hull_damage_taken_mult") if hazards != null else 1.0
 	var dmg_clamp: String = " [护栏生效：下限 0]" if dmg_taken < 0.0 else ""
@@ -517,8 +521,15 @@ func _collect_rows() -> Array[Dictionary]:
 	# ── 组 4：危机（4 行）──
 	var spawn_iv: float = hazards.get_spawn_interval() if hazards != null else 6.0
 	var max_act: int = hazards.get_max_active() if hazards != null else 4
+	var h_stack: ModifierStack = hazards.get_stat_modifier_stack() if hazards != null else null
+	var spawn_rate_mult: float = h_stack.evaluate(1.0, &"spawn_rate_mult") if h_stack != null else 1.0
+	var detail_15: String = _format_modifier_entries(h_stack, &"spawn_rate_mult", 1.0, spawn_rate_mult)
+	if detail_15.begins_with("基础 "):
+		detail_15 = "速率 " + detail_15.substr(3)
+	elif detail_15.begins_with("基础值 "):
+		detail_15 = "速率 " + detail_15.substr(4)
 	rows.append({"group": "危机", "index": 15, "name": "灾害间隔 / 并发上限", "value": "%.2f s / %d" % [spawn_iv, max_act],
-		"detail": _format_modifier_entries(hazards.get_stat_modifier_stack() if hazards != null else null, &"spawn_rate_mult", 1.0, spawn_iv)})
+		"detail": detail_15})
 
 	var rep_s: float = hazards.get_repair_seconds() if hazards != null else 3.0
 	var brk_s: float = hazards.get_breach_seconds() if hazards != null else 25.0

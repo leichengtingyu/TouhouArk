@@ -13,7 +13,12 @@
 			"illustration_key": "evt_daily_marisa_stash",
 			"speaker_card_id": "marisa",
 			"conditions": [
-				{ "type": "crew_onboard", "params": { "card_id": "marisa" } }
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "marisa"
+					}
+				}
 			],
 			"options": [
 				{
@@ -23,22 +28,52 @@
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 4 } },
-						{ "type": "emit_toast", "params": { "message": "清点出可用木料，获得废料 +4" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "清点出可用木料，获得废料 +4"
+							}
+						}
 					]
 				},
 				{
 					"id": "seal_hull_with_resin",
 					"label": "翻出速干树脂，搭点木板急修船体",
-					"effect_hint": "废料 -4 · 船体 +1（低价修船）",
+					"effect_hint": "废料 -6 · 船体 +1（低价修船）",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "树脂急修完成：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "树脂急修完成：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
@@ -64,11 +99,16 @@
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
 								"op": "MULT",
-								"value": 0.10,
+								"value": 0.1,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "魔导锤改装完成：修补加快，但震动令进水略增" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "魔导锤改装完成：修补加快，但震动令进水略增"
+							}
+						}
 					]
 				}
 			]

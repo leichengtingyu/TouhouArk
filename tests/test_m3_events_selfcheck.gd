@@ -564,6 +564,7 @@ func _test_weather_and_crew_trait_conditions() -> void:
 		"traits": [{"type": "compartment_pump_aura", "pump_efficiency_bonus": 0.25}],
 	})
 	ops.apply_expand_deck(0, 8)
+	ops.apply_expand_deck(0, 3)
 	crew.recruit_companion(&"test_pump_tech")
 	_check("带 compartment_pump_aura 同伴登船后 has_crew_trait 为 true",
 		ev_sys.evaluate_condition(cond_aura, {"day": 1}))
@@ -606,7 +607,9 @@ func _test_guest_presence() -> void:
 	_check("船长也在船", events.evaluate_condition({"type": "crew_onboard", "params": {"card_id": String(crew.get_captain_id())}}, {}))
 	for i: int in range(2):
 		if i == 1:
+			# 第 16 棒：6 列才解锁首同伴槽，扩建两列后再招募虚构访客。
 			ops.apply_expand_deck(0, 8)
+			ops.apply_expand_deck(0, 3)
 			crew.recruit_companion(StringName(guest))
 		var chosen: Dictionary = events.trigger_pool("salvage")
 		var opts: Array = chosen.get("options", [])
@@ -690,13 +693,20 @@ func _test_headliner_seawater_filter_end_to_end() -> void:
 		and not modal.is_modal_visible() \
 		and hud.get_spirit_jade_text() == "奉纳玉 0" \
 		and bool(ev_sys.get_flag("unlocked_seawater_filter", false)))
-	_check("选项 D 通过 ModifierStack 精确叠加泵效 +0.12 且不篡改 FLOOD_CONFIG",
-		is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(comp.id), pre_event_pump_mult + 0.12) \
+	_check("选项 D 通过 ModifierStack 精确叠加泵效 +15%（MULT 0.15）且不篡改 FLOOD_CONFIG",
+		is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(comp.id), pre_event_pump_mult + 0.15) \
 		and is_equal_approx(float(FloodSystem.FLOOD_CONFIG["breaker_trip_threshold"]), base_trip))
+	_check("选项 D 同步叠加 2 天跳闸阈值 +12",
+		is_equal_approx(flood.get_effective_power_trip_threshold_pct(), base_trip + 12.0))
 
-	# 4.3 跨过 1 天（进入第 3 天）后验证自动到期清理
+	# 4.3 第 16 棒：选项 D 为 2 天限时修饰器，跨 1 天仍生效，跨满 2 天后自动到期清理。
 	ev_sys.on_day_started(3)
-	_check("跨过 1 天（进入第 3 天）后 ModifierStack 修饰器自动到期清理回基线",
+	_check("进入第 3 天（跨 1 天）后 2 天限时修饰器仍生效",
+		not ev_sys.get_timed_modifiers().is_empty() \
+		and is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(comp.id), pre_event_pump_mult + 0.15) \
+		and is_equal_approx(flood.get_effective_power_trip_threshold_pct(), base_trip + 12.0))
+	ev_sys.on_day_started(4)
+	_check("跨过 2 天（进入第 4 天）后 ModifierStack 修饰器自动到期清理回基线",
 		ev_sys.get_timed_modifiers().is_empty() \
 		and is_equal_approx(flood.get_effective_power_trip_threshold_pct(), base_trip) \
 		and is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(comp.id), pre_event_pump_mult))
@@ -1262,18 +1272,18 @@ func _test_m3_step2b_milestone_furniture_and_phantom_card() -> void:
 
 	var owner: StringName = catalog[filter_id].owner_crew_id
 	_check("招募滤水器归属船员", controller.crew.recruit_companion(owner))
-	# 未解锁旗标时尝试建造限定家具被拒
+	# 第 16 棒：滤水器已移除 required_flag 硬锁，仅保留荷取在船条件；招募后无需旗标即显露并可建造。
+	hud.refresh_special_furniture_buttons()
+	_check("招募荷取后滤水器无需旗标立即显露", filter_btn.visible)
 	econ.add_spirit_jade(5, ScrapEconomy.REASON_EVENT)
-	controller.select_block(filter_id)
+	# 另选仍带 required_flag 的算力锅验证限定家具未解锁旗标时被拒绝。
+	var pot_id: StringName = StringName("big_fat_fish_pot_" + "1x1")
+	var pot_btn: Button = hud.get_special_furniture_button(pot_id)
+	_check("带 required_flag 的算力锅未解锁前隐藏", pot_btn != null and not pot_btn.visible)
+	controller.select_block(pot_id)
 	_check("未解锁 required_flag 时建造限定家具被拒绝", not controller.place_at(Vector2i(4, 8)))
 
-	# 解锁旗标后按钮立刻显露；建造滤水器不占泵上限，且仅提升所在分舱跳闸阈值 +20.0
-	var st: Dictionary = ev_sys.export_state()
-	(st["flags"] as Dictionary)["unlocked_seawater_filter"] = true
-	ev_sys.import_state(st)
-	hud.refresh_special_furniture_buttons()
-	_check("解锁 required_flag 后 HUD 限定家具按钮立即显露", filter_btn.visible)
-
+	controller.select_block(filter_id)
 	var base_left_trip: float = flood.get_compartment_effective_power_trip_threshold_pct(comp_left.id)
 	var base_right_trip: float = flood.get_compartment_effective_power_trip_threshold_pct(comp_right.id)
 	var jade_before_filter: int = econ.get_spirit_jade()
@@ -1855,6 +1865,10 @@ func _test_recruit_cards() -> void:
 		var crew: CrewSystem = sandbox.get("_crew")
 		var grid: GridModel = sandbox.get("_grid")
 		var econ: ScrapEconomy = sandbox.get("_economy")
+		var ops: M2DeckOps = sandbox.get("_ops")
+		# 第 16 棒：6 列开启首同伴槽，保证正式卡付费招募可落地。
+		ops.apply_expand_deck(0, 3)
+		ops.apply_expand_deck(0, 8)
 		econ.add_scrap(100, ScrapEconomy.REASON_EVENT)
 		econ.add_spirit_jade(2)
 		var ctx: Dictionary = {"day": 10, "deck_cells": 30}
@@ -1893,6 +1907,10 @@ func _test_recruit_cards() -> void:
 	var events: EventSystem = sandbox.get("_event_system")
 	var grid: GridModel = sandbox.get("_grid")
 	var econ: ScrapEconomy = sandbox.get("_economy")
+	var ops: M2DeckOps = sandbox.get("_ops")
+	# 第 16 棒：6 列开启首同伴槽，使 has_free_crew_slot 门控与缴玉登船可验证。
+	ops.apply_expand_deck(0, 3)
+	ops.apply_expand_deck(0, 8)
 	var guest: String = "test_recruit_tengu"
 	var block: String = "test_shrine_gate"
 	crew.get_registry().register_card_override({"id": guest, "name": "测试天狗", "short_tag": "天", "role_tags": ["companion"]})

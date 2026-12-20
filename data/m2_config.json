@@ -82,10 +82,10 @@
 		"reserve_edge_columns": 1
 	},
 	"hull": {
-		"base_hull_hp": 3,
+		"base_hull_hp": 4,
 		"hull_hp_per_2_columns": 1,
-		"max_hull_hp_cap": 20,
-		"hull_repair_cost": 10
+		"max_hull_hp_cap": 12,
+		"hull_repair_cost": 8
 	},
 	"blocks": {
 		"crate_1x1": {
@@ -168,7 +168,7 @@
 		"baseline_deck_cells": 8,
 		"day_rate_bonus_per_day": 0.06,
 		"deck_rate_bonus_per_extra_cell": 0.015,
-		"companion_rate_bonuses": [0.0, 0.25, 0.45, 0.65, 0.80],
+		"companion_rate_bonuses": [0.0, 0.45, 0.65, 0.85, 1.00],
 		"companion_concurrent_step": 2,
 		"deck_concurrent_extra_cells_step": 18,
 		"day_concurrent_step": 4,

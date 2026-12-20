@@ -51,12 +51,12 @@
 				{
 					"id": "help_build_a_rain_shelter",
 					"label": "赶紧递几块厚木板帮她们搭个临时挡雨篷",
-					"effect_hint": "废料 -5 · 船体耐久 +1 · 2 天内全船修补耗时 -0.25s",
+					"effect_hint": "废料 -6 · 船体耐久 +1 · 2 天内全船修补耗时 -0.25s",
 					"conditions": [
 						{
 							"type": "min_scrap",
 							"params": {
-								"amount": 5
+								"amount": 6
 							}
 						}
 					],
@@ -65,7 +65,7 @@
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": -5
+								"amount": -6
 							}
 						},
 						{

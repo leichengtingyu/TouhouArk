@@ -80,12 +80,12 @@
 				{
 					"id": "freeze_warped_plank_patch",
 					"label": "用她的寒气急冻变形木板做应急补修",
-					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
 					"conditions": [
 						{
 							"type": "min_scrap",
 							"params": {
-								"amount": 4
+								"amount": 6
 							}
 						}
 					],
@@ -94,7 +94,7 @@
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": -4
+								"amount": -6
 							}
 						},
 						{

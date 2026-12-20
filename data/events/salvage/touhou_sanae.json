@@ -13,7 +13,12 @@
       "illustration_key": "evt_bg_salvage_calm",
       "speaker_card_id": "",
       "conditions": [
-        { "type": "crew_not_onboard", "params": { "card_id": "sanae" } }
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "sanae"
+          }
+        }
       ],
       "options": [
         {
@@ -23,8 +28,18 @@
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
-            { "type": "add_scrap", "params": { "amount": 7 } },
-            { "type": "emit_toast", "params": { "message": "拆解防水竹筒与油纸，获得废料 +7" } }
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 7
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拆解防水竹筒与油纸，获得废料 +7"
+              }
+            }
           ]
         },
         {
@@ -32,27 +47,71 @@
           "label": "按传单照猫画虎摆个祈风小阵",
           "effect_hint": "废料 -4 · 今夜全船跳闸阈值 +12.0%",
           "conditions": [
-            { "type": "min_scrap", "params": { "amount": 4 } }
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 4
+              }
+            }
           ],
           "hide_if_locked": false,
           "effects": [
-            { "type": "add_scrap", "params": { "amount": -4 } },
-            { "type": "add_temp_modifier", "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 12.0, "duration_days": 1 } },
-            { "type": "emit_toast", "params": { "message": "祈风小阵生效：今夜全船跳闸阈值 +12%" } }
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -4
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "power_trip_threshold_pct",
+                "op": "ADD",
+                "value": 12.0,
+                "duration_days": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "祈风小阵生效：今夜全船跳闸阈值 +12%"
+              }
+            }
           ]
         },
         {
           "id": "patch_with_bamboo",
           "label": "用厚实防水竹筒与油布应急补缝",
-          "effect_hint": "废料 -4 · 船体耐久 +1",
+          "effect_hint": "废料 -6 · 船体耐久 +1",
           "conditions": [
-            { "type": "min_scrap", "params": { "amount": 4 } }
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
           ],
           "hide_if_locked": false,
           "effects": [
-            { "type": "add_scrap", "params": { "amount": -4 } },
-            { "type": "modify_hull", "params": { "delta": 1 } },
-            { "type": "emit_toast", "params": { "message": "竹筒与油布应急补缝：船体耐久 +1" } }
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -6
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 1
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "竹筒与油布应急补缝：船体耐久 +1"
+              }
+            }
           ]
         }
       ]

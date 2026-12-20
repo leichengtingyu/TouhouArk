@@ -168,6 +168,8 @@ class Compartment:
 var _grid: GridModel = null
 var _ops: M2DeckOps = null
 var _surged_windows: Dictionary = {}
+## 读档恢复活动破洞时只登记漏点，屏蔽"生成瞬时涌水"重放（避免读档凭空加水）。
+var _leak_spawn_surge_suppressed: bool = false
 var _config: Dictionary = {}
 var voyage_frozen := false
 var _compartments: Array[Compartment] = []
@@ -305,6 +307,8 @@ func dispose() -> void:
 		EventBus.phase_changed.disconnect(_on_phase_changed)
 	if EventBus.grid_changed.is_connected(_on_grid_changed):
 		EventBus.grid_changed.disconnect(_on_grid_changed)
+	if EventBus.hull_changed.is_connected(_on_hull_changed):
+		EventBus.hull_changed.disconnect(_on_hull_changed)
 
 
 func _connect_bus() -> void:
@@ -318,6 +322,8 @@ func _connect_bus() -> void:
 		EventBus.phase_changed.connect(_on_phase_changed)
 	if not EventBus.grid_changed.is_connected(_on_grid_changed):
 		EventBus.grid_changed.connect(_on_grid_changed)
+	if not EventBus.hull_changed.is_connected(_on_hull_changed):
+		EventBus.hull_changed.connect(_on_hull_changed)
 
 
 ## 读取一项水电数值。
@@ -3482,10 +3488,59 @@ func add_raw_water(cell: Vector2i, raw: float) -> void:
 
 # —— EventBus 订阅 ——
 
+const LEAK_SPAWN_SURGE_BASE: float = 4.0
+const HULL_DAMAGED_SOURCE_ID: StringName = &"hull_status:damaged"
+const HULL_CRITICAL_SOURCE_ID: StringName = &"hull_status:critical"
+
+
+## 读档恢复活动破洞时由沙盒调用：仅登记漏点，不重放生成瞬时涌水。
+func set_leak_spawn_surge_suppressed(suppressed: bool) -> void:
+	_leak_spawn_surge_suppressed = suppressed
+
+
+## 普通破洞生成瞬时拍浪涌水：基准 4.0% × 当前有效进水速率比（含难度进水倍率与减漏下限 0.55×），按分舱容积因子稀释。
+## 严格守卫：仅普通破洞（leak）允许注入；破窗/撞窗（window_threat / window_breach）等其他危机类型一律拒绝。
+func inject_leak_spawn_surge(cell: Vector2i, kind: StringName = LEAK_KIND) -> bool:
+	if kind != LEAK_KIND:
+		return false
+	var compartment: Compartment = get_compartment_at(cell)
+	if compartment == null:
+		return false
+	var eff_leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id, cell)
+	var base_hole_rate: float = maxf(get_value("hole_leak_rate"), 0.01)
+	var rate_ratio: float = clampf(eff_leak_rate / base_hole_rate, MIN_LEAK_INFLOW_MULT, 5.0 / base_hole_rate)
+	var raw_surge: float = LEAK_SPAWN_SURGE_BASE * rate_ratio
+	_add_raw(compartment, raw_surge, cell)
+	_publish_flood()
+	return true
+
+
+## 低船体「船体受损 / 船体重损」增漏阈值同步（<=50% 为 +10%，<=25% 为 +20%，>50% 清除）。
+func sync_hull_damage_inflow_penalty(hull: int, hull_max: int) -> void:
+	if hull_max <= 0:
+		return
+	if hull <= int(floor(float(hull_max) * 0.25 + 1e-6)):
+		remove_stat_modifier(HULL_DAMAGED_SOURCE_ID, STAT_LEAK_INFLOW_RATE)
+		set_stat_modifier(HULL_CRITICAL_SOURCE_ID, STAT_LEAK_INFLOW_RATE, ModifierStack.Op.MULT, 0.20)
+	elif hull <= int(floor(float(hull_max) * 0.50 + 1e-6)):
+		remove_stat_modifier(HULL_CRITICAL_SOURCE_ID, STAT_LEAK_INFLOW_RATE)
+		set_stat_modifier(HULL_DAMAGED_SOURCE_ID, STAT_LEAK_INFLOW_RATE, ModifierStack.Op.MULT, 0.10)
+	else:
+		remove_stat_modifier(HULL_DAMAGED_SOURCE_ID, STAT_LEAK_INFLOW_RATE)
+		remove_stat_modifier(HULL_CRITICAL_SOURCE_ID, STAT_LEAK_INFLOW_RATE)
+
+
+func _on_hull_changed(hull: int, hull_max: int) -> void:
+	sync_hull_damage_inflow_penalty(hull, hull_max)
+
+
 func _on_hazard_spawned(kind: StringName, cell: Vector2i) -> void:
 	if kind == LEAK_KIND:
 		add_leak(cell)
+		if not _leak_spawn_surge_suppressed:
+			inject_leak_spawn_surge(cell, kind)
 	elif kind == &"window_breach":
+		# 定向破窗只走舷窗瞬时涌水，绝不注入破洞 4% 拍浪涌水。
 		_surged_windows[cell] = true
 		inject_window_surge(cell)
 

@@ -113,6 +113,9 @@ func _ready() -> void:
 	var crew: CrewSystem = g._crew
 	econ.add_scrap(300, ScrapEconomy.REASON_EVENT)
 	econ.add_spirit_jade(10)
+	# 第 16 棒：6 列才解锁首同伴槽，先扩建两列再测同伴登船与形态保留。
+	g._ops.apply_expand_deck(0, 3)
+	g._ops.apply_expand_deck(0, 8)
 	var cell := Vector2i(4, 8)
 	ctl.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl.select_block(&"reimu_yinyang_altar_1x1")
@@ -224,9 +227,10 @@ func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
 	print("ECON prayer=", prayer, " perfect=", perfect, " before_final=", pre_final, " total=", econ.get_spirit_jade(), " ledger=", ledger)
 	check("nine days", g.voyage.run_state == "victory" and g.voyage.survived_days == 9)
 	check("climax income", g.voyage.jade_earned == (6 if perfect else 3))
-	# 第 15b 棒：移除青铜梵钟矛盾奉纳玉增减并将卖血换玉纠偏为 -1 船体 + 差异化 1 天 Debuff 后，受创路线不再因 -2 船体阈值跳过 3 条卖血换玉选项，无祈福路线同步收敛为 9+2/10+3（受创 9/10）。
-	var expected_before := 14 if prayer else 9
-	var expected_after := 15 if prayer else 10
+	# 第 15b 棒：移除青铜梵钟前后不一致的奉纳玉增减并将卖血换玉纠偏为 -1 船体 + 差异化 1 天 Debuff。
+	# 第 16 棒：新船体初始 4 / 上限曲线与修船 8 费改变受创路线事件可选集，无祈福路线收敛为 8+2/9+3（受创 8/9）；有祈福路线维持 14+2/15+3。
+	var expected_before := 14 if prayer else 8
+	var expected_after := 15 if prayer else 9
 	check("nine-day economy before and after finale", pre_final == expected_before + (2 if perfect else 0)
 		and econ.get_spirit_jade() == expected_after + (3 if perfect else 0))
 

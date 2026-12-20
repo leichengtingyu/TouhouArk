@@ -1034,7 +1034,15 @@ func is_undo_button_enabled() -> bool:
 func _on_hull_changed(hull: int, hull_max: int) -> void:
 	_hull = hull
 	_hull_max = hull_max
-	_hull_label.text = "船体 %d/%d" % [hull, hull_max]
+	if hull_max > 0 and hull <= int(floor(float(hull_max) * 0.25 + 1e-6)):
+		_hull_label.text = "船体 %d/%d 重损" % [hull, hull_max]
+		_hull_label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.32))
+	elif hull_max > 0 and hull <= int(floor(float(hull_max) * 0.50 + 1e-6)):
+		_hull_label.text = "船体 %d/%d 受损" % [hull, hull_max]
+		_hull_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.32))
+	else:
+		_hull_label.text = "船体 %d/%d" % [hull, hull_max]
+		_hull_label.remove_theme_color_override("font_color")
 	_refresh_repair_button()
 
 

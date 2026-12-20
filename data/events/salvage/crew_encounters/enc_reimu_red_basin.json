@@ -24,12 +24,12 @@
 				{
 					"id": "trade_timber_for_tips",
 					"label": "憋笑塞几块木料换她的“防摔防水心得”",
-					"effect_hint": "废料 -5 · 船体耐久 +1 · 2 天内破洞进水速率 -10%",
+					"effect_hint": "废料 -6 · 船体耐久 +1 · 2 天内破洞进水速率 -10%",
 					"conditions": [
 						{
 							"type": "min_scrap",
 							"params": {
-								"amount": 5
+								"amount": 6
 							}
 						}
 					],
@@ -38,7 +38,7 @@
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": -5
+								"amount": -6
 							}
 						},
 						{

@@ -163,6 +163,9 @@ func _sounds() -> void:
 func _clock() -> void:
 	_key(KEY_F)
 	check(game.night_speed_mult == 1 and not game.feedback.speed_button.visible, "day")
+	# 第 16 棒：初始 4 列 0 同伴槽，扩建至 6 列开启首槽后再招募。
+	game._ops.apply_expand_deck(0, 3)
+	game._ops.apply_expand_deck(0, 8)
 	check(crew.recruit_companion(&"marisa"), "recruit")
 	cycle.force_next_phase()
 	game.set_night_paused(true)

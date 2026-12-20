@@ -49,8 +49,9 @@ func _draw() -> void:
 	var hover := _view.screen_to_grid()
 	var card := _controller.preview_card()
 	var sources := _flood.get_sources()
+	var is_day: bool = _flood.get_phase() == GameCycle.Phase.DAY
 	for cell: Vector2i in sources:
-		if _flood.get_phase() == GameCycle.Phase.DAY and not sources.has(hover) and card != null and card.consumes_power:
+		if is_day and _controller.get_mode() != BuildController.BuildMode.NONE and not sources.has(hover) and card != null and card.consumes_power:
 			_draw_range(cell, sources[cell])
 		_draw_status(cell)
 	for cell: Vector2i in _flood.get_load_cells():

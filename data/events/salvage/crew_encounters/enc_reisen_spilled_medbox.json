@@ -13,41 +13,74 @@
 			"illustration_key": "evt_enc_reisen_medbox",
 			"speaker_card_id": "reisen",
 			"conditions": [
-				{ "type": "crew_not_onboard", "params": { "card_id": "reisen" } }
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "reisen"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "collect_medbox_boards",
 					"label": "帮她把飘散的木药箱拆料收好",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "收好药箱拆料：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "收好药箱拆料：废料 +7"
+							}
+						}
 					]
 				},
 				{
 					"id": "buy_real_sealant",
 					"label": "买一罐正经防水密封膏补船",
-					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "正经密封膏补住裂缝：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "正经密封膏补住裂缝：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
 					"id": "try_the_glowing_dry_agent",
 					"label": "试涂一瓶发光的“永琳特制速干剂”",
 					"effect_hint": "今夜全船修补耗时 -0.35s · 今夜全船跳闸阈值 -6.0%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -70,7 +103,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "速干剂立竿见影：今夜修补提速，跳闸阈值 -6%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "速干剂立竿见影：今夜修补提速，跳闸阈值 -6%"
+							}
+						}
 					]
 				}
 			]

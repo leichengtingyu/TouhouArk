@@ -164,12 +164,12 @@
 				{
 					"id": "emergency_patch",
 					"label": "顺手捡板应急补船",
-					"effect_hint": "[需废料 >= 4] 废料 -4 · 船体 +1",
+					"effect_hint": "[需废料 >= 6] 废料 -6 · 船体 +1",
 					"conditions": [
 						{
 							"type": "min_scrap",
 							"params": {
-								"amount": 4
+								"amount": 6
 							}
 						}
 					],
@@ -178,7 +178,7 @@
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": -4
+								"amount": -6
 							}
 						},
 						{

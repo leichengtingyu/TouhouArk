@@ -18,6 +18,10 @@ func _ready() -> void:
 	var crew: CrewSystem = game._crew
 	var ctl: BuildController = game._controller
 	var flood: FloodSystem = game._flood
+	# 第 16 棒：首同伴槽门槛 0 -> 6 列；先扩建两列至 6 列再测专武角色招募。
+	var ops: M2DeckOps = game._ops
+	ops.apply_expand_deck(0, 3)
+	ops.apply_expand_deck(0, 8)
 	var cell := Vector2i(4, 8)
 	game._economy.add_scrap(300, ScrapEconomy.REASON_EVENT)
 	game._economy.add_spirit_jade(20)

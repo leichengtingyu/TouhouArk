@@ -13,10 +13,30 @@
 			"illustration_key": "evt_crew_reimu_arrival",
 			"speaker_card_id": "reimu",
 			"conditions": [
-				{ "type": "crew_not_onboard", "params": { "card_id": "reimu" } },
-				{ "type": "flag_not_set", "params": { "flag": "declined_reimu" } },
-				{ "type": "min_day", "params": { "day": 5 } },
-				{ "type": "min_deck_cells", "params": { "cells": 20 } }
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "reimu"
+					}
+				},
+				{
+					"type": "flag_not_set",
+					"params": {
+						"flag": "declined_reimu"
+					}
+				},
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "min_deck_cells",
+					"params": {
+						"cells": 20
+					}
+				}
 			],
 			"options": [
 				{
@@ -24,16 +44,49 @@
 					"label": "奉上香火与修缮料，请巫女小姐坐镇方舟",
 					"effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 博丽灵梦登船",
 					"conditions": [
-						{ "type": "has_free_crew_slot", "params": {} },
-						{ "type": "min_spirit_jade", "params": { "amount": 1 } },
-						{ "type": "min_scrap", "params": { "amount": 10 } }
+						{
+							"type": "has_free_crew_slot",
+							"params": {}
+						},
+						{
+							"type": "min_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 10
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_spirit_jade", "params": { "amount": -1 } },
-						{ "type": "add_scrap", "params": { "amount": -10 } },
-						{ "type": "recruit_crew", "params": { "card_id": "reimu" } },
-						{ "type": "emit_toast", "params": { "message": "博丽灵梦搬着赛钱箱正式入驻！" } }
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": -1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -10
+							}
+						},
+						{
+							"type": "recruit_crew",
+							"params": {
+								"card_id": "reimu"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "博丽灵梦搬着赛钱箱正式入驻！"
+							}
+						}
 					]
 				},
 				{
@@ -43,19 +96,34 @@
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "emit_toast", "params": { "message": "灵梦叹了口气，抱着赛钱箱御风离去。" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "灵梦叹了口气，抱着赛钱箱御风离去。"
+							}
+						}
 					]
 				},
 				{
 					"id": "decline_reimu",
 					"label": "婉拒留船，花点碎料求一道镇船大御札",
-					"effect_hint": "废料 -4 · 2 天内跳闸阈值 +12.0% · 船体 +1 · 本局不再造访",
+					"effect_hint": "废料 -6 · 2 天内跳闸阈值 +12.0% · 船体 +1 · 本局不再造访",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
@@ -66,9 +134,25 @@
 								"duration_days": 2
 							}
 						},
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "set_flag", "params": { "flag": "declined_reimu", "value": true } },
-						{ "type": "emit_toast", "params": { "message": "贴上镇船大御札：2 天内跳闸阈值 +12%" } }
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "set_flag",
+							"params": {
+								"flag": "declined_reimu",
+								"value": true
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "贴上镇船大御札：2 天内跳闸阈值 +12%"
+							}
+						}
 					]
 				}
 			]

@@ -13,7 +13,12 @@
 			"illustration_key": "evt_touhou_murasa_ladle",
 			"speaker_card_id": "murasa",
 			"conditions": [
-				{ "type": "crew_not_onboard", "params": { "card_id": "murasa" } },
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "murasa"
+					}
+				},
 				{
 					"type": "min_day",
 					"params": {
@@ -101,7 +106,12 @@
 			"illustration_key": "evt_touhou_remilia_water",
 			"speaker_card_id": "remilia",
 			"conditions": [
-				{ "type": "crew_not_onboard", "params": { "card_id": "remilia" } },
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "remilia"
+					}
+				},
 				{
 					"type": "min_day",
 					"params": {
@@ -156,12 +166,12 @@
 				{
 					"id": "strip_gilded_bumper",
 					"label": "厚着脸皮拆她小艇的红魔防撞木",
-					"effect_hint": "[需废料 >= 3] 废料 -3 · 船体 +1",
+					"effect_hint": "[需废料 >= 6] 废料 -6 · 船体 +1",
 					"conditions": [
 						{
 							"type": "min_scrap",
 							"params": {
-								"amount": 3
+								"amount": 6
 							}
 						}
 					],
@@ -170,7 +180,7 @@
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": -3
+								"amount": -6
 							}
 						},
 						{

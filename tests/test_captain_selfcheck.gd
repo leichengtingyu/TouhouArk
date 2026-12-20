@@ -202,6 +202,10 @@ func _probe_speaker(game: Node, captain: Dictionary) -> void:
 
 
 func _probe_reimu_arrival(game: Node) -> void:
+	# 第 16 棒：6 列才解锁首同伴槽，先扩建两列再测付费招募选项。
+	var ops: M2DeckOps = game._ops
+	ops.apply_expand_deck(0, 3)
+	ops.apply_expand_deck(0, 8)
 	var events: EventSystem = game._event_system
 	var registry := events.get_registry()
 	var card := registry.get_card(REIMU_EVENT)

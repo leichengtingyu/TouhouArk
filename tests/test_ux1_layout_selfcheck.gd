@@ -113,7 +113,13 @@ func _run() -> void:
 		check(bounds.encloses(modal.confirm.get_global_rect()), "confirm")
 		modal.confirm.pressed.emit()
 	check(not modal.visible and game.get_effective_sim_dt(1) == 1, "resume")
-	check(crew.recruit_companion(&"nitori") and not modal.visible, "flag still locked")
+	# 第 16 棒：seawater_filter_1x1 已移除 required_flag 硬锁，仅保留荷取在船条件；
+	# 招募荷取后蓝图立即解锁并弹出蓝图确认弹窗。
+	check(crew.recruit_companion(&"nitori"), "recruit nitori")
+	check(modal.visible, "seawater filter blueprint unlocks once nitori is onboard")
+	if modal.visible:
+		modal.confirm.pressed.emit()
+	check(not modal.visible, "blueprint modal dismissed")
 	for form: Dictionary in crew.forms.cards.values():
 		var def: BlockDefinition = hud._catalog[StringName(form.required_block_id)]
 		check(not def.unlock_quote.is_empty(), def.display_name)

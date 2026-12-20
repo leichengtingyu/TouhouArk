@@ -13,41 +13,74 @@
 			"illustration_key": "evt_enc_satori_porthole",
 			"speaker_card_id": "satori",
 			"conditions": [
-				{ "type": "crew_not_onboard", "params": { "card_id": "satori" } }
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "satori"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "salvage_by_her_reading",
 					"label": "顺着她读出的暗流位置稳妥捞取漂木",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "照她读出的暗流位置捞到漂木：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "照她读出的暗流位置捞到漂木：废料 +7"
+							}
+						}
 					]
 				},
 				{
 					"id": "patch_the_hidden_hull_wound",
 					"label": "按她提前指出的船体暗伤应急修补",
-					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "提前补上暗伤：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "提前补上暗伤：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
 					"id": "trust_her_storm_timing",
 					"label": "听从她对今夜风暴节奏的精准预判",
 					"effect_hint": "今夜全船修补耗时 -0.35s",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -60,7 +93,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "按她的预判排班：今夜全船修补提速" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "按她的预判排班：今夜全船修补提速"
+							}
+						}
 					]
 				}
 			]

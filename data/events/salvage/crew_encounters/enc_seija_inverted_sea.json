@@ -13,41 +13,74 @@
 			"illustration_key": "evt_enc_seija_upsidedown",
 			"speaker_card_id": "seija",
 			"conditions": [
-				{ "type": "crew_not_onboard", "params": { "card_id": "seija" } }
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "seija"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "taunt_her_wood_is_junk",
 					"label": "反着夸她“这破木头肯定浮不起来”",
 					"effect_hint": "废料 +8（她一赌气把整捆好木料全塞给你）",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 8 } },
-						{ "type": "emit_toast", "params": { "message": "被激得赌气，把整捆好木料塞了过来：废料 +8" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 8
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "被激得赌气，把整捆好木料塞了过来：废料 +8"
+							}
+						}
 					]
 				},
 				{
 					"id": "laugh_that_she_dare_not_patch",
 					"label": "故意嘲笑她“你绝不敢帮我倒着补船！”",
-					"effect_hint": "废料 -3 · 船体耐久 +1",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 3 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -3 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "被逼着倒着补缝：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "被逼着倒着补缝：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
 					"id": "let_her_reverse_the_ship",
 					"label": "顺着她把全船水电逻辑反接一晚",
 					"effect_hint": "今夜全船跳闸阈值 +18.0% · 今夜全船泵效 -12%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -70,7 +103,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "水路全反接：今夜跳闸阈值 +18%，泵效 -12%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "水路全反接：今夜跳闸阈值 +18%，泵效 -12%"
+							}
+						}
 					]
 				}
 			]

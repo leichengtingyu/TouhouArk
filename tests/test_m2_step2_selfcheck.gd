@@ -505,15 +505,17 @@ func _test_inflow() -> void:
 
 	_check("破洞漏水生成成功", _hazards.spawn_at(&"leak", Vector2i(5, 8)))
 	_check("FloodSystem 登记了破洞", _flood.get_leak_cells().has(Vector2i(5, 8)))
+	# 第 16 棒：普通破洞生成瞬间注入 4.0% 拍浪涌水（4 列容量因子 1.0）。
+	_check("破洞生成瞬时涌水 4.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 4.0))
 	_flood.advance(1.0)
-	_check("破洞 1 秒涨水 2.5%（容量 1.0）", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 2.5))
+	_check("破洞生成瞬涌 4.0% + 1 秒涨水 2.5% = 6.5%（容量 1.0）", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 6.5))
 	_flood.advance(2.0)
-	_check("破洞 3 秒累计 7.5%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 7.5))
+	_check("破洞生成瞬涌 4.0% + 3 秒累计 7.5% = 11.5%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 11.5))
 
 	_check("修好破洞", _hazards.repair_near(Vector2i(5, 8), 10.0))
 	_check("修复后破洞注销", not _flood.get_leak_cells().has(Vector2i(5, 8)))
 	_flood.advance(1.0)
-	_check("修好后不再涨水", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 7.5))
+	_check("修好后不再涨水", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 11.5))
 
 	# 定向破窗在生成时即进水，超时不得重复注入。
 	_rebuild_world()
@@ -522,6 +524,7 @@ func _test_inflow() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 47
 	_check("定向破窗立即灌入四列内舱", _hazards.spawn_directed_burst(1, "window_breach", rng) == 1 and is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 20.0))
+	_hazards._spawn_timer = 9999.0
 	_hazards.advance(30.0)
 	_check("定向撞窗超时不二次灌水", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 20.0))
 
@@ -534,7 +537,8 @@ func _test_inflow() -> void:
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.spawn_at(&"leak", Vector2i(5, 8))
 	_flood.advance(1.0)
-	_check("8 列分舱进水按 6 列封顶", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 2.5 / 1.5))
+	# 第 16 棒：生成瞬涌 4.0/容量 2.0 = 2.0%，持续进水仍按 6 列封顶 2.5/1.5。
+	_check("8 列分舱进水按 6 列封顶", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 4.0 / 2.0 + 2.5 / 1.5))
 	_rebuild_world()
 	_set_scrap(4000)
 	for x: int in [3, 2, 8, 9, 10, 11]:
@@ -545,9 +549,9 @@ func _test_inflow() -> void:
 	_check("十列舱仍按真实容量存水", wide.total_columns == 10 and is_equal_approx(wide.capacity_factor, 2.5))
 	_hazards.spawn_at(&"leak", Vector2i(5, 8))
 	_flood.advance(1.0)
-	_check("十列舱漏水与预估速率一致", is_equal_approx(wide.level, 2.5 / 1.5) and is_equal_approx(_flood.get_compartment_net_rate(wide.id), wide.level))
+	_check("十列舱漏水与预估速率一致", is_equal_approx(wide.level, 4.0 / 2.5 + 2.5 / 1.5) and is_equal_approx(_flood.get_compartment_net_rate(wide.id), 2.5 / 1.5))
 	_flood.inject_window_surge(Vector2i(1, 7))
-	_check("十列舱破窗按实际舱宽稀释，持续漏水保持六列口径", is_equal_approx(wide.level, 2.5 / 1.5 + 20.0 / 2.5))
+	_check("十列舱破窗按实际舱宽稀释，持续漏水保持六列口径", is_equal_approx(wide.level, 4.0 / 2.5 + 2.5 / 1.5 + 20.0 / 2.5))
 	_rebuild_world()
 	_set_scrap(4000)
 	for x: int in [3, 2, 8, 9, 10, 11, 12, 13, 14]:
@@ -566,6 +570,8 @@ func _test_inflow() -> void:
 	_flood.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_check("外缘舷窗刷出撞窗危机", _hazards.spawn_at(&"window_threat", Vector2i(3, 7)))
+	# 隔离自动刷洞：撞窗用例只验证撞窗本身不灌水/精准 +20%，暂停自动生成计时器。
+	_hazards._spawn_timer = 9999.0
 	_hazards.advance(30.0)
 	_check("破窗瞬时灌水 20%", is_equal_approx(_flood.get_level_at(Vector2i(4, 8)), 20.0))
 
@@ -575,6 +581,7 @@ func _test_inflow() -> void:
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.spawn_at(&"window_threat", Vector2i(3, 7))
 	_hazards.repair_near(Vector2i(4, 7), 10.0)
+	_hazards._spawn_timer = 9999.0
 	_hazards.advance(30.0)
 	_check("修好撞窗危机不灌水", is_equal_approx(_flood.get_level_at(Vector2i(4, 8)), 0.0))
 
@@ -589,6 +596,7 @@ func _test_window_buffer_crate() -> void:
 	_flood.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.spawn_at(&"window_threat", Vector2i(3, 7))
+	_hazards._spawn_timer = 9999.0
 	_hazards.advance(30.0)
 	_check("防撞箱抵消本次瞬时灌水", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 0.0))
 	_check("防撞箱耐久被消耗（箱子已移除）", not _grid.is_occupied(Vector2i(4, 8)))
@@ -597,6 +605,7 @@ func _test_window_buffer_crate() -> void:
 	_hazards.clear_all_hazards()
 	_flood.clear_leaks()
 	_hazards.spawn_at(&"window_threat", Vector2i(3, 7))
+	_hazards._spawn_timer = 9999.0
 	_hazards.advance(30.0)
 	_check("没有防撞箱时照常灌水 20%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 20.0))
 
@@ -1265,9 +1274,9 @@ func _test_n2_dawn_settlement_hud() -> void:
 	flood2.advance(0.1)
 	_check("N2-fix 夜间高水位已触发跳闸且停电遮罩激活", flood2.is_power_tripped() and view2.is_power_outage_shown())
 	cycle2.force_next_phase()
-	_check("N2-fix 残血 2/3 遇 >=80% 黎明真实扣 1 船体耐久至 1/3",
+	_check("N2-fix 残血 2/4 遇 >=80% 黎明真实扣 1 船体耐久至 1/4",
 		bool(sandbox_danger.get("_dawn_flood_damaged")) and hazards2.get_hull() == 1)
-	_check("N2-fix HUD 船体数字实时同步为 船体 1/3", hud2.get_hull_text() == "船体 1/3")
+	_check("N2-fix HUD 船体数字实时同步为 船体 1/4 重损", hud2.get_hull_text() == "船体 1/4 重损")
 	_check("N2-fix 黎明排至 34% (<65%) 自动恢复供电且撤除停电遮罩",
 		not flood2.is_power_tripped() and not view2.is_power_outage_shown())
 	_check("N2 HUD 黎明结算明确警告 >=80% 扣 1 耐久、残余 34% 与供电已随黎明恢复",
@@ -1291,8 +1300,8 @@ func _test_n2_dawn_settlement_hud() -> void:
 	flood3.set_level_at(Vector2i(5, 8), 85.0)
 	flood3.advance(0.1)
 	cycle3.force_next_phase()
-	_check("N2-fix 满血 3/3 遇 >=80% 黎明真实扣 1 耐久至 2/3",
-		hazards3.get_hull() == 2 and hud3.get_hull_text() == "船体 2/3")
+	_check("N2-fix 满血 4/4 遇 >=80% 黎明真实扣 1 耐久至 3/4",
+		hazards3.get_hull() == 3 and hud3.get_hull_text() == "船体 3/4")
 	sandbox_full.free()
 
 	# 4. 二次跳闸后按住 E 推进 0.4s（未满 1.2s）随后松开：进度条与底层进度立即归零不僵死。
@@ -1347,14 +1356,15 @@ func _test_n3_pump_rebalance_and_compartment_limit() -> void:
 	_check("N3 在 (4,8) 刷出 1 个破洞", _hazards.spawn_at(&"leak", Vector2i(4, 8)))
 	_check("N3 1 破洞(+2.5) + 1 泵(-2.0) 净速率 = +0.5%/s",
 		is_equal_approx(_flood.get_compartment_net_rate(core_comp.id), 0.5))
+	# 第 16 棒：破洞生成瞬涌 +4.0%（40 -> 44），再按 +0.5%/s 推进 2.0s 上涨至 45.0%。
 	_flood.advance(2.0)
-	_check("N3 推进 2.0s 水位按 +0.5%/s 上涨至 41.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 41.0))
+	_check("N3 推进 2.0s 水位按 +0.5%/s 上涨至 45.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 45.0))
 
 	_hazards.clear_all_hazards()
 	_check("N3 0 破洞 + 1 泵净速率 = -2.0%/s",
 		is_equal_approx(_flood.get_compartment_net_rate(core_comp.id), -2.0))
 	_flood.advance(2.0)
-	_check("N3 推进 2.0s 水位按 -2.0%/s 下降至 37.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 37.0))
+	_check("N3 推进 2.0s 水位按 -2.0%/s 下降至 41.0%", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 41.0))
 
 	_flood.manual_bail(Vector2i(5, 8), 0.5)
 	_check("N3 1 泵(-2.0) + 手动舀水(-4.0) 合力净速率 = -6.0%/s",

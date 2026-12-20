@@ -449,6 +449,9 @@ func _spawn_sandbox() -> void:
 	_ops = _game._ops as M2DeckOps
 	_grid = _game._grid as GridModel
 	_ctl = _game._controller as BuildController
+	# 第 16 棒：首同伴槽门槛 0 -> 6 列，先扩建至 6 列再解锁并招募专武归属角色。
+	_ops.apply_expand_deck(0, 3)
+	_ops.apply_expand_deck(0, 8)
 	_crew.unlock_all_slots()
 	_econ.add_scrap(900, ScrapEconomy.REASON_EVENT)
 	_econ.add_spirit_jade(40, ScrapEconomy.REASON_EVENT)

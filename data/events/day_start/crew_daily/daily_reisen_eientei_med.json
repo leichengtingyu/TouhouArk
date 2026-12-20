@@ -13,15 +13,19 @@
 			"illustration_key": "evt_daily_reisen_med",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "crew_onboard", "params": { "card_id": "reisen" } }
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "reisen"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "apply_everlasting_paste",
 					"label": "给全船抹上永琳师父特制“防滑速干胶”",
 					"effect_hint": "今夜全船修补耗时 -0.30s · 今夜全船跳闸阈值 -6.0%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -44,33 +48,67 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "速干胶抹遍全船：今夜修补提速，跳闸阈值 -6%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "速干胶抹遍全船：今夜修补提速，跳闸阈值 -6%"
+							}
+						}
 					]
 				},
 				{
 					"id": "buy_real_sealant",
 					"label": "花点小钱买一罐正经密封防漏油膏",
-					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "正经油膏封住漏点：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "正经油膏封住漏点：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
 					"id": "return_suspect_medicine",
 					"label": "退回可疑试制药，留下结实的木药箱拆料",
 					"effect_hint": "废料 +4",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 4 } },
-						{ "type": "emit_toast", "params": { "message": "药箱拆料抵了试药钱：废料 +4" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "药箱拆料抵了试药钱：废料 +4"
+							}
+						}
 					]
 				}
 			]

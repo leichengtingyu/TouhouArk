@@ -266,12 +266,12 @@
 				{
 					"id": "recycle_gasket_patch",
 					"label": "拆出密封垫圈低价修补船体裂缝",
-					"effect_hint": "废料 -4 · 船体耐久 +1",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
 					"conditions": [
 						{
 							"type": "min_scrap",
 							"params": {
-								"amount": 4
+								"amount": 6
 							}
 						}
 					],
@@ -280,7 +280,7 @@
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": -4
+								"amount": -6
 							}
 						},
 						{

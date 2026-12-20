@@ -49,7 +49,7 @@ func _init() -> void:
 
 
 ## 应用全局 Theme 四级字阶（HeadingLabel 26 / SubheadingLabel 16 / BodyLabel 14 / CaptionLabel 12），
-## 同时确保 bold_font 始终落到 touhouark_serif_bold.otf，绝不与 Regular 混淆。
+## 同时确保 bold_font 始终落到 touhouark_serif_bold.otf，绝不与 Regular 混用。
 func set_text_variation(variation: StringName) -> void:
 	theme_type_variation = variation
 	var project_theme: Theme = ThemeDB.get_project_theme()
