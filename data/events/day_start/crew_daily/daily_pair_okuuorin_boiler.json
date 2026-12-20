@@ -30,14 +30,14 @@
         {
           "id": "precisely_evaporate_water_before_burn",
           "label": "在木船烧着前精准借热蒸发积水",
-          "effect_hint": "船体耐久 -6 · 今夜全船排水效率 +25%",
+          "effect_hint": "船体耐久 -1 · 今夜全船排水效率 +25%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": -6
+                "delta": -1
               }
             },
             {
@@ -53,7 +53,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "借小太阳精准蒸发积水：船体炙烤焦损耐久 -6，今夜全船排水效率 +25%"
+                "message": "借小太阳精准蒸发积水：船体炙烤焦损耐久 -1，今夜全船排水效率 +25%"
               }
             }
           ]
@@ -82,14 +82,14 @@
         {
           "id": "drag_okuu_out_for_sea_breeze",
           "label": "让阿燐连拖带拽把阿空拉去甲板吹海风",
-          "effect_hint": "船体耐久 +8 · 今夜全船排水效率 +12%",
+          "effect_hint": "船体耐久 +1 · 今夜全船排水效率 +12%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 8
+                "delta": 1
               }
             },
             {
@@ -105,7 +105,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "让阿燐把阿空拉去甲板吹海风：船体耐久 +8，今夜全船排水效率 +12%"
+                "message": "让阿燐把阿空拉去甲板吹海风：船体耐久 +1，今夜全船排水效率 +12%"
               }
             }
           ]

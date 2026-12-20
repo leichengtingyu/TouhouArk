@@ -27,7 +27,7 @@ const MITIGATION_EPSILON: float = 1e-6
 ## 交互半径（切比雪夫距离）：同格或相邻格。
 const REACH_RADIUS: int = 1
 ## 动态压力曲线安全下限与默认参数（缺失 dynamic_difficulty 配置时使用）。
-const MIN_EFFECTIVE_SPAWN_INTERVAL_SEC: float = 1.5
+const MIN_EFFECTIVE_SPAWN_INTERVAL_SEC: float = 1.3
 const DEFAULT_BASELINE_DECK_CELLS: int = 8
 const DEFAULT_DAY_RATE_BONUS_PER_DAY: float = 0.06
 const DEFAULT_DECK_RATE_BONUS_PER_EXTRA_CELL: float = 0.015
@@ -37,7 +37,8 @@ const DEFAULT_COMPANION_CONCURRENT_STEP: int = 2
 const DEFAULT_DECK_CONCURRENT_EXTRA_CELLS_STEP: int = 18
 const DEFAULT_DAY_CONCURRENT_STEP: int = 4
 const DEFAULT_MAX_RATE_MULTIPLIER: float = 2.6
-const DEFAULT_MAX_CONCURRENT_CAP: int = 6
+const DEFAULT_MAX_CONCURRENT_CAP: int = 7
+const FINALE_ENDLESS_MAX_CONCURRENT_CAP: int = 8
 
 var _grid: GridModel = null
 var _base_spawn_interval: float = 6.0
@@ -110,6 +111,9 @@ var lethal_flood := false
 var voyage_frozen := false
 var _dynamic_hull: bool = false
 var _repair_cost: int = 0
+## 第 9 夜终局夜 / 无尽模式并发上限（8）开关与过夜自动回血量（由难度配置驱动，缺省 1）。
+var _finale_or_endless_cap_active: bool = false
+var _dawn_auto_heal_hull: int = 1
 
 
 ## 读取危机配置并绑定网格。
@@ -494,7 +498,7 @@ func spawn_directed_burst(
 	if _grid == null or burst_count <= 0:
 		return 0
 	var use_rng: RandomNumberGenerator = rng if rng != null else _rng
-	var hard_cap: int = maxi(_dd_max_concurrent_cap, _max_active)
+	var hard_cap: int = maxi(maxi(_dd_max_concurrent_cap, FINALE_ENDLESS_MAX_CONCURRENT_CAP), _max_active)
 	var effective_limit: int = mini(maxi(_max_active, _active.size() + 1), hard_cap)
 	if _active.size() >= effective_limit:
 		return 0
@@ -741,7 +745,8 @@ func compute_night_pressure_profile(day: int, deck_cell_count: int, companion_co
 	var deck_conc: int = (extra_cells / _dd_deck_concurrent_extra_cells_step) if _dd_deck_concurrent_extra_cells_step > 0 else 0
 	var day_conc: int = (day_steps / _dd_day_concurrent_step) if _dd_day_concurrent_step > 0 else 0
 	var concurrent_bonus: int = comp_conc + deck_conc + day_conc
-	var cap: int = maxi(_dd_max_concurrent_cap, _base_max_active)
+	var active_cap: int = maxi(_dd_max_concurrent_cap, FINALE_ENDLESS_MAX_CONCURRENT_CAP) if _finale_or_endless_cap_active else _dd_max_concurrent_cap
+	var cap: int = maxi(active_cap, _base_max_active)
 	var effective_max_concurrent: int = clampi(_base_max_active + concurrent_bonus, _base_max_active, cap)
 	var clamped_bonus: int = effective_max_concurrent - _base_max_active
 
@@ -955,7 +960,8 @@ func _apply_night_pressure_profile() -> void:
 	_spawn_interval = maxf(_base_spawn_interval / mod_rate_mult, min_interval)
 
 	var base_conc: float = float(_current_pressure_profile.get("effective_max_concurrent", _base_max_active))
-	var max_hard: int = maxi(_dd_max_concurrent_cap, _base_max_active) + 4
+	var active_cap: int = maxi(_dd_max_concurrent_cap, FINALE_ENDLESS_MAX_CONCURRENT_CAP) if _finale_or_endless_cap_active else _dd_max_concurrent_cap
+	var max_hard: int = maxi(active_cap, _base_max_active) + 4
 	_max_active = clampi(roundi(_stat_modifiers.evaluate(base_conc, &"max_concurrent_hazards")), 1, max_hard)
 
 	_breach_seconds = maxf(_stat_modifiers.evaluate(_base_breach_seconds, &"breach_seconds"), 5.0)
@@ -996,14 +1002,30 @@ func _begin_night() -> void:
 	EventBus.hull_changed.emit(_hull, _hull_max)
 
 
+func set_finale_or_endless_cap_active(active: bool) -> void:
+	_finale_or_endless_cap_active = active
+	_apply_night_pressure_profile()
+
+
+func is_finale_or_endless_cap_active() -> bool:
+	return _finale_or_endless_cap_active
+
+
+func set_dawn_auto_heal_hull(amount: int) -> void:
+	_dawn_auto_heal_hull = maxi(amount, 0)
+
+
+func get_dawn_auto_heal_hull() -> int:
+	return _dawn_auto_heal_hull
+
+
 func _end_night() -> void:
 	_running = false
 	EventBus.night_report.emit(_repairs, _survived)
-	# 过夜自动回血：熬过一整夜进入结算时，船体未满则自动 +1；
-	# 但本次黎明若已发生有效泡水实伤，则跳过回血，保证一次黎明只有一次伤害事务。
+	# 过夜自动回血：仅当难度允许 dawn_auto_heal_hull > 0 且黎明未发生有效泡水实伤时回血。
 	var real_dawn_damage: bool = _dawn_flood_real_damage
-	if _dynamic_hull and not voyage_frozen and _hull < _hull_max and not real_dawn_damage:
-		_hull = mini(_hull + 1, _hull_max)
+	if _dynamic_hull and not voyage_frozen and _dawn_auto_heal_hull > 0 and _hull < _hull_max and not real_dawn_damage:
+		_hull = mini(_hull + _dawn_auto_heal_hull, _hull_max)
 		EventBus.hull_changed.emit(_hull, _hull_max)
 
 

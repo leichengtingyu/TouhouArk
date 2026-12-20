@@ -36,7 +36,7 @@
         {
           "id": "install_artisan_waterproof_wedges",
           "label": "把艺术品级防水木楔全装上船壳",
-          "effect_hint": "废料 -10 · 船体耐久 +28 · 今夜全船修补耗时 -0.35s",
+          "effect_hint": "废料 -10 · 船体耐久 +3 · 今夜全船修补耗时 -0.35s",
           "conditions": [
             {
               "type": "min_scrap",
@@ -56,7 +56,7 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 28
+                "delta": 3
               }
             },
             {
@@ -72,7 +72,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "把艺术品级防水木楔全装上船壳：废料 -10，船体耐久 +28，今夜全船修补耗时 -0.35s"
+                "message": "把艺术品级防水木楔全装上船壳：废料 -10，船体耐久 +3，今夜全船修补耗时 -0.35s"
               }
             }
           ]

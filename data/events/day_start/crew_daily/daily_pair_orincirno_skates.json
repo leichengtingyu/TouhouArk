@@ -30,7 +30,7 @@
         {
           "id": "smash_blocked_firewood_at_speed",
           "label": "趁极速冲撞把堵门杂木全撞散",
-          "effect_hint": "废料 +22 · 船体耐久 -6",
+          "effect_hint": "废料 +22 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -43,13 +43,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -6
+                "delta": -1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "趁极速冲撞把堵门杂木全撞散：废料 +22，撞裂护栏耐久 -6"
+                "message": "趁极速冲撞把堵门杂木全撞散：废料 +22，撞裂护栏耐久 -1"
               }
             }
           ]
@@ -88,14 +88,14 @@
         {
           "id": "sweep_ice_into_lower_hold",
           "label": "叫停两人把冰片扫进底舱制冷",
-          "effect_hint": "船体耐久 +10 · 今夜全船排水效率 +10%",
+          "effect_hint": "船体耐久 +1 · 今夜全船排水效率 +10%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 10
+                "delta": 1
               }
             },
             {
@@ -111,7 +111,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "叫停两人把冰片扫进底舱制冷：船体耐久 +10，今夜全船排水效率 +10%"
+                "message": "叫停两人把冰片扫进底舱制冷：船体耐久 +1，今夜全船排水效率 +10%"
               }
             }
           ]

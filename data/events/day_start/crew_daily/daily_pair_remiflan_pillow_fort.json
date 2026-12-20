@@ -15,37 +15,53 @@
       "conditions": [
         {
           "type": "crew_onboard",
-          "params": { "card_id": "remilia" }
+          "params": {
+            "card_id": "remilia"
+          }
         },
         {
           "type": "crew_onboard",
-          "params": { "card_id": "flandre" }
+          "params": {
+            "card_id": "flandre"
+          }
         }
       ],
       "options": [
         {
           "id": "wedge_the_cushions",
           "label": "把厚坐垫塞进木板缝，当成减震挡水层",
-          "effect_hint": "废料 -4 · 今夜全船进水速率 -12%",
+          "effect_hint": "废料 -4 · 今夜破洞进水速率 -12%",
           "conditions": [
             {
               "type": "min_scrap",
-              "params": { "amount": 4 }
+              "params": {
+                "amount": 4
+              }
             }
           ],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": -4 }
+              "params": {
+                "amount": -4
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.12,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "坐垫塞缝：废料 -4，今夜进水减缓" }
+              "params": {
+                "message": "坐垫塞缝：废料 -4，今夜进水减缓"
+              }
             }
           ]
         },
@@ -58,11 +74,15 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 8 }
+              "params": {
+                "amount": 8
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "充公木箱：废料 +8" }
+              "params": {
+                "message": "充公木箱：废料 +8"
+              }
             }
           ]
         },
@@ -73,26 +93,44 @@
           "conditions": [
             {
               "type": "min_scrap",
-              "params": { "amount": 6 }
+              "params": {
+                "amount": 6
+              }
             }
           ],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": -6 }
+              "params": {
+                "amount": -6
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.2, "duration_days": 1 }
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.2,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "全舱坐垫工程：废料 -6，今夜排水与抢修双升" }
+              "params": {
+                "message": "全舱坐垫工程：废料 -6，今夜排水与抢修双升"
+              }
             }
           ]
         }

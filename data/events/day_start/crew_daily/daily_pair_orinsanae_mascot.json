@@ -99,20 +99,20 @@
         {
           "id": "dismantle_stall_patch_hull",
           "label": "撤掉草台摊位省点木头补船",
-          "effect_hint": "船体耐久 +10",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 10
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "撤掉草台摊位省点木头补船：船体耐久 +10"
+                "message": "撤掉草台摊位省点木头补船：船体耐久 +1"
               }
             }
           ]

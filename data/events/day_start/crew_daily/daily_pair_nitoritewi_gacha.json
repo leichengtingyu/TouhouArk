@@ -89,20 +89,20 @@
         {
           "id": "opt_3",
           "label": "低价收走她们准备的垫脚木盒",
-          "effect_hint": "船体耐久 +12",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 12
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "低价收走她们准备的垫脚木盒：船体耐久 +12"
+                "message": "低价收走她们准备的垫脚木盒：船体耐久 +1"
               }
             }
           ]

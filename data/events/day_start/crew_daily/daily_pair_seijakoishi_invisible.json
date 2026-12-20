@@ -30,7 +30,7 @@
         {
           "id": "opt_1",
           "label": "顺藤摸瓜搜出被藏起的铜件",
-          "effect_hint": "废料 +26 · 船体耐久 -7",
+          "effect_hint": "废料 +26 · 船体耐久 -2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -43,13 +43,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -7
+                "delta": -2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "顺藤摸瓜搜出被藏起的铜件：废料 +26，但船体松动耐久 -7"
+                "message": "顺藤摸瓜搜出被藏起的铜件：废料 +26，但船体松动耐久 -2"
               }
             }
           ]
@@ -57,20 +57,20 @@
         {
           "id": "opt_2",
           "label": "趁没闯大祸赶紧拧紧木梁",
-          "effect_hint": "船体耐久 +16",
+          "effect_hint": "船体耐久 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 16
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "趁没闯大祸赶紧拧紧木梁：船体耐久 +16"
+                "message": "趁没闯大祸赶紧拧紧木梁：船体耐久 +2"
               }
             }
           ]

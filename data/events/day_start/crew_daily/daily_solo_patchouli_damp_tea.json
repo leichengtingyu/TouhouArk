@@ -24,7 +24,7 @@
         {
           "id": "opt_1",
           "label": "拨点干柴帮她烘暖茶炉",
-          "effect_hint": "废料 -6 · 今夜全船进水速率 -20%",
+          "effect_hint": "废料 -6 · 今夜破洞进水速率 -20%",
           "conditions": [
             {
               "type": "min_scrap",
@@ -46,7 +46,7 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
+                "op": "MULT",
                 "value": -0.2,
                 "duration_days": 1
               }
@@ -54,7 +54,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "拨点干柴帮她烘暖茶炉：废料 -6，今夜全船进水速率 -20%"
+                "message": "拨点干柴帮她烘暖茶炉：废料 -6，今夜破洞进水速率 -20%"
               }
             }
           ]
@@ -83,20 +83,20 @@
         {
           "id": "opt_3",
           "label": "安静陪坐恢复船员心态",
-          "effect_hint": "船体耐久 +10",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 10
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "安静陪坐恢复船员心态：船体耐久 +10"
+                "message": "安静陪坐恢复船员心态：船体耐久 +1"
               }
             }
           ]

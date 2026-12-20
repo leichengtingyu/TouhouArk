@@ -452,8 +452,9 @@ func _collect_rows() -> Array[Dictionary]:
 		"detail": "按格数加权计算"})
 
 	var leak_rate: float = flood.get_effective_leak_inflow_rate() if flood != null else 0.0
+	var min_leak: float = flood.get_min_effective_leak_inflow_rate() if flood != null else 1.375
 	var raw_leak: float = shared_stack.evaluate(2.5, &"leak_inflow_rate") if shared_stack != null else 2.5
-	var leak_clamp: String = " [护栏生效：下限 0.5%/s]" if raw_leak < 0.5 else ""
+	var leak_clamp: String = " [护栏生效：下限 %.2f%%/s]" % min_leak if raw_leak < min_leak else ""
 	rows.append({"group": "水密", "index": 6, "name": "进水速率", "value": "%.2f %%/s" % leak_rate,
 		"detail": _format_modifier_entries(shared_stack, &"leak_inflow_rate", 2.5, leak_rate, leak_clamp)})
 
@@ -472,10 +473,11 @@ func _collect_rows() -> Array[Dictionary]:
 	rows.append({"group": "水密", "index": 7, "name": "泵盘点", "value": "生效 %d / 待机 %d / 异常 %d" % [eff_pumps, red_pumps, fault_pumps],
 		"detail": "单舱生效泵上限 1 台"})
 
-	var pump_eff: float = flood.get_stat(&"pump_efficiency", 1.0) if flood != null else 1.0
-	var pump_clamp: String = " [护栏生效：下限 0]" if pump_eff < 0.0 else ""
-	rows.append({"group": "水密", "index": 8, "name": "泵效乘区", "value": "×%.2f" % maxf(pump_eff, 0.0),
-		"detail": _format_modifier_entries(shared_stack, &"pump_efficiency", 1.0, maxf(pump_eff, 0.0), pump_clamp)})
+	var raw_pump_eff: float = flood.get_stat(&"pump_efficiency", 1.0) if flood != null else 1.0
+	var pump_eff: float = flood.get_effective_pump_efficiency_multiplier() if flood != null else clampf(raw_pump_eff, 0.0, 1.55)
+	var pump_clamp: String = " [护栏生效：下限 0]" if raw_pump_eff < 0.0 else (" [护栏生效：上限 ×1.55]" if raw_pump_eff > 1.55 else "")
+	rows.append({"group": "水密", "index": 8, "name": "泵效乘区", "value": "×%.2f" % pump_eff,
+		"detail": _format_modifier_entries(shared_stack, &"pump_efficiency", 1.0, pump_eff, pump_clamp)})
 
 	var dawn_drain: float = flood.dawn_drain_ratio() if flood != null else 0.6
 	rows.append({"group": "水密", "index": 9, "name": "黎明排水比 / 泡水伤", "value": "%.0f%% / 1 点" % (dawn_drain * 100.0),
@@ -489,8 +491,9 @@ func _collect_rows() -> Array[Dictionary]:
 
 	# ── 组 3：电力（4 行）──
 	var trip_pct: float = flood.get_effective_power_trip_threshold_pct() if flood != null else 65.0
+	var trip_cap: float = flood.get_power_trip_threshold_cap_pct() if flood != null else 80.0
 	var raw_trip: float = shared_stack.evaluate(65.0, &"power_trip_threshold_pct") if shared_stack != null else 65.0
-	var trip_clamp: String = " [护栏生效：20~95%]" if (raw_trip < 20.0 or raw_trip > 95.0) else ""
+	var trip_clamp: String = " [护栏生效：20~%.0f%%]" % trip_cap if (raw_trip < 20.0 or raw_trip > trip_cap) else ""
 	rows.append({"group": "电力", "index": 11, "name": "跳闸阈值 / 安全裕度", "value": "%.0f%%" % trip_pct,
 		"detail": _format_modifier_entries(shared_stack, &"power_trip_threshold_pct", 65.0, trip_pct, trip_clamp)})
 

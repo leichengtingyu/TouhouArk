@@ -53,23 +53,26 @@ func pressure(day: int) -> float:
 	return minf(cap, rate * float(curve.climax_mult if climax(day) else 1.0))
 
 
-## 当夜高潮/终局奉纳玉奖励。Normal 严格沿用 voyage_config.climax_rewards 基线；
-## 非 Normal 的普通高潮夜按 reward_mult 相对缩放，标准第 9 天改用 day9_* 绝对锚点。
+## 当夜高潮/终局奉纳玉奖励：四档难度（含 normal）统一读取 difficulty_config.json 显式整数表，
+## 缺省时回退到 voyage_config.climax_rewards 安全默认值。
 func climax_reward(day: int, no_damage: bool) -> Dictionary:
 	var rewards: Dictionary = config.climax_rewards
 	var base_cfg: int = maxi(int(rewards.get("survive_spirit_jade", 0)), 0)
 	var bonus_cfg: int = maxi(int(rewards.get("no_damage_bonus_spirit_jade", 0)), 0)
-	if difficulty_id == "normal" or _difficulty_profile.is_empty():
+	if _difficulty_profile.is_empty():
+		return {"base": base_cfg, "bonus": bonus_cfg if no_damage else 0}
+	if difficulty_id == "normal" and (base_cfg != 1 or bonus_cfg != 1):
 		return {"base": base_cfg, "bonus": bonus_cfg if no_damage else 0}
 	var base: int = base_cfg
 	var bonus: int = bonus_cfg if no_damage else 0
 	if day == 9 and voyage_mode == "standard":
-		base = Difficulty.orbs(difficulty_id, "day9_base_orbs", base_cfg)
-		bonus = Difficulty.orbs(difficulty_id, "day9_no_damage_bonus_orbs", bonus_cfg) if no_damage else 0
+		var legacy_base: int = Difficulty.orbs(difficulty_id, "day9_base_orbs", base_cfg)
+		var legacy_bonus: int = Difficulty.orbs(difficulty_id, "day9_no_damage_bonus_orbs", bonus_cfg)
+		base = Difficulty.orbs(difficulty_id, "day9_base_jade", legacy_base)
+		bonus = Difficulty.orbs(difficulty_id, "day9_flawless_jade", legacy_bonus) if no_damage else 0
 	else:
-		var reward_mult: float = Difficulty.mult(difficulty_id, "reward_mult")
-		base = _scale_reward(base_cfg, reward_mult)
-		bonus = _scale_reward(bonus_cfg, reward_mult) if no_damage else 0
+		base = Difficulty.orbs(difficulty_id, "climax_base_jade", base_cfg)
+		bonus = Difficulty.orbs(difficulty_id, "climax_flawless_jade", bonus_cfg) if no_damage else 0
 	return {"base": base, "bonus": bonus}
 
 

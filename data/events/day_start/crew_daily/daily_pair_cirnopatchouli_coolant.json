@@ -30,7 +30,7 @@
         {
           "id": "opt_1",
           "label": "趁机冻住甲板小渗缝",
-          "effect_hint": "今夜全船进水速率 -20% · 今夜全船修补耗时 +0.15s",
+          "effect_hint": "今夜破洞进水速率 -20% · 今夜全船修补耗时 +0.15s",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -39,7 +39,7 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
+                "op": "MULT",
                 "value": -0.2,
                 "duration_days": 1
               }
@@ -57,7 +57,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "趁机冻住甲板小渗缝：今夜全船进水速率 -20%，修补效率微降耗时 +0.15s"
+                "message": "趁机冻住甲板小渗缝：今夜破洞进水速率 -20%，修补效率微降耗时 +0.15s"
               }
             }
           ]
@@ -86,7 +86,7 @@
         {
           "id": "opt_3",
           "label": "赶紧搬暖炉给帕秋莉化冰",
-          "effect_hint": "废料 -6 · 船体耐久 +14",
+          "effect_hint": "废料 -6 · 船体耐久 +2",
           "conditions": [
             {
               "type": "min_scrap",
@@ -106,13 +106,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 14
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "赶紧搬暖炉给帕秋莉化冰：废料 -6，船体耐久 +14"
+                "message": "赶紧搬暖炉给帕秋莉化冰：废料 -6，船体耐久 +2"
               }
             }
           ]

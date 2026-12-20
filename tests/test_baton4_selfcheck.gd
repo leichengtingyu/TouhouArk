@@ -111,10 +111,10 @@ func _test_difficulty_config_and_runtime() -> void:
 		and int(normal.get("day9_no_damage_bonus_orbs", -1)) == 1,
 		"Normal difficulty stays the 1.00x identity baseline")
 	var expected := {
-		"easy": {"scrap": 27, "night": 51.0, "leak": 1.875, "sink": 0.80, "cap": 1.45, "base": 1, "bonus": 0, "ordinary": 0},
-		"normal": {"scrap": 20, "night": 60.0, "leak": 2.5, "sink": 1.00, "cap": 1.80, "base": 1, "bonus": 1, "ordinary": 1},
-		"hard": {"scrap": 18, "night": 66.0, "leak": 3.125, "sink": 1.15, "cap": 2.10, "base": 2, "bonus": 1, "ordinary": 2},
-		"lunatic": {"scrap": 16, "night": 72.0, "leak": 3.625, "sink": 1.30, "cap": 2.50, "base": 3, "bonus": 1, "ordinary": 2},
+		"easy": {"scrap": 27, "night": 51.0, "leak": 1.875, "sink": 0.80, "cap": 1.45, "base": 1, "bonus": 0, "climax_base": 1, "climax_bonus": 0},
+		"normal": {"scrap": 20, "night": 60.0, "leak": 2.5, "sink": 1.00, "cap": 1.80, "base": 1, "bonus": 1, "climax_base": 1, "climax_bonus": 1},
+		"hard": {"scrap": 18, "night": 66.0, "leak": 3.125, "sink": 1.15, "cap": 2.10, "base": 2, "bonus": 1, "climax_base": 2, "climax_bonus": 1},
+		"lunatic": {"scrap": 16, "night": 72.0, "leak": 3.625, "sink": 1.30, "cap": 2.50, "base": 3, "bonus": 1, "climax_base": 2, "climax_bonus": 2},
 	}
 	for id: String in Difficulty.order():
 		var want: Dictionary = expected[id]
@@ -137,9 +137,9 @@ func _test_difficulty_config_and_runtime() -> void:
 		var damaged: Dictionary = g.voyage.climax_reward(9, false)
 		_check(int(damaged.get("bonus", -1)) == 0, "%s day-9 no-damage bonus withheld when damaged" % id)
 		var ordinary: Dictionary = g.voyage.climax_reward(3, true)
-		_check(int(ordinary.get("base", -1)) == int(want["ordinary"])
-			and int(ordinary.get("bonus", -1)) == int(want["ordinary"]),
-			"%s ordinary climax reward scales by reward_mult" % id)
+		_check(int(ordinary.get("base", -1)) == int(want["climax_base"])
+			and int(ordinary.get("bonus", -1)) == int(want["climax_bonus"]),
+			"%s ordinary climax reward matches explicit difficulty table" % id)
 		# 夜长倍率、危机刷新倍率与无尽曲线。
 		g._cycle.force_next_phase()
 		var interval: float = g._hazards.get_spawn_interval()

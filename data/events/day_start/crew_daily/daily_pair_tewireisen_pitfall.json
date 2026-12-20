@@ -30,7 +30,7 @@
         {
           "id": "fish_wreck_wood_from_breach",
           "label": "顺着破洞捞一网涌进来的深海沉木",
-          "effect_hint": "废料 +22 · 船体耐久 -8 · 今夜全船排水效率 -10%",
+          "effect_hint": "废料 +22 · 船体耐久 -2 · 今夜全船排水效率 -10%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -43,7 +43,7 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -8
+                "delta": -2
               }
             },
             {
@@ -59,7 +59,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "顺着破洞捞起一网深海沉木：废料 +22，船体耐久 -8，轻微浸水，今夜全船排水效率 -10%"
+                "message": "顺着破洞捞起一网深海沉木：废料 +22，船体耐久 -2，轻微浸水，今夜全船排水效率 -10%"
               }
             }
           ]
@@ -67,14 +67,14 @@
         {
           "id": "wedge_tewi_to_plug_hole",
           "label": "赶紧抓帝来拿木楔死堵破洞",
-          "effect_hint": "船体耐久 +12 · 今夜全船修补耗时 -0.20s",
+          "effect_hint": "船体耐久 +1 · 今夜全船修补耗时 -0.20s",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 12
+                "delta": 1
               }
             },
             {
@@ -90,7 +90,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "抓帝来拿木楔死堵破洞：船体耐久 +12，今夜全船修补耗时 -0.20s"
+                "message": "抓帝来拿木楔死堵破洞：船体耐久 +1，今夜全船修补耗时 -0.20s"
               }
             }
           ]

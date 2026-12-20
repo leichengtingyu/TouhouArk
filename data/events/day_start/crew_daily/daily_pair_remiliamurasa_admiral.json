@@ -30,7 +30,7 @@
         {
           "id": "opt_1",
           "label": "顺着村纱绕开巨浪暗礁",
-          "effect_hint": "今夜全船进水速率 -20%",
+          "effect_hint": "今夜破洞进水速率 -15%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -39,15 +39,15 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
-                "value": -0.2,
+                "op": "MULT",
+                "value": -0.15,
                 "duration_days": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "顺着村纱绕开巨浪暗礁：今夜全船进水速率 -20%"
+                "message": "顺着村纱绕开巨浪暗礁：今夜破洞进水速率 -15%"
               }
             }
           ]
@@ -55,7 +55,7 @@
         {
           "id": "opt_2",
           "label": "让蕾米掌舵强行抄近路捞浮木",
-          "effect_hint": "废料 +22 · 船体耐久 -7",
+          "effect_hint": "废料 +22 · 船体耐久 -2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -68,13 +68,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -7
+                "delta": -2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "让蕾米掌舵强行抄近路捞浮木：废料 +22，磕碰耐久 -7"
+                "message": "让蕾米掌舵强行抄近路捞浮木：废料 +22，磕碰耐久 -2"
               }
             }
           ]
@@ -82,20 +82,20 @@
         {
           "id": "opt_3",
           "label": "锁死舵轮共同保稳",
-          "effect_hint": "船体耐久 +14",
+          "effect_hint": "船体耐久 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 14
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "锁死舵轮共同保稳：船体耐久 +14"
+                "message": "锁死舵轮共同保稳：船体耐久 +2"
               }
             }
           ]

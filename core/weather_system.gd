@@ -227,6 +227,9 @@ func activate_night(day: int = -1) -> bool:
 		var hazard_rng: RandomNumberGenerator = create_domain_rng(_run_seed, _current_day, "hazards_night")
 		_hazards.set_rng_seed(hazard_rng.seed)
 
+	if _flood != null:
+		_flood.set_weather_power_trip_cap_pct(float(card.get("power_trip_threshold_cap_pct", 0.0)))
+
 	var chips: Array = card.get("chips", []) as Array
 	for chip_index: int in range(chips.size()):
 		var chip_var: Variant = chips[chip_index]
@@ -271,6 +274,8 @@ func deactivate_night() -> void:
 		or not _applied_hazard_sources.is_empty() or not _applied_bias_sources.is_empty() \
 		or not _applied_roof_inflow_sources.is_empty()
 	_clear_applied_effects()
+	if _flood != null:
+		_flood.set_weather_power_trip_cap_pct(0.0)
 	_chip_runtimes.clear()
 	_is_active = false
 	_active_card_id = &""

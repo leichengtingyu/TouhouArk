@@ -105,20 +105,20 @@
         {
           "id": "patch_leaks_in_good_mood",
           "label": "趁气氛和睦顺手修补船底漏缝",
-          "effect_hint": "船体耐久 +22",
+          "effect_hint": "船体耐久 +3",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 22
+                "delta": 3
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "趁气氛和睦顺手修补船底漏缝：船体耐久 +22"
+                "message": "趁气氛和睦顺手修补船底漏缝：船体耐久 +3"
               }
             }
           ]

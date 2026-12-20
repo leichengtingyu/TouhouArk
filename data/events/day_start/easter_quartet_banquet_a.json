@@ -13,11 +13,36 @@
 			"illustration_key": "evt_easter_quartet_banquet_a",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "crew_onboard", "params": { "card_id": "remilia" } },
-				{ "type": "crew_onboard", "params": { "card_id": "flandre" } },
-				{ "type": "crew_onboard", "params": { "card_id": "satori" } },
-				{ "type": "crew_onboard", "params": { "card_id": "koishi" } },
-				{ "type": "flag_not_set", "params": { "flag": "easter_scarlet_komeiji_banquet_seen" } }
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "remilia"
+					}
+				},
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "flandre"
+					}
+				},
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "satori"
+					}
+				},
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "koishi"
+					}
+				},
+				{
+					"type": "flag_not_set",
+					"params": {
+						"flag": "easter_scarlet_komeiji_banquet_seen"
+					}
+				}
 			],
 			"options": [
 				{
@@ -47,14 +72,25 @@
 								"duration_days": 3
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "举杯痛饮西洋大餐：3 天内修补提速，泵效 +14%" } },
-						{ "type": "set_flag", "params": { "flag": "easter_scarlet_komeiji_banquet_seen", "value": true } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "举杯痛饮西洋大餐：3 天内修补提速，泵效 +14%"
+							}
+						},
+						{
+							"type": "set_flag",
+							"params": {
+								"flag": "easter_scarlet_komeiji_banquet_seen",
+								"value": true
+							}
+						}
 					]
 				},
 				{
 					"id": "toast_two_families",
 					"label": "趁着星月静好，敬红魔与地灵两家一杯镇海祝酒",
-					"effect_hint": "3 天内全船进水速率 -15% · 3 天内全船跳闸阈值 +12.0%",
+					"effect_hint": "3 天内破洞进水速率 -10% · 3 天内全船跳闸阈值 +12.0%",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
@@ -63,8 +99,8 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
-								"value": -0.15,
+								"op": "MULT",
+								"value": -0.1,
 								"duration_days": 3
 							}
 						},
@@ -78,8 +114,19 @@
 								"duration_days": 3
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "镇海祝酒敬两家：3 天内进水速率 -15%，跳闸阈值 +12%" } },
-						{ "type": "set_flag", "params": { "flag": "easter_scarlet_komeiji_banquet_seen", "value": true } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "镇海祝酒敬两家：3 天内破洞进水速率 -10%，跳闸阈值 +12%"
+							}
+						},
+						{
+							"type": "set_flag",
+							"params": {
+								"flag": "easter_scarlet_komeiji_banquet_seen",
+								"value": true
+							}
+						}
 					]
 				},
 				{
@@ -89,10 +136,31 @@
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 14 } },
-						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
-						{ "type": "emit_toast", "params": { "message": "收好西洋硬木与镇桌信物：废料 +14，奉纳玉 +1" } },
-						{ "type": "set_flag", "params": { "flag": "easter_scarlet_komeiji_banquet_seen", "value": true } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 14
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "收好西洋硬木与镇桌信物：废料 +14，奉纳玉 +1"
+							}
+						},
+						{
+							"type": "set_flag",
+							"params": {
+								"flag": "easter_scarlet_komeiji_banquet_seen",
+								"value": true
+							}
+						}
 					]
 				}
 			]

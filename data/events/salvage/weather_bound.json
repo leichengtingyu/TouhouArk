@@ -71,7 +71,7 @@
 				{
 					"id": "force_open_offering",
 					"label": "冒雷强撬供奉暗格",
-					"effect_hint": "船体 -1 · 奉纳玉 +1",
+					"effect_hint": "船体 -1 · 奉纳玉 +1 · 今夜跳闸阈值 -10%",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
@@ -85,6 +85,16 @@
 							"type": "add_spirit_jade",
 							"params": {
 								"amount": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": -10.0,
+								"duration_days": 1
 							}
 						}
 					]
@@ -238,7 +248,7 @@
 				{
 					"id": "scrape_for_jade",
 					"label": "贴礁硬拽铁木箱",
-					"effect_hint": "船体 -1 · 奉纳玉 +1",
+					"effect_hint": "船体 -1 · 奉纳玉 +1 · 今夜破洞进水速率 +15%",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
@@ -252,6 +262,16 @@
 							"type": "add_spirit_jade",
 							"params": {
 								"amount": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": 0.15,
+								"duration_days": 1
 							}
 						}
 					]
@@ -282,7 +302,7 @@
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
 								"op": "MULT",
-								"value": 0.10,
+								"value": 0.1,
 								"duration_days": 1
 							}
 						}

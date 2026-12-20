@@ -13,52 +13,90 @@
 			"illustration_key": "evt_enc_swap_remilia_koishi",
 			"speaker_card_id": "remilia",
 			"conditions": [
-				{ "type": "crew_not_onboard", "params": { "card_id": "remilia" } },
-				{ "type": "crew_not_onboard", "params": { "card_id": "koishi" } }
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "remilia"
+					}
+				},
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "koishi"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "take_the_sealed_timber",
 					"label": "憋笑假装什么都没看见，收下大小姐甩来的封口红木料",
 					"effect_hint": "废料 +12",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 12 } },
-						{ "type": "emit_toast", "params": { "message": "收下封口红木料：废料 +12" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 12
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "收下封口红木料：废料 +12"
+							}
+						}
 					]
 				},
 				{
 					"id": "distract_koishi_with_toys",
 					"label": "主动帮崩溃的大小姐拿西洋木玩具引开恋恋",
-					"effect_hint": "废料 -5 · 奉纳玉 +1 · 今夜全船进水速率 -12%",
+					"effect_hint": "废料 -5 · 奉纳玉 +1 · 今夜破洞进水速率 -12%",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 5 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 5
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -5 } },
-						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -5
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.12,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "木玩具引开跟屁虫：奉纳玉 +1，今夜进水速率 -12%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "木玩具引开跟屁虫：奉纳玉 +1，今夜破洞进水速率 -12%"
+							}
+						}
 					]
 				},
 				{
 					"id": "catch_a_dose_of_fate",
 					"label": "顺势沾一点大小姐急躁时溢出的“命运庇护”",
-					"effect_hint": "2 天内全船进水速率 -15% · 2 天内全船跳闸阈值 +10.0%",
-					"conditions": [
-					],
+					"effect_hint": "2 天内破洞进水速率 -12% · 2 天内全船跳闸阈值 +10.0%",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -66,8 +104,8 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
-								"value": -0.15,
+								"op": "MULT",
+								"value": -0.12,
 								"duration_days": 2
 							}
 						},
@@ -81,7 +119,12 @@
 								"duration_days": 2
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "沾到一点命运庇护：2 天内进水速率 -15%，跳闸阈值 +10%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "沾到一点命运庇护：2 天内破洞进水速率 -12%，跳闸阈值 +10%"
+							}
+						}
 					]
 				}
 			]

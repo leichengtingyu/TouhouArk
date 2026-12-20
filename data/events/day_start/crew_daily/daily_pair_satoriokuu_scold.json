@@ -30,14 +30,14 @@
         {
           "id": "use_leftover_heat_to_dry_cabin",
           "label": "顺便借余温把船舱彻底烘干",
-          "effect_hint": "船体耐久 +6 · 今夜全船排水效率 +25%",
+          "effect_hint": "船体耐久 +1 · 今夜全船排水效率 +25%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 6
+                "delta": 1
               }
             },
             {
@@ -53,7 +53,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "借余温把船舱彻底烘干：船体耐久 +6，今夜全船排水效率 +25%"
+                "message": "借余温把船舱彻底烘干：船体耐久 +1，今夜全船排水效率 +25%"
               }
             }
           ]

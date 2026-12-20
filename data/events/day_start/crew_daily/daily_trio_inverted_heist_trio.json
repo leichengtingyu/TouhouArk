@@ -36,7 +36,7 @@
         {
           "id": "raid_hidden_stashes",
           "label": "顺藤摸瓜抄底两人私房暗格",
-          "effect_hint": "废料 +34 · 船体耐久 -8",
+          "effect_hint": "废料 +34 · 船体耐久 -2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -49,13 +49,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -8
+                "delta": -2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "顺藤摸瓜抄底两人私房暗格：废料 +34，闹腾过头船体震损耐久 -8"
+                "message": "顺藤摸瓜抄底两人私房暗格：废料 +34，闹腾过头船体震损耐久 -2"
               }
             }
           ]
@@ -63,14 +63,14 @@
         {
           "id": "fill_leaks_with_loot_as_penance",
           "label": "要求三人把废料全填进漏洞赎罪",
-          "effect_hint": "船体耐久 +24 · 今夜全船修补耗时 -0.20s",
+          "effect_hint": "船体耐久 +2 · 今夜全船修补耗时 -0.20s",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 24
+                "delta": 2
               }
             },
             {
@@ -86,7 +86,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "要求三人把废料全填进漏洞赎罪：船体耐久 +24，今夜全船修补耗时 -0.20s"
+                "message": "要求三人把废料全填进漏洞赎罪：船体耐久 +2，今夜全船修补耗时 -0.20s"
               }
             }
           ]

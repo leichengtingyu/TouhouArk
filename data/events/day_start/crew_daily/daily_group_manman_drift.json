@@ -24,20 +24,20 @@
         {
           "id": "hold_the_barrels_tight",
           "label": "让所有人抱紧木桶别散开",
-          "effect_hint": "船体耐久 +8",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 8
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "全员抱紧木桶：船体耐久 +8"
+                "message": "全员抱紧木桶：船体耐久 +1"
               }
             }
           ]

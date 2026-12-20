@@ -21,21 +21,37 @@
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
-                        {
+            {
               "type": "add_scrap",
-              "params": { "amount": 3 }
+              "params": {
+                "amount": 3
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.3, "duration_days": 1 }
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.3,
+                "duration_days": 1
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "分汤驱寒：废料 +3，今夜抢修与排水双升" }
+              "params": {
+                "message": "分汤驱寒：废料 +3，今夜抢修与排水双升"
+              }
             }
           ]
         },
@@ -48,41 +64,59 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 9 }
+              "params": {
+                "amount": 9
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "药材入库：废料 +9" }
+              "params": {
+                "message": "药材入库：废料 +9"
+              }
             }
           ]
         },
         {
           "id": "smoke_the_hold",
           "label": "用药材给全船做一轮驱寒熏舱",
-          "effect_hint": "废料 -3 · 奉纳玉 +1 · 今夜全船进水速率 -10%",
+          "effect_hint": "废料 -3 · 奉纳玉 +1 · 今夜破洞进水速率 -10%",
           "conditions": [
             {
               "type": "min_scrap",
-              "params": { "amount": 3 }
+              "params": {
+                "amount": 3
+              }
             }
           ],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": -3 }
+              "params": {
+                "amount": -3
+              }
             },
             {
               "type": "add_spirit_jade",
-              "params": { "amount": 1 }
+              "params": {
+                "amount": 1
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.1, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.1,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "驱寒熏舱：废料 -3，奉纳玉 +1，今夜进水减缓" }
+              "params": {
+                "message": "驱寒熏舱：废料 -3，奉纳玉 +1，今夜进水减缓"
+              }
             }
           ]
         }

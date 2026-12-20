@@ -118,7 +118,7 @@
         {
           "id": "opt_3",
           "label": "拆两人系木桶的麻绳换木板",
-          "effect_hint": "废料 +18 · 船体耐久 -7",
+          "effect_hint": "废料 +18 · 船体耐久 -2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -131,13 +131,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -7
+                "delta": -2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "拆两人系木桶的麻绳换木板：废料 +18，惹怒巫女被符风擦伤耐久 -7"
+                "message": "拆两人系木桶的麻绳换木板：废料 +18，惹怒巫女被符风擦伤耐久 -2"
               }
             }
           ]

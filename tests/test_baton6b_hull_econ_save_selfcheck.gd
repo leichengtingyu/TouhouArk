@@ -469,19 +469,19 @@ func _test_paid_scrap_full_paths() -> void:
 	_check("拆除普通家具按实付退1且不乘 scrap_gain_mult",
 		controller.remove_at(Vector2i(4, 8)) and econ.get_scrap() == before + 1)
 
-	# 电源（应急蓄电柜）：原价10 → 报价5；拆后退5
+	# 电源（应急蓄电柜）：原价18 → 报价9；拆后退9
 	controller.select_block(&"emergency_capacitor_1x1")
 	var pv_power: Dictionary = controller.get_preview_state(Vector2i(4, 8))
-	_check("电源家具悬停预览报价5", int(pv_power.get("cost", -1)) == 5)
+	_check("电源家具悬停预览报价9", int(pv_power.get("cost", -1)) == 9)
 	before = econ.get_scrap()
-	_check("折扣建造电源扣实付5", controller.place_at(Vector2i(4, 8)) and econ.get_scrap() == before - 5)
+	_check("折扣建造电源扣实付9", controller.place_at(Vector2i(4, 8)) and econ.get_scrap() == before - 9)
 	var occ_power: GridModel.Occupant = grid.get_occupant_at(Vector2i(4, 8))
-	_check("电源家具写入 paid_scrap=5", occ_power != null and occ_power.paid_scrap == 5)
+	_check("电源家具写入 paid_scrap=9", occ_power != null and occ_power.paid_scrap == 9)
 	var remove_power: Dictionary = controller._removal_info_at(Vector2i(4, 8))
-	_check("电源拆除预览按实付显示退款5", int(remove_power.get("refund", -1)) == 5)
+	_check("电源拆除预览按实付显示退款9", int(remove_power.get("refund", -1)) == 9)
 	before = econ.get_scrap()
-	_check("拆除电源按实付退5且不乘 scrap_gain_mult",
-		controller.remove_at(Vector2i(4, 8)) and econ.get_scrap() == before + 5)
+	_check("拆除电源按实付退9且不乘 scrap_gain_mult",
+		controller.remove_at(Vector2i(4, 8)) and econ.get_scrap() == before + 9)
 
 	# 甲板横向扩建：Segment.cost 保存实付；拆按实付×0.8
 	var base_expand: int = ops.get_cost_expand(3)

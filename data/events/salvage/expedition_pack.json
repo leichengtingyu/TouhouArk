@@ -17,13 +17,38 @@
 				{
 					"id": "haul_copper_box",
 					"label": "顶着暗流硬拽水下铜奉纳匣",
-					"effect_hint": "船体 -1 · 奉纳玉 +1（高风险换玉）",
+					"effect_hint": "船体 -1 · 奉纳玉 +1 · 今夜破洞进水速率 +15%",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "modify_hull", "params": { "delta": -1 } },
-						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
-						{ "type": "emit_toast", "params": { "message": "船底遭暗流刮伤，但捞出了 1 枚奉纳玉！" } }
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": 0.15,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "船底遭暗流刮伤，但捞出了 1 枚奉纳玉！船体耐久 -1，今夜破洞进水速率 +15%"
+							}
+						}
 					]
 				},
 				{
@@ -33,8 +58,18 @@
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "安全拆解木浮标，获得废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "安全拆解木浮标，获得废料 +7"
+							}
+						}
 					]
 				},
 				{
@@ -42,11 +77,21 @@
 					"label": "取灯油配木料涂抹电路防潮膜",
 					"effect_hint": "废料 -4 · 今夜全船跳闸阈值 +12.0%",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
@@ -57,7 +102,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "涂抹防潮灯油：今夜跳闸阈值 +12%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "涂抹防潮灯油：今夜跳闸阈值 +12%"
+							}
+						}
 					]
 				}
 			]
@@ -82,8 +132,18 @@
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 8 } },
-						{ "type": "emit_toast", "params": { "message": "稳妥回收干松木，获得废料 +8" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 8
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "稳妥回收干松木，获得废料 +8"
+							}
+						}
 					]
 				},
 				{
@@ -93,9 +153,24 @@
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 13 } },
-						{ "type": "modify_hull", "params": { "delta": -1 } },
-						{ "type": "emit_toast", "params": { "message": "船舷受撞耐久 -1，但抢回大量建材 +13" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 13
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "船舷受撞耐久 -1，但抢回大量建材 +13"
+							}
+						}
 					]
 				},
 				{
@@ -115,7 +190,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "铺设防潮油布：今夜进水速率 -15%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "铺设防潮油布：今夜进水速率 -15%"
+							}
+						}
 					]
 				}
 			]

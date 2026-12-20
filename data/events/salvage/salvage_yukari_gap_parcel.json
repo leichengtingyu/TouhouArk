@@ -15,41 +15,63 @@
       "conditions": [
         {
           "type": "min_day",
-          "params": { "day": 6 }
+          "params": {
+            "day": 6
+          }
         }
       ],
       "options": [
         {
           "id": "pay_the_shipping_fee",
           "label": "规规矩矩投几枚奉纳玉，当跨海邮费签收木盒",
-          "effect_hint": "奉纳玉 -3 · 废料 +12 · 今夜修补耗时 -0.35s · 今夜进水速率 -12%",
+          "effect_hint": "奉纳玉 -3 · 废料 +12 · 今夜修补耗时 -0.35s · 今夜破洞进水速率 -12%",
           "conditions": [
             {
               "type": "min_spirit_jade",
-              "params": { "amount": 3 }
+              "params": {
+                "amount": 3
+              }
             }
           ],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_spirit_jade",
-              "params": { "amount": -3 }
+              "params": {
+                "amount": -3
+              }
             },
             {
               "type": "add_scrap",
-              "params": { "amount": 12 }
+              "params": {
+                "amount": 12
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.35, "duration_days": 1 }
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.12,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "签收跨海包裹：奉纳玉 -3，废料 +12，今夜全船状态极佳" }
+              "params": {
+                "message": "签收跨海包裹：奉纳玉 -3，废料 +12，今夜全船状态极佳"
+              }
             }
           ]
         },
@@ -62,11 +84,15 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 5 }
+              "params": {
+                "amount": 5
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "只捡地上的麻绳木板：废料 +5" }
+              "params": {
+                "message": "只捡地上的麻绳木板：废料 +5"
+              }
             }
           ]
         },
@@ -77,26 +103,40 @@
           "conditions": [
             {
               "type": "min_spirit_jade",
-              "params": { "amount": 1 }
+              "params": {
+                "amount": 1
+              }
             }
           ],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_spirit_jade",
-              "params": { "amount": -1 }
+              "params": {
+                "amount": -1
+              }
             },
             {
               "type": "add_spirit_jade",
-              "params": { "amount": 2 }
+              "params": {
+                "amount": 2
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.14, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.14,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "系铃签收：奉纳玉净 +1，今夜排水更利" }
+              "params": {
+                "message": "系铃签收：奉纳玉净 +1，今夜排水更利"
+              }
             }
           ]
         }

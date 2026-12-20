@@ -13,19 +13,33 @@
 			"illustration_key": "evt_daily_reimu_box",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "crew_onboard", "params": { "card_id": "reimu" } }
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "reimu"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "fold_scrap_into_repair_stock",
 					"label": "把闲置边角料折成修船储备",
 					"effect_hint": "废料 +4",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 4 } },
-						{ "type": "emit_toast", "params": { "message": "边角料折成修船储备：废料 +4" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "边角料折成修船储备：废料 +4"
+							}
+						}
 					]
 				},
 				{
@@ -33,11 +47,21 @@
 					"label": "花点香火钱重画一道避雷大御札",
 					"effect_hint": "废料 -5 · 今夜全船跳闸阈值 +12.0%",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 5 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 5
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -5 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -5
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
@@ -48,15 +72,19 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "新御札贴上桅杆：今夜全船跳闸阈值 +12%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "新御札贴上桅杆：今夜全船跳闸阈值 +12%"
+							}
+						}
 					]
 				},
 				{
 					"id": "seal_bottom_with_wards",
 					"label": "趁机把所有御札集中贴在船底",
-					"effect_hint": "今夜全船进水速率 -14% · 今夜全船修补耗时 +0.25s",
-					"conditions": [
-					],
+					"effect_hint": "今夜破洞进水速率 -14% · 今夜全船修补耗时 +0.25s",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -64,7 +92,7 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.14,
 								"duration_days": 1
 							}
@@ -79,7 +107,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "御札全贴船底：今夜进水速率 -14%，但修补更费时" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "御札全贴船底：今夜破洞进水速率 -14%，但修补更费时"
+							}
+						}
 					]
 				}
 			]

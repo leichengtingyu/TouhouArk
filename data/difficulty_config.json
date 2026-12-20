@@ -13,6 +13,11 @@
 		"endless_slope_mult": 0.75,
 		"endless_cap": 1.45,
 		"reward_mult": 0.80,
+		"dawn_auto_heal_hull": 1,
+		"climax_base_jade": 1,
+		"climax_flawless_jade": 0,
+		"day9_base_jade": 1,
+		"day9_flawless_jade": 0,
 		"day9_base_orbs": 1,
 		"day9_no_damage_bonus_orbs": 0
 	},
@@ -27,6 +32,11 @@
 		"endless_slope_mult": 1.00,
 		"endless_cap": 1.80,
 		"reward_mult": 1.00,
+		"dawn_auto_heal_hull": 1,
+		"climax_base_jade": 1,
+		"climax_flawless_jade": 1,
+		"day9_base_jade": 1,
+		"day9_flawless_jade": 1,
 		"day9_base_orbs": 1,
 		"day9_no_damage_bonus_orbs": 1
 	},
@@ -41,6 +51,11 @@
 		"endless_slope_mult": 1.20,
 		"endless_cap": 2.10,
 		"reward_mult": 1.35,
+		"dawn_auto_heal_hull": 0,
+		"climax_base_jade": 2,
+		"climax_flawless_jade": 1,
+		"day9_base_jade": 2,
+		"day9_flawless_jade": 1,
 		"day9_base_orbs": 2,
 		"day9_no_damage_bonus_orbs": 1
 	},
@@ -55,6 +70,11 @@
 		"endless_slope_mult": 1.45,
 		"endless_cap": 2.50,
 		"reward_mult": 1.75,
+		"dawn_auto_heal_hull": 0,
+		"climax_base_jade": 2,
+		"climax_flawless_jade": 2,
+		"day9_base_jade": 3,
+		"day9_flawless_jade": 1,
 		"day9_base_orbs": 3,
 		"day9_no_damage_bonus_orbs": 1
 	}

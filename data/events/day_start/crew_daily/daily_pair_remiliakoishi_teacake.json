@@ -91,20 +91,20 @@
         {
           "id": "hint_remilia_to_look_under_parasol",
           "label": "委婉提醒蕾米低头看伞下",
-          "effect_hint": "船体耐久 +10",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 10
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "委婉提醒蕾米低头看伞下：两人大眼瞪小眼后打起扑克，船体耐久 +10"
+                "message": "委婉提醒蕾米低头看伞下：两人大眼瞪小眼后打起扑克，船体耐久 +1"
               }
             },
             {

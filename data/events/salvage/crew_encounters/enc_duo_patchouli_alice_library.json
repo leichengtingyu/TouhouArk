@@ -30,7 +30,7 @@
         {
           "id": "opt_1",
           "label": "提供干木板助防潮结界",
-          "effect_hint": "废料 -12 · 奉纳玉 +1 · 今夜全船进水速率 -20%",
+          "effect_hint": "废料 -12 · 奉纳玉 +1 · 今夜破洞进水速率 -20%",
           "conditions": [
             {
               "type": "min_scrap",
@@ -58,7 +58,7 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
+                "op": "MULT",
                 "value": -0.2,
                 "duration_days": 1
               }
@@ -66,7 +66,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "提供干木板助防潮结界：废料 -12，奉纳玉 +1，今夜全船进水速率 -20%"
+                "message": "提供干木板助防潮结界：废料 -12，奉纳玉 +1，今夜破洞进水速率 -20%"
               }
             }
           ]
@@ -74,7 +74,7 @@
         {
           "id": "opt_2",
           "label": "打捞散落防水线轴与铜扣",
-          "effect_hint": "废料 +18 · 船体耐久 -6",
+          "effect_hint": "废料 +18 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -87,13 +87,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -6
+                "delta": -1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "打捞散落防水线轴与铜扣：废料 +18，惹来小人偶反击耐久 -6"
+                "message": "打捞散落防水线轴与铜扣：废料 +18，惹来小人偶反击耐久 -1"
               }
             }
           ]

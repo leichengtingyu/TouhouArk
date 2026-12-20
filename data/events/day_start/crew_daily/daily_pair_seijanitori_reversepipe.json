@@ -99,20 +99,20 @@
         {
           "id": "pinch_pipe_and_fix",
           "label": "让荷取死捂漏洞强行修复",
-          "effect_hint": "船体耐久 +10",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 10
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "荷取死捂漏洞强行修复：船体耐久 +10"
+                "message": "荷取死捂漏洞强行修复：船体耐久 +1"
               }
             }
           ]

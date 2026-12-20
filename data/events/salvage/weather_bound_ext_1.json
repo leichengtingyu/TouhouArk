@@ -13,19 +13,33 @@
 			"illustration_key": "evt_weather_thunder_crate",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "forecast_has_chip", "params": { "chip": "periodic_power_surge" } }
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip": "periodic_power_surge"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "recover_intact_copper_core",
 					"label": "拆开焦黑外皮，回收未烧毁的粗铜芯",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "拆开焦黑外皮，铜芯完好：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "拆开焦黑外皮，铜芯完好：废料 +7"
+							}
+						}
 					]
 				},
 				{
@@ -33,11 +47,21 @@
 					"label": "贴料焊装成今夜临时避雷引线",
 					"effect_hint": "废料 -4 · 今夜全船跳闸阈值 +14.0%",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
@@ -48,7 +72,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "临时避雷引线焊好：今夜全船跳闸阈值 +14%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "临时避雷引线焊好：今夜全船跳闸阈值 +14%"
+							}
+						}
 					]
 				},
 				{
@@ -56,7 +85,12 @@
 					"label": "请河童反向利用静电给水泵增压",
 					"effect_hint": "今夜全船泵效 +15% · 今夜全船跳闸阈值 +8.0%（需河童在船）",
 					"conditions": [
-						{ "type": "crew_onboard", "params": { "card_id": "nitori" } }
+						{
+							"type": "crew_onboard",
+							"params": {
+								"card_id": "nitori"
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
@@ -80,7 +114,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "静电增压启动：今夜泵效 +15%，跳闸阈值 +8%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "静电增压启动：今夜泵效 +15%，跳闸阈值 +8%"
+							}
+						}
 					]
 				}
 			]
@@ -97,40 +136,77 @@
 			"illustration_key": "evt_weather_thunder_crate",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "forecast_has_chip", "params": { "chip": "periodic_power_surge" } }
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip": "periodic_power_surge"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "pull_lightning_magatama",
 					"label": "冒险扯下鼓心封存的避雷勾玉",
-					"effect_hint": "船体 -1 · 奉纳玉 +1（高风险换玉）",
-					"conditions": [
-					],
+					"effect_hint": "船体 -1 · 奉纳玉 +1 · 今夜跳闸阈值 -12%",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "modify_hull", "params": { "delta": -1 } },
-						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
-						{ "type": "emit_toast", "params": { "message": "扯下避雷勾玉：奉纳玉 +1，船体耐久 -1" } }
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": -12.0,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "扯下避雷勾玉：奉纳玉 +1，船体耐久 -1，今夜跳闸阈值 -12%"
+							}
+						}
 					]
 				},
 				{
 					"id": "dismantle_dry_drum_frame",
 					"label": "顺着雷声拆解干燥鼓框木板",
 					"effect_hint": "废料 +8",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 8 } },
-						{ "type": "emit_toast", "params": { "message": "拆下干燥鼓框木板：废料 +8" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 8
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "拆下干燥鼓框木板：废料 +8"
+							}
+						}
 					]
 				},
 				{
 					"id": "lightning_dry_cable",
 					"label": "引一缕雷光烘烤潮湿电缆",
 					"effect_hint": "今夜全船泵效 +14% · 今夜全船跳闸阈值 -6.0%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -153,7 +229,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "雷光烘干电缆：今夜泵效 +14%，跳闸阈值 -6%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "雷光烘干电缆：今夜泵效 +14%，跳闸阈值 -6%"
+							}
+						}
 					]
 				}
 			]
@@ -170,53 +251,86 @@
 			"illustration_key": "evt_weather_wave_wreck",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "forecast_has_chip", "params": { "chip": "periodic_hazard_burst" } }
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip": "periodic_hazard_burst"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "hook_hammer_and_nails",
 					"label": "稳妥勾回一捆铁锤与干木钉",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "勾回铁锤与干木钉：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "勾回铁锤与干木钉：废料 +7"
+							}
+						}
 					]
 				},
 				{
 					"id": "build_wave_baffle",
 					"label": "花点木料把工具筐拼成防浪挡板",
-					"effect_hint": "废料 -4 · 今夜全船进水速率 -14%",
+					"effect_hint": "废料 -4 · 今夜破洞进水速率 -14%",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.14,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "工具筐拼成挡板：今夜全船进水速率 -14%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "工具筐拼成挡板：今夜破洞进水速率 -14%"
+							}
+						}
 					]
 				},
 				{
 					"id": "rush_the_heavy_tools",
 					"label": "迎浪猛扑抢救整筐重型修船器",
 					"effect_hint": "船体 -1 · 今夜全船修补耗时 -0.50s · 废料 +6",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "modify_hull", "params": { "delta": -1 } },
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
@@ -227,8 +341,18 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "add_scrap", "params": { "amount": 6 } },
-						{ "type": "emit_toast", "params": { "message": "抢回重型修船器：废料 +6，船体耐久 -1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "抢回重型修船器：废料 +6，船体耐久 -1"
+							}
+						}
 					]
 				}
 			]

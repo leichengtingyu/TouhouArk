@@ -36,7 +36,7 @@
         {
           "id": "stop_marisa_charge_security_fee",
           "label": "帮红魔图书馆拦下魔理沙并收“保全费”",
-          "effect_hint": "废料 +26 · 船体耐久 +8",
+          "effect_hint": "废料 +26 · 船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -49,13 +49,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 8
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "帮红魔图书馆拦下魔理沙并收保全费：废料 +26，帕秋莉顺手修复舱板耐久 +8"
+                "message": "帮红魔图书馆拦下魔理沙并收保全费：废料 +26，帕秋莉顺手修复舱板耐久 +1"
               }
             }
           ]
@@ -101,20 +101,20 @@
         {
           "id": "mediate_and_nail_staircase",
           "label": "赶紧把两人劝和，先把摇晃的楼梯钉牢",
-          "effect_hint": "船体耐久 +20",
+          "effect_hint": "船体耐久 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 20
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "赶紧把两人劝和，把摇晃的楼梯钉牢：船体耐久 +20"
+                "message": "赶紧把两人劝和，把摇晃的楼梯钉牢：船体耐久 +2"
               }
             }
           ]

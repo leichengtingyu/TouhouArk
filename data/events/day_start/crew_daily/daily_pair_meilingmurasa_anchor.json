@@ -30,20 +30,20 @@
         {
           "id": "two_stronghands_patch_hull",
           "label": "让两位大力士合力给船底打补丁",
-          "effect_hint": "船体耐久 +18",
+          "effect_hint": "船体耐久 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 18
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "让两位大力士合力给船底打补丁：船体耐久 +18"
+                "message": "让两位大力士合力给船底打补丁：船体耐久 +2"
               }
             }
           ]
@@ -72,7 +72,7 @@
         {
           "id": "confiscate_murasa_ladle",
           "label": "趁村纱目瞪口呆顺手没收漏勺",
-          "effect_hint": "今夜全船进水速率 -20%",
+          "effect_hint": "今夜破洞进水速率 -15%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -81,15 +81,15 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
-                "value": -0.2,
+                "op": "MULT",
+                "value": -0.15,
                 "duration_days": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "趁村纱目瞪口呆顺手没收漏勺：今夜全船进水速率 -20%"
+                "message": "趁村纱目瞪口呆顺手没收漏勺：今夜破洞进水速率 -15%"
               }
             }
           ]

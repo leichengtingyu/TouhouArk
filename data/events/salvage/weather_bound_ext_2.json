@@ -13,19 +13,33 @@
 			"illustration_key": "evt_weather_wave_wreck",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "forecast_has_chip", "params": { "chip": "periodic_hazard_burst" } }
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip": "periodic_hazard_burst"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "strip_whole_porthole_frame",
 					"label": "趁浪退稳妥拆下整副硬木窗框",
 					"effect_hint": "废料 +8",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 8 } },
-						{ "type": "emit_toast", "params": { "message": "拆下整副硬木窗框：废料 +8" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 8
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "拆下整副硬木窗框：废料 +8"
+							}
+						}
 					]
 				},
 				{
@@ -33,13 +47,33 @@
 					"label": "立刻拿它替换船上裂开的脆弱窗框",
 					"effect_hint": "废料 -4 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "旧窗框替换上船：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "旧窗框替换上船：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
@@ -47,12 +81,27 @@
 					"label": "请魔理沙踩着扫帚低空掠浪稳接整框",
 					"effect_hint": "废料 +11（需魔理沙在船）",
 					"conditions": [
-						{ "type": "crew_onboard", "params": { "card_id": "marisa" } }
+						{
+							"type": "crew_onboard",
+							"params": {
+								"card_id": "marisa"
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 11 } },
-						{ "type": "emit_toast", "params": { "message": "魔理沙掠浪接住窗框：废料 +11" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 11
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "魔理沙掠浪接住窗框：废料 +11"
+							}
+						}
 					]
 				}
 			]
@@ -69,55 +118,98 @@
 			"illustration_key": "evt_weather_reef_mist",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "forecast_has_chip", "params": { "chip": "hazard_target_bias" } }
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip": "hazard_target_bias"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "cut_half_chain",
 					"label": "远远割断半截铁链回收金属件",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "割回半截铁链：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "割回半截铁链：废料 +7"
+							}
+						}
 					]
 				},
 				{
 					"id": "haul_whole_anchor_chain",
 					"label": "强行贴礁起出整根镇船铁链",
 					"effect_hint": "船体 -1 · 废料 +13（高收益硬代价）",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "modify_hull", "params": { "delta": -1 } },
-						{ "type": "add_scrap", "params": { "amount": 13 } },
-						{ "type": "emit_toast", "params": { "message": "整根锚链起出：废料 +13，船底擦伤耐久 -1" } }
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 13
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "整根锚链起出：废料 +13，船底擦伤耐久 -1"
+							}
+						}
 					]
 				},
 				{
 					"id": "murasa_measure_current_anchor",
 					"label": "请村纱出马，精准测流零擦伤起锚",
-					"effect_hint": "废料 +10 · 今夜全船进水速率 -10%（需村纱在船）",
+					"effect_hint": "废料 +10 · 今夜破洞进水速率 -10%（需村纱在船）",
 					"conditions": [
-						{ "type": "crew_onboard", "params": { "card_id": "murasa" } }
+						{
+							"type": "crew_onboard",
+							"params": {
+								"card_id": "murasa"
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 10 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 10
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.1,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "村纱精准测流起锚：废料 +10，今夜进水速率 -10%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "村纱精准测流起锚：废料 +10，今夜破洞进水速率 -10%"
+							}
+						}
 					]
 				}
 			]
@@ -134,28 +226,56 @@
 			"illustration_key": "evt_weather_reef_mist",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "forecast_has_chip", "params": { "chip": "hazard_target_bias" } }
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip": "hazard_target_bias"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "grind_reef_for_altar_box",
 					"label": "船底擦礁硬挤进去取走祭坛勾玉",
-					"effect_hint": "船体 -1 · 奉纳玉 +1（高风险换玉）",
-					"conditions": [
-					],
+					"effect_hint": "船体 -1 · 奉纳玉 +1 · 今夜全船泵效 -15%",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "modify_hull", "params": { "delta": -1 } },
-						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
-						{ "type": "emit_toast", "params": { "message": "擦礁取到祭坛勾玉：奉纳玉 +1，船体耐久 -1" } }
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "MULT",
+								"value": -0.15,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "擦礁取到祭坛勾玉：奉纳玉 +1，船体耐久 -1，今夜全船泵效 -15%"
+							}
+						}
 					]
 				},
 				{
 					"id": "pole_out_resin_barrel",
 					"label": "用长竹竿挑回外围的防水松脂桶",
-					"effect_hint": "今夜全船进水速率 -16%",
-					"conditions": [
-					],
+					"effect_hint": "今夜破洞进水速率 -16%",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -163,24 +283,38 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.16,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "松脂桶挑回：今夜全船进水速率 -16%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "松脂桶挑回：今夜破洞进水速率 -16%"
+							}
+						}
 					]
 				},
 				{
 					"id": "grab_floatwood_and_leave",
 					"label": "挑走零散浮木赶紧撤离暗礁带",
 					"effect_hint": "废料 +6",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 6 } },
-						{ "type": "emit_toast", "params": { "message": "抓一把浮木赶紧撤离：废料 +6" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "抓一把浮木赶紧撤离：废料 +6"
+							}
+						}
 					]
 				}
 			]

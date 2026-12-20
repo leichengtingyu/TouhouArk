@@ -42,7 +42,7 @@
         {
           "id": "patchouli_elemental_seal",
           "label": "让帕秋莉的元素法阵封住裂缝",
-          "effect_hint": "今夜全船进水速率 -20%",
+          "effect_hint": "今夜破洞进水速率 -15%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -51,15 +51,15 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
-                "value": -0.2,
+                "op": "MULT",
+                "value": -0.15,
                 "duration_days": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "帕秋莉的元素法阵封住裂缝：今夜全船进水速率 -20%"
+                "message": "帕秋莉的元素法阵封住裂缝：今夜破洞进水速率 -15%"
               }
             }
           ]
@@ -67,7 +67,7 @@
         {
           "id": "marisa_blasts_the_rotten_plank",
           "label": "让魔理莎先轰开朽板再补",
-          "effect_hint": "废料 +15 · 船体耐久 -5",
+          "effect_hint": "废料 +15 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -80,13 +80,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -5
+                "delta": -1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "魔理莎一炮轰开朽板：回收旧木料废料 +15，震得船体耐久 -5"
+                "message": "魔理莎一炮轰开朽板：回收旧木料废料 +15，震得船体耐久 -1"
               }
             }
           ]
@@ -132,20 +132,20 @@
         {
           "id": "dolls_pack_the_whole_run",
           "label": "让人偶把整条舱道的木楔补满",
-          "effect_hint": "船体耐久 +12",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 12
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "人偶把整条舱道的木楔补满：船体耐久 +12"
+                "message": "人偶把整条舱道的木楔补满：船体耐久 +1"
               }
             }
           ]

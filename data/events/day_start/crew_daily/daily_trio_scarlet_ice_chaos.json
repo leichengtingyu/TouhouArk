@@ -84,7 +84,7 @@
         {
           "id": "salvage_shattered_table_and_silver",
           "label": "回收冰雕炸飞后留下的废木与银器",
-          "effect_hint": "废料 +28 · 船体耐久 -6",
+          "effect_hint": "废料 +28 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -97,13 +97,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -6
+                "delta": -1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "回收冰雕炸飞后留下的废木与银器：废料 +28，茶桌余波震损耐久 -6"
+                "message": "回收冰雕炸飞后留下的废木与银器：废料 +28，茶桌余波震损耐久 -1"
               }
             }
           ]
@@ -111,14 +111,14 @@
         {
           "id": "seal_deck_seams_with_ice",
           "label": "让琪露诺用碎冰封住甲板细缝",
-          "effect_hint": "船体耐久 +18 · 今夜全船排水效率 +10%",
+          "effect_hint": "船体耐久 +2 · 今夜全船排水效率 +10%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 18
+                "delta": 2
               }
             },
             {
@@ -134,7 +134,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "让琪露诺用碎冰封住甲板细缝：船体耐久 +18，今夜全船排水效率 +10%"
+                "message": "让琪露诺用碎冰封住甲板细缝：船体耐久 +2，今夜全船排水效率 +10%"
               }
             }
           ]

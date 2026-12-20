@@ -113,7 +113,7 @@ func _pump() -> void:
 	check(id != 0 and id == grid.get_occupant_id_at(BASE + Vector2i.RIGHT), "one device")
 	check(is_equal_approx(ops.physics.total_weight - before, ctl.definition_for(TWIN).weight), "weight once")
 	room = flood.get_compartment_at(BASE)
-	check(room.pump_count == 1 and is_equal_approx(flood.get_compartment_effective_pump_drain_rate(room.id),ordinary*2.5), "one pump 2.5x")
+	check(room.pump_count == 1 and is_equal_approx(flood.get_compartment_effective_pump_drain_rate(room.id),ordinary*2.0), "one pump 2.0x")
 	var source: BlockDefinition = flood._sources[Vector2i(7,8)]
 	var capacity := source.power_capacity
 	source.power_capacity = 1

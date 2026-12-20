@@ -30,14 +30,14 @@
         {
           "id": "chip_ice_rescue_herbs",
           "label": "凿开冰柱抢救完好草药",
-          "effect_hint": "船体耐久 +14 · 今夜全船排水效率 +10%",
+          "effect_hint": "船体耐久 +2 · 今夜全船排水效率 +10%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 14
+                "delta": 2
               }
             },
             {
@@ -53,7 +53,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "凿开冰柱抢救草药：船体耐久 +14，今夜全船排水效率 +10%"
+                "message": "凿开冰柱抢救草药：船体耐久 +2，今夜全船排水效率 +10%"
               }
             }
           ]

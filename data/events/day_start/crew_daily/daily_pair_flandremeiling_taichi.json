@@ -30,14 +30,14 @@
         {
           "id": "flandre_wave_interceptor",
           "label": "让芙兰继续当“防浪拦截炮台”",
-          "effect_hint": "船体耐久 -6 · 今夜全船进水速率 -20%",
+          "effect_hint": "船体耐久 -1 · 今夜破洞进水速率 -20%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": -6
+                "delta": -1
               }
             },
             {
@@ -45,7 +45,7 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
+                "op": "MULT",
                 "value": -0.2,
                 "duration_days": 1
               }
@@ -53,7 +53,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "让芙兰继续当防浪拦截炮台：今夜全船进水速率 -20%，余波震松木板耐久 -6"
+                "message": "让芙兰继续当防浪拦截炮台：今夜破洞进水速率 -20%，余波震松木板耐久 -1"
               }
             }
           ]
@@ -82,20 +82,20 @@
         {
           "id": "breathing_exercise_calm_down",
           "label": "让美铃带芙兰改练呼吸收功",
-          "effect_hint": "船体耐久 +12",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 12
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "让美铃带芙兰改练呼吸收功：船体耐久 +12"
+                "message": "让美铃带芙兰改练呼吸收功：船体耐久 +1"
               }
             }
           ]

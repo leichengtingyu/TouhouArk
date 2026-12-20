@@ -827,9 +827,9 @@ func _audit_patchouli(cell: Vector2i) -> void:
 	_check("patchouli: floor leak_inflow_rate -18% stacks with awakened -18% aura (2.5 x 0.82 x 0.82 = 1.681)",
 		is_equal_approx(leak_before, base_leak * 0.9)
 		and is_equal_approx(_flood.get_compartment_effective_leak_inflow_rate(comp.id, cell), base_leak * 0.82 * 0.82))
-	_check("patchouli: floor power_trip_threshold_pct +15 stacks with awakened +10 aura (65 -> 90)",
+	_check("patchouli: floor power_trip_threshold_pct +15 stacks with awakened +10 aura (clamped to 80)",
 		is_equal_approx(trip_before, 65.0)
-		and is_equal_approx(_flood.get_compartment_effective_power_trip_threshold_pct(comp.id, cell), trip_before + 10.0 + 15.0))
+		and is_equal_approx(_flood.get_compartment_effective_power_trip_threshold_pct(comp.id, cell), minf(trip_before + 10.0 + 15.0, FloodSystem.MAX_POWER_TRIP_THRESHOLD_PCT)))
 	var bounds_after: Rect2i = _flood.power_bounds(breaker, source_card)
 	_check("patchouli: floor power_range_x_bonus +1 widens breaker bounds by 1 each side",
 		bounds_after.position.x == bounds_before.position.x - 1 and bounds_after.end.x == bounds_before.end.x + 1)

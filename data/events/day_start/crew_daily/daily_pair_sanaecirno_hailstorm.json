@@ -30,7 +30,7 @@
         {
           "id": "collect_hail_ice_for_seams",
           "label": "趁机收集冰晶补船缝",
-          "effect_hint": "今夜全船进水速率 -18%",
+          "effect_hint": "今夜破洞进水速率 -15%",
           "conditions": [
             {
               "type": "min_scrap",
@@ -46,15 +46,15 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
-                "value": -0.18,
+                "op": "MULT",
+                "value": -0.15,
                 "duration_days": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "趁机收集冰晶补船缝：今夜全船进水速率 -18%"
+                "message": "趁机收集冰晶补船缝：今夜破洞进水速率 -15%"
               }
             }
           ]
@@ -62,7 +62,7 @@
         {
           "id": "cast_nets_into_updraft",
           "label": "顺着上升气流抛洒渔网",
-          "effect_hint": "废料 +18 · 船体耐久 -4",
+          "effect_hint": "废料 +18 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -75,13 +75,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -4
+                "delta": -1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "渔网卷回大量海上杂物：废料 +18，船体震损耐久 -4"
+                "message": "渔网卷回大量海上杂物：废料 +18，船体震损耐久 -1"
               }
             }
           ]
@@ -89,20 +89,20 @@
         {
           "id": "wake_sanae_to_dispel_wind",
           "label": "敲醒早苗立刻散风",
-          "effect_hint": "船体耐久 +10",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 10
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "敲醒早苗立刻散风：船体耐久 +10"
+                "message": "敲醒早苗立刻散风：船体耐久 +1"
               }
             }
           ]

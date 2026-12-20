@@ -36,7 +36,7 @@
         {
           "id": "approve_moriya_heavy_retrofit",
           "label": "批准守矢重工改建",
-          "effect_hint": "废料 -15 · 今夜全船排水效率 +20% · 今夜全船跳闸阈值 +16% · 船体耐久 +15",
+          "effect_hint": "废料 -15 · 今夜全船排水效率 +20% · 今夜全船跳闸阈值 +16% · 船体耐久 +2",
           "conditions": [
             {
               "type": "min_scrap",
@@ -76,13 +76,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 15
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "批准守矢重工改建：废料 -15，今夜全船排水与电力效能大增，船体耐久 +15"
+                "message": "批准守矢重工改建：废料 -15，今夜全船排水与电力效能大增，船体耐久 +2"
               }
             }
           ]
@@ -111,20 +111,20 @@
         {
           "id": "no_pyramid_scheme_fix_the_ship",
           "label": "少搞传销，全员修船",
-          "effect_hint": "船体耐久 +22",
+          "effect_hint": "船体耐久 +3",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 22
+                "delta": 3
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "少搞传销，全员修船：船体耐久 +22"
+                "message": "少搞传销，全员修船：船体耐久 +3"
               }
             }
           ]

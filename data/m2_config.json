@@ -173,6 +173,6 @@
 		"deck_concurrent_extra_cells_step": 18,
 		"day_concurrent_step": 4,
 		"max_rate_multiplier": 2.6,
-		"max_concurrent_hazards_cap": 6
+		"max_concurrent_hazards_cap": 7
 	}
 }

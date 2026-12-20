@@ -63,20 +63,20 @@
         {
           "id": "flandre_straightens_the_lamp",
           "label": "让芙兰笑到没力气，帮忙扶正吊灯",
-          "effect_hint": "船体耐久 +8",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 8
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "芙兰笑到没力气，趁机扶正吊灯：船体耐久 +8"
+                "message": "芙兰笑到没力气，趁机扶正吊灯：船体耐久 +1"
               }
             }
           ]

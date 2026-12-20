@@ -15,37 +15,53 @@
       "conditions": [
         {
           "type": "crew_onboard",
-          "params": { "card_id": "remilia" }
+          "params": {
+            "card_id": "remilia"
+          }
         },
         {
           "type": "crew_onboard",
-          "params": { "card_id": "koishi" }
+          "params": {
+            "card_id": "koishi"
+          }
         }
       ],
       "options": [
         {
           "id": "brace_the_raft",
           "label": "先把小木筏加固成应急浮具，再把大小姐捞回来",
-          "effect_hint": "废料 -4 · 今夜全船进水速率 -12%",
+          "effect_hint": "废料 -4 · 今夜破洞进水速率 -12%",
           "conditions": [
             {
               "type": "min_scrap",
-              "params": { "amount": 4 }
+              "params": {
+                "amount": 4
+              }
             }
           ],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": -4 }
+              "params": {
+                "amount": -4
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.12,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "木筏加固成应急浮具：废料 -4，今夜进水减缓" }
+              "params": {
+                "message": "木筏加固成应急浮具：废料 -4，今夜进水减缓"
+              }
             }
           ]
         },
@@ -58,11 +74,15 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 7 }
+              "params": {
+                "amount": 7
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "恋的漂流杂物归舱：废料 +7" }
+              "params": {
+                "message": "恋的漂流杂物归舱：废料 +7"
+              }
             }
           ]
         },
@@ -75,15 +95,25 @@
           "effects": [
             {
               "type": "add_temp_modifier",
-              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
             },
-                        {
+            {
               "type": "add_scrap",
-              "params": { "amount": 3 }
+              "params": {
+                "amount": 3
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "威严演习复盘完毕：今夜修补提速，废料 +3" }
+              "params": {
+                "message": "威严演习复盘完毕：今夜修补提速，废料 +3"
+              }
             }
           ]
         }

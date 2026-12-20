@@ -80,6 +80,7 @@ var _hazards: HazardManager = null
 var _interaction_blocked := false
 var _interaction_consumed: bool = false
 var _interact_held := false
+var _bail_reject_toast_shown_this_hold: bool = false
 var portals: PortalNetwork
 var portal_cooldown := 0.0
 ## 当前是否正在舀水（决定「舀水中」提示的显隐）。
@@ -218,6 +219,14 @@ func is_bailing() -> bool:
 
 ## 长按 E 的交互链：先交给场景处理更高优先级目标（空间意图仲裁后的合闸 / 修补危机），
 ## 都没接管时才手动舀水。测试可直接调用它来手动驱动交互。
+func _is_mid_ladder_climb() -> bool:
+	if _is_climbing_move or _is_falling:
+		return true
+	if _grid != null and _is_ladder_column(_cell.x) and absf(_current_row_float() - float(_cell.y)) > 0.01:
+		return true
+	return false
+
+
 func hold_interact(delta: float) -> void:
 	_interaction_consumed = false
 	repair_held.emit(delta)
@@ -227,13 +236,21 @@ func hold_interact(delta: float) -> void:
 		if _flood != null:
 			_flood.clear_manual_bail()
 	elif _flood != null:
-		var before := _flood.get_level_at(get_interaction_cell())
-		var rate := CrewTraits.work_rate(form_traits, _cell, _flood, &"bail", _crew_stats.get("bail_rate_mult", 1.0))
-		_bailing = _flood.manual_bail(get_interaction_cell(), delta * rate)
-		if _bailing:
-			water_bailed.emit(before - _flood.get_level_at(get_interaction_cell()))
+		var interact_cell := get_interaction_cell()
+		if not _is_mid_ladder_climb() and _flood.can_bail_at(interact_cell):
+			var before := _flood.get_level_at(interact_cell)
+			var rate := CrewTraits.work_rate(form_traits, _cell, _flood, &"bail", _crew_stats.get("bail_rate_mult", 1.0))
+			_bailing = _flood.manual_bail(interact_cell, delta * rate)
+			if _bailing:
+				water_bailed.emit(before - _flood.get_level_at(interact_cell))
+			else:
+				_flood.clear_manual_bail()
 		else:
+			_bailing = false
 			_flood.clear_manual_bail()
+			if _flood.get_level_at(interact_cell) > 0.0 and not _bail_reject_toast_shown_this_hold:
+				_bail_reject_toast_shown_this_hold = true
+				EventBus.event_toast.emit("需下到积水层舀水", &"bail_need_wet_floor")
 	else:
 		_bailing = false
 	_update_bail_label()
@@ -273,7 +290,7 @@ func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
 		return _make_breaker_intent(breaker_cell)
 	if best_hazard != null:
 		return _make_hazard_intent(best_hazard)
-	if _flood != null and _flood.get_level_at(interact_cell) > 0.0:
+	if _flood != null and not _is_mid_ladder_climb() and _flood.can_bail_at(interact_cell):
 		return {
 			"kind": &"bail",
 			"cell": interact_cell,
@@ -441,6 +458,7 @@ func set_active(active: bool) -> void:
 		_day_path.clear()
 		_bailing = false
 		_interact_held = false
+		_bail_reject_toast_shown_this_hold = false
 		_interaction_consumed = false
 		if _flood != null:
 			_flood.release_breaker_reset()
@@ -626,6 +644,7 @@ func advance(delta: float) -> void:
 		hold_interact(delta)
 	else:
 		_interact_held = false
+		_bail_reject_toast_shown_this_hold = false
 		_bailing = false
 		if _flood != null:
 			_flood.release_breaker_reset()
@@ -1107,6 +1126,7 @@ func import_state(data: Dictionary) -> void:
 		visual_scale_mult = float(data.get("visual_scale_mult", 1.0))
 	_update_overhead_anchors()
 	_interact_held = false
+	_bail_reject_toast_shown_this_hold = false
 	CrewTraits.restore_streaks(form_traits, data.get("streaks", []))
 	var slips: Variant = data.get("slips", [])
 	if form_traits != null and slips is Array:

@@ -13,19 +13,34 @@
 			"illustration_key": "evt_daily_remilia_tea",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "crew_onboard", "params": { "card_id": "remilia" } }
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "remilia"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "host_fate_tea",
 					"label": "备好上等红茶点心，请大小姐拨动今晚命运",
-					"effect_hint": "废料 -6 · 今夜全船修补耗时 -0.35s · 今夜全船进水速率 -10%",
+					"effect_hint": "废料 -6 · 今夜全船修补耗时 -0.35s · 今夜破洞进水速率 -10%",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 6 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -6 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
@@ -41,32 +56,45 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.1,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "红茶会开席：今夜修补提速，进水速率 -10%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "红茶会开席：今夜修补提速，破洞进水速率 -10%"
+							}
+						}
 					]
 				},
 				{
 					"id": "decline_tea_take_timber",
 					"label": "婉拒茶会，收下红魔馆随行多带的修船木料",
 					"effect_hint": "废料 +4",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 4 } },
-						{ "type": "emit_toast", "params": { "message": "收下随行木料：废料 +4" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "收下随行木料：废料 +4"
+							}
+						}
 					]
 				},
 				{
 					"id": "let_her_tune_the_waves",
 					"label": "放任她凭兴致“微调”今晚浪向",
-					"effect_hint": "今夜全船进水速率 -15% · 今夜全船跳闸阈值 -10.0%",
-					"conditions": [
-					],
+					"effect_hint": "今夜破洞进水速率 -15% · 今夜全船跳闸阈值 -10.0%",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -74,7 +102,7 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.15,
 								"duration_days": 1
 							}
@@ -89,7 +117,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "大小姐拨动浪向：今夜进水速率 -15%，跳闸阈值 -10%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "大小姐拨动浪向：今夜破洞进水速率 -15%，跳闸阈值 -10%"
+							}
+						}
 					]
 				}
 			]

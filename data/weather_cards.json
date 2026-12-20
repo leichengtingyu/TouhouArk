@@ -42,6 +42,7 @@
 			"weight": 25,
 			"weight_stat_key": "weather_thunderstorm_weight_mult",
 			"ui_color": "#B06AE8",
+			"power_trip_threshold_cap_pct": 60.0,
 			"chips": [
 				{
 					"type": "stat_modifier",

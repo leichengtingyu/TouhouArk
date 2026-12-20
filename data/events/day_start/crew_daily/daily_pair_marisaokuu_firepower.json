@@ -30,14 +30,14 @@
         {
           "id": "opt_1",
           "label": "趁高温顺势烤干船底积水",
-          "effect_hint": "船体耐久 -7 · 今夜全船排水效率 +25%",
+          "effect_hint": "船体耐久 -2 · 今夜全船排水效率 +25%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": -7
+                "delta": -2
               }
             },
             {
@@ -53,7 +53,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "趁高温顺势烤干船底积水：船体烤焦耐久 -7，今夜全船排水效率 +25%"
+                "message": "趁高温顺势烤干船底积水：船体烤焦耐久 -2，今夜全船排水效率 +25%"
               }
             }
           ]
@@ -82,14 +82,14 @@
         {
           "id": "opt_3",
           "label": "立刻拉闸降温改做热茶",
-          "effect_hint": "船体耐久 +10 · 今夜全船排水效率 +10%",
+          "effect_hint": "船体耐久 +1 · 今夜全船排水效率 +10%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 10
+                "delta": 1
               }
             },
             {
@@ -105,7 +105,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "立刻拉闸降温改做热茶：船体耐久 +10，今夜全船排水效率 +10%"
+                "message": "立刻拉闸降温改做热茶：船体耐久 +1，今夜全船排水效率 +10%"
               }
             }
           ]

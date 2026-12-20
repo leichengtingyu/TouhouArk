@@ -13,15 +13,19 @@
 			"illustration_key": "evt_daily_cirno_ice",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "crew_onboard", "params": { "card_id": "cirno" } }
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "cirno"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "freeze_all_seams",
 					"label": "放任她把底舱缝隙全冻上！",
-					"effect_hint": "今夜全船进水速率 -16% · 今夜全船泵效 -12%（冻住水管）",
-					"conditions": [
-					],
+					"effect_hint": "今夜破洞进水速率 -16% · 今夜全船泵效 -12%（冻住水管）",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -29,7 +33,7 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.16,
 								"duration_days": 1
 							}
@@ -44,19 +48,33 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "底舱速冻封缝：今夜进水速率 -16%，泵效 -12%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "底舱速冻封缝：今夜破洞进水速率 -16%，泵效 -12%"
+							}
+						}
 					]
 				},
 				{
 					"id": "give_her_a_plank",
 					"label": "递块碎木板让她老老实实雕冰块玩",
 					"effect_hint": "废料 +3",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 3 } },
-						{ "type": "emit_toast", "params": { "message": "琪露诺专心雕冰：废料 +3" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 3
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "琪露诺专心雕冰：废料 +3"
+							}
+						}
 					]
 				},
 				{
@@ -64,13 +82,33 @@
 					"label": "用她的寒气急冻变形木板做应急补修",
 					"effect_hint": "废料 -4 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "寒气冻出的木楔补上裂缝：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "寒气冻出的木楔补上裂缝：船体耐久 +1"
+							}
+						}
 					]
 				}
 			]

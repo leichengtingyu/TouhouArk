@@ -30,7 +30,7 @@
         {
           "id": "learn_sakuya_balance_art",
           "label": "请教咲夜这套重心稳船绝学",
-          "effect_hint": "废料 -8 · 今夜全船进水速率 -20%",
+          "effect_hint": "废料 -8 · 今夜破洞进水速率 -20%",
           "conditions": [
             {
               "type": "min_scrap",
@@ -52,7 +52,7 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
+                "op": "MULT",
                 "value": -0.2,
                 "duration_days": 1
               }
@@ -60,7 +60,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "请教咲夜重心稳船绝学：废料 -8，今夜全船进水速率 -20%"
+                "message": "请教咲夜重心稳船绝学：废料 -8，今夜破洞进水速率 -20%"
               }
             }
           ]
@@ -89,20 +89,20 @@
         {
           "id": "reinforce_tilted_chair_and_rail",
           "label": "顺手加固歪斜的甲板椅和船舷",
-          "effect_hint": "船体耐久 +14",
+          "effect_hint": "船体耐久 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 14
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "顺手加固歪斜的甲板椅和船舷：船体耐久 +14"
+                "message": "顺手加固歪斜的甲板椅和船舷：船体耐久 +2"
               }
             }
           ]

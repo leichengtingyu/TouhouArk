@@ -30,7 +30,7 @@
         {
           "id": "chant_the_chuuni_slogan",
           "label": "陪她们喊完中二口号再拔刀！",
-          "effect_hint": "今夜全船进水速率 -18% · 船体耐久 +6",
+          "effect_hint": "今夜破洞进水速率 -15% · 船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -39,21 +39,21 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
-                "value": -0.18,
+                "op": "MULT",
+                "value": -0.15,
                 "duration_days": 1
               }
             },
             {
               "type": "modify_hull",
               "params": {
-                "delta": 6
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "二刀流破浪斩！前浪被劈开：今夜全船进水速率 -18%，船体耐久 +6"
+                "message": "二刀流破浪斩！前浪被劈开：今夜破洞进水速率 -15%，船体耐久 +1"
               }
             }
           ]
@@ -61,7 +61,7 @@
         {
           "id": "scoop_seafood_after_split",
           "label": "趁浪被劈开捞一波海产杂物",
-          "effect_hint": "废料 +18 · 船体耐久 -5",
+          "effect_hint": "废料 +18 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -74,13 +74,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -5
+                "delta": -1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "趁浪劈开捞海产：废料 +18，妖梦发力过猛削掉半寸木舷，耐久 -5"
+                "message": "趁浪劈开捞海产：废料 +18，妖梦发力过猛削掉半寸木舷，耐久 -1"
               }
             }
           ]
@@ -88,20 +88,20 @@
         {
           "id": "drag_them_back_from_bow",
           "label": "赶紧把两人从船头拽回来",
-          "effect_hint": "船体耐久 +10",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 10
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "把两人从船头拽回来：船体耐久 +10"
+                "message": "把两人从船头拽回来：船体耐久 +1"
               }
             }
           ]

@@ -994,7 +994,9 @@ func _is_task_invalid(comp: CompanionState) -> bool:
 		if _flood == null:
 			return true
 		var target_comp: FloodSystem.Compartment = _flood.get_compartment_by_id(comp.target_compartment_id)
-		return target_comp == null or target_comp.level <= 0.0
+		if target_comp == null or target_comp.level <= 0.0:
+			return true
+		return not _flood.can_bail_at(comp.target_stand_cell)
 	return false
 
 
@@ -1318,7 +1320,7 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 				comp.action_progress = 1.0 if now_restored else _flood.get_crew_breaker_reset_progress()
 				return true
 		ACTION_BAIL:
-			if _flood != null and _flood.get_level_at(comp.cell) > 0.0:
+			if _flood != null and _flood.can_bail_at(comp.cell):
 				comp.action = ACTION_BAIL
 				var lv_before: float = _flood.get_level_at(comp.cell)
 				var rate := CrewTraits.work_rate(comp.trait_runtime, comp.cell, _flood, &"bail", comp.get_bail_rate_mult())
@@ -1443,7 +1445,7 @@ func _compute_move_speed(comp: CompanionState, next_cell: Vector2i) -> float:
 func _collect_compartment_stand_cells(compartment: FloodSystem.Compartment) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for cell: Vector2i in compartment.cells:
-		if CrewNavigator.can_stand(_grid, _ops, cell):
+		if CrewNavigator.can_stand(_grid, _ops, cell) and (_flood == null or _flood.can_bail_at(cell)):
 			cells.append(cell)
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		if a.y != b.y:

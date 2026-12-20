@@ -74,7 +74,7 @@
         {
           "id": "opt_2",
           "label": "强行捞走外面拖着的零件网",
-          "effect_hint": "废料 +22 · 船体耐久 -8",
+          "effect_hint": "废料 +22 · 船体耐久 -2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -87,13 +87,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -8
+                "delta": -2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "强行捞走外面拖着的零件网：废料 +22，拖绳撞伤船壳耐久 -8"
+                "message": "强行捞走外面拖着的零件网：废料 +22，拖绳撞伤船壳耐久 -2"
               }
             }
           ]
@@ -101,14 +101,14 @@
         {
           "id": "opt_3",
           "label": "借八卦炉烘干舱壁",
-          "effect_hint": "船体耐久 -5 · 今夜全船排水效率 +25%",
+          "effect_hint": "船体耐久 -1 · 今夜全船排水效率 +25%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": -5
+                "delta": -1
               }
             },
             {
@@ -124,7 +124,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "借八卦炉烘干舱壁：船体轻微炙烤耐久 -5，今夜全船排水效率 +25%"
+                "message": "借八卦炉烘干舱壁：船体轻微炙烤耐久 -1，今夜全船排水效率 +25%"
               }
             }
           ]

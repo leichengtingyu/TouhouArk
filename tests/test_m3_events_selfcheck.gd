@@ -377,8 +377,18 @@ func _test_layered_directory_loading_and_anti_inflation() -> void:
 			ins_hull_cost = int((ed.get("params", {}) as Dictionary).get("delta", 0))
 		elif str(ed.get("type", "")) == "add_spirit_jade":
 			ins_jade_gain = int((ed.get("params", {}) as Dictionary).get("amount", 0))
-	_check("避雷漂流箱 force_open_offering 为船体 -1 换取奉纳玉 +1",
-		ins_hull_cost == -1 and ins_jade_gain == 1)
+	var ins_trip_mod_ok: bool = false
+	for ef: Variant in ins_offer.get("effects", []) as Array:
+		var ed: Dictionary = ef as Dictionary
+		if str(ed.get("type", "")) == "add_temp_modifier":
+			var ep: Dictionary = ed.get("params", {}) as Dictionary
+			ins_trip_mod_ok = str(ep.get("target", "")) == "flood" \
+				and str(ep.get("stat_key", "")) == "power_trip_threshold_pct" \
+				and str(ep.get("op", "")).to_upper() == "ADD" \
+				and is_equal_approx(float(ep.get("value", 0.0)), -10.0) \
+				and int(ep.get("duration_days", 0)) == 1
+	_check("避雷漂流箱 force_open_offering 为船体 -1 换取奉纳玉 +1 并附带今夜跳闸阈值 -10%（第 15b 棒卖血换玉纠偏）",
+		ins_hull_cost == -1 and ins_jade_gain == 1 and ins_trip_mod_ok)
 
 	var crate_card: Dictionary = reg_a.get_card(StringName("salvage_" + "floating_crates"))
 	var has_pump_opt: bool = false
@@ -1269,9 +1279,9 @@ func _test_m3_step2b_milestone_furniture_and_phantom_card() -> void:
 	var jade_before_filter: int = econ.get_spirit_jade()
 	_check("同舱已装泵时仍可建造滤水器 (4,8) 且扣除 1 奉纳玉",
 		controller.place_at(Vector2i(4, 8)) and econ.get_spirit_jade() == jade_before_filter - 1)
-	_check("滤水器不占用单舱 1 台抽水泵配额且仅提升所在分舱跳闸阈值 +20.0",
+	_check("滤水器不占用单舱 1 台抽水泵配额且仅提升所在分舱跳闸阈值至常规上限 80.0%",
 		comp_left.effective_pump_count == 1 \
-		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_left.id), base_left_trip + 20.0) \
+		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_left.id), minf(base_left_trip + 20.0, 80.0)) \
 		and is_equal_approx(flood.get_compartment_effective_power_trip_threshold_pct(comp_right.id), base_right_trip))
 
 	# 建造全船限 1 座的风铃：全船泵效 +10%、扣 2 奉纳玉、二次建造被 max_per_ship 拦截

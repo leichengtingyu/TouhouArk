@@ -30,7 +30,7 @@
         {
           "id": "sakuya_time_stop_leak_patrol",
           "label": "请咲夜顺手用时停帮全船查漏补缺",
-          "effect_hint": "废料 -10 · 船体耐久 +18 · 今夜全船修补耗时 -0.20s",
+          "effect_hint": "废料 -10 · 船体耐久 +2 · 今夜全船修补耗时 -0.20s",
           "conditions": [
             {
               "type": "min_scrap",
@@ -50,7 +50,7 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 18
+                "delta": 2
               }
             },
             {
@@ -66,7 +66,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "请咲夜用时停帮全船查漏补缺：废料 -10，船体耐久 +18，今夜全船修补耗时 -0.20s"
+                "message": "请咲夜用时停帮全船查漏补缺：废料 -10，船体耐久 +2，今夜全船修补耗时 -0.20s"
               }
             }
           ]
@@ -95,7 +95,7 @@
         {
           "id": "hang_hat_badge_to_calm_waves",
           "label": "干脆把美铃的帽徽挂舱头镇风浪",
-          "effect_hint": "今夜全船进水速率 -12%",
+          "effect_hint": "今夜破洞进水速率 -12%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -104,7 +104,7 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
+                "op": "MULT",
                 "value": -0.12,
                 "duration_days": 1
               }
@@ -112,7 +112,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "把美铃的帽徽挂舱头镇风浪：今夜全船进水速率 -12%"
+                "message": "把美铃的帽徽挂舱头镇风浪：今夜破洞进水速率 -12%"
               }
             }
           ]

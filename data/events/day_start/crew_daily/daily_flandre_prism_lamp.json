@@ -15,33 +15,47 @@
       "conditions": [
         {
           "type": "crew_onboard",
-          "params": { "card_id": "flandre" }
+          "params": {
+            "card_id": "flandre"
+          }
         }
       ],
       "options": [
         {
           "id": "build_a_reflector",
           "label": "拿几块金属废料架个简易反光板，扩大除湿范围",
-          "effect_hint": "废料 -4 · 今夜全船进水速率 -12%",
+          "effect_hint": "废料 -4 · 今夜破洞进水速率 -12%",
           "conditions": [
             {
               "type": "min_scrap",
-              "params": { "amount": 4 }
+              "params": {
+                "amount": 4
+              }
             }
           ],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": -4 }
+              "params": {
+                "amount": -4
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.12,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "反光板扩大除湿：废料 -4，今夜进水减缓" }
+              "params": {
+                "message": "反光板扩大除湿：废料 -4，今夜进水减缓"
+              }
             }
           ]
         },
@@ -54,11 +68,15 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 8 }
+              "params": {
+                "amount": 8
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "通亮底舱大扫除：废料 +8" }
+              "params": {
+                "message": "通亮底舱大扫除：废料 +8"
+              }
             }
           ]
         },
@@ -71,15 +89,29 @@
           "effects": [
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "power_trip_threshold_pct",
+                "op": "ADD",
+                "value": 10,
+                "duration_days": 1
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "水晶值班灯亮起：今夜电力更稳，抢修更快" }
+              "params": {
+                "message": "水晶值班灯亮起：今夜电力更稳，抢修更快"
+              }
             }
           ]
         }

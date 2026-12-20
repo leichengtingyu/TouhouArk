@@ -15,11 +15,15 @@
       "conditions": [
         {
           "type": "forecast_has_chip",
-          "params": { "chip_type": "periodic_hazard_burst" }
+          "params": {
+            "chip_type": "periodic_hazard_burst"
+          }
         },
         {
           "type": "min_day",
-          "params": { "day": 4 }
+          "params": {
+            "day": 4
+          }
         }
       ],
       "options": [
@@ -32,32 +36,50 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 13 }
+              "params": {
+                "amount": 13
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "风眼抢捞：废料 +13" }
+              "params": {
+                "message": "风眼抢捞：废料 +13"
+              }
             }
           ]
         },
         {
           "id": "tighten_the_ship",
           "label": "趁风停，抓紧复紧全船螺栓与甲板卡扣",
-          "effect_hint": "今夜修补耗时 -0.35s · 今夜全船进水速率 -10%",
+          "effect_hint": "今夜修补耗时 -0.35s · 今夜破洞进水速率 -10%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_temp_modifier",
-              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.35, "duration_days": 1 }
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.35,
+                "duration_days": 1
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.1, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.1,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "抢紧船体：今夜抢修提速，进水减缓" }
+              "params": {
+                "message": "抢紧船体：今夜抢修提速，进水减缓"
+              }
             }
           ]
         },
@@ -68,13 +90,17 @@
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
-                        {
+            {
               "type": "add_scrap",
-              "params": { "amount": 10 }
+              "params": {
+                "amount": 10
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "收集风铃碎片：废料 +10" }
+              "params": {
+                "message": "收集风铃碎片：废料 +10"
+              }
             }
           ]
         }

@@ -13,7 +13,12 @@
 			"illustration_key": "evt_daily_youmu_wood",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "crew_onboard", "params": { "card_id": "youmu" } }
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "youmu"
+					}
+				}
 			],
 			"options": [
 				{
@@ -21,11 +26,21 @@
 					"label": "让她把整批弯曲漂流木削成标准修补楔",
 					"effect_hint": "废料 -4 · 今夜全船修补耗时 -0.35s",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
@@ -36,27 +51,40 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "木楔削得整整齐齐：今夜修补提速" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "木楔削得整整齐齐：今夜修补提速"
+							}
+						}
 					]
 				},
 				{
 					"id": "take_neat_pine_blocks",
 					"label": "收下她修剪整齐的干松木方",
 					"effect_hint": "废料 +4",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 4 } },
-						{ "type": "emit_toast", "params": { "message": "收下整齐松木方：废料 +4" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "收下整齐松木方：废料 +4"
+							}
+						}
 					]
 				},
 				{
 					"id": "sword_clean_the_barnacles",
 					"label": "顺便让她用剑气清理船底藤壶",
-					"effect_hint": "今夜全船泵效 +15% · 今夜全船进水速率 +6%（剑气扰流）",
-					"conditions": [
-					],
+					"effect_hint": "今夜全船泵效 +15% · 今夜破洞进水速率 +6%（剑气扰流）",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -74,12 +102,17 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": 0.06,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "剑气扫净藤壶：今夜泵效 +15%，进水速率 +6%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "剑气扫净藤壶：今夜泵效 +15%，破洞进水速率 +6%"
+							}
+						}
 					]
 				}
 			]

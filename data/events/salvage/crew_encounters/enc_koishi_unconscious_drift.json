@@ -13,19 +13,33 @@
 			"illustration_key": "evt_enc_koishi_drift",
 			"speaker_card_id": "koishi",
 			"conditions": [
-				{ "type": "crew_not_onboard", "params": { "card_id": "koishi" } }
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "koishi"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "salvage_carved_planks",
 					"label": "趁她还没漂走，顺手捞起她身旁蹭过来的雕花浮木",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "捞起雕花浮木：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "捞起雕花浮木：废料 +7"
+							}
+						}
 					]
 				},
 				{
@@ -33,21 +47,40 @@
 					"label": "递块干木板帮她垫好帽子，顺便听她随口指了处漏水缝",
 					"effect_hint": "废料 -4 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "顺手补上那道缝：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "顺手补上那道缝：船体耐久 +1"
+							}
+						}
 					]
 				},
 				{
 					"id": "bask_in_the_empty_mind",
 					"label": "感受这股奇妙的“无意识放空”气场",
-					"effect_hint": "今夜全船进水速率 -14%",
-					"conditions": [
-					],
+					"effect_hint": "今夜破洞进水速率 -14%",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -55,12 +88,17 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.14,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "那股放空的气场：今夜全船进水速率 -14%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "那股放空的气场：今夜破洞进水速率 -14%"
+							}
+						}
 					]
 				}
 			]

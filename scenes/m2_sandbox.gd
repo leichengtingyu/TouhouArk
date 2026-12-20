@@ -463,6 +463,7 @@ func _apply_difficulty_runtime() -> void:
 				ModifierStack.Op.MULT, leak_mult - 1.0)
 	if _hazards != null:
 		_hazards.remove_stat_modifiers_by_source(&"difficulty")
+		_hazards.set_dawn_auto_heal_hull(Difficulty.orbs(id, "dawn_auto_heal_hull", 1))
 		var hazard_mult: float = Difficulty.mult(id, "hazard_rate_mult")
 		if not is_equal_approx(hazard_mult, 1.0):
 			_hazards.set_stat_modifier(&"difficulty", &"spawn_rate_mult",
@@ -1524,6 +1525,7 @@ func _sync_voyage() -> void:
 	var day := _cycle.day_index
 	var night := _cycle.phase == GameCycle.Phase.NIGHT
 	_hazards.lethal_flood = voyage.config.sinking.hull_zero_enabled
+	_hazards.set_finale_or_endless_cap_active(voyage.finale(day) or (voyage.voyage_mode == "endless" and day > voyage.target()))
 	_hazard_jade_reward_cfg.day_interval = voyage.interval()
 	_weather.configure_jade_reward(_hazard_jade_reward_cfg)
 	_hud.peak_night = voyage.climax(day)

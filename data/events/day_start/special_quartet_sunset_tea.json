@@ -15,44 +15,68 @@
       "conditions": [
         {
           "type": "crew_onboard",
-          "params": { "card_id": "remilia" }
+          "params": {
+            "card_id": "remilia"
+          }
         },
         {
           "type": "crew_onboard",
-          "params": { "card_id": "flandre" }
+          "params": {
+            "card_id": "flandre"
+          }
         },
         {
           "type": "crew_onboard",
-          "params": { "card_id": "satori" }
+          "params": {
+            "card_id": "satori"
+          }
         },
         {
           "type": "crew_onboard",
-          "params": { "card_id": "koishi" }
+          "params": {
+            "card_id": "koishi"
+          }
         }
       ],
       "options": [
         {
           "id": "drink_the_tea",
           "label": "趁着夕阳好时光开怀畅饮红茶",
-          "effect_hint": "奉纳玉 +2 · 今夜修补耗时 -0.40s · 今夜进水速率 -14%",
+          "effect_hint": "奉纳玉 +2 · 今夜修补耗时 -0.40s · 今夜破洞进水速率 -12%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_spirit_jade",
-              "params": { "amount": 2 }
+              "params": {
+                "amount": 2
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.4, "duration_days": 2 }
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.4,
+                "duration_days": 2
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.14, "duration_days": 2 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.12,
+                "duration_days": 2
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "落日茶会：奉纳玉 +2，今夜全船状态极佳" }
+              "params": {
+                "message": "落日茶会：奉纳玉 +2，今夜全船状态极佳"
+              }
             }
           ]
         },
@@ -65,15 +89,25 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 14 }
+              "params": {
+                "amount": 14
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.14, "duration_days": 2 }
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.14,
+                "duration_days": 2
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "茶具箱改造入库：废料 +14，今夜排水更利" }
+              "params": {
+                "message": "茶具箱改造入库：废料 +14，今夜排水更利"
+              }
             }
           ]
         }

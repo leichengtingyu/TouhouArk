@@ -30,7 +30,7 @@
         {
           "id": "steady_rope_and_grab_supplies",
           "label": "帮魔理沙稳住绳子顺手顺点干货",
-          "effect_hint": "废料 +20 · 船体耐久 -5",
+          "effect_hint": "废料 +20 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -43,13 +43,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -5
+                "delta": -1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "帮魔理沙稳住绳子顺手顺点干货：废料 +20，闹腾过头磕伤舱顶耐久 -5"
+                "message": "帮魔理沙稳住绳子顺手顺点干货：废料 +20，闹腾过头磕伤舱顶耐久 -1"
               }
             }
           ]
@@ -57,7 +57,7 @@
         {
           "id": "back_patchouli_cut_the_rope",
           "label": "支持帕秋莉一箭割绳维护藏书权",
-          "effect_hint": "废料 -8 · 今夜全船进水速率 -20%",
+          "effect_hint": "废料 -8 · 今夜破洞进水速率 -20%",
           "conditions": [
             {
               "type": "min_scrap",
@@ -79,7 +79,7 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
+                "op": "MULT",
                 "value": -0.2,
                 "duration_days": 1
               }
@@ -87,7 +87,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "支持帕秋莉一箭割绳维护藏书权：废料 -8，防潮结界加固，今夜全船进水速率 -20%"
+                "message": "支持帕秋莉一箭割绳维护藏书权：废料 -8，防潮结界加固，今夜破洞进水速率 -20%"
               }
             }
           ]
@@ -95,20 +95,20 @@
         {
           "id": "invite_both_down_for_tea_and_repair",
           "label": "把两人一起劝下来喝茶补船",
-          "effect_hint": "船体耐久 +10",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 10
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "把两人一起劝下来喝茶补船：船体耐久 +10"
+                "message": "把两人一起劝下来喝茶补船：船体耐久 +1"
               }
             }
           ]

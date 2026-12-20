@@ -36,7 +36,7 @@
         {
           "id": "sacrifice_spare_blocks_as_toys",
           "label": "献祭一批备用木料当玩具",
-          "effect_hint": "废料 -12 · 船体耐久 +20",
+          "effect_hint": "废料 -12 · 船体耐久 +2",
           "conditions": [
             {
               "type": "min_scrap",
@@ -56,13 +56,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 20
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "献祭备用木料当玩具：废料 -12，芙兰堆出异常结实的挡水墙，船体耐久 +20"
+                "message": "献祭备用木料当玩具：废料 -12，芙兰堆出异常结实的挡水墙，船体耐久 +2"
               }
             },
             {
@@ -109,7 +109,7 @@
         {
           "id": "let_flandre_crush_floating_trash",
           "label": "把芙兰带去甲板边捏漂浮垃圾",
-          "effect_hint": "废料 +15 · 船体耐久 -5",
+          "effect_hint": "废料 +15 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -122,13 +122,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -5
+                "delta": -1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "带芙兰去甲板边捏漂浮垃圾：炸碎木箱捡回废料 +15，船舷被余波擦伤耐久 -5"
+                "message": "带芙兰去甲板边捏漂浮垃圾：炸碎木箱捡回废料 +15，船舷被余波擦伤耐久 -1"
               }
             },
             {

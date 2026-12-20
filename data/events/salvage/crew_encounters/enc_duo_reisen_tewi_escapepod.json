@@ -30,7 +30,7 @@
         {
           "id": "opt_1",
           "label": "接住摔上船的药箱与兔仔",
-          "effect_hint": "废料 -10 · 船体耐久 +16 · 奉纳玉 +1",
+          "effect_hint": "废料 -10 · 船体耐久 +2 · 奉纳玉 +1",
           "conditions": [
             {
               "type": "min_scrap",
@@ -50,7 +50,7 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 16
+                "delta": 2
               }
             },
             {
@@ -62,7 +62,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "接住摔上船的药箱与兔仔：废料 -10，船体耐久 +16，奉纳玉 +1"
+                "message": "接住摔上船的药箱与兔仔：废料 -10，船体耐久 +2，奉纳玉 +1"
               }
             }
           ]
@@ -70,7 +70,7 @@
         {
           "id": "opt_2",
           "label": "先抢捞溅出来的胡萝卜箱和浮木",
-          "effect_hint": "废料 +20 · 船体耐久 -7",
+          "effect_hint": "废料 +20 · 船体耐久 -2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -83,13 +83,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -7
+                "delta": -2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "先抢捞溅出来的胡萝卜箱和浮木：废料 +20，撞击船舷耐久 -7"
+                "message": "先抢捞溅出来的胡萝卜箱和浮木：废料 +20，撞击船舷耐久 -2"
               }
             }
           ]

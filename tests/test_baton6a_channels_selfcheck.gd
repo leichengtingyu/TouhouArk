@@ -241,7 +241,7 @@ func _test_three_layer_and_bypasses() -> void:
 		is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(upper_comp.id, Vector2i(7, 6)), 1.5))
 	flood.set_compartment_stat_modifier(upper_comp.id, &"probe_pump", &"pump_efficiency", ModifierStack.Op.MULT, 0.25)
 	_check("泵效率旁路：保留原分舱泵栈叠加",
-		is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(upper_comp.id), 1.5 * 1.25))
+		is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(upper_comp.id), minf(1.5 * 1.25, FloodSystem.MAX_PUMP_EFFICIENCY_MULT)))
 	flood.remove_compartment_stat_modifiers_by_source(&"probe_pump")
 
 	flood.dispose()
@@ -267,13 +267,14 @@ func _test_baton9d_flood_and_crew_limits() -> void:
 			flood.set_stat_modifier(&"probe", stat, ModifierStack.Op.OVERRIDE, extreme)
 		flood.set_compartment_stat_modifier(room.id, &"probe", &"leak_inflow_rate", ModifierStack.Op.OVERRIDE, extreme)
 		flood.set_compartment_stat_modifier(room.id, &"probe", &"pump_efficiency", ModifierStack.Op.OVERRIDE, extreme)
+		var expected_leak_min: float = flood.get_min_effective_leak_inflow_rate()
 		_check("9D ship and compartment leak limit %s" % upper,
-			is_equal_approx(flood.get_effective_leak_inflow_rate(), 5.0 if upper else 0.5)
-			and is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(room.id, pump), 5.0 if upper else 0.5))
+			is_equal_approx(flood.get_effective_leak_inflow_rate(), 5.0 if upper else expected_leak_min)
+			and is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(room.id, pump), 5.0 if upper else expected_leak_min))
 		_check("9D pump limit %s" % upper,
-			is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(room.id, pump), 2.0 if upper else 0.0))
+			is_equal_approx(flood.get_compartment_pump_efficiency_multiplier(room.id, pump), FloodSystem.MAX_PUMP_EFFICIENCY_MULT if upper else 0.0))
 		_check("9D breaker threshold, delay and quota limits %s" % upper,
-			flood.get_compartment_effective_power_trip_threshold_pct(room.id, source) == (95.0 if upper else 20.0)
+			flood.get_compartment_effective_power_trip_threshold_pct(room.id, source) == (FloodSystem.MAX_POWER_TRIP_THRESHOLD_PCT if upper else 20.0)
 			and flood._power_trip_delay_seconds_at(source) == (8.0 if upper else 0.0)
 			and flood._get_auto_reset_quota() == (2 if upper else 0))
 		var rate := 3.0 if upper else 0.25

@@ -24,20 +24,20 @@
         {
           "id": "opt_1",
           "label": "立刻把精致木楔钉进船壳漏洞",
-          "effect_hint": "船体耐久 +18",
+          "effect_hint": "船体耐久 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 18
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "立刻把精致木楔钉进船壳漏洞：船体耐久 +18"
+                "message": "立刻把精致木楔钉进船壳漏洞：船体耐久 +2"
               }
             }
           ]

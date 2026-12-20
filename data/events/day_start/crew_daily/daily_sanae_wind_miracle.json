@@ -13,50 +13,78 @@
 			"illustration_key": "evt_daily_sanae_plan",
 			"speaker_card_id": "",
 			"conditions": [
-				{ "type": "crew_onboard", "params": { "card_id": "sanae" } }
+				{
+					"type": "crew_onboard",
+					"params": {
+						"card_id": "sanae"
+					}
+				}
 			],
 			"options": [
 				{
 					"id": "optimise_timber_layout",
 					"label": "按她的“现代结构草图”优化建材排布",
 					"effect_hint": "废料 +4",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 4 } },
-						{ "type": "emit_toast", "params": { "message": "照草图重排建材，省出更多边角：废料 +4" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "照草图重排建材，省出更多边角：废料 +4"
+							}
+						}
 					]
 				},
 				{
 					"id": "offer_incense_for_fair_wind",
 					"label": "出点香火料助她唤来平稳顺风",
-					"effect_hint": "废料 -5 · 今夜全船进水速率 -15%",
+					"effect_hint": "废料 -5 · 今夜破洞进水速率 -15%",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 5 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 5
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -5 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -5
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.15,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "香火助风祝：今夜全船进水速率 -15%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "香火助风祝：今夜破洞进水速率 -15%"
+							}
+						}
 					]
 				},
 				{
 					"id": "let_her_rehearse_miracle",
 					"label": "放任她现场演练大型风祝奇迹",
-					"effect_hint": "今夜全船跳闸阈值 +14.0% · 今夜全船进水速率 +10%（风势过猛）",
-					"conditions": [
-					],
+					"effect_hint": "今夜全船跳闸阈值 +14.0% · 今夜破洞进水速率 +10%（风势过猛）",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -74,12 +102,17 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": 0.1,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "风祝演练：今夜跳闸阈值 +14%，进水速率 +10%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "风祝演练：今夜跳闸阈值 +14%，破洞进水速率 +10%"
+							}
+						}
 					]
 				}
 			]

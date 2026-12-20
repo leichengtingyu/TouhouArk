@@ -30,7 +30,7 @@
         {
           "id": "invert_ballast_by_seija_logic",
           "label": "按正邪歪理倒转压舱物配重",
-          "effect_hint": "今夜全船进水速率 -20% · 今夜全船修补耗时 +0.15s",
+          "effect_hint": "今夜破洞进水速率 -20% · 今夜全船修补耗时 +0.15s",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -39,7 +39,7 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
+                "op": "MULT",
                 "value": -0.2,
                 "duration_days": 1
               }
@@ -57,7 +57,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "倒转压舱物配重：今夜全船进水速率 -20%，甲板秩序混乱修补耗时 +0.15s"
+                "message": "倒转压舱物配重：今夜破洞进水速率 -20%，甲板秩序混乱修补耗时 +0.15s"
               }
             }
           ]
@@ -86,7 +86,7 @@
         {
           "id": "send_both_to_bail_water",
           "label": "直接把两人赶去值班舀水",
-          "effect_hint": "今夜全船排水效率 +20% · 船体耐久 +6",
+          "effect_hint": "今夜全船排水效率 +20% · 船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -103,13 +103,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 6
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "把两人赶去值班舀水：今夜全船排水效率 +20%，船体耐久 +6"
+                "message": "把两人赶去值班舀水：今夜全船排水效率 +20%，船体耐久 +1"
               }
             }
           ]

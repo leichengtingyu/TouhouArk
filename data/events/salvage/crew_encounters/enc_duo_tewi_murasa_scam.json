@@ -95,7 +95,7 @@
         {
           "id": "opt_3",
           "label": "花小钱换来正经重锚配重法",
-          "effect_hint": "废料 -8 · 船体耐久 +14",
+          "effect_hint": "废料 -8 · 船体耐久 +2",
           "conditions": [
             {
               "type": "min_scrap",
@@ -115,13 +115,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 14
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "花小钱换来正经重锚配重法：废料 -8，船体耐久 +14"
+                "message": "花小钱换来正经重锚配重法：废料 -8，船体耐久 +2"
               }
             }
           ]

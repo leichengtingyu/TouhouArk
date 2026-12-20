@@ -36,7 +36,7 @@
         {
           "id": "bribe_with_spare_parts",
           "label": "紧急投喂零件转移火力",
-          "effect_hint": "废料 -18 · 船体耐久 +25 · 今夜全船修补耗时 -0.35s",
+          "effect_hint": "废料 -18 · 船体耐久 +3 · 今夜全船修补耗时 -0.35s",
           "conditions": [
             {
               "type": "min_scrap",
@@ -56,7 +56,7 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 25
+                "delta": 3
               }
             },
             {
@@ -72,7 +72,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "紧急投喂零件：废料 -18，船体耐久 +25，今夜全船修补大幅提速"
+                "message": "紧急投喂零件：废料 -18，船体耐久 +3，今夜全船修补大幅提速"
               }
             }
           ]
@@ -80,7 +80,7 @@
         {
           "id": "vent_on_floating_debris",
           "label": "引导她们向船外浮木发泄",
-          "effect_hint": "废料 +35 · 船体耐久 -10",
+          "effect_hint": "废料 +35 · 船体耐久 -2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -93,13 +93,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -10
+                "delta": -2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "浮木被炸成满天木料：废料 +35，船体震损耐久 -10"
+                "message": "浮木被炸成满天木料：废料 +35，船体震损耐久 -2"
               }
             }
           ]

@@ -15,11 +15,15 @@
       "conditions": [
         {
           "type": "forecast_has_chip",
-          "params": { "chip_type": "stat_modifier" }
+          "params": {
+            "chip_type": "stat_modifier"
+          }
         },
         {
           "type": "min_day",
-          "params": { "day": 3 }
+          "params": {
+            "day": 3
+          }
         }
       ],
       "options": [
@@ -32,28 +36,40 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 12 }
+              "params": {
+                "amount": 12
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "冰上搬运：废料 +12" }
+              "params": {
+                "message": "冰上搬运：废料 +12"
+              }
             }
           ]
         },
         {
           "id": "pack_ice_under_the_hull",
           "label": "敲几块厚实海冰，垫在船底减缓破口涌水",
-          "effect_hint": "今夜全船进水速率 -16%",
+          "effect_hint": "今夜破洞进水速率 -16%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.16, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.16,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "冰层堵缝：今夜进水减缓" }
+              "params": {
+                "message": "冰层堵缝：今夜进水减缓"
+              }
             }
           ]
         },
@@ -64,26 +80,40 @@
           "conditions": [
             {
               "type": "min_scrap",
-              "params": { "amount": 3 }
+              "params": {
+                "amount": 3
+              }
             }
           ],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": -3 }
+              "params": {
+                "amount": -3
+              }
             },
             {
               "type": "add_scrap",
-              "params": { "amount": 5 }
+              "params": {
+                "amount": 5
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "磨制冰钉：废料 -3，废料 +5，今夜抢修提速" }
+              "params": {
+                "message": "磨制冰钉：废料 -3，废料 +5，今夜抢修提速"
+              }
             }
           ]
         }

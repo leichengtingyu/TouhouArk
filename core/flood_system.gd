@@ -52,8 +52,11 @@ const STAT_POWER_TRIP_DELAY_SECONDS: StringName = &"power_trip_delay_seconds"
 const STAT_POWER_AUTO_RESET_PER_DAY: StringName = &"power_auto_reset_per_day"
 const STAT_POWER_SURGE_TRIP_CHANCE: StringName = &"power_surge_trip_chance"
 const MIN_POWER_TRIP_THRESHOLD_PCT: float = 20.0
-const MAX_POWER_TRIP_THRESHOLD_PCT: float = 95.0
+const MAX_POWER_TRIP_THRESHOLD_PCT: float = 80.0
+const MAX_THUNDERSTORM_POWER_TRIP_THRESHOLD_PCT: float = 60.0
+const MAX_PUMP_EFFICIENCY_MULT: float = 1.55
 const MIN_LEAK_INFLOW_RATE: float = 0.5
+const MIN_LEAK_INFLOW_MULT: float = 0.55
 
 signal dawn_damage_requested(amount: int)
 
@@ -213,6 +216,9 @@ var _power_distribution_dirty: bool = false
 var _trip_delay_timers: Dictionary = {}
 var _trip_delay_decrement_step: Dictionary = {}
 var _trip_step_id: int = 0
+## 天气跳闸上限覆写（>0 时生效，如雷暴 60.0%）与难度基础漏水乘区（供破洞减漏下限护栏使用）。
+var _weather_power_trip_cap_pct: float = 0.0
+var _difficulty_leak_rate_mult: float = 1.0
 var _trip_step_delta: float = 0.0
 ## 每日自动复位：全船共享已用额度与同模拟步已自动复位保护集合。
 var _auto_reset_used_today: int = 0
@@ -1826,6 +1832,8 @@ func set_stat_modifier(
 	priority: int = 0
 ) -> bool:
 	var changed: bool = _stat_modifiers.set_modifier(source_id, stat_key, op, value, duration_sec, priority)
+	if source_id == &"difficulty" and stat_key == STAT_LEAK_INFLOW_RATE and op == ModifierStack.Op.MULT:
+		_difficulty_leak_rate_mult = maxf(1.0 + value, 0.01)
 	if changed:
 		mark_power_distribution_dirty()
 	if changed and _grid != null:
@@ -1836,6 +1844,8 @@ func set_stat_modifier(
 ## 移除指定 (source_id, stat_key) 的水电数值修饰器。
 func remove_stat_modifier(source_id: StringName, stat_key: StringName) -> bool:
 	var removed: bool = _stat_modifiers.remove_modifier(source_id, stat_key)
+	if source_id == &"difficulty" and stat_key == STAT_LEAK_INFLOW_RATE:
+		_difficulty_leak_rate_mult = 1.0
 	if removed:
 		mark_power_distribution_dirty()
 	if removed and _grid != null:
@@ -1846,11 +1856,46 @@ func remove_stat_modifier(source_id: StringName, stat_key: StringName) -> bool:
 ## 移除指定 source_id 注册的全部水电数值修饰器。
 func remove_stat_modifiers_by_source(source_id: StringName) -> int:
 	var removed: int = _stat_modifiers.remove_source(source_id)
+	if source_id == &"difficulty":
+		_difficulty_leak_rate_mult = 1.0
 	if removed > 0:
 		mark_power_distribution_dirty()
 	if removed > 0 and _grid != null:
 		_publish_flood()
 	return removed
+
+
+## 设置当前天气卡带注入的跳闸阈值硬上限（<= 0.0 表示使用常规上限 80.0%）。
+func set_weather_power_trip_cap_pct(cap_pct: float) -> void:
+	var clamped: float = clampf(cap_pct, MIN_POWER_TRIP_THRESHOLD_PCT, MAX_POWER_TRIP_THRESHOLD_PCT) if cap_pct > 0.0 else 0.0
+	if is_equal_approx(_weather_power_trip_cap_pct, clamped):
+		return
+	_weather_power_trip_cap_pct = clamped
+	mark_power_distribution_dirty()
+	if _grid != null:
+		_publish_flood()
+
+
+## 设置雷暴激活状态（兼容接口：雷暴期间跳闸阈值强制封顶 60.0%）。
+func set_thunderstorm_active(active: bool) -> void:
+	set_weather_power_trip_cap_pct(MAX_THUNDERSTORM_POWER_TRIP_THRESHOLD_PCT if active else 0.0)
+
+
+func is_thunderstorm_active() -> bool:
+	return (_weather_power_trip_cap_pct > 0.0 and _weather_power_trip_cap_pct <= MAX_THUNDERSTORM_POWER_TRIP_THRESHOLD_PCT) or _stat_modifiers.has_modifier(&"weather:thunderstorm:0", STAT_POWER_TRIP_THRESHOLD_PCT)
+
+
+func get_power_trip_threshold_cap_pct() -> float:
+	if _weather_power_trip_cap_pct > 0.0:
+		return minf(MAX_POWER_TRIP_THRESHOLD_PCT, _weather_power_trip_cap_pct)
+	if _stat_modifiers.has_modifier(&"weather:thunderstorm:0", STAT_POWER_TRIP_THRESHOLD_PCT):
+		return MAX_THUNDERSTORM_POWER_TRIP_THRESHOLD_PCT
+	return MAX_POWER_TRIP_THRESHOLD_PCT
+
+
+## 只读查询：破洞漏水速率下限（%/s），相对当前难度基础漏水速率最多减漏 45%（下限 0.55×）。
+func get_min_effective_leak_inflow_rate() -> float:
+	return maxf(MIN_LEAK_INFLOW_RATE, get_value("hole_leak_rate") * _difficulty_leak_rate_mult * MIN_LEAK_INFLOW_MULT)
 
 
 ## 只读查询：全船级属性经 ModifierStack 求值（base 默认 0.0）。
@@ -1859,13 +1904,13 @@ func get_stat(stat_key: Variant, base: float = 0.0) -> float:
 	return _stat_modifiers.evaluate(base, key_name)
 
 
-## 有效跳闸水位阈值（%）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧在 [20.0, 95.0]。
+## 有效跳闸水位阈值（%）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧在 [20.0, 常规 80.0 / 雷暴 60.0]。
 func get_effective_power_trip_threshold_pct() -> float:
 	var base: float = get_value("breaker_trip_threshold")
 	return clampf(
 		_stat_modifiers.evaluate(base, STAT_POWER_TRIP_THRESHOLD_PCT),
 		MIN_POWER_TRIP_THRESHOLD_PCT,
-		MAX_POWER_TRIP_THRESHOLD_PCT
+		get_power_trip_threshold_cap_pct()
 	)
 
 
@@ -1885,7 +1930,7 @@ func get_compartment_effective_power_trip_threshold_pct(compartment_id: int, dev
 	return clampf(
 		_stat_modifiers.evaluate(value, power_trip_threshold_stat_key(compartment_id)) + device_bonus,
 		MIN_POWER_TRIP_THRESHOLD_PCT,
-		MAX_POWER_TRIP_THRESHOLD_PCT
+		get_power_trip_threshold_cap_pct()
 	)
 
 
@@ -2206,13 +2251,13 @@ func _refresh_furniture_passive_modifiers() -> void:
 	mark_power_distribution_dirty()
 
 
-## 有效破洞漏水进水速率（%/s 原始水量）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧在 [0.5, 5.0]。
+## 有效破洞漏水进水速率（%/s 原始水量）：基值来自 FLOOD_CONFIG/config，经 ModifierStack 计算并夹紧在 [0.55× 难度基值, 5.0]。
 func get_effective_leak_inflow_rate() -> float:
 	var base: float = get_value("hole_leak_rate")
-	return clampf(_stat_modifiers.evaluate(base, STAT_LEAK_INFLOW_RATE), MIN_LEAK_INFLOW_RATE, 5.0)
+	return clampf(_stat_modifiers.evaluate(base, STAT_LEAK_INFLOW_RATE), get_min_effective_leak_inflow_rate(), 5.0)
 
 
-## 分舱有效破洞漏水进水速率（%/s 原始水量）：全船 -> 漏点所在楼层 -> 分舱叠加，夹紧在 [0.5, 5.0]。
+## 分舱有效破洞漏水进水速率（%/s 原始水量）：全船 -> 漏点所在楼层 -> 分舱叠加，夹紧在 [0.55× 难度基值, 5.0]。
 func get_compartment_effective_leak_inflow_rate(compartment_id: int, leak_cell: Vector2i = Vector2i(-1, -1)) -> float:
 	var ship_eff: float = get_effective_leak_inflow_rate()
 	if compartment_id < 0:
@@ -2224,7 +2269,7 @@ func get_compartment_effective_leak_inflow_rate(compartment_id: int, leak_cell: 
 			value = _stat_modifiers.evaluate(value, floor_stat_key(STAT_LEAK_INFLOW_RATE, deck_idx))
 	return clampf(
 		_stat_modifiers.evaluate(value, leak_inflow_rate_stat_key(compartment_id)),
-		MIN_LEAK_INFLOW_RATE,
+		get_min_effective_leak_inflow_rate(),
 		5.0
 	)
 
@@ -2407,7 +2452,12 @@ func remove_pump_modifiers_by_source(source_id: StringName) -> void:
 		_publish_flood()
 
 
-## 只读查询：指定分舱当前生效泵的效率倍率（基础 1.0，按泵实际所在楼层叠加楼层泵栈后再叠分舱泵栈）。
+## 只读查询：全船级泵效最终乘区（夹紧在 [0.0, 1.55]）。
+func get_effective_pump_efficiency_multiplier() -> float:
+	return clampf(_stat_modifiers.evaluate(1.0, &"pump_efficiency"), 0.0, MAX_PUMP_EFFICIENCY_MULT)
+
+
+## 只读查询：指定分舱当前生效泵的效率倍率（基础 1.0，按泵实际所在楼层叠加楼层泵栈后再叠分舱泵栈，上限 1.55×）。
 func get_compartment_pump_efficiency_multiplier(compartment_id: int, pump_cell: Vector2i = Vector2i(-1, -1)) -> float:
 	if compartment_id < 0:
 		return 1.0
@@ -2422,7 +2472,7 @@ func get_compartment_pump_efficiency_multiplier(compartment_id: int, pump_cell: 
 		var deck_idx: int = _deck_index_at_row(actual_pump_cell.y)
 		if deck_idx >= 0:
 			value = _pump_modifiers.evaluate(value, floor_stat_key(&"pump_efficiency", deck_idx))
-	return clampf(_pump_modifiers.evaluate(value, pump_efficiency_stat_key(compartment_id)), 0.0, 2.0)
+	return clampf(_pump_modifiers.evaluate(value, pump_efficiency_stat_key(compartment_id)), 0.0, MAX_PUMP_EFFICIENCY_MULT)
 
 
 ## 只读查询：指定分舱当前生效泵的实际原始排水速率（未除以 capacity_factor）。
@@ -2850,14 +2900,32 @@ func _drain_basin_seed(seed: Dictionary, basin: WaterBasin, amount: float) -> fl
 	return maxf(remaining, 0.0)
 
 
-## 主角手动舀水：按 manual_bail_rate * delta / capacity_factor 降低所在分舱水位。
-## 返回是否真的舀到了水（分舱水位 > 0）。
-func manual_bail(cell: Vector2i, delta: float) -> bool:
-	if delta <= 0.0:
+## 统一合法舀水站位判定（玩家与同伴 AI 共用单一真源）：
+## 1. 所在分舱必须有积水（level > 0）；
+## 2. 必须站在实心地板/甲板格上（禁止挂在梯子半空或拆板豁口，脚踩地板的梯底格除外）；
+## 3. 所在格必须被当前水面覆盖，或位于该分舱最底层地板格（保障 1%–5% 浅水可彻底舀干，禁止干燥高层隔空舀水）。
+func can_bail_at(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell) or _grid.is_blocked(cell):
 		return false
 	var compartment: Compartment = get_compartment_at(cell)
 	if compartment == null or compartment.level <= 0.0:
 		return false
+	var has_solid_floor: bool = _ops.has_floor_below(cell) if _ops != null else (_grid.has_cabin(cell) and not _grid.open_floors.has(cell))
+	if not has_solid_floor:
+		return false
+	if float(compartment.cell_fills.get(cell, 0.0)) > WATER_EPS:
+		return true
+	if not compartment.bottom_up.is_empty() and cell.y == compartment.bottom_up[0]:
+		return true
+	return false
+
+
+## 主角手动舀水：按 manual_bail_rate * delta / capacity_factor 降低所在分舱水位。
+## 返回是否真的舀到了水（需满足 can_bail_at）。
+func manual_bail(cell: Vector2i, delta: float) -> bool:
+	if delta <= 0.0 or not can_bail_at(cell):
+		return false
+	var compartment: Compartment = get_compartment_at(cell)
 	var raw: float = get_value("manual_bail_rate") * delta
 	_remove_settled_volume(
 		compartment,
@@ -2880,13 +2948,11 @@ func clear_manual_bail() -> void:
 
 
 ## 通用船员协同舀水：按 manual_bail_rate * rate_mult * delta / capacity_factor 排水，
-## 不干扰主角原有 manual_bail 交互状态。返回是否真的舀到了水（分舱水位 > 0）。
+## 不干扰主角原有 manual_bail 交互状态。返回是否真的舀到了水（需满足 can_bail_at）。
 func crew_bail(cell: Vector2i, delta: float, rate_mult: float = 1.0) -> bool:
-	if delta <= 0.0 or rate_mult <= 0.0:
+	if delta <= 0.0 or rate_mult <= 0.0 or not can_bail_at(cell):
 		return false
 	var compartment: Compartment = get_compartment_at(cell)
-	if compartment == null or compartment.level <= 0.0:
-		return false
 	var raw: float = get_value("manual_bail_rate") * rate_mult * delta
 	_remove_settled_volume(
 		compartment,

@@ -113,20 +113,20 @@
         {
           "id": "meiling_holds_the_line",
           "label": "让美铃稳住缆绳",
-          "effect_hint": "船体耐久 +10",
+          "effect_hint": "船体耐久 +1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 10
+                "delta": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "美铃稳住缆绳一步不放：船体耐久 +10"
+                "message": "美铃稳住缆绳一步不放：船体耐久 +1"
               }
             }
           ]

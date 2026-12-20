@@ -2226,10 +2226,10 @@ func _test_step4a_dynamic_difficulty_and_ux() -> void:
 		and int(p_compound["effective_max_concurrent"]) == 6)
 
 	var p_cap: Dictionary = hazards.compute_night_pressure_profile(40, 200, 12)
-	_check("极端大船高天数多同伴下受 max_rate_multiplier=2.6 与 max_concurrent_hazards_cap=6 严格封顶",
+	_check("极端大船高天数多同伴下受 max_rate_multiplier=2.6 与 max_concurrent_hazards_cap=7 严格封顶",
 		is_equal_approx(float(p_cap["rate_multiplier"]), 2.6) \
-		and int(p_cap["effective_max_concurrent"]) == 6 \
-		and float(p_cap["effective_spawn_interval_sec"]) >= 1.5)
+		and int(p_cap["effective_max_concurrent"]) == 7 \
+		and float(p_cap["effective_spawn_interval_sec"]) >= 1.3)
 
 	# (b) 白昼选块与错误提示保留不变；切入 NIGHT 后顶栏隐藏建造文案并切换为危机与压力概览
 	_check("白昼阶段选中提示可见", hud.is_selection_label_visible() and hud.get_selection_text().contains("选中："))

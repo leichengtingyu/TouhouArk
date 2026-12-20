@@ -15,32 +15,50 @@
       "conditions": [
         {
           "type": "crew_onboard",
-          "params": { "card_id": "cirno" }
+          "params": {
+            "card_id": "cirno"
+          }
         },
         {
           "type": "crew_onboard",
-          "params": { "card_id": "murasa" }
+          "params": {
+            "card_id": "murasa"
+          }
         }
       ],
       "options": [
         {
           "id": "smash_the_reef",
           "label": "让两人联手用冰锚破浪清障",
-          "effect_hint": "今夜进水速率 -15% · 今夜修补耗时 -0.25s",
+          "effect_hint": "今夜破洞进水速率 -15% · 今夜修补耗时 -0.25s",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.15, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.15,
+                "duration_days": 1
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1 }
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "冰锚开路：今夜进水减缓，抢修更快" }
+              "params": {
+                "message": "冰锚开路：今夜进水减缓，抢修更快"
+              }
             }
           ]
         },
@@ -53,11 +71,15 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 8 }
+              "params": {
+                "amount": 8
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "拾取碎木：废料 +8" }
+              "params": {
+                "message": "拾取碎木：废料 +8"
+              }
             }
           ]
         },
@@ -70,11 +92,19 @@
           "effects": [
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.14, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.14,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "碎冰降温：今夜排水更利" }
+              "params": {
+                "message": "碎冰降温：今夜排水更利"
+              }
             }
           ]
         }

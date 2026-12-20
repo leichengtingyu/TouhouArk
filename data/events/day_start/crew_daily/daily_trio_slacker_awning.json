@@ -57,14 +57,14 @@
         {
           "id": "wake_all_raise_wave_baffle",
           "label": "赶紧喊醒三人拉起防浪板应急！",
-          "effect_hint": "船体耐久 +24 · 今夜全船进水速率 -20%",
+          "effect_hint": "船体耐久 +2 · 今夜破洞进水速率 -15%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 24
+                "delta": 2
               }
             },
             {
@@ -72,15 +72,15 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
-                "value": -0.2,
+                "op": "MULT",
+                "value": -0.15,
                 "duration_days": 1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "赶紧喊醒三人拉起防浪板应急：船体耐久 +24，今夜全船进水速率 -20%"
+                "message": "赶紧喊醒三人拉起防浪板应急：船体耐久 +2，今夜破洞进水速率 -15%"
               }
             }
           ]

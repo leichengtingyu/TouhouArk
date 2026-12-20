@@ -12,40 +12,61 @@
 			"body": "深海漩涡张成一个巨大的暗流眼，木桶、碎板与断绳都绕着边缘打转。漩涡外圈还漂着几块没被卷走的松木，铁皮桶却沉在离心力最急的那一圈里。",
 			"illustration_key": "evt_bg_salvage_whirlpool",
 			"speaker_card_id": "",
-			"conditions": [
-			],
+			"conditions": [],
 			"options": [
 				{
 					"id": "salvage_outer_pine_planks",
 					"label": "在安全外圈稳妥捞起两块松木",
 					"effect_hint": "废料 +6",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 6 } },
-						{ "type": "emit_toast", "params": { "message": "漩涡外圈捞起两块松木：废料 +6" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "漩涡外圈捞起两块松木：废料 +6"
+							}
+						}
 					]
 				},
 				{
 					"id": "haul_iron_barrel",
 					"label": "探身逼近涡眼强拽沉重铁皮桶",
 					"effect_hint": "船体 -1 · 废料 +13（高收益硬代价）",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "modify_hull", "params": { "delta": -1 } },
-						{ "type": "add_scrap", "params": { "amount": 13 } },
-						{ "type": "emit_toast", "params": { "message": "铁皮桶拖上船舷，船底刮出一道伤：废料 +13" } }
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 13
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "铁皮桶拖上船舷，船底刮出一道伤：废料 +13"
+							}
+						}
 					]
 				},
 				{
 					"id": "take_rubber_gasket",
 					"label": "只挑浮在最上层的防潮橡胶圈",
 					"effect_hint": "今夜全船泵效 +12%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -58,7 +79,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "防潮橡胶圈拆下备用：今夜全船泵效 +12%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "防潮橡胶圈拆下备用：今夜全船泵效 +12%"
+							}
+						}
 					]
 				}
 			]
@@ -74,64 +100,96 @@
 			"body": "潮水送来一根褪色的古旧鸟居横木，朱漆早已剥落，断面还留着榫眼的痕迹。它斜插在浪沫里打转，旁边零散漂着几块被拆落的建材。",
 			"illustration_key": "evt_bg_salvage_torii",
 			"speaker_card_id": "",
-			"conditions": [
-			],
+			"conditions": [],
 			"options": [
 				{
 					"id": "offer_wood_prayer",
 					"label": "虔诚投下几块木料祈求今夜风平浪静",
-					"effect_hint": "废料 -5 · 今夜全船进水速率 -15%",
+					"effect_hint": "废料 -5 · 今夜破洞进水速率 -15%",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 5 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 5
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -5 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -5
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.15,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "木料投入海中祈福：今夜全船进水速率 -15%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "木料投入海中祈福：今夜破洞进水速率 -15%"
+							}
+						}
 					]
 				},
 				{
 					"id": "salvage_drifting_timber",
 					"label": "恭敬打捞鸟居旁漂浮的落水建材",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "打捞漂浮建材：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "打捞漂浮建材：废料 +7"
+							}
+						}
 					]
 				},
 				{
 					"id": "strip_sea_bronze_ornament",
 					"label": "冒险拆下鸟居顶端的镇海铜饰",
-					"effect_hint": "废料 +11 · 今夜全船进水速率 +12%（潮水反噬）",
-					"conditions": [
-					],
+					"effect_hint": "废料 +11 · 今夜破洞进水速率 +12%（潮水反噬）",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 11 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 11
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": 0.12,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "拆下镇海铜饰：废料 +11，潮水反噬令进水加快" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "拆下镇海铜饰：废料 +11，潮水反噬令进水加快"
+							}
+						}
 					]
 				}
 			]
@@ -147,27 +205,34 @@
 			"body": "一只锈死的手摇泵被海带缠得结结实实，铜管还泛着暗光，泵体木支架泡得发胀。旧泵的阀口比船上那只要宽，硬并联进去或许能多抽半舱水。",
 			"illustration_key": "evt_bg_salvage_calm",
 			"speaker_card_id": "",
-			"conditions": [
-			],
+			"conditions": [],
 			"options": [
 				{
 					"id": "dismantle_old_hand_pump",
 					"label": "直接拆成散装铜管与木支架",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "拆解旧手摇泵：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "拆解旧手摇泵：废料 +7"
+							}
+						}
 					]
 				},
 				{
 					"id": "parallel_old_pump_valve",
 					"label": "把旧泵阀强行并联进船上排水管",
 					"effect_hint": "今夜全船泵效 +14% · 今夜全船跳闸阈值 -8.0%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -190,7 +255,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "旧泵并联排水管：今夜泵效 +14%，跳闸阈值 -8%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "旧泵并联排水管：今夜泵效 +14%，跳闸阈值 -8%"
+							}
+						}
 					]
 				},
 				{
@@ -198,13 +268,33 @@
 					"label": "拆出密封垫圈低价修补船体裂缝",
 					"effect_hint": "废料 -4 · 船体耐久 +1",
 					"conditions": [
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "modify_hull", "params": { "delta": 1 } },
-						{ "type": "emit_toast", "params": { "message": "垫圈补缝：船体耐久 +1" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "垫圈补缝：船体耐久 +1"
+							}
+						}
 					]
 				}
 			]

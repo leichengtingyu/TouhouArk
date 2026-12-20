@@ -30,20 +30,20 @@
         {
           "id": "draw_blade_to_scare_murasa_to_work",
           "label": "亮刀警戒吓得村纱老实干活",
-          "effect_hint": "船体耐久 +16",
+          "effect_hint": "船体耐久 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 16
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "亮刀警戒吓得村纱老实干活：船底堵漏藤壶，船体耐久 +16"
+                "message": "亮刀警戒吓得村纱老实干活：船底堵漏藤壶，船体耐久 +2"
               }
             }
           ]
@@ -51,7 +51,7 @@
         {
           "id": "throw_bait_catch_driftwood",
           "label": "扔下诱饵（误抓一堆沉木）",
-          "effect_hint": "废料 +18 · 船体耐久 -4",
+          "effect_hint": "废料 +18 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -64,13 +64,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -4
+                "delta": -1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "扔下诱饵误抓一堆沉木：废料 +18，船体被吓了一跳轻微晃动，耐久 -4"
+                "message": "扔下诱饵误抓一堆沉木：废料 +18，船体被吓了一跳轻微晃动，耐久 -1"
               }
             }
           ]

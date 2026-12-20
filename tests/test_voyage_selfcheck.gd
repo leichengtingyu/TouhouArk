@@ -206,12 +206,12 @@ func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
 	for day in range(1, 10):
 		if day > 1:
 			c.force_next_phase()
-		resolve_best(g._event_system, ledger, day)
+		resolve_best(g._event_system, ledger, day, g._hazards.get_hull(), perfect)
 		if prayer:
 			check("daily prayer", g.perform_day_prayer())
 		else:
 			g.perform_day_salvage()
-			resolve_best(g._event_system, ledger, day)
+			resolve_best(g._event_system, ledger, day, g._hazards.get_hull(), perfect)
 			# 第 8 棒：首次名作解锁会经 call_deferred 打开奇观并进入交接过渡态；
 			# 同步测试里手动排空该延迟调用并关闭，避免模态锁阻塞后续经济探针断言。
 			_drain_artwork_wonder(g)
@@ -224,13 +224,14 @@ func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
 	print("ECON prayer=", prayer, " perfect=", perfect, " before_final=", pre_final, " total=", econ.get_spirit_jade(), " ledger=", ledger)
 	check("nine days", g.voyage.run_state == "victory" and g.voyage.survived_days == 9)
 	check("climax income", g.voyage.jade_earned == (6 if perfect else 3))
+	# 第 15b 棒：移除青铜梵钟矛盾奉纳玉增减并将卖血换玉纠偏为 -1 船体 + 差异化 1 天 Debuff 后，受创路线不再因 -2 船体阈值跳过 3 条卖血换玉选项，无祈福路线同步收敛为 9+2/10+3（受创 9/10）。
 	var expected_before := 14 if prayer else 9
 	var expected_after := 15 if prayer else 10
 	check("nine-day economy before and after finale", pre_final == expected_before + (2 if perfect else 0)
 		and econ.get_spirit_jade() == expected_after + (3 if perfect else 0))
 
 
-func resolve_best(events: EventSystem, ledger: Array, day: int) -> void:
+func resolve_best(events: EventSystem, ledger: Array, day: int, current_hull: int = 10, perfect: bool = true) -> void:
 	if not events.is_modal_open():
 		return
 	var best := -999
@@ -240,12 +241,22 @@ func resolve_best(events: EventSystem, ledger: Array, day: int) -> void:
 		if not option.unlocked:
 			continue
 		var value := 0
+		var hull_delta := 0
 		for effect: Dictionary in option.effects:
 			if effect.type == "add_spirit_jade":
 				value += int(effect.params.amount)
+			elif effect.type == "modify_hull":
+				hull_delta += int(effect.params.delta)
+		if not perfect and hull_delta < 0 and current_hull + hull_delta <= 1:
+			continue
 		if value > best:
 			best = value
 			choice = option.id
-	if best != 0:
+	if choice == &"":
+		for option: Dictionary in card.options:
+			if option.unlocked:
+				choice = option.id
+				break
+	if best != 0 and best != -999:
 		ledger.append([day, card.id, best])
 	check("resolve " + String(card.id), events.resolve_option(choice))

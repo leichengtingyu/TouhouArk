@@ -24,7 +24,7 @@
         {
           "id": "opt_1",
           "label": "追加丝线废料全帆加固",
-          "effect_hint": "废料 -8 · 船体耐久 +18 · 今夜全船修补耗时 -0.20s",
+          "effect_hint": "废料 -8 · 船体耐久 +2 · 今夜全船修补耗时 -0.20s",
           "conditions": [
             {
               "type": "min_scrap",
@@ -44,7 +44,7 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": 18
+                "delta": 2
               }
             },
             {
@@ -60,7 +60,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "追加丝线废料全帆加固：废料 -8，船体耐久 +18，今夜全船修补耗时 -0.20s"
+                "message": "追加丝线废料全帆加固：废料 -8，船体耐久 +2，今夜全船修补耗时 -0.20s"
               }
             }
           ]
@@ -89,7 +89,7 @@
         {
           "id": "opt_3",
           "label": "让小人偶们值班排查漏缝",
-          "effect_hint": "今夜全船进水速率 -12%",
+          "effect_hint": "今夜破洞进水速率 -12%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -98,7 +98,7 @@
               "params": {
                 "target": "flood",
                 "stat_key": "leak_inflow_rate",
-                "op": "ADD",
+                "op": "MULT",
                 "value": -0.12,
                 "duration_days": 1
               }
@@ -106,7 +106,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "让小人偶们值班排查漏缝：今夜全船进水速率 -12%"
+                "message": "让小人偶们值班排查漏缝：今夜破洞进水速率 -12%"
               }
             }
           ]

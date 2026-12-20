@@ -17,30 +17,32 @@
         {
           "id": "ring_the_bell",
           "label": "恭敬敲响梵钟，祈求今夜风平浪静",
-          "effect_hint": "奉纳玉 -1 · 奉纳玉 +1 · 今夜全船进水速率 -16%",
+          "effect_hint": "今夜破洞进水速率 -16%",
           "conditions": [
             {
               "type": "min_spirit_jade",
-              "params": { "amount": 1 }
+              "params": {
+                "amount": 1
+              }
             }
           ],
           "hide_if_locked": false,
           "effects": [
             {
-              "type": "add_spirit_jade",
-              "params": { "amount": -1 }
-            },
-            {
-              "type": "add_spirit_jade",
-              "params": { "amount": 1 }
-            },
-            {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.16, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.16,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "梵钟祈福：奉纳玉净 +1，今夜进水显著减缓" }
+              "params": {
+                "message": "梵钟祈福：今夜破洞进水显著减缓"
+              }
             }
           ]
         },
@@ -53,11 +55,15 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 9 }
+              "params": {
+                "amount": 9
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "回收木梁麻绳：废料 +9" }
+              "params": {
+                "message": "回收木梁麻绳：废料 +9"
+              }
             }
           ]
         },
@@ -68,17 +74,27 @@
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
-                        {
+            {
               "type": "add_scrap",
-              "params": { "amount": 3 }
+              "params": {
+                "amount": 3
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.12,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "钟声镇水：废料 +3，今夜排水更利" }
+              "params": {
+                "message": "钟声镇水：废料 +3，今夜排水更利"
+              }
             }
           ]
         }

@@ -15,7 +15,9 @@
       "conditions": [
         {
           "type": "min_day",
-          "params": { "day": 3 }
+          "params": {
+            "day": 3
+          }
         }
       ],
       "options": [
@@ -28,32 +30,50 @@
           "effects": [
             {
               "type": "add_scrap",
-              "params": { "amount": 14 }
+              "params": {
+                "amount": 14
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "水下打捞：废料 +14" }
+              "params": {
+                "message": "水下打捞：废料 +14"
+              }
             }
           ]
         },
         {
           "id": "full_ship_overhaul",
           "label": "趁风平浪静，做一次彻底的全船检修与保养",
-          "effect_hint": "今夜修补耗时 -0.40s · 今夜全船进水速率 -12%",
+          "effect_hint": "今夜修补耗时 -0.40s · 今夜破洞进水速率 -12%",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "add_temp_modifier",
-              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.4, "duration_days": 1 }
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.4,
+                "duration_days": 1
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "ADD", "value": -0.12, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "leak_inflow_rate",
+                "op": "MULT",
+                "value": -0.12,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "全船大检：今夜抢修与防灾双升" }
+              "params": {
+                "message": "全船大检：今夜抢修与防灾双升"
+              }
             }
           ]
         },
@@ -64,17 +84,27 @@
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
-                        {
+            {
               "type": "add_scrap",
-              "params": { "amount": 3 }
+              "params": {
+                "amount": 3
+              }
             },
             {
               "type": "add_temp_modifier",
-              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1 }
+              "params": {
+                "target": "flood",
+                "stat_key": "power_trip_threshold_pct",
+                "op": "ADD",
+                "value": 8,
+                "duration_days": 1
+              }
             },
             {
               "type": "emit_toast",
-              "params": { "message": "镜海镇静：废料 +3，今夜跳闸阈值提升" }
+              "params": {
+                "message": "镜海镇静：废料 +3，今夜跳闸阈值提升"
+              }
             }
           ]
         }

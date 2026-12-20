@@ -78,7 +78,7 @@
         {
           "id": "salvage_melted_iron_after_duel",
           "label": "等两人斗完气进屋捡融化露出的废铁",
-          "effect_hint": "废料 +20 · 船体耐久 -4",
+          "effect_hint": "废料 +20 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -91,13 +91,13 @@
             {
               "type": "modify_hull",
               "params": {
-                "delta": -4
+                "delta": -1
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "等两人斗完气进屋捡融化露出的废铁：废料 +20，船体磕碰耐久 -4"
+                "message": "等两人斗完气进屋捡融化露出的废铁：废料 +20，船体磕碰耐久 -1"
               }
             }
           ]

@@ -105,20 +105,20 @@
         {
           "id": "low_power_steady_leak_guard",
           "label": "低功率稳态防漏",
-          "effect_hint": "船体耐久 +18",
+          "effect_hint": "船体耐久 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
             {
               "type": "modify_hull",
               "params": {
-                "delta": 18
+                "delta": 2
               }
             },
             {
               "type": "emit_toast",
               "params": {
-                "message": "低功率稳态防漏：船体耐久 +18"
+                "message": "低功率稳态防漏：船体耐久 +2"
               }
             }
           ]

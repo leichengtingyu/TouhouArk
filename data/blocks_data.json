@@ -143,14 +143,14 @@
 			"size": { "x": 1, "y": 1 },
 			"speed_multiplier": 1.0,
 			"color": "#E09F3E",
-			"cost": 10,
+			"cost": 18,
 			"spirit_jade_cost": 0,
 			"max_per_ship": 2,
 			"required_flag": "",
 			"is_power_source": true,
 			"power_range_x": 2, "power_range_y": 1,
-			"power_capacity": 3, "power_trip_threshold_bonus_pct": 20.0,
-			"description": "左右 2 格，上下 1 层，带 3 台，本机跳闸阈值 +20%（限 2 座）",
+			"power_capacity": 3, "power_trip_threshold_bonus_pct": 12.0,
+			"description": "左右 2 格，上下 1 层，带 3 台，本机跳闸阈值 +12%（限 2 座）",
 			"note": "紧凑型防水电源，跳闸时按住 E 合闸。"
 		},
 		{

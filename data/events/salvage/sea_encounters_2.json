@@ -12,27 +12,34 @@
 			"body": "一张绑得七零八落的旧竹筏在浪里慢慢解体，筏上除了几捆干竹，还绑着几只封口陶罐。罐口封着厚厚的焦油，敲开正好够封几条正在渗水的船缝。",
 			"illustration_key": "evt_bg_salvage_raft",
 			"speaker_card_id": "",
-			"conditions": [
-			],
+			"conditions": [],
 			"options": [
 				{
 					"id": "drag_dry_bamboo",
 					"label": "稳妥拖回干燥竹捆",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "拖回干竹捆：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "拖回干竹捆：废料 +7"
+							}
+						}
 					]
 				},
 				{
 					"id": "smash_pitch_pot",
 					"label": "砸开密封陶罐，用里面的焦油封船缝",
-					"effect_hint": "今夜全船进水速率 -13%",
-					"conditions": [
-					],
+					"effect_hint": "今夜破洞进水速率 -13%",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -40,25 +47,44 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.13,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "陶罐焦油封缝：今夜全船进水速率 -13%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "陶罐焦油封缝：今夜破洞进水速率 -13%"
+							}
+						}
 					]
 				},
 				{
 					"id": "strip_raft_completely",
 					"label": "强行顶浪全盘拆空",
 					"effect_hint": "船体 -1 · 废料 +12（高收益硬代价）",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "modify_hull", "params": { "delta": -1 } },
-						{ "type": "add_scrap", "params": { "amount": 12 } },
-						{ "type": "emit_toast", "params": { "message": "整筏拆空：废料 +12，船舷撞伤耐久 -1" } }
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 12
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "整筏拆空：废料 +12，船舷撞伤耐久 -1"
+							}
+						}
 					]
 				}
 			]
@@ -74,40 +100,71 @@
 			"body": "雾里浮出一条空无一人的旧渔船，舱盖半开，桅杆歪着。船上渔网与舱盖板都还成材，船尾暗格里塞着渔夫留下的供奉物，只是得摸黑潜进船尾才够得着。",
 			"illustration_key": "evt_bg_salvage_fog_lantern",
 			"speaker_card_id": "",
-			"conditions": [
-			],
+			"conditions": [],
 			"options": [
 				{
 					"id": "strip_net_and_hatch",
 					"label": "拆下完好的渔网与舱盖木板",
 					"effect_hint": "废料 +8",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 8 } },
-						{ "type": "emit_toast", "params": { "message": "拆下渔网与舱盖板：废料 +8" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 8
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "拆下渔网与舱盖板：废料 +8"
+							}
+						}
 					]
 				},
 				{
 					"id": "dive_stern_locker",
 					"label": "摸黑潜进船尾暗格搜寻供奉物",
-					"effect_hint": "船体 -1 · 奉纳玉 +1（高风险换玉）",
-					"conditions": [
-					],
+					"effect_hint": "船体 -1 · 奉纳玉 +1 · 今夜修补耗时 +0.35s",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "modify_hull", "params": { "delta": -1 } },
-						{ "type": "add_spirit_jade", "params": { "amount": 1 } },
-						{ "type": "emit_toast", "params": { "message": "摸黑摸到供奉物：奉纳玉 +1，船底 -1" } }
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": 0.35,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "摸黑摸到供奉物：奉纳玉 +1，船体耐久 -1，今夜修补耗时 +0.35s"
+							}
+						}
 					]
 				},
 				{
 					"id": "take_lamp_oil",
 					"label": "只取船头备用的防水灯油防漏电",
 					"effect_hint": "今夜全船跳闸阈值 +10.0%",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -120,7 +177,12 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "防水灯油备用：今夜全船跳闸阈值 +10%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "防水灯油备用：今夜全船跳闸阈值 +10%"
+							}
+						}
 					]
 				}
 			]
@@ -136,15 +198,13 @@
 			"body": "沉船的货舱里滚出一卷厚实的防水油布，卷得紧实，边角还压着旧麻绳。油布既能铺进船舱内壁减缓渗水，拆开也能折成现成的修补补丁。",
 			"illustration_key": "evt_bg_salvage_calm",
 			"speaker_card_id": "",
-			"conditions": [
-			],
+			"conditions": [],
 			"options": [
 				{
 					"id": "line_cabin_with_tarp",
 					"label": "铺在船舱内壁减缓今夜渗水",
-					"effect_hint": "今夜全船进水速率 -14%",
-					"conditions": [
-					],
+					"effect_hint": "今夜破洞进水速率 -14%",
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -152,20 +212,24 @@
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.14,
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "油布铺上舱壁：今夜全船进水速率 -14%" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "油布铺上舱壁：今夜破洞进水速率 -14%"
+							}
+						}
 					]
 				},
 				{
 					"id": "fold_emergency_patch",
 					"label": "折成应急修补补丁包",
 					"effect_hint": "今夜全船修补耗时 -0.35s",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
 						{
@@ -178,19 +242,33 @@
 								"duration_days": 1
 							}
 						},
-						{ "type": "emit_toast", "params": { "message": "油布折成补丁包：今夜全船修补提速" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "油布折成补丁包：今夜全船修补提速"
+							}
+						}
 					]
 				},
 				{
 					"id": "cut_tarp_ropes_spindles",
 					"label": "直接拆解绳索与木轴充当废料",
 					"effect_hint": "废料 +7",
-					"conditions": [
-					],
+					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 7 } },
-						{ "type": "emit_toast", "params": { "message": "拆解绳索与木轴：废料 +7" } }
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 7
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "拆解绳索与木轴：废料 +7"
+							}
+						}
 					]
 				}
 			]

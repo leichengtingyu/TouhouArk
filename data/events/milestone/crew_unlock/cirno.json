@@ -13,9 +13,24 @@
 			"illustration_key": "evt_crew_cirno_arrival",
 			"speaker_card_id": "cirno",
 			"conditions": [
-				{ "type": "crew_not_onboard", "params": { "card_id": "cirno" } },
-				{ "type": "flag_not_set", "params": { "flag": "declined_cirno" } },
-				{ "type": "min_day", "params": { "day": 3 } }
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "cirno"
+					}
+				},
+				{
+					"type": "flag_not_set",
+					"params": {
+						"flag": "declined_cirno"
+					}
+				},
+				{
+					"type": "min_day",
+					"params": {
+						"day": 3
+					}
+				}
 			],
 			"options": [
 				{
@@ -23,16 +38,49 @@
 					"label": "欢迎“最强”冰精上船帮忙",
 					"effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -4 · 琪露诺登船（最低废料启动门槛）",
 					"conditions": [
-						{ "type": "has_free_crew_slot", "params": {} },
-						{ "type": "min_spirit_jade", "params": { "amount": 1 } },
-						{ "type": "min_scrap", "params": { "amount": 4 } }
+						{
+							"type": "has_free_crew_slot",
+							"params": {}
+						},
+						{
+							"type": "min_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 4
+							}
+						}
 					],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_spirit_jade", "params": { "amount": -1 } },
-						{ "type": "add_scrap", "params": { "amount": -4 } },
-						{ "type": "recruit_crew", "params": { "card_id": "cirno" } },
-						{ "type": "emit_toast", "params": { "message": "琪露诺大摇大摆地登船了！" } }
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": -1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -4
+							}
+						},
+						{
+							"type": "recruit_crew",
+							"params": {
+								"card_id": "cirno"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "琪露诺大摇大摆地登船了！"
+							}
+						}
 					]
 				},
 				{
@@ -42,29 +90,50 @@
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "emit_toast", "params": { "message": "琪露诺踩着浮冰气鼓鼓地漂走了。" } }
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "琪露诺踩着浮冰气鼓鼓地漂走了。"
+							}
+						}
 					]
 				},
 				{
 					"id": "decline_cirno",
 					"label": "婉拒登船，顺手借她的寒气封一波船缝",
-					"effect_hint": "废料 +4 · 今夜全船进水速率 -12% · 本局不再造访",
+					"effect_hint": "废料 +4 · 今夜破洞进水速率 -12% · 本局不再造访",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{ "type": "add_scrap", "params": { "amount": 4 } },
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
 						{
 							"type": "add_temp_modifier",
 							"params": {
 								"target": "flood",
 								"stat_key": "leak_inflow_rate",
-								"op": "ADD",
+								"op": "MULT",
 								"value": -0.12,
 								"duration_days": 1
 							}
 						},
-						{ "type": "set_flag", "params": { "flag": "declined_cirno", "value": true } },
-						{ "type": "emit_toast", "params": { "message": "寒气封缝：今夜进水速率 -12%" } }
+						{
+							"type": "set_flag",
+							"params": {
+								"flag": "declined_cirno",
+								"value": true
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "寒气封缝：今夜破洞进水速率 -12%"
+							}
+						}
 					]
 				}
 			]
