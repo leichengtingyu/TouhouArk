@@ -54,6 +54,11 @@ var _day_ap_max: int = 1
 var _prayed_today: bool = false
 var _prayer_modifier_sources: Array[StringName] = []
 var _night_start_hull: int = -1
+## 已建造设施悬停信息卡（纯表现层，不拦截鼠标）。
+var _world_hover_card: Control = null
+var _ledger: Control = null
+## 新档第 1 天/第 1 夜极简轻引导条。
+var _onboarding_hints: Control = null
 ## 收藏画作子系统（注册表 / 永久图鉴 / 词条桥 / 局内挂载系统）。
 var _art_registry: ArtworkCardRegistry = null
 var _art_gallery: ArtGalleryStore = null
@@ -201,6 +206,8 @@ func _ready() -> void:
 	_player.bind_flood_system(_flood)
 	_player.bind_hazard_manager(_hazards)
 	_player.portals = _portals
+	if _hazards != null:
+		_hazards.set_access_anchor_provider(_hazard_access_anchor)
 	_view.bind_deck_ops(_ops)
 	var exterior_decks := preload("res://scenes/exterior_deck_view.gd").new()
 	exterior_decks.name = "ExteriorDeckView"
@@ -257,12 +264,24 @@ func _ready() -> void:
 	_hud.bind_crew_system(_crew)
 	_hud.bind_crew_strip_view(_view)
 	_hud.bind_hazard_manager(_hazards)
+	_hud.bind_flood_system(_flood)
 	_hud.bind_grid(_grid)
+	_world_hover_card = preload("res://scenes/world_hover_card.gd").new()
+	_hud.add_child(_world_hover_card)
+	_world_hover_card.setup(_grid, _view, catalog)
+	_world_hover_card.set_blocked_provider(Callable(self, "is_world_hover_blocked"))
+	_onboarding_hints = preload("res://scenes/onboarding_hints.gd").new()
+	_hud.add_child(_onboarding_hints)
+	_onboarding_hints.setup(_cycle, _controller, _flood, _hazards, _hud)
+	_onboarding_hints.set_blocked_provider(Callable(self, "is_world_hover_blocked"))
 	_hud.add_child(ShipReadout.new(_ops.physics, _controller))
-	var ledger := preload("res://scenes/hud_ledger.gd").new()
-	ledger.name = "HudLedger"
-	_hud.add_child(ledger)
-	ledger.setup(self)
+	_ledger = preload("res://scenes/hud_ledger.gd").new()
+	_ledger.name = "HudLedger"
+	_hud.add_child(_ledger)
+	_ledger.setup(self)
+	if _hud.drawer != null:
+		_hud.drawer.expanded_changed.connect(_on_hover_overlay_changed)
+	_ledger.expanded_changed.connect(_on_hover_overlay_changed)
 	_support_overlay = preload("res://scenes/structural_support_overlay.gd").new()
 	_support_overlay.name = "StructuralSupportOverlay"
 	_view.add_child(_support_overlay)
@@ -293,6 +312,8 @@ func _ready() -> void:
 	_load_day_actions_config(config)
 	add_child(voyage_ui)
 	voyage_ui.setup(self)
+	if voyage_ui.curtain != null:
+		voyage_ui.curtain.visibility_changed.connect(_on_hover_overlay_changed)
 	EventBus.hull_changed.connect(_track_hull)
 	_sync_voyage()
 
@@ -376,6 +397,8 @@ func _ready() -> void:
 		participant.simulation_clock = get_effective_sim_dt
 	add_child(feedback)
 	feedback.setup(self)
+	if feedback.banner != null:
+		feedback.banner.visibility_changed.connect(_on_hover_overlay_changed)
 	_cycle.start()
 	_view.add_child(hull)
 	sea.top_level = true
@@ -388,6 +411,7 @@ func _ready() -> void:
 	_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
 	blueprints.setup(_hud, interactive)
 	blueprints.changed.connect(_on_blueprints_changed)
+	blueprints.visibility_changed.connect(_on_hover_overlay_changed)
 	add_child(session)
 	session.setup(self, interactive)
 
@@ -619,6 +643,67 @@ func is_event_modal_open() -> bool:
 		or (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition
 
 
+## 世界悬停卡唯一阻塞真源：账本/事件/名作图鉴/航行菜单/招募进化/夜结战报/结算页/
+## 建造抽屉或其他模态 overlay 任一开启即阻塞世界悬停，关闭后自动恢复。
+func is_world_hover_blocked() -> bool:
+	if voyage.run_state != "running":
+		return true
+	if _navigation_blocked:
+		return true
+	if session != null and session.has_method("is_navigation_open") and bool(session.call("is_navigation_open")):
+		return true
+	if is_event_modal_open():
+		return true
+	if blueprints != null and blueprints.visible:
+		return true
+	if _cycle != null and _cycle.phase == GameCycle.Phase.SUMMARY:
+		return true
+	if feedback != null and feedback.banner != null and feedback.banner.visible:
+		return true
+	if voyage_ui != null and voyage_ui.curtain != null and voyage_ui.curtain.visible:
+		return true
+	if _hud != null and _hud.has_method("is_hover_blocking_overlay_open") and bool(_hud.call("is_hover_blocking_overlay_open")):
+		return true
+	return false
+
+
+## 角色栏/羁绊徽章等辅助悬停卡仅在全屏模态弹窗、结算/图鉴/账本等覆盖层开启时抑制；
+## 左侧建造抽屉与底部角色栏布局互不重叠，不清理其 tooltip 文本契约。
+func is_aux_hover_blocked() -> bool:
+	if voyage.run_state != "running":
+		return true
+	if _navigation_blocked:
+		return true
+	if session != null and session.has_method("is_navigation_open") and bool(session.call("is_navigation_open")):
+		return true
+	if is_event_modal_open():
+		return true
+	if blueprints != null and blueprints.visible:
+		return true
+	if _cycle != null and _cycle.phase == GameCycle.Phase.SUMMARY:
+		return true
+	if feedback != null and feedback.banner != null and feedback.banner.visible:
+		return true
+	if voyage_ui != null and voyage_ui.curtain != null and voyage_ui.curtain.visible:
+		return true
+	if _ledger != null and _ledger.has_method("is_expanded") and bool(_ledger.call("is_expanded")):
+		return true
+	return false
+
+
+func _on_hover_overlay_changed(_arg0: Variant = null, _arg1: Variant = null) -> void:
+	_refresh_world_hover_block_state()
+
+
+## 阻塞开启当帧立即主动隐藏世界悬停卡；全屏模态弹窗同时抑制角色栏/羁绊徽章悬停卡。
+func _refresh_world_hover_block_state() -> void:
+	var blocked: bool = is_world_hover_blocked()
+	if blocked and _world_hover_card != null and _world_hover_card.has_method("hide_card"):
+		_world_hover_card.call("hide_card")
+	if _hud != null and _hud.has_method("set_hover_cards_suppressed"):
+		_hud.call("set_hover_cards_suppressed", is_aux_hover_blocked())
+
+
 func get_effective_sim_dt(delta: float) -> float:
 	if voyage.run_state != "running" or is_event_modal_open() or night_paused or _navigation_blocked:
 		return 0.0
@@ -714,9 +799,11 @@ func _sync_modal_pause_state() -> void:
 		_camera.set_process(not modal_open)
 		_camera.set_process_unhandled_input(not modal_open)
 	_refresh_day_actions_ui()
+	_refresh_world_hover_block_state()
 
 
 func _process(delta: float) -> void:
+	_refresh_world_hover_block_state()
 	if voyage.run_state != "running":
 		return
 	var sim_dt: float = get_effective_sim_dt(delta)
@@ -1128,6 +1215,13 @@ func _on_undo_requested() -> void:
 		_controller.request_undo()
 
 
+## 危机候选池可达性锚点：优先取主角当前所在有效格；无效时由 HazardManager 回退默认底层锚点。
+func _hazard_access_anchor() -> Vector2i:
+	if _player == null:
+		return Vector2i(-1, -1)
+	return _player.get_grid_cell()
+
+
 ## 长按 E 的空间意图优先仲裁：距离/同格优先，等距停电优先合闸 > 修补危机 > 手动舀水。
 func _on_player_repair_held(delta: float) -> void:
 	if _hazards == null or _player == null:
@@ -1414,6 +1508,8 @@ func import_state(data: Dictionary) -> bool:
 	if _ops != null and _ops.physics != null:
 		_ops.physics.set_sink_pressure_mult(Difficulty.mult(loaded_difficulty, "sink_pressure_mult"))
 	# 直接还原各子系统，避免广播阶段切换导致重抽、黎明扣血或重复发奖。
+	if _onboarding_hints != null and _onboarding_hints.has_method("disable_for_loaded_save"):
+		_onboarding_hints.call("disable_for_loaded_save")
 	_hazards.clear_all_hazards()
 	_player.set_active(false)
 	restoring = true
@@ -1562,6 +1658,7 @@ func _set_frozen(frozen: bool) -> void:
 		voyage_ui.show_result(self)
 	else:
 		voyage_ui.curtain.hide()
+	_refresh_world_hover_block_state()
 
 
 func continue_endless() -> void:

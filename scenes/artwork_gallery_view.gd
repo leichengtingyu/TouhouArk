@@ -19,7 +19,7 @@ enum Stage { LIST, DETAIL, PREVIEW }
 
 const BG_COLOR: Color = Color(0.03, 0.06, 0.10, 0.96)
 const LOCKED_PLACEHOLDER_TEXT: String = "未发现"
-const LOCKED_DETAIL_TEXT: String = "尚未打捞 · 占位"
+const LOCKED_DETAIL_TEXT: String = "尚未打捞"
 const UNLOCKED_SUBTITLE: String = "已解锁 · 点击进入鉴赏"
 const LOCKED_GLYPH: String = "？"
 ## 方案 A：隐藏彩蛋差分角标（金色，仅已解锁差分卡渲染）。
@@ -124,7 +124,7 @@ func _build_ui() -> void:
 	_list_layer.add_child(_tab_row)
 
 	var hint_label: Label = Label.new()
-	hint_label.text = "已解锁作品可点击进入鉴赏；未解锁作品仅显示占位。"
+	hint_label.text = "已解锁作品可点击进入鉴赏；未解锁作品显示为暗色剪影。"
 	hint_label.theme_type_variation = &"CaptionLabel"
 	_list_layer.add_child(hint_label)
 

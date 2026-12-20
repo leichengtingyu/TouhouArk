@@ -72,6 +72,13 @@ var _artwork_toast_panel: PanelContainer = null
 var _artwork_toast_label: RichTextLabel = null
 var _artwork_toast_timer: float = 0.0
 var _artwork_toast_message: String = ""
+## 只读积水/电力系统引用：用于超载直白指引与新手提示。
+var _flood: FloodSystem = null
+## 破窗/破洞超时爆发醒目红字通知（不拦截鼠标，仅提示）。
+var _breach_notice_panel: PanelContainer = null
+var _breach_notice_label: Label = null
+var _breach_notice_timer: float = 0.0
+var _breach_notice_message: String = ""
 
 ## HUD 自己缓存一份状态，用于修船按钮的可用性判定与首帧主动刷新。
 var _hull: int = 0
@@ -99,6 +106,8 @@ var _furniture_quote_specs: Dictionary = {}
 var _last_quote_signature: String = ""
 ## 建造提示文本（只在白昼有意义）。
 var _hint_text: String = ""
+## 建造预览可达性预警文本（由 BuildController 广播，空串表示无预警）。
+var _access_warning_text: String = ""
 ## 视角模式胶囊（M2 Step 3a）：放在右下角安全区外侧，不挤占顶栏与水电告警横幅。
 var _camera_capsule_button: Button = null
 var _camera_mode_name: StringName = CameraRig.MODE_OVERVIEW
@@ -251,6 +260,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	EventBus.event_toast.connect(_on_event_toast)
 	EventBus.flood_updated.connect(_sync_power_alert)
 	EventBus.build_preview_changed.connect(_on_build_preview_changed)
+	EventBus.build_preview_warning_changed.connect(_on_build_preview_warning_changed)
 	EventBus.placement_rejected_detail.connect(_on_placement_rejected_detail)
 	EventBus.breaker_tripped.connect(_on_breaker_tripped)
 	EventBus.breaker_reset.connect(_on_breaker_reset)
@@ -276,6 +286,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_build_day_actions()
 	_build_event_modal()
 	_build_artwork_toast()
+	_build_breach_notice()
 
 	if _cycle != null:
 		_phase = _cycle.phase
@@ -332,9 +343,12 @@ func _special_base_label(meta: Dictionary, scrap_cost: int) -> String:
 
 
 func _special_details_text(meta: Dictionary, scrap_cost: int) -> String:
+	var power_line: String = str(meta.get("power_line", "")).strip_edges()
+	var desc_text: String = str(meta.get("desc_text", ""))
+	var body_text: String = desc_text if power_line.is_empty() else ("%s\n%s" % [power_line, desc_text])
 	return "%s（%s · %s）\n花费：%d 废料 + %d 奉纳玉\n%s" % [
 		str(meta.get("full_title", "")), str(meta.get("size_text", "")), str(meta.get("cap_text", "")),
-		scrap_cost, int(meta.get("jade_cost", 0)), str(meta.get("desc_text", ""))]
+		scrap_cost, int(meta.get("jade_cost", 0)), body_text]
 
 
 ## 仅刷新标价文案与 meta（不触碰按钮状态/显隐）。
@@ -462,6 +476,11 @@ func enable_m2(config: Dictionary) -> void:
 		var label_prefix: String = "[%d] %s · " % [index + 1, name_text]
 		_furniture_quote_specs[block_id] = {"prefix": label_prefix, "base": furniture_cost}
 		_add_furniture_button("%s%d" % [label_prefix, _quote_cost(furniture_cost)], block_id, icon)
+		var furniture_btn: Button = _furniture_buttons.get(block_id, null) as Button
+		if furniture_btn != null and definition != null:
+			var tip_lines := PackedStringArray([definition.build_tooltip_text()])
+			tip_lines.append("花费：%d 废料" % furniture_cost)
+			furniture_btn.tooltip_text = "\n".join(tip_lines)
 
 	# 建造工具：按钮末尾字母提示快捷键，标价统一走 quote_build_cost。
 	var key_labels: Array = BuildController.TOOL_KEY_LABELS
@@ -639,6 +658,7 @@ func _process(delta: float) -> void:
 		_crew_strip.refresh_status_dots()
 	_tick_weather_warning(delta)
 	_tick_artwork_toast(delta)
+	_tick_breach_notice(delta)
 	_sync_quotes_if_changed()
 
 
@@ -1078,6 +1098,76 @@ func _on_event_toast(message: String, _event_id: StringName) -> void:
 		_refresh_status()
 
 
+## 危机超时爆发：顶部醒目红字通知，说明扣血与瞬灌积水来源，避免新手误以为“莫名涨水”。
+func _show_breach_notice(hazard_kind: StringName) -> void:
+	if _breach_notice_panel == null:
+		return
+	if hazard_kind == &"window_threat" or hazard_kind == &"window_breach":
+		_breach_notice_message = "破窗超时！船体 -1，大浪涌入 +20%"
+	else:
+		_breach_notice_message = "破洞超时！船体 -1，舱内积水持续上涨"
+	_breach_notice_timer = 4.0
+	if _breach_notice_label != null:
+		_breach_notice_label.text = _breach_notice_message
+	_breach_notice_panel.modulate.a = 1.0
+	_breach_notice_panel.visible = true
+
+
+func _build_breach_notice() -> void:
+	if _breach_notice_panel != null:
+		return
+	_breach_notice_panel = PanelContainer.new()
+	_breach_notice_panel.name = "BreachNotice"
+	_breach_notice_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_breach_notice_panel.z_index = 72
+	_breach_notice_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_breach_notice_panel.offset_left = -330.0
+	_breach_notice_panel.offset_right = 330.0
+	_breach_notice_panel.offset_top = 156.0
+	_breach_notice_panel.offset_bottom = 200.0
+	var sb: StyleBoxFlat = StyleBoxFlat.new()
+	sb.bg_color = Color(0.20, 0.04, 0.04, 0.94)
+	sb.border_color = Color(1.0, 0.34, 0.28, 0.98)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(6)
+	sb.content_margin_left = 14.0
+	sb.content_margin_right = 14.0
+	sb.content_margin_top = 6.0
+	sb.content_margin_bottom = 6.0
+	_breach_notice_panel.add_theme_stylebox_override("panel", sb)
+	_breach_notice_label = Label.new()
+	_breach_notice_label.name = "BreachNoticeLabel"
+	_breach_notice_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_breach_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_breach_notice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_breach_notice_label.theme_type_variation = &"HudAlertLabel"
+	_breach_notice_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.40, 1.0))
+	_breach_notice_label.add_theme_color_override("font_outline_color", Color(0.10, 0.02, 0.02, 0.96))
+	_breach_notice_label.add_theme_constant_override("outline_size", 2)
+	_breach_notice_panel.add_child(_breach_notice_label)
+	_breach_notice_panel.visible = false
+	add_child(_breach_notice_panel)
+
+
+func _tick_breach_notice(delta: float) -> void:
+	if _breach_notice_panel == null or not _breach_notice_panel.visible:
+		return
+	_breach_notice_timer = maxf(_breach_notice_timer - delta, 0.0)
+	if _breach_notice_timer <= 0.0:
+		_breach_notice_panel.visible = false
+		_breach_notice_message = ""
+	elif _breach_notice_timer < 0.5:
+		_breach_notice_panel.modulate.a = _breach_notice_timer / 0.5
+
+
+func get_breach_notice_text() -> String:
+	return _breach_notice_message
+
+
+func is_breach_notice_visible() -> bool:
+	return _breach_notice_panel != null and _breach_notice_panel.visible
+
+
 func _on_night_report(repairs: int, survived: bool) -> void:
 	var life_text: String = "存活" if survived else "沉没"
 	if _cycle != null and _cycle.was_night_skipped:
@@ -1106,13 +1196,28 @@ func _on_build_preview_changed(state: int, _cell: Vector2i, reason: StringName, 
 		return
 	match state:
 		BuildController.PreviewState.OK:
-			_hint_text = ""
+			_hint_text = _access_warning_text
 		BuildController.PreviewState.NO_SCRAP:
-			_hint_text = _reason_text(reason) if reason == BuildController.REASON_NO_SPIRIT_JADE else "缺废料"
+			_hint_text = _access_warning_text if not _access_warning_text.is_empty() else (_reason_text(reason) if reason == BuildController.REASON_NO_SPIRIT_JADE else "缺废料")
 		_:
 			_hint_text = "无法放置：%s" % _reason_text(reason, detail)
 	_status_label.add_theme_color_override("font_color", COLOR_NORMAL)
 	_refresh_status()
+
+
+## 建造预览可达性预警：清晰显示封闭/无解布局提示，不阻断建造。
+func _on_build_preview_warning_changed(text: String) -> void:
+	_access_warning_text = text
+	if _phase != GameCycle.Phase.DAY or _report_active:
+		return
+	if not text.is_empty():
+		_hint_text = text
+		_status_label.add_theme_color_override("font_color", Color(1.0, 0.76, 0.30))
+		_refresh_status()
+	elif _hint_text == _access_warning_text or _hint_text.begins_with("警告："):
+		_hint_text = ""
+		_status_label.add_theme_color_override("font_color", COLOR_NORMAL)
+		_refresh_status()
 
 
 ## 拆除被拒时的补充提示（例如“需先拆除相连的高架平台”）。
@@ -1128,9 +1233,11 @@ func _on_placement_rejected_detail(_reason: StringName, _origin: Vector2i, detai
 	_refresh_status()
 
 
-func _on_hazard_count_changed(_hazard_kind: StringName, _cell: Vector2i, _outcome: StringName = &"") -> void:
+func _on_hazard_count_changed(hazard_kind: StringName, _cell: Vector2i, outcome: StringName = &"") -> void:
 	if _phase == GameCycle.Phase.NIGHT:
 		_refresh_status()
+	if outcome == HazardManager.OUTCOME_BREACHED:
+		_show_breach_notice(hazard_kind)
 
 
 ## 状态栏按优先级渲染：战报优先于建造提示；黑夜与结算阶段隐藏白昼建造提示与选中文本。
@@ -1441,8 +1548,14 @@ func _refresh_alert() -> void:
 		icon_key = "hud_icon_power"
 	elif _alert_buffer_seconds > 0.0:
 		_alert_label.text = ALERT_BUFFER_TEXT % _alert_buffer_seconds
+		if has_overloaded_loads():
+			_alert_label.text += " · 电力不足，请加建配电箱或蓄电柜"
 		banner_col = COLOR_ALERT_BUFFER_URGENT_BG if _alert_buffer_seconds <= 5.0 else COLOR_ALERT_BUFFER_BG
 		icon_key = "hud_icon_water"
+	elif has_overloaded_loads():
+		_alert_label.text = "电力不足，请加建配电箱或蓄电柜"
+		banner_col = COLOR_ALERT_BUFFER_URGENT_BG
+		icon_key = "hud_icon_power"
 	else:
 		_alert_label.text = ""
 		_alert_label.visible = false
@@ -1461,10 +1574,25 @@ func _refresh_alert() -> void:
 	_layout_weather_warning_banner()
 
 
+func bind_flood_system(flood: FloodSystem) -> void:
+	_flood = flood
+	_refresh_alert()
+
+
+## 是否存在处于「超载」状态的耗电负载（只读查询）。
+func has_overloaded_loads() -> bool:
+	if _flood == null:
+		return false
+	for cell: Vector2i in _flood.get_load_cells():
+		if _flood.power_status(cell) == "超载":
+			return true
+	return false
+
+
 func _sync_power_alert(_level: float, tripped: bool) -> void:
 	if _alert_tripped != tripped:
 		_alert_tripped = tripped
-		_refresh_alert()
+	_refresh_alert()
 
 
 func _on_breaker_tripped() -> void:
@@ -1625,6 +1753,17 @@ func bind_grid(grid: GridModel) -> void:
 	refresh_special_furniture_buttons()
 
 
+## 设施 ID -> 中文显示名（供队员栏/悬停卡复用，不暴露内部 catalog）。
+func get_block_display_name(block_id: String) -> String:
+	var clean: String = block_id.strip_edges()
+	if clean == "":
+		return ""
+	var definition: BlockDefinition = BlockCatalog.get_definition(_catalog, StringName(clean))
+	if definition != null and definition.display_name != "":
+		return definition.display_name
+	return clean
+
+
 func _build_day_actions() -> void:
 	if _day_actions != null:
 		return
@@ -1698,6 +1837,13 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var desc_text: String = def.description if (def != null and def.description != "") else str(entry.get("description", str(entry.get("note", full_title))))
 		var size_vec: Vector2i = def.size if def != null else BlockCatalog._parse(entry).size
 		var quoted_scrap: int = _quote_cost(scrap_cost)
+		var power_line: String = ""
+		if def != null:
+			power_line = def.power_wording()
+		elif bool(entry.get("is_power_source", false)):
+			power_line = "提供电力 +%d（电源）" % maxi(int(entry.get("power_capacity", 0)), 0)
+		elif bool(entry.get("consumes_power", false)):
+			power_line = "消耗电力 -%d" % maxi(int(entry.get("power_draw", 1)), 1)
 		var meta_seed: Dictionary = {
 			"label_style": "general" if entry.get("general", false) else "default",
 			"short_name": short_name,
@@ -1705,6 +1851,7 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 			"full_title": full_title,
 			"cap_text": ("限 %d 座" % max_per_ship) if max_per_ship > 0 else "不限",
 			"desc_text": desc_text,
+			"power_line": power_line,
 			"jade_cost": jade_cost,
 			"scrap_base": scrap_cost,
 		}
@@ -1738,6 +1885,7 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		meta["details"] = btn.tooltip_text
 		meta["title"] = full_title
 		meta["effect"] = desc_text
+		meta["power_line"] = power_line
 		meta["quote"] = def.unlock_quote if def != null else ""
 		meta["scrap_cost"] = quoted_scrap
 		_special_furniture_meta[bid] = meta
@@ -1839,6 +1987,24 @@ func _on_event_state_updated_closed(_event_id: StringName, _option_id: StringNam
 
 func get_event_modal() -> EventModal:
 	return _event_modal
+
+
+## 世界悬停卡的 HUD 侧阻塞源：建造抽屉展开、账本展开或事件弹窗可见时统一返回 true。
+func is_hover_blocking_overlay_open() -> bool:
+	if drawer != null and drawer.visible and drawer.expanded:
+		return true
+	var ledger := get_node_or_null("HudLedger")
+	if ledger != null and ledger.has_method("is_expanded") and bool(ledger.call("is_expanded")):
+		return true
+	if _event_modal != null and _event_modal.is_modal_visible():
+		return true
+	return false
+
+
+## 模态弹窗/建造抽屉开启时同步暂停角色栏与羁绊徽章的悬停提示，关闭后恢复。
+func set_hover_cards_suppressed(suppressed: bool) -> void:
+	if _crew_strip != null:
+		_crew_strip.set_tooltip_suppressed(suppressed)
 
 
 func refresh_crew_strip() -> void:
@@ -2175,6 +2341,8 @@ func _exit_tree() -> void:
 		EventBus.event_toast.disconnect(_on_event_toast)
 	if EventBus.build_preview_changed.is_connected(_on_build_preview_changed):
 		EventBus.build_preview_changed.disconnect(_on_build_preview_changed)
+	if EventBus.build_preview_warning_changed.is_connected(_on_build_preview_warning_changed):
+		EventBus.build_preview_warning_changed.disconnect(_on_build_preview_warning_changed)
 	if EventBus.placement_rejected_detail.is_connected(_on_placement_rejected_detail):
 		EventBus.placement_rejected_detail.disconnect(_on_placement_rejected_detail)
 	if EventBus.breaker_tripped.is_connected(_on_breaker_tripped):

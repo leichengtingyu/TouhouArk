@@ -1,6 +1,8 @@
 
 class_name HazardManager
 extends Node2D
+
+const HullReach = preload("res://core/hull_reachability.gd")
 ## 危机系统：NIGHT 阶段按配置间隔生成危机，驱动修复进度、爆发判定与夜间战报。
 ##
 ## 职责边界：
@@ -100,8 +102,21 @@ var _ground_rows: Array[int] = []
 var _window_cells: Array[Vector2i] = []
 ## 破洞漏水可刷新楼层（M2 严格限定底层甲板）。
 var _leak_rows: Array[int] = []
-## 底层全被家具占满时，是否挤毁一个 1×1 阻挡家具再漏。
+## 旧版满铺挤毁家具配置（仅保留读取兼容，选点阶段严禁拆毁/挤掉家具）。
 var _crush_furniture_when_full: bool = true
+## 可选访问锚点提供者（场景注入玩家当前格；未注入时回退默认底层锚点）。
+var _access_anchor_provider: Callable = Callable()
+## —— 刷新诊断统计：无位跳过与满额跳过严格分开计数 ——
+var _spawn_attempts: int = 0
+var _spawn_success_count: int = 0
+var _skip_no_slot_count: int = 0
+var _skip_capacity_full_count: int = 0
+var _skip_no_slot_reasons: Dictionary = {}
+var _fallback_reasons: Dictionary = {}
+var _last_skip_reason: String = ""
+var _last_skip_detail: Dictionary = {}
+var _last_leak_pool_diag: Dictionary = {}
+var _last_window_candidate_count: int = 0
 ## 当前阶段（修船只允许在白昼）。
 var _phase: int = GameCycle.Phase.DAY
 
@@ -155,6 +170,9 @@ func setup(config: Dictionary, grid: GridModel, auto_phase: bool = true, window_
 	else:
 		_leak_rows = leak_rows.duplicate()
 	_crush_furniture_when_full = bool(crisis.get("crush_furniture_when_full", true))
+	_access_anchor_provider = Callable()
+	reset_spawn_diagnostics()
+	_last_leak_pool_diag = {}
 	_phase = GameCycle.Phase.DAY
 	_validate_window_cells()
 	if auto_phase:
@@ -432,7 +450,14 @@ func advance(delta: float) -> void:
 ## 默认按 1:1 轮换破洞漏水与撞窗威胁；当存在区域权重偏置（hazard_target_bias）时，
 ## 按全部候选格的权重乘数进行确定性加权抽选；某一类无候选格时自动回退另一类。
 func spawn_once() -> bool:
-	if _grid == null or _active.size() >= _max_active:
+	_spawn_attempts += 1
+	if _grid == null:
+		_record_no_slot_skip(&"", "no_grid", {})
+		return false
+	if _active.size() >= _max_active:
+		_skip_capacity_full_count += 1
+		_last_skip_reason = "capacity_full"
+		_last_skip_detail = {"active": _active.size(), "max_active": _max_active}
 		return false
 
 	if not _target_biases.is_empty():
@@ -444,18 +469,44 @@ func spawn_once() -> bool:
 	var kind: StringName = &"leak" if want_leak else &"window_threat"
 	var cell: Vector2i = _pick_leak_cell(_rng) if want_leak else _pick_window_cell(_rng)
 	if cell.x < 0:
+		var first_kind: StringName = kind
+		var first_reason: String = "leak_pool_empty" if want_leak else "window_pool_empty"
 		kind = &"window_threat" if want_leak else &"leak"
 		cell = _pick_window_cell(_rng) if want_leak else _pick_leak_cell(_rng)
-	if cell.x < 0:
-		return false
-	return spawn_at(kind, cell)
+		if cell.x < 0:
+			var reason: String = "leak_and_window_pool_empty" if want_leak else "window_and_leak_pool_empty"
+			_record_no_slot_skip(first_kind, reason, {
+				"first_empty_kind": String(first_kind),
+				"first_empty_reason": first_reason,
+				"leak_pool": _last_leak_pool_diag.duplicate(true),
+				"window_candidates": _last_window_candidate_count,
+			})
+			return false
+		var fallback_key: String = "%s_empty_to_%s" % [String(first_kind), String(kind)]
+		_fallback_reasons[fallback_key] = int(_fallback_reasons.get(fallback_key, 0)) + 1
+	if spawn_at(kind, cell):
+		_spawn_success_count += 1
+		return true
+	if _active.size() >= _max_active:
+		_skip_capacity_full_count += 1
+		_last_skip_reason = "capacity_full"
+		_last_skip_detail = {"active": _active.size(), "max_active": _max_active}
+	else:
+		_record_no_slot_skip(kind, "spawn_at_rejected", {"cell": [cell.x, cell.y]})
+	return false
 
 
 func _spawn_once_weighted() -> bool:
 	var leak_pool: Dictionary = _gather_leak_pool()
+	_last_leak_pool_diag = (leak_pool.get("diagnostics", {}) as Dictionary).duplicate(true)
 	var leak_cells: Array[Vector2i] = leak_pool["cells"] as Array[Vector2i]
 	var window_cells: Array[Vector2i] = _gather_window_candidates()
+	_last_window_candidate_count = window_cells.size()
 	if leak_cells.is_empty() and window_cells.is_empty():
+		_record_no_slot_skip(&"", "weighted_leak_and_window_pool_empty", {
+			"leak_pool": _last_leak_pool_diag.duplicate(true),
+			"window_candidates": 0,
+		})
 		return false
 
 	var leak_weight: float = _sum_candidate_weights(leak_cells, &"leak")
@@ -473,17 +524,45 @@ func _spawn_once_weighted() -> bool:
 		choose_leak = _rng.randf_range(0.0, total_weight) < leak_weight
 
 	if choose_leak:
-		var cell: Vector2i = _pick_leak_cell(_rng)
-		if cell.x >= 0:
-			return spawn_at(&"leak", cell)
-		var fallback_win: Vector2i = _pick_window_cell(_rng)
-		return spawn_at(&"window_threat", fallback_win) if fallback_win.x >= 0 else false
+		var cell: Vector2i = _pick_weighted_cell(leak_cells, &"leak", _rng)
+		if cell.x >= 0 and spawn_at(&"leak", cell):
+			_spawn_success_count += 1
+			return true
+		var fallback_win: Vector2i = _pick_weighted_cell(window_cells, &"window_threat", _rng)
+		if fallback_win.x >= 0 and spawn_at(&"window_threat", fallback_win):
+			_fallback_reasons["leak_to_window"] = int(_fallback_reasons.get("leak_to_window", 0)) + 1
+			_spawn_success_count += 1
+			return true
+		if _active.size() >= _max_active:
+			_skip_capacity_full_count += 1
+			_last_skip_reason = "capacity_full"
+			_last_skip_detail = {"active": _active.size(), "max_active": _max_active}
+		else:
+			_record_no_slot_skip(&"leak", "weighted_no_valid_cell", {
+				"leak_pool": _last_leak_pool_diag.duplicate(true),
+				"window_candidates": window_cells.size(),
+			})
+		return false
 	else:
-		var cell: Vector2i = _pick_window_cell(_rng)
-		if cell.x >= 0:
-			return spawn_at(&"window_threat", cell)
-		var fallback_leak: Vector2i = _pick_leak_cell(_rng)
-		return spawn_at(&"leak", fallback_leak) if fallback_leak.x >= 0 else false
+		var cell: Vector2i = _pick_weighted_cell(window_cells, &"window_threat", _rng)
+		if cell.x >= 0 and spawn_at(&"window_threat", cell):
+			_spawn_success_count += 1
+			return true
+		var fallback_leak: Vector2i = _pick_weighted_cell(leak_cells, &"leak", _rng)
+		if fallback_leak.x >= 0 and spawn_at(&"leak", fallback_leak):
+			_fallback_reasons["window_to_leak"] = int(_fallback_reasons.get("window_to_leak", 0)) + 1
+			_spawn_success_count += 1
+			return true
+		if _active.size() >= _max_active:
+			_skip_capacity_full_count += 1
+			_last_skip_reason = "capacity_full"
+			_last_skip_detail = {"active": _active.size(), "max_active": _max_active}
+		else:
+			_record_no_slot_skip(&"window_threat", "weighted_no_valid_cell", {
+				"leak_pool": _last_leak_pool_diag.duplicate(true),
+				"window_candidates": window_cells.size(),
+			})
+		return false
 
 
 ## 定向危机爆发（供天气周期芯片调用）：
@@ -494,12 +573,16 @@ func spawn_directed_burst(
 	prefer_kind: String = "any",
 	rng: RandomNumberGenerator = null
 ) -> int:
+	_spawn_attempts += 1
 	if _grid == null or burst_count <= 0:
 		return 0
 	var use_rng: RandomNumberGenerator = rng if rng != null else _rng
 	var hard_cap: int = maxi(maxi(_dd_max_concurrent_cap, FINALE_ENDLESS_MAX_CONCURRENT_CAP), _max_active)
 	var effective_limit: int = mini(maxi(_max_active, _active.size() + 1), hard_cap)
 	if _active.size() >= effective_limit:
+		_skip_capacity_full_count += 1
+		_last_skip_reason = "capacity_full"
+		_last_skip_detail = {"active": _active.size(), "effective_limit": effective_limit, "source": "directed_burst"}
 		return 0
 
 	var spawned: int = 0
@@ -520,9 +603,15 @@ func spawn_directed_burst(
 			chosen_kind = &"leak" if want_window else &"window_threat"
 			cell = _pick_leak_cell(use_rng) if want_window else _pick_window_cell(use_rng)
 		if cell.x < 0:
+			_record_no_slot_skip(chosen_kind, "directed_pool_empty", {
+				"prefer_kind": prefer_kind,
+				"leak_pool": _last_leak_pool_diag.duplicate(true),
+				"window_candidates": _last_window_candidate_count,
+			})
 			break
 		if _spawn_at_with_cap(chosen_kind, cell, effective_limit, prefer_kind == "window_breach"):
 			spawned += 1
+			_spawn_success_count += 1
 	return spawned
 
 
@@ -587,7 +676,22 @@ func repair_near(cell: Vector2i, delta: float) -> bool:
 	var hazard: Interactable = find_near(cell)
 	if hazard == null:
 		return false
+	return _advance_repair(hazard, delta)
 
+
+## 主角定点修补：严格校验 stand_cell 是该目标格的合法同层非屋顶站位。
+func repair_hazard_at(hazard_cell: Vector2i, stand_cell: Vector2i, delta: float) -> bool:
+	if _grid != null and not HullReach.is_valid_repair_stand(_grid, _ops, hazard_cell, stand_cell, REACH_RADIUS):
+		return false
+	for item: Interactable in _active:
+		if item != null and is_instance_valid(item) and not item.is_resolved() and item.get_cell() == hazard_cell:
+			return _advance_repair(item, delta)
+	return false
+
+
+func _advance_repair(hazard: Interactable, delta: float) -> bool:
+	if hazard == null or not is_instance_valid(hazard) or hazard.is_resolved():
+		return false
 	var finished: bool = hazard.repair(delta / repair_seconds_at(hazard.get_cell()))
 	_sync_hazard_bar_visibility(hazard)
 	EventBus.hazard_repair_progress.emit(hazard.get_kind(), hazard.get_cell(), hazard.get_progress())
@@ -610,7 +714,7 @@ func repair_target(hazard: Interactable, delta: float, rate_mult: float = 1.0) -
 	return true
 
 
-## 找离 cell 最近且够得着的危机（同格或相邻格）。
+## 找离 cell 最近且够得着的危机（同格或相邻格，且必须满足同层维修站位规则）。
 func find_near(cell: Vector2i) -> Interactable:
 	var best: Interactable = null
 	var best_distance: int = 99
@@ -618,8 +722,14 @@ func find_near(cell: Vector2i) -> Interactable:
 		var hazard: Interactable = item
 		if not is_instance_valid(hazard) or hazard.is_resolved():
 			continue
-		var distance: int = _chebyshev(cell, hazard.get_cell())
-		if distance <= REACH_RADIUS and distance < best_distance:
+		var h_cell: Vector2i = hazard.get_cell()
+		if _grid != null:
+			if not HullReach.is_valid_repair_stand(_grid, _ops, h_cell, cell, REACH_RADIUS):
+				continue
+		elif _chebyshev(cell, h_cell) > REACH_RADIUS:
+			continue
+		var distance: int = _chebyshev(cell, h_cell)
+		if distance < best_distance:
 			best_distance = distance
 			best = hazard
 	return best
@@ -988,6 +1098,7 @@ func get_spawn_interval() -> float:
 
 func _begin_night() -> void:
 	_apply_night_pressure_profile()
+	reset_spawn_diagnostics()
 	_repairs = 0
 	_dawn_flood_real_damage = false
 	if _dynamic_hull:
@@ -1103,37 +1214,126 @@ func _resolve(hazard: Interactable, outcome: StringName) -> void:
 	EventBus.hazard_resolved.emit(kind, cell, outcome)
 
 
-## 破洞漏水的候选格：优先没有地面实体家具的地板格；全满时挤毁一个 1×1 阻挡家具。
+## 破洞漏水的候选格：可修的船体地板选点。
 ##
-## 避让判定只看地面实体层（floor_solid）：防滑吸水垫（floor_mat）不是实体家具，
-## 铺了垫子的地板格依然可以刷破洞漏水，垫子挡不住漏水。
+## - 取消对可通行 floor_solid 占格的排除：空地板与可通行家具脚下（含多格家具每个实际网格坐标）
+##   同权进入候选池；多槽位叠放（墙挂等）按实际网格坐标去重；
+## - 与已有危机互斥；阻水墙（water_barrier / blocks_water 地面实体）与真正不可达的封闭格不进池；
+## - 可达性走同层有效站位 + 真实路径（含破洞本格站位），禁止隔屋顶维修；
+## - 只决定危机生成位置，绝不拆毁/挤掉家具、改电或动专武锁定。
 func _gather_leak_pool() -> Dictionary:
-	var free_cells: Array[Vector2i] = []
-	var crushable: Array[Vector2i] = []
-	for row: int in _candidate_leak_rows():
+	var cells: Array[Vector2i] = []
+	var diagnostics: Dictionary = {
+		"rows": [],
+		"anchor": [-1, -1],
+		"scanned": 0,
+		"deduped": 0,
+		"excluded_cell_type": 0,
+		"excluded_hazard": 0,
+		"excluded_water_barrier": 0,
+		"excluded_unreachable": 0,
+		"candidate_count": 0,
+		"reason": "ok",
+	}
+	if _grid == null:
+		diagnostics["reason"] = "no_grid"
+		_last_leak_pool_diag = diagnostics.duplicate(true)
+		return {"cells": cells, "is_crushable": false, "diagnostics": diagnostics}
+	var rows: Array[int] = _candidate_leak_rows()
+	diagnostics["rows"] = rows.duplicate()
+	var anchor: Vector2i = _resolve_access_anchor()
+	diagnostics["anchor"] = [anchor.x, anchor.y]
+	var reached: Dictionary = {}
+	if anchor.x >= 0:
+		reached = HullReach.get_reachable_stand_cells(_grid, _ops, anchor)
+	var seen: Dictionary = {}
+	for row: int in rows:
 		for x: int in range(1, _grid.width - 1):
 			var cell: Vector2i = Vector2i(x, row)
+			if seen.has(cell):
+				diagnostics["deduped"] = int(diagnostics["deduped"]) + 1
+				continue
+			seen[cell] = true
+			diagnostics["scanned"] = int(diagnostics["scanned"]) + 1
 			if _grid.get_cell_type(cell) != GridModel.CellType.FLOOR:
+				diagnostics["excluded_cell_type"] = int(diagnostics["excluded_cell_type"]) + 1
 				continue
 			if _has_hazard_at(cell):
+				diagnostics["excluded_hazard"] = int(diagnostics["excluded_hazard"]) + 1
 				continue
-			var solid_id: int = _grid.get_occupant_id_in_slot(cell, GridModel.SLOT_FLOOR_SOLID)
-			if solid_id == GridModel.NO_OCCUPANT:
-				if _has_reachable_neighbor(cell):
-					free_cells.append(cell)
+			if _is_water_barrier_cell(cell):
+				diagnostics["excluded_water_barrier"] = int(diagnostics["excluded_water_barrier"]) + 1
 				continue
-			var occupant: GridModel.Occupant = _grid.get_occupant(solid_id)
-			if occupant == null:
+			var stands: Array[Vector2i] = HullReach.get_repair_stand_cells(_grid, _ops, cell, REACH_RADIUS)
+			if stands.is_empty():
+				diagnostics["excluded_unreachable"] = int(diagnostics["excluded_unreachable"]) + 1
 				continue
-			if occupant.size == Vector2i(1, 1) and occupant.blocking:
-				crushable.append(cell)
-	var use_crushable: bool = free_cells.is_empty() and _crush_furniture_when_full and not crushable.is_empty()
-	var empty_cells: Array[Vector2i] = []
-	var cells: Array[Vector2i] = free_cells if not free_cells.is_empty() else (crushable if use_crushable else empty_cells)
-	return {
-		"cells": cells,
-		"is_crushable": use_crushable,
-	}
+			var reachable: bool = false
+			for stand: Vector2i in stands:
+				if reached.has(stand):
+					reachable = true
+					break
+			if not reachable:
+				diagnostics["excluded_unreachable"] = int(diagnostics["excluded_unreachable"]) + 1
+				continue
+			cells.append(cell)
+	diagnostics["candidate_count"] = cells.size()
+	if cells.is_empty():
+		if anchor.x < 0:
+			diagnostics["reason"] = "no_access_anchor"
+		elif int(diagnostics["excluded_water_barrier"]) > 0 and int(diagnostics["excluded_unreachable"]) == 0 and int(diagnostics["excluded_hazard"]) == 0:
+			diagnostics["reason"] = "all_candidates_water_barrier"
+		elif int(diagnostics["excluded_unreachable"]) > 0 and int(diagnostics["excluded_hazard"]) == 0:
+			diagnostics["reason"] = "all_candidates_unreachable"
+		elif int(diagnostics["excluded_hazard"]) > 0:
+			diagnostics["reason"] = "all_candidates_occupied_by_hazard"
+		else:
+			diagnostics["reason"] = "no_valid_leak_cell"
+	_last_leak_pool_diag = diagnostics.duplicate(true)
+	return {"cells": cells, "is_crushable": false, "diagnostics": diagnostics}
+
+
+## 只读查询当前破洞候选池（自检 / 诊断接口）。
+func get_leak_candidate_cells() -> Array[Vector2i]:
+	var pool: Dictionary = _gather_leak_pool()
+	return (pool["cells"] as Array[Vector2i]).duplicate()
+
+
+## 上一次破洞候选池排障统计。
+func get_leak_pool_diagnostics() -> Dictionary:
+	return _last_leak_pool_diag.duplicate(true)
+
+
+## 注入访问锚点提供者（返回 Vector2i；场景优先传玩家当前格）。
+func set_access_anchor_provider(provider: Callable) -> void:
+	_access_anchor_provider = provider
+
+
+func _resolve_access_anchor() -> Vector2i:
+	if _grid == null:
+		return Vector2i(-1, -1)
+	if _access_anchor_provider.is_valid():
+		var raw: Variant = _access_anchor_provider.call()
+		if raw is Vector2i:
+			var provided: Vector2i = raw as Vector2i
+			if provided.x >= 0 and CrewNavigator.can_stand(_grid, _ops, provided):
+				return provided
+	return HullReach.default_access_anchor(_grid, _ops)
+
+
+## 阻水墙格：water_barrier 词条或 blocks_water 的地面实体（不含仅挂墙装饰）。
+func _is_water_barrier_cell(cell: Vector2i) -> bool:
+	if _grid == null:
+		return false
+	for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
+		if occupant == null:
+			continue
+		if occupant.has_trait("water_barrier"):
+			return true
+		var card: BlockDefinition = _grid.block_rules.get(occupant.block_type) as BlockDefinition
+		if card != null and card.blocks_water and occupant.slot_layer == GridModel.SLOT_FLOOR_SOLID:
+			return true
+	return false
 
 
 func _pick_leak_cell(rng: RandomNumberGenerator = null) -> Vector2i:
@@ -1142,22 +1342,62 @@ func _pick_leak_cell(rng: RandomNumberGenerator = null) -> Vector2i:
 	var cells: Array[Vector2i] = pool["cells"] as Array[Vector2i]
 	if cells.is_empty():
 		return Vector2i(-1, -1)
-	if bool(pool["is_crushable"]):
-		var target: Vector2i = _pick_weighted_cell(cells, &"leak", use_rng)
-		if target.x >= 0 and _crush_furniture_at(target):
-			return target
-		return Vector2i(-1, -1)
 	return _pick_weighted_cell(cells, &"leak", use_rng)
 
 
-## 挤毁一个低级家具，并广播给视觉层销毁对应节点。
-func _crush_furniture_at(cell: Vector2i) -> bool:
-	var occupant_id: int = _grid.get_occupant_id_in_slot(cell, GridModel.SLOT_FLOOR_SOLID)
-	if occupant_id == GridModel.NO_OCCUPANT:
-		return false
-	_grid.remove_occupant(occupant_id)
-	EventBus.furniture_crushed.emit(occupant_id, cell)
-	return true
+## —— 刷新诊断统计 ——
+
+func reset_spawn_diagnostics() -> void:
+	_spawn_attempts = 0
+	_spawn_success_count = 0
+	_skip_no_slot_count = 0
+	_skip_capacity_full_count = 0
+	_skip_no_slot_reasons.clear()
+	_fallback_reasons.clear()
+	_last_skip_reason = ""
+	_last_skip_detail = {}
+	_last_window_candidate_count = 0
+
+
+func _record_no_slot_skip(kind: StringName, reason: String, detail: Dictionary) -> void:
+	_skip_no_slot_count += 1
+	var key: String = reason if kind == &"" else "%s:%s" % [String(kind), reason]
+	_skip_no_slot_reasons[key] = int(_skip_no_slot_reasons.get(key, 0)) + 1
+	_last_skip_reason = key
+	var merged: Dictionary = detail.duplicate(true)
+	merged["kind"] = String(kind)
+	merged["reason"] = reason
+	_last_skip_detail = merged
+	push_warning("HazardManager: 无可刷格，跳过生成（%s）" % key)
+
+
+func get_spawn_diagnostics() -> Dictionary:
+	return {
+		"spawn_attempts": _spawn_attempts,
+		"spawned": _spawn_success_count,
+		"no_slot_skips": _skip_no_slot_count,
+		"capacity_full_skips": _skip_capacity_full_count,
+		"skipped_no_slot": _skip_no_slot_count,
+		"skipped_capacity_full": _skip_capacity_full_count,
+		"no_slot_reasons": _skip_no_slot_reasons.duplicate(true),
+		"fallback_reasons": _fallback_reasons.duplicate(true),
+		"last_skip_reason": _last_skip_reason,
+		"last_skip_detail": _last_skip_detail.duplicate(true),
+		"last_leak_pool": _last_leak_pool_diag.duplicate(true),
+		"last_window_candidate_count": _last_window_candidate_count,
+	}
+
+
+func get_spawn_stats() -> Dictionary:
+	return get_spawn_diagnostics()
+
+
+func get_no_slot_skip_count() -> int:
+	return _skip_no_slot_count
+
+
+func get_capacity_full_skip_count() -> int:
+	return _skip_capacity_full_count
 
 
 ## 这一格算不算船体结构（舷窗是外缘装饰，不算船体）。
@@ -1259,21 +1499,18 @@ func _has_hazard_at(cell: Vector2i) -> bool:
 	return false
 
 
-func _has_reachable_neighbor(cell: Vector2i) -> bool:
-	var offsets: Array[Vector2i] = [
-		Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)
-	]
-	for offset: Vector2i in offsets:
-		var neighbor: Vector2i = cell + offset
-		if not _grid.is_in_bounds(neighbor):
-			continue
-		var cell_type: int = _grid.get_cell_type(neighbor)
-		if cell_type != GridModel.CellType.FLOOR and cell_type != GridModel.CellType.LADDER:
-			continue
-		if _grid.is_blocked(neighbor):
-			continue
-		return true
-	return false
+## 指定格在当前位置拓扑下是否可通过同层有效站位 + 真实路径维修（诊断/自检只读）。
+func is_leak_cell_repairable(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return false
+	if _is_water_barrier_cell(cell):
+		return false
+	if _grid.get_cell_type(cell) != GridModel.CellType.FLOOR:
+		return false
+	var anchor: Vector2i = _resolve_access_anchor()
+	if anchor.x < 0:
+		return false
+	return HullReach.is_repair_cell_reachable(_grid, _ops, cell, anchor, REACH_RADIUS)
 
 
 func _chebyshev(a: Vector2i, b: Vector2i) -> int:

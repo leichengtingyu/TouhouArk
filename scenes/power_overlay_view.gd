@@ -49,9 +49,8 @@ func _draw() -> void:
 	var hover := _view.screen_to_grid()
 	var card := _controller.preview_card()
 	var sources := _flood.get_sources()
-	var is_day: bool = _flood.get_phase() == GameCycle.Phase.DAY
 	for cell: Vector2i in sources:
-		if is_day and _controller.get_mode() != BuildController.BuildMode.NONE and not sources.has(hover) and card != null and card.consumes_power:
+		if is_range_overlay_active() and not sources.has(hover) and card != null and card.consumes_power:
 			_draw_range(cell, sources[cell])
 		_draw_status(cell)
 	for cell: Vector2i in _flood.get_load_cells():
@@ -62,6 +61,13 @@ func _draw() -> void:
 			if progress > 0:
 				var origin := Vector2(panel) * _grid.cell_size
 				draw_rect(Rect2(origin, Vector2(_grid.cell_size * progress, 4)), Color("64ffb3"))
+
+
+## 青色供电范围框的唯一开关：仅白昼且处于建造选中态时允许绘制，夜间/无工具态彻底关闭。
+func is_range_overlay_active() -> bool:
+	if _flood == null or _controller == null:
+		return false
+	return _flood.get_phase() == GameCycle.Phase.DAY and _controller.get_mode() != BuildController.BuildMode.NONE
 
 
 func coverage_bounds(cell: Vector2i, card: BlockDefinition) -> Rect2i:

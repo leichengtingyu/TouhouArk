@@ -6,7 +6,7 @@
 			"signature_evolution": {
 				"required_block_id": "reimu_yinyang_altar_1x1",
 				"evolution_name": "博丽御水结界",
-				"evolution_summary": "阴阳玉座为灵梦张开结界：深水不再拖慢她，干燥甲板上的抢修也更利索（手动抢修 / 舀水提速目前只有卡面 stat、无对应 trait_type [需代码核验]）。",
+				"evolution_summary": "阴阳玉座为灵梦张开结界：深水不再拖慢她，干燥甲板上的抢修也更利索。",
 				"remove_trait_types": [],
 				"add_or_replace_traits": [
 					{ "type": "flood_wade_immunity" },

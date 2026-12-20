@@ -42,6 +42,8 @@ var _primary_color: Color = Color("#64A8D8")
 var _accent_color: Color = Color("#E8F4FA")
 var _short_tag: String = "?"
 var _art_key: String = ""
+## 该角色原始帧图默认朝向与常规（默认朝右）相反时，flip_h 逻辑取反。
+var _invert_flip_h: bool = false
 var _visual_scale: float = 1.0
 ## 数据驱动的通用视觉缩放倍率（默认 1.0，范围 0.5 ~ 2.0）。
 var visual_scale_mult: float = 1.0:
@@ -103,6 +105,7 @@ func setup(state: CrewSystem.CompanionState, cell_size: int = 64) -> void:
 	_accent_color = Color(a_hex) if Color.html_is_valid(a_hex) else Color("#E8F4FA")
 	_short_tag = state.short_tag if state != null else "?"
 	_art_key = str(card.get("art_key", ""))
+	_invert_flip_h = CrewArtLibrary.card_needs_inverted_flip(card)
 	var raw_vscale: float = float(card.get("visual_scale", 1.0))
 	_visual_scale = raw_vscale if (not is_nan(raw_vscale) and not is_inf(raw_vscale) and raw_vscale > 0.0) else 1.0
 
@@ -349,8 +352,8 @@ func sync_from_state() -> void:
 		_slot_count = maxi(_state.same_cell_slot_count, 1)
 		_slot_index = clampi(_state.same_cell_slot_index, 0, _slot_count - 1)
 	position = _state.world_pos + Vector2(_compute_same_cell_offset_x(), 0.0)
-	_update_art_facing()
 	_apply_art_pose()
+	_update_art_facing()
 
 	# 1) 泵增效激活态反馈（柔和青蓝微环 + 紧凑 `泵+X%` 微标）
 	var aura_active: bool = _state.is_pump_aura_active()
@@ -671,4 +674,5 @@ func _update_art_facing() -> void:
 		_art_facing_left = delta_x < 0.0
 	_art_last_x = logic_x
 	if _art_sprite != null:
-		_art_sprite.flip_h = _art_facing_left
+		# 朝左移动 = true；若原始帧图默认朝左，则整体取反，保证左行朝左、右行朝右。
+		_art_sprite.flip_h = _art_facing_left != _invert_flip_h

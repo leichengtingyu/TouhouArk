@@ -71,7 +71,7 @@ func load_domain_sprites(dirs: Array[String] = DOMAIN_SPRITE_DIRS) -> int:
 	var added: int = 0
 	for raw_root: String in dirs:
 		var clean_root: String = raw_root.strip_edges().trim_suffix("/")
-		if clean_root == "" or DirAccess.open(clean_root) == null:
+		if clean_root == "":
 			continue
 		var rel_files: Array[String] = []
 		_collect_image_files_recursive(clean_root, "", rel_files)
@@ -111,8 +111,40 @@ func load_domain_sprites(dirs: Array[String] = DOMAIN_SPRITE_DIRS) -> int:
 	return added
 
 
+## 递归扫描图片（.pck 导出兼容）：优先 ResourceLoader.list_directory，并剥离 PCK 中的
+## ".remap" / ".import" 后缀再按去重后的相对路径输出；目录不可用时回退 DirAccess。
+static func _normalize_scan_entry(entry_name: String) -> String:
+	var normalized: String = entry_name
+	if normalized.ends_with(".remap"):
+		normalized = normalized.trim_suffix(".remap")
+	elif normalized.ends_with(".import"):
+		normalized = normalized.trim_suffix(".import")
+	return normalized
+
+
 static func _collect_image_files_recursive(base_dir: String, rel_prefix: String, out_rel_paths: Array[String]) -> void:
 	var full_dir: String = base_dir if rel_prefix == "" else "%s/%s" % [base_dir, rel_prefix]
+	var seen: Dictionary = {}
+	var used_resource_list := false
+	if full_dir.begins_with("res://"):
+		var entries: PackedStringArray = ResourceLoader.list_directory(full_dir)
+		if not entries.is_empty():
+			used_resource_list = true
+			for raw_entry: String in entries:
+				if raw_entry == "" or raw_entry.begins_with("."):
+					continue
+				if raw_entry.ends_with("/"):
+					var sub_name: String = raw_entry.trim_suffix("/")
+					var next_dir_rel: String = sub_name if rel_prefix == "" else "%s/%s" % [rel_prefix, sub_name]
+					_collect_image_files_recursive(base_dir, next_dir_rel, out_rel_paths)
+				else:
+					var normalized: String = _normalize_scan_entry(raw_entry)
+					if ALLOWED_IMAGE_EXTS.has(normalized.get_extension().to_lower()) and not seen.has(normalized):
+						seen[normalized] = true
+						var next_rel: String = normalized if rel_prefix == "" else "%s/%s" % [rel_prefix, normalized]
+						out_rel_paths.append(next_rel)
+	if used_resource_list:
+		return
 	var dir: DirAccess = DirAccess.open(full_dir)
 	if dir == null:
 		return
@@ -120,11 +152,15 @@ static func _collect_image_files_recursive(base_dir: String, rel_prefix: String,
 	var entry_name: String = dir.get_next()
 	while entry_name != "":
 		if not entry_name.begins_with("."):
-			var next_rel: String = entry_name if rel_prefix == "" else "%s/%s" % [rel_prefix, entry_name]
 			if dir.current_is_dir():
-				_collect_image_files_recursive(base_dir, next_rel, out_rel_paths)
-			elif ALLOWED_IMAGE_EXTS.has(entry_name.get_extension().to_lower()):
-				out_rel_paths.append(next_rel)
+				var next_dir_rel: String = entry_name if rel_prefix == "" else "%s/%s" % [rel_prefix, entry_name]
+				_collect_image_files_recursive(base_dir, next_dir_rel, out_rel_paths)
+			else:
+				var normalized: String = _normalize_scan_entry(entry_name)
+				if ALLOWED_IMAGE_EXTS.has(normalized.get_extension().to_lower()) and not seen.has(normalized):
+					seen[normalized] = true
+					var next_rel: String = normalized if rel_prefix == "" else "%s/%s" % [rel_prefix, normalized]
+					out_rel_paths.append(next_rel)
 		entry_name = dir.get_next()
 	dir.list_dir_end()
 
@@ -152,6 +188,14 @@ func get_texture(key: String) -> Texture2D:
 	if entry.is_empty():
 		return null
 	return entry.get("texture", null) as Texture2D
+
+
+## 数据卡声明的默认朝向是否需要与「左行翻左 / 右行不翻」的常规镜像逻辑取反。
+## 约定：sprite_default_facing 为 "left"（或兼容 invert_flip_h=true）表示原始帧图朝左，需反转 flip_h。
+static func card_needs_inverted_flip(card: Dictionary) -> bool:
+	if bool(card.get("invert_flip_h", false)):
+		return true
+	return str(card.get("sprite_default_facing", "right")).strip_edges().to_lower() == "left"
 
 
 ## 取清单声明的显示缩放；缺条目返回 1:1。

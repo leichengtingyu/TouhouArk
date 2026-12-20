@@ -1,3 +1,11 @@
+## 第 17 棒 · v0.1.1-rc1 公开测试前收口包（屋顶隔修/朝向/长名/资源/去黑盒）
+- 屋顶禁修：`core/hull_reachability.gd` 统一 `is_valid_repair_stand`（严格同层 deck_index + 排除屋顶 + 真实可站立 + 半径）；`HazardManager.find_near/repair_hazard_at`、玩家定点抢修与同伴 `_execute_companion` 全部走同一真源。新增 6+6 双层船（左右二层破窗、跨层制冰机、可通行屋顶）回归：屋顶无法锁定/读条，下梯入二楼室内才可维修。
+- 21 角色朝向：`data/crew/*.json` 全部补 `sprite_default_facing`（蕾米莉亚 left 翻转取反，其余 20 人 right）；`CrewCardRegistry` 保留字段；`CrewArtLibrary.card_needs_inverted_flip` 供 `CompanionActor` 与 `CaptainFormView` 共用。
+- 长名称 UI：`dawn_report.gd` MVP 与角色全名分行（16px/166px 宽、关闭 clip）；`navigation_overlay.gd` 选人卡关闭省略号强裁；队员栏/选人页/羁绊徽章悬停展示全词条+进化条件效果/当前数值；21 全名逐项自检通过。
+- 换机占位符根治：`CrewArtLibrary`（域级 blocks/crew 扫描）与 `sea_props.gd` 改为 PCK 兼容 `ResourceLoader.list_directory` 并剥离 `.remap/.import` 去重；`export_presets.cfg` include_filter 增补 `*.png,*.webp,*.jpg,*.jpeg`。只读资源审计：504 引用、516 贴图、516 .import 全通过，0 大小写不一致，0 非白名单缺失（4 个预留程序回退路径已列明）。
+- 体验收口：1 血白天事件扣船体选项末尾追加红字 `【警告：选择此项将直接沉船】`；破窗/破洞超时顶部红字通知；供电/耗电统一文案（提供电力 +X（电源）/消耗电力 -X）与超载指引 `电力不足，请加建配电箱或蓄电柜`；已建家具悬停卡（名称/功能/电力/100%返料小字，边界防裁切、全穿透）；新档第 1 夜/第 1 天 3 步非阻塞轻引导；夜间青色供电框确认关闭。
+- 新增自检：`tests/test_v011_rc1_selfcheck`（175/0）、`tests/test_v011_asset_integrity_selfcheck`（36/0）、`tests/test_v011_shared_cell_selfcheck`（171/0，含屋顶隔修）。同步旧测试合法同层站位与队员栏悬停新契约（m1_e2e/m2_step2/m2_step3/m3_art）。未改平衡数值/存档/冻结资产。终版全量 48 套无头回归通过。
+
 ## 第 16b 棒（修复破窗误灌真 Bug + 第 16 棒自检/受影响旧测试同步 + 读档重复涌水修复）— 14/14 回归通过
 - **破窗误灌真 Bug（核心修复）**：
   - 根因：`core/flood_system.gd` 的普通破洞生成瞬时涌水在长时段 `advance(30)` 中会被 `HazardManager.spawn_once()` 自动刷出的普通破洞触发（+4%），把「修好撞窗不灌水 0%」「防撞箱抵消 0%」「决堤精准 +20%」等撞窗单元断言从 0%/20% 污染成 4%/24%；`_on_hazard_spawned` 本身未把破窗 kind 错判成 leak。

@@ -1,5 +1,7 @@
 class_name Player
 extends Node2D
+
+const HullReach = preload("res://core/hull_reachability.gd")
 ## 白盒玩家：格子步进 + 平滑插值移动，纯色矩形占位。
 ##
 ## 同伴与玩家共用 CrewNavigator 的站位和垂直邻接判定。
@@ -33,6 +35,9 @@ const BUBBLE_BASE_OFFSET_Y: float = -20.0
 const REPAIR_KEY: Key = KEY_E
 ## 塞钱箱与危机的等距破平容差（占格子尺寸的比例）：距离差 <= 0.15 * cell_size 且停电时优先合闸。
 const BREAKER_TIE_TOLERANCE_RATIO: float = 0.15
+## 同格多目标（跳闸电箱 + 未修危机）快捷切换键：Tab。仅夜间激活时生效。
+const INTERACT_SWITCH_KEY: Key = KEY_TAB
+const INTERACT_SWITCH_KEY_LABEL: String = "Tab"
 
 var _grid: GridModel = null
 ## M2 的甲板算法规：用来判断甲板底行脚下有没有实体地板。未接入时保持纯 M1 行为。
@@ -85,6 +90,10 @@ var portals: PortalNetwork
 var portal_cooldown := 0.0
 ## 当前是否正在舀水（决定「舀水中」提示的显隐）。
 var _bailing: bool = false
+## 同格冲突（跳闸电箱 + 未修危机）时的玩家手动偏好目标（&"" 默认 / &"breaker" / &"hazard"）。
+var _interact_preferred_kind: StringName = &""
+## 上一次解析时的目标上下文签名；上下文变化时自动清空手动偏好，避免偏好泄漏到别处。
+var _interact_context_key: String = ""
 
 var _rect: ColorRect = null
 var _label: Label = null
@@ -275,14 +284,24 @@ func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
 			breaker_cell = _flood.get_reachable_breaker_cell(_cell, body_center)
 
 	var best_hazard: Interactable = _find_closest_reachable_hazard(active_hazards, interact_cell, _cell, body_center)
+	var context_key: String = _interact_context_signature(breaker_cell, best_hazard)
+	if context_key != _interact_context_key:
+		_interact_context_key = context_key
+		_interact_preferred_kind = &""
 
 	if breaker_cell.x >= 0 and best_hazard != null:
+		var same_cell: bool = best_hazard.get_cell() == breaker_cell
+		if same_cell:
+			# 同格冲突：默认仍优先合闸，但玩家可按切换键锁定抢修/合闸之一，不会被电箱永久抢焦点。
+			if _interact_preferred_kind == &"hazard":
+				return _make_hazard_intent(best_hazard, true, breaker_cell)
+			return _make_breaker_intent(breaker_cell, true, best_hazard)
 		var breaker_center: Vector2 = _cell_center(breaker_cell)
 		var hazard_center: Vector2 = _cell_center(best_hazard.get_cell())
 		var dist_breaker: float = absf(body_center.x - breaker_center.x)
 		var dist_hazard: float = absf(body_center.x - hazard_center.x)
 		var tie_tolerance: float = BREAKER_TIE_TOLERANCE_RATIO * cell_size
-		if best_hazard.get_cell() == breaker_cell or absf(dist_breaker - dist_hazard) <= tie_tolerance or dist_breaker < dist_hazard:
+		if absf(dist_breaker - dist_hazard) <= tie_tolerance or dist_breaker < dist_hazard:
 			return _make_breaker_intent(breaker_cell)
 		return _make_hazard_intent(best_hazard)
 
@@ -300,6 +319,42 @@ func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
 		var label := "[E] 穿过隙间" if portal_cooldown <= 0.0 else "隙间冷却中"
 		return {"kind": &"portal", "cell": _cell, "label": label}
 	return {}
+
+
+## 同格存在未修危机与跳闸电箱时，按 Tab 在「抢修」与「合闸」之间切换当前锁定目标。
+## 不同格或只有一个候选目标时保持既有空间仲裁，不改变行为。
+func cycle_interact_target(hazards: HazardManager = null) -> Dictionary:
+	if _interaction_blocked or _grid == null:
+		return {}
+	var active_hazards: HazardManager = hazards if hazards != null else _hazards
+	var interact_cell: Vector2i = get_interaction_cell()
+	var body_center: Vector2 = get_body_center()
+	var breaker_cell: Vector2i = Vector2i(-1, -1)
+	if _flood != null:
+		breaker_cell = _flood.get_reachable_breaker_cell(interact_cell, body_center)
+		if breaker_cell.x < 0 and interact_cell != _cell:
+			breaker_cell = _flood.get_reachable_breaker_cell(_cell, body_center)
+	var best_hazard: Interactable = _find_closest_reachable_hazard(active_hazards, interact_cell, _cell, body_center)
+	if breaker_cell.x < 0 or best_hazard == null or best_hazard.get_cell() != breaker_cell:
+		return resolve_interact_intent(active_hazards)
+	_interact_context_key = _interact_context_signature(breaker_cell, best_hazard)
+	var current: Dictionary = resolve_interact_intent(active_hazards)
+	var current_kind: StringName = current.get("kind", &"none") as StringName
+	_interact_preferred_kind = &"hazard" if current_kind == &"breaker" else &"breaker"
+	return resolve_interact_intent(active_hazards)
+
+
+## 当前手动偏好（自检只读）。
+func get_interact_preferred_kind() -> StringName:
+	return _interact_preferred_kind
+
+
+func _interact_context_signature(breaker_cell: Vector2i, best_hazard: Interactable) -> String:
+	var hazard_part: String = ""
+	if best_hazard != null:
+		var hc: Vector2i = best_hazard.get_cell()
+		hazard_part = "%d:%d,%d:%d" % [best_hazard.get_instance_id(), hc.x, hc.y, int(best_hazard.get_kind() == &"leak")]
+	return "%d,%d|%s" % [breaker_cell.x, breaker_cell.y, hazard_part]
 
 
 ## 执行空间意图仲裁选中的优先交互（合闸或修补危机），返回是否已接管本次长按 E。
@@ -331,7 +386,7 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 			rate *= 1.0 + CrewTraits.get_dry_work_repair_bonus(form_traits, _cell, _flood)
 			rate = CrewTraits.work_rate(form_traits, _cell, _flood, &"repair", rate)
 			var before := active_hazards.get_repairs() if active_hazards != null else 0
-			if active_hazards != null and active_hazards.repair_near(target_cell, delta * rate):
+			if active_hazards != null and active_hazards.repair_hazard_at(target_cell, get_interaction_cell(), delta * rate):
 				if active_hazards.get_repairs() > before:
 					CrewTraits.complete_work(form_traits)
 				set_interaction_consumed(true)
@@ -380,10 +435,14 @@ func _find_closest_reachable_hazard(
 		if not is_instance_valid(item) or item.is_resolved():
 			continue
 		var h_cell: Vector2i = item.get_cell()
+		# 同层有效站位 + 非屋顶：禁止隔屋顶/跨层维修；目标格自身可站立时也纳入。
+		var stands: Array[Vector2i] = HullReach.get_repair_stand_cells(
+			_grid, _ops, h_cell, HazardManager.REACH_RADIUS
+		)
+		if not stands.has(interact_cell) and not stands.has(cell):
+			continue
 		var d_interact: int = maxi(absi(h_cell.x - interact_cell.x), absi(h_cell.y - interact_cell.y))
 		var d_cell: int = maxi(absi(h_cell.x - cell.x), absi(h_cell.y - cell.y))
-		if d_interact > HazardManager.REACH_RADIUS and d_cell > HazardManager.REACH_RADIUS:
-			continue
 		var h_center: Vector2 = _cell_center(h_cell)
 		var dx: float = absf(body_center.x - h_center.x)
 		var cheb: int = mini(d_interact, d_cell)
@@ -403,22 +462,55 @@ func _cell_center(cell: Vector2i) -> Vector2:
 	return Vector2((float(cell.x) + 0.5) * cell_size, (float(cell.y) + 0.5) * cell_size)
 
 
-func _make_breaker_intent(breaker_cell: Vector2i) -> Dictionary:
+func _make_breaker_intent(breaker_cell: Vector2i, can_switch: bool = false, hazard: Interactable = null) -> Dictionary:
+	var action: String = "复位" if _flood.is_pump_cell_effective(breaker_cell) else "合闸"
+	var target_name: String = _breaker_target_name(breaker_cell)
+	var prompt: String = "[E] %s" % action
+	if can_switch and hazard != null:
+		var alt_action: String = "堵漏" if hazard.get_kind() == &"leak" else "修窗"
+		prompt = "[E] %s · %s  [%s] 切换%s" % [action, target_name, INTERACT_SWITCH_KEY_LABEL, alt_action]
 	return {
 		"kind": &"breaker",
 		"cell": breaker_cell,
-		"label": "[E] 复位" if _flood.is_pump_cell_effective(breaker_cell) else "[E] 合闸",
+		"label": prompt,
+		"action": action,
+		"target_name": target_name,
+		"can_switch": can_switch,
+		"switch_key": INTERACT_SWITCH_KEY_LABEL,
 	}
 
 
-func _make_hazard_intent(hazard: Interactable) -> Dictionary:
-	var prompt: String = "[E] 堵漏" if hazard.get_kind() == &"leak" else "[E] 修窗"
+func _make_hazard_intent(hazard: Interactable, can_switch: bool = false, breaker_cell: Vector2i = Vector2i(-1, -1)) -> Dictionary:
+	var action: String = "堵漏" if hazard.get_kind() == &"leak" else "修窗"
+	var target_name: String = hazard.get_display_name()
+	var prompt: String = "[E] %s" % action
+	if can_switch and breaker_cell.x >= 0:
+		var alt_action: String = "复位" if _flood != null and _flood.is_pump_cell_effective(breaker_cell) else "合闸"
+		prompt = "[E] %s · %s  [%s] 切换%s" % [action, target_name, INTERACT_SWITCH_KEY_LABEL, alt_action]
 	return {
 		"kind": &"hazard",
 		"hazard_kind": hazard.get_kind(),
 		"cell": hazard.get_cell(),
 		"label": prompt,
+		"action": action,
+		"target_name": target_name,
+		"can_switch": can_switch,
+		"switch_key": INTERACT_SWITCH_KEY_LABEL,
 	}
+
+
+func _breaker_target_name(breaker_cell: Vector2i) -> String:
+	if _grid != null:
+		var occupant_id: int = _grid.get_occupant_id_in_slot(breaker_cell, GridModel.SLOT_FLOOR_SOLID)
+		if occupant_id != GridModel.NO_OCCUPANT:
+			var occupant: GridModel.Occupant = _grid.get_occupant(occupant_id)
+			if occupant != null:
+				var card: BlockDefinition = _grid.block_rules.get(occupant.block_type) as BlockDefinition
+				if card != null and not card.display_name.is_empty():
+					return card.display_name
+	if _flood != null and _flood.is_pump_cell_effective(breaker_cell):
+		return "抽水泵"
+	return "配电箱"
 
 
 ## 玩家当前实际交互判定格：移动/涉水插值途中按身体中心所在格实时判定，静止时等同 get_grid_cell()。
@@ -460,6 +552,8 @@ func set_active(active: bool) -> void:
 		_interact_held = false
 		_bail_reject_toast_shown_this_hold = false
 		_interaction_consumed = false
+		_interact_preferred_kind = &""
+		_interact_context_key = ""
 		if _flood != null:
 			_flood.release_breaker_reset()
 			_flood.clear_manual_bail()
@@ -591,6 +685,12 @@ func _input(event: InputEvent) -> void:
 	if not key_event.pressed or key_event.echo:
 		return
 	if key_event.ctrl_pressed or key_event.meta_pressed or key_event.alt_pressed:
+		return
+	if key_event.keycode == INTERACT_SWITCH_KEY:
+		if _active and not _interaction_blocked:
+			cycle_interact_target()
+			if is_inside_tree() and get_viewport() != null:
+				get_viewport().set_input_as_handled()
 		return
 	match key_event.keycode:
 		KEY_LEFT, KEY_A:
@@ -1127,6 +1227,8 @@ func import_state(data: Dictionary) -> void:
 	_update_overhead_anchors()
 	_interact_held = false
 	_bail_reject_toast_shown_this_hold = false
+	_interact_preferred_kind = &""
+	_interact_context_key = ""
 	CrewTraits.restore_streaks(form_traits, data.get("streaks", []))
 	var slips: Variant = data.get("slips", [])
 	if form_traits != null and slips is Array:

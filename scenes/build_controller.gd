@@ -1,5 +1,7 @@
 class_name BuildController
 extends Node
+
+const HullReach = preload("res://core/hull_reachability.gd")
 ## 建造交互：M1 的家具放置/拆除 + M2 的动态扩建（横向扩建 / 架梯 / 楼板 / 薄墙 /
 ## 加盖上层 / 高架平台）与白昼无损拆除。
 ##
@@ -84,6 +86,8 @@ var _actor_cell: Vector2i = Vector2i(-1, -1)
 var _refunded_segment_ids: Dictionary = {}
 ## 上一次广播出去的预览状态键：状态没变就不重复广播。
 var _last_preview_key: String = ""
+## 上一次广播出去的可达性预警文本。
+var _last_access_warning: String = ""
 ## 是否已收到过鼠标移动（避免无头自检无鼠标悬停时因镜头信号触发多余预览广播）。
 var _has_mouse_hover: bool = false
 ## 无 CameraRig 独立单测时的右键轻点回退判定状态。
@@ -596,13 +600,16 @@ func _update_preview_at_cell(cell: Vector2i, picked_edge: StringName = &"") -> v
 	if not _enabled or _mode == BuildMode.NONE:
 		_view.hide_preview()
 		_emit_preview(PreviewState.OK, cell, OK, M2DeckOps.DETAIL_NONE, picked_edge)
+		_emit_access_warning("")
 		return
 	if not _grid.is_in_bounds(cell) and _mode != BuildMode.BUILD_PARTITION:
 		_view.hide_preview()
 		_emit_preview(PreviewState.BAD, cell, GridModel.REASON_OUT_OF_BOUNDS, M2DeckOps.DETAIL_NONE, picked_edge)
+		_emit_access_warning("")
 		return
 	if _mode == BuildMode.FURNITURE and _current_definition() == null:
 		_view.hide_preview()
+		_emit_access_warning("")
 		return
 
 	var preview: Dictionary = get_preview_state(cell, picked_edge)
@@ -622,6 +629,7 @@ func _update_preview_at_cell(cell: Vector2i, picked_edge: StringName = &"") -> v
 		StringName(preview["detail"]),
 		edge
 	)
+	_emit_access_warning(String(preview.get("access_warning", "")))
 
 
 ## 目标格在当前模式下的预览语义：{state, reason, detail, cost, affordable, origin, size}。
@@ -674,6 +682,7 @@ func get_preview_state(cell: Vector2i, picked_edge: StringName = &"") -> Diction
 	else:
 		result["state"] = PreviewState.OK
 	result["support_warning"] = get_support_preview_warning(cell)
+	result["access_warning"] = get_access_preview_warning(cell, picked_edge) if reason == OK else ""
 	return result
 
 
@@ -719,6 +728,28 @@ func get_support_preview_warning(cell: Vector2i) -> String:
 			if physics.get_required_support(upper_floor) > predicted_provided + 0.0001:
 				return physics.get_removed_support_warning()
 	return ""
+
+
+## 建造预览的可达性预警：若放置会造出无法到达的封闭/无解布局，返回清晰提示（只预警，不阻断）。
+func get_access_preview_warning(cell: Vector2i, _picked_edge: StringName = &"") -> String:
+	if _grid == null or _mode != BuildMode.FURNITURE:
+		return ""
+	var definition: BlockDefinition = _current_definition()
+	if definition == null or not definition.blocking:
+		return ""
+	var origin: Vector2i = cell
+	var step: int = 1
+	if _ops != null:
+		origin = FurnitureSpace.placement_origin(_ops, cell, definition)
+		step = _ops.furniture_step(definition)
+	var size: Vector2i = definition.occupied_size()
+	var blocked: Dictionary = {}
+	for dy: int in range(size.y):
+		for dx: int in range(size.x):
+			var probe: Vector2i = origin + Vector2i(dx, dy * step)
+			if _grid.is_in_bounds(probe):
+				blocked[probe] = true
+	return HullReach.get_blocking_access_warning(_grid, _ops, blocked)
 
 
 ## 当前模式下预览框的落点与尺寸。
@@ -792,6 +823,13 @@ func _mode_cost(cell: Vector2i) -> int:
 
 ## 预览状态没变就不重复广播，避免每次鼠标移动都刷 HUD。
 var deck_quote := 0
+
+
+func _emit_access_warning(text: String) -> void:
+	if text == _last_access_warning:
+		return
+	_last_access_warning = text
+	EventBus.build_preview_warning_changed.emit(text)
 
 
 func _emit_preview(state: int, cell: Vector2i, reason: StringName, detail: StringName, picked_edge_kind: StringName = &"") -> void:

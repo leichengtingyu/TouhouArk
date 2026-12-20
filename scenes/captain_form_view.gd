@@ -64,6 +64,9 @@ func refresh_now(card_override: Dictionary = {}) -> void:
 	sprite.scale = scale_vec
 	var size: Vector2 = texture.get_size() * scale_vec
 	sprite.position = _player.get_feet_center() - Vector2(size.x * 0.5, size.y)
+	# 与同伴同一套默认朝向字段：原始帧图朝左的船长（如蕾米莉亚）取反翻转。
+	var invert_flip: bool = CrewArtLibrary.card_needs_inverted_flip(card)
+	sprite.flip_h = _view.is_player_facing_left() != invert_flip
 
 
 func _resolve_pose(card: Dictionary, pose: String) -> String:

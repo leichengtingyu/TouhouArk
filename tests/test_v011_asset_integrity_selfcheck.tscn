@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_v011_asset_integrity_selfcheck.gd" id="1_assets"]
+
+[node name="TestV011AssetIntegritySelfcheck" type="Node"]
+script = ExtResource("1_assets")

@@ -502,6 +502,23 @@ func _lock_reason(chip: Dictionary, context: Dictionary) -> String:
 	return ""
 
 
+## 该选项是否包含会扣减船体耐久的 modify_hull 效果。
+func _option_reduces_hull(opt: Dictionary) -> bool:
+	var raw_effects: Variant = opt.get("effects", [])
+	if not (raw_effects is Array):
+		return false
+	for effect_var: Variant in raw_effects as Array:
+		if not (effect_var is Dictionary):
+			continue
+		var effect: Dictionary = effect_var as Dictionary
+		if str(effect.get("type", "")) != "modify_hull":
+			continue
+		var params: Dictionary = effect.get("params", {}) as Dictionary
+		if int(params.get("delta", 0)) < 0:
+			return true
+	return false
+
+
 func _open_event(card: Dictionary, day: int, eval_ctx: Dictionary) -> Dictionary:
 	if voyage_frozen:
 		return {}
@@ -525,6 +542,9 @@ func _open_event(card: Dictionary, day: int, eval_ctx: Dictionary) -> Dictionary
 		opt["unlocked"] = reasons.is_empty() and not internal
 		opt["visible"] = opt.unlocked or (not internal and not opt.get("hide_if_locked", false))
 		opt["lock_reason"] = " ".join(reasons)
+		# 1 血防呆：船体仅剩 1 点时，任何会扣船体的选项自动追加醒目沉船警告（不锁死点击）。
+		if _hazards != null and _hazards.get_hull() <= 1 and _option_reduces_hull(opt):
+			opt["lethal_hull_warning"] = "【警告：选择此项将直接沉船】"
 		eval_opts.append(opt)
 	evaluated["options"] = eval_opts
 

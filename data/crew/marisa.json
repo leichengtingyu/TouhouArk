@@ -10,6 +10,7 @@
 		"accent": "#2B2620"
 	},
 	"art_key": "marisa",
+	"sprite_default_facing": "right",
 	"visual_scale": 1.0,
 	"stats": {
 		"move_speed_mult": 1.25,

@@ -11,6 +11,7 @@
     "accent": "#F2F7F3"
   },
   "art_key": "youmu",
+  "sprite_default_facing": "right",
   "visual_scale": 0.96,
   "stats": {
     "move_speed_mult": 1.15,

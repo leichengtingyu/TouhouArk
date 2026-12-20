@@ -33,6 +33,10 @@ func has_navigation() -> bool:
 	return _navigation != null
 
 
+func is_navigation_open() -> bool:
+	return _navigation != null and _navigation.is_open()
+
+
 func _on_save_dawn(day: int) -> void:
 	if day > 1 and not debug_jumping and _save_manager != null:
 		_autosave()

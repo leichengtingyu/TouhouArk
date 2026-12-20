@@ -141,6 +141,11 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 
 	var palette: Dictionary = _normalize_palette(raw.get("palette", {}))
 	var art_key: String = str(raw.get("art_key", "")).strip_edges()
+	# 数据层默认朝向约定：原始帧图默认朝右；显式声明 "left" 的角色由翻转逻辑取反。
+	var sprite_default_facing: String = str(raw.get("sprite_default_facing", "right")).strip_edges().to_lower()
+	if not ["left", "right"].has(sprite_default_facing):
+		sprite_default_facing = "right"
+	var invert_flip_h: bool = bool(raw.get("invert_flip_h", false))
 	var visual_scale: float = 1.0
 	if raw.has("visual_scale"):
 		var raw_scale: Variant = raw.get("visual_scale")
@@ -168,6 +173,8 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 		"role_summary": str(raw.get("role_summary", "")).strip_edges(),
 		"palette": palette,
 		"art_key": art_key,
+		"sprite_default_facing": sprite_default_facing,
+		"invert_flip_h": invert_flip_h,
 		"visual_scale": visual_scale,
 		"stats": stats,
 		"recruit_rule": recruit_rule,

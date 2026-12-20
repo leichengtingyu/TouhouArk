@@ -2910,12 +2910,11 @@ func _place_block_sprite(sprite: Sprite2D, key: String, occupant: GridModel.Occu
 		Vector2(float(occupant.size.x) * cell_size, float(occupant.size.y) * cell_size)
 	)
 	_place_art_sprite(sprite, key, _rect_anchor_point(anchor, rect))
-
-
-## 隐藏 / 显示某个视觉节点里的白盒部件（色块 + 短标签），节点本身保留。
+	# 地板家具本体统一压在 FURNITURE 层(10)，保证与家具共格的破洞叠加贴图(LEAK_DECAL 14)始终在其上方。
 	sprite.z_index = Z_LAYER.FURNITURE
 
 
+## 隐藏 / 显示某个视觉节点里的白盒部件（色块 + 短标签），节点本身保留。
 func _set_whitebox_visible(visual: Node, visible: bool) -> void:
 	if visual == null:
 		return
@@ -3003,7 +3002,8 @@ func _clear_all_hazard_art() -> void:
 			_remove_leak_overlay(value as Vector2i)
 
 
-## 破洞漏水的叠加贴图（Z = 19，置于积水与应急光之上、主角之下）：危机结束即撤掉。
+## 破洞漏水的叠加贴图（Z = LEAK_DECAL 14，高于地板家具本体 FURNITURE 10 与 2x1 画框叠层 11，
+## 低于主角 CREW 15 与积水 COMPARTMENT_WATER 18）：与家具共格时也不会被画框/水泵遮挡，危机结束即撤掉。
 func _add_leak_overlay(cell: Vector2i) -> void:
 	if _art_layer == null or not _art_entries.has(ART_LEAK_HOLE_KEY):
 		return
@@ -3015,7 +3015,8 @@ func _add_leak_overlay(cell: Vector2i) -> void:
 		_art_layer.add_child(sprite)
 		_art_leak_sprites[cell] = sprite
 	_place_cell_sprite(sprite, ART_LEAK_HOLE_KEY, cell)
-	sprite.z_index = ART_LEAK_HOLE_Z
+	# 即使未来家具贴图自带更高 z_index，破洞叠加也至少压在 FURNITURE 层之上。
+	sprite.z_index = maxi(ART_LEAK_HOLE_Z, Z_LAYER.FURNITURE + 1)
 	sprite.visible = not _art_whitebox
 
 

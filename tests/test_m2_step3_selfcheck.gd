@@ -2518,9 +2518,10 @@ func _test_step4b_member_override_and_crew_strip() -> void:
 
 	# 3) Tooltip 紧凑字体 (13px) 与 <= 2 行精简文案校验
 	var fairy_tip: String = strip.get_card_tooltip_text(&"test_fairy")
-	_check("悬停 Tooltip 字体紧凑 (13~14px) 且提示文案不超过两行",
+	_check("悬停 Tooltip 字体紧凑 (13~14px) 且包含全词条/进化与职责切换说明",
 		strip.get_tooltip_font_size() >= 13 and strip.get_tooltip_font_size() <= 14 \
-		and fairy_tip.contains("左键点击切换职责") and fairy_tip.split("\n").size() <= 2)
+		and fairy_tip.contains("左键点击切换职责") and fairy_tip.contains("固有词条：") \
+		and fairy_tip.contains("专属进化") and fairy_tip.split("\n").size() >= 3)
 
 	# 验证 F3 白盒态回退色块+首字
 	_check("虚构卡缺贴图时安全回退白盒色块+首字",

@@ -14,6 +14,7 @@
 		"accent": "#B75752"
 	},
 	"art_key": "meiling",
+	"sprite_default_facing": "right",
 	"visual_scale": 0.96,
 	"stats": {
 		"move_speed_mult": 1.06,

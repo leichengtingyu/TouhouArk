@@ -8,8 +8,25 @@ extends GridContainer
 const MAX_VISIBLE: int = 5
 const COLUMNS: int = MAX_VISIBLE + 1
 const UkiyoTooltipLabel = preload("res://scenes/ukiyo_tooltip_label.gd")
+const CrewInfoText = preload("res://core/crew_info_text.gd")
 
 var _last: Array = []
+var _tooltip_suppressed: bool = false
+
+
+func set_tooltip_suppressed(suppressed: bool) -> void:
+	if _tooltip_suppressed == suppressed:
+		return
+	_tooltip_suppressed = suppressed
+	for child: Node in get_children():
+		var label := child as Label
+		if label == null:
+			continue
+		if suppressed:
+			label.set_meta("full_tooltip", label.tooltip_text)
+			label.tooltip_text = ""
+		elif label.has_meta("full_tooltip"):
+			label.tooltip_text = str(label.get_meta("full_tooltip"))
 
 
 func _ready() -> void:
@@ -67,6 +84,14 @@ func _badge(item: Dictionary) -> Label:
 	var tier_ladder_text: String = format_tier_ladder_tooltip(item, top_count, tier_index, tier_count, active)
 	var upcoming := "已达最高档" if item.next.is_empty() else "%d 人 · %s" % [item.next.count, item.next.summary]
 	label.tooltip_text = "%s\n%s\n当前　%s\n下一档　%s\n在船　%s" % [item.name, tier_ladder_text, current, upcoming, "、".join(item.members)]
+	if active:
+		var bonus_lines: PackedStringArray = CrewInfoText.synergy_active_bonus_lines(item)
+		if not bonus_lines.is_empty():
+			label.tooltip_text += "\n当前数值加成：\n" + "\n".join(bonus_lines)
+	label.tooltip_max_width = 420.0
+	if _tooltip_suppressed:
+		label.set_meta("full_tooltip", label.tooltip_text)
+		label.tooltip_text = ""
 	var font_color: Color = Color("ffdf96")
 	var bg_color: Color = Color("38281bf2")
 	var border_color: Color = Color("d5a451")
@@ -114,7 +139,13 @@ func _overflow_capsule(folded: Array) -> Label:
 		var top_count: int = int(item.get("top", tier.count))
 		var suffix: String = "" if bool(item.get("effective", true)) else "（白昼休眠）"
 		lines.append("%s %d/%d：%s%s" % [item.name, item.members.size(), top_count, tier.summary, suffix])
+		for bonus_line: String in CrewInfoText.synergy_active_bonus_lines(item):
+			lines.append("  " + bonus_line)
 	label.tooltip_text = "\n".join(lines)
+	label.tooltip_max_width = 420.0
+	if _tooltip_suppressed:
+		label.set_meta("full_tooltip", label.tooltip_text)
+		label.tooltip_text = ""
 	label.add_theme_color_override("font_color", Color("ffe6a8"))
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color("2a3340f2")

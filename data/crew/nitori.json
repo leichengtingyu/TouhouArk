@@ -10,6 +10,7 @@
 		"accent": "#8AF0D8"
 	},
 	"art_key": "nitori",
+	"sprite_default_facing": "right",
 	"visual_scale": 0.90,
 	"stats": {
 		"move_speed_mult": 1.0,

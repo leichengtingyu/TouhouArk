@@ -13,6 +13,8 @@ const REFRESH_INTERVAL_SEC: float = 0.25
 const GROUP_COUNT: int = 7
 const ROW_COUNT: int = 28
 
+signal expanded_changed(expanded: bool)
+
 const SCRAP_COST_MULT_MIN: float = 0.5
 const SCRAP_GAIN_MULT_MAX: float = 2.0
 const SCRAP_DAILY_BONUS_MAX: float = 12.0
@@ -163,6 +165,7 @@ func set_expanded(expanded: bool) -> void:
 		_refresh_accum = 0.0
 		_dirty = true
 		refresh_now()
+	expanded_changed.emit(_expanded)
 
 
 func _compute_safe_toggle_top() -> float:

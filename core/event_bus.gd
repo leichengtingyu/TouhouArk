@@ -76,6 +76,9 @@ signal build_mode_changed(mode: int)
 ## reason 为拦截原因（合法时为 &"ok"），detail 为更具体的提示码（没有时为 &""）。
 signal build_preview_changed(state: int, cell: Vector2i, reason: StringName, detail: StringName)
 
+## 建造悬停预览的可达性预警（不阻断建造；空串表示无预警）。
+signal build_preview_warning_changed(text: String)
+
 ## 建造 / 拆除被拒时的补充提示码（没有补充信息时不发）。
 ## detail 取值见 M2DeckOps.DETAIL_*。
 signal placement_rejected_detail(reason: StringName, origin: Vector2i, detail: StringName)

@@ -27,8 +27,15 @@ func setup(lanes: Array, surface: Callable, directory := DIRECTORY, options := {
 	_pool.clear()
 	var files := ResourceLoader.list_directory(directory)
 	files.sort()
-	for file in files:
-		if file.get_extension().to_lower() == "png":
+	var seen: Dictionary = {}
+	for raw_file in files:
+		if raw_file == "" or raw_file.ends_with("/"):
+			continue
+		var file: String = raw_file.trim_suffix(".remap").trim_suffix(".import")
+		if seen.has(file):
+			continue
+		seen[file] = true
+		if file.get_extension().to_lower() in ["png", "webp", "jpg", "jpeg"]:
 			var texture := ResourceLoader.load(directory.path_join(file), "Texture2D") as Texture2D
 			if texture != null:
 				_pool.append(texture)

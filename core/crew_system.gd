@@ -1,5 +1,7 @@
 class_name CrewSystem
 extends RefCounted
+
+const HullReach = preload("res://core/hull_reachability.gd")
 ## 完全数据驱动的角色招募、三档协同指令、词条芯片调度与黎明战报核心（零视图依赖、零角色硬编码）。
 ##
 ## 职责边界：
@@ -1120,7 +1122,7 @@ func _try_assign_hazard(
 		if i >= HAZARD_PATH_SHORTLIST and best_hazard != null:
 			break
 		var hazard := candidates[i]
-		var stand_cells := CrewNavigator.get_interaction_stand_cells(
+		var stand_cells := HullReach.get_repair_stand_cells(
 			_grid, _ops, hazard.get_cell(), HazardManager.REACH_RADIUS
 		)
 		if stand_cells.is_empty():
@@ -1294,8 +1296,8 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 			var target_h: Interactable = comp.target_hazard
 			if _hazards != null and target_h != null and is_instance_valid(target_h) and not target_h.is_resolved():
 				var h_cell: Vector2i = target_h.get_cell()
-				var dist: int = maxi(absi(h_cell.x - comp.cell.x), absi(h_cell.y - comp.cell.y))
-				if dist <= HazardManager.REACH_RADIUS:
+				# 执行层同样强制同层非屋顶站位：即使存档/旧任务把同伴留在屋顶，也绝不允许隔空读条。
+				if HullReach.is_valid_repair_stand(_grid, _ops, h_cell, comp.cell, HazardManager.REACH_RADIUS):
 					comp.action = ACTION_REPAIR
 					var was_unresolved: bool = not target_h.is_resolved()
 					var dry_bonus: float = CrewTraits.get_dry_work_repair_bonus(comp.trait_runtime, comp.cell, _flood)

@@ -453,7 +453,7 @@ func _refresh_illustration(illustration_key: String) -> void:
 		_illustration_rect.visible = false
 		_illustration_placeholder.visible = true
 		if _placeholder_label != null:
-			var tag: String = "白盒插图占位" if _whitebox_mode else "和纸插图占位"
+			var tag: String = "白盒示意插图" if _whitebox_mode else "和纸示意插图"
 			_placeholder_label.text = "%s\n%s" % [tag, illustration_key if illustration_key != "" else "(无插图键)"]
 
 
@@ -660,7 +660,15 @@ func _rebuild_options(options: Array) -> void:
 			btn.text = label_text
 		if not unlocked:
 			btn.text = str(opt.get("lock_reason", "")) + " " + btn.text
+		var lethal_warning: String = str(opt.get("lethal_hull_warning", "")).strip_edges()
+		if lethal_warning != "":
+			btn.text = btn.text + "  " + lethal_warning
 		_apply_option_button_style(btn, unlocked)
+		if lethal_warning != "":
+			# 醒目红字：船体仅剩 1 时扣船体选项整行转朱红并保留警示后缀，仍可点击。
+			btn.add_theme_color_override("font_color", Color(1.0, 0.42, 0.34, 1.0))
+			btn.add_theme_color_override("font_hover_color", Color(1.0, 0.56, 0.46, 1.0))
+			btn.tooltip_text = lethal_warning
 		btn.pressed.connect(_on_option_pressed.bind(opt_id))
 		_options_box.add_child(btn)
 		_option_buttons[opt_id] = btn

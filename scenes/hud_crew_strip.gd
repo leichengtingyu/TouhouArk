@@ -17,6 +17,7 @@ const HUD_PAPER_KEY: String = "hud_panel_paper"
 const PAPER_MARGIN_PX: float = 12.0
 const TOOLTIP_FONT_SIZE: int = 13
 const UkiyoTooltipButton = preload("res://scenes/ukiyo_tooltip_button.gd")
+const CrewInfoText = preload("res://core/crew_info_text.gd")
 
 const COLOR_DOT_WORKING: Color = Color(0.32, 0.94, 0.46, 1.0)
 const COLOR_DOT_IDLE: Color = Color(0.60, 0.65, 0.72, 0.96)
@@ -30,6 +31,7 @@ var _slots: Label = Label.new()
 var _crew_system: CrewSystem = null
 var _art_library: CrewArtLibrary = null
 var _whitebox_mode: bool = false
+var _tooltip_suppressed: bool = false
 var _bound_view: Node = null
 
 var _row: HBoxContainer = null
@@ -142,6 +144,16 @@ func set_whitebox_mode(whitebox: bool) -> void:
 
 func is_whitebox_mode() -> bool:
 	return _whitebox_mode
+
+
+## 模态弹窗/建造抽屉开启时暂停角色栏与羁绊徽章悬停卡，避免在底层穿透残留。
+func set_tooltip_suppressed(suppressed: bool) -> void:
+	if _tooltip_suppressed == suppressed:
+		return
+	_tooltip_suppressed = suppressed
+	_refresh_card_visuals()
+	if badges != null:
+		badges.set_tooltip_suppressed(suppressed)
 
 
 func has_paper_style() -> bool:
@@ -508,7 +520,17 @@ func _refresh_card_visuals() -> void:
 		if btn != null:
 			_apply_card_button_style(btn, locked)
 			var disp_name: String = comp.display_name if comp.display_name != "" else String(comp.card_id)
-			btn.tooltip_text = "%s：%s\n左键点击切换职责" % [disp_name, ov_text]
+			var form_spec: Dictionary = _crew_system.forms.cards.get(comp.card_id, {}) as Dictionary
+			var host: Node = get_parent()
+			var lookup := func(block_id: String) -> String:
+				if host != null and is_instance_valid(host) and host.has_method("get_block_display_name"):
+					return str(host.call("get_block_display_name", block_id))
+				return block_id
+			var char_tip: String = CrewInfoText.build_character_tooltip(
+				comp.card, form_spec, lookup, "当前职责：%s" % ov_text
+			)
+			btn.tooltip_text = "" if _tooltip_suppressed else (char_tip + "\n左键点击切换职责")
+			btn.tooltip_max_width = 400.0
 
 
 func _resolve_portrait_texture(comp: CrewSystem.CompanionState) -> Texture2D:

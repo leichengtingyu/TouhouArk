@@ -241,6 +241,9 @@ func _find_standing_cell(grid: GridModel, cell: Vector2i) -> Vector2i:
 			var candidate: Vector2i = cell + Vector2i(dx, dy)
 			if not grid.is_in_bounds(candidate):
 				continue
+			# 同层规则：不得隔层/从屋顶跨层站位够到舷窗。
+			if grid.deck_index(candidate.y) != grid.deck_index(cell.y):
+				continue
 			var on_ground: bool = false
 			for row: int in ground_rows:
 				if row == candidate.y:

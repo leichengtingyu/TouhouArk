@@ -578,33 +578,49 @@ func _test_no_build_on_actor() -> void:
 
 
 func _test_leak_avoid_furniture() -> void:
-	print("[leak avoid furniture]")
+	print("[leak co-locate passable furniture]")
 	_rebuild_world()
 	_set_scrap(200)
 	for x: int in [3, 2, 8, 9]:
 		_controller._try_expand_deck(Vector2i(x, 8))
 	EventBus.player_cell_changed.emit(Vector2i(1, 1))
 	var columns: Array[int] = _floor_columns(8)
+	var crate_definition: BlockDefinition = _catalog.get(&"crate_1x1") as BlockDefinition
+	_check("正式防撞箱定义存在且可通行", crate_definition != null and crate_definition.passable)
 	for x: int in columns:
 		_clear_cell(Vector2i(x, 8))
-		_grid.place_occupant(Vector2i(x, 8), Vector2i(1, 1), true, 0.0, &"crate_1x1", GridModel.SLOT_FLOOR_SOLID, ["solid_body"])
+		# 与正式 data/blocks_data.json 的 crate_1x1 一致：passable=true（旧测试误用 blocking=true 已纠正）。
+		_grid.place_occupant(Vector2i(x, 8), Vector2i(1, 1), false, 1.0, &"crate_1x1", GridModel.SLOT_FLOOR_SOLID, ["solid_body", "window_buffer"])
 	var occupied_before: int = 0
 	for x: int in columns:
 		if _grid.is_occupied(Vector2i(x, 8)):
 			occupied_before += 1
-	_check("底层被家具铺满", occupied_before == columns.size() and columns.size() >= 6)
+	_check("底层被可通行防撞箱铺满", occupied_before == columns.size() and columns.size() >= 6)
+	_check("满铺时破洞候选池仍覆盖全部地板格", _hazards.get_leak_candidate_cells().size() == columns.size())
 
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	var crushed_before: int = _crushed_count
-	for i: int in range(6):
+	var leak_seen: int = 0
+	var leak_on_crate: int = 0
+	for i: int in range(12):
 		_hazards.spawn_once()
 		var snapshot: Array = _hazards.get_active_hazards().duplicate()
 		for item: Variant in snapshot:
 			var hazard: Interactable = item
 			if hazard.get_kind() == &"leak":
-				_check("满格时漏水仍落在底层", hazard.get_cell().y == 8)
+				leak_seen += 1
+				_check("满铺时漏水仍落在底层", hazard.get_cell().y == 8)
+				if _grid.is_occupied(hazard.get_cell()):
+					leak_on_crate += 1
 			_hazards.repair_near(hazard.get_cell(), 10.0)
-	_check("满格时挤毁了一个 1×1 家具", _crushed_count > crushed_before)
+	_check("满铺时仍刷出普通破洞漏水", leak_seen > 0)
+	_check("可通行家具脚下同权进入候选并刷出共格破洞", leak_on_crate > 0)
+	_check("满铺时绝不挤毁/移除家具", _crushed_count == crushed_before)
+	var occupied_after: int = 0
+	for x: int in columns:
+		if _grid.is_occupied(Vector2i(x, 8)):
+			occupied_after += 1
+	_check("选点后家具占格数量保持不变", occupied_after == occupied_before)
 	EventBus.player_cell_changed.emit(Vector2i(5, 8))
 
 

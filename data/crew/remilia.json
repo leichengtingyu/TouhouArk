@@ -10,6 +10,7 @@
 		"accent": "#F8D7DA"
 	},
 	"art_key": "remilia",
+	"sprite_default_facing": "left",
 	"visual_scale": 0.96,
 	"stats": {
 		"move_speed_mult": 1.20,

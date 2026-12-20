@@ -10,6 +10,7 @@
 		"accent": "#A8E6C1"
 	},
 	"art_key": "sanae",
+	"sprite_default_facing": "right",
 	"visual_scale": 0.96,
 	"stats": {
 		"move_speed_mult": 0.95,

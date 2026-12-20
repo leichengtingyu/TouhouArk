@@ -588,7 +588,7 @@ func _test_n1_water_tiers_broken_window_and_prompt() -> void:
 	_check("N1 未开始维修破窗时进度条黑框彻底隐藏（无窗顶黑条穿帮）", bars_hidden_at_zero)
 	_check("N1 破窗进度条收拢居中于窗口内部（不越界探出海面）", bars_centered_inside_cell)
 
-	_check("N1 开始维修右破窗 (8,7)", hazards.repair_near(Vector2i(8, 7), 1.0))
+	_check("N1 开始维修右破窗 (8,7)", hazards.repair_near(Vector2i(7, 8), 1.0))
 	var right_win_hazard: Interactable = active_hazards[1]
 	var right_bar_bg: ColorRect = right_win_hazard.get("_bar_bg") as ColorRect
 	_check("N1 维修中才显示右破窗进度条", right_bar_bg != null and right_bar_bg.visible)

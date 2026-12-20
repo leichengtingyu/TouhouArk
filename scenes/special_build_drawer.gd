@@ -1,6 +1,8 @@
 class_name SpecialBuildDrawer
 extends VBoxContainer
 
+signal expanded_changed(open: bool)
+
 var cards := VBoxContainer.new()
 var expanded := false
 var _scroll := ScrollContainer.new()
@@ -27,6 +29,7 @@ func _ready() -> void:
 func set_expanded(open: bool) -> void:
 	expanded = open
 	_scroll.visible = open
+	expanded_changed.emit(open)
 
 
 func add_card(button: Button) -> void:
@@ -56,9 +59,12 @@ func describe(button: Button, id: StringName, meta: Dictionary, crew: CrewSystem
 	if meta.quote != "":
 		details += "\n「%s」" % meta.quote
 	button.tooltip_text = details
-	var state := "已建 %d" % placed if full else ("已建 %d · 可建" % placed if placed else "可建")
+	var state := ("已建 %d · 已达上限" % placed) if full else ("已建 %d · 可建" % placed if placed else "可建")
 	if locked:
 		state = FurnitureSpace.MESSAGES[&"permanent_exclusive_lock"]
 		button.tooltip_text += "\n" + state
 	var effect := str(meta.effect).get_slice("（", 0).get_slice("。", 0)
+	var power_line: String = str(meta.get("power_line", "")).strip_edges()
+	if power_line != "":
+		effect = power_line if effect.is_empty() else "%s · %s" % [power_line, effect]
 	button.text = "%s\n%s\n%s  %s" % [meta.base_label, effect, state, tag]

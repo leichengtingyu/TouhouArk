@@ -84,6 +84,31 @@ var motif := ""
 func describe() -> String:
 	return "%s（%d×%d）" % [display_name, size.x, size.y]
 
+
+## 统一电力文案：供电设施「提供电力 +X（电源）」，耗电设施「消耗电力 -X」，视觉口径一致。
+func power_wording() -> String:
+	if is_power_source:
+		return "提供电力 +%d（电源）" % maxi(power_capacity, 0)
+	if consumes_power:
+		return "消耗电力 -%d" % maxi(power_draw, 1)
+	return ""
+
+
+## 设施建造成本说明（悬停与建造面板共用，保持与数值真源同源）。
+func build_tooltip_text() -> String:
+	var lines := PackedStringArray()
+	lines.append("%s（%d×%d）" % [display_name, size.x, size.y])
+	if description != "":
+		lines.append(description)
+	var power_text: String = power_wording()
+	if power_text != "":
+		lines.append(power_text)
+	if is_power_source and (power_range_x > 0 or power_range_y > 0):
+		lines.append("供电范围：左右 %d 格 · 上下 %d 层" % [power_range_x, power_range_y])
+	if note != "":
+		lines.append(note)
+	return "\n".join(lines)
+
 var owner_crew_id: StringName = &""
 
 

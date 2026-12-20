@@ -10,6 +10,7 @@
 		"accent": "#E0FBFC"
 	},
 	"art_key": "cirno",
+	"sprite_default_facing": "right",
 	"visual_scale": 0.92,
 	"stats": {
 		"move_speed_mult": 1.15,

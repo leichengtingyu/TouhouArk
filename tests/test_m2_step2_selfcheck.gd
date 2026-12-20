@@ -580,7 +580,7 @@ func _test_inflow() -> void:
 	_flood.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.spawn_at(&"window_threat", Vector2i(3, 7))
-	_hazards.repair_near(Vector2i(4, 7), 10.0)
+	_hazards.repair_near(Vector2i(4, 8), 10.0)
 	_hazards._spawn_timer = 9999.0
 	_hazards.advance(30.0)
 	_check("修好撞窗危机不灌水", is_equal_approx(_flood.get_level_at(Vector2i(4, 8)), 0.0))
@@ -957,7 +957,7 @@ func _test_broken_window_sync_and_exterior_adjacency() -> void:
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_check("外缘舷窗 (3,7) 刷出撞窗危机", _hazards.spawn_at(&"window_threat", Vector2i(3, 7)))
 	_check("危机触发后视图进入破损态", _view.is_cell_broken_window(Vector2i(3, 7)) and _view.get_cell_art_key(Vector2i(3, 7)) == "porthole_window_broken")
-	_check("玩家修好破窗危机", _hazards.repair_near(Vector2i(4, 7), 10.0))
+	_check("玩家修好破窗危机", _hazards.repair_near(Vector2i(4, 8), 10.0))
 	_check("修好瞬间破窗标记清零", not _view.is_cell_broken_window(Vector2i(3, 7)))
 	_check("修好瞬间贴图恢复 porthole_window", _view.get_cell_art_key(Vector2i(3, 7)) == "porthole_window")
 

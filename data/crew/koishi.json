@@ -11,6 +11,7 @@
     "accent": "#F8D870"
   },
   "art_key": "koishi",
+  "sprite_default_facing": "right",
   "visual_scale": 0.96,
   "stats": {
     "move_speed_mult": 1.18,

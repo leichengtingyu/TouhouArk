@@ -11,6 +11,7 @@
 		"accent": "#FFF2D6"
 	},
 	"art_key": "reimu",
+	"sprite_default_facing": "right",
 	"visual_scale": 1.0,
 	"stats": {
 		"move_speed_mult": 1.0,

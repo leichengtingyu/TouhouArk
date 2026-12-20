@@ -10,6 +10,7 @@
 		"accent": "#F7C6D9"
 	},
 	"art_key": "satori",
+	"sprite_default_facing": "right",
 	"visual_scale": 0.94,
 	"stats": {
 		"move_speed_mult": 0.85,

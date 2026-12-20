@@ -11,6 +11,7 @@
     "accent": "#A82524"
   },
   "art_key": "seija",
+  "sprite_default_facing": "right",
   "visual_scale": 0.96,
   "stats": {
     "move_speed_mult": 1.16,

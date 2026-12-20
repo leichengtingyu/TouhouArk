@@ -72,7 +72,11 @@ func setup() -> void:
 	portrait.position = Vector2(480,86)
 	portrait.size = Vector2(78,86)
 	add_child(portrait)
-	_label(winner, "", Rect2(560,77,171,38), 18, RUST)
+	# MVP 与角色全名分行显示，放宽右栏并关闭强裁切，21 名角色最长全名也能完整可读。
+	_label(winner, "", Rect2(565,71,166,43), 16, RUST)
+	winner.clip_text = false
+	winner.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	winner.add_theme_constant_override("line_spacing", -2)
 	_rich_label(actions, Rect2(560,116,171,62), 15, INK)
 	close.text = "×"
 	close.flat = true
@@ -99,7 +103,7 @@ func populate(game: Node, stats: Node, name_text: String, contribution: Dictiona
 		reward_raw = "普通夜 · " + ("船体受损" if game.voyage.night_damaged else "无伤")
 	reward.set_semantic_text(reward_raw, &"dark")
 	payout.set_semantic_text("奉纳玉  +%d" % (base + stats.bonus), &"dark")
-	winner.text = "MVP   " + name_text
+	winner.text = "MVP\n" + name_text
 	var actions_raw := "修补 %d   复电 %d\n舀水 %d%%" % [contribution.repairs_completed, contribution.breakers_reset, roundi(contribution.water_bailed_pct)]
 	portrait.texture = null
 	if stats.mvp != &"":

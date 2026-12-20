@@ -16,6 +16,7 @@ const ALPHA_TRIM_THRESHOLD := 0.08
 const DEFAULT_BASE_SCRAP := 20
 const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
 const UkiyoTooltipButton = preload("res://scenes/ukiyo_tooltip_button.gd")
+const CrewInfoText = preload("res://core/crew_info_text.gd")
 ## 纯值类型静态缓存：resource_path (String) -> 可见像素包围盒 (Rect2i)，严禁缓存任何 Resource/Texture 对象。
 static var _portrait_trim_cache: Dictionary = {}
 
@@ -322,7 +323,13 @@ func _build_captain_choices() -> void:
 		var display_name := str(card.name) if portrait != null else "%s  %s" % [card.short_tag, card.name]
 		var syn_names: PackedStringArray = _host._crew.synergies.synergy_names_for_card(card)
 		var tooltip_tags: String = " · ".join(syn_names)
-		choice.tooltip_text = (display_name if tooltip_tags.is_empty() else display_name + "\n" + tooltip_tags) + "\n" + _trait_summary(card)
+		var form_spec: Dictionary = _host._crew.forms.cards.get(card.id, {}) as Dictionary
+		var lookup := func(block_id: String) -> String:
+			return _block_display_name(block_id)
+		var char_tip: String = CrewInfoText.build_character_tooltip(
+			card, form_spec, lookup, "" if tooltip_tags.is_empty() else ("羁绊：" + tooltip_tags)
+		)
+		choice.tooltip_text = char_tip
 		choice.mouse_entered.connect(_refresh_prep_preview.bind(card.id))
 		choice.mouse_exited.connect(_refresh_prep_preview.bind(&""))
 		choice.focus_entered.connect(_refresh_prep_preview.bind(card.id))
@@ -365,7 +372,10 @@ func _build_captain_choices() -> void:
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		name_label.text = display_name
-		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		# 关闭强裁切/省略号：21 名角色全名（含最长的 8 字名）均完整显示。
+		name_label.clip_text = false
+		name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 		name_label.add_theme_color_override("font_color", Color("e8dcc0"))
 		vbox.add_child(name_label)
 
@@ -616,8 +626,7 @@ static func _personal_effect_text(card: Dictionary) -> String:
 				if not line.is_empty():
 					parts.append(line)
 	if parts.is_empty():
-		var summary: String = str(card.get("role_summary", "")).strip_edges()
-		parts.append(summary if not summary.is_empty() else "均衡抢修")
+		parts.append(CrewInfoText.no_trait_description())
 	return "；".join(parts)
 
 
@@ -689,7 +698,7 @@ static func _trait_summary(card: Dictionary) -> String:
 		var tag: String = names.get(trait_data.type, "")
 		if not tag.is_empty() and not labels.has(tag):
 			labels.append(tag)
-	return "均衡抢修" if labels.is_empty() else " · ".join(labels)
+	return CrewInfoText.no_trait_description() if labels.is_empty() else " · ".join(labels)
 
 
 func _toggle_sound() -> void:
@@ -932,6 +941,10 @@ func _return_from_gallery() -> void:
 			show_menu()
 		_:
 			close_overlay()
+
+
+func is_open() -> bool:
+	return _page != Page.CLOSED or (_gallery_view != null and _gallery_view.is_open())
 
 
 func is_gallery() -> bool:

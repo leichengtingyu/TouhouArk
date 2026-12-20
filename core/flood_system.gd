@@ -3591,6 +3591,8 @@ func export_snapshot() -> Dictionary:
 	return {
 		"version": 3,
 		"circuits": _circuits.keys().map(func(p: Vector2i) -> Array: return [p.x, p.y, circuit_state(p)]),
+		# 瞬灌已触发标记（撞窗/破窗生成时登记）：随船况快照持久化，读档恢复后同一危机不重复触发瞬灌。
+		"surged_windows": export_surged_windows(),
 		"target": [_target.x, _target.y],
 		"crew_target": [_crew_target.x, _crew_target.y],
 		"crew_progress": _crew_breaker_progress,
@@ -3659,6 +3661,14 @@ func restore_snapshot(data: Dictionary) -> void:
 	_auto_reset_used_today = maxi(0, int(data.get("auto_reset_used_today", 0)))
 	_auto_reset_step_guard.clear()
 	_last_reset_was_auto = false
+	if data.has("surged_windows"):
+		_surged_windows.clear()
+		var raw_surged: Variant = data.get("surged_windows", [])
+		if raw_surged is Array:
+			for pair_var: Variant in raw_surged as Array:
+				if pair_var is Array and (pair_var as Array).size() >= 2:
+					var pair: Array = pair_var as Array
+					_surged_windows[Vector2i(int(pair[0]), int(pair[1]))] = true
 
 	_build_compartments()
 	_circuits.clear()
@@ -3751,6 +3761,11 @@ func restore_phase(phase: int, surged: Array) -> void:
 
 func export_surged_windows() -> Array:
 	return _surged_windows.keys().map(func(p: Vector2i) -> Array: return [p.x, p.y])
+
+
+## 指定格是否已登记瞬灌标记（诊断 / 存读档幂等自检）。
+func is_window_surge_marked(cell: Vector2i) -> bool:
+	return _surged_windows.has(cell)
 
 
 ## 第 6B 棒 BUILD_UNDO：导出不随 Ctrl+Z 回滚的水电每日状态。
