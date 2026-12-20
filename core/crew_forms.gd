@@ -41,7 +41,12 @@ func available(crew: CrewSystem, id: StringName) -> bool:
 		return false
 	var spec: Dictionary = cards[id]
 	var required := required_blocks(spec)
-	if not required.any(func(block_id: String) -> bool: return crew.count_built_blocks(StringName(block_id)) > 0):
+	# 隐藏/废弃旧卡（hide_from_build_bar）不得触发或锁死进化；仅现役专武计入进化判定。
+	var active_required: Array = required.filter(func(block_id: String) -> bool:
+		return not block_id.is_empty() and not crew.is_legacy_block(StringName(block_id)))
+	if active_required.is_empty():
+		active_required = required
+	if not active_required.any(func(block_id: String) -> bool: return crew.count_built_blocks(StringName(block_id)) > 0):
 		return false
 	var flag := str(spec.get("required_flag", ""))
 	if flag != "" and (events == null or not events.has_flag(flag)):

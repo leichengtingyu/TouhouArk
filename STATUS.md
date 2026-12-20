@@ -1,5 +1,12 @@
 # STATUS.md · TouhouArk 交接
 
+## 第 14 棒 · v0.1.1 纯代码止血：旧双卡清理 / 专武通行 / 账本口径与选船长特性展示（0 次 `--import`）
+- 任务 1（清理废弃旧双卡，保老存档兼容）：`data/blocks/signature/frost_freezer_1x1.json` 增加 `hide_from_build_bar: true` 与 `deprecated: true`（保留 ID、字段与文件，旧存档可解析）；`marisa_broom_rack_1x1.json` 保持隐藏并标记 `deprecated: true`，现役卡为 `marisa_broom_rack_1x2`；`core/crew_forms.gd` 的进化判定过滤隐藏旧卡（仅现役专武触发/解锁进化，琪露诺唯一正统专武为 `cirno_fumo_icemaker_2x4`）；`core/crew_system.gd` 新增 `is_legacy_block()`；`core/grid_model.gd` 的专属锁判定忽略指向隐藏旧卡的旧锁，避免老存档锁死新专武；核查其余 19 名船员均无重复可见进化卡。同步更新 `test_baton2` 的新旧卡兼容断言与 `test_baton7a/7b` 中 `cirno_fumo_icemaker_2x4.json` 受保护 SHA-256。
+- 任务 2（修复专武挡路）：`cirno_fumo_icemaker_2x4.json` 的 `passable` 由 `false` 修为 `true`（大型专武不再截断剖面走廊；仅保留隔墙类 `bulkhead_2x2` 与结构边设计阻挡）；新增自检验证放置后 `CrewNavigator` 可沿底部走廊左右穿行。
+- 任务 3（船况账本修复与 HUD 口径统一）：`scenes/hud_ledger.gd` 把家具/羁绊/画框/天气/角色特性/事件等来源 ID 映射为真实中文显示名（保留未知源如测试注入 ID 原样）；第 18 条天气状态改为当前天气卡中文名（无卡时显示「晴朗」）；`core/artwork_system.gd` 新增 `get_mounted_count()`，第 25 条实时显示真实已挂载名作数（如 `2 / 3`）；面板改为不透明底色并显式开启 `clip_contents` 与更高 `z_index` 消除左上角透字穿模；`core/crew_system.gd` 新增 `get_next_slot_threshold_columns()`，编队条改为「甲板 X/Y 列解锁下一槽」、账本第 22 条统一「列（格）」双单位、结算页改为「甲板 X 列（Y 格）」。
+- 任务 4（选船长画廊个人特性）：`scenes/navigation_overlay.gd` 在详情预览区新增「个人特性：」一行，从 `data/crew/*.json` 的既有 `role_summary` 与 `traits` 参数（及 `CrewTraits` 既有词条名）生成 21 名角色各自的非空中文效果文本，选中/悬停/聚焦实时联动；布局改为按实际固定行 + 预览预留动态计算滚动高度，1280×720 与 768×640 均不溢出、不破坏 7×3 等高卡片画廊。
+- 验收：新增 `tests/test_baton14_v011_hotfix_selfcheck.gd/.tscn`（45 passed / 0 failed）；4 份字体 `fontTools` 扫描改动文件缺字 `missing == 0`；隔离 `APPDATA` 全量无头回归 **43/43 PASS、0 SCRIPT ERROR**（含新增第 14 棒 1 套 + 原有 42 套）。零触碰 `assets/sprites/`、`assets/artworks/`、`assets/fonts/`、`core/grid_view.gd`、`data/events/`、`data/artworks/`、`data/crew/`、`data/synergies/`、`data/difficulty_config.json`、`data/voyage_config.json`；未执行 `git commit / tag / reset`。
+
 ## 第 13 棒 · `v0.1.0-playable` 发布工程收口与打包就绪（纯代码 0 次 `--import`）
 - 任务 1（修复 `test_baton12` 遗留 1 条断言）：`project.godot` 启用 `stretch/mode="canvas_items"` + `aspect="expand"`，1920x1080（与 1280x720 同为 16:9）下逻辑视口保持 `1280x720` 属引擎正常行为；已将 `tests/test_baton12_ui_polish_fullscreen_selfcheck.gd` 断言修正为校验 `canvas_items` + `expand` 规则下的逻辑视口一致性。
 - 任务 2（全仓 `.pck` 导出兼容性审计与加固）：

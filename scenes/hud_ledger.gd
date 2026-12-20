@@ -49,15 +49,17 @@ func _build_ui() -> void:
 	_toggle_button.custom_minimum_size = Vector2(56.0, 24.0)
 	_toggle_button.size = Vector2(56.0, 24.0)
 	_toggle_button.pressed.connect(toggle_expanded)
+	_toggle_button.z_index = 81
 	add_child(_toggle_button)
 
 	_panel = PanelContainer.new()
 	_panel.name = "LedgerPanel"
 	_panel.visible = false
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.z_index = 20
+	_panel.z_index = 80
+	_panel.clip_contents = true
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.10, 0.15, 0.94)
+	sb.bg_color = Color(0.06, 0.10, 0.15, 1.0)
 	sb.border_color = Color(0.76, 0.65, 0.42, 0.85)
 	sb.set_border_width_all(1)
 	sb.set_corner_radius_all(6)
@@ -96,11 +98,13 @@ func _build_ui() -> void:
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.clip_contents = true
 	outer_vbox.add_child(_scroll)
 
 	_content_box = VBoxContainer.new()
 	_content_box.name = "LedgerContent"
 	_content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_content_box.clip_contents = true
 	_content_box.add_theme_constant_override("separation", 4)
 	_scroll.add_child(_content_box)
 
@@ -250,13 +254,156 @@ func _format_modifier_entries(stack: ModifierStack, key: StringName, base_val: f
 	var parts := PackedStringArray()
 	for entry: Dictionary in rows:
 		var src: String = str(entry.get("source_id", ""))
+		var src_label: String = _display_source_name(src)
 		var op: int = int(entry.get("op", ModifierStack.Op.ADD))
 		var val: float = float(entry.get("value", 0.0))
 		var prio: int = int(entry.get("priority", 0))
 		var op_str: String = "ADD" if op == ModifierStack.Op.ADD else ("MULT" if op == ModifierStack.Op.MULT else "OVERRIDE")
 		var val_str: String = "%+.2f" % val if op != ModifierStack.Op.OVERRIDE else "%.2f(p%d)" % [val, prio]
-		parts.append("%s %s %s" % [src, op_str, val_str])
+		parts.append("%s %s %s" % [src_label, op_str, val_str])
 	return "基础 %.2f -> %.2f | 来源：%s%s" % [base_val, effective_val, "；".join(parts), clamp_note]
+
+
+func _display_source_name(source: String) -> String:
+	var src: String = source.strip_edges()
+	if src.is_empty():
+		return ""
+	if src.begins_with("furniture:"):
+		var parts: PackedStringArray = src.split(":")
+		var block_id: String = parts[2] if parts.size() >= 3 else ""
+		var furniture_name: String = _block_display_name(block_id)
+		return furniture_name if not furniture_name.is_empty() else "家具"
+	if src.begins_with("synergy:"):
+		var synergy_name: String = _synergy_display_name(src.substr(8))
+		return synergy_name if not synergy_name.is_empty() else "羁绊"
+	if src.begins_with("art_frame:"):
+		var art_title: String = _mounted_artwork_title(src.substr(10))
+		return ("名作「%s」" % art_title) if not art_title.is_empty() else "装饰画框"
+	if src.begins_with("weather:"):
+		var parts: PackedStringArray = src.split(":")
+		var weather_name: String = _weather_display_name(parts[1] if parts.size() >= 2 else "")
+		return weather_name if not weather_name.is_empty() else "天气"
+	if src.begins_with("crew_pump_aura:") or src.begins_with("crew_stat_aura:") or src.begins_with("work:"):
+		var parts: PackedStringArray = src.split(":")
+		var crew_name: String = _crew_display_name(parts[1] if parts.size() >= 2 else "")
+		return ("%s特性" % crew_name) if not crew_name.is_empty() else "船员特性"
+	if src.begins_with("event:"):
+		var parts: PackedStringArray = src.split(":")
+		var event_name: String = _event_display_name(parts[1] if parts.size() >= 2 else "")
+		return ("事件「%s」" % event_name) if not event_name.is_empty() else "事件效果"
+	if src.begins_with("status:"):
+		return "临时状态"
+	match src:
+		"difficulty":
+			return "难度"
+		"ship.wave":
+			return "浪涌吃水"
+		"ship.draft":
+			return "吃水档"
+		"external_pump_bonus":
+			return "外部泵效"
+	return src
+
+
+func _block_display_name(block_id: String) -> String:
+	if _host == null or block_id.is_empty():
+		return ""
+	var key := StringName(block_id)
+	var grid: Variant = _host.get("_grid")
+	if grid is GridModel:
+		var card_def: Variant = (grid as GridModel).block_rules.get(key)
+		if card_def is BlockDefinition:
+			var disp: String = str((card_def as BlockDefinition).display_name).strip_edges()
+			if not disp.is_empty():
+				return disp
+	var controller: Variant = _host.get("_controller")
+	if controller != null and controller.has_method("definition_for"):
+		var ctl_def: Variant = controller.call("definition_for", key)
+		if ctl_def is BlockDefinition:
+			var disp2: String = str((ctl_def as BlockDefinition).display_name).strip_edges()
+			if not disp2.is_empty():
+				return disp2
+	var catalog: Variant = _host.get("_catalog")
+	if catalog is Dictionary:
+		var entry: Variant = (catalog as Dictionary).get(key)
+		if entry is BlockDefinition:
+			var disp3: String = str((entry as BlockDefinition).display_name).strip_edges()
+			if not disp3.is_empty():
+				return disp3
+		elif entry is Dictionary:
+			var disp4: String = str((entry as Dictionary).get("display_name", (entry as Dictionary).get("name", ""))).strip_edges()
+			if not disp4.is_empty():
+				return disp4
+	return ""
+
+
+func _synergy_display_name(synergy_id: String) -> String:
+	if _host == null or synergy_id.is_empty():
+		return ""
+	var crew: CrewSystem = _host.get("_crew") as CrewSystem
+	if crew == null or crew.synergies == null:
+		return ""
+	for card_var: Variant in crew.synergies.cards:
+		if card_var is Dictionary:
+			var card: Dictionary = card_var as Dictionary
+			if str(card.get("id", "")) == synergy_id:
+				return str(card.get("name", "")).strip_edges()
+	return ""
+
+
+func _crew_display_name(crew_id: String) -> String:
+	if _host == null or crew_id.is_empty():
+		return ""
+	var crew: CrewSystem = _host.get("_crew") as CrewSystem
+	if crew == null:
+		return ""
+	var card: Dictionary = crew.get_registry().get_card(StringName(crew_id))
+	return str(card.get("name", "")).strip_edges()
+
+
+func _weather_display_name(weather_id: String) -> String:
+	if _host == null or weather_id.is_empty():
+		return ""
+	var weather: WeatherSystem = _host.get("_weather") as WeatherSystem
+	if weather == null:
+		return ""
+	var registry: WeatherCardRegistry = weather.get_registry()
+	if registry == null:
+		return ""
+	var card: Dictionary = registry.get_card(StringName(weather_id))
+	return str(card.get("name", "")).strip_edges()
+
+
+func _mounted_artwork_title(occupant_text: String) -> String:
+	if _host == null or not occupant_text.is_valid_int():
+		return ""
+	var artworks: ArtworkSystem = _host.get("_artworks") as ArtworkSystem
+	if artworks == null:
+		return ""
+	var artwork_id: StringName = artworks.get_mounted_artwork(int(occupant_text))
+	if artwork_id == &"":
+		return ""
+	var registry: Variant = _host.get("_art_registry")
+	if registry is ArtworkCardRegistry:
+		var card: Dictionary = (registry as ArtworkCardRegistry).get_card(artwork_id)
+		var title: String = str(card.get("title", "")).strip_edges()
+		if not title.is_empty():
+			return title
+	return "名作"
+
+
+func _event_display_name(event_id: String) -> String:
+	if _host == null or event_id.is_empty():
+		return ""
+	var events: Variant = _host.get("_event_system")
+	if events is EventSystem:
+		var registry: EventCardRegistry = (events as EventSystem).get_registry()
+		if registry != null:
+			var card: Dictionary = registry.get_card(StringName(event_id))
+			var title: String = str(card.get("title", card.get("name", ""))).strip_edges()
+			if not title.is_empty():
+				return title
+	return ""
 
 
 func _collect_rows() -> Array[Dictionary]:
@@ -379,8 +526,20 @@ func _collect_rows() -> Array[Dictionary]:
 	rows.append({"group": "危机", "index": 17, "name": "结构欠支", "value": "无欠支" if shortfall.is_empty() else "%d 层欠支" % shortfall.size(),
 		"detail": "3 层起每列需正下层支撑"})
 
-	var weather_id: String = str(weather.get_active_card_id()) if weather != null else "none"
-	rows.append({"group": "危机", "index": 18, "name": "天气状态", "value": weather_id,
+	var weather_status: String = "晴朗"
+	if weather != null:
+		var active_weather: Dictionary = weather.get_active_card()
+		if not active_weather.is_empty():
+			var active_name: String = str(active_weather.get("name", "")).strip_edges()
+			if not active_name.is_empty():
+				weather_status = active_name
+		if weather_status == "晴朗":
+			var forecast_weather: Dictionary = weather.get_forecast_card()
+			if not forecast_weather.is_empty():
+				var forecast_name: String = str(forecast_weather.get("name", "")).strip_edges()
+				if not forecast_name.is_empty():
+					weather_status = forecast_name
+	rows.append({"group": "危机", "index": 18, "name": "天气状态", "value": weather_status,
 		"detail": "巨浪第 4 夜准入；雷暴降低跳闸阈值"})
 
 	# ── 组 5：经济（3 行）──
@@ -413,10 +572,11 @@ func _collect_rows() -> Array[Dictionary]:
 
 	# ── 组 6：船员（4 行）──
 	var slots: int = crew.get_unlocked_crew_slots() if crew != null else 0
-	var next_col: int = crew.get_next_slot_threshold(slots) if crew != null else -1
+	var next_col: int = crew.get_next_slot_threshold_columns(slots) if crew != null else -1
 	var cur_col: int = ops.get_total_deck_columns() if ops != null and ops.has_method("get_total_deck_columns") else 0
-	rows.append({"group": "船员", "index": 22, "name": "槽位进度", "value": "%d 槽（%d 列）" % [slots, cur_col],
-		"detail": "下一槽：%d 列" % next_col if next_col > 0 else "已满槽"})
+	var cur_cells: int = cur_col * 2
+	rows.append({"group": "船员", "index": 22, "name": "槽位进度", "value": "%d 槽 · 甲板 %d 列（%d 格）" % [slots, cur_col, cur_cells],
+		"detail": ("下一槽：%d 列（%d 格）" % [next_col, next_col * 2]) if next_col > 0 else "已满槽"})
 
 	var rep_spd: float = flood.get_stat(&"crew.repair_speed", 1.0) if flood != null else 1.0
 	var bail_spd: float = flood.get_stat(&"crew.bail_speed", 1.0) if flood != null else 1.0
@@ -433,8 +593,13 @@ func _collect_rows() -> Array[Dictionary]:
 		"detail": "同卡仅取最高已达成档位"})
 
 	var mounted_count: int = 0
-	if artworks != null and artworks.has_method("get_mounted_count"):
-		mounted_count = int(artworks.get_mounted_count())
+	if artworks != null:
+		if artworks.has_method("get_mounted_count"):
+			mounted_count = int(artworks.call("get_mounted_count"))
+		elif artworks.has_method("get_active_mounts"):
+			var active_mounts: Variant = artworks.call("get_active_mounts")
+			if active_mounts is Dictionary:
+				mounted_count = (active_mounts as Dictionary).size()
 	rows.append({"group": "船员", "index": 25, "name": "专武 / 觉醒 / 名作", "value": "挂画 %d / 3 幅" % mounted_count,
 		"detail": "专武每船限 1；画框上限 3"})
 

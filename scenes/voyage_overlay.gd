@@ -63,10 +63,12 @@ func show_result(host: Node) -> void:
 	var evolved := int(crew.get_captain_card().get("form_id", "") != "")
 	for member in crew.get_companions():
 		evolved += int(member.card.get("form_id", "") != "")
-	report.text = "%s\n\n存活 %d 天   ·   船体 %d / %d   ·   加权水位 %.1f%%\n在船 %d 人（含船长）   ·   已进化 %d 人   ·   甲板 %d 格\n高潮夜累计获得 %d 玉" % [
+	var deck_cols: int = crew.deck_columns()
+	var deck_cells: int = int(host.call("_get_deck_cell_count"))
+	report.text = "%s\n\n存活 %d 天   ·   船体 %d / %d   ·   加权水位 %.1f%%\n在船 %d 人（含船长）   ·   已进化 %d 人   ·   甲板 %d 列（%d 格）\n高潮夜累计获得 %d 玉" % [
 		title, v.survived_days, host._hazards.get_hull(), host._hazards.get_hull_max(),
 		host.water_ratio() * 100.0, crew.get_companion_count() + 1, evolved,
-		host._get_deck_cell_count(), v.jade_earned]
+		deck_cols, deck_cells, v.jade_earned]
 	if won:
 		report.text += "\n" + host._hud.get_dawn_jade_reward_text()
 	resume.visible = won

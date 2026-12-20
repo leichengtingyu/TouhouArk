@@ -616,7 +616,15 @@ func occludes_porthole_at(pos: Vector2i) -> bool:
 
 
 func is_exclusive_locked(card: BlockDefinition) -> bool:
-	return not card.exclusive_group.is_empty() and permanent_run_exclusive_locks.get(card.exclusive_group, str(card.id)) != str(card.id)
+	if card == null or card.exclusive_group.is_empty():
+		return false
+	var locked_id: String = str(permanent_run_exclusive_locks.get(card.exclusive_group, str(card.id)))
+	if locked_id == str(card.id):
+		return false
+	var locked_card: Variant = block_rules.get(StringName(locked_id))
+	if locked_card is BlockDefinition and (locked_card as BlockDefinition).hide_from_build_bar:
+		return false
+	return true
 
 
 ## —— 坐标换算（给视觉层用）——

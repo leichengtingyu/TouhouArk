@@ -7,6 +7,8 @@
 	"exclusive_lock_mode": "permanent_run",
 	"unlock_quote": "把水冻起来就不会漏啦！……抽水泵也冻住了？",
 	"required_crew_onboard": "cirno",
+	"hide_from_build_bar": true,
+	"deprecated": true,
 	"display_name": "凝霜冰柜",
 	"short_name": "冰柜",
 	"build_tab": "special",

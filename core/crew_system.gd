@@ -660,6 +660,16 @@ func get_next_slot_threshold(slots: int) -> int:
 	return _thresholds[slots] if slots < _max_slots else 0
 
 
+## 下一槽位解锁阈值（统一按甲板列数口径返回；0 表示已满槽）。
+func get_next_slot_threshold_columns(slots: int) -> int:
+	var threshold: int = get_next_slot_threshold(slots)
+	if threshold <= 0:
+		return 0
+	if slots < _legacy_cell_slots:
+		return int(ceil(float(threshold) / 2.0))
+	return threshold
+
+
 func get_max_crew_slots() -> int:
 	return _max_slots
 
@@ -688,6 +698,16 @@ func count_built_blocks(block_id: StringName) -> int:
 			if occupant.block_type == block_id:
 				count += 1
 	return count
+
+
+## 是否属于隐藏/废弃旧卡：保留注册、读档与拆除兼容，不参与建造栏与进化判定。
+func is_legacy_block(block_id: StringName) -> bool:
+	if _grid == null:
+		return false
+	var card: Variant = _grid.block_rules.get(block_id)
+	if card is BlockDefinition:
+		return (card as BlockDefinition).hide_from_build_bar
+	return false
 
 
 func _spawn_companion(card: Dictionary) -> bool:

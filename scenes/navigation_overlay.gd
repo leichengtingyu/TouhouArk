@@ -11,6 +11,7 @@ const CAPTAIN_CARD_SIZE := Vector2(164, 108)
 const CAPTAIN_CARD_GAP := 6
 const CAPTAIN_MAX_COLUMNS := 7
 const CAPTAIN_PORTRAIT_HEIGHT := 74.0
+const PREVIEW_RESERVE_HEIGHT := 144.0
 const ALPHA_TRIM_THRESHOLD := 0.08
 const DEFAULT_BASE_SCRAP := 20
 const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
@@ -322,6 +323,9 @@ func _build_captain_choices() -> void:
 		var syn_names: PackedStringArray = _host._crew.synergies.synergy_names_for_card(card)
 		var tooltip_tags: String = " · ".join(syn_names)
 		choice.tooltip_text = (display_name if tooltip_tags.is_empty() else display_name + "\n" + tooltip_tags) + "\n" + _trait_summary(card)
+		choice.mouse_entered.connect(_refresh_prep_preview.bind(card.id))
+		choice.mouse_exited.connect(_refresh_prep_preview.bind(&""))
+		choice.focus_entered.connect(_refresh_prep_preview.bind(card.id))
 
 		var margin := MarginContainer.new()
 		margin.name = "CardMargin"
@@ -497,10 +501,36 @@ func _layout_captain_choices() -> void:
 	var est_height := rows * (CAPTAIN_CARD_SIZE.y + CAPTAIN_CARD_GAP) - CAPTAIN_CARD_GAP
 	var real_height := _captain_options.get_combined_minimum_size().y
 	var target_height := maxf(est_height, real_height) + 4.0
-	# Reserve room for heading, difficulty, compact 2-line preview, actions & margins.
-	# At 1280x720 (490px max), all 3 rows x 7 cards (incl. 5-line tag cards) fit with zero scrollbar/clipping.
-	var reserve_y := 230.0 if view_size.y >= 700.0 else 270.0
-	var max_height := maxf(CAPTAIN_CARD_SIZE.y, view_size.y - reserve_y)
+	# 动态扣除标题 / 个人特性预览 / 难度 / 按钮等固定行高度：新增详情文案后仍不溢出视口。
+	var fixed_height: float = 0.0
+	var visible_box_rows: int = 0
+	for child: Node in _box.get_children():
+		if not (child is Control):
+			continue
+		var box_child := child as Control
+		if not box_child.visible or box_child == _captain_picker:
+			continue
+		visible_box_rows += 1
+		if box_child == _prep_preview:
+			fixed_height += PREVIEW_RESERVE_HEIGHT
+		else:
+			fixed_height += box_child.get_combined_minimum_size().y
+	var picker_fixed: float = 0.0
+	var picker_visible_rows: int = 0
+	for child: Node in _captain_picker.get_children():
+		if not (child is Control):
+			continue
+		var picker_child := child as Control
+		if not picker_child.visible or picker_child == _captain_scroll:
+			continue
+		picker_visible_rows += 1
+		picker_fixed += picker_child.get_combined_minimum_size().y
+	var picker_sep: float = float(_captain_picker.get_theme_constant("separation"))
+	var box_sep: float = float(_box.get_theme_constant("separation"))
+	var margins: float = float(_content_host.get_theme_constant("margin_top") + _content_host.get_theme_constant("margin_bottom"))
+	var separators: int = visible_box_rows + maxi(picker_visible_rows, 0)
+	var other_height: float = fixed_height + picker_fixed + float(picker_visible_rows) * picker_sep + float(separators) * box_sep
+	var max_height := maxf(CAPTAIN_CARD_SIZE.y, view_size.y - margins - other_height)
 	_captain_scroll.custom_minimum_size = Vector2(
 		columns * stride - CAPTAIN_CARD_GAP + scrollbar_width,
 		clampf(target_height, CAPTAIN_CARD_SIZE.y, max_height))
@@ -511,22 +541,30 @@ func _choose_captain(id: StringName) -> void:
 	_refresh_prep_preview()
 
 
-func _refresh_prep_preview() -> void:
+func _refresh_prep_preview(preview_id: StringName = &"") -> void:
 	if _host == null:
 		return
-	var card: Dictionary = _host._crew.get_registry().get_card(_picked_captain)
+	var target_id: StringName = preview_id if preview_id != &"" else _picked_captain
+	var card: Dictionary = _host._crew.get_registry().get_card(target_id)
 	if card.is_empty():
 		_preview_label.set_semantic_text("请选择一位船长查看出航船况。", &"dark")
 		return
 	var title_text := str(card.get("title", "")).strip_edges()
 	var header := str(card.name) if title_text.is_empty() else "%s（%s）" % [card.name, title_text]
 	var traits_text := _trait_summary(card)
+	var personal_text := _personal_effect_text(card)
 	var tags_text: String = _host._crew.synergies.all_synergy_text(card)
 	if tags_text.is_empty():
 		tags_text = "无"
 	var form: Dictionary = _host._crew.forms.cards.get(card.id, {})
 	var weapon_id := str(form.get("required_block_id", ""))
-	var weapon_name := _block_display_name(weapon_id)
+	var weapon_name := ""
+	if not weapon_id.is_empty() and _host._controller.definition_for(StringName(weapon_id)) != null \
+			and _host._controller.definition_for(StringName(weapon_id)).hide_from_build_bar \
+			and not (form.get("alternate_block_ids", []) as Array).is_empty():
+		weapon_name = _block_display_name(str((form.get("alternate_block_ids", []) as Array).front()))
+	if weapon_name.is_empty():
+		weapon_name = _block_display_name(weapon_id)
 	var evo_name := str(form.get("evolution_name", ""))
 	var sig_text := "无"
 	if not weapon_name.is_empty() and not evo_name.is_empty():
@@ -541,11 +579,13 @@ func _refresh_prep_preview() -> void:
 	var leak_mult := Difficulty.mult(diff_id, "leak_rate_mult")
 	var sink_mult := Difficulty.mult(diff_id, "sink_pressure_mult")
 	var start_scrap := maxi(roundi(float(DEFAULT_BASE_SCRAP) * res_mult), 0)
-	var summary_text := "%s · %s | 羁绊：%s | 专武：%s\n难度：%s（资源 %.2f× · 灾害 %.2f× · 进水 %.2f× · 沉没 %.2f×） | 初始废料：%d" % [
-		header, traits_text, tags_text, sig_text,
+	var summary_text := "%s · %s | 羁绊：%s | 专武：%s\n个人特性：%s\n难度：%s（资源 %.2f× · 灾害 %.2f× · 进水 %.2f× · 沉没 %.2f×） | 初始废料：%d" % [
+		header, traits_text, tags_text, sig_text, personal_text,
 		Difficulty.display_name(diff_id), res_mult, haz_mult, leak_mult, sink_mult, start_scrap,
 	]
 	_preview_label.set_semantic_text(summary_text, &"dark")
+	if _page == Page.TITLE:
+		_layout_captain_choices()
 
 
 func _block_display_name(block_id: String) -> String:
@@ -564,6 +604,72 @@ func _block_display_name(block_id: String) -> String:
 			if not disp_dict.is_empty():
 				return disp_dict
 	return block_id
+
+
+static func _personal_effect_text(card: Dictionary) -> String:
+	var parts := PackedStringArray()
+	var raw_traits: Variant = card.get("traits", [])
+	if raw_traits is Array:
+		for trait_var: Variant in raw_traits as Array:
+			if trait_var is Dictionary:
+				var line: String = _trait_effect_line(trait_var as Dictionary)
+				if not line.is_empty():
+					parts.append(line)
+	if parts.is_empty():
+		var summary: String = str(card.get("role_summary", "")).strip_edges()
+		parts.append(summary if not summary.is_empty() else "均衡抢修")
+	return "；".join(parts)
+
+
+static func _trait_effect_line(trait_data: Dictionary) -> String:
+	var trait_type: String = str(trait_data.get("type", ""))
+	match trait_type:
+		CrewTraits.TRAIT_COMPARTMENT_PUMP_AURA:
+			var bonus: float = float(trait_data.get("pump_efficiency_bonus", CrewTraits.DEFAULT_PUMP_EFFICIENCY_BONUS))
+			return "同舱泵效 %+d%%" % int(roundi(bonus * 100.0))
+		CrewTraits.TRAIT_COMPARTMENT_STAT_AURA:
+			var stat_key: String = str(trait_data.get("stat_key", ""))
+			var op_str: String = str(trait_data.get("op", "ADD")).to_upper()
+			var raw_value: float = float(trait_data.get("value", 0.0))
+			var shown_value: float = raw_value * 100.0 if op_str == "MULT" else raw_value
+			var value_text: String = "%+d%%" % int(roundi(shown_value))
+			match stat_key:
+				"leak_inflow_rate":
+					return "所在分舱进水 %s" % value_text
+				"pump_efficiency":
+					return "所在分舱泵效 %s" % value_text
+				"power_trip_threshold_pct":
+					return "所在分舱跳闸阈值 %s" % value_text
+			return "所在分舱增益 %s" % value_text
+		CrewTraits.TRAIT_WADING_SLIP_TIMER:
+			return "深水易滑：水位 ≥%d%% 连续移动 %.1f 秒打滑 %.1f 秒" % [
+				int(roundi(float(trait_data.get("min_water_pct", CrewTraits.DEFAULT_SLIP_MIN_WATER_PCT)))),
+				float(trait_data.get("trigger_sec", CrewTraits.DEFAULT_SLIP_TRIGGER_SEC)),
+				float(trait_data.get("stun_sec", CrewTraits.DEFAULT_SLIP_STUN_SEC))]
+		CrewTraits.TRAIT_FLOOD_WADE_IMMUNITY:
+			return "免涉水减速"
+		CrewTraits.TRAIT_DRY_WORK_BONUS:
+			return "干舱快修：水位 ≤%d%% 修补 +%d%%" % [
+				int(roundi(float(trait_data.get("max_water_pct", 20.0)))),
+				int(roundi(float(trait_data.get("repair_speed_bonus", 0.20)) * 100.0))]
+		CrewTraits.STREAK:
+			return "连修加速：每层修补 +%d%%（上限 %d 层）" % [
+				int(roundi(float(trait_data.get("bonus_per_stack", 0.05)) * 100.0)),
+				int(trait_data.get("max_stacks", 3))]
+		CrewTraits.SURGE:
+			return "危急爆发：水位 ≥%d%% 或倾覆危机时修补 +%d%%、舀水 +%d%%" % [
+				int(roundi(float(trait_data.get("flood_ratio_threshold", 0.55)) * 100.0)),
+				int(roundi((float(trait_data.get("repair_speed_mult", 1.0)) - 1.0) * 100.0)),
+				int(roundi((float(trait_data.get("bail_speed_mult", 1.0)) - 1.0) * 100.0))]
+		CrewTraits.GUARDIAN:
+			return "护电专精：本舱跳闸阈值 +%d%%，合闸速度 +%d%%" % [
+				int(roundi(float(trait_data.get("local_trip_threshold_bonus", 8.0)))),
+				int(roundi((float(trait_data.get("reset_speed_mult", 1.0)) - 1.0) * 100.0))]
+		CrewTraits.TRAIT_WATER_PHOBIA_SLOW:
+			return "遇水减速：水位 ≥%d%% 时移速 ×%.2f" % [
+				int(roundi(float(trait_data.get("min_water_pct", 25.0)))),
+				float(trait_data.get("speed_mult", 0.55))]
+	return ""
 
 
 static func _trait_summary(card: Dictionary) -> String:

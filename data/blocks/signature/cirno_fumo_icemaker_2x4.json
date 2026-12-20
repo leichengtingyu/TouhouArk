@@ -3,7 +3,7 @@
   "cards": [
     {
       "id": "cirno_fumo_icemaker_2x4",
-      "passable": false,
+      "passable": true,
       "blocks_water": false,
       "exclusive_group": "ice_core_specialty",
       "exclusive_lock_mode": "permanent_run",

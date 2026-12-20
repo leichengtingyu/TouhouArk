@@ -215,10 +215,10 @@ func _refresh_slots() -> void:
 		return
 	var columns := _crew_system.deck_columns()
 	var unlocked: int = _crew_system.get_unlocked_crew_slots(columns)
-	var next: int = _crew_system.get_next_slot_threshold(unlocked)
+	var next_cols: int = _crew_system.get_next_slot_threshold_columns(unlocked)
 	_slots.text = "编制 %d/%d" % [_crew_system.get_companion_count(), unlocked]
-	if next > 0:
-		_slots.text += " · 甲板 %d/%d 格解锁下一槽" % [_crew_system.slot_progress(unlocked, columns), next]
+	if next_cols > 0:
+		_slots.text += " · 甲板 %d/%d 列解锁下一槽" % [columns, next_cols]
 	_slots.reset_size()
 	_slots.offset_bottom = offset_top - 8.0 if _crew_system.get_companion_count() > 0 else STRIP_MARGIN_BOTTOM
 	_slots.offset_top = _slots.offset_bottom - _slots.get_combined_minimum_size().y

@@ -164,6 +164,11 @@ func get_active_mounts() -> Dictionary:
 	return _mounts.duplicate()
 
 
+## 当前已挂载名作数量（实时读取挂载表，供 HUD 账本等只读展示）。
+func get_mounted_count() -> int:
+	return _mounts.size()
+
+
 func is_art_frame(occupant_id: int) -> bool:
 	if _grid == null or occupant_id <= 0:
 		return false

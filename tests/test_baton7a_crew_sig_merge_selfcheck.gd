@@ -119,7 +119,7 @@ const PROTECTED_SHA := {
 	"res://assets/sprites/events/evt_crew_reimu_arrival.png": "8551e5bc9c81f4648f0103439903cf334945fdc4ac782722adb5918d949aaaa0",
 	"res://assets/sprites/events/special/evt_daily_satori_deck.png": "6c64c505800c8cd3be11ed0a411aab19e2571c89d4d0d1309c7d2de47e6fb75f",
 	"res://assets/sprites/events/special/evt_touhou_remilia_water.png": "d0960a974cb0fd2a9e352e262a8ab131cd76c73eea15dd5cf9f9640dde32dbf0",
-	"res://data/blocks/signature/cirno_fumo_icemaker_2x4.json": "8da28cdd44da7ba0bdf0786272226ca00e7f6272277caff1feb49c09996f300c",
+	"res://data/blocks/signature/cirno_fumo_icemaker_2x4.json": "a6e9027ec307736d378147e948c7a1ad656a1dd11772d47c386a2f215b11d5fd",
 	"res://data/blocks/signature/marisa_broom_rack_1x2.json": "7ac58b3ad7b726ae10fd5918606bba523b07519ef55100d1a52774b8e0ad91d0",
 }
 ## 11 项人工审定通过的同名覆盖图 SHA-256。
