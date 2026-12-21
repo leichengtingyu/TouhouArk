@@ -92,7 +92,7 @@ func _test_1_bottom_toolbar() -> void:
 	var hud: SandboxHud = game.get("_hud") as SandboxHud
 	var ctl: BuildController = game.get("_controller") as BuildController
 	var buttons: Array[Button] = hud.get_toolbar_buttons()
-	_check(buttons.size() == 10, "1: 底部栏共 10 个按钮 (实际 %d)" % buttons.size())
+	_check(buttons.size() == 11, "1: 底部栏共 11 个按钮（含第 19 棒搬移[M]）(实际 %d)" % buttons.size())
 	var forbidden := ["吸水垫", "减速垫", "抽水泵", "配电箱", "蓄电柜", "联锁盘", "传送门", "画框", "风铃"]
 	var bad_text: Array[String] = []
 	var missing_icon: Array[String] = []
@@ -113,13 +113,15 @@ func _test_1_bottom_toolbar() -> void:
 		BuildController.BuildMode.TOGGLE_FLOOR, BuildController.BuildMode.BUILD_LADDER,
 		BuildController.BuildMode.BUILD_PARTITION, BuildController.BuildMode.BUILD_PLATFORM,
 		BuildController.BuildMode.CANTILEVER, BuildController.BuildMode.REMOVE,
+		BuildController.BuildMode.MOVE,
 	]
 	var modes_ok := true
 	for mode: int in required_modes:
 		if not (hud.get("_tool_buttons") as Dictionary).has(mode):
 			modes_ok = false
-	_check(modes_ok, "1: 底部栏保留全部 8 个船体结构/编辑工具")
+	_check(modes_ok, "1: 底部栏保留全部 9 个船体结构/编辑工具（含搬移[M]）")
 	_check(hud.get_undo_button() != null and hud.get_undo_button().icon != null, "1: 撤销按钮存在且带图标")
+	_check(hud.get_move_button() != null and hud.get_move_button().text == "搬移[M]", "1: 搬移[M] 按钮存在且带快捷键标注")
 	_check(hud.get_remove_button() != null and hud.get_remove_button().text.contains("[X]"), "1: 拆除工具保留 [X] 快捷键标注")
 	var ext_tip: String = ((hud.get("_tool_buttons") as Dictionary).get(BuildController.BuildMode.EXPAND_DECK, null) as Button).tooltip_text
 	_check(ext_tip.contains("扩大甲板列数") and ext_tip.contains("解锁更多空余船员席位"), "1: 扩建悬停说明写清扩大列数并解锁空余席位: " + ext_tip)

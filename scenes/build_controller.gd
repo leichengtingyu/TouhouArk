@@ -32,6 +32,17 @@ enum BuildMode {
 	NONE = 8,
 	## M4：和风悬造挑台（船舷外侧水平外挑，完全排除在室内分舱之外）。
 	CANTILEVER = 9,
+	## 第 19 棒：[M] 白昼建筑搬移（仅占位重排，零费、不入撤销快照、可 Ctrl+Z 逆向搬回）。
+	MOVE = 10,
+}
+
+## 第 19 棒：搬移子状态机（IDLE ↔ MOVE_PICK → MOVE_PLACE → 提交后回 MOVE_PICK；中断统一走 cancel_move()）。
+enum MoveState {
+	IDLE = 0,
+	## 已进入 [M]，等待左键点选要搬移的设施。
+	MOVE_PICK = 1,
+	## 已拿起目标，正带着落点预览找位置（左键放下 / 右键或 Esc 取消 / [Tab] 重选候选）。
+	MOVE_PLACE = 2,
 }
 
 ## 悬停预览框的三种语义状态。
@@ -47,7 +58,7 @@ enum PreviewState {
 const SELECTION_KEYS: Array = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 static var selection_ids: Array = ConfigLoader.load_dict("res://data/m2_config.json")["build"]["normal_toolbar"].map(func(id: String) -> StringName: return StringName(id))
 ## 建造工具的快捷键（白昼专用；主角移动键只在黑夜生效，互不冲突）。
-const TOOL_KEYS: Array = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_X, KEY_B]
+const TOOL_KEYS: Array = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_X, KEY_B, KEY_M]
 const TOOL_MODES: Array = [
 	BuildMode.EXPAND_DECK,
 	BuildMode.BUILD_LADDER,
@@ -57,8 +68,9 @@ const TOOL_MODES: Array = [
 	BuildMode.BUILD_PARTITION,
 	BuildMode.REMOVE,
 	BuildMode.CANTILEVER,
+	BuildMode.MOVE,
 ]
-const TOOL_KEY_LABELS: Array = ["Q", "W", "E", "R", "T", "Y", "X", "B"]
+const TOOL_KEY_LABELS: Array = ["Q", "W", "E", "R", "T", "Y", "X", "B", "M"]
 const OK: StringName = &"ok"
 const REASON_NO_SCRAP: StringName = &"not_enough_scrap"
 const REASON_NO_SPIRIT_JADE: StringName = &"not_enough_spirit_jade"
@@ -68,6 +80,15 @@ const REASON_ACTOR_STANDING: StringName = &"actor_standing_here"
 const REASON_COMPARTMENT_HAS_PUMP: StringName = &"compartment_has_pump"
 ## 耗电设施预览：船上无运行电源或悬停格未被供电覆盖时的直白提示。
 const POWER_WARNING_NO_COVERAGE: String = "当前无供电覆盖，需先在附近建造配电箱"
+## 第 19 棒：搬移目标非法时的原因码（HUD 会翻译成直白文案）。
+const MOVE_REASON_NO_TARGET: StringName = &"move_no_target"
+const MOVE_REASON_UNREACHABLE: StringName = &"move_device_uninteractable"
+const MOVE_REASON_REF_GONE: StringName = &"move_target_gone"
+## 第 19 棒：实体落定后角色在全船找不到任何安全可站立格时原子拒绝。
+const MOVE_REASON_NO_SAFE_CELL: StringName = &"move_no_safe_cell"
+## 第 19 棒：搬移态提示中「锁定对象」的显示上限，防止超长名撑爆单行状态栏。
+const MOVE_HINT_NAME_MAX_CHARS: int = 16
+const MOVE_HINT_PICK_IDLE: String = "搬移：左键点选要搬移的设施（[M]/右键退出）"
 
 var _grid: GridModel = null
 var _view: GridView = null
@@ -80,6 +101,7 @@ var _ops: M2DeckOps = null
 var _economy: ScrapEconomy = null
 var _flood: FloodSystem = null
 var _event_system: EventSystem = null
+var _portal_network: PortalNetwork = null
 var _furniture_meta: Dictionary = {}
 var _mode: int = BuildMode.FURNITURE
 ## 主角当前所在格（M2：禁止把地面实体盖在角色脚下）。
@@ -98,6 +120,29 @@ var _fallback_right_dragged: bool = false
 var _fallback_right_press_pos: Vector2 = Vector2.ZERO
 ## 3a-undo 白昼原子撤销栈（未绑定时不启用撤销入栈，保持旧单测零干扰）。
 var _undo_stack: BuildUndoStack = null
+
+## —— 第 19 棒：[M] 白昼建筑搬移上下文（均只在白昼 MOVE 态非空）——
+var _move_state: int = MoveState.IDLE
+var _move_occupant_id: int = GridModel.NO_OCCUPANT
+var _move_occupant_ref: GridModel.Occupant = null
+var _move_card: BlockDefinition = null
+var _move_from_origin: Vector2i = Vector2i(-1, -1)
+var _move_from_row_step: int = 1
+var _move_size: Vector2i = Vector2i.ONE
+var _move_slot_layer: StringName = &""
+## 抓取偏移（格坐标）：落点原点 = 悬停格 - 本偏移，保留点选时抓住的相对位置。
+var _move_grab_offset: Vector2i = Vector2i.ZERO
+## 最近一次悬停格（MOVE_PLACE 预判与传送门联动使用）。
+var _move_hover_cell: Vector2i = Vector2i(-1, -1)
+## 同格多对象时的候选队列（按拆除优先级排序：墙挂优先，其次地面实体/地垫）。
+var _move_candidates: Array[int] = []
+var _move_candidate_index: int = -1
+## 上一次发出的搬移态提示文本（去重，避免每帧重复广播）。
+var _last_move_hint: String = ""
+## 最近一次 MOVE_PICK 悬停到的候选格（避免同一格反复重排候选）。
+var _last_move_pick_cell: Vector2i = Vector2i(-1, -1)
+## MOVE_PICK 态当前锁定候选所在格与用于 Tab 循环的同格去重标记。
+var _move_pick_cell: Vector2i = Vector2i(-1, -1)
 
 
 ## 绑定网格、视图与方块目录。
@@ -227,6 +272,10 @@ func get_undo_stack() -> BuildUndoStack:
 
 ## 统一撤销入口（HUD 可视化按钮与 Ctrl+Z 共用）。
 func request_undo() -> bool:
+	if _mode == BuildMode.MOVE and _move_state == MoveState.MOVE_PLACE:
+		# 第 19 棒：拿起期间 Ctrl+Z 仅取消当前搬移预览，不消费旧撤销栈。
+		cancel_move_preview()
+		return false
 	if not _enabled or _undo_stack == null:
 		return false
 	var had_power := _flood != null and not _flood.get_sources().is_empty()
@@ -275,10 +324,13 @@ func _resolve_flood_system() -> FloodSystem:
 
 ## 由场景在启动时告知当前阶段；阶段切换时也会自动调用。
 func set_phase(new_phase: int) -> void:
+	# 第 19 棒：切夜/读档/重试/退出统一先中断搬移上下文（幂等）。
+	cancel_move()
 	_enabled = new_phase == GameCycle.Phase.DAY
 	if _undo_stack != null:
 		_undo_stack.set_phase(new_phase)
 	if not _enabled:
+		_move_state = MoveState.IDLE
 		var had_tool: bool = _mode != BuildMode.NONE or _selected_id != &""
 		_mode = BuildMode.NONE
 		_selected_id = &""
@@ -289,21 +341,41 @@ func set_phase(new_phase: int) -> void:
 			_view.hide_preview()
 			_view.set_highlight_cells([])
 		_emit_preview(PreviewState.OK, Vector2i(-1, -1), OK, M2DeckOps.DETAIL_NONE)
+	elif _mode == BuildMode.MOVE:
+		_move_state = MoveState.MOVE_PICK
+		_emit_move_hint(MOVE_HINT_PICK_IDLE)
 
 
 ## 切换建造模式。工具栏通过 EventBus.build_mode_changed 也能触发。
 func set_mode(mode: int) -> void:
+	if _mode == BuildMode.MOVE or mode == BuildMode.MOVE:
+		# 第 19 棒：任何切模式都先统一幂等收口搬移上下文。
+		cancel_move()
+		if mode != BuildMode.MOVE:
+			_move_state = MoveState.IDLE
+			_emit_move_hint("")
 	_mode = mode
 	if mode == BuildMode.NONE:
 		_selected_id = &""
 		EventBus.block_selection_changed.emit(&"")
 		if _view != null:
 			_view.hide_preview()
+	elif mode == BuildMode.MOVE:
+		# 进入 MOVE 清空选中暂存（不影响家具选中态记忆），准备点选搬移目标。
+		if _selected_id != &"":
+			_selected_id = &""
+			EventBus.block_selection_changed.emit(&"")
+		_last_move_pick_cell = Vector2i(-1, -1)
+		_move_state = MoveState.MOVE_PICK if _enabled else MoveState.IDLE
+		if _view != null:
+			_view.set_highlight_cells([])
 	EventBus.build_mode_changed.emit(mode)
 
 
 ## 取消当前选中的建造/删除工具，切回无工具态。
 func cancel_tool() -> void:
+	cancel_move()
+	_move_state = MoveState.IDLE
 	set_mode(BuildMode.NONE)
 	_emit_preview(PreviewState.OK, Vector2i(-1, -1), OK, M2DeckOps.DETAIL_NONE)
 
@@ -318,6 +390,28 @@ func get_selected_id() -> StringName:
 
 
 var stroke := preload("res://scenes/build_stroke.gd").new()
+
+
+## 第 19 棒：搬移拾取态独占 [Tab]（同格多对象循环切换），在 _input 阶段消费避免镜头误切视角。
+func _input(event: InputEvent) -> void:
+	if not _enabled or _grid == null or _view == null:
+		return
+	if not is_processing_unhandled_input():
+		return
+	if not (event is InputEventKey):
+		return
+	var key_event: InputEventKey = event
+	if not key_event.pressed or key_event.echo:
+		return
+	if key_event.keycode != KEY_TAB:
+		return
+	if key_event.ctrl_pressed or key_event.meta_pressed or key_event.alt_pressed:
+		return
+	if _mode != BuildMode.MOVE or _move_state != MoveState.MOVE_PICK:
+		return
+	cycle_move_candidate()
+	if is_inside_tree() and get_viewport() != null:
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -347,6 +441,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var hover_edge: StringName = picked["edge"] as StringName
 		if not (motion_event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 			stroke.clear()
+		if _mode == BuildMode.MOVE:
+			# 搬移不参与笔刷拖拽：只更新落点预览，拖拽不误提交。
+			_update_preview_at_cell(hover, hover_edge)
+			return
 		if stroke.visited.is_empty() or stroke.visited.has(hover):
 			_update_preview_at_cell(hover, hover_edge)
 		stroke.extend_to(hover, _paint_cell)
@@ -362,6 +460,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			var cell: Vector2i = picked_click["cell"] as Vector2i
 			var click_edge: StringName = picked_click["edge"] as StringName
 			_update_preview_at_cell(cell, click_edge)
+			if _mode == BuildMode.MOVE:
+				# 搬移：点选 / 放下一律走独立入口，不进入笔刷、不误拆。
+				_move_click_at(cell)
+				return
 			var card := preview_card()
 			if (_mode in TOOL_MODES and _mode not in [BuildMode.REMOVE, BuildMode.TOGGLE_FLOOR, BuildMode.BUILD_PARTITION]) or (card != null and card.traits.has("passive_sponge")):
 				stroke.begin(cell)
@@ -378,13 +480,18 @@ func _unhandled_input(event: InputEvent) -> void:
 				_fallback_right_pressed = false
 				_fallback_right_dragged = false
 				if not was_dragged:
-					if _mode != BuildMode.NONE:
+					if _mode == BuildMode.MOVE:
+						# 搬移态右键轻点：只取消拿起（退回 MOVE_PICK），不退出工具、不误拆。
+						cancel_move_preview()
+					elif _mode != BuildMode.NONE:
 						cancel_tool()
 					else:
 						_try_context_remove_at_screen(mouse_event.position)
 
 
 func _paint_cell(cell: Vector2i) -> void:
+	if _mode == BuildMode.MOVE:
+		return
 	if _mode == BuildMode.BUILD_PLATFORM and _grid.is_platform(_ops.platform_target(cell)):
 		return
 	var edge: StringName = _picked_removal_edge(cell) if _mode == BuildMode.REMOVE else &""
@@ -426,6 +533,8 @@ func _build_at(cell: Vector2i, picked_edge: StringName = &"") -> void:
 				_try_remove_m2(cell, picked_edge)
 			else:
 				remove_at(cell)
+		BuildMode.MOVE:
+			_move_click_at(cell)
 		_:
 			place_at(cell)
 
@@ -441,6 +550,18 @@ func _handle_key(keycode: Key) -> void:
 			cancel_tool()
 		else:
 			set_mode(BuildMode.REMOVE)
+		return
+	if keycode == KEY_M:
+		# 第 19 棒：[M] 切换搬移工具；已在搬移态则退出工具。
+		if _mode == BuildMode.MOVE:
+			cancel_tool()
+		else:
+			set_mode(BuildMode.MOVE)
+		return
+	if keycode == KEY_TAB:
+		# 仅在搬移拾取态消费 Tab（_input 已优先拦截；此处兜底直接调用 _handle_key 的单测）。
+		if _mode == BuildMode.MOVE and _move_state == MoveState.MOVE_PICK:
+			cycle_move_candidate()
 		return
 	var tool_index: int = TOOL_KEYS.find(keycode)
 	if tool_index >= 0:
@@ -608,6 +729,9 @@ func _update_preview_at_cell(cell: Vector2i, picked_edge: StringName = &"") -> v
 		_emit_preview(PreviewState.OK, cell, OK, M2DeckOps.DETAIL_NONE, picked_edge)
 		_emit_access_warning("")
 		return
+	if _mode == BuildMode.MOVE:
+		_update_move_preview_at_cell(cell)
+		return
 	if not _grid.is_in_bounds(cell) and _mode != BuildMode.BUILD_PARTITION:
 		_view.hide_preview()
 		_emit_preview(PreviewState.BAD, cell, GridModel.REASON_OUT_OF_BOUNDS, M2DeckOps.DETAIL_NONE, picked_edge)
@@ -672,6 +796,8 @@ func get_preview_state(cell: Vector2i, picked_edge: StringName = &"") -> Diction
 		picked_edge = _picked_removal_edge(cell)
 	if _mode == BuildMode.BUILD_PLATFORM and _ops != null:
 		cell = _ops.platform_target(cell)
+	if _mode == BuildMode.MOVE:
+		return _get_move_preview_state(cell)
 	var shape: Dictionary = _preview_shape(cell, picked_edge)
 	var result: Dictionary = {
 		"state": PreviewState.BAD,
@@ -827,6 +953,19 @@ func _preview_shape(cell: Vector2i, picked_edge: StringName = &"") -> Dictionary
 				if deck != null:
 					origin = Vector2i(cell.x, deck.window_row)
 					size = Vector2i(1, 2)
+		BuildMode.MOVE:
+			if _move_state == MoveState.MOVE_PLACE and _move_occupant_ref != null:
+				var dest: Vector2i = _move_destination_origin(cell)
+				var move_box: Rect2i = FurnitureSpace.visual_bounds(dest, _move_size, _move_from_row_step)
+				origin = move_box.position
+				size = move_box.size
+			elif _move_state == MoveState.MOVE_PICK:
+				var pick_id: int = _peek_move_candidate_for_cell(cell)
+				var pick_occ: GridModel.Occupant = _grid.get_occupant(pick_id) if _grid != null else null
+				if pick_occ != null:
+					var pick_box: Rect2i = FurnitureSpace.visual_bounds(pick_occ.origin, pick_occ.size, pick_occ.row_step)
+					origin = pick_box.position
+					size = pick_box.size
 	return {"origin": origin, "size": size}
 
 
@@ -857,7 +996,7 @@ func _mode_cost(cell: Vector2i) -> int:
 		BuildMode.BUILD_UPPER:
 			var deck := _ops.get_deck_at_row(cell.y)
 			return _quote_build_cost(_ops.get_cost_upper(deck.index, cell.x)) if deck != null else _quote_build_cost(_ops.get_cost_upper())
-		BuildMode.REMOVE, BuildMode.NONE:
+		BuildMode.REMOVE, BuildMode.NONE, BuildMode.MOVE:
 			return 0
 		_:
 			var definition: BlockDefinition = _current_definition()
@@ -1530,6 +1669,10 @@ func _on_grid_changed() -> void:
 	_last_preview_key = ""
 	_remove_edge_kind = &""
 	_remove_edge_cell = Vector2i(-1, -1)
+	# 第 19 棒：搬移中的目标被外部删除/替换时统一中断搬移（幂等）。
+	if _move_occupant_id != GridModel.NO_OCCUPANT and _move_occupant_ref != null and _grid != null:
+		if _grid.get_occupant(_move_occupant_id) != _move_occupant_ref:
+			cancel_move()
 	if _view != null:
 		_view.sync_block_visual_positions()
 		_view.refresh_cells()
@@ -1542,6 +1685,8 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 func _on_build_mode_changed(mode: int) -> void:
 	stroke.clear()
 	if not _enabled:
+		cancel_move()
+		_move_state = MoveState.IDLE
 		_mode = BuildMode.NONE
 		if _view != null:
 			_view.hide_preview()
@@ -1549,19 +1694,28 @@ func _on_build_mode_changed(mode: int) -> void:
 		return
 	_mode = mode
 	if mode == BuildMode.NONE:
+		cancel_move()
+		_move_state = MoveState.IDLE
 		_selected_id = &""
 		EventBus.block_selection_changed.emit(&"")
 		if _view != null:
 			_view.hide_preview()
 		_emit_preview(PreviewState.OK, Vector2i(-1, -1), OK, M2DeckOps.DETAIL_NONE)
 		return
+	if mode == BuildMode.MOVE and _move_state == MoveState.IDLE:
+		_move_state = MoveState.MOVE_PICK
 	# 换工具后立刻刷新悬停预览：不必等鼠标移动。
 	_update_preview()
 
 
 func _on_build_tool_cancel_requested() -> void:
-	if _enabled:
-		cancel_tool()
+	if not _enabled:
+		return
+	if _mode == BuildMode.MOVE:
+		# 第 19 棒：搬移态右键轻点只取消拿起（退回 MOVE_PICK），不退出工具、不误拆。
+		cancel_move_preview()
+		return
+	cancel_tool()
 
 
 ## 白昼空手态右键轻点：直接复用 [X] 拆除同一套拾取与合法拆除管线（100% 退料 + 不可拆保护 + 撤销栈）。
@@ -1594,24 +1748,26 @@ func _try_context_remove_at_screen(screen_pos: Vector2) -> bool:
 
 
 ## 实体阻挡方块放置后：若主角所在格已不可站立，按 HullReachability 锚点优先迁移到最近可达站立格。
-func _relocate_displaced_player() -> void:
+## 返回 false 表示主角被压且全船找不到任何安全可站立格（第 19 棒搬移据此原子拒绝提交）。
+func _relocate_displaced_player() -> bool:
 	if _grid == null:
-		return
+		return true
 	var current: Vector2i = Vector2i(-1, -1)
 	if player != null and is_instance_valid(player):
 		current = player.get_grid_cell()
 	elif _actor_cell.x >= 0:
 		current = _actor_cell
 	if current.x < 0 or CrewNavigator.can_stand(_grid, _ops, current):
-		return
+		return true
 	var anchor: Vector2i = HullReach.default_access_anchor(_grid, _ops)
 	var safe: Vector2i = CrewNavigator.find_nearest_standable_cell(_grid, _ops, current, anchor)
 	if safe.x < 0:
-		return
+		return false
 	if player != null and is_instance_valid(player):
 		player.relocate_to_cell(safe)
 	else:
 		_actor_cell = safe
+	return true
 
 
 func _on_camera_changed(_arg: Variant = null) -> void:
@@ -1670,3 +1826,669 @@ func _exit_tree() -> void:
 		EventBus.build_tool_cancel_requested.disconnect(_on_build_tool_cancel_requested)
 	if EventBus.build_context_remove_requested.is_connected(_on_build_context_remove_requested):
 		EventBus.build_context_remove_requested.disconnect(_on_build_context_remove_requested)
+
+
+# ============================================================================
+# 第 19 棒：[M] 白昼建筑搬移工具
+# ============================================================================
+
+## 可选显式绑定传送门网络（未绑定时从父节点自动解析）。
+func bind_portal_network(portals: PortalNetwork) -> void:
+	_portal_network = portals
+
+
+func _resolve_portal_network() -> PortalNetwork:
+	if _portal_network != null:
+		return _portal_network
+	var parent: Node = get_parent()
+	if parent != null:
+		var raw: Variant = parent.get("_portals")
+		if raw is PortalNetwork:
+			_portal_network = raw as PortalNetwork
+			return _portal_network
+	return null
+
+
+func _resolve_crew_system() -> CrewSystem:
+	if crew != null:
+		return crew
+	var parent: Node = get_parent()
+	if parent != null:
+		var raw: Variant = parent.get("_crew")
+		if raw is CrewSystem:
+			crew = raw as CrewSystem
+			return crew
+	return null
+
+
+## 解析宿主上的名作系统（仅用于搬移撤销记录里的 mounted_artwork_id 留档，不直接改挂画绑定）。
+func _resolve_artwork_system() -> ArtworkSystem:
+	var host: Node = get_parent()
+	if host != null:
+		var raw: Variant = host.get("_artworks")
+		if raw is ArtworkSystem:
+			return raw as ArtworkSystem
+	return null
+
+
+## 搬移子状态只读查询（自检 / 表现层）。
+func get_move_state() -> int:
+	return _move_state
+
+
+## 是否正拿着某个搬移目标（MOVE_PLACE）。
+func is_move_placing() -> bool:
+	return _enabled and _mode == BuildMode.MOVE and _move_state == MoveState.MOVE_PLACE and _move_occupant_ref != null
+
+
+## 传送门联动用：搬移拿起态才提供落点配对预览。
+func is_move_previewing() -> bool:
+	return is_move_placing()
+
+
+func get_move_locked_occupant_id() -> int:
+	return _move_occupant_id
+
+
+func get_move_locked_name() -> String:
+	return _move_display_name(_move_occupant_ref) if _move_occupant_ref != null else ""
+
+
+func get_move_hint_text() -> String:
+	return _last_move_hint
+
+
+## 第 19 棒：搬移拿到「目标格被模态/覆盖层/调试工具打断」时统一 cancel_move()。
+## 在 _process 中轮询（低开销，只在 MOVE 态生效）：双抽屉/账本/玩法图解/事件/挂画/蓝图/导航菜单/
+## 测试面板点选工具打开、结算冻结等都会命中。
+func _process(_delta: float) -> void:
+	if not _enabled or _mode != BuildMode.MOVE:
+		return
+	_maybe_cancel_move_on_interrupt()
+
+
+func _maybe_cancel_move_on_interrupt() -> void:
+	if _mode != BuildMode.MOVE or not _is_move_context_blocked():
+		return
+	var had_context: bool = _move_state == MoveState.MOVE_PLACE or _move_occupant_id != GridModel.NO_OCCUPANT
+	cancel_move()
+	if had_context and _view != null:
+		_view.hide_preview()
+		_emit_preview(PreviewState.OK, Vector2i(-1, -1), OK, M2DeckOps.DETAIL_NONE)
+
+
+func _is_move_context_blocked() -> bool:
+	if not _enabled or _grid == null:
+		return true
+	var host: Node = get_parent()
+	if host == null:
+		return false
+	if host.has_method("is_world_hover_blocked") and bool(host.call("is_world_hover_blocked")):
+		return true
+	if host.has_method("is_event_modal_open") and bool(host.call("is_event_modal_open")):
+		return true
+	if host.has_method("_is_guide_open") and bool(host.call("_is_guide_open")):
+		return true
+	if host.has_method("is_navigation_blocked") and bool(host.call("is_navigation_blocked")):
+		return true
+	var nav_flag: Variant = host.get("is_navigation_blocked")
+	if nav_flag is bool and bool(nav_flag):
+		return true
+	var debug_panel: Variant = host.get("debug_panel")
+	if debug_panel != null and debug_panel.get("tool") != null and int(debug_panel.get("tool")) != 0:
+		return true
+	var voyage_obj: Variant = host.get("voyage")
+	if voyage_obj != null and str(voyage_obj.get("run_state")) != "running":
+		return true
+	return false
+
+
+## 该占格实例是否可被 [M] 搬移：必须是当前家具目录里有合法定义的占位（隐藏旧卡也可搬，但不得借此解锁新建）。
+func _is_movable_occupant(occ: GridModel.Occupant) -> bool:
+	if occ == null or _grid == null or _catalog.is_empty():
+		return false
+	if _grid.get_occupant(occ.id) != occ:
+		return false
+	if occ.slot_layer == &"":
+		return false
+	var card: BlockDefinition = _catalog.get(occ.block_type)
+	return card != null
+
+
+## 同格全部可搬移候选：按拆除优先级排序（墙挂 → 地面实体 → 地垫 → 其它），同槽按占位 id 升序确保 [Tab] 循环稳定。
+func _collect_movable_candidates(cell: Vector2i) -> Array[int]:
+	var out: Array[int] = []
+	if _grid == null or _catalog.is_empty() or not _grid.is_in_bounds(cell):
+		return out
+	var slot_order: Array = [GridModel.SLOT_WALL_MOUNT, GridModel.SLOT_FLOOR_SOLID, GridModel.SLOT_FLOOR_MAT]
+	var seen: Dictionary = {}
+	var occupants: Array[GridModel.Occupant] = _grid.get_occupants_at(cell)
+	for slot: StringName in slot_order:
+		var ids: Array[int] = []
+		for occ: GridModel.Occupant in occupants:
+			if occ.slot_layer == slot and not seen.has(occ.id) and _is_movable_occupant(occ):
+				ids.append(occ.id)
+		ids.sort()
+		for oid: int in ids:
+			seen[oid] = true
+			out.append(oid)
+	for occ: GridModel.Occupant in occupants:
+		if seen.has(occ.id) or slot_order.has(occ.slot_layer):
+			continue
+		if _is_movable_occupant(occ):
+			out.append(occ.id)
+	return out
+
+
+func _move_pick_candidate_count(cell: Vector2i) -> int:
+	if not _grid.is_in_bounds(cell) or _grid == null:
+		return 0
+	if cell == _move_pick_cell:
+		return _move_candidates.size()
+	return _collect_movable_candidates(cell).size()
+
+
+## 只读取当前格默认候选（不修改候选队列）：优先当前 [Tab] 选中的候选，否则取排序首位。
+func _peek_move_candidate_for_cell(cell: Vector2i) -> int:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return GridModel.NO_OCCUPANT
+	if _move_state == MoveState.MOVE_PICK and cell == _move_pick_cell:
+		if _move_candidate_index >= 0 and _move_candidate_index < _move_candidates.size():
+			return _move_candidates[_move_candidate_index]
+		return GridModel.NO_OCCUPANT
+	var list: Array[int] = _collect_movable_candidates(cell)
+	return list[0] if not list.is_empty() else GridModel.NO_OCCUPANT
+
+
+func _refresh_move_pick_candidates(cell: Vector2i) -> void:
+	if cell == _move_pick_cell:
+		return
+	_move_pick_cell = cell
+	_move_candidates = _collect_movable_candidates(cell)
+	_move_candidate_index = 0 if not _move_candidates.is_empty() else -1
+
+
+## 第 19 棒：同格多对象时按 [Tab] 循环切换搬移候选（仅 MOVE_PICK 态有效，返回是否发生了切换）。
+func cycle_move_candidate() -> bool:
+	if not _enabled or _mode != BuildMode.MOVE or _move_state != MoveState.MOVE_PICK or _grid == null:
+		return false
+	var cell: Vector2i = _move_hover_cell
+	if not _grid.is_in_bounds(cell):
+		cell = _move_pick_cell
+	if not _grid.is_in_bounds(cell):
+		return false
+	if cell != _move_pick_cell:
+		_refresh_move_pick_candidates(cell)
+	if _move_candidates.size() <= 1:
+		return false
+	_move_candidate_index = (_move_candidate_index + 1) % _move_candidates.size()
+	if _view != null:
+		_update_move_preview_at_cell(cell)
+	return true
+
+
+## 搬移态左键点击：MOVE_PICK 点选目标拿起；MOVE_PLACE 在悬停格落点提交。
+func _move_click_at(cell: Vector2i) -> void:
+	if not _enabled or _grid == null or _ops == null or _mode != BuildMode.MOVE:
+		return
+	if _move_state == MoveState.MOVE_PICK:
+		var pick_id: int = _peek_move_candidate_for_cell(cell)
+		if pick_id == GridModel.NO_OCCUPANT:
+			EventBus.placement_rejected.emit(MOVE_REASON_NO_TARGET, cell, Vector2i.ONE)
+			return
+		_enter_move_place(pick_id, cell)
+		return
+	if _move_state == MoveState.MOVE_PLACE:
+		_commit_move(_move_destination_origin(cell))
+
+
+## 拿起一个可搬移目标，进入 MOVE_PLACE 并立刻刷新落点预览。
+func _enter_move_place(occupant_id: int, clicked_cell: Vector2i) -> bool:
+	if _grid == null:
+		return false
+	var occ: GridModel.Occupant = _grid.get_occupant(occupant_id)
+	if occ == null or not _is_movable_occupant(occ):
+		return false
+	var card: BlockDefinition = _catalog.get(occ.block_type)
+	if card == null:
+		return false
+	_move_occupant_id = occ.id
+	_move_occupant_ref = occ
+	_move_card = card
+	_move_from_origin = occ.origin
+	_move_from_row_step = occ.row_step
+	_move_size = occ.size
+	_move_slot_layer = occ.slot_layer
+	_move_grab_offset = clicked_cell - occ.origin
+	_move_hover_cell = clicked_cell
+	_move_state = MoveState.MOVE_PLACE
+	_move_candidates.clear()
+	_move_candidate_index = -1
+	_move_pick_cell = Vector2i(-1, -1)
+	if _view != null:
+		_update_move_preview_at_cell(clicked_cell)
+	else:
+		_emit_move_hint_for_state()
+	return true
+
+
+## 第 19 棒：统一幂等收口 — 清空搬移上下文，回到 MOVE_PICK（仍处于白昼 MOVE 工具时）或 IDLE。
+func cancel_move() -> void:
+	var had_context: bool = _move_state == MoveState.MOVE_PLACE or _move_occupant_id != GridModel.NO_OCCUPANT
+	_move_occupant_id = GridModel.NO_OCCUPANT
+	_move_occupant_ref = null
+	_move_card = null
+	_move_from_origin = Vector2i(-1, -1)
+	_move_from_row_step = 1
+	_move_size = Vector2i.ONE
+	_move_slot_layer = &""
+	_move_grab_offset = Vector2i.ZERO
+	_move_hover_cell = Vector2i(-1, -1)
+	_move_candidates.clear()
+	_move_candidate_index = -1
+	_move_pick_cell = Vector2i(-1, -1)
+	_move_state = MoveState.MOVE_PICK if (_mode == BuildMode.MOVE and _enabled) else MoveState.IDLE
+	if had_context:
+		if _view != null:
+			_view.set_highlight_cells([])
+		_emit_move_hint(MOVE_HINT_PICK_IDLE if _move_state == MoveState.MOVE_PICK else "")
+	elif _move_state == MoveState.IDLE and _last_move_hint != "":
+		_emit_move_hint("")
+
+
+## 搬移拿起态 → 拾取态（右键轻点 / Esc 第一次 / Ctrl+Z / 模态打断）。不退出搬移工具。
+func cancel_move_preview() -> void:
+	if _mode != BuildMode.MOVE or _move_state != MoveState.MOVE_PLACE:
+		return
+	cancel_move()
+	if _view != null:
+		_view.set_highlight_cells([])
+	_emit_move_hint(MOVE_HINT_PICK_IDLE)
+	if _enabled and _grid != null and _view != null:
+		if _has_mouse_hover:
+			_update_preview_at_cell(_mouse_cell())
+		else:
+			_view.hide_preview()
+			_emit_preview(PreviewState.OK, Vector2i(-1, -1), OK, M2DeckOps.DETAIL_NONE)
+
+
+## 悬停格 → 搬移落点原点（保留抓取偏移；跨层/大件按 deck 落脚行吸附新原点）。
+func _move_destination_origin(hover_cell: Vector2i) -> Vector2i:
+	var origin: Vector2i = hover_cell - _move_grab_offset
+	if _ops == null or _move_card == null:
+		return origin
+	if _move_slot_layer == GridModel.SLOT_WALL_MOUNT:
+		return origin
+	if _move_size.y > 1 or _move_from_row_step < 0 or _move_card.open_sky_only:
+		var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(hover_cell.y)
+		if deck != null:
+			var height_above: int = (_move_size.y - 1) if (_move_from_row_step > 0 and _move_size.y > 1) else 0
+			origin = Vector2i(hover_cell.x - _move_grab_offset.x, deck.floor_row - height_above)
+	return origin
+
+
+## 预览与提交共用的唯一落点校验函数：返回 OK 或直白原因码。
+func _check_move_destination(origin: Vector2i, occ: GridModel.Occupant, card: BlockDefinition) -> StringName:
+	if _grid == null or _ops == null or occ == null or card == null:
+		return GridModel.REASON_BLOCKED_CELL
+	if _grid.get_occupant(occ.id) != occ:
+		return MOVE_REASON_REF_GONE
+	if not _grid.is_in_bounds(origin):
+		return GridModel.REASON_OUT_OF_BOUNDS
+	# 1) 通用 traits 防重叠（忽略自身：允许自重叠微调）。
+	var overlap: StringName = _ops.check_furniture_trait_overlap(origin, card, occ.id)
+	if overlap != OK:
+		return overlap
+	# 2) 现行空间规则（与新建共用 FurnitureSpace.check，ignore_id = 正在搬移的自身）。
+	var reason: StringName = FurnitureSpace.check(_grid, _ops, origin, card, occ.id)
+	if reason == &"open_sky":
+		return reason
+	if reason != OK:
+		return reason
+	# 3) 传送门端点落点必须可站立。
+	if card.portal_link.enabled and not CrewNavigator.can_stand(_grid, _ops, origin, {}, occ.id):
+		return GridModel.REASON_BLOCKED_CELL
+	# 4) 限量 / 门控 / 进化永久锁 / 抽水泵分舱唯一（忽略自身）。
+	var constraint: StringName = _check_move_constraints(origin, card, occ)
+	if constraint != OK:
+		return constraint
+	# 5) 初始主电闸与最后一座电源等交互设备：目标格必须具备可达合闸交互站位。
+	if _is_interactive_device(card) and not _has_interactable_stance(origin, occ):
+		return MOVE_REASON_UNREACHABLE
+	return OK
+
+
+func _check_move_constraints(origin: Vector2i, card: BlockDefinition, occ: GridModel.Occupant) -> StringName:
+	if _grid.is_exclusive_locked(card):
+		return &"permanent_exclusive_lock"
+	var limit: int = int(_furniture_meta.get(card.id, {}).get("max_per_ship", 0))
+	if limit > 0 and _count_placed_block_excluding(card.id, occ.id) >= limit:
+		return REASON_MAX_PER_SHIP
+	if not card.hide_from_build_bar and not is_furniture_flag_unlocked(card.id):
+		return REASON_FLAG_LOCKED
+	if card.consumes_power and card.traits.has(FloodSystem.PUMP_TRAIT):
+		var flood: FloodSystem = _resolve_flood_system()
+		if flood != null and flood.has_pump_in_compartment_at(origin, occ.id):
+			return REASON_COMPARTMENT_HAS_PUMP
+	return OK
+
+
+func _count_placed_block_excluding(block_id: StringName, exclude_occupant_id: int) -> int:
+	if _grid == null:
+		return 0
+	var group: StringName = _furniture_meta.get(block_id, {}).get("limit_group", block_id)
+	var total := 0
+	for occupant: GridModel.Occupant in _grid.get_all_occupants():
+		if occupant.id == exclude_occupant_id:
+			continue
+		var other: StringName = _furniture_meta.get(occupant.block_type, {}).get("limit_group", occupant.block_type)
+		if other == group:
+			total += 1
+	return total
+
+
+## 需要「可达合闸交互站位」的交互设备：全部电源/电闸类设施（含初始主电闸、最后一座电源）。
+func _is_interactive_device(card: BlockDefinition) -> bool:
+	return card != null and card.is_power_source
+
+
+## 复用 CrewNavigator 站立/交互可达判定：交互半径内存在与默认登船锚点连通的站位（忽略搬移中的自身）。
+func _has_interactable_stance(origin: Vector2i, occ: GridModel.Occupant) -> bool:
+	if _grid == null or _ops == null:
+		return false
+	var ignore_id: int = occ.id if occ != null else GridModel.NO_OCCUPANT
+	var box: Rect2i = FurnitureSpace.bounds(origin, occ.size, occ.row_step) if occ != null else Rect2i(origin, Vector2i.ONE)
+	var stands: Array[Vector2i] = []
+	for y: int in range(box.position.y, box.end.y):
+		for x: int in range(box.position.x, box.end.x):
+			for stand: Vector2i in CrewNavigator.get_interaction_stand_cells(
+					_grid, _ops, Vector2i(x, y), FloodSystem.REACH_RADIUS, {}, ignore_id):
+				if not stands.has(stand):
+					stands.append(stand)
+	if stands.is_empty():
+		return false
+	var anchor: Vector2i = HullReach.default_access_anchor(_grid, _ops)
+	if anchor.x < 0 or not CrewNavigator.can_stand(_grid, _ops, anchor, {}, ignore_id):
+		# 锚点自身不可站立（极端布局）时退回「存在可站立交互位」的宽松判定。
+		return true
+	return CrewNavigator.is_any_reachable(_grid, _ops, anchor, stands, {}, ignore_id)
+
+
+## 搬移提交：原位重排事务（校验 → 重排 → 楼板开口 → 电路迁移 → 角色脱困 → 广播 → 撤销记录）。
+func _commit_move(dest_origin: Vector2i) -> bool:
+	if not _enabled or _grid == null or _ops == null or _move_state != MoveState.MOVE_PLACE \
+			or _move_occupant_ref == null or _move_card == null:
+		return false
+	var occ: GridModel.Occupant = _move_occupant_ref
+	var card: BlockDefinition = _move_card
+	if _grid.get_occupant(occ.id) != occ:
+		cancel_move()
+		EventBus.placement_rejected.emit(MOVE_REASON_REF_GONE, dest_origin, _move_size)
+		return false
+	var from_origin: Vector2i = occ.origin
+	var from_row_step: int = occ.row_step
+	var reason: StringName = _check_move_destination(dest_origin, occ, card)
+	if reason != OK:
+		EventBus.placement_rejected.emit(reason, dest_origin, _move_size)
+		return false
+	# 目标与源完全重合（自重叠原位微调）：不重排、不压撤销栈，只结束拿起。
+	if dest_origin == from_origin:
+		cancel_move_preview()
+		EventBus.event_toast.emit("%s 未移动" % _move_display_name(occ), &"")
+		return true
+	var flood: FloodSystem = _resolve_flood_system()
+	var device_state_before: float = flood.circuit_state(from_origin) if flood != null else 0.0
+	if flood != null:
+		flood.capture_move_migration(from_origin, dest_origin)
+	# relayout 保持实例 ID / traits / paid_scrap（挂画绑定等按实例挂载全部保留）。
+	if not _grid.relayout_occupant(occ, dest_origin, from_row_step, _is_exterior_placement(card, dest_origin)):
+		if flood != null:
+			flood.clear_move_migration()
+		EventBus.placement_rejected.emit(GridModel.REASON_OCCUPIED, dest_origin, _move_size)
+		return false
+	# 实体落定后若主角被压且全船找不到任何安全可站立格：立即原子回滚重排并拒绝提交。
+	if not _relocate_displaced_player():
+		_grid.relayout_occupant(occ, from_origin, from_row_step, _is_exterior_placement(card, from_origin))
+		if flood != null:
+			flood.clear_move_migration()
+		EventBus.placement_rejected.emit(MOVE_REASON_NO_SAFE_CELL, dest_origin, _move_size)
+		return false
+	var opened_delta: Array = []
+	if card.clears_internal_h_edges:
+		opened_delta = _collect_clearable_floor_cells(occ)
+		_ops.clear_internal_edges(occ, false)
+	if _view != null:
+		_view.sync_block_visual_positions()
+		if not _view.has_block_visual(occ.id):
+			_view.add_block_visual(occ, card)
+	# 同伴脱困与同伴路径清理：在广播 grid_changed 前完成（幂等）。
+	var crew_sys: CrewSystem = _resolve_crew_system()
+	if crew_sys != null:
+		crew_sys.relocate_displaced_companions()
+		crew_sys.invalidate_obstructed_paths()
+	# 广播 grid_changed：视图刷新、FloodSystem 重建拓扑并在 _refresh_breaker_cells() 内落位电路迁移。
+	EventBus.grid_changed.emit()
+	if _undo_stack != null:
+		var artworks: ArtworkSystem = _resolve_artwork_system()
+		_undo_stack.push_move_entry({
+			"kind": "move",
+			"occupant_id": occ.id,
+			"block_type": occ.block_type,
+			"from_origin": from_origin,
+			"from_row_step": from_row_step,
+			"size": occ.size,
+			"slot_layer": occ.slot_layer,
+			"paid_scrap": occ.paid_scrap,
+			"to_origin": dest_origin,
+			"to_row_step": occ.row_step,
+			"opened_floor_delta": opened_delta,
+			"device_state_before": device_state_before,
+			"mounted_artwork_id": artworks.get_mounted_artwork(occ.id) if artworks != null else &"",
+			"scrap_delta": 0,
+			"jade_delta": 0,
+			"label": "搬移%s" % _move_display_name(occ),
+		})
+	# 回到 MOVE_PICK，可连续搬移下一件。
+	_move_state = MoveState.MOVE_PICK
+	_move_occupant_id = GridModel.NO_OCCUPANT
+	_move_occupant_ref = null
+	_move_card = null
+	_move_from_origin = Vector2i(-1, -1)
+	_move_from_row_step = 1
+	_move_size = Vector2i.ONE
+	_move_slot_layer = &""
+	_move_grab_offset = Vector2i.ZERO
+	_move_candidates.clear()
+	_move_candidate_index = -1
+	_move_pick_cell = Vector2i(-1, -1)
+	_move_hover_cell = dest_origin
+	if _view != null:
+		_view.set_highlight_cells([])
+	if _enabled and _view != null:
+		if _has_mouse_hover:
+			_update_preview_at_cell(_mouse_cell())
+		else:
+			_view.hide_preview()
+			_emit_preview(PreviewState.OK, Vector2i(-1, -1), OK, M2DeckOps.DETAIL_NONE)
+	_emit_move_hint("已搬移：%s" % _move_display_name(occ))
+	return true
+
+
+## clears_internal_h_edges 家具在新位置实际会新开的楼板开口集合（与 clear_internal_edges 的扫描范围逐格一致）。
+func _collect_clearable_floor_cells(occ: GridModel.Occupant) -> Array:
+	var out: Array = []
+	if _grid == null or occ == null:
+		return out
+	var box: Rect2i = FurnitureSpace.bounds(occ.origin, occ.size, occ.row_step)
+	for x: int in range(box.position.x, box.end.x):
+		for y: int in range(box.position.y, box.end.y - 1):
+			var foot: Vector2i = Vector2i(x, y)
+			if _grid.has_h_edge(foot) and not _grid.open_floors.has(foot):
+				out.append(foot)
+	return out
+
+
+## 源格轻量轮廓提示用：搬移目标的视觉占格。
+func _move_source_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	if _move_occupant_ref == null or _grid == null:
+		return cells
+	var box: Rect2i = FurnitureSpace.visual_bounds(_move_occupant_ref.origin, _move_occupant_ref.size, _move_occupant_ref.row_step)
+	for y: int in range(box.position.y, box.end.y):
+		for x: int in range(box.position.x, box.end.x):
+			var c: Vector2i = Vector2i(x, y)
+			if _grid.is_in_bounds(c):
+				cells.append(c)
+	return cells
+
+
+## 搬移态预览（MOVE_PICK 高亮可搬对象 / MOVE_PLACE 显示唯一落点预览 + 源格轮廓）。
+func _update_move_preview_at_cell(cell: Vector2i) -> void:
+	_move_hover_cell = cell
+	if _view == null or _grid == null:
+		return
+	if _move_state == MoveState.MOVE_PICK:
+		_view.set_highlight_cells([])
+		if not _grid.is_in_bounds(cell):
+			_view.hide_preview()
+			_emit_preview(PreviewState.BAD, cell, GridModel.REASON_OUT_OF_BOUNDS, M2DeckOps.DETAIL_NONE)
+			_emit_access_warning("")
+			_emit_move_hint_for_state()
+			return
+		_refresh_move_pick_candidates(cell)
+		var preview: Dictionary = _get_move_preview_state(cell)
+		if int(preview["state"]) == PreviewState.OK:
+			_view.set_preview(preview["origin"], preview["size"], PreviewState.OK, false, [], [])
+		else:
+			_view.hide_preview()
+		_emit_preview(int(preview["state"]), cell, StringName(preview["reason"]), M2DeckOps.DETAIL_NONE)
+		_emit_access_warning("")
+		_emit_move_hint_for_state()
+		return
+	if _move_state == MoveState.MOVE_PLACE and _move_occupant_ref != null:
+		var preview: Dictionary = _get_move_preview_state(cell)
+		if int(preview["state"]) == PreviewState.OK:
+			_view.set_preview(preview["origin"], preview["size"], PreviewState.OK, false, [], [])
+		else:
+			_view.set_preview(preview["origin"], preview["size"], PreviewState.BAD, false, [], [])
+		_view.set_highlight_cells(_move_source_cells())
+		_emit_preview(int(preview["state"]), cell, StringName(preview["reason"]), M2DeckOps.DETAIL_NONE)
+		_emit_access_warning("")
+		_emit_move_hint_for_state()
+		return
+	_view.hide_preview()
+	_view.set_highlight_cells([])
+	_emit_preview(PreviewState.OK, cell, OK, M2DeckOps.DETAIL_NONE)
+	_emit_access_warning("")
+	_emit_move_hint_for_state()
+
+
+## MOVE 态预览语义：{state, reason, detail, cost=0, affordable=true, origin, size}。
+func _get_move_preview_state(cell: Vector2i) -> Dictionary:
+	var shape: Dictionary = _preview_shape(cell, &"")
+	var result: Dictionary = {
+		"state": PreviewState.BAD,
+		"reason": OK,
+		"detail": M2DeckOps.DETAIL_NONE,
+		"cost": 0,
+		"affordable": true,
+		"origin": shape["origin"],
+		"size": shape["size"],
+		"power_warning": "",
+		"access_warning": "",
+		"access_blocking_cells": [],
+		"access_unreachable_cells": [],
+	}
+	if _grid == null:
+		result["reason"] = GridModel.REASON_BLOCKED_CELL
+		return result
+	if _move_state == MoveState.MOVE_PICK:
+		if not _grid.is_in_bounds(cell):
+			result["reason"] = GridModel.REASON_OUT_OF_BOUNDS
+			return result
+		var pick_id: int = _peek_move_candidate_for_cell(cell)
+		var pick_occ: GridModel.Occupant = _grid.get_occupant(pick_id)
+		if pick_occ == null:
+			result["reason"] = MOVE_REASON_NO_TARGET
+			return result
+		var pick_box: Rect2i = FurnitureSpace.visual_bounds(pick_occ.origin, pick_occ.size, pick_occ.row_step)
+		result["origin"] = pick_box.position
+		result["size"] = pick_box.size
+		result["state"] = PreviewState.OK
+		result["reason"] = OK
+		result["occupant_id"] = pick_occ.id
+		result["block_id"] = pick_occ.block_type
+		return result
+	if _move_state == MoveState.MOVE_PLACE and _move_occupant_ref != null:
+		var dest: Vector2i = _move_destination_origin(cell)
+		var move_box: Rect2i = FurnitureSpace.visual_bounds(dest, _move_occupant_ref.size, _move_occupant_ref.row_step)
+		result["origin"] = move_box.position
+		result["size"] = move_box.size
+		result["dest_origin"] = dest
+		var reason: StringName = _check_move_destination(dest, _move_occupant_ref, _move_card)
+		result["reason"] = reason
+		result["state"] = PreviewState.OK if reason == OK else PreviewState.BAD
+		return result
+	result["reason"] = MOVE_REASON_NO_TARGET
+	return result
+
+
+## 传送门联动：搬移落点实时配对格（排除搬移中的自身端点）；不适用返回 PortalNetwork.NO_CELL。
+func get_move_preview_partner(cell: Vector2i) -> Vector2i:
+	if not is_move_placing() or _move_card == null or not _move_card.portal_link.enabled:
+		return PortalNetwork.NO_CELL
+	var portals: PortalNetwork = _resolve_portal_network()
+	if portals == null or _grid == null:
+		return PortalNetwork.NO_CELL
+	var dest: Vector2i = _move_destination_origin(cell)
+	if not _grid.is_in_bounds(dest):
+		return PortalNetwork.NO_CELL
+	if _check_move_destination(dest, _move_occupant_ref, _move_card) != OK:
+		return PortalNetwork.NO_CELL
+	return portals.preview_partner_excluding(_move_card.portal_link.group, dest, _move_occupant_id)
+
+
+func _move_display_name(occ: GridModel.Occupant) -> String:
+	if occ == null:
+		return "设施"
+	var card: BlockDefinition = _catalog.get(occ.block_type)
+	var raw: String = card.display_name if card != null and card.display_name != "" else str(occ.block_type)
+	if raw.length() > MOVE_HINT_NAME_MAX_CHARS:
+		raw = raw.substr(0, MOVE_HINT_NAME_MAX_CHARS - 1) + "…"
+	return raw
+
+
+func _emit_move_hint(text: String) -> void:
+	if text == _last_move_hint:
+		return
+	_last_move_hint = text
+	EventBus.move_hint_changed.emit(text)
+
+
+func _emit_move_hint_for_state() -> void:
+	if _mode != BuildMode.MOVE or _move_state == MoveState.IDLE:
+		_emit_move_hint("")
+		return
+	if _move_state == MoveState.MOVE_PLACE and _move_occupant_ref != null:
+		_emit_move_hint(_move_place_hint_text())
+		return
+	if _move_state == MoveState.MOVE_PICK:
+		var id: int = GridModel.NO_OCCUPANT
+		if _grid != null and _grid.is_in_bounds(_move_hover_cell):
+			id = _peek_move_candidate_for_cell(_move_hover_cell)
+		var occ: GridModel.Occupant = _grid.get_occupant(id) if _grid != null else null
+		if occ == null:
+			_emit_move_hint(MOVE_HINT_PICK_IDLE)
+			return
+		var name_text: String = _move_display_name(occ)
+		var total: int = _move_pick_candidate_count(_move_hover_cell)
+		if total > 1 and _move_candidate_index >= 0:
+			_emit_move_hint("搬移：已锁定 %s（[Tab] 切换 %d/%d）· 左键拿起" % [name_text, _move_candidate_index + 1, total])
+		else:
+			_emit_move_hint("搬移：已锁定 %s · 左键拿起 / [Tab] 切换" % name_text if total > 1 else "搬移：已锁定 %s · 左键拿起" % name_text)
+		return
+	_emit_move_hint("")
+
+
+func _move_place_hint_text() -> String:
+	return "搬移：%s · 左键放下 / 右键取消 / Esc 放弃" % _move_display_name(_move_occupant_ref)

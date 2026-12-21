@@ -791,6 +791,25 @@ func relocate_displaced_companions() -> int:
 	return moved
 
 
+## 第 19 棒：搬移落定后清理穿过新设施的旧寻路路径（保留现有形态与传送冷却，不清贡献统计）。
+func invalidate_obstructed_paths() -> int:
+	if _grid == null or _ops == null:
+		return 0
+	var cleared: int = 0
+	for comp: CompanionState in _companions:
+		if comp.path.is_empty():
+			continue
+		var blocked: bool = false
+		for step_cell: Vector2i in comp.path:
+			if not CrewNavigator.can_stand(_grid, _ops, step_cell):
+				blocked = true
+				break
+		if blocked:
+			comp.path.clear()
+			cleared += 1
+	return cleared
+
+
 ## 按逻辑网格分组并依据 card_id 字典序为同格同伴分配确定性槽位（严禁修改逻辑坐标与寻路）。
 func refresh_same_cell_slots() -> void:
 	if _companions.is_empty():
@@ -1622,6 +1641,8 @@ func _on_grid_changed() -> void:
 	refresh_forms()
 	_restored_slots = 0
 	relocate_displaced_companions()
+	# 第 19 棒：[M] 原位搬移 / 拆建后清理被堵死的旧寻路缓存，让同伴立刻重新寻路。
+	invalidate_obstructed_paths()
 	_sync_all_pump_auras()
 
 

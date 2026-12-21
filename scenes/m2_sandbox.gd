@@ -1696,6 +1696,8 @@ func _set_frozen(frozen: bool) -> void:
 	_event_system.voyage_frozen = frozen
 	_hud.voyage_frozen = frozen
 	_sync_navigation_process()
+	# 第 19 棒：冻结会停用本节点 _process()，必须同步主动切换 BGM 槽位，否则终局永远停在 night 槽。
+	_sync_bgm_slot()
 	if frozen:
 		_sync_modal_pause_state()
 		_cycle.stop()
@@ -1724,6 +1726,7 @@ func set_navigation_blocked(blocked: bool) -> void:
 	_navigation_blocked = blocked
 	_sync_modal_pause_state()
 	_sync_navigation_process()
+	_sync_bgm_slot()
 	if blocked:
 		voyage_ui.curtain.hide()
 	elif voyage.run_state != "running":
@@ -1740,6 +1743,14 @@ func cancel_active_tool() -> bool:
 		return true
 	if _controller.get_mode() == BuildController.BuildMode.NONE:
 		return false
+	# 第 19 棒：[M] 搬移态按 Esc 优先取消拿起（退回 MOVE_PICK），再按一次才退出搬移工具。
+	if _controller.get_mode() == BuildController.BuildMode.MOVE:
+		if _controller.is_move_placing():
+			_controller.cancel_move_preview()
+			return true
+		if _controller.get_move_state() == BuildController.MoveState.MOVE_PICK:
+			_controller.cancel_tool()
+			return true
 	_controller.cancel_tool()
 	return true
 

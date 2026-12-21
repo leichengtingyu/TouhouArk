@@ -685,7 +685,8 @@ func remove_platform(head: Vector2i) -> bool:
 
 
 ## 家具摆放前的通用 traits 防重叠校验（预览与真实建造共用同一结果）。
-func check_furniture_trait_overlap(cell: Vector2i, card: BlockDefinition) -> StringName:
+## ignore_occupant_id：第 19 棒原位搬移时忽略正在移动的自身占位，避免"自重叠"误判。
+func check_furniture_trait_overlap(cell: Vector2i, card: BlockDefinition, ignore_occupant_id: int = -1) -> StringName:
 	if _grid == null or card == null:
 		return OK
 	var forbid_ladder: bool = card.traits.has(TRAIT_NO_LADDER_OVERLAP)
@@ -697,15 +698,24 @@ func check_furniture_trait_overlap(cell: Vector2i, card: BlockDefinition) -> Str
 	for y: int in range(box.position.y, box.end.y):
 		for x: int in range(box.position.x, box.end.x):
 			var p: Vector2i = Vector2i(x, y)
-			if forbid_ladder and _is_ladder_overlapping(p):
+			if forbid_ladder and _is_ladder_overlapping(p) and not _is_ignored_move_cell(p, ignore_occupant_id):
 				return ERR_NO_LADDER_OVERLAP
-			if forbid_platform and (_grid.is_platform(p) or _grid.is_platform(p + Vector2i.UP)):
+			if forbid_platform and (_grid.is_platform(p) or _grid.is_platform(p + Vector2i.UP)) \
+					and not _is_ignored_move_cell(p, ignore_occupant_id) \
+					and not _is_ignored_move_cell(p + Vector2i.UP, ignore_occupant_id):
 				return ERR_NO_PLATFORM_OVERLAP
 	if forbid_platform:
 		for x: int in range(box.position.x, box.end.x):
 			if not has_floor_below(Vector2i(x, bottom)):
 				return ERR_NO_PLATFORM_OVERLAP
 	return OK
+
+
+## 第 19 棒：格 p 是否正被需要忽略的搬移实例占着（仅该实例自己的旧占格才豁免）。
+func _is_ignored_move_cell(p: Vector2i, ignore_occupant_id: int) -> bool:
+	if ignore_occupant_id < 0 or _grid == null:
+		return false
+	return _grid.get_occupant_id_at(p) == ignore_occupant_id
 
 
 ## 格子 p 是否被任一梯子的一段占据：

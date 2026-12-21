@@ -11,6 +11,12 @@ var survived_days := 0
 var jade_earned := 0
 var night_damaged := false
 var last_hull := -1
+## v0.2 第一拍（第 19 棒）：可选累计履历（不入必填校验、不入建造撤销快照）。
+## 旧档缺失这 3 个字段时 history_incomplete 置 true，结算卷轴据此附注「旧档履历自本次载入起统计」。
+var leaks_repaired := 0
+var windows_repaired := 0
+var manual_breaker_resets := 0
+var history_incomplete := false
 var _difficulty_profile: Dictionary = {}
 
 
@@ -114,7 +120,19 @@ func tick(ratio: float, dt: float) -> bool:
 func export_state() -> Dictionary:
 	return {"voyage_mode": voyage_mode, "difficulty_id": difficulty_id, "has_won_standard": has_won_standard,
 		"capsize_timer": capsize_timer, "run_state": run_state, "end_reason": end_reason,
-		"survived_days": survived_days, "jade_earned": jade_earned, "night_damaged": night_damaged}
+		"survived_days": survived_days, "jade_earned": jade_earned, "night_damaged": night_damaged,
+		"leaks_repaired": leaks_repaired, "windows_repaired": windows_repaired,
+		"manual_breaker_resets": manual_breaker_resets, "history_incomplete": history_incomplete}
+
+
+## 可选履历计数的安全解析：非数字 / 非有限 / 负数 / 缺失一律回退 0。
+static func _safe_history_count(raw: Variant) -> int:
+	if typeof(raw) != TYPE_INT and typeof(raw) != TYPE_FLOAT:
+		return 0
+	var value: float = float(raw)
+	if not is_finite(value) or value < 0.0:
+		return 0
+	return int(value)
 
 
 func import_state(data: Dictionary) -> void:
@@ -127,3 +145,18 @@ func import_state(data: Dictionary) -> void:
 	survived_days = int(data.get("survived_days", 0))
 	jade_earned = int(data.get("jade_earned", 0))
 	night_damaged = data.get("night_damaged", false)
+	leaks_repaired = _safe_history_count(data.get("leaks_repaired", null))
+	windows_repaired = _safe_history_count(data.get("windows_repaired", null))
+	manual_breaker_resets = _safe_history_count(data.get("manual_breaker_resets", null))
+	var missing_history := false
+	for key: String in ["leaks_repaired", "windows_repaired", "manual_breaker_resets"]:
+		if not data.has(key):
+			missing_history = true
+			continue
+		var raw: Variant = data[key]
+		if typeof(raw) != TYPE_INT and typeof(raw) != TYPE_FLOAT:
+			missing_history = true
+		elif not is_finite(float(raw)) or float(raw) < 0.0:
+			missing_history = true
+	var raw_incomplete: Variant = data.get("history_incomplete", false)
+	history_incomplete = (raw_incomplete is bool and bool(raw_incomplete)) or missing_history

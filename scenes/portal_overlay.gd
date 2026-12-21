@@ -68,6 +68,10 @@ func preview_or_hover_partner(cell: Vector2i) -> Vector2i:
 	if _controller.is_processing_unhandled_input() and card != null and card.portal_link.enabled \
 			and _controller.get_preview_state(cell).state != BuildController.PreviewState.BAD:
 		return _portals.preview_partner(card.portal_link.group, cell)
+	# 第 19 棒：[M] 搬移拿起态 — 排除搬移中的端点，按落点实时画出配对连线。
+	if _controller.is_processing_unhandled_input() and _controller.is_move_previewing() \
+			and _controller.get_preview_state(cell).state != BuildController.PreviewState.BAD:
+		return _controller.get_move_preview_partner(cell)
 	return PortalNetwork.NO_CELL
 
 

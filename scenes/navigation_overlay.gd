@@ -935,6 +935,10 @@ func show_gallery() -> void:
 	_build_gallery_view()
 	if _gallery_view == null:
 		return
+	# 第 19 棒：从胜利结算卷轴进入图鉴时隐藏底层卷轴，关闭后由宿主 set_navigation_blocked(false) 恢复。
+	if _page == Page.CLOSED and _host.voyage != null and _host.voyage.run_state != "running" \
+			and _host.get("voyage_ui") != null and _host.voyage_ui.has_method("hide_scroll_for_overlay"):
+		_host.voyage_ui.hide_scroll_for_overlay()
 	_gallery_return_page = _page if _page in [Page.COVER, Page.TITLE, Page.MENU, Page.SETTINGS, Page.CLOSED] else Page.MENU
 	_page = Page.GALLERY
 	_curtain.hide()

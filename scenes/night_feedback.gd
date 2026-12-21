@@ -15,6 +15,12 @@ var mvp := &""
 var remaining := 0.0
 var alarm := false
 var high_water := false
+## 第 19 棒：可选累计履历（跨夜累计，随存档持久化；仅运行中夜航成功动作计数）。
+var total_repairs := 0
+var total_resets := 0
+var total_bailed := 0.0
+var total_leaks_repaired := 0
+var total_windows_repaired := 0
 
 
 func setup(game: Node) -> void:
@@ -88,7 +94,9 @@ func toggle(key: Key) -> void:
 
 
 func export_stats() -> Dictionary:
-	return {"repairs": repairs, "resets": resets, "bailed": bailed}
+	return {"repairs": repairs, "resets": resets, "bailed": bailed,
+		"total_repairs": total_repairs, "total_resets": total_resets, "total_bailed": total_bailed,
+		"total_leaks_repaired": total_leaks_repaired, "total_windows_repaired": total_windows_repaired}
 
 
 func restore_stats(stats: Dictionary) -> void:
@@ -99,12 +107,51 @@ func restore_stats(stats: Dictionary) -> void:
 	high_water = false
 	alarm = false
 	mvp = &""
+	# 第 19 棒：累计履历容错读入（旧档缺省回退 voyage 已导入值，再回退 0），并回写统一真源。
+	var voyage: Variant = host.get("voyage") if host != null else null
+	var has_totals: bool = stats.has("total_leaks_repaired") or stats.has("total_windows_repaired") \
+		or stats.has("total_manual_breaker_resets") or stats.has("total_resets")
+	if has_totals:
+		total_repairs = maxi(int(stats.get("total_repairs", 0)), 0)
+		total_resets = maxi(int(stats.get("total_resets", 0)), 0)
+		total_bailed = maxf(float(stats.get("total_bailed", 0.0)), 0.0)
+		total_leaks_repaired = maxi(int(stats.get("total_leaks_repaired", 0)), 0)
+		total_windows_repaired = maxi(int(stats.get("total_windows_repaired", 0)), 0)
+	elif voyage != null:
+		total_leaks_repaired = maxi(int(voyage.get("leaks_repaired")), 0)
+		total_windows_repaired = maxi(int(voyage.get("windows_repaired")), 0)
+		total_resets = maxi(int(voyage.get("manual_breaker_resets")), 0)
+		total_repairs = total_leaks_repaired + total_windows_repaired
+		total_bailed = 0.0
+	else:
+		total_repairs = 0
+		total_resets = 0
+		total_bailed = 0.0
+		total_leaks_repaired = 0
+		total_windows_repaired = 0
+	_sync_history_to_voyage()
 	if banner != null:
 		banner.hide()
 	if error != null:
 		error.hide()
 	if barks != null:
 		barks.reset()
+
+
+## 累计履历同步到 voyage 统一真源（供胜利结算卷轴「航行履历」与存档读取）。
+func _sync_history_to_voyage() -> void:
+	if host == null:
+		return
+	var voyage: Variant = host.get("voyage")
+	if voyage == null:
+		return
+	# 兼容单测桩（FakeVoyage 等未声明履历字段的对象）：仅回写真实存在的属性，避免脚本报错。
+	if voyage.get("leaks_repaired") != null:
+		voyage.set("leaks_repaired", total_leaks_repaired)
+	if voyage.get("windows_repaired") != null:
+		voyage.set("windows_repaired", total_windows_repaired)
+	if voyage.get("manual_breaker_resets") != null:
+		voyage.set("manual_breaker_resets", total_resets)
 
 
 func _phase(phase: int, previous: int) -> void:
@@ -158,9 +205,15 @@ func _spawn(kind: StringName, _cell: Vector2i) -> void:
 		AudioManager.play("hazard_leak")
 
 
-func _resolved(_kind: StringName, _cell: Vector2i, outcome: StringName) -> void:
+func _resolved(kind: StringName, _cell: Vector2i, outcome: StringName) -> void:
 	if _night() and outcome == HazardManager.OUTCOME_REPAIRED:
 		repairs += 1
+		total_repairs += 1
+		if kind == FloodSystem.LEAK_KIND:
+			total_leaks_repaired += 1
+		elif kind == FloodSystem.WINDOW_KIND:
+			total_windows_repaired += 1
+		_sync_history_to_voyage()
 
 
 func _trip() -> void:
@@ -177,6 +230,8 @@ func _reset() -> void:
 		return
 	if _night():
 		resets += 1
+		total_resets += 1
+		_sync_history_to_voyage()
 
 
 func warning(active: bool) -> void:
@@ -188,18 +243,23 @@ func warning(active: bool) -> void:
 func captain_bail(drop: float) -> void:
 	if _night() and drop > 0:
 		bailed += drop
+		total_bailed += drop
+		_sync_history_to_voyage()
 		if barks != null:
 			barks.say(host._crew.get_captain_id(), "bail", host._player)
 
 
-func report() -> void:
-	if banner == null or host._cycle.was_night_skipped or host.voyage.run_state != "running":
-		return
+## 终夜功勋（只读辅助）：沿用既有 MVP 评分与同分规则，不受 run_state != "running" 拦截，
+## 供黎明战报与胜利卷轴共用。无有效贡献时 mvp_id 为空、has_merit=false（展示「昨夜平静」）。
+func compute_night_merit() -> Dictionary:
+	var empty := {"mvp_id": &"", "mvp_name": "", "score": 0.0, "contribution": {}, "has_merit": false, "captain": {}}
+	if host == null or host.get("_crew") == null:
+		return empty
 	var crew: CrewSystem = host._crew
 	var best := 0.0
 	var captain := {"repairs_completed": repairs, "breakers_reset": resets, "water_bailed_pct": bailed}
-	var contribution := captain
-	mvp = &""
+	var contribution: Dictionary = captain.duplicate(true)
+	var mvp_id: StringName = &""
 	for member in crew.get_companions():
 		var stats := crew.get_night_contribution(member.card_id)
 		var actions := int(stats.repairs_completed) + int(stats.breakers_reset)
@@ -208,12 +268,31 @@ func report() -> void:
 		var score := actions + float(stats.water_bailed_pct) / 100.0
 		if score > best:
 			best = score
-			mvp = member.card_id
+			mvp_id = member.card_id
 			contribution = stats
-	if captain.repairs_completed + captain.breakers_reset + bailed / 100.0 > best:
+	var captain_score := float(captain.repairs_completed + captain.breakers_reset) + bailed / 100.0
+	if captain_score > best:
 		contribution = captain
-		mvp = crew.get_captain_id()
-	var winner := str(crew.get_registry().get_card(mvp).get("name", mvp)) if mvp != &"" else "—"
+		mvp_id = crew.get_captain_id()
+		best = captain_score
+	var mvp_name := ""
+	var has_merit: bool = mvp_id != &"" and best > 0.0
+	if mvp_id != &"":
+		mvp_name = str(crew.get_registry().get_card(mvp_id).get("name", mvp_id))
+	return {"mvp_id": mvp_id, "mvp_name": mvp_name if has_merit else "", "score": best,
+		"contribution": contribution, "has_merit": has_merit, "captain": captain}
+
+
+func report() -> void:
+	if banner == null or host._cycle.was_night_skipped or host.voyage.run_state != "running":
+		return
+	var crew: CrewSystem = host._crew
+	var merit: Dictionary = compute_night_merit()
+	mvp = merit.get("mvp_id", &"") as StringName
+	var contribution: Dictionary = merit.get("contribution", {}) as Dictionary
+	var winner := str(merit.get("mvp_name", "")) if mvp != &"" else ""
+	if winner.is_empty():
+		winner = "—"
 	var damage := "船体受损" if host.voyage.night_damaged else "无伤 · 奉纳玉 +%d" % bonus
 	banner.text = "昨夜战报   修补清障 %d   复电 %d   %s   MVP %s    ×" % [repairs, resets, damage, winner]
 	banner.populate(host, self, winner, contribution)

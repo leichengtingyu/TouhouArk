@@ -1447,10 +1447,12 @@ func _deck_index_at_row(row: int) -> int:
 
 ## 收集分舱内全部抽水泵占格起点并按确定性规则排序：
 ## 网格纵坐标 y 向下增大，故优先最底层/更深楼层（y 更大），同层按 x 较小者优先。
-func _collect_sorted_pump_cells(compartment: Compartment) -> Array[Vector2i]:
+func _collect_sorted_pump_cells(compartment: Compartment, ignore_occupant_id: int = -1) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for cell: Vector2i in compartment.cells:
 		for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
+			if occupant.id == ignore_occupant_id:
+				continue
 			if _has_device_trait(occupant, PUMP_TRAIT):
 				if not cells.has(occupant.origin):
 					cells.append(occupant.origin)
@@ -1462,8 +1464,8 @@ func _collect_sorted_pump_cells(compartment: Compartment) -> Array[Vector2i]:
 	return cells
 
 
-func _count_pumps(compartment: Compartment) -> int:
-	return _collect_sorted_pump_cells(compartment).size()
+func _count_pumps(compartment: Compartment, ignore_occupant_id: int = -1) -> int:
+	return _collect_sorted_pump_cells(compartment, ignore_occupant_id).size()
 
 
 var _catalog: Dictionary = {}
@@ -1477,6 +1479,61 @@ const SURGE_FAULT := -2.0
 var _circuits: Dictionary = {}
 var _target := Vector2i(-1, -1)
 var _crew_target := Vector2i(-1, -1)
+## 第 19 棒：原位搬移的电路/跳闸状态迁移暂存（capture_move_migration → _refresh_breaker_cells 落位）。
+var _pending_move_migration: Dictionary = {}
+
+
+## 第 19 棒：把旧坐标上的电路状态与跳闸延时/复位进度迁到新坐标。
+## 在 grid.relayout_occupant() 之后、grid_changed.emit() 之前调用；随后重建拓扑时在 _refresh_breaker_cells() 内落位。
+func capture_move_migration(from_origin: Vector2i, to_origin: Vector2i) -> void:
+	if from_origin == to_origin or _grid == null:
+		return
+	refresh_power_distribution_if_dirty()
+	var had_from: bool = _circuits.has(from_origin)
+	var state: float = circuit_state(from_origin) if had_from else 0.0
+	_pending_move_migration = {
+		"from": from_origin,
+		"to": to_origin,
+		"had_from": had_from,
+		"fault": state if (had_from and state < 0.0) else 0.0,
+		"protection": state if (had_from and state > 0.0) else 0.0,
+		"timer": float(_trip_delay_timers.get(from_origin, 0.0)),
+		"step": int(_trip_delay_decrement_step.get(from_origin, 0)),
+		"was_target": _target == from_origin,
+		"was_crew_target": _crew_target == from_origin,
+	}
+
+
+## 第 19 棒：丢弃尚未落位的搬移迁移暂存（搬移失败回滚 / 取消时调用）。
+func clear_move_migration() -> void:
+	_pending_move_migration = {}
+
+
+## 第 19 棒：把暂存的电路/跳闸状态落到搬移后的新坐标（仅对新坐标仍是电源/负载时生效，不覆盖其他实例）。
+func _apply_pending_move_migration() -> void:
+	if _pending_move_migration.is_empty():
+		return
+	var data: Dictionary = _pending_move_migration
+	_pending_move_migration = {}
+	var from_cell: Vector2i = data.get("from", Vector2i(-1, -1))
+	var to_cell: Vector2i = data.get("to", Vector2i(-1, -1))
+	if _grid == null or (_grid.get_occupant_id_at(to_cell) == GridModel.NO_OCCUPANT):
+		return
+	if not _sources.has(to_cell) and not _loads.has(to_cell):
+		return
+	_circuits.erase(from_cell)
+	var fault: float = float(data.get("fault", 0.0))
+	var protection: float = float(data.get("protection", 0.0))
+	if fault < 0.0:
+		_circuits[to_cell] = fault
+	elif protection > 0.0:
+		_circuits[to_cell] = protection
+		_trip_delay_timers[to_cell] = float(data.get("timer", 0.0))
+		_trip_delay_decrement_step[to_cell] = int(data.get("step", 0))
+	if bool(data.get("was_target", false)):
+		_target = to_cell
+	if bool(data.get("was_crew_target", false)):
+		_crew_target = to_cell
 
 
 func bind_catalog(catalog: Dictionary) -> void:
@@ -1516,6 +1573,7 @@ func _refresh_breaker_cells() -> void:
 			var state := circuit_state(comp.effective_pump_cell)
 			_circuits[comp.effective_pump_cell] = WATER_FAULT if minf(state, circuit_state(pump)) < 0 else maxf(state, circuit_state(pump))
 			_circuits.erase(pump)
+	_apply_pending_move_migration()
 	_distribute()
 
 
@@ -1783,16 +1841,21 @@ func get_breaker_cells() -> Array[Vector2i]:
 
 
 ## 查询目标格所在水密分舱当前已安装的抽水泵数量（实时扫描网格占格）。
-func get_compartment_pump_count_at(cell: Vector2i) -> int:
+func get_compartment_pump_count_at(cell: Vector2i, ignore_occupant_id: int = -1) -> int:
 	var compartment: Compartment = get_compartment_at(cell)
 	if compartment == null or _grid == null:
 		return 0
-	return _count_pumps(compartment)
+	return _count_pumps(compartment, ignore_occupant_id)
 
 
 ## 目标格所在水密分舱是否已安装抽水泵（单分舱限装 1 台校验用）。
-func has_pump_in_compartment_at(cell: Vector2i) -> bool:
-	return get_compartment_pump_count_at(cell) >= 1
+func has_pump_in_compartment_at(cell: Vector2i, ignore_occupant_id: int = -1) -> bool:
+	return get_compartment_pump_count_at(cell, ignore_occupant_id) >= 1
+
+
+## 第 19 棒：搬移预览用——忽略正在搬移的指定占位实例后，目标格所在分舱是否已装泵。
+func has_pump_in_compartment_at_excluding(cell: Vector2i, ignore_occupant_id: int) -> bool:
+	return get_compartment_pump_count_at(cell, ignore_occupant_id) >= 1
 
 
 ## 只读查询：某分舱当前实际生效的抽水泵数量（强制封顶 0 或 1）。

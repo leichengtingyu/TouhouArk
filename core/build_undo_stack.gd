@@ -140,6 +140,49 @@ func push_snapshot(entry: Dictionary) -> void:
 	stack_changed.emit(get_count(), get_latest_label())
 
 
+## 第 19 棒：[M] 搬移轻量撤销记录压栈（kind = "move"）。
+## 搬移不写全量快照，仅存逆向搬回所需元数据：occupant_id / block_type / from_origin / from_row_step /
+## size / slot_layer / to_origin / to_row_step / opened_floor_delta / label。
+func push_move_entry(entry: Dictionary) -> bool:
+	if _phase != GameCycle.Phase.DAY or entry.is_empty():
+		return false
+	if str(entry.get("kind", "")) != "move":
+		return false
+	if int(entry.get("occupant_id", GridModel.NO_OCCUPANT)) == GridModel.NO_OCCUPANT:
+		return false
+	# 统一补齐第 19 棒约定的只读元数据字段（零货币变动，不写全量快照）。
+	var record: Dictionary = entry.duplicate(true)
+	record["kind"] = "move"
+	record["scrap_delta"] = 0
+	record["jade_delta"] = 0
+	record["paid_scrap"] = int(record.get("paid_scrap", 0))
+	record["from_row_step"] = int(record.get("from_row_step", 1))
+	record["to_row_step"] = int(record.get("to_row_step", record.get("from_row_step", 1)))
+	record["device_state_before"] = float(record.get("device_state_before", 0.0))
+	record["mounted_artwork_id"] = StringName(str(record.get("mounted_artwork_id", "")))
+	if not record.has("opened_floor_delta") or not (record.get("opened_floor_delta") is Array):
+		record["opened_floor_delta"] = []
+	_entries.append(record)
+	while _entries.size() > MAX_UNDO_STEPS:
+		_entries.pop_front()
+	stack_changed.emit(get_count(), get_latest_label())
+	return true
+
+
+## 只读查询：当前栈顶搬移记录的字段快照（供自检核对 kind="move" 的完整元数据）。
+func peek_entry() -> Dictionary:
+	if _entries.is_empty():
+		return {}
+	return _entries[_entries.size() - 1]
+
+
+## 当前栈顶是否为第 19 棒搬移记录（供测试与调试只读查询）。
+func peek_is_move() -> bool:
+	if _entries.is_empty():
+		return false
+	return str(_entries[_entries.size() - 1].get("kind", "")) == "move"
+
+
 ## 当前是否处于撤销快照还原过程中（供画作系统识别真实撤销还原）。
 func is_undo_in_progress() -> bool:
 	return _undo_in_progress
@@ -150,6 +193,9 @@ func undo() -> bool:
 	if not can_undo() or _grid == null:
 		return false
 	var peek: Dictionary = _entries[_entries.size() - 1]
+	if str(peek.get("kind", "")) == "move":
+		# 第 19 棒：[M] 搬移逆向记录 — 走原位重排事务，不还原快照、不动货币与每日次数。
+		return _undo_move_entry(peek)
 	# 撤销拆除时若玩家已花光退款、余额不足以逆向扣回：撤销前拦截并返回失败提示。
 	if not _can_apply_undo_currency(peek):
 		return false
@@ -162,6 +208,82 @@ func undo() -> bool:
 		undo_executed.emit(str(entry.get("label", "")))
 		undo_completed.emit(str(entry.get("label", "")))
 	return restored
+
+
+## 第 19 棒：校验失败的搬移撤销 — 保留栈顶记录并给出直白提示。
+func _reject_move_undo(message: String) -> bool:
+	EventBus.event_toast.emit(message, &"")
+	return false
+
+
+## 第 19 棒：[M] 搬移逆向事务 — 校验实例身份与当前位置后把同一实例重排回原位。
+## 逆向复用原位重排：仅恢复 opened_floor_delta 新增开口、保留合法挂画绑定与每日次数/有效电路状态、零货币变动。
+func _undo_move_entry(entry: Dictionary) -> bool:
+	if _grid == null or _ops == null:
+		return false
+	var occupant_id: int = int(entry.get("occupant_id", GridModel.NO_OCCUPANT))
+	var occ: GridModel.Occupant = _grid.get_occupant(occupant_id)
+	if occ == null:
+		return _reject_move_undo("原设施已不存在，无法撤销搬移")
+	var block_type: StringName = StringName(str(entry.get("block_type", "")))
+	if occ.block_type != block_type:
+		return _reject_move_undo("原地已不是原来的设施，无法撤销搬移")
+	var to_origin: Vector2i = entry.get("to_origin", Vector2i(-1, -1)) as Vector2i
+	var to_row_step: int = int(entry.get("to_row_step", occ.row_step))
+	if occ.origin != to_origin or occ.row_step != to_row_step:
+		return _reject_move_undo("设施位置已变化，无法撤销那次搬移")
+	var from_origin: Vector2i = entry.get("from_origin", Vector2i(-1, -1)) as Vector2i
+	var from_row_step: int = int(entry.get("from_row_step", to_row_step))
+	var card: BlockDefinition = BlockCatalog.get_definition(_catalog, occ.block_type)
+	if card == null:
+		return _reject_move_undo("缺少设施定义，无法撤销搬移")
+	# 原位空间合法性（忽略自身）：被其他设施占用或不满足现行规则时保留栈顶并直白拒绝。
+	var reason: StringName = _ops.check_furniture_trait_overlap(from_origin, card, occ.id)
+	if reason == GridModel.REASON_OK:
+		reason = FurnitureSpace.check(_grid, _ops, from_origin, card, occ.id)
+	if reason == GridModel.REASON_OK:
+		reason = _grid.check_placement(from_origin, occ.size, occ.slot_layer, from_row_step, occ.id)
+	if reason != GridModel.REASON_OK:
+		return _reject_move_undo("原位置已被占用或不再合法，无法撤销搬移，请先清理原位")
+	if _flood != null:
+		_flood.capture_move_migration(occ.origin, from_origin)
+	if not _grid.relayout_occupant(occ, from_origin, from_row_step, _is_exterior_cell(card, from_origin)):
+		if _flood != null:
+			_flood.clear_move_migration()
+		return _reject_move_undo("原位置已被占用或不再合法，无法撤销搬移，请先清理原位")
+	# 仅还原本次搬移新增的楼板开口；旧位置开口保留不自动补板。
+	for cell_var: Variant in entry.get("opened_floor_delta", []) as Array:
+		if cell_var is Vector2i:
+			_grid.open_floors.erase(cell_var as Vector2i)
+	_entries.pop_back()
+	_undo_in_progress = true
+	# grid_changed 会触发视图重排、FloodSystem 重建拓扑并在 _refresh_breaker_cells() 内落位电路迁移。
+	EventBus.grid_changed.emit()
+	if _view != null:
+		_view.refresh_cells()
+		_view.refresh_water()
+	if _camera != null and _camera.has_method("on_hull_changed"):
+		_camera.call("on_hull_changed")
+	if _controller != null and _controller.has_method("refresh_preview_after_undo"):
+		_controller.call("refresh_preview_after_undo")
+	_undo_in_progress = false
+	stack_changed.emit(get_count(), get_latest_label())
+	undo_executed.emit(str(entry.get("label", "")))
+	undo_completed.emit(str(entry.get("label", "")))
+	return true
+
+
+## 第 19 棒：与 BuildController._is_exterior_placement 同源的外域判定（undo 搬回外域时 relayout 需 ignore_cell_type）。
+func _is_exterior_cell(card: BlockDefinition, cell: Vector2i) -> bool:
+	if card == null or _grid == null or _ops == null:
+		return false
+	if card.allows_zone("roof") and _ops.is_roof_cell(cell):
+		return true
+	if card.allows_zone("external_mount") and _ops.is_external_mount_cell(cell):
+		return true
+	if card.allows_zone("cantilever") and _grid.is_cantilever(cell):
+		return true
+	return false
 
 
 ## 撤销前货币余额校验：撤销拆除需逆向扣回当时入账的退款，余额不足则拦截并提示。

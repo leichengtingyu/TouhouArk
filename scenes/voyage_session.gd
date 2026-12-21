@@ -121,6 +121,14 @@ func return_to_title() -> void:
 		_navigation.show_cover()
 
 
+## 第 19 棒：胜利结算卷轴「名作图鉴」入口——只打开导航层的永久图鉴，不改动 run_state。
+func open_gallery() -> bool:
+	if _navigation == null:
+		return false
+	_navigation.show_gallery()
+	return true
+
+
 func make_new_voyage(mode: String, seed_override: Variant = null, captain_id: StringName = &"",
 		difficulty_id: String = "") -> Node:
 	var scene: PackedScene = load(_host.scene_file_path)
