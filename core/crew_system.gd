@@ -127,10 +127,13 @@ class CompanionState:
 		return get_stat("breaker_reset_sec", float(CrewCardRegistry.CREW_DEFAULT_STATS["breaker_reset_sec"]))
 
 	func is_pump_aura_active() -> bool:
-		return trait_runtime != null and trait_runtime.is_pump_aura_active()
+		return trait_runtime != null and absf(CrewTraits.get_net_pump_efficiency_delta(trait_runtime)) > CrewTraits.TIME_EPSILON
 
 	func get_active_pump_aura_bonus() -> float:
-		return trait_runtime.active_pump_aura_bonus if trait_runtime != null else 0.0
+		return CrewTraits.get_net_pump_efficiency_delta(trait_runtime) if trait_runtime != null else 0.0
+
+	func get_pump_aura_style() -> StringName:
+		return CrewTraits.get_pump_efficiency_aura_style(trait_runtime)
 
 	func is_slip_stunned() -> bool:
 		return trait_runtime != null and trait_runtime.is_slip_stunned()

@@ -986,8 +986,18 @@ func _test_undo_clears_on_leave_day() -> void:
 
 	var flood: FloodSystem = sandbox.get("_flood")
 	var initial := flood.get_breaker_cells()[0]
-	_check("拆除初始电源可撤销", controller.remove_at(initial) and controller.request_undo() and flood.get_sources().has(initial))
-	_check("再次拆迁后全船无电源", controller.remove_at(initial) and flood.get_sources().is_empty())
+	_check("初始电源受关键设施保护不可拆", not controller.remove_at(initial) \
+		and controller._removal_info_at(initial)["reason"] == M2DeckOps.ERR_BREAKER_BOX \
+		and flood.get_sources().has(initial))
+	# 模拟总电闸被外部摧毁（拆除管线已受保护），保留无电源入夜提醒与清栈验证。
+	var breaker_occ: GridModel.Occupant = grid.get_occupant_at(initial)
+	var view: GridView = sandbox.get("_view") as GridView
+	if breaker_occ != null:
+		grid.remove_occupant(breaker_occ.id)
+		if view != null:
+			view.remove_block_visual(breaker_occ.id)
+		EventBus.grid_changed.emit()
+	_check("总电闸被摧毁后全船无电源", flood.get_sources().is_empty())
 	hud._tick_weather_warning(5.0)
 	var scrap_at_night: int = economy.get_scrap()
 	cycle.force_next_phase()

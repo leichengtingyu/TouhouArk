@@ -1560,6 +1560,24 @@ func has_running_source() -> bool:
 	return false
 
 
+## 只读查询：指定格当前是否落入任一台运行中电源的供电范围矩形内（按需刷新配电缓存；含空放置格的几何覆盖）。
+func is_cell_power_covered(cell: Vector2i) -> bool:
+	refresh_power_distribution_if_dirty()
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return false
+	if _deck_index_at_row(cell.y) < 0:
+		return false
+	for p: Vector2i in _breaker_cells:
+		if circuit_state(p) < 0:
+			continue
+		var card: BlockDefinition = _sources.get(p, null) as BlockDefinition
+		if card == null:
+			continue
+		if power_bounds(p, card).has_point(cell):
+			return true
+	return false
+
+
 func power_bounds(cell: Vector2i, card: BlockDefinition) -> Rect2i:
 	var index := _deck_index_at_row(cell.y)
 	if index < 0 or _grid == null:

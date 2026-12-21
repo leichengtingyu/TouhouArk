@@ -76,6 +76,7 @@ var _day_path: Array[Vector2i] = []
 ## 外部/测试注入的持续爬梯方向（-1 向上、1 向下、0 未按住）。
 var _climb_hold_dir: int = 0
 var _body_size: Vector2 = Vector2.ZERO
+var _relocate_tween: Tween = null
 
 ## M2 Step 2 水电核心：涉水减速、手动舀水与塞钱箱合闸。未接入时保持纯 M1 行为。
 var _flood: FloodSystem = null
@@ -632,8 +633,50 @@ func _try_follow_day_path() -> bool:
 	return _begin_step_to(next, _is_climb_step(_cell, next))
 
 
+## 白昼实体建造防卡死：把主角安全移位到最近的有效可站立格（逻辑格立即生效，视觉 0.18s 平滑过渡）。
+func relocate_to_cell(cell: Vector2i) -> bool:
+	if _grid == null or not _can_stand(cell):
+		return false
+	_stop_relocate_tween()
+	var previous_position: Vector2 = position
+	_cell = cell
+	_target_cell = cell
+	_is_moving = false
+	_is_climbing_move = false
+	_is_falling = false
+	_fall_velocity = Vector2.ZERO
+	_climb_hold_dir = 0
+	_day_path.clear()
+	var destination: Vector2 = _cell_to_position(cell)
+	if is_inside_tree() and previous_position.distance_to(destination) > 1.0:
+		position = previous_position
+		_relocate_tween = create_tween()
+		_relocate_tween.tween_property(self, "position", destination, 0.18) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	else:
+		position = destination
+	_set_cell(cell)
+	return true
+
+
+func _stop_relocate_tween() -> void:
+	if _relocate_tween != null and _relocate_tween.is_valid():
+		_relocate_tween.kill()
+	_relocate_tween = null
+
+
+func _finish_relocate_tween() -> void:
+	if _relocate_tween == null:
+		return
+	if _relocate_tween.is_valid():
+		_relocate_tween.kill()
+		position = _cell_to_position(_cell)
+	_relocate_tween = null
+
+
 ## 回到出生点并停下（进入白昼时用）。
 func reset_to_spawn() -> void:
+	_stop_relocate_tween()
 	var target := _spawn_cell
 	if _ops != null and not _can_stand(target):
 		target = CrewNavigator.find_nearest_standable_cell(_grid, _ops, _cell)
@@ -919,6 +962,7 @@ func try_move(direction: Vector2i) -> bool:
 
 
 func _begin_step_to(target: Vector2i, climbing: bool) -> bool:
+	_finish_relocate_tween()
 	_target_cell = target
 	_is_moving = true
 	_is_climbing_move = climbing

@@ -1,3 +1,13 @@
+## 第 18 棒 · v0.1.2 第二拍（菜单分家 / 三层轻教学 / 玩法图解 / BGM 接口）— 已完成待封板
+- 任务 1：底部栏仅保留 8 个船体结构与编辑工具 + 撤销/修补（全部带图标与直白悬停说明，数字键 1–6 映射保留）；左侧改为平级互斥双入口「能源与家具」（能源供电→排水与防滑→机关与装饰，基础配电箱/抽水泵置顶）与「船员特色设施」（在船船员专属设施置顶并标角色名/进化提示），均接入 is_world_hover_blocked() 与面板防穿透，入夜自动收起；新增无供电覆盖提示「当前无供电覆盖，需先在附近建造配电箱」；席位胶囊新增空余席位悬停说明；WorldHoverCard 改按 get_removal_info_at() 真实可拆状态输出（主电闸/最后一座电源受关键设施保护）。
+- 任务 2：onboarding_hints.gd 升级三层轻教学（新档第 1 天三句话总纲卡 + 3 步整备清单自动打勾/收起 + 第 1 夜破洞/破窗/跳闸首次分别触发 + 跳过全部教学；读档禁用；仅按钮可点）。
+- 任务 3：顶栏常驻「? 图解」一页式四区块速查弹窗（复用现有图标；Esc/关闭按钮关闭；打开时冻结模拟并拦截底层点击/右键拆除）。
+- 任务 4：新增 Autoload BgmManager（core/bgm_manager.gd）：title/day/night/victory 四槽位按 ogg→mp3→wav 探测、零曲目静默跳过、1.0s 交叉淡入淡出与循环；AudioManager 新增 [audio] bgm_volume（0–100）持久化与分贝/静音换算；设置页新增背景音乐音量滑条；export_presets include_filter 增补 *.ogg/*.mp3/*.wav。
+- 核心文件：core/bgm_manager.gd、core/flood_system.gd、core/m2_deck_ops.gd、scenes/{hud,special_build_drawer,onboarding_hints,world_hover_card,build_controller,m2_sandbox,hud_crew_strip,audio_manager,navigation_overlay,gameplay_guide_overlay}.gd；新增 tests/test_v012_second_pass_selfcheck.gd/.tscn（144 断言）；同步 test_v011_rc1 / test_v012_first_pass / test_m3_domain_content / test_m3_events / test_m4_step3b_portal / test_ux4_furniture_atmosphere / test_m2_step2 / test_m2_step3 的界面与关键设施保护契约断言。
+- 验收：全量 51/51 套 tests/test_*.tscn 全部 exit=0 / 0 failed / 0 SCRIPT ERROR / 0 运行时 ERROR（含资产完整性自检 36/0、新增第二拍自检 144/0）；未执行 git commit / push / tag。
+- 已知事项/待 F5 手验：左侧双面板滚动手感、总纲卡/清单叠加观感、设置页滑条布局、放入真实 BGM 曲目后的交叉淡入淡出听感。
+- 封板（v0.1.2）：已同步 README.txt / README.md 的 v0.1.2 操作说明与「背景音乐（BGM）由 AI 辅助生成」声明；全量改动合入 master，打附注标签 v0.1.2，并在仓库外导出 Windows 公测包。
+
 ## 第 17 棒 · v0.1.1-rc1 公开测试前收口包（屋顶隔修/朝向/长名/资源/去黑盒）
 - 屋顶禁修：`core/hull_reachability.gd` 统一 `is_valid_repair_stand`（严格同层 deck_index + 排除屋顶 + 真实可站立 + 半径）；`HazardManager.find_near/repair_hazard_at`、玩家定点抢修与同伴 `_execute_companion` 全部走同一真源。新增 6+6 双层船（左右二层破窗、跨层制冰机、可通行屋顶）回归：屋顶无法锁定/读条，下梯入二楼室内才可维修。
 - 21 角色朝向：`data/crew/*.json` 全部补 `sprite_default_facing`（蕾米莉亚 left 翻转取反，其余 20 人 right）；`CrewCardRegistry` 保留字段；`CrewArtLibrary.card_needs_inverted_flip` 供 `CompanionActor` 与 `CaptainFormView` 共用。

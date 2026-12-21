@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://o3lekj028mhm"
-path="res://.godot/imported/art_preview_states.png-fd6bd274f4048259963697e59ec86ef9.ctex"
+uid="uid://bv5pnd1pyactx"
+path="res://.godot/imported/mat_2x1_icon.png-2d08fd4dd518a7a85b37df6f1e5dd04d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art_preview_states.png"
-dest_files=["res://.godot/imported/art_preview_states.png-fd6bd274f4048259963697e59ec86ef9.ctex"]
+source_file="res://assets/sprites/ui/mat_2x1_icon.png"
+dest_files=["res://.godot/imported/mat_2x1_icon.png-2d08fd4dd518a7a85b37df6f1e5dd04d.ctex"]
 
 [params]
 

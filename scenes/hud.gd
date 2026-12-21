@@ -22,11 +22,45 @@ const HUD_PAPER_KEY: String = "hud_panel_paper"
 const HUD_PAPER_MARGIN_PX: float = 22.0
 const HUD_ICON_SIZE: int = 18
 const HUD_TOOLBAR_ICON_SIZE: int = 16
+## 独立 UI 图例（不影响 CrewArtLibrary 域级扫描与局内贴图）：吸水垫 mat_2x1 抽屉卡片改用新编织草垫图标，
+## 船舱甲板运行时贴图仍取 art_manifest 的旧防水垫（res://assets/sprites/batch1/anti_slip_mat.png）。
+const MAT_2X1_ICON_PATH: String = "res://assets/sprites/ui/mat_2x1_icon.png"
 const COLOR_NORMAL: Color = Color(0.92, 0.94, 0.98)
 const COLOR_ALIVE: Color = Color(0.45, 0.95, 0.55)
 const COLOR_SUNK: Color = Color(0.98, 0.45, 0.45)
 ## 顶部右侧状态主按钮的最小宽度：保证结算阶段“下一天”不会被裁成“跳过”。
 const MAIN_BUTTON_MIN_WIDTH: float = 74.0
+## 主推进按钮（进入黑夜 / 下一天）高对比度浮世绘朱红底 + 亮金描边 + 白色粗体字规格。
+const MAIN_CTA_BG: Color = Color("c83220")
+const MAIN_CTA_BG_HOVER: Color = Color("dc4630")
+const MAIN_CTA_BG_PRESSED: Color = Color("a02417")
+const MAIN_CTA_BG_DISABLED: Color = Color("6e3029")
+const MAIN_CTA_BORDER: Color = Color("f5b82a")
+const MAIN_CTA_BORDER_PEAK: Color = Color("ffd75e")
+const MAIN_CTA_TEXT: Color = Color("ffffff")
+const MAIN_CTA_FONT_PATH: String = "res://assets/fonts/touhouark_serif_bold.otf"
+## 底栏右侧操作分区：船体结构工具与【拆除】【修补船体】之间的明显间距。
+const TOOLBAR_SECTION_SPACER: float = 22.0
+const REMOVE_BG: Color = Color("3b2422")
+const REMOVE_BG_HOVER: Color = Color("57302a")
+const REMOVE_BG_PRESSED: Color = Color("52231c")
+const REMOVE_BG_ACTIVE: Color = Color("8c2f20")
+const REMOVE_BORDER: Color = Color("8f4534")
+const REMOVE_BORDER_ACTIVE: Color = Color("f08a5c")
+const REMOVE_TEXT: Color = Color("f4cdbc")
+## 修补船体：受损且废料足够时暖金/工具橙高亮呼吸，满血或不可修时低调常态。
+const REPAIR_READY_BG: Color = Color("d9821e")
+const REPAIR_READY_BG_HOVER: Color = Color("ee9830")
+const REPAIR_READY_BG_PRESSED: Color = Color("b56912")
+const REPAIR_READY_BORDER: Color = Color("ffcf6a")
+const REPAIR_READY_BORDER_PEAK: Color = Color("fff0b8")
+const REPAIR_READY_TEXT: Color = Color("fffbe8")
+const REPAIR_IDLE_BG: Color = Color("3a2f24")
+const REPAIR_IDLE_BG_HOVER: Color = Color("4a3b2b")
+const REPAIR_IDLE_BG_PRESSED: Color = Color("2c241c")
+const REPAIR_IDLE_BG_DISABLED: Color = Color("2a2622")
+const REPAIR_IDLE_BORDER: Color = Color("7a6040")
+const REPAIR_IDLE_TEXT: Color = Color("d9c7a3")
 ## M2 Step 2 水电警示横幅（跳闸 / 过载保护缓冲）。
 const ALERT_HEIGHT: float = 20.0
 const ALERT_FONT_SIZE: int = 12
@@ -44,6 +78,8 @@ signal repair_requested
 signal undo_requested
 ## HUD 顶栏「名作图鉴」按钮被点击（由场景决定打开条件，仅运行中且未被阻塞时打开）。
 signal artwork_gallery_requested
+## 顶部「? 图解」玩法图解弹窗开合状态（场景据此暂停模拟/拦截底层点击）。
+signal gameplay_guide_toggled(open: bool)
 
 var _catalog: Dictionary = {}
 var _cycle: GameCycle = null
@@ -61,12 +97,18 @@ var _panel: Panel = null
 var _row: HBoxContainer = null
 var _toolbar_row: HBoxContainer = null
 var _main_button: Button = null
+var _main_button_styles: Array[StyleBoxFlat] = []
+var _main_button_pulse_time: float = 0.0
+var _main_cta_font: Font = null
+var _repair_button_styles: Array[StyleBoxFlat] = []
+var _repair_button_pulse_time: float = 0.0
 var _timer_toggle_button: Button = null
 var _repair_button: Button = null
 var _undo_button: Button = null
 var _artwork_gallery_button: Button = null
 const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
 const UkiyoTooltipButton = preload("res://scenes/ukiyo_tooltip_button.gd")
+const GameplayGuideOverlay = preload("res://scenes/gameplay_guide_overlay.gd")
 
 var _artwork_toast_panel: PanelContainer = null
 var _artwork_toast_label: RichTextLabel = null
@@ -103,6 +145,10 @@ var _dawn_flood_damaged: bool = false
 var _economy: ScrapEconomy = null
 var _tool_quote_specs: Dictionary = {}
 var _furniture_quote_specs: Dictionary = {}
+var _raw_furniture_entries: Dictionary = {}
+var _procedural_icons: Dictionary = {}
+## 独立 UI 图例贴图缓存（按路径缓存；不写入 _hud_icons，不参与 10 枚 HUD 图标计数）。
+var _ui_icon_overrides: Dictionary = {}
 var _last_quote_signature: String = ""
 ## 建造提示文本（只在白昼有意义）。
 var _hint_text: String = ""
@@ -160,11 +206,29 @@ var _dawn_details := ""
 ## 旧页签查询接口映射到左侧抽屉开合。
 var _grid: GridModel = null
 var _active_build_tab: String = "normal"
+var _build_tab_energy_btn: Button = null
 var _build_tab_normal_btn: Button = null
 var _build_tab_special_btn: Button = null
 var _special_tab_dot: ColorRect = null
 var _special_tab_has_new_unlock: bool = false
+var _energy_tab_dot: ColorRect = null
+var _energy_tab_has_new_unlock: bool = false
 var _known_blueprints: Dictionary = {}
+## 左侧双面板分类与排序真源：block_id -> "energy" / "crew"，以及面板内分组标题。
+var _panel_category: Dictionary = {}
+var _panel_group: Dictionary = {}
+var _panel_order_energy: Array[StringName] = []
+var _panel_order_crew: Array[StringName] = []
+var _energy_hint_enabled: bool = false
+var _crew_panel_header: Label = null
+## 顶部「? 玩法图解」常驻按钮与一页式速查弹窗。
+var _gameplay_guide_button: Button = null
+var _guide_overlay = null
+
+const ENERGY_GROUP_POWER: String = "能源供电"
+const ENERGY_GROUP_DRAIN: String = "排水与防滑"
+const ENERGY_GROUP_MISC: String = "机关与装饰"
+const ENERGY_GROUP_ORDER: Array[String] = ["能源供电", "排水与防滑", "机关与装饰"]
 
 
 ## 顶部状态与读数安全区。
@@ -232,6 +296,12 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_row.add_child(_wrap_label_with_icon(_scrap_label, "hud_icon_scrap"))
 	_row.add_child(_spirit_jade_label)
 
+	_gameplay_guide_button = _make_button("? 图解")
+	_gameplay_guide_button.name = "GameplayGuideButton"
+	_gameplay_guide_button.tooltip_text = "玩法图解：一页速查昼夜与胜负、船体结构、供电排水与常用按键（Esc 关闭）"
+	_gameplay_guide_button.pressed.connect(toggle_gameplay_guide)
+	_row.add_child(_gameplay_guide_button)
+
 	_timer_toggle_button = _make_button(_day_timer_text())
 	_timer_toggle_button.pressed.connect(_on_toggle_day_timer)
 	_row.add_child(_timer_toggle_button)
@@ -243,9 +313,11 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_row.add_child(_artwork_gallery_button)
 
 	_main_button = _make_button("跳过阶段")
+	_main_button.name = "MainPhaseButton"
 	_main_button.custom_minimum_size = Vector2(MAIN_BUTTON_MIN_WIDTH, 0.0)
 	_main_button.pressed.connect(_on_force_phase)
 	_row.add_child(_main_button)
+	_apply_main_cta_style()
 
 	EventBus.phase_changed.connect(_on_phase_changed)
 	EventBus.day_started.connect(_on_day_started)
@@ -344,7 +416,7 @@ func _special_base_label(meta: Dictionary, scrap_cost: int) -> String:
 
 func _special_details_text(meta: Dictionary, scrap_cost: int) -> String:
 	var power_line: String = str(meta.get("power_line", "")).strip_edges()
-	var desc_text: String = str(meta.get("desc_text", ""))
+	var desc_text: String = SpecialBuildDrawer.strip_redundant_power_text(str(meta.get("desc_text", "")), power_line)
 	var body_text: String = desc_text if power_line.is_empty() else ("%s\n%s" % [power_line, desc_text])
 	return "%s（%s · %s）\n花费：%d 废料 + %d 奉纳玉\n%s" % [
 		str(meta.get("full_title", "")), str(meta.get("size_text", "")), str(meta.get("cap_text", "")),
@@ -364,7 +436,9 @@ func _refresh_quote_labels_only() -> void:
 		var fspec: Dictionary = _furniture_quote_specs[bid_key] as Dictionary
 		var fbtn: Button = _furniture_buttons.get(bid_key, null) as Button
 		if fbtn != null:
-			fbtn.text = "%s%d" % [str(fspec.get("prefix", "")), _quote_cost(int(fspec.get("base", 0)))]
+			var fquoted: int = _quote_cost(int(fspec.get("base", 0)))
+			var fstate: String = _normal_furniture_state_text(bid_key as StringName, fspec, fquoted)
+			fbtn.text = "%s · %s%d" % [fstate, str(fspec.get("prefix", "")), fquoted]
 	for bid_var: Variant in _special_furniture_meta.keys():
 		var meta: Dictionary = _special_furniture_meta[bid_var] as Dictionary
 		if not meta.has("scrap_base"):
@@ -380,6 +454,95 @@ func refresh_build_quotes() -> void:
 	_refresh_quote_labels_only()
 	if drawer != null:
 		refresh_special_furniture_buttons()
+
+
+## 普通家具状态字（优先级：已达上限 → 未解锁 → 材料不足 → 可建）。
+func _normal_furniture_state_text(block_id: StringName, spec: Dictionary, quoted: int) -> String:
+	var placed: int = _count_placed_block_on_grid(block_id)
+	var max_n: int = int(spec.get("max_per_ship", 0))
+	if max_n > 0 and placed >= max_n:
+		return "已建 %d · 已达上限" % placed
+	var req_flag: String = str(spec.get("required_flag", "")).strip_edges()
+	if req_flag != "" and (_event_system == null or not _event_system.has_flag(req_flag)):
+		return "未解锁"
+	var affordable: bool = _economy.can_afford(quoted) if _economy != null else (_scrap >= quoted)
+	if not affordable:
+		return ("已建 %d · 材料不足" % placed) if placed else "材料不足"
+	return ("已建 %d · 可建" % placed) if placed else "可建"
+
+
+func _ensure_raw_furniture_entries() -> void:
+	if not _raw_furniture_entries.is_empty():
+		return
+	var blocks_data: Dictionary = BlockCatalog.furniture_data()
+	for list_key: String in ["blocks", "milestone_blocks"]:
+		var raw_blocks: Variant = blocks_data.get(list_key, [])
+		if raw_blocks is Array:
+			for entry_var: Variant in raw_blocks as Array:
+				if entry_var is Dictionary:
+					var e: Dictionary = entry_var as Dictionary
+					var eid: String = str(e.get("id", "")).strip_edges()
+					if eid != "":
+						_raw_furniture_entries[StringName(eid)] = e
+	var m2_cfg: Dictionary = ConfigLoader.load_dict("res://data/m2_config.json")
+	for entry_var: Variant in m2_cfg.get("blocks_extra", []) as Array:
+		if entry_var is Dictionary:
+			var e2: Dictionary = entry_var as Dictionary
+			var eid2: String = str(e2.get("id", "")).strip_edges()
+			if eid2 != "" and not _raw_furniture_entries.has(StringName(eid2)):
+				_raw_furniture_entries[StringName(eid2)] = e2
+
+
+## 能源与家具分组（纯元数据推导，零具体家具 ID）：能源供电 → 排水与防滑 → 机关与装饰。
+func _classify_energy_group(_block_id: StringName, definition: BlockDefinition, entry: Dictionary) -> String:
+	if definition != null and (definition.is_power_source or definition.interlock_reset_scope == "ship"):
+		return ENERGY_GROUP_POWER
+	if definition != null and definition.traits.has(FloodSystem.PUMP_TRAIT):
+		return ENERGY_GROUP_DRAIN
+	if bootstrap_traits_has_anti_slip(entry):
+		return ENERGY_GROUP_DRAIN
+	if definition != null and definition.passable and definition.speed_multiplier < 1.0:
+		return ENERGY_GROUP_DRAIN
+	return ENERGY_GROUP_MISC
+
+
+## 组内优先序：能源供电首推初始主电闸（main_breaker 词条）；排水与防滑首推单格抽水泵，其次双联泵等，最后防滑垫。
+func _energy_sort_priority(block_id: StringName) -> int:
+	var def: BlockDefinition = _catalog.get(block_id) as BlockDefinition
+	var group: String = str(_panel_group.get(block_id, ENERGY_GROUP_MISC))
+	if group == ENERGY_GROUP_POWER:
+		if def != null and def.traits.has(M2DeckOps.BREAKER_BOX_TRAIT):
+			return 0
+		return 1
+	if group == ENERGY_GROUP_DRAIN:
+		if def != null and def.traits.has(FloodSystem.PUMP_TRAIT):
+			return 0
+		return 2
+	return 0
+
+
+func _energy_sort_less(a: StringName, b: StringName) -> bool:
+	var pa: int = _energy_sort_priority(a)
+	var pb: int = _energy_sort_priority(b)
+	if pa != pb:
+		return pa < pb
+	var da: BlockDefinition = _catalog.get(a) as BlockDefinition
+	var db: BlockDefinition = _catalog.get(b) as BlockDefinition
+	var sa: int = da.size.x if da != null else 99
+	var sb: int = db.size.x if db != null else 99
+	if sa != sb:
+		return sa < sb
+	return str(a) < str(b)
+
+
+func bootstrap_traits_has_anti_slip(entry: Dictionary) -> bool:
+	var raw: Variant = entry.get("traits", [])
+	if raw is Array:
+		for trait_name: Variant in raw as Array:
+			var t: String = str(trait_name)
+			if t == "anti_slip" or t == "flood_walkway":
+				return true
+	return false
 
 
 func _quote_signature() -> String:
@@ -433,14 +596,15 @@ func enable_m2(config: Dictionary) -> void:
 	add_child(drawer)
 	move_child(drawer, _event_modal.get_index())
 
-	_build_tab_normal_btn = _make_button("收起蓝图  ‹")
-	_build_tab_normal_btn.name = "BuildTabNormal"
-	_build_tab_normal_btn.pressed.connect(func() -> void: set_build_tab("normal"))
-	drawer.cards.add_child(_build_tab_normal_btn)
-
-	_build_tab_special_btn = _make_button("特殊")
+	# 左侧两个平级一级入口：「能源与家具」与「船员特色设施」（互斥展开）。
+	_build_tab_energy_btn = _make_button("能源与家具")
+	_build_tab_energy_btn.name = "BuildTabEnergy"
+	_build_tab_energy_btn.pressed.connect(func() -> void: set_build_tab("normal" if _active_build_tab == "energy" else "energy"))
+	_build_tab_energy_btn.tooltip_text = "能源与家具：基础配电箱、抽水泵、吸水垫与通用机关装饰（数字键 1–6 映射保留）"
+	_build_tab_special_btn = _make_button("船员特色设施")
 	_build_tab_special_btn.name = "BuildTabSpecial"
-	_build_tab_special_btn.pressed.connect(func() -> void: set_build_tab("normal" if drawer.expanded else "special"))
+	_build_tab_special_btn.pressed.connect(func() -> void: set_build_tab("normal" if _active_build_tab == "special" else "special"))
+	_build_tab_special_btn.tooltip_text = "船员特色设施：各角色专属进化与奇观设施，在船船员的设施优先置顶"
 	_special_tab_dot = ColorRect.new()
 	_special_tab_dot.name = "SpecialTabDot"
 	_special_tab_dot.color = Color(1.0, 0.82, 0.25, 1.0)
@@ -453,56 +617,103 @@ func enable_m2(config: Dictionary) -> void:
 	_special_tab_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_special_tab_dot.visible = false
 	_build_tab_special_btn.add_child(_special_tab_dot)
-	drawer.add_child(_build_tab_special_btn)
-	drawer.move_child(_build_tab_special_btn, 0)
-	_build_tab_special_btn.custom_minimum_size.y = 34
-	_build_tab_special_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_energy_tab_dot = ColorRect.new()
+	_energy_tab_dot.name = "EnergyTabDot"
+	_energy_tab_dot.color = Color(1.0, 0.82, 0.25, 1.0)
+	_energy_tab_dot.size = Vector2(6.0, 6.0)
+	_energy_tab_dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_energy_tab_dot.offset_left = -7.0
+	_energy_tab_dot.offset_top = 2.0
+	_energy_tab_dot.offset_right = -1.0
+	_energy_tab_dot.offset_bottom = 8.0
+	_energy_tab_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_energy_tab_dot.visible = false
+	_build_tab_energy_btn.add_child(_energy_tab_dot)
+	drawer.set_entry_buttons(_build_tab_energy_btn, _build_tab_special_btn)
+	_build_tab_normal_btn = _build_tab_energy_btn
 
 	var furniture_costs: Dictionary = ConfigLoader.get_dict(build, "furniture")
 	var hull_config: Dictionary = ConfigLoader.get_dict(config, "hull")
 	_repair_cost = ConfigLoader.get_int(hull_config, "hull_repair_cost", 10)
 
+	_ensure_raw_furniture_entries()
+	# 非船体设备（吸水垫 / 抽水泵 / 配电箱等）不再进入底部栏，改归左侧「能源与家具」面板；数字快捷键映射保留。
 	var furniture_ids: Array = BuildController.selection_ids
 	for index: int in range(furniture_ids.size()):
 		var block_id: StringName = furniture_ids[index]
 		var definition: BlockDefinition = BlockCatalog.get_definition(_catalog, block_id)
-		if definition != null and definition.hide_from_build_bar:
+		if definition == null or definition.hide_from_build_bar:
 			continue
-		var name_text: String = definition.display_name if definition != null else str(block_id)
-		if definition != null and not definition.short_name.is_empty():
+		var name_text: String = definition.display_name
+		if not definition.short_name.is_empty():
 			name_text = definition.short_name
 		var furniture_cost: int = ConfigLoader.get_int(furniture_costs, str(block_id), 0)
-		var icon: String = "hud_icon_pump" if definition != null and definition.traits.has(FloodSystem.PUMP_TRAIT) else ""
 		var label_prefix: String = "[%d] %s · " % [index + 1, name_text]
-		_furniture_quote_specs[block_id] = {"prefix": label_prefix, "base": furniture_cost}
-		_add_furniture_button("%s%d" % [label_prefix, _quote_cost(furniture_cost)], block_id, icon)
-		var furniture_btn: Button = _furniture_buttons.get(block_id, null) as Button
-		if furniture_btn != null and definition != null:
-			var tip_lines := PackedStringArray([definition.build_tooltip_text()])
-			tip_lines.append("花费：%d 废料" % furniture_cost)
-			furniture_btn.tooltip_text = "\n".join(tip_lines)
+		var raw_entry: Dictionary = _raw_furniture_entries.get(block_id, {}) as Dictionary
+		var spec: Dictionary = {
+			"prefix": label_prefix,
+			"base": furniture_cost,
+			"block_id": block_id,
+			"max_per_ship": maxi(int(raw_entry.get("max_per_ship", raw_entry.get("max_count", 0))), 0),
+			"required_flag": str(raw_entry.get("required_flag", "")).strip_edges(),
+			"owner": &"",
+		}
+		_furniture_quote_specs[block_id] = spec
+		var quoted: int = _quote_cost(furniture_cost)
+		var state_text: String = _normal_furniture_state_text(block_id, spec, quoted)
+		var button: Button = _make_button("%s · %s%d" % [state_text, label_prefix, quoted], "", 26)
+		button.name = "Furniture_%s" % str(block_id)
+		button.mouse_filter = Control.MOUSE_FILTER_STOP
+		var icon_tex: Texture2D = _resolve_block_icon(definition, block_id, 26)
+		if icon_tex != null:
+			button.icon = icon_tex
+			button.expand_icon = true
+			button.add_theme_constant_override("icon_max_width", 26)
+			button.add_theme_constant_override("h_separation", 4)
+		var tip_lines := PackedStringArray([definition.build_tooltip_text()])
+		tip_lines.append("花费：%d 废料" % furniture_cost)
+		tip_lines.append("左侧【能源与家具】 · 数字键 %d 快速选中" % (index + 1))
+		button.tooltip_text = "\n".join(tip_lines)
+		button.pressed.connect(func() -> void:
+			EventBus.block_selection_requested.emit(block_id)
+			set_build_tab("normal"))
+		_furniture_buttons[block_id] = button
+		_panel_category[block_id] = "energy"
+		_panel_group[block_id] = _classify_energy_group(block_id, definition, raw_entry)
 
-	# 建造工具：按钮末尾字母提示快捷键，标价统一走 quote_build_cost。
+	# 底部栏只保留船体骨架与编辑工具；每个按钮均带图标与直白悬停说明。
 	var key_labels: Array = BuildController.TOOL_KEY_LABELS
+	var cost_partition: int = int(build.get("build_partition", 3))
+	var cost_cantilever: int = ConfigLoader.get_int(build, "build_cantilever", 4)
 	_add_quoted_tool_button("扩建", "起·%s" % key_labels[0], cost_expand, BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
+	_tool_buttons[BuildController.BuildMode.EXPAND_DECK].tooltip_text = "扩建：扩大甲板列数，同时解锁更多空余船员席位（起价 %d 废料）" % cost_expand
 	_add_quoted_tool_button("梯子", "·%s" % key_labels[1], cost_ladder, BuildController.BuildMode.BUILD_LADDER, "hud_icon_ladder")
+	_tool_buttons[BuildController.BuildMode.BUILD_LADDER].tooltip_text = "梯子：连接上下楼层的垂直通道，供主角与同伴攀爬通行（%d 废料）" % cost_ladder
 	_add_quoted_tool_button("上层", "起·%s" % key_labels[2], cost_upper, BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
-	_add_tool_button("楼板·%s" % key_labels[3], BuildController.BuildMode.TOGGLE_FLOOR)
-	_tool_buttons[BuildController.BuildMode.TOGGLE_FLOOR].tooltip_text = "点击上下舱之间的接缝，拆开或补回楼板"
-	_add_quoted_tool_button("薄墙", "·%s" % key_labels[5], int(build.get("build_partition", 3)), BuildController.BuildMode.BUILD_PARTITION)
-	_tool_buttons[BuildController.BuildMode.BUILD_PARTITION].tooltip_text = "薄水密隔墙 · 人可通行，水不通过。用拆除工具点击接缝拆下"
-	_add_quoted_tool_button("平台", "·%s" % key_labels[4], cost_platform, BuildController.BuildMode.BUILD_PLATFORM)
-	_add_quoted_tool_button("挑台", "·%s" % key_labels[7], ConfigLoader.get_int(build, "build_cantilever", 4),
-		BuildController.BuildMode.CANTILEVER)
-	_add_tool_button("拆除[%s]" % key_labels[6], BuildController.BuildMode.REMOVE)
-
+	_tool_buttons[BuildController.BuildMode.BUILD_UPPER].tooltip_text = "上层：在现有甲板之上加盖新一层舱室，扩展布局空间（起价 %d 废料）" % cost_upper
+	_add_tool_button("楼板·%s" % key_labels[3], BuildController.BuildMode.TOGGLE_FLOOR, "hud_icon_floor")
+	_tool_buttons[BuildController.BuildMode.TOGGLE_FLOOR].tooltip_text = "楼板：拆开或补回上下舱之间的楼板，决定垂直通行与积水阻隔（免费切换）"
+	_add_quoted_tool_button("薄墙", "·%s" % key_labels[5], cost_partition, BuildController.BuildMode.BUILD_PARTITION, "tool_partition")
+	_tool_buttons[BuildController.BuildMode.BUILD_PARTITION].tooltip_text = "薄墙：隔出水密分舱，限制单侧积水蔓延；人可通行，水不通过（%d 废料）" % cost_partition
+	_add_quoted_tool_button("平台", "·%s" % key_labels[4], cost_platform, BuildController.BuildMode.BUILD_PLATFORM, "tool_platform")
+	_tool_buttons[BuildController.BuildMode.BUILD_PLATFORM].tooltip_text = "平台：在舱内架设高架平台，供角色站立与通行（%d 废料）" % cost_platform
+	_add_quoted_tool_button("挑台", "·%s" % key_labels[7], cost_cantilever, BuildController.BuildMode.CANTILEVER, "tool_cantilever")
+	_tool_buttons[BuildController.BuildMode.CANTILEVER].tooltip_text = "挑台：从船体外缘向外挑出的悬空甲板，不占室内分舱（%d 废料）" % cost_cantilever
 	_undo_button = _make_button("撤销 [Ctrl+Z]", "hud_icon_undo", HUD_TOOLBAR_ICON_SIZE)
 	_undo_button.name = "UndoButton"
 	_undo_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_undo_button.pressed.connect(func() -> void: undo_requested.emit())
 	_toolbar_row.add_child(_undo_button)
 
-	_repair_button = _make_button("修补船体 (%d)" % _repair_cost)
+	# 底栏右侧操作分区：用明显间距把【拆除】【修补船体】从船体结构按钮与撤销中隔开。
+	_add_toolbar_spacer(TOOLBAR_SECTION_SPACER, "ToolbarActionSpacer")
+	_add_tool_button("拆除[%s]" % key_labels[6], BuildController.BuildMode.REMOVE, "tool_remove")
+	_tool_buttons[BuildController.BuildMode.REMOVE].tooltip_text = "拆除：拆除光标下的设施/结构；或白昼空手右键直接拆除，100% 返还废料（设施/家具）"
+	_apply_remove_button_style(_tool_buttons[BuildController.BuildMode.REMOVE], false)
+
+	_repair_button = _make_button("修补船体 (%d)" % _repair_cost, "tool_repair", HUD_TOOLBAR_ICON_SIZE)
+	_repair_button.name = "RepairButton"
+	_repair_button.tooltip_text = "修补船体：消耗 %d 废料恢复 1 点船体" % _repair_cost
 	_repair_button.pressed.connect(func() -> void: repair_requested.emit())
 	_toolbar_row.add_child(_repair_button)
 	_refresh_repair_button()
@@ -510,6 +721,142 @@ func enable_m2(config: Dictionary) -> void:
 	_refresh_toolbar_highlights()
 	_build_special_furniture_row(furniture_costs)
 	refresh_special_furniture_buttons()
+
+
+## 底栏分区占位（仅拉出视觉间距，不拦截鼠标、不计入 Button 列表）。
+func _add_toolbar_spacer(width: float, node_name: String) -> Control:
+	var spacer := Control.new()
+	spacer.name = node_name
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.custom_minimum_size = Vector2(width, 0.0)
+	spacer.size_flags_vertical = Control.SIZE_FILL
+	_toolbar_row.add_child(spacer)
+	return spacer
+
+
+## 主推进按钮（进入黑夜 / 下一天）：浮世绘朱红底 + 亮金描边 + 白色粗体字，明显区别于深蓝常规按钮。
+func _apply_main_cta_style() -> void:
+	if _main_button == null:
+		return
+	if _main_cta_font == null and ResourceLoader.exists(MAIN_CTA_FONT_PATH):
+		_main_cta_font = load(MAIN_CTA_FONT_PATH) as Font
+	if _main_cta_font != null:
+		_main_button.add_theme_font_override("font", _main_cta_font)
+	_main_button_styles.clear()
+	var bgs: Dictionary = {
+		"normal": MAIN_CTA_BG,
+		"hover": MAIN_CTA_BG_HOVER,
+		"pressed": MAIN_CTA_BG_PRESSED,
+		"disabled": MAIN_CTA_BG_DISABLED,
+		"focus": MAIN_CTA_BG,
+		"hover_pressed": MAIN_CTA_BG_PRESSED,
+	}
+	for state: String in bgs:
+		var box: StyleBoxFlat = StyleBoxFlat.new()
+		box.bg_color = bgs[state] as Color
+		box.border_color = MAIN_CTA_BORDER
+		box.set_border_width_all(2)
+		box.set_corner_radius_all(3)
+		box.content_margin_left = 7.0
+		box.content_margin_right = 7.0
+		box.content_margin_top = 1.0
+		box.content_margin_bottom = 1.0
+		_main_button.add_theme_stylebox_override(state, box)
+		_main_button_styles.append(box)
+	for color_key: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color",
+			"font_hover_pressed_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+		_main_button.add_theme_color_override(color_key, MAIN_CTA_TEXT)
+	_main_button.add_theme_color_override("font_disabled_color", Color(0.90, 0.78, 0.72, 0.92))
+
+
+## 底栏【拆除[X]】：暗铁/锈红警示色调，选中时进一步提亮，和普通深蓝建材按钮拉开差异。
+func _apply_remove_button_style(button: Button, active: bool) -> void:
+	if button == null:
+		return
+	var bgs: Dictionary = {
+		"normal": REMOVE_BG_ACTIVE if active else REMOVE_BG,
+		"hover": Color("a8412c") if active else REMOVE_BG_HOVER,
+		"pressed": REMOVE_BG_PRESSED,
+		"disabled": Color("2b2220"),
+		"focus": REMOVE_BG_ACTIVE if active else REMOVE_BG,
+		"hover_pressed": REMOVE_BG_PRESSED,
+	}
+	for state: String in bgs:
+		var box: StyleBoxFlat = StyleBoxFlat.new()
+		box.bg_color = bgs[state] as Color
+		box.border_color = REMOVE_BORDER_ACTIVE if active else REMOVE_BORDER
+		box.set_border_width_all(2 if active else 1)
+		box.set_corner_radius_all(2)
+		box.content_margin_left = BUTTON_MARGIN_X
+		box.content_margin_right = BUTTON_MARGIN_X
+		box.content_margin_top = BUTTON_MARGIN_Y
+		box.content_margin_bottom = BUTTON_MARGIN_Y
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override("font_color", Color.WHITE if active else REMOVE_TEXT)
+	button.add_theme_color_override("font_hover_color", Color("fff3ea"))
+	button.add_theme_color_override("font_pressed_color", Color("ffe8dc"))
+	button.add_theme_color_override("font_focus_color", Color.WHITE if active else REMOVE_TEXT)
+	button.add_theme_color_override("font_disabled_color", Color(0.66, 0.56, 0.52, 0.85))
+
+
+## 底栏【修补船体】：受损且废料足够时暖金/工具橙高亮；满血或不可修时保持低调常态。
+func _apply_repair_button_style(ready: bool) -> void:
+	if _repair_button == null:
+		return
+	_repair_button_styles.clear()
+	var bgs: Dictionary = {
+		"normal": REPAIR_READY_BG if ready else REPAIR_IDLE_BG,
+		"hover": REPAIR_READY_BG_HOVER if ready else REPAIR_IDLE_BG_HOVER,
+		"pressed": REPAIR_READY_BG_PRESSED if ready else REPAIR_IDLE_BG_PRESSED,
+		"disabled": REPAIR_READY_BG_PRESSED.darkened(0.35) if ready else REPAIR_IDLE_BG_DISABLED,
+		"focus": REPAIR_READY_BG if ready else REPAIR_IDLE_BG,
+		"hover_pressed": REPAIR_READY_BG_PRESSED if ready else REPAIR_IDLE_BG_PRESSED,
+	}
+	for state: String in bgs:
+		var box: StyleBoxFlat = StyleBoxFlat.new()
+		box.bg_color = bgs[state] as Color
+		box.border_color = REPAIR_READY_BORDER if ready else REPAIR_IDLE_BORDER
+		box.set_border_width_all(2 if ready else 1)
+		box.set_corner_radius_all(2)
+		box.content_margin_left = BUTTON_MARGIN_X
+		box.content_margin_right = BUTTON_MARGIN_X
+		box.content_margin_top = BUTTON_MARGIN_Y
+		box.content_margin_bottom = BUTTON_MARGIN_Y
+		_repair_button.add_theme_stylebox_override(state, box)
+		_repair_button_styles.append(box)
+	var text_color: Color = REPAIR_READY_TEXT if ready else REPAIR_IDLE_TEXT
+	_repair_button.add_theme_color_override("font_color", text_color)
+	_repair_button.add_theme_color_override("font_hover_color", Color.WHITE if ready else Color("f2e2c2"))
+	_repair_button.add_theme_color_override("font_pressed_color", Color("ffe9c4"))
+	_repair_button.add_theme_color_override("font_focus_color", text_color)
+	_repair_button.add_theme_color_override("font_disabled_color", Color(0.58, 0.54, 0.48, 0.85))
+
+
+## 主推进按钮白昼呼吸边框 + 修补按钮就绪轻呼吸（只改描边色，不改布局/尺寸）。
+func _tick_core_button_pulses(delta: float) -> void:
+	var day_phase: bool = _phase == GameCycle.Phase.DAY
+	if _main_button != null and not _main_button_styles.is_empty():
+		if day_phase and _main_button.visible:
+			_main_button_pulse_time = fmod(_main_button_pulse_time + maxf(delta, 0.0), TAU)
+			var glow: float = 0.5 + 0.5 * sin(_main_button_pulse_time * 2.6)
+			var border_col: Color = MAIN_CTA_BORDER.lerp(MAIN_CTA_BORDER_PEAK, glow)
+			for box: StyleBoxFlat in _main_button_styles:
+				box.border_color = border_col
+		else:
+			_main_button_pulse_time = 0.0
+			for box: StyleBoxFlat in _main_button_styles:
+				box.border_color = MAIN_CTA_BORDER
+	if _repair_button != null and not _repair_button_styles.is_empty():
+		if is_repair_prompt_active():
+			_repair_button_pulse_time = fmod(_repair_button_pulse_time + maxf(delta, 0.0), TAU)
+			var repair_glow: float = 0.5 + 0.5 * sin(_repair_button_pulse_time * 3.0)
+			var repair_border: Color = REPAIR_READY_BORDER.lerp(REPAIR_READY_BORDER_PEAK, repair_glow)
+			for box: StyleBoxFlat in _repair_button_styles:
+				box.border_color = repair_border
+		else:
+			_repair_button_pulse_time = 0.0
+			for box: StyleBoxFlat in _repair_button_styles:
+				box.border_color = REPAIR_IDLE_BORDER
 
 
 ## 带报价的建造工具按钮：记录原价基准，标价由 quote_build_cost 生成。
@@ -553,7 +900,8 @@ func _make_button(text: String, icon_key: String = "", icon_px: int = HUD_TOOLBA
 			button.expand_icon = true
 			button.add_theme_constant_override("icon_max_width", icon_px)
 			button.add_theme_constant_override("h_separation", 1)
-			_hud_icons[icon_key] = icon_tex
+			if not icon_key.begins_with("tool_"):
+				_hud_icons[icon_key] = icon_tex
 	_apply_compact_style(button)
 	return button
 
@@ -630,12 +978,35 @@ func get_main_button_right_edge() -> float:
 	return _main_button.get_global_rect().end.x
 
 
+## 主推进按钮引用（自检用）。
+func get_main_phase_button() -> Button:
+	return _main_button
+
+
+## 修补船体按钮引用（自检用）。
+func get_repair_button() -> Button:
+	return _repair_button
+
+
+## 修补船体“就绪提示”状态：白昼、船体受损且废料足够。
+func is_repair_prompt_active() -> bool:
+	return _phase == GameCycle.Phase.DAY and _hull_max > 0 and _hull < _hull_max and _scrap >= _repair_cost
+
+
+## 底栏分区占位节点（自检用）。
+func get_toolbar_action_spacer() -> Control:
+	if _toolbar_row == null:
+		return null
+	return _toolbar_row.get_node_or_null("ToolbarActionSpacer") as Control
+
+
 ## 修船按钮可用性：只有白昼、船体未满、废料够时才亮。
 func _refresh_repair_button() -> void:
 	if _repair_button == null:
 		return
-	var can_repair: bool = _phase == GameCycle.Phase.DAY and _hull < _hull_max and _scrap >= _repair_cost
+	var can_repair: bool = is_repair_prompt_active()
 	_repair_button.disabled = not can_repair
+	_apply_repair_button_style(can_repair)
 	if _hull >= _hull_max:
 		_repair_button.tooltip_text = "船体已满，无需修补"
 	elif _scrap < _repair_cost:
@@ -652,14 +1023,14 @@ func is_repair_enabled() -> bool:
 
 
 func _process(delta: float) -> void:
-	if _cycle != null and _timer_label != null:
-		_timer_label.text = "倒计时 %d s" % ceili(_cycle.time_left)
+	_refresh_timer_label()
 	if _crew_strip != null and _crew_strip.visible:
 		_crew_strip.refresh_status_dots()
 	_tick_weather_warning(delta)
 	_tick_artwork_toast(delta)
 	_tick_breach_notice(delta)
 	_sync_quotes_if_changed()
+	_tick_core_button_pulses(delta)
 
 
 ## 轻量非模态 Toast：非首次获得名作时无打断提示，不占模态锁、不拦输入。
@@ -807,7 +1178,70 @@ func _load_hud_art() -> void:
 func _get_hud_icon(key: String) -> Texture2D:
 	if _art_lib == null:
 		_load_hud_art()
-	return _art_lib.get_texture(key) if _art_lib != null else null
+	var tex: Texture2D = _art_lib.get_texture(key) if _art_lib != null else null
+	if tex != null:
+		return tex
+	if key.begins_with("tool_"):
+		return _make_procedural_icon(key)
+	return null
+
+
+## 简洁程序图标（18×18 像素绘制，不新增外部美术资产）：平台 / 挑台 / 拆除 / 修补 / 通用块。
+func _make_procedural_icon(key: String) -> Texture2D:
+	if _procedural_icons.has(key):
+		return _procedural_icons[key] as Texture2D
+	var size: int = 18
+	var img: Image = Image.create(size, size, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.0, 0.0, 0.0, 0.0))
+	match key:
+		"tool_platform":
+			for y: int in range(7, 11):
+				for x: int in range(2, 16):
+					img.set_pixel(x, y, Color(0.78, 0.58, 0.34, 1.0))
+			for y: int in range(11, 16):
+				for x: int in [4, 5, 12, 13]:
+					img.set_pixel(x, y, Color(0.55, 0.42, 0.26, 1.0))
+		"tool_cantilever":
+			for y: int in range(3, 16):
+				for x: int in range(2, 4):
+					img.set_pixel(x, y, Color(0.45, 0.36, 0.28, 1.0))
+			for y: int in range(6, 10):
+				for x: int in range(4, 16):
+					img.set_pixel(x, y, Color(0.80, 0.60, 0.36, 1.0))
+			for i: int in range(0, 6):
+				var bx: int = 4 + i
+				var by: int = 15 - i
+				if bx >= 0 and bx < size and by >= 0 and by < size:
+					img.set_pixel(bx, by, Color(0.62, 0.48, 0.30, 1.0))
+		"tool_partition":
+			for y: int in range(2, 16):
+				if y % 3 == 0:
+					continue
+				for x: int in [7, 8, 9, 10]:
+					img.set_pixel(x, y, Color(0.78, 0.74, 0.62, 1.0))
+		"tool_remove":
+			for i: int in range(15):
+				for t: int in range(2):
+					var a: int = 4 + i + t
+					if a >= 0 and a < size:
+						if 3 + i < size:
+							img.set_pixel(a, 3 + i, Color(0.96, 0.32, 0.28, 1.0))
+						if 14 - i >= 0:
+							img.set_pixel(a, 14 - i, Color(0.96, 0.32, 0.28, 1.0))
+		"tool_repair":
+			for y: int in range(7, 11):
+				for x: int in range(3, 15):
+					img.set_pixel(x, y, Color(0.45, 0.92, 0.55, 1.0))
+			for y: int in range(3, 15):
+				for x: int in range(7, 11):
+					img.set_pixel(x, y, Color(0.45, 0.92, 0.55, 1.0))
+		_:
+			for y: int in range(4, 14):
+				for x: int in range(4, 14):
+					img.set_pixel(x, y, Color(0.66, 0.70, 0.78, 1.0))
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_procedural_icons[key] = tex
+	return tex
 
 
 func _make_paper_panel_style(
@@ -889,6 +1323,13 @@ func _on_day_started(day_index: int) -> void:
 func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 	_phase = new_phase
 	_phase_label.text = _phase_text(new_phase)
+	# 进入黑夜/结算自动收起左侧两张建造面板。
+	if new_phase != GameCycle.Phase.DAY:
+		_active_build_tab = "normal"
+		if drawer != null:
+			drawer.set_active_tab("normal")
+		if _guide_overlay != null and _guide_overlay.visible:
+			close_gameplay_guide()
 	_update_main_button_text()
 	if new_phase != GameCycle.Phase.SUMMARY:
 		_dawn_summary_active = false
@@ -951,7 +1392,10 @@ func _refresh_toolbar_highlights() -> void:
 		if btn == null or not is_instance_valid(btn):
 			continue
 		var active: bool = (_current_build_mode == m)
-		var bg: Color = Color(0.58, 0.16, 0.16, 1.0) if m == BuildController.BuildMode.REMOVE else Color(0.20, 0.38, 0.58, 1.0)
+		if m == BuildController.BuildMode.REMOVE:
+			_apply_remove_button_style(btn, active)
+			continue
+		var bg: Color = Color(0.20, 0.38, 0.58, 1.0)
 		_apply_compact_style(btn, active, bg)
 	for id_key: Variant in _furniture_buttons.keys():
 		var bid: StringName = id_key as StringName
@@ -1077,6 +1521,8 @@ func _on_spirit_jade_changed(current_jade: int, _delta: int, _reason: StringName
 	_spirit_jade = maxi(current_jade, 0)
 	if _spirit_jade_label != null:
 		_spirit_jade_label.text = "奉纳玉 %d" % _spirit_jade
+	if drawer != null and _toolbar_row != null:
+		refresh_special_furniture_buttons()
 
 
 func _on_event_toast(message: String, _event_id: StringName) -> void:
@@ -1281,7 +1727,28 @@ func _on_toggle_day_timer() -> void:
 	_cycle.set_day_timer_enabled(not _cycle.is_day_timer_enabled())
 	if _timer_toggle_button != null:
 		_timer_toggle_button.text = _day_timer_text()
+	_refresh_timer_label()
 	_update_main_button_text()
+
+
+## 顶栏时间文案：手动白昼不再显示「倒计时 XX s」，改为「不限时」；限时模式/夜间/结算照常显示倒计时。
+func _refresh_timer_label() -> void:
+	if _cycle == null or _timer_label == null:
+		return
+	if _cycle.phase == GameCycle.Phase.DAY and not _cycle.is_day_timer_enabled():
+		_timer_label.text = "不限时"
+	else:
+		_timer_label.text = "倒计时 %d s" % ceili(_cycle.time_left)
+
+
+## 当前顶栏时间文案（自检与调试用）。
+func get_timer_label_text() -> String:
+	return _timer_label.text if _timer_label != null else ""
+
+
+## 当前白昼计时开关文案（自检与调试用）。
+func get_day_timer_toggle_text() -> String:
+	return _timer_toggle_button.text if _timer_toggle_button != null else ""
 
 
 func _day_timer_text() -> String:
@@ -1303,6 +1770,12 @@ func _update_main_button_text() -> void:
 			_main_button.text = ""
 		_:
 			_main_button.text = "下一天"
+	if _main_button_styles.is_empty():
+		_apply_main_cta_style()
+	if _cycle.phase != GameCycle.Phase.DAY:
+		_main_button_pulse_time = 0.0
+		for box: StyleBoxFlat in _main_button_styles:
+			box.border_color = MAIN_CTA_BORDER
 
 
 func _on_force_phase() -> void:
@@ -1366,7 +1839,9 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 		M2DeckOps.ERR_NO_TARGET:
 			return "无可拆除目标"
 		M2DeckOps.ERR_BREAKER_BOX:
-			return "此处无法拆除"
+			return "关键设施保护：当前不可拆除"
+		M2DeckOps.ERR_KEY_FACILITY_PROTECTED:
+			return "关键设施保护：当前不可拆除"
 		M2DeckOps.ERR_NOT_INTERIOR:
 			return "只能建在已建成舱室内"
 		M2DeckOps.ERR_OUTER_BOUNDARY:
@@ -1802,7 +2277,7 @@ func get_dawn_jade_reward_text() -> String:
 
 
 func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
-	if _toolbar_row == null or not _special_furniture_meta.is_empty():
+	if _toolbar_row == null or not _special_furniture_meta.is_empty() or drawer == null:
 		return
 
 	var blocks_data: Dictionary = BlockCatalog.furniture_data()
@@ -1811,6 +2286,12 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var raw_blocks: Variant = blocks_data.get(list_key, [])
 		if raw_blocks is Array:
 			entries.append_array(raw_blocks as Array)
+	var energy_ids: Array[StringName] = []
+	var crew_ids: Array[StringName] = []
+	for bid_key: Variant in _furniture_quote_specs.keys():
+		var normal_id: StringName = bid_key as StringName
+		if _furniture_buttons.has(normal_id) and str(_panel_category.get(normal_id, "")) == "energy" and not energy_ids.has(normal_id):
+			energy_ids.append(normal_id)
 	for entry_var: Variant in entries:
 		if not (entry_var is Dictionary):
 			continue
@@ -1859,13 +2340,12 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var btn: Button = _make_button(base_label, "", 22)
 		btn.name = "SpecialFurniture_%s" % id_str
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
-		if art_key != "" and _art_lib != null and _art_lib.has_entry(art_key):
-			var icon_tex: Texture2D = _art_lib.get_texture(art_key)
-			if icon_tex != null:
-				btn.icon = icon_tex
-				btn.expand_icon = true
-				btn.add_theme_constant_override("icon_max_width", 54)
-				btn.add_theme_constant_override("h_separation", 2)
+		var icon_tex: Texture2D = _resolve_block_icon(def, bid, 54)
+		if icon_tex != null:
+			btn.icon = icon_tex
+			btn.expand_icon = true
+			btn.add_theme_constant_override("icon_max_width", 54)
+			btn.add_theme_constant_override("h_separation", 2)
 		btn.tooltip_text = _special_details_text(meta_seed, quoted_scrap)
 		var base_theme: Theme = ThemeDB.get_project_theme()
 		var tt_theme: Theme = base_theme.duplicate() if base_theme != null else Theme.new()
@@ -1874,11 +2354,15 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		btn.pressed.connect(func() -> void:
 			EventBus.block_selection_requested.emit(bid)
 			set_build_tab("normal"))
-		drawer.add_card(btn)
 		_furniture_buttons[bid] = btn
+		var owner_id: StringName = StringName(BlockCatalog.owner(entry))
+		var category: String = "crew" if owner_id != &"" else "energy"
+		var group: String = "" if category == "crew" else _classify_energy_group(bid, def, entry)
+		_panel_category[bid] = category
+		_panel_group[bid] = group
 		var meta: Dictionary = meta_seed.duplicate(true)
 		meta["art_key"] = art_key
-		meta["owner"] = StringName(BlockCatalog.owner(entry))
+		meta["owner"] = owner_id
 		meta["required_flag"] = req_flag
 		meta["max_per_ship"] = max_per_ship
 		meta["base_label"] = base_label
@@ -1888,14 +2372,167 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		meta["power_line"] = power_line
 		meta["quote"] = def.unlock_quote if def != null else ""
 		meta["scrap_cost"] = quoted_scrap
+		meta["category"] = category
+		meta["group"] = group
 		_special_furniture_meta[bid] = meta
+		if category == "crew":
+			crew_ids.append(bid)
+		else:
+			energy_ids.append(bid)
+	_populate_energy_panel(energy_ids)
+	_populate_crew_panel(crew_ids)
+
+
+func _populate_energy_panel(entries: Array[StringName]) -> void:
+	if drawer == null:
+		return
+	var grouped: Dictionary = {}
+	for bid: StringName in entries:
+		var g: String = str(_panel_group.get(bid, ENERGY_GROUP_MISC))
+		if not ENERGY_GROUP_ORDER.has(g):
+			g = ENERGY_GROUP_MISC
+		_panel_group[bid] = g
+		if not grouped.has(g):
+			grouped[g] = []
+		(grouped[g] as Array).append(bid)
+	_panel_order_energy.clear()
+	for g: String in ENERGY_GROUP_ORDER:
+		if not grouped.has(g):
+			continue
+		var list: Array = grouped[g]
+		list.sort_custom(func(a: StringName, b: StringName) -> bool:
+			return _energy_sort_less(a, b))
+		drawer.add_section_header(drawer.energy_cards, g)
+		for bid_val: Variant in list:
+			var bid: StringName = bid_val as StringName
+			var btn: Button = _furniture_buttons.get(bid, null) as Button
+			if btn == null:
+				continue
+			drawer.add_card_to(drawer.energy_cards, btn, 62.0)
+			_panel_order_energy.append(bid)
+
+
+func _populate_crew_panel(entries: Array[StringName]) -> void:
+	if drawer == null:
+		return
+	_panel_order_crew.clear()
+	var sorted: Array[StringName] = _sorted_crew_ids(entries)
+	if _crew_panel_header == null:
+		_crew_panel_header = Label.new()
+		_crew_panel_header.name = "CrewPanelHeader"
+		_crew_panel_header.text = "在船船员的专属设施优先置顶"
+		_crew_panel_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_crew_panel_header.add_theme_font_size_override("font_size", 12)
+		_crew_panel_header.add_theme_color_override("font_color", Color("d6c49c"))
+		drawer.crew_cards.add_child(_crew_panel_header)
+	for bid: StringName in sorted:
+		var btn: Button = _furniture_buttons.get(bid, null) as Button
+		if btn == null:
+			continue
+		drawer.add_card_to(drawer.crew_cards, btn, 88.0)
+		_panel_order_crew.append(bid)
+
+
+func _sorted_crew_ids(ids: Array) -> Array[StringName]:
+	var sorted: Array[StringName] = []
+	for value: Variant in ids:
+		sorted.append(value as StringName)
+	sorted.sort_custom(func(a: StringName, b: StringName) -> bool:
+		return _crew_sort_less(a, b))
+	return sorted
+
+
+func _crew_sort_less(a: StringName, b: StringName) -> bool:
+	var oa: bool = _is_owner_onboard(a)
+	var ob: bool = _is_owner_onboard(b)
+	if oa != ob:
+		return oa
+	var ma: Dictionary = _special_furniture_meta.get(a, {}) as Dictionary
+	var mb: Dictionary = _special_furniture_meta.get(b, {}) as Dictionary
+	var sa: String = "%s|%s" % [str(ma.get("owner", "")), str(a)]
+	var sb: String = "%s|%s" % [str(mb.get("owner", "")), str(b)]
+	return sa < sb
+
+
+func _is_owner_onboard(bid: StringName) -> bool:
+	if _crew_system == null:
+		return false
+	var meta: Dictionary = _special_furniture_meta.get(bid, {}) as Dictionary
+	var owner: StringName = meta.get("owner", &"") as StringName
+	return owner != &"" and _crew_system.is_onboard(owner)
+
+
+func _reorder_crew_cards() -> void:
+	if drawer == null or drawer.crew_cards == null or _panel_order_crew.is_empty():
+		return
+	var sorted: Array[StringName] = _sorted_crew_ids(_panel_order_crew)
+	if _crew_panel_header != null and _crew_panel_header.get_parent() == drawer.crew_cards:
+		drawer.crew_cards.move_child(_crew_panel_header, 0)
+	var idx: int = 1 if _crew_panel_header != null else 0
+	for bid: StringName in sorted:
+		var btn: Button = _furniture_buttons.get(bid, null) as Button
+		if btn != null and btn.get_parent() == drawer.crew_cards:
+			drawer.crew_cards.move_child(btn, idx)
+			idx += 1
+	_panel_order_crew = sorted
+
+
+## 复用现有贴图/图标；缺图时回退程序小图标（不新增外部美术资产）。
+func _load_ui_icon_override(path: String) -> Texture2D:
+	if _ui_icon_overrides.has(path):
+		return _ui_icon_overrides[path] as Texture2D
+	var tex: Texture2D = null
+	if ResourceLoader.exists(path, "Texture2D"):
+		var res: Resource = load(path)
+		if res is Texture2D:
+			tex = res as Texture2D
+	_ui_icon_overrides[path] = tex
+	return tex
+
+
+func _resolve_block_icon(definition: BlockDefinition, block_id: StringName, _icon_px: int) -> Texture2D:
+	# 吸水垫：卡片图例只换新编织草垫图标；局内甲板贴图仍走 manifest 的 art_manifest 旧图。
+	if block_id == &"mat_2x1":
+		var mat_icon: Texture2D = _load_ui_icon_override(MAT_2X1_ICON_PATH)
+		if mat_icon != null:
+			# 保留既有 hud_icon_water 在 _hud_icons 中的原资源注册（Batch3 10 枚 HUD 图标自检口径不变）。
+			if not _hud_icons.has("hud_icon_water"):
+				var legacy_water_icon: Texture2D = _get_hud_icon("hud_icon_water")
+				if legacy_water_icon != null:
+					_hud_icons["hud_icon_water"] = legacy_water_icon
+			return mat_icon
+	if definition != null and definition.art_key != "" and _art_lib != null and _art_lib.has_entry(definition.art_key):
+		var art_tex: Texture2D = _art_lib.get_texture(definition.art_key)
+		if art_tex != null:
+			return art_tex
+	var fallback_key: String = "tool_generic"
+	if definition != null and definition.traits.has(FloodSystem.PUMP_TRAIT):
+		fallback_key = "hud_icon_pump"
+	elif definition != null and definition.is_power_source:
+		fallback_key = "hud_icon_power"
+	elif definition != null and definition.passable and definition.speed_multiplier < 1.0:
+		fallback_key = "hud_icon_water"
+	elif definition != null and definition.wall_mounted:
+		fallback_key = "hud_icon_partition"
+	var fallback_tex: Texture2D = _get_hud_icon(fallback_key)
+	if fallback_tex != null and not fallback_key.begins_with("tool_"):
+		_hud_icons[fallback_key] = fallback_tex
+	return fallback_tex
 
 
 func set_build_tab(tab_name: String) -> void:
-	var clean: String = "special" if tab_name == "special" else "normal"
+	var clean: String = "normal"
+	if tab_name == "special":
+		clean = "special"
+	elif tab_name == "energy":
+		clean = "energy"
 	_active_build_tab = clean
 	if clean == "special":
 		_special_tab_has_new_unlock = false
+	elif clean == "energy":
+		_energy_tab_has_new_unlock = false
+	if drawer != null:
+		drawer.set_active_tab(clean)
 	refresh_special_furniture_buttons()
 
 
@@ -1904,7 +2541,31 @@ func get_build_tab() -> String:
 
 
 func get_build_tab_button(tab_name: String) -> Button:
-	return _build_tab_special_btn if tab_name == "special" else _build_tab_normal_btn
+	if tab_name == "special":
+		return _build_tab_special_btn
+	if tab_name == "energy":
+		return _build_tab_energy_btn
+	return _build_tab_energy_btn
+
+
+func get_energy_entry_button() -> Button:
+	return _build_tab_energy_btn
+
+
+func get_crew_entry_button() -> Button:
+	return _build_tab_special_btn
+
+
+func is_energy_tab_dot_visible() -> bool:
+	return _energy_tab_dot != null and _energy_tab_dot.visible
+
+
+## 高亮左侧「能源与家具」入口（新档第 1 天引导找电源/水泵用）。
+func set_build_menu_energy_hint(enabled: bool) -> void:
+	if _energy_hint_enabled == enabled:
+		return
+	_energy_hint_enabled = enabled
+	_update_build_tab_styles()
 
 
 func is_special_tab_dot_visible() -> bool:
@@ -1929,13 +2590,32 @@ func _count_placed_block_on_grid(block_id: StringName) -> int:
 	return count
 
 
+var _last_energy_tab_count: int = 0
+var _last_crew_tab_count: int = 0
+
+
 func refresh_special_furniture_buttons() -> void:
-	var is_special_tab: bool = (_active_build_tab == "special")
 	if drawer == null:
 		return
 	_refresh_quote_labels_only()
-	drawer.set_expanded(is_special_tab)
-	var count := 0
+	_reorder_crew_cards()
+	var is_energy_tab: bool = (_active_build_tab == "energy")
+	var is_special_tab: bool = (_active_build_tab == "special")
+	if drawer.active_tab != _active_build_tab or drawer.expanded != (is_energy_tab or is_special_tab):
+		drawer.set_active_tab(_active_build_tab)
+	# 普通家具（能源与家具面板）：状态字随资源实时刷新；未解锁前隐藏。
+	for bid_key: Variant in _furniture_quote_specs.keys():
+		var nbid: StringName = bid_key as StringName
+		var nbtn: Button = _furniture_buttons.get(nbid, null) as Button
+		if nbtn == null or not is_instance_valid(nbtn):
+			continue
+		var nspec: Dictionary = _furniture_quote_specs[nbid] as Dictionary
+		var nreq: String = str(nspec.get("required_flag", "")).strip_edges()
+		var nunlocked: bool = (nreq == "") or (_event_system != null and _event_system.has_flag(nreq))
+		nbtn.visible = is_energy_tab and nunlocked
+		nbtn.disabled = not nunlocked
+	var count_crew := 0
+	var count_energy := 0
 	for bid_var: Variant in _special_furniture_meta.keys():
 		var bid: StringName = bid_var as StringName
 		var btn: Button = _furniture_buttons.get(bid, null) as Button
@@ -1944,32 +2624,101 @@ func refresh_special_furniture_buttons() -> void:
 		var meta: Dictionary = _special_furniture_meta[bid] as Dictionary
 		var req_flag: String = str(meta.get("required_flag", "")).strip_edges()
 		var unlocked: bool = (req_flag == "") or (_event_system != null and _event_system.has_flag(req_flag))
-		if meta.owner != &"":
-			unlocked = unlocked and _crew_system != null and _crew_system.is_onboard(meta.owner)
-		meta.unlocked = unlocked
-		if unlocked:
-			count += 1
+		var owner: StringName = meta.get("owner", &"") as StringName
+		if owner != &"":
+			unlocked = unlocked and _crew_system != null and _crew_system.is_onboard(owner)
+		meta["unlocked"] = unlocked
+		meta["locked_unlock"] = not unlocked
+		var category: String = str(meta.get("category", "energy"))
+		if category == "crew":
+			if unlocked:
+				count_crew += 1
+		else:
+			if unlocked:
+				count_energy += 1
 		if unlocked and not _known_blueprints.has(bid):
 			_known_blueprints[bid] = true
-			if not is_special_tab:
+			if category == "crew" and not is_special_tab:
 				_special_tab_has_new_unlock = true
+			elif category == "energy" and not is_energy_tab:
+				_energy_tab_has_new_unlock = true
 		var max_per_ship: int = int(meta.get("max_per_ship", 0))
 		var placed: int = _count_placed_block_on_grid(bid)
 		var at_cap: bool = (max_per_ship > 0 and placed >= max_per_ship)
 		var card: BlockDefinition = _catalog.get(bid)
-		var locked := _grid != null and card != null and _grid.is_exclusive_locked(card)
-		btn.disabled = at_cap or locked
-		if unlocked:
-			drawer.describe(btn, bid, meta, _crew_system, placed, at_cap, locked)
-		btn.visible = is_special_tab and unlocked
+		var locked: bool = _grid != null and card != null and _grid.is_exclusive_locked(card)
+		btn.disabled = at_cap or locked or not unlocked
+		var scrap_cost: int = int(meta.get("scrap_cost", meta.get("scrap_base", 0)))
+		var jade_cost: int = int(meta.get("jade_cost", 0))
+		var scrap_ok: bool = _economy.can_afford(scrap_cost) if _economy != null else (_scrap >= scrap_cost)
+		var jade_ok: bool = _economy.can_spend_spirit_jade(jade_cost) if _economy != null else (_spirit_jade >= jade_cost)
+		var affordable: bool = scrap_ok and jade_ok
+		drawer.describe(btn, bid, meta, _crew_system, placed, at_cap, locked, affordable)
+		if category == "crew":
+			btn.visible = is_special_tab and unlocked
+		else:
+			btn.visible = is_energy_tab and unlocked
+	_last_energy_tab_count = count_energy
+	_last_crew_tab_count = count_crew
+	_update_build_tab_styles()
 
-	_build_tab_special_btn.text = "  %s  蓝图与进阶  ·  %d   " % ["‹" if is_special_tab else "›", count]
-	if _special_tab_dot != null:
-		_special_tab_dot.visible = _special_tab_has_new_unlock and not is_special_tab
-	if _build_tab_normal_btn != null:
-		_apply_compact_style(_build_tab_normal_btn, not is_special_tab, Color(0.20, 0.38, 0.58, 1.0))
+
+func _update_build_tab_styles() -> void:
+	var is_energy_tab: bool = (_active_build_tab == "energy")
+	var is_special_tab: bool = (_active_build_tab == "special")
+	if _build_tab_energy_btn != null:
+		_build_tab_energy_btn.text = "能源与家具 · %d" % _last_energy_tab_count
+		var e_hint: bool = _energy_hint_enabled and not is_energy_tab
+		var e_bg: Color = Color(0.55, 0.40, 0.14, 1.0) if e_hint else Color(0.20, 0.38, 0.58, 1.0)
+		_apply_compact_style(_build_tab_energy_btn, is_energy_tab or e_hint, e_bg)
+		if e_hint:
+			_build_tab_energy_btn.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62, 1.0))
+			_build_tab_energy_btn.tooltip_text = "能源与家具：基础配电箱、抽水泵、吸水垫与通用机关装饰（点击展开；新手指引：先来这里找电源与水泵）"
+		else:
+			_build_tab_energy_btn.remove_theme_color_override("font_color")
+			_build_tab_energy_btn.tooltip_text = "能源与家具：基础配电箱、抽水泵、吸水垫与通用机关装饰（数字键 1–6 映射保留）"
+		if _energy_tab_dot != null:
+			_energy_tab_dot.visible = _energy_tab_has_new_unlock and not is_energy_tab
 	if _build_tab_special_btn != null:
+		_build_tab_special_btn.text = "船员特色设施 · %d" % _last_crew_tab_count
 		_apply_compact_style(_build_tab_special_btn, is_special_tab, Color(0.55, 0.40, 0.14, 1.0))
+		if _special_tab_dot != null:
+			_special_tab_dot.visible = _special_tab_has_new_unlock and not is_special_tab
+
+
+## 面板结构只读查询（自检/调试用）。
+func get_energy_panel_entries() -> Array[StringName]:
+	return _panel_order_energy.duplicate()
+
+
+func get_crew_panel_entries() -> Array[StringName]:
+	return _panel_order_crew.duplicate()
+
+
+func get_build_menu_category(block_id: StringName) -> String:
+	return str(_panel_category.get(block_id, ""))
+
+
+func get_build_menu_group(block_id: StringName) -> String:
+	return str(_panel_group.get(block_id, ""))
+
+
+func get_toolbar_buttons() -> Array[Button]:
+	var out: Array[Button] = []
+	if _toolbar_row == null:
+		return out
+	for child: Node in _toolbar_row.get_children():
+		if child is Button:
+			out.append(child as Button)
+	return out
+
+
+func get_energy_cards_container() -> VBoxContainer:
+	return drawer.energy_cards if drawer != null else null
+
+
+func get_crew_cards_container() -> VBoxContainer:
+	return drawer.crew_cards if drawer != null else null
 
 
 func get_special_furniture_button(block_id: StringName) -> Button:
@@ -1989,7 +2738,7 @@ func get_event_modal() -> EventModal:
 	return _event_modal
 
 
-## 世界悬停卡的 HUD 侧阻塞源：建造抽屉展开、账本展开或事件弹窗可见时统一返回 true。
+## 世界悬停卡的 HUD 侧阻塞源：左侧建造面板展开、账本展开、事件弹窗或玩法图解打开时统一返回 true。
 func is_hover_blocking_overlay_open() -> bool:
 	if drawer != null and drawer.visible and drawer.expanded:
 		return true
@@ -1998,7 +2747,85 @@ func is_hover_blocking_overlay_open() -> bool:
 		return true
 	if _event_modal != null and _event_modal.is_modal_visible():
 		return true
+	if is_gameplay_guide_open():
+		return true
 	return false
+
+
+# —— 玩法图解（顶栏常驻「? 图解」一页式速查弹窗） ——
+
+func _ensure_guide_overlay() -> void:
+	if _guide_overlay != null and is_instance_valid(_guide_overlay):
+		return
+	_guide_overlay = GameplayGuideOverlay.new()
+	_guide_overlay.name = "GameplayGuideOverlay"
+	add_child(_guide_overlay)
+	_guide_overlay.visible = false
+	_guide_overlay.z_index = 95
+	_guide_overlay.guide_toggled.connect(_on_guide_overlay_toggled)
+	_guide_overlay.setup(_collect_guide_icons())
+
+
+func _collect_guide_icons() -> Dictionary:
+	var icons: Dictionary = {}
+	var mode_keys: Dictionary = {
+		BuildController.BuildMode.EXPAND_DECK: "expand",
+		BuildController.BuildMode.BUILD_UPPER: "upper",
+		BuildController.BuildMode.TOGGLE_FLOOR: "floor",
+		BuildController.BuildMode.BUILD_LADDER: "ladder",
+		BuildController.BuildMode.BUILD_PARTITION: "partition",
+		BuildController.BuildMode.BUILD_PLATFORM: "platform",
+		BuildController.BuildMode.CANTILEVER: "cantilever",
+	}
+	for mode_key: Variant in _tool_buttons.keys():
+		var key_name: String = str(mode_keys.get(mode_key, ""))
+		if key_name == "":
+			continue
+		var btn: Button = _tool_buttons[mode_key] as Button
+		if btn != null and btn.icon != null:
+			icons[key_name] = btn.icon
+	for pair: Array in [["hull", "hud_icon_hull"], ["power", "hud_icon_power"], ["pump", "hud_icon_pump"], ["water", "hud_icon_water"]]:
+		var tex: Texture2D = _get_hud_icon(str(pair[1]))
+		if tex != null:
+			icons[str(pair[0])] = tex
+	return icons
+
+
+func _on_guide_overlay_toggled(open: bool) -> void:
+	gameplay_guide_toggled.emit(open)
+
+
+func is_gameplay_guide_open() -> bool:
+	return _guide_overlay != null and is_instance_valid(_guide_overlay) and _guide_overlay.visible
+
+
+func get_gameplay_guide_button() -> Button:
+	return _gameplay_guide_button
+
+
+func get_gameplay_guide_panel() -> Control:
+	return _guide_overlay
+
+
+func open_gameplay_guide() -> void:
+	_ensure_guide_overlay()
+	if _guide_overlay == null:
+		return
+	_guide_overlay.open_guide()
+
+
+func close_gameplay_guide() -> void:
+	if _guide_overlay == null or not is_instance_valid(_guide_overlay):
+		return
+	if _guide_overlay.visible:
+		_guide_overlay.close_guide()
+
+
+func toggle_gameplay_guide() -> void:
+	if is_gameplay_guide_open():
+		close_gameplay_guide()
+	else:
+		open_gameplay_guide()
 
 
 ## 模态弹窗/建造抽屉开启时同步暂停角色栏与羁绊徽章的悬停提示，关闭后恢复。

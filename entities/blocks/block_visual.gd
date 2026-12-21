@@ -1,5 +1,6 @@
 class_name BlockVisual
 extends Node2D
+const NightMix = preload("res://core/night_mix.gd")
 ## 单个方块的纯色占位表现：ColorRect 底色 + Label 文字（名称与尺寸）。
 ##
 ## 职责边界：
@@ -37,6 +38,10 @@ var _use_whitebox_override: bool = false
 var _syncing_art: bool = false
 var _bound_grid_view: Node = null
 var _is_portal := false
+## 夜间分层融色档位（由 NightMix 集中映射；白昼 / 跳闸夜为 0.0 完全旁路）。
+var _art_contrast: float = 1.0
+var _night_mix_base_level: float = 0.0
+var _night_mix_level: float = 0.0
 
 ## 断电表现用的原始色与原始文字（视图零状态：只按外部指令切换）。
 var _base_color: Color = Color.WHITE
@@ -98,6 +103,8 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 	_base_text = _label.text
 	_is_powered_device = definition.traits.has("powered_pump")
 	_art_key = definition.art_key.strip_edges()
+	_art_contrast = definition.art_contrast
+	_night_mix_base_level = NightMix.level_for_definition(definition)
 	_is_portal = definition.portal_link.enabled
 
 	if not definition.outline_glow.is_empty() or definition.motif != "" or definition.wall_mounted or occupant.row_step < 0 or _is_portal:
@@ -117,6 +124,65 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 func rebind_occupant(occupant: GridModel.Occupant) -> void:
 	if _is_portal:
 		ornament.bind_portal(occupant)
+
+
+## 常规通电夜启用 / 其余阶段旁路（level=0）：只改材质引用，不改任何占格与逻辑。
+func set_night_mix_active(active: bool) -> void:
+	set_night_mix_level(_night_mix_base_level if active else 0.0)
+
+
+func set_night_mix_level(level: float) -> void:
+	_night_mix_level = clampf(level, 0.0, 1.0)
+	if ornament != null and ornament.has_method("set_night_mix"):
+		ornament.call("set_night_mix", _night_mix_level)
+	elif _art_sprite != null and is_instance_valid(_art_sprite):
+		NightMix.apply_to_canvas_item(_art_sprite, _art_contrast, _night_mix_level)
+
+
+func get_night_mix_level() -> float:
+	return _night_mix_level
+
+
+func get_night_mix_base_level() -> float:
+	return _night_mix_base_level
+
+
+func get_art_contrast() -> float:
+	return _art_contrast
+
+
+func get_ornament() -> Node2D:
+	return ornament
+
+
+func get_art_sprite() -> Sprite2D:
+	return _art_sprite
+
+
+## 实际挂在贴图/挂件节点上的 night_mix（自检用；读取真实材质参数）。
+func get_applied_night_mix() -> float:
+	if ornament != null and is_instance_valid(ornament):
+		return NightMix.read_night_mix(ornament)
+	if _art_sprite != null and is_instance_valid(_art_sprite):
+		return NightMix.read_night_mix(_art_sprite)
+	return 0.0
+
+
+## 实际挂在贴图/挂件节点上的 contrast（自检用）。
+func get_applied_art_contrast() -> float:
+	var item: CanvasItem = null
+	if ornament != null and is_instance_valid(ornament):
+		item = ornament
+	elif _art_sprite != null and is_instance_valid(_art_sprite):
+		item = _art_sprite
+	if item == null:
+		return 1.0
+	var mat: Material = item.material
+	if mat is ShaderMaterial:
+		var v: Variant = (mat as ShaderMaterial).get_shader_parameter("contrast")
+		if v is float or v is int:
+			return float(v)
+	return 1.0
 
 
 static func _get_art_library() -> CrewArtLibrary:
@@ -150,6 +216,7 @@ func _setup_art_sprite(pixel_size: Vector2, signature: bool) -> void:
 	var art_size: Vector2 = tex.get_size() * art_scale
 	var anchor: String = lib.get_anchor(_art_key)
 	_art_sprite.position = _anchor_pivot(anchor, pixel_size) - _anchor_offset(anchor, art_size)
+	NightMix.apply_to_canvas_item(_art_sprite, _art_contrast, _night_mix_level)
 	add_child(_art_sprite)
 
 

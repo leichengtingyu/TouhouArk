@@ -109,9 +109,9 @@ func _is_open(cell: Vector2i) -> bool:
 
 
 func _pair_and_restore() -> void:
-	_game._hud.set_build_tab("special")
+	_game._hud.set_build_tab("energy")
 	var button: Button = _game._hud.get_special_furniture_button(CARD)
-	_check(button != null and button.visible, "card appears in special drawer")
+	_check(button != null and button.visible, "card appears in energy & furniture panel")
 	var card := _controller.definition_for(CARD)
 	_check(card != null and card.size == Vector2i.ONE and card.wall_mounted and not card.blocking and card.weight == 1.0, "card size, wall slot and weight")
 	var meta := _controller.get_block_meta(CARD)

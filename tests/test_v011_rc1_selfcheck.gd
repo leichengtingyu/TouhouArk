@@ -496,7 +496,8 @@ func _test_hover_tooltips() -> void:
 		var footer: String = str(hood.call("get_footer_text"))
 		_check(title.contains("基础配电箱"), "world card title has equipment name: " + title)
 		_check(body.contains("核心功能") and body.contains("提供电力 +2（电源）"), "world card body shows function + power value: " + body)
-		_check(footer == "白天右键拆除可 100% 返还废料", "world card footer exact return hint: " + footer)
+		_check(footer == "关键设施保护：当前不可拆除" and not footer.contains("白天右键拆除可 100% 返还废料"),
+			"world card footer shows key facility protection: " + footer)
 		# 屏幕四角边界防裁切
 		var vp_size: Vector2 = get_viewport().get_visible_rect().size
 		var all_inside := true
@@ -569,7 +570,7 @@ func _test_hover_tooltips() -> void:
 # ── 7. 新档轻引导 ─────────────────────────────────────────────
 
 func _test_onboarding_hints() -> void:
-	print("[rc1.7 first-night / day1 3-step non-blocking onboarding hints]")
+	print("[rc1.7 onboarding hints (v0.1.2 second pass 3-layer light tutorial)]")
 	var game: Node = _spawn_game(5701)
 	var cycle: GameCycle = game.get("_cycle") as GameCycle
 	var ctl: BuildController = game.get("_controller") as BuildController
@@ -582,82 +583,60 @@ func _test_onboarding_hints() -> void:
 		return
 	oh.set_process(false)
 	oh.call("_update_visibility")
-	_check(not bool(oh.call("is_hint_visible")), "hints hidden before entering day1 build mode")
-	# c) 第 1 天首次进入建造
-	ctl.set_mode(BuildController.BuildMode.FURNITURE)
-	ctl.select_block(&"pump_1x1")
-	oh.call("_update_visibility")
-	_check(bool(oh.call("is_hint_visible")) and str(oh.call("get_current_hint_text")) == "白天右键拆除全额退料，鼠标悬停设备与头像可查看详情",
-		"day1 build hint text exact: " + str(oh.call("get_current_hint_text")))
-	_check(str(oh.call("get_current_step")) == "day1_build", "day hint step id")
+	_check(bool(oh.is_overview_visible()) and not bool(oh.is_checklist_visible()),
+		"new save day1 shows overview card first; checklist waits until overview dismissed")
 	var panel: Control = oh.get("_panel") as Control
 	var close_btn: Button = oh.get("_close_btn") as Button
 	_check(panel != null and panel.mouse_filter == Control.MOUSE_FILTER_IGNORE and close_btn != null and close_btn.mouse_filter == Control.MOUSE_FILTER_STOP,
 		"hint strip is click-through except the close button")
-	# 完成一次放置 -> 自动消失
-	EventBus.block_placed.emit(&"pump_1x1", Vector2i(4, 8), 1)
+	oh.get_overview_ok_button().pressed.emit()
 	oh.call("_update_visibility")
-	_check(not bool(oh.call("is_hint_visible")), "day1 build hint disappears after first placement")
-
-	# a) 第 1 夜开局提示 + 完成抢修后自动消失
+	_check(not bool(oh.is_overview_visible()) and bool(oh.is_checklist_visible()), "dismiss overview keeps checklist")
+	ctl.set_mode(BuildController.BuildMode.FURNITURE)
+	ctl.select_block(&"pump_1x1")
+	_check(ctl.place_at(Vector2i(4, 8)), "place powered pump for checklist")
+	oh.call("_update_visibility")
+	_check(bool(oh.is_step_done("day1_drain")), "checklist drain step auto checks after powered pump")
+	# 跳过全部教学
 	oh.call("reset_for_new_save")
-	cycle.force_next_phase() # DAY -> NIGHT (day 1)
+	oh.get_overview_skip_button().pressed.emit()
 	oh.call("_update_visibility")
-	_check(bool(oh.call("is_hint_visible")) and str(oh.call("get_current_hint_text")) == "靠近红色危机按住 [E] 堵漏/修窗，超时会扣船体并瞬间涌水",
-		"first-night hint text exact: " + str(oh.call("get_current_hint_text")))
+	_check(bool(oh.is_skipped_all()) and not bool(oh.is_overview_visible()) and not bool(oh.is_checklist_visible()), "skip all closes onboarding")
+	oh.call("reset_for_new_save")
+	# 第 1 夜：首次破洞提示 + 修复后自动消失
+	cycle.force_next_phase()
 	hazards._spawn_timer = 9999.0
 	hazards.clear_all_hazards()
 	flood.drain_all()
-	_check(hazards.spawn_at(&"leak", Vector2i(4, 8)), "spawn leak for onboarding repair completion")
+	flood.import_state({"is_power_tripped": false})
+	_check(hazards.spawn_at(&"leak", Vector2i(4, 8)), "spawn leak for onboarding hint")
+	oh.call("_update_visibility")
+	_check(bool(oh.is_night_hint_visible()) and str(oh.call("get_current_hint_text")) == "靠近破洞危机按住 [E] 堵漏，超时会扣船体并持续进水",
+		"first leak hint text exact: " + str(oh.call("get_current_hint_text")))
 	var repaired: bool = hazards.repair_hazard_at(Vector2i(4, 8), Vector2i(4, 8), 20.0)
 	_check(repaired and hazards.get_repairs() > 0, "hazard repaired to complete night hint")
 	oh.call("_update_visibility")
-	_check(not bool(oh.call("is_hint_visible")), "first-night hint disappears after first repair")
-
-	# b) 首次停电/超载提示 + 恢复供电后自动消失
+	_check(not bool(oh.is_night_hint_visible()), "leak hint disappears after first repair")
+	# 首次停电提示 + 恢复供电后自动消失
 	var breaker_cells: Array[Vector2i] = flood.get_breaker_cells()
 	if breaker_cells.is_empty():
 		breaker_cells = [Vector2i(7, 8)]
 	var tripped: bool = flood.trip_source(breaker_cells[0])
-	if not tripped:
-		# 备用：直接引雷/过载也可触发提示条件；这里用 overload 路径确保仍可测。
-		game.get("_grid")
 	_check(tripped or flood.is_power_tripped(), "power outage triggered for onboarding power hint")
 	oh.call("_update_visibility")
-	_check(bool(oh.call("is_hint_visible")) and str(oh.call("get_current_hint_text")) == "水泵停转请按 [E] 合闸，超载请在白天加建配电箱/蓄电柜",
+	_check(bool(oh.is_night_hint_visible()) and str(oh.call("get_current_hint_text")) == "电箱跳闸或水泵短路！靠近故障设备按住 [E] 合闸复位；同格有多个目标时按 [Tab] 切换",
 		"first power hint text exact: " + str(oh.call("get_current_hint_text")))
 	var reset_ok: bool = flood.hold_breaker_reset(breaker_cells[0], 10.0)
 	if not reset_ok or flood.is_power_tripped():
 		flood.import_state({"is_power_tripped": false})
 	_check(not flood.is_power_tripped(), "power restored for onboarding completion")
 	oh.call("_update_visibility")
-	_check(not bool(oh.call("is_hint_visible")), "power hint disappears after power restored")
-
-	# 手动关闭后不再重复出现
-	oh.call("reset_for_new_save")
-	cycle.force_next_phase() # NIGHT -> SUMMARY? ensure Day1 phase handling: use direct phase reset via force until DAY1 if needed
-	if cycle.phase != GameCycle.Phase.DAY or cycle.day_index != 1:
-		# 新开一局保证处于第1天白昼
-		game.free()
-		game = _spawn_game(5702)
-		cycle = game.get("_cycle") as GameCycle
-		ctl = game.get("_controller") as BuildController
-		oh = game.get("_onboarding_hints") as Control
-		oh.set_process(false)
-	ctl.set_mode(BuildController.BuildMode.FURNITURE)
-	oh.call("reset_for_new_save")
-	oh.call("_update_visibility")
-	_check(bool(oh.call("is_hint_visible")) and str(oh.call("get_current_hint_text")).contains("白天右键拆除"), "day hint shown again for manual close test")
-	oh.call("dismiss_current")
-	oh.call("_update_visibility")
-	_check(not bool(oh.call("is_hint_visible")), "manual close hides current hint")
-	oh.call("_update_visibility")
-	_check(not bool(oh.call("is_hint_visible")), "manually closed step does not pop again")
+	_check(not bool(oh.is_night_hint_visible()), "power hint disappears after power restored")
 	# 读档后完全禁用
 	oh.call("reset_for_new_save")
 	oh.call("disable_for_loaded_save")
 	oh.call("_update_visibility")
-	_check(not bool(oh.call("is_hint_visible")), "loaded save disables onboarding hints")
+	_check(not bool(oh.is_overview_visible()) and not bool(oh.is_night_hint_visible()), "loaded save disables onboarding hints")
 	game.free()
 
 
@@ -1041,6 +1020,9 @@ func _test_build_cap_state_and_power_hover_dedupe() -> void:
 	var ctl: BuildController = game.get("_controller") as BuildController
 	var drawer: SpecialBuildDrawer = hud.drawer
 	var hood: Control = game.get("_world_hover_card") as Control
+	var econ: ScrapEconomy = game.get("_economy") as ScrapEconomy
+	econ.add_scrap(200, ScrapEconomy.REASON_EVENT)
+	econ.add_spirit_jade(10, ScrapEconomy.REASON_EVENT)
 	crew.unlock_all_slots()
 	crew.recruit_companion(&"cirno")
 	hud.refresh_crew_strip()

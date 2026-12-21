@@ -1248,10 +1248,10 @@ func _test_m3_step2b_milestone_furniture_and_phantom_card() -> void:
 
 	var bell_id: StringName = StringName("shrine_bell_" + "1x1")
 	var filter_id: StringName = StringName("seawater_filter_" + "1x1")
-	hud.set_build_tab("special")
+	hud.set_build_tab("energy")
 	var bell_btn: Button = hud.get_special_furniture_button(bell_id)
 	var filter_btn: Button = hud.get_special_furniture_button(filter_id)
-	_check("HUD 特殊家具栏存在风铃与滤水器按钮，且未解锁前滤水器隐藏、风铃可见",
+	_check("HUD 能源与家具栏存在风铃与滤水器按钮，且未解锁前滤水器隐藏、风铃可见",
 		bell_btn != null and filter_btn != null and bell_btn.visible and not filter_btn.visible)
 
 	# 铺设 1 台抽水泵并扩建第二个分舱
@@ -1273,8 +1273,11 @@ func _test_m3_step2b_milestone_furniture_and_phantom_card() -> void:
 	var owner: StringName = catalog[filter_id].owner_crew_id
 	_check("招募滤水器归属船员", controller.crew.recruit_companion(owner))
 	# 第 16 棒：滤水器已移除 required_flag 硬锁，仅保留荷取在船条件；招募后无需旗标即显露并可建造。
+	hud.set_build_tab("special")
 	hud.refresh_special_furniture_buttons()
 	_check("招募荷取后滤水器无需旗标立即显露", filter_btn.visible)
+	hud.set_build_tab("energy")
+	hud.refresh_special_furniture_buttons()
 	econ.add_spirit_jade(5, ScrapEconomy.REASON_EVENT)
 	# 另选仍带 required_flag 的算力锅验证限定家具未解锁旗标时被拒绝。
 	var pot_id: StringName = StringName("big_fat_fish_pot_" + "1x1")

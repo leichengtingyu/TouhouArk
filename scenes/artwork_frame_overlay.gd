@@ -1,5 +1,6 @@
 class_name ArtworkFrameOverlay
 extends Node2D
+const NightMix = preload("res://core/night_mix.gd")
 ## 5.1B 装饰框与挂画渲染层。
 ## 独立挂载在 GridView（_view）子节点下，不修改 core/grid_view.gd；z_index 11 严格位于
 ## FURNITURE(10) 之上、CREW(15) / OUTAGE(17) / COMPARTMENT_WATER(18) 之下。
@@ -21,9 +22,17 @@ const SEMANTIC_TEXTURE_PATHS: Dictionary = {
 	&"furniture.art_frame.border": "res://assets/sprites/blocks/general/art_frame_border.png",
 }
 
-## 外框厚度（px）与金属压边内缩（px）。
+## 外框厚度（px）与金属压边内缩（px）：仅用于「art_frame_2x1 贴图缺失」时的程序化占位框兜底，以及旧自检口径。
 const BORDER_WIDTH: float = 6.0
 const TRIM_INSET: float = 2.0
+
+## 重绘装饰画框贴图（z=10 由 FurnitureOrnament 直接绘制：全出血薄边雕花木框 + 四角黄铜包角 + 和纸内衬）。
+## 当该贴图存在时，本覆盖层不再绘制任何实底外框/衬底/菱形占位符，只在内侧和纸开口内绘制挂画本体。
+const FRAME_TEXTURE_PATH: String = "res://assets/sprites/blocks/general/art_frame_2x1.png"
+const FRAME_TEXTURE_SIZE_PX: Vector2 = Vector2(256.0, 128.0)
+## 实测 v2 全出血薄边 art_frame_2x1.png（256×128）内侧米白和纸开口（含 1px 内沿阴影）：x=11..244、y=11..116 → 234×106 px。
+## 映射到局内 2×1 网格矩形（128×64，0.5× 缩放）：相对偏移 (5.5, 5.5)，尺寸 (117.0, 53.0)。
+const OPENING_RECT_PX: Rect2 = Rect2(11.0, 11.0, 234.0, 106.0)
 
 var _grid: GridModel = null
 var _artworks: ArtworkSystem = null
@@ -33,7 +42,12 @@ var _registry: ArtworkCardRegistry = null
 var _texture_cache: Dictionary = {}
 var _texture_load_count: int = 0
 var _semantic_cache: Dictionary = {}
+## art_frame_2x1 画框贴图单独缓存（不写入 _texture_cache，不增加挂画贴图加载计数）。
+var _frame_texture_checked: bool = false
+var _frame_texture_res: Texture2D = null
 var _frame_entries: Array[Dictionary] = []
+## 夜间分层融色档位：收藏画浅色画面统一 0.20（白昼 / 跳闸夜 0.0 完全旁路）。
+var _night_mix_level: float = 0.0
 
 
 func _init() -> void:
@@ -91,16 +105,19 @@ func refresh() -> void:
 				card = _registry.get_card(artwork_id)
 			var image_path: String = str(card.get("image", ""))
 			var texture: Texture2D = _texture_for(image_path) if image_path != "" else null
+			var has_art: bool = artwork_id != &"" and texture != null
 			_frame_entries.append({
 				"occupant_id": occ.id,
 				"origin": occ.origin,
 				"size": occ.size,
 				"rect": rect,
+				"opening_rect": frame_opening_rect(rect),
+				"art_rect": artwork_rect_for(texture.get_size(), rect) if has_art else Rect2(),
 				"artwork_id": artwork_id,
 				"card": card,
 				"image_path": image_path,
 				"texture": texture,
-				"has_art": artwork_id != &"" and texture != null,
+				"has_art": has_art,
 			})
 	queue_redraw()
 
@@ -183,14 +200,101 @@ func get_effective_z() -> int:
 	return z_index
 
 
+## 由 GridView._refresh_atmosphere 联动调用：只切换共享材质，不改画框逻辑。
+func set_night_mix_level(level: float) -> void:
+	_night_mix_level = clampf(level, 0.0, 1.0)
+	NightMix.apply_to_canvas_item(self, 1.0, _night_mix_level)
+
+
+func get_night_mix_level() -> float:
+	return _night_mix_level
+
+
+func get_applied_night_mix() -> float:
+	return NightMix.read_night_mix(self)
+
+
+## 画框贴图是否可用：可用时 z=10 的 art_frame_2x1.png 已自带走全出血薄边雕花外框、四角黄铜包角与和纸衬底，覆盖层只负责开口内挂画。
+func _frame_texture() -> Texture2D:
+	if not _frame_texture_checked:
+		_frame_texture_checked = true
+		if ResourceLoader.exists(FRAME_TEXTURE_PATH, "Texture2D"):
+			var res: Resource = load(FRAME_TEXTURE_PATH)
+			if res is Texture2D:
+				_frame_texture_res = res as Texture2D
+	return _frame_texture_res
+
+
+func has_frame_texture() -> bool:
+	return _frame_texture() != null
+
+
+## 相对逻辑绘制矩形（默认 128×64）的木框内侧和纸开口：按 256×128 贴图像素开口等比映射。
+static func frame_opening_rect(frame_rect: Rect2) -> Rect2:
+	if frame_rect.size.x <= 0.0 or frame_rect.size.y <= 0.0:
+		return Rect2()
+	var sx: float = frame_rect.size.x / FRAME_TEXTURE_SIZE_PX.x
+	var sy: float = frame_rect.size.y / FRAME_TEXTURE_SIZE_PX.y
+	return Rect2(
+		frame_rect.position + Vector2(OPENING_RECT_PX.position.x * sx, OPENING_RECT_PX.position.y * sy),
+		Vector2(OPENING_RECT_PX.size.x * sx, OPENING_RECT_PX.size.y * sy))
+
+
+## 挂画本体绘制矩形：严格限制在和纸开口内等比完整适配居中（不越界、不遮挡雕花木框/四角黄铜包角）。
+static func artwork_rect_for(tex_size: Vector2, frame_rect: Rect2) -> Rect2:
+	return fit_rect(tex_size, frame_opening_rect(frame_rect))
+
+
+## 与 _draw 同源的绘制计划（无头自检用）：
+## - 有 art_frame_2x1 贴图 + 空框：返回空列表（不画任何实底方框/菱形，z=10 木框完整露出）；
+## - 有贴图 + 已挂画：只返回 1 条 art_in_opening 指令，矩形严格落在 frame_opening_rect 内；
+## - 贴图缺失/加载失败：回退 1 条 procedural_frame 指令（沿用原程序化占位框）。
+func build_draw_ops() -> Array[Dictionary]:
+	var ops: Array[Dictionary] = []
+	if _grid == null:
+		return ops
+	var frame_tex: Texture2D = _frame_texture()
+	for entry: Dictionary in _frame_entries:
+		var rect: Rect2 = entry.get("rect", Rect2()) as Rect2
+		if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+			continue
+		if frame_tex != null:
+			if not bool(entry.get("has_art", false)):
+				continue
+			var tex: Texture2D = entry.get("texture", null) as Texture2D
+			if tex == null:
+				continue
+			var opening: Rect2 = frame_opening_rect(rect)
+			if opening.size.x <= 1.0 or opening.size.y <= 1.0:
+				continue
+			ops.append({
+				"kind": "art_in_opening",
+				"occupant_id": int(entry.get("occupant_id", GridModel.NO_OCCUPANT)),
+				"texture": tex,
+				"opening": opening,
+				"rect": fit_rect(tex.get_size(), opening),
+			})
+		else:
+			ops.append({
+				"kind": "procedural_frame",
+				"occupant_id": int(entry.get("occupant_id", GridModel.NO_OCCUPANT)),
+				"entry": entry,
+			})
+	return ops
+
+
 func _draw() -> void:
 	if _grid == null:
 		return
-	for entry: Dictionary in _frame_entries:
-		_draw_frame(entry)
+	for op: Dictionary in build_draw_ops():
+		if str(op.get("kind", "")) == "art_in_opening":
+			draw_texture_rect(op.get("texture", null) as Texture2D, op.get("rect", Rect2()) as Rect2, false)
+		elif str(op.get("kind", "")) == "procedural_frame":
+			_draw_procedural_frame(op.get("entry", {}) as Dictionary)
 
 
-func _draw_frame(entry: Dictionary) -> void:
+## 兜底程序化占位框：仅当 art_frame_2x1.png 缺失或加载失败时使用。
+func _draw_procedural_frame(entry: Dictionary) -> void:
 	var rect: Rect2 = entry.get("rect", Rect2()) as Rect2
 	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
 		return

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4ddqbv4q5ivt"
-path="res://.godot/imported/art_preview_ladder.png-d95af436ffd4dde3813731cb9ef8c975.ctex"
+uid="uid://b422k36b444yy"
+path="res://.godot/imported/art_frame_2x1.png-2f13c320b42c8755cc0f528ba337f912.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art_preview_ladder.png"
-dest_files=["res://.godot/imported/art_preview_ladder.png-d95af436ffd4dde3813731cb9ef8c975.ctex"]
+source_file="res://assets/sprites/blocks/general/art_frame_2x1.png"
+dest_files=["res://.godot/imported/art_frame_2x1.png-2f13c320b42c8755cc0f528ba337f912.ctex"]
 
 [params]
 

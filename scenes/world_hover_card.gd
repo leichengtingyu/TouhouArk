@@ -5,11 +5,15 @@ extends Control
 const CARD_WIDTH: float = 300.0
 const SCREEN_MARGIN: float = 8.0
 const FOOTER_TEXT: String = "白天右键拆除可 100% 返还废料"
+const PROTECTED_FOOTER_TEXT: String = "关键设施保护：当前不可拆除"
+const CANNOT_REMOVE_PREFIX: String = "当前不可拆除：%s"
 
 var _grid: GridModel = null
 var _view: GridView = null
 var _catalog: Dictionary = {}
 var _blocked_provider: Callable = Callable()
+## 真实可拆状态提供者（由场景注入 BuildController.get_removal_info_at，与拆除管线同源）。
+var _removal_info_provider: Callable = Callable()
 var _panel: PanelContainer = null
 var _title_label: Label = null
 var _body_label: Label = null
@@ -86,6 +90,11 @@ func set_blocked_provider(provider: Callable) -> void:
 	_blocked_provider = provider
 
 
+## 注入真实可拆状态查询：返回 _removal_info_at() 同构字典；未注入时保持旧版默认提示。
+func set_removal_info_provider(provider: Callable) -> void:
+	_removal_info_provider = provider
+
+
 func _process(_delta: float) -> void:
 	if _grid == null or _view == null or not is_inside_tree():
 		return
@@ -137,11 +146,47 @@ func inspect_cell(cell: Vector2i, mouse_screen_pos: Vector2) -> bool:
 		_body_source = body_raw
 		_body_label.text = body_raw
 	_body_label.visible = body_raw != ""
-	_footer_label.text = FOOTER_TEXT
+	_footer_label.text = _build_footer_text(cell)
 	_panel.visible = true
 	_panel.reset_size()
 	_layout_card(mouse_screen_pos)
 	return true
+
+
+## 底部拆除提示按 _removal_info_at() 的真实可拆状态生成：受保护设施不再显示 100% 返料。
+func _build_footer_text(cell: Vector2i) -> String:
+	if not _removal_info_provider.is_valid():
+		return FOOTER_TEXT
+	var raw: Variant = _removal_info_provider.call(cell)
+	if not (raw is Dictionary):
+		return FOOTER_TEXT
+	var info: Dictionary = raw as Dictionary
+	var reason: StringName = StringName(str(info.get("reason", "")))
+	if reason == M2DeckOps.OK:
+		return FOOTER_TEXT
+	if reason == M2DeckOps.ERR_BREAKER_BOX or reason == M2DeckOps.ERR_KEY_FACILITY_PROTECTED:
+		return PROTECTED_FOOTER_TEXT
+	return CANNOT_REMOVE_PREFIX % _removal_reason_text(reason)
+
+
+func _removal_reason_text(reason: StringName) -> String:
+	match reason:
+		M2DeckOps.ERR_NO_TARGET:
+			return "无可拆除目标"
+		M2DeckOps.ERR_LOAD_BEARING:
+			return "正在承重"
+		M2DeckOps.ERR_DISCONNECT:
+			return "需先拆除上方悬挑部分"
+		M2DeckOps.ERR_CORE_PLATFORM:
+			return "核心破板不可拆"
+		M2DeckOps.ERR_CANTILEVER_CHAIN:
+			return "请从外侧向内侧拆除挑台"
+		M2DeckOps.ERR_CANTILEVER_DEPENDENCY:
+			return "请先拆除外侧挑台或外挂"
+		M2DeckOps.ERR_NOT_OUTERMOST:
+			return "只能拆最外侧甲板"
+		_:
+			return str(reason) if str(reason) != "" else "受保护"
 
 
 func _find_hover_occupant(cell: Vector2i) -> GridModel.Occupant:

@@ -3,14 +3,17 @@ extends Node
 ## 统一持久化音效档位与无边框全屏显示模式至 user://settings.cfg（测试可注入隔离路径）。
 
 signal display_mode_changed(is_fullscreen: bool)
+signal bgm_volume_changed(percent: int)
 
 const SETTINGS_PATH := "user://settings.cfg"
 const DEFAULT_WINDOWED_SIZE := Vector2i(1280, 720)
+const DEFAULT_BGM_VOLUME_PERCENT: int = 80
 
 var sounds: Dictionary = ConfigLoader.load_dict("res://data/sfx_manifest.json").sounds
 var players := {}
 var last_play := {}
 var level := 3
+var bgm_volume_percent: int = DEFAULT_BGM_VOLUME_PERCENT
 var fullscreen := false
 var settings_path: String = SETTINGS_PATH
 var _windowed_size: Vector2i = DEFAULT_WINDOWED_SIZE
@@ -45,6 +48,32 @@ func set_level(value: int, persist: bool = true) -> void:
 			players[id].volume_db = float(sounds[id].volume_db) + linear_to_db(level / 4.0)
 	if persist:
 		save_settings()
+
+
+## 背景音乐音量（0–100，独立于音效档位）。持久化到 settings.cfg 的 [audio] bgm_volume。
+func set_bgm_volume_percent(value: int, persist: bool = true) -> void:
+	var clamped: int = clampi(value, 0, 100)
+	bgm_volume_percent = clamped
+	bgm_volume_changed.emit(bgm_volume_percent)
+	if persist:
+		save_settings()
+
+
+## 线性音量（0.0–1.0），供 BgmManager 与设置滑条换算。
+func get_bgm_volume_linear() -> float:
+	return float(bgm_volume_percent) / 100.0
+
+
+## 线性音量换算分贝：0 → -80dB 静音底线，其余 linear_to_db。
+static func bgm_linear_to_db(linear: float) -> float:
+	var v: float = clampf(linear, 0.0, 1.0)
+	if v <= 0.0001:
+		return -80.0
+	return linear_to_db(v)
+
+
+func get_bgm_volume_db() -> float:
+	return bgm_linear_to_db(get_bgm_volume_linear())
 
 
 func set_fullscreen(enabled: bool, persist: bool = true) -> void:
@@ -89,6 +118,7 @@ func save_settings(path: String = "") -> int:
 		return ERR_INVALID_PARAMETER
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "level", level)
+	cfg.set_value("audio", "bgm_volume", bgm_volume_percent)
 	cfg.set_value("display", "fullscreen", fullscreen)
 	cfg.set_value("display", "windowed_width", _windowed_size.x)
 	cfg.set_value("display", "windowed_height", _windowed_size.y)
@@ -104,12 +134,14 @@ func load_settings(path: String = "", apply_display: bool = true) -> int:
 	if err != OK:
 		return err
 	level = clampi(int(cfg.get_value("audio", "level", level)), 0, 4)
+	bgm_volume_percent = clampi(int(cfg.get_value("audio", "bgm_volume", bgm_volume_percent)), 0, 100)
 	fullscreen = bool(cfg.get_value("display", "fullscreen", false))
 	var w: int = int(cfg.get_value("display", "windowed_width", DEFAULT_WINDOWED_SIZE.x))
 	var h: int = int(cfg.get_value("display", "windowed_height", DEFAULT_WINDOWED_SIZE.y))
 	if w > 0 and h > 0:
 		_windowed_size = Vector2i(w, h)
 	set_level(level, false)
+	bgm_volume_changed.emit(bgm_volume_percent)
 	if apply_display:
 		set_fullscreen(fullscreen, false)
 	return OK

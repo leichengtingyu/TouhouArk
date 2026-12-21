@@ -19,6 +19,7 @@ config/features=PackedStringArray("4.7")
 
 EventBus="*res://core/event_bus.gd"
 AudioManager="*res://scenes/audio_manager.gd"
+BgmManager="*res://core/bgm_manager.gd"
 
 [display]
 

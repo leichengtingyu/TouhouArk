@@ -15,17 +15,6 @@
 					"value": -0.04
 				}
 			]
-		},
-		{
-			"count": 3,
-			"summary": "外缘舱浪压进水 −7%",
-			"modifiers": [
-				{
-					"stat_key": "inflow",
-					"op": "MULT",
-					"value": -0.07
-				}
-			]
 		}
 	]
 }

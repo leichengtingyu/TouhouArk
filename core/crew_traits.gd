@@ -304,6 +304,68 @@ static func clear_pump_aura(runtime: RuntimeState, flood: FloodSystem) -> void:
 	runtime.active_pump_aura_bonus = 0.0
 
 
+## 该同伴当前同时生效的泵效来源里，是否包含 compartment_stat_aura 的 pump_efficiency 条目。
+## 严格限定 stat_key == pump_efficiency：leak_inflow_rate / power_trip_threshold_pct 等其他分舱光环一律不参与泵效显示。
+static func has_active_stat_pump_efficiency_aura(runtime: RuntimeState) -> bool:
+	if runtime == null or runtime.active_stat_aura_compartment_id < 0:
+		return false
+	for chip: Dictionary in runtime.stat_aura_chips:
+		if StringName(str(chip.get("stat_key", ""))) == &"pump_efficiency":
+			return true
+	return false
+
+
+## 该同伴当前实际生效的净泵效（仅 pump_efficiency 属性），返回相对基线的净值（如 +0.25 / -0.25 / +0.05）。
+## 组合口径与 FloodSystem 分舱泵栈一致：优先 OVERRIDE，否则 ((1 + sum_ADD) * (1 + sum_MULT)) - 1。
+## 生效边界严格沿用既有判定：
+## - compartment_pump_aura 仅在 sync_pump_aura 判定合格（有效分舱 + 未跳闸 + 有效泵）时 active_pump_aura_bonus 非零；
+## - compartment_stat_aura 仅在 sync_stat_aura 已把光环注册到当前分舱（active_stat_aura_compartment_id >= 0）时计入。
+## 多条泵效来源同时生效时按净值合并；净值落在 TIME_EPSILON 内视为 0（不显示光环）。
+static func get_net_pump_efficiency_delta(runtime: RuntimeState) -> float:
+	if runtime == null:
+		return 0.0
+	var has_source: bool = false
+	var sum_add: float = 0.0
+	var sum_mult: float = 0.0
+	var has_override: bool = false
+	var override_value: float = 1.0
+	if runtime.is_pump_aura_active():
+		has_source = true
+		sum_mult += runtime.active_pump_aura_bonus
+	if runtime.active_stat_aura_compartment_id >= 0:
+		for chip: Dictionary in runtime.stat_aura_chips:
+			if StringName(str(chip.get("stat_key", ""))) != &"pump_efficiency":
+				continue
+			var op_str: String = str(chip.get("op", "ADD")).to_upper()
+			var value: float = float(chip.get("value", 0.0))
+			if op_str == "OVERRIDE":
+				has_override = true
+				override_value = value
+			elif op_str == "MULT":
+				sum_mult += value
+			else:
+				sum_add += value
+			has_source = true
+	if not has_source:
+		return 0.0
+	var multiplier: float = override_value if has_override else ((1.0 + sum_add) * (1.0 + sum_mult))
+	var delta: float = multiplier - 1.0
+	return 0.0 if absf(delta) <= TIME_EPSILON else delta
+
+
+## 当前泵效光环的展示样式：none / legacy_positive（仅原 compartment_pump_aura 正增益，完全保留荷取青色反馈）/
+## positive_gold（含 pump_efficiency 分舱光环的净正泵效：青色底边 + 浅金点缀）/ negative（净负泵效：暗青底 + 琥珀橙边）。
+static func get_pump_efficiency_aura_style(runtime: RuntimeState) -> StringName:
+	var delta: float = get_net_pump_efficiency_delta(runtime)
+	if absf(delta) <= TIME_EPSILON:
+		return &"none"
+	if delta < 0.0:
+		return &"negative"
+	if has_active_stat_pump_efficiency_aura(runtime):
+		return &"positive_gold"
+	return &"legacy_positive"
+
+
 ## 进入新夜晚（或新白昼清场）时清零打滑计数与计时器。
 static func reset_for_new_night(runtime: RuntimeState) -> void:
 	if runtime == null:

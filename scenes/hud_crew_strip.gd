@@ -28,6 +28,8 @@ const COLOR_LABEL_LOCKED: Color = Color(1.0, 0.88, 0.40, 1.0)
 
 var badges := SynergyBadges.new()
 var _slots: Label = Label.new()
+var _slots_tip: Control = null
+var _slots_tooltip_text: String = ""
 var _crew_system: CrewSystem = null
 var _art_library: CrewArtLibrary = null
 var _whitebox_mode: bool = false
@@ -78,6 +80,12 @@ func _ready() -> void:
 	_slots.add_theme_stylebox_override("normal", capsule)
 	get_parent().add_child(_slots)
 	get_parent().add_child(badges)
+	# 席位胶囊保持纯标签+MOUSE_FILTER_IGNORE（不拦截世界交互）；用同矩形的透明悬停承接层提供说明。
+	_slots_tip = Control.new()
+	_slots_tip.name = "CrewSlotsTooltipCatcher"
+	_slots_tip.mouse_filter = Control.MOUSE_FILTER_PASS
+	_slots_tip.focus_mode = Control.FOCUS_NONE
+	get_parent().add_child(_slots_tip)
 	_slots.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	_slots.offset_left = STRIP_MARGIN_LEFT
 	EventBus.grid_changed.connect(_refresh_slots)
@@ -95,6 +103,9 @@ func _exit_tree() -> void:
 		badges.queue_free()
 	if is_instance_valid(_slots):
 		_slots.queue_free()
+	if _slots_tip != null and is_instance_valid(_slots_tip):
+		_slots_tip.queue_free()
+		_slots_tip = null
 	if EventBus.crew_member_override_changed.is_connected(_on_member_override_changed):
 		EventBus.crew_member_override_changed.disconnect(_on_member_override_changed)
 	if EventBus.crew_stance_changed.is_connected(_on_global_stance_changed):
@@ -152,6 +163,7 @@ func set_tooltip_suppressed(suppressed: bool) -> void:
 		return
 	_tooltip_suppressed = suppressed
 	_refresh_card_visuals()
+	refresh_slots_tooltip_text()
 	if badges != null:
 		badges.set_tooltip_suppressed(suppressed)
 
@@ -234,7 +246,35 @@ func _refresh_slots() -> void:
 	_slots.reset_size()
 	_slots.offset_bottom = offset_top - 8.0 if _crew_system.get_companion_count() > 0 else STRIP_MARGIN_BOTTOM
 	_slots.offset_top = _slots.offset_bottom - _slots.get_combined_minimum_size().y
+	var free_slots: int = maxi(unlocked - _crew_system.get_companion_count(), 0)
+	_slots_tooltip_text = "当前空余船员席位：%d；使用底部【扩建】增加甲板列数即可解锁更多空余席位" % free_slots
+	_slots.tooltip_text = _slots_tooltip_text
+	refresh_slots_tooltip_text()
+	if _slots_tip != null and is_instance_valid(_slots_tip):
+		_slots_tip.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+		_slots_tip.offset_left = _slots.offset_left
+		_slots_tip.offset_top = _slots.offset_top
+		_slots_tip.offset_right = _slots.offset_right
+		_slots_tip.offset_bottom = _slots.offset_bottom
+		_slots_tip.visible = _slots.visible
 	badges.refresh(_crew_system.synergies.badges, _slots.offset_top - 4)
+
+
+## 同步席位胶囊悬停承接层文案（弹窗/面板开启时清空以抑制穿透悬停）。
+func refresh_slots_tooltip_text() -> void:
+	if _slots_tip != null and is_instance_valid(_slots_tip):
+		_slots_tip.tooltip_text = "" if _tooltip_suppressed else _slots_tooltip_text
+	if _slots != null and is_instance_valid(_slots):
+		_slots.tooltip_text = _slots_tooltip_text
+
+
+## 席位胶囊悬停说明（自检用）。
+func get_slots_tooltip_text() -> String:
+	return _slots_tooltip_text
+
+
+func get_slots_tip_catcher() -> Control:
+	return _slots_tip
 
 
 func refresh() -> void:

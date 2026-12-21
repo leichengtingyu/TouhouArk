@@ -1,4 +1,5 @@
 extends Node2D
+const NightMix = preload("res://core/night_mix.gd")
 ## 按卡片的图案名绘制。所有坐标以局部图案画布为准，跨舱图案拉到真实层距。
 const INK := Color("241e29")
 const PAPER := Color("ffedbb")
@@ -8,6 +9,8 @@ var motif: String
 var extent: Vector2
 var texture: Texture2D
 var _stretch_center := false
+var _art_contrast: float = 1.0
+var _night_mix: float = 0.0
 var _portal: GridModel.Occupant
 var _portal_open := false
 var glow: Dictionary
@@ -34,11 +37,9 @@ func setup(card: BlockDefinition, box: Rect2, crosses_decks: bool) -> void:
 	box.size.x *= card.art_width_ratio
 	if card.structure_back and card.art_width_ratio < 1.0:
 		box.position.y -= CabinEdgesView.FLOOR_SURFACE_INSET
-	if card.art_contrast < 1.0:
-		var shade := ShaderMaterial.new()
-		shade.shader = preload("res://entities/blocks/wood_retreat.gdshader")
-		shade.set_shader_parameter("contrast", card.art_contrast)
-		material = shade
+	_art_contrast = card.art_contrast
+	# 保留原有 art_contrast（如 keel_pillar_1x2 的 0.88），夜间融色由 NightMix 共享材质在同材质上叠加。
+	set_night_mix(0.0)
 	_stretch_center = crosses_decks and texture != null and not is_equal_approx(
 		texture.get_size().aspect(), box.size.aspect())
 	z_index = Z_LAYER.STRUCTURE_BACK if card.structure_back else Z_LAYER.FURNITURE
@@ -57,6 +58,29 @@ func setup(card: BlockDefinition, box: Rect2, crosses_decks: bool) -> void:
 				outline.append(p * ratio)
 			outline.append(outline[0])
 			contours.append(outline)
+
+
+## 夜间分层融色：在同材质上保留 contrast 并叠加 night_mix（0.0 = 旁路，仅保留 contrast 效果）。
+func set_night_mix(mix_level: float) -> void:
+	_night_mix = clampf(mix_level, 0.0, 1.0)
+	material = NightMix.get_material(_art_contrast, _night_mix)
+
+
+func get_art_contrast() -> float:
+	return _art_contrast
+
+
+func get_night_mix() -> float:
+	return _night_mix
+
+
+func get_applied_contrast() -> float:
+	var mat: Material = material
+	if mat is ShaderMaterial:
+		var v: Variant = (mat as ShaderMaterial).get_shader_parameter("contrast")
+		if v is float or v is int:
+			return float(v)
+	return 1.0
 
 
 func bind_portal(occupant: GridModel.Occupant) -> void:

@@ -124,6 +124,10 @@ signal camera_mode_toggle_requested
 ## 右键原地轻点（< 拖拽阈值）请求取消当前建造/删除工具，切回无工具态。
 signal build_tool_cancel_requested
 
+## 右键原地轻点（白昼空手态）请求直接拆除光标下的可拆设施/家具/结构。
+## screen_pos 为松手时的屏幕坐标。
+signal build_context_remove_requested(screen_pos: Vector2)
+
 ## —— M2 Step 3b 多角色协同（数据驱动船员系统）——
 
 ## 新同伴通过里程碑/规则招募入队。card_id 对应 crew_cards.json 的 id。

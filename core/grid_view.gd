@@ -1,5 +1,6 @@
 class_name GridView
 extends Node2D
+const NightMix = preload("res://core/night_mix.gd")
 ## 网格的可视化层：把 GridModel 的格子类型、平台覆盖与占格数据画成色块与贴图。
 ##
 ## 职责边界：
@@ -40,6 +41,18 @@ const PREVIEW_BAD: Color = Color(0.95, 0.25, 0.25, 0.18)
 const PREVIEW_BORDER_OK: Color = Color(0.35, 0.95, 0.45, 0.85)
 const PREVIEW_BORDER_NO_SCRAP: Color = Color(0.98, 0.78, 0.22, 0.90)
 const PREVIEW_BORDER_BAD: Color = Color(0.98, 0.32, 0.32, 0.85)
+## 建造可达性图形预警：琥珀黄斜纹 + 角落 ! 角标 + 将失去可达性格子的淡橙色虚线边框。
+## 红线：封路预警绝不复用 NO_SCRAP 的纯平琥珀底色，也绝不用红叉 / 红色（红色保留给非法放置）。
+const PREVIEW_WARN_STRIPE: Color = Color(1.0, 0.76, 0.18, 0.90)
+const PREVIEW_WARN_BADGE_BG: Color = Color(0.22, 0.14, 0.02, 0.94)
+const PREVIEW_WARN_BADGE_BORDER: Color = Color(1.0, 0.78, 0.22, 0.98)
+const PREVIEW_WARN_BADGE_TEXT: Color = Color(1.0, 0.92, 0.60, 1.0)
+const PREVIEW_UNREACHABLE_BORDER: Color = Color(1.0, 0.68, 0.34, 0.95)
+const PREVIEW_WARN_STRIPE_SPACING: float = 9.0
+const PREVIEW_WARN_STRIPE_WIDTH: float = 3.5
+const PREVIEW_WARN_BADGE_SIZE: float = 15.0
+const PREVIEW_UNREACHABLE_DASH_LEN: float = 7.0
+const PREVIEW_UNREACHABLE_GAP_LEN: float = 4.0
 const CELL_INSET: int = 1
 ## 高架平台踏板占格子高度的比例（贴底）。
 const PLATFORM_HEIGHT_RATIO: float = 0.28
@@ -185,6 +198,12 @@ var _highlight_rects: Array[ColorRect] = []
 var _preview: ColorRect = null
 var _preview_border: ReferenceRect = null
 var _preview_state: int = PREVIEW_STATE_OK
+## 建造预览的可达性图形预警状态（纯表现层，不改任何放置规则）。
+var _preview_warn_layer: Node2D = null
+var _preview_access_warning: bool = false
+var _preview_blocking_cells: Array[Vector2i] = []
+var _preview_unreachable_cells: Array[Vector2i] = []
+var _preview_warn_rect: Rect2 = Rect2()
 var _cell_bounds := Rect2i()
 var _cell_positions: Array[Vector2i] = []
 var _cell_rects: Array[ColorRect] = []
@@ -255,6 +274,12 @@ var _art_block_sprites: Dictionary = {}
 var _art_player_sprite: Sprite2D = null
 ## F3 强制白盒调试视图。
 var _art_whitebox: bool = false
+## 夜间分层融色：当前是否处于常规通电夜启用态 + 场景注入的挂画覆盖层引用。
+var _night_mix_active: bool = false
+var _night_mix_suppressed: bool = false
+var _artwork_overlay_ref: Node = null
+## 背景结构附加节点（船体木壳 ShipHullOrnament / 外廊栏杆 ExteriorDeckView）：统一 0.15 档。
+var _night_mix_structure_extras: Array[CanvasItem] = []
 var _art_debug_key: Key = KEY_F3
 var _art_fallback_to_whitebox: bool = true
 var _art_player_ref: Player = null
@@ -647,7 +672,19 @@ func remove_block_visual(occupant_id: int) -> bool:
 
 ## 显示半透明预览框：绿 = 合法且够钱，琥珀黄 = 合法但缺废料，红 = 结构非法。
 ## state 取值见 PREVIEW_STATE_*。
-func set_preview(cell: Vector2i, size: Vector2i, state: int) -> void:
+## access_warning / blocking_cells / unreachable_cells 由 BuildController 单次可达性计算透传：
+## - 可放但会封路（OK + warning）：保留合法底色，叠加琥珀黄斜纹 + 角落 ! 角标；
+## - 缺废料且会封路（NO_SCRAP + warning）：保持 NO_SCRAP 主底色不变，只附加受影响格淡橙虚线轮廓，绝不误导为可放；
+## - unreachable_cells：在对应船舱格画淡橙色虚线边框；为空但 warning 为真时至少标注阻断预览占格。
+## 本函数只负责绘制，绝不更改放置判定。
+func set_preview(
+	cell: Vector2i,
+	size: Vector2i,
+	state: int,
+	access_warning: bool = false,
+	blocking_cells: Array = [],
+	unreachable_cells: Array = []
+) -> void:
 	if _preview == null or _grid == null:
 		return
 	if not _grid.is_in_bounds(cell):
@@ -680,6 +717,144 @@ func set_preview(cell: Vector2i, size: Vector2i, state: int) -> void:
 		_preview_border.size = _preview.size
 		_preview_border.border_color = border_color
 	_preview.visible = true
+	_preview_warn_rect = Rect2(_preview.position, _preview.size)
+	_preview_access_warning = access_warning and state != PREVIEW_STATE_BAD
+	_preview_blocking_cells = _to_cell_array(blocking_cells)
+	_preview_unreachable_cells = _to_cell_array(unreachable_cells)
+	if _preview_warn_layer != null and is_instance_valid(_preview_warn_layer):
+		_preview_warn_layer.visible = _preview_access_warning
+		_preview_warn_layer.queue_redraw()
+
+
+func _to_cell_array(raw: Array) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for item: Variant in raw:
+		if item is Vector2i:
+			cells.append(item as Vector2i)
+	return cells
+
+
+## 当前预览的封路图形预警模式（自检用）：none / blocking / no_scrap_blocking。
+func get_preview_warning_mode() -> String:
+	if not _preview_access_warning:
+		return "none"
+	if _preview_state == PREVIEW_STATE_NO_SCRAP:
+		return "no_scrap_blocking"
+	if _preview_state == PREVIEW_STATE_OK:
+		return "blocking"
+	return "none"
+
+
+func is_preview_access_warning_active() -> bool:
+	return _preview_access_warning
+
+
+func has_preview_warning_stripes() -> bool:
+	return _preview_access_warning and _preview_state == PREVIEW_STATE_OK
+
+
+func has_preview_warning_badge() -> bool:
+	return _preview_access_warning and _preview_state == PREVIEW_STATE_OK
+
+
+func get_preview_blocking_cells() -> Array[Vector2i]:
+	return _preview_blocking_cells.duplicate()
+
+
+func get_preview_unreachable_cells() -> Array[Vector2i]:
+	return _preview_unreachable_cells.duplicate()
+
+
+## 预览封路预警层绘制：斜纹 + ! 角标 + 受影响格淡橙色虚线轮廓（全部在 GridView 局部坐标）。
+func _on_draw_preview_access_warning() -> void:
+	if _preview_warn_layer == null or not _preview_access_warning or _grid == null:
+		return
+	if _preview_warn_rect.size.x <= 0.0 or _preview_warn_rect.size.y <= 0.0:
+		return
+	var cell_size: float = float(_grid.cell_size)
+	# 1) 可放但会封路：合法底色上叠加琥珀黄斜纹 + 右上角 ! 角标（红色/红叉仅保留给非法放置）。
+	if _preview_state == PREVIEW_STATE_OK:
+		_draw_preview_hatch(_preview_warn_layer, _preview_warn_rect, PREVIEW_WARN_STRIPE, PREVIEW_WARN_STRIPE_SPACING, PREVIEW_WARN_STRIPE_WIDTH)
+		_draw_preview_warn_badge(_preview_warn_layer, _preview_warn_rect)
+	# 2) 将失去可达性的格子：淡橙色虚线边框；列表为空但 warning 为真时标注关键阻断占格。
+	var affected: Array[Vector2i] = _preview_unreachable_cells
+	if affected.is_empty():
+		affected = _preview_blocking_cells
+	for cell: Vector2i in affected:
+		var rect: Rect2 = Rect2(
+			Vector2(float(cell.x) * cell_size, float(cell.y) * cell_size),
+			Vector2(cell_size, cell_size)
+		).grow(-2.0)
+		_draw_dashed_rect(_preview_warn_layer, rect, PREVIEW_UNREACHABLE_BORDER, 2.0, PREVIEW_UNREACHABLE_DASH_LEN, PREVIEW_UNREACHABLE_GAP_LEN)
+
+
+## 在 rect 内绘制 45° 斜向条纹（线段经矩形裁剪，不溢出预览占格）。
+func _draw_preview_hatch(layer: Node2D, rect: Rect2, color: Color, spacing: float, line_width: float) -> void:
+	if spacing <= 0.5:
+		return
+	var offset: float = -rect.size.y
+	while offset < rect.size.x:
+		var a: Vector2 = Vector2(rect.position.x + offset, rect.end.y)
+		var b: Vector2 = Vector2(rect.position.x + offset + rect.size.y, rect.position.y)
+		var clipped: Array = _clip_segment_to_rect(a, b, rect)
+		if clipped.size() == 2:
+			layer.draw_line(clipped[0] as Vector2, clipped[1] as Vector2, color, line_width, true)
+		offset += spacing
+
+
+## Liang-Barsky 线段-矩形裁剪：返回 [起点, 终点]，完全在外返回空数组。
+func _clip_segment_to_rect(a: Vector2, b: Vector2, rect: Rect2) -> Array:
+	var d: Vector2 = b - a
+	var t0: float = 0.0
+	var t1: float = 1.0
+	var p: Array[float] = [-d.x, d.x, -d.y, d.y]
+	var q: Array[float] = [a.x - rect.position.x, rect.end.x - a.x, a.y - rect.position.y, rect.end.y - a.y]
+	for i: int in range(4):
+		if absf(p[i]) < 0.00001:
+			if q[i] < 0.0:
+				return []
+			continue
+		var t: float = q[i] / p[i]
+		if p[i] < 0.0:
+			t0 = maxf(t0, t)
+		else:
+			t1 = minf(t1, t)
+		if t0 > t1:
+			return []
+	return [a + d * t0, a + d * t1]
+
+
+func _draw_preview_warn_badge(layer: Node2D, rect: Rect2) -> void:
+	var badge: float = PREVIEW_WARN_BADGE_SIZE
+	var pos: Vector2 = Vector2(rect.end.x - badge - 2.0, rect.position.y + 2.0)
+	var badge_rect: Rect2 = Rect2(pos, Vector2(badge, badge))
+	layer.draw_rect(badge_rect, PREVIEW_WARN_BADGE_BG, true)
+	layer.draw_rect(badge_rect, PREVIEW_WARN_BADGE_BORDER, false, 1.5)
+	var font: Font = ThemeDB.fallback_font
+	if font != null:
+		layer.draw_string(font, Vector2(pos.x, pos.y + badge - 3.0), "!", HORIZONTAL_ALIGNMENT_CENTER, badge, 12, PREVIEW_WARN_BADGE_TEXT)
+
+
+func _draw_dashed_rect(layer: Node2D, rect: Rect2, color: Color, width: float, dash_len: float, gap_len: float) -> void:
+	if rect.size.x <= 0.0 or rect.size.y <= 0.0:
+		return
+	_draw_dashed_line(layer, rect.position, Vector2(rect.end.x, rect.position.y), color, width, dash_len, gap_len)
+	_draw_dashed_line(layer, Vector2(rect.end.x, rect.position.y), rect.end, color, width, dash_len, gap_len)
+	_draw_dashed_line(layer, rect.end, Vector2(rect.position.x, rect.end.y), color, width, dash_len, gap_len)
+	_draw_dashed_line(layer, Vector2(rect.position.x, rect.end.y), rect.position, color, width, dash_len, gap_len)
+
+
+func _draw_dashed_line(layer: Node2D, from: Vector2, to: Vector2, color: Color, width: float, dash_len: float, gap_len: float) -> void:
+	var total: float = from.distance_to(to)
+	if total <= 0.001:
+		return
+	var dir: Vector2 = (to - from) / total
+	var step: float = maxf(dash_len + gap_len, 0.5)
+	var cursor: float = 0.0
+	while cursor < total:
+		var seg_end: float = minf(cursor + dash_len, total)
+		layer.draw_line(from + dir * cursor, from + dir * seg_end, color, width, true)
+		cursor += step
 
 
 ## 当前预览框的语义状态（自检与调试用）。
@@ -697,6 +872,11 @@ func get_preview_color() -> Color:
 func hide_preview() -> void:
 	if _preview != null:
 		_preview.visible = false
+	_preview_access_warning = false
+	_preview_blocking_cells.clear()
+	_preview_unreachable_cells.clear()
+	if _preview_warn_layer != null and is_instance_valid(_preview_warn_layer):
+		_preview_warn_layer.visible = false
 
 
 ## 某个 occupant_id 是否已有视觉实例。
@@ -750,6 +930,11 @@ func set_edge_preview(foot: Vector2i, vertical: bool, state: int, removing: bool
 	_preview.position = box.position - Vector2(4, box.size.y) if vertical else Vector2(box.position.x, box.end.y - 4)
 	_preview.size = Vector2(8, box.size.y * 2) if vertical else Vector2(box.size.x, 8)
 	_preview_state = state
+	_preview_access_warning = false
+	_preview_blocking_cells.clear()
+	_preview_unreachable_cells.clear()
+	if _preview_warn_layer != null and is_instance_valid(_preview_warn_layer):
+		_preview_warn_layer.visible = false
 	_preview.color = Color("ff424c") if removing or state != PREVIEW_STATE_OK else Color("36ffda")
 	_preview_border.visible = false
 	_preview.visible = true
@@ -935,6 +1120,13 @@ func _build_preview() -> void:
 	_preview_border.border_color = PREVIEW_BORDER_OK
 	_preview_border.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview.add_child(_preview_border)
+
+	_preview_warn_layer = Node2D.new()
+	_preview_warn_layer.name = "PreviewAccessWarnLayer"
+	_preview_warn_layer.z_index = 1
+	_preview_warn_layer.visible = false
+	_preview_warn_layer.draw.connect(_on_draw_preview_access_warning)
+	_highlight_layer.add_child(_preview_warn_layer)
 
 
 # —— M2 Step 2：水位渲染层、断电遮罩与塞钱箱警示 ——
@@ -2898,6 +3090,7 @@ func _refresh_block_art() -> void:
 				sprite.queue_free()
 				sprite = null
 		_set_whitebox_visible(visual, not (has_art and not _art_whitebox))
+	_apply_night_mix()
 
 
 ## 方块贴图按占格矩形对齐（底边中心贴占格下沿）。
@@ -3683,6 +3876,113 @@ func _refresh_atmosphere() -> void:
 		_emergency_glow_layer.visible = show_night_emergency
 		if show_night_emergency:
 			_emergency_glow_layer.queue_redraw()
+	# 夜间分层融色状态机：白昼 0.0 旁路 / 常规通电夜各档生效 / 跳闸夜归 0.0（复用 _outage_rect）/ 复电恢复。
+	_apply_night_mix()
+
+
+## 绑定挂画覆盖层（ArtworkFrameOverlay），使其同一受 _refresh_atmosphere 驱动。
+func bind_artwork_overlay(overlay: Node) -> void:
+	_artwork_overlay_ref = overlay
+	_apply_night_mix()
+
+
+## 绑定背景结构附加节点（船体木壳 / 外廊栏杆），受同一 _refresh_atmosphere 状态机驱动。
+func bind_night_mix_structure_extra(item: CanvasItem) -> void:
+	if item == null or not is_instance_valid(item) or _night_mix_structure_extras.has(item):
+		return
+	_night_mix_structure_extras.append(item)
+	_apply_night_mix()
+
+
+## 夜间分层融色当前是否启用（自检用）。
+func is_night_mix_active() -> bool:
+	return _night_mix_active
+
+
+## 同帧对照用：临时抑制 / 恢复 night_mix（仅截图对照，不影响昼夜、停电或任何玩法逻辑）。
+func set_night_mix_suppressed(suppressed: bool) -> void:
+	_night_mix_suppressed = suppressed
+	_apply_night_mix()
+
+
+func is_night_mix_suppressed() -> bool:
+	return _night_mix_suppressed
+
+
+## 夜间分层融色状态机唯一入口：由 _refresh_atmosphere() 联动驱动。
+## 仅处理白名单贴图节点（结构/家具/收藏画/高亮大件/梯子与设备本体/挂画层）；
+## 绝不触碰玩家、同伴、破洞贴花、水体、警报、水泵水柱、反馈徽章、传送门、预览、HUD 或光晕层。
+func _apply_night_mix() -> void:
+	if _grid == null:
+		return
+	var active: bool = (not _art_whitebox) and _current_phase == GameCycle.Phase.NIGHT and not _power_tripped and not _night_mix_suppressed
+	_night_mix_active = active
+	var structure_level: float = NightMix.LEVEL_STRUCTURE if active else 0.0
+	var device_level: float = NightMix.LEVEL_DEVICE_OR_LADDER if active else 0.0
+	# 1) 结构格贴图（木质底板 / 龙骨 / 屋檐 / 舷窗 / 梯子等）：按贴图键查集中映射表。
+	for key: Variant in _art_cell_sprites.keys():
+		var sprite: Sprite2D = _art_cell_sprites[key] as Sprite2D
+		if sprite == null or not is_instance_valid(sprite):
+			continue
+		var art_key: String = _cell_art_key(key as Vector2i)
+		var level: float = NightMix.level_for_cell_art_key(art_key) if active else 0.0
+		NightMix.apply_to_canvas_item(sprite, 1.0, level)
+	# 1b) 背景结构附加节点（船体木壳 / 外廊栏杆）：0.15。
+	for extra: CanvasItem in _night_mix_structure_extras:
+		if extra != null and is_instance_valid(extra):
+			NightMix.apply_to_canvas_item(extra, 1.0, structure_level)
+	# 2) 舱内木质底板背景 / 高架平台木踏板：0.15（白昼/跳闸 0.0）。
+	for key: Variant in _art_cabin_sprites.keys():
+		var cabin: Sprite2D = _art_cabin_sprites[key] as Sprite2D
+		if cabin != null and is_instance_valid(cabin):
+			NightMix.apply_to_canvas_item(cabin, 1.0, structure_level)
+	for key: Variant in _art_platform_sprites.keys():
+		var plat: Sprite2D = _art_platform_sprites[key] as Sprite2D
+		if plat != null and is_instance_valid(plat):
+			NightMix.apply_to_canvas_item(plat, 1.0, structure_level)
+	# 3) 梯子：0.04。
+	for key: Variant in _art_ladder_sprites.keys():
+		var ladder: Sprite2D = _art_ladder_sprites[key] as Sprite2D
+		if ladder != null and is_instance_valid(ladder):
+			NightMix.apply_to_canvas_item(ladder, 1.0, device_level)
+	# 4) 状态贴图方块（水泵外壳 / 配电箱 saisen_box / 防撞箱 / 减速垫等）。
+	for key: Variant in _art_block_sprites.keys():
+		var block_sprite: Sprite2D = _art_block_sprites[key] as Sprite2D
+		if block_sprite == null or not is_instance_valid(block_sprite):
+			continue
+		var art_key: String = ""
+		var occupant: GridModel.Occupant = _grid.get_occupant(int(key))
+		if occupant != null:
+			art_key = _block_art_key(occupant.block_type, _is_pump_redundant(occupant))
+		elif _visuals.has(key):
+			var mapped_visual: BlockVisual = _visuals[key] as BlockVisual
+			if mapped_visual != null and is_instance_valid(mapped_visual):
+				art_key = _block_art_key(mapped_visual.block_id, false)
+		var block_level: float = NightMix.level_for_cell_art_key(art_key) if active else 0.0
+		NightMix.apply_to_canvas_item(block_sprite, 1.0, block_level)
+	# 5) BlockVisual（普通家具 / 收藏画 / 高亮大件 / 可操作设备 / 龙骨柱等）：节点自持 base 档位与 art_contrast。
+	for key: Variant in _visuals.keys():
+		var visual: BlockVisual = _visuals[key] as BlockVisual
+		if visual != null and is_instance_valid(visual):
+			visual.set_night_mix_active(active)
+	# 6) 收藏画覆盖层（浅色画面 0.20）。
+	if _artwork_overlay_ref != null and is_instance_valid(_artwork_overlay_ref) and _artwork_overlay_ref.has_method("set_night_mix_level"):
+		_artwork_overlay_ref.call("set_night_mix_level", NightMix.LEVEL_ARTWORK if active else 0.0)
+
+
+## 自检与调试用：某个占格实例的 BlockVisual。
+func get_block_visual_for_occupant(occupant_id: int) -> BlockVisual:
+	return _visuals.get(occupant_id, null) as BlockVisual
+
+
+## 自检与调试用：某个占格实例的 GridView 级状态贴图（水泵 / 配电箱等）。
+func get_art_block_sprite(occupant_id: int) -> Sprite2D:
+	return _art_block_sprites.get(occupant_id, null) as Sprite2D
+
+
+## 自检与调试用：某一格的格子贴图精灵。
+func get_cell_art_sprite(cell: Vector2i) -> Sprite2D:
+	return _art_cell_sprites.get(cell, null) as Sprite2D
 
 
 func _update_atmosphere_layers() -> void:

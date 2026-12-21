@@ -60,7 +60,7 @@ func _select(id: StringName) -> void:
 
 func _catalog() -> void:
 	var slots: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json").general_furniture
-	game._hud.set_build_tab("special")
+	game._hud.set_build_tab("energy")
 	for id in [TWIN,POST,MAST,FLOAT_ID]:
 		var card := ctl.definition_for(id)
 		check(card != null and slots.has(card.art_key), "registry + art " + str(id))

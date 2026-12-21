@@ -22,6 +22,8 @@ const ERR_NO_TARGET: StringName = &"no_target"
 const ERR_DISCONNECT: StringName = &"disconnect"
 ## 塞钱箱（总电闸）不可拆除。
 const ERR_BREAKER_BOX: StringName = &"breaker_box"
+## 最后一座电源等关键设施受保护，禁止拆除。
+const ERR_KEY_FACILITY_PROTECTED: StringName = &"key_facility_protected"
 ## 目标列不在已建成舱室内部。
 const ERR_NOT_INTERIOR: StringName = &"not_interior"
 ## 目标列位于船体最外侧边界，不可砌隔墙。

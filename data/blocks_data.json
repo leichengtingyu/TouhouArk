@@ -19,6 +19,7 @@
 			"blocks_water": false,
 			"state_art": {"on": "anti_slip_mat"},
 			"display_name": "2×1 减速垫",
+			"description": "踩上减速 ×0.5 · 防滑：免疫涉水减速、深水打滑与遇水恐惧减速（不挡水、不吸水）",
 			"size": { "x": 2, "y": 1 },
 			"speed_multiplier": 0.5,
 			"color": "#C9A227",

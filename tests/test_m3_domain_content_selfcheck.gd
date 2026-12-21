@@ -52,7 +52,7 @@ func _test_domain_sprites_and_block_visual() -> void:
 	var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
 	_check("加载所有显式贴图且无重名覆盖告警",
 		manifest_count == manifest.sprites.size() and lib.get_entry_count() == manifest_count and lib.get_duplicate_warnings().is_empty())
-	_check("域级目录索引通用家具和早期里程碑贴图", lib.get_domain_entry_count() == 12)
+	_check("域级目录索引通用家具和早期里程碑贴图（12 项 + 装饰画框 art_frame_2x1）", lib.get_domain_entry_count() == 13)
 
 	var expected_keys: Array[String] = [
 		"big_fat_fish_pot", "palanquin_anchor", "seawater_filter", "shrine_bell",
@@ -154,32 +154,32 @@ func _test_build_bar_tabs_and_click_safety() -> void:
 
 	var hud: SandboxHud = sandbox.get("_hud") as SandboxHud
 	var ev_sys: EventSystem = sandbox.call("get_event_system") as EventSystem
-	var tab_normal: Button = hud.get_build_tab_button("normal")
-	var tab_special: Button = hud.get_build_tab_button("special")
+	var energy_tab: Button = hud.get_build_tab_button("energy")
+	var special_tab: Button = hud.get_build_tab_button("special")
 	var cap_btn: Button = hud.get_special_furniture_button(&"emergency_capacitor_1x1")
 	var pot_btn: Button = hud.get_special_furniture_button(&"big_fat_fish_pot_1x1")
 	var mat_btn: Button = hud.get("_furniture_buttons").get(&"mat_2x1", null) as Button
 
-	_check("默认处于常规页签且顶栏总高度保持 56px 未膨胀",
+	_check("默认两张二级面板均收起且顶栏总高度保持 56px 未膨胀",
 		hud.get_build_tab() == "normal" \
 		and is_equal_approx(SandboxHud.get_total_height(), 56.0) \
-		and tab_normal != null and tab_special != null \
-		and mat_btn != null and mat_btn.visible \
+		and energy_tab != null and special_tab != null \
+		and mat_btn != null and not mat_btn.visible \
 		and cap_btn != null and not cap_btn.visible)
 
-	# 解锁 big_fat_fish_pot 旗标后，蓝图抽屉亮起暖金提示点
+	# 解锁 big_fat_fish_pot 旗标后，左侧入口亮起暖金提示点（能源与家具面板内新增可建项）
 	var st: Dictionary = ev_sys.export_state()
 	(st["flags"] as Dictionary)["unlocked_big_fat_fish_pot"] = true
 	ev_sys.import_state(st)
 	hud.refresh_special_furniture_buttons()
-	_check("事件解锁限定蓝图后蓝图抽屉亮起暖金提示点", hud.is_special_tab_dot_visible())
+	_check("事件解锁限定蓝图后能源与家具入口亮起暖金提示点", hud.is_energy_tab_dot_visible())
 
-	# 切入蓝图抽屉：提示点熄灭、常规按钮保留、特殊家具按钮显露并带真图图标与 Tooltip
+	# 切入「能源与家具」面板：提示点熄灭、配电箱/吸水垫/蓄电柜/算力锅显露并带真图图标与 Tooltip
 	var cap_id_before: int = cap_btn.get_instance_id()
-	tab_special.pressed.emit()
-	_check("切入蓝图抽屉后提示点自动熄灭、常规按钮保留、特殊按钮与真图图标显示",
-		hud.get_build_tab() == "special" \
-		and not hud.is_special_tab_dot_visible() \
+	energy_tab.pressed.emit()
+	_check("展开能源与家具后提示点自动熄灭、通用家具/限定蓝图与真图图标显示",
+		hud.get_build_tab() == "energy" \
+		and not hud.is_energy_tab_dot_visible() \
 		and mat_btn.visible \
 		and cap_btn.visible and cap_btn.icon != null \
 		and pot_btn != null and pot_btn.visible and pot_btn.icon != null \
@@ -188,10 +188,10 @@ func _test_build_bar_tabs_and_click_safety() -> void:
 	# 多次刷新复用原节点（不销毁重建）且所有按钮内部装饰节点 MOUSE_FILTER_IGNORE
 	hud.refresh_special_furniture_buttons()
 	var children_ignore_ok: bool = true
-	for c: Node in tab_special.get_children():
+	for c: Node in special_tab.get_children():
 		if c is Control and (c as Control).mouse_filter != Control.MOUSE_FILTER_IGNORE:
 			children_ignore_ok = false
-	_check("特殊按钮刷新复用原实例且装饰子节点严格 MOUSE_FILTER_IGNORE",
+	_check("入口与卡片刷新复用原实例且装饰子节点严格 MOUSE_FILTER_IGNORE",
 		cap_btn.get_instance_id() == cap_id_before and children_ignore_ok)
 
 	sandbox.free()

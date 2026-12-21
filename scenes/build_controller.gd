@@ -66,6 +66,8 @@ const REASON_MAX_PER_SHIP: StringName = &"max_per_ship_reached"
 const REASON_FLAG_LOCKED: StringName = &"required_flag_locked"
 const REASON_ACTOR_STANDING: StringName = &"actor_standing_here"
 const REASON_COMPARTMENT_HAS_PUMP: StringName = &"compartment_has_pump"
+## 耗电设施预览：船上无运行电源或悬停格未被供电覆盖时的直白提示。
+const POWER_WARNING_NO_COVERAGE: String = "当前无供电覆盖，需先在附近建造配电箱"
 
 var _grid: GridModel = null
 var _view: GridView = null
@@ -114,6 +116,7 @@ func setup(grid: GridModel, view: GridView, catalog: Dictionary) -> void:
 	EventBus.camera_mode_changed.connect(_on_camera_changed)
 	EventBus.camera_zoom_changed.connect(_on_camera_changed)
 	EventBus.build_tool_cancel_requested.connect(_on_build_tool_cancel_requested)
+	EventBus.build_context_remove_requested.connect(_on_build_context_remove_requested)
 
 	if _catalog.is_empty():
 		push_error("BuildController: 方块目录为空，无法建造")
@@ -144,6 +147,8 @@ func reload_furniture_meta(path: String = ConfigLoader.BLOCKS_DATA_PATH) -> void
 
 
 var crew: CrewSystem
+## 由沙盒显式绑定的主角实体（用于白昼实体放置后的防卡死移位；未绑定则回退 _actor_cell）。
+var player: Player = null
 
 
 func register_block_meta(entry: Dictionary) -> void:
@@ -373,7 +378,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_fallback_right_pressed = false
 				_fallback_right_dragged = false
 				if not was_dragged:
-					cancel_tool()
+					if _mode != BuildMode.NONE:
+						cancel_tool()
+					else:
+						_try_context_remove_at_screen(mouse_event.position)
 
 
 func _paint_cell(cell: Vector2i) -> void:
@@ -575,11 +583,9 @@ func _check_furniture(cell: Vector2i, card: BlockDefinition) -> StringName:
 		return reason
 	if card.portal_link.enabled and not CrewNavigator.can_stand(_grid, _ops, cell):
 		return GridModel.REASON_BLOCKED_CELL
-	if _ops != null and card.slot_layer == GridModel.SLOT_FLOOR_SOLID and (not card.passable or (_ops.furniture_step(card) > 0 and not card.structure_back)):
-		for i in card.occupied_size().y:
-			var row := cell.y + i * _ops.furniture_step(card)
-			if _actor_cell.y == row and _actor_cell.x >= cell.x and _actor_cell.x < cell.x + card.size.x:
-				return REASON_ACTOR_STANDING
+	# 白昼和平建造期不再因玩家/同伴站位阻挡放置：
+	# 可通行地板家具与墙挂直接落位；实体阻挡方块放置成功后由 _relocate_displaced_player()
+	# 与 CrewSystem.relocate_displaced_companions() 将重叠角色安全移位到最近可达站立格。
 	return _check_furniture_constraints(cell, card)
 
 
@@ -621,7 +627,14 @@ func _update_preview_at_cell(cell: Vector2i, picked_edge: StringName = &"") -> v
 			or (_mode == BuildMode.TOGGLE_FLOOR and _grid.has_h_edge(cell) and not _grid.open_floors.has(cell))
 		_view.set_edge_preview(cell, vertical, preview.state, removing)
 	else:
-		_view.set_preview(preview["origin"], preview["size"], int(preview["state"]))
+		_view.set_preview(
+			preview["origin"],
+			preview["size"],
+			int(preview["state"]),
+			not String(preview.get("access_warning", "")).is_empty(),
+			preview.get("access_blocking_cells", []),
+			preview.get("access_unreachable_cells", [])
+		)
 	_emit_preview(
 		int(preview["state"]),
 		cell,
@@ -629,7 +642,28 @@ func _update_preview_at_cell(cell: Vector2i, picked_edge: StringName = &"") -> v
 		StringName(preview["detail"]),
 		edge
 	)
-	_emit_access_warning(String(preview.get("access_warning", "")))
+	var warning_text: String = String(preview.get("access_warning", ""))
+	var power_warning: String = String(preview.get("power_warning", ""))
+	if not power_warning.is_empty():
+		warning_text = power_warning if warning_text.is_empty() else "%s · %s" % [warning_text, power_warning]
+	_emit_access_warning(warning_text)
+
+
+## 耗电设施（抽水泵等）预览供电提示：船上无运行电源或目标格未被供电覆盖时返回直白文案。
+func get_power_preview_warning(cell: Vector2i) -> String:
+	if _mode != BuildMode.FURNITURE or _grid == null or not _grid.is_in_bounds(cell):
+		return ""
+	var definition: BlockDefinition = _current_definition()
+	if definition == null or not definition.consumes_power:
+		return ""
+	var flood: FloodSystem = _resolve_flood_system()
+	if flood == null:
+		return ""
+	flood.refresh_power_distribution_if_dirty()
+	var origin: Vector2i = FurnitureSpace.placement_origin(_ops, cell, definition) if _ops != null else cell
+	if not flood.has_running_source() or not flood.is_cell_power_covered(origin):
+		return POWER_WARNING_NO_COVERAGE
+	return ""
 
 
 ## 目标格在当前模式下的预览语义：{state, reason, detail, cost, affordable, origin, size}。
@@ -647,6 +681,7 @@ func get_preview_state(cell: Vector2i, picked_edge: StringName = &"") -> Diction
 		"affordable": true,
 		"origin": shape["origin"],
 		"size": shape["size"],
+		"power_warning": "",
 	}
 	if _grid == null or not _grid.is_in_bounds(cell):
 		result["reason"] = GridModel.REASON_OUT_OF_BOUNDS
@@ -682,7 +717,11 @@ func get_preview_state(cell: Vector2i, picked_edge: StringName = &"") -> Diction
 	else:
 		result["state"] = PreviewState.OK
 	result["support_warning"] = get_support_preview_warning(cell)
-	result["access_warning"] = get_access_preview_warning(cell, picked_edge) if reason == OK else ""
+	result["power_warning"] = get_power_preview_warning(cell)
+	var access_info: Dictionary = get_access_preview_info(cell, picked_edge) if reason == OK else {}
+	result["access_warning"] = String(access_info.get("warning", ""))
+	result["access_blocking_cells"] = access_info.get("blocking_cells", [])
+	result["access_unreachable_cells"] = access_info.get("unreachable_cells", [])
 	return result
 
 
@@ -730,13 +769,14 @@ func get_support_preview_warning(cell: Vector2i) -> String:
 	return ""
 
 
-## 建造预览的可达性预警：若放置会造出无法到达的封闭/无解布局，返回清晰提示（只预警，不阻断）。
-func get_access_preview_warning(cell: Vector2i, _picked_edge: StringName = &"") -> String:
+## 建造预览的可达性预警（结构化）：一次寻路同时给出 warning / blocking_cells / unreachable_cells。
+## 若放置会造出无法到达的封闭/无解布局则给出清晰提示与图形预警数据（只预警，不阻断）。
+func get_access_preview_info(cell: Vector2i, _picked_edge: StringName = &"") -> Dictionary:
 	if _grid == null or _mode != BuildMode.FURNITURE:
-		return ""
+		return {"warning": "", "blocking_cells": [], "unreachable_cells": []}
 	var definition: BlockDefinition = _current_definition()
 	if definition == null or not definition.blocking:
-		return ""
+		return {"warning": "", "blocking_cells": [], "unreachable_cells": []}
 	var origin: Vector2i = cell
 	var step: int = 1
 	if _ops != null:
@@ -749,7 +789,12 @@ func get_access_preview_warning(cell: Vector2i, _picked_edge: StringName = &"") 
 			var probe: Vector2i = origin + Vector2i(dx, dy * step)
 			if _grid.is_in_bounds(probe):
 				blocked[probe] = true
-	return HullReach.get_blocking_access_warning(_grid, _ops, blocked)
+	return HullReach.get_blocking_access_preview(_grid, _ops, blocked)
+
+
+## 建造预览的可达性预警（兼容文字入口）：若放置会造出无法到达的封闭/无解布局，返回清晰提示（只预警，不阻断）。
+func get_access_preview_warning(cell: Vector2i, picked_edge: StringName = &"") -> String:
+	return String(get_access_preview_info(cell, picked_edge).get("warning", ""))
 
 
 ## 当前模式下预览框的落点与尺寸。
@@ -1020,6 +1065,9 @@ func place_at(cell: Vector2i) -> bool:
 
 	EventBus.block_placed.emit(definition.id, cell, occupant_id)
 	EventBus.grid_changed.emit()
+	# 实体阻挡方块落在角色所在格时，确保主角不会卡在实心方块里（同伴由 CrewSystem 监听 grid_changed 迁移）。
+	if definition.blocking:
+		_relocate_displaced_player()
 	return true
 
 
@@ -1257,6 +1305,13 @@ func _removal_info_at(cell: Vector2i, edge: StringName = &"") -> Dictionary:
 	for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
 		var definition: BlockDefinition = _catalog.get(occ.block_type)
 		if definition != null and definition.is_power_source:
+			# 关键设施保护：总电闸/初始配电箱始终受保护；其余电源仅在不是全船最后一座时可拆。
+			if occ.block_type == M2DeckOps.BREAKER_BOX_BLOCK_ID or occ.has_trait(M2DeckOps.BREAKER_BOX_TRAIT):
+				return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.ERR_BREAKER_BOX,
+					"occupant_ids": [occ.id], "refund": 0, "cost": 0, "detail": M2DeckOps.DETAIL_NONE}
+			if not _has_other_power_source(occ.id):
+				return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.ERR_KEY_FACILITY_PROTECTED,
+					"occupant_ids": [occ.id], "refund": 0, "cost": 0, "detail": M2DeckOps.DETAIL_NONE}
 			return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.OK,
 				"occupant_ids": [occ.id], "refund": _occupant_refund(occ, occ.block_type), "source": true}
 	var target := _cross_deck_removal_target(cell)
@@ -1264,6 +1319,21 @@ func _removal_info_at(cell: Vector2i, edge: StringName = &"") -> Dictionary:
 		return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.OK,
 			"occupant_ids": [target.id], "refund": _occupant_refund(target, target.block_type), "remove_by_id": true}
 	return _ops.get_removal_info(cell)
+
+
+## 公开只读入口：供 WorldHoverCard 等表现层核对真实可拆状态（与拆除管线同一真源）。
+func get_removal_info_at(cell: Vector2i, edge: StringName = &"") -> Dictionary:
+	return _removal_info_at(cell, edge)
+
+
+func _has_other_power_source(excluding_occupant_id: int) -> bool:
+	for occ: GridModel.Occupant in _grid.get_all_occupants():
+		if occ.id == excluding_occupant_id:
+			continue
+		var card: BlockDefinition = _catalog.get(occ.block_type)
+		if card != null and card.is_power_source:
+			return true
+	return false
 
 
 func _cross_deck_removal_target(cell: Vector2i) -> GridModel.Occupant:
@@ -1494,6 +1564,56 @@ func _on_build_tool_cancel_requested() -> void:
 		cancel_tool()
 
 
+## 白昼空手态右键轻点：直接复用 [X] 拆除同一套拾取与合法拆除管线（100% 退料 + 不可拆保护 + 撤销栈）。
+## 仅在白昼启用、无模态弹窗（process_unhandled_input 被关闭）且当前为空手态时生效。
+func _on_build_context_remove_requested(screen_pos: Vector2) -> void:
+	if not _enabled or _grid == null or _view == null:
+		return
+	if not is_inside_tree() or not is_processing_unhandled_input():
+		return
+	if _mode != BuildMode.NONE:
+		return
+	_try_context_remove_at_screen(screen_pos)
+
+
+func _try_context_remove_at_screen(screen_pos: Vector2) -> bool:
+	if not _enabled or _grid == null or _view == null or _mode != BuildMode.NONE:
+		return false
+	if _ops == null:
+		return remove_at(pick_target(screen_pos))
+	var picked: Dictionary = _pick_removal_target(screen_pos)
+	var cell: Vector2i = picked["cell"] as Vector2i
+	var edge: StringName = picked["edge"] as StringName
+	# 光标格上压着家具/挂件时优先拆家具，避免点在家具边缘误触楼板/隔墙。
+	if edge != &"" and not _grid.get_occupants_at(cell).is_empty():
+		edge = &""
+	var info: Dictionary = _removal_info_at(cell, edge)
+	if StringName(info.get("reason", &"")) == M2DeckOps.ERR_NO_TARGET:
+		return false
+	return _try_remove_m2(cell, edge)
+
+
+## 实体阻挡方块放置后：若主角所在格已不可站立，按 HullReachability 锚点优先迁移到最近可达站立格。
+func _relocate_displaced_player() -> void:
+	if _grid == null:
+		return
+	var current: Vector2i = Vector2i(-1, -1)
+	if player != null and is_instance_valid(player):
+		current = player.get_grid_cell()
+	elif _actor_cell.x >= 0:
+		current = _actor_cell
+	if current.x < 0 or CrewNavigator.can_stand(_grid, _ops, current):
+		return
+	var anchor: Vector2i = HullReach.default_access_anchor(_grid, _ops)
+	var safe: Vector2i = CrewNavigator.find_nearest_standable_cell(_grid, _ops, current, anchor)
+	if safe.x < 0:
+		return
+	if player != null and is_instance_valid(player):
+		player.relocate_to_cell(safe)
+	else:
+		_actor_cell = safe
+
+
 func _on_camera_changed(_arg: Variant = null) -> void:
 	if _enabled and _has_mouse_hover:
 		_update_preview()
@@ -1548,3 +1668,5 @@ func _exit_tree() -> void:
 		EventBus.camera_zoom_changed.disconnect(_on_camera_changed)
 	if EventBus.build_tool_cancel_requested.is_connected(_on_build_tool_cancel_requested):
 		EventBus.build_tool_cancel_requested.disconnect(_on_build_tool_cancel_requested)
+	if EventBus.build_context_remove_requested.is_connected(_on_build_context_remove_requested):
+		EventBus.build_context_remove_requested.disconnect(_on_build_context_remove_requested)

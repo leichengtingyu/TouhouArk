@@ -61,7 +61,7 @@ func _ready() -> void:
 	_test_ladder_removal()
 	_test_day_timer()
 	_test_leak_deck_scope()
-	_test_no_build_on_actor()
+	_test_build_on_actor_allowed()
 	_test_leak_avoid_furniture()
 	_test_slots_and_traits()
 
@@ -565,16 +565,21 @@ func _test_leak_deck_scope() -> void:
 	_check("二、三层外缘舷窗能刷出撞窗危机", upper_window_seen > 0)
 
 
-func _test_no_build_on_actor() -> void:
-	print("[no build on actor]")
+func _test_build_on_actor_allowed() -> void:
+	print("[build on actor allowed + relocate]")
 	_rebuild_world()
 	_set_scrap(40)
 	EventBus.player_cell_changed.emit(Vector2i(5, 8))
 	_clear_cell(Vector2i(5, 8))
+	var fixture := {"id": "actor_test_solid_1x1", "passable": false, "size": {"x": 1, "y": 1}, "cost": 1, "display_name": "测试实心块"}
+	var def: BlockDefinition = BlockCatalog._parse(fixture)
+	_catalog[def.id] = def
+	_controller.register_block_meta({"id": "actor_test_solid_1x1", "cost": 1})
 	var before: int = _economy.get_scrap()
-	_controller.select_block(&"crate_1x1")
-	_check("禁止在角色脚下建地面实体", not _controller.place_at(Vector2i(5, 8)))
-	_check("被拒不扣废料", _economy.get_scrap() == before)
+	_controller.select_block(&"actor_test_solid_1x1")
+	_check("白昼允许在角色所在格放置实体阻挡方块", _controller.place_at(Vector2i(5, 8)))
+	_check("放置后角色自动移位至有效可站立格", _controller._actor_cell != Vector2i(5, 8) and CrewNavigator.can_stand(_grid, _ops, _controller._actor_cell))
+	_check("放置成功后正常扣除废料", _economy.get_scrap() == before - 1)
 
 
 func _test_leak_avoid_furniture() -> void:

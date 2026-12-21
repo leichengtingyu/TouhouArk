@@ -503,6 +503,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_reset_right_drag_state()
 				_mark_input_handled()
 				if not was_dragging:
+					# 先发出空手态右键拆除请求，再发出取消工具请求：
+					# 持工具时拆除处理器会因 mode!=NONE 自行忽略，随后取消工具；空手时直接拆除。
+					EventBus.build_context_remove_requested.emit(mouse_event.position)
 					EventBus.build_tool_cancel_requested.emit()
 			return
 		# 鼠标左键完整保留给建造 / 删除交互层。

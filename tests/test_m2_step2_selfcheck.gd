@@ -287,9 +287,16 @@ func _test_power_network() -> void:
 	_check("撤回三楼泵", _controller.request_undo())
 	var old_id := _grid.get_occupant_id_at(old)
 	_controller._handle_key(KEY_X)
-	_check("X 拆迁初始电源，退费并提醒", _controller.get_mode() == BuildController.BuildMode.REMOVE
-		and _controller.remove_at(old) and _economy.get_scrap() == 1012 and _hud.get_status_text().contains("没有电源"))
-	_check("拆空电源进入全停状态", not _flood.has_running_source() and _view._power_tripped)
+	_check("X 拆迁初始电源受关键设施保护（拒绝并保留占格）", _controller.get_mode() == BuildController.BuildMode.REMOVE
+		and not _controller.remove_at(old) and _controller._removal_info_at(old)["reason"] == M2DeckOps.ERR_BREAKER_BOX
+		and _grid.get_occupant_at(old) != null and _economy.get_scrap() == 1000)
+	# 模拟总电闸被外部摧毁（非拆除管线）：清占格/视觉并触发全停与无电源提醒，继续验证后续电网。
+	_grid.remove_occupant(old_id)
+	_view.remove_block_visual(old_id)
+	EventBus.grid_changed.emit()
+	_controller.warn_if_no_power()
+	_set_scrap(1012)
+	_check("电源清空进入全停状态", not _flood.has_running_source() and _view._power_tripped and _hud.get_status_text().contains("没有电源"))
 	_check("旧位置无占格、贴图或电源", not _view.has_block_visual(old_id) and not _view.has_block_art(old_id)
 		and _grid.get_occupant_at(old) == null and _flood.get_sources().is_empty())
 	_controller.set_mode(BuildController.BuildMode.FURNITURE)
@@ -361,7 +368,13 @@ func _test_power_network() -> void:
 	_flood.set_level_at(left, 80)
 	_flood.advance(0.1)
 	_check("到达过滤阈值仅左泵短路", _power_rate(left) == 0 and _power_rate(right) == 2)
-	_controller.remove_at(main)
+	_check("重建后的配电箱同样受关键设施保护", not _controller.remove_at(main)
+		and _controller._removal_info_at(main)["reason"] == M2DeckOps.ERR_BREAKER_BOX)
+	var main_occ_before: GridModel.Occupant = _grid.get_occupant_at(main)
+	if main_occ_before != null:
+		_grid.remove_occupant(main_occ_before.id)
+		_view.remove_block_visual(main_occ_before.id)
+		EventBus.grid_changed.emit()
 	_flood.import_state({"is_power_tripped": false})
 	var arc := {"id":"test_arc_generator", "size":{"x":1,"y":1}, "cost":17, "is_power_source":true,
 		"power_range_x":4, "power_range_y":2, "power_capacity":3, "power_trip_threshold_bonus_pct":15.0}
@@ -415,7 +428,7 @@ func _test_config() -> void:
 
 	_check("塞钱箱落在初始 Deck 0 平台",
 		_flood.get_breaker_cells().size() == 1 and _flood.get_breaker_cells().has(Vector2i(7, 8)))
-	_check("初始电源可拆除", _controller._removal_info_at(Vector2i(7, 8))["reason"] == M2DeckOps.OK)
+	_check("初始配电箱受关键设施保护不可拆", _controller._removal_info_at(Vector2i(7, 8))["reason"] == M2DeckOps.ERR_BREAKER_BOX)
 	_check("抽水泵已进方块目录", BlockCatalog.get_definition(_catalog, &"pump_1x1") != null)
 	_check("塞钱箱已进方块目录", BlockCatalog.get_definition(_catalog, &"donation_box_1x1") != null)
 	_check("抽水泵成本来自配置", _ops.get_furniture_cost(&"pump_1x1") == 15)

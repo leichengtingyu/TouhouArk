@@ -213,6 +213,7 @@ func _ready() -> void:
 	exterior_decks.name = "ExteriorDeckView"
 	_view.add_child(exterior_decks)
 	exterior_decks.setup(_grid, _ops)
+	_view.bind_night_mix_structure_extra(exterior_decks)
 	_exterior_slots = preload("res://scenes/exterior_slot_highlight.gd").new()
 	_exterior_slots.name = "ExteriorSlotHighlight"
 	_view.add_child(_exterior_slots)
@@ -270,6 +271,7 @@ func _ready() -> void:
 	_hud.add_child(_world_hover_card)
 	_world_hover_card.setup(_grid, _view, catalog)
 	_world_hover_card.set_blocked_provider(Callable(self, "is_world_hover_blocked"))
+	_world_hover_card.set_removal_info_provider(Callable(_controller, "get_removal_info_at"))
 	_onboarding_hints = preload("res://scenes/onboarding_hints.gd").new()
 	_hud.add_child(_onboarding_hints)
 	_onboarding_hints.setup(_cycle, _controller, _flood, _hazards, _hud)
@@ -282,6 +284,7 @@ func _ready() -> void:
 	if _hud.drawer != null:
 		_hud.drawer.expanded_changed.connect(_on_hover_overlay_changed)
 	_ledger.expanded_changed.connect(_on_hover_overlay_changed)
+	_hud.gameplay_guide_toggled.connect(_on_gameplay_guide_toggled)
 	_support_overlay = preload("res://scenes/structural_support_overlay.gd").new()
 	_support_overlay.name = "StructuralSupportOverlay"
 	_view.add_child(_support_overlay)
@@ -295,6 +298,7 @@ func _ready() -> void:
 	_event_system.block_catalog = catalog
 	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, run_seed)
 	_controller.crew = _crew
+	_controller.player = _player
 	_crew.forms.events = _event_system
 	_form_view = preload("res://scenes/captain_form_view.gd").new()
 	_form_view.setup(_view, _crew, _crew_art, _player)
@@ -345,6 +349,8 @@ func _ready() -> void:
 	_artwork_overlay.name = "ArtworkFrameOverlay"
 	_view.add_child(_artwork_overlay)
 	_artwork_overlay.setup(_grid, _artworks, _art_registry)
+	# 收藏画浅色画面接入夜间分层融色（0.20），由 GridView._refresh_atmosphere 联动驱动。
+	_view.bind_artwork_overlay(_artwork_overlay)
 	# 舱内点击交互：M2Sandbox 子节点，先于父节点收到 _unhandled_input，未命中装饰框则放行寻路。
 	_artwork_interaction = ArtworkInteraction.new()
 	_artwork_interaction.name = "ArtworkInteraction"
@@ -401,6 +407,7 @@ func _ready() -> void:
 		feedback.banner.visibility_changed.connect(_on_hover_overlay_changed)
 	_cycle.start()
 	_view.add_child(hull)
+	_view.bind_night_mix_structure_extra(hull)
 	sea.top_level = true
 	sea.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(sea)
@@ -414,6 +421,7 @@ func _ready() -> void:
 	blueprints.visibility_changed.connect(_on_hover_overlay_changed)
 	add_child(session)
 	session.setup(self, interactive)
+	_sync_bgm_slot()
 
 
 ## m1_config 作底，m2_config 覆盖。
@@ -672,6 +680,8 @@ func is_world_hover_blocked() -> bool:
 func is_aux_hover_blocked() -> bool:
 	if voyage.run_state != "running":
 		return true
+	if _is_guide_open():
+		return true
 	if _navigation_blocked:
 		return true
 	if session != null and session.has_method("is_navigation_open") and bool(session.call("is_navigation_open")):
@@ -704,8 +714,18 @@ func _refresh_world_hover_block_state() -> void:
 		_hud.call("set_hover_cards_suppressed", is_aux_hover_blocked())
 
 
+## 顶栏「? 玩法图解」是否打开（打开时冻结模拟并拦截底层点击/右键拆除）。
+func _is_guide_open() -> bool:
+	return _hud != null and _hud.has_method("is_gameplay_guide_open") and bool(_hud.call("is_gameplay_guide_open"))
+
+
+func _on_gameplay_guide_toggled(_open: bool) -> void:
+	_sync_modal_pause_state()
+	_refresh_world_hover_block_state()
+
+
 func get_effective_sim_dt(delta: float) -> float:
-	if voyage.run_state != "running" or is_event_modal_open() or night_paused or _navigation_blocked:
+	if voyage.run_state != "running" or is_event_modal_open() or _is_guide_open() or night_paused or _navigation_blocked:
 		return 0.0
 	return maxf(delta, 0.0) * (night_speed_mult if _cycle.phase == GameCycle.Phase.NIGHT else 1.0)
 
@@ -756,8 +776,9 @@ func _artwork_pause_lock_active() -> bool:
 
 
 func _sync_modal_pause_state() -> void:
-	var modal_open: bool = is_event_modal_open()
-	var other_modal_block: bool = blueprints.visible or (_event_system != null and _event_system.is_modal_open())
+	var guide_open: bool = _is_guide_open()
+	var modal_open: bool = is_event_modal_open() or guide_open
+	var other_modal_block: bool = blueprints.visible or guide_open or (_event_system != null and _event_system.is_modal_open())
 	var artwork_active: bool = _artwork_pause_lock_active() and not other_modal_block \
 		and not _navigation_blocked and voyage.run_state == "running"
 	if artwork_active:
@@ -804,6 +825,7 @@ func _sync_modal_pause_state() -> void:
 
 func _process(delta: float) -> void:
 	_refresh_world_hover_block_state()
+	_sync_bgm_slot()
 	if voyage.run_state != "running":
 		return
 	var sim_dt: float = get_effective_sim_dt(delta)
@@ -1148,7 +1170,31 @@ func import_day_actions_state(data: Dictionary) -> void:
 	_refresh_day_actions_ui()
 
 
+## BGM 逻辑槽位映射：封面首页（含从封面进入的设置/图鉴）→ 结算（航行结束）→ 白昼/黑夜。
+## 局内打开 Esc 航行菜单、设置页、名作图鉴或确认框时保持当前局内槽位，不中断 BGM。
+func _bgm_slot_for_current_state() -> StringName:
+	if session != null and session.has_method("is_navigation_open") and bool(session.call("is_navigation_open")):
+		var nav: Variant = session.get("_navigation")
+		if nav != null and nav.has_method("is_cover_context") and bool(nav.call("is_cover_context")):
+			return &"title"
+	if voyage.run_state != "running":
+		return &"victory"
+	if _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT:
+		return &"night"
+	return &"day"
+
+
+func _sync_bgm_slot() -> void:
+	if not is_instance_valid(BgmManager):
+		return
+	var slot: StringName = _bgm_slot_for_current_state()
+	if BgmManager.get_current_slot() != slot:
+		BgmManager.play_slot(slot)
+
+
 func _exit_tree() -> void:
+	if is_instance_valid(BgmManager):
+		BgmManager.stop_all()
 	_clear_salvage_context()
 	_clear_prayer_buffs()
 	if EventBus.event_option_resolved.is_connected(_on_event_option_resolved):

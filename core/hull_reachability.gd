@@ -136,32 +136,74 @@ static func is_repair_cell_reachable(
 	return false
 
 
-## 建造预览：若额外阻挡格会让原本可达的可站立格变成不可到达的封闭区，返回提示文案；否则返回空串。
+## 建造预览（一次寻路同时返回文案与图形预警数据）：
+## - warning：提示文案；未封路时为空串；
+## - blocking_cells：导致封路的预览占格（原本可达、放置后被占用的关键阻断格，按 y 再 x 排序）；
+## - unreachable_cells：放置后将失去可达性的可站立格集合（原本可达、未被占用、放置后不可达，按 y 再 x 排序）。
+## 只做纯查询，不修改真实网格；预览阶段只需调用本函数一次。
+static func get_blocking_access_preview(
+	grid: GridModel,
+	ops: M2DeckOps,
+	blocked_cells: Dictionary,
+	anchor: Vector2i = Vector2i(-1, -2)
+) -> Dictionary:
+	var result: Dictionary = {
+		"warning": "",
+		"blocking_cells": [],
+		"unreachable_cells": [],
+	}
+	if grid == null or blocked_cells.is_empty():
+		return result
+	var use_anchor: Vector2i = anchor
+	if use_anchor.x < 0 or not grid.is_in_bounds(use_anchor):
+		use_anchor = default_access_anchor(grid, ops)
+	if use_anchor.x < 0 or not CrewNavigator.can_stand(grid, ops, use_anchor):
+		return result
+	var before: Dictionary = get_reachable_stand_cells(grid, ops, use_anchor)
+	if before.is_empty():
+		return result
+	var after: Dictionary = get_reachable_stand_cells(grid, ops, use_anchor, blocked_cells)
+	var lost: Dictionary = {}
+	var blockers: Dictionary = {}
+	for cell_var: Variant in before.keys():
+		var cell: Vector2i = cell_var as Vector2i
+		if blocked_cells.has(cell):
+			blockers[cell] = true
+			continue
+		if after.has(cell):
+			continue
+		lost[cell] = true
+	if after.is_empty():
+		result["warning"] = "警告：此放置会封闭全部可站立区域，形成无解布局"
+		result["blocking_cells"] = _sorted_cells(blockers)
+		result["unreachable_cells"] = _sorted_cells(lost)
+		return result
+	if lost.is_empty():
+		return result
+	result["warning"] = "警告：此放置会封闭 %d 个可站立格，被封闭区域将无法到达（可能无法抢修）" % lost.size()
+	result["blocking_cells"] = _sorted_cells(blockers)
+	result["unreachable_cells"] = _sorted_cells(lost)
+	return result
+
+
+## 兼容原有文字调用入口：只返回提示文案。
 static func get_blocking_access_warning(
 	grid: GridModel,
 	ops: M2DeckOps,
 	blocked_cells: Dictionary,
 	anchor: Vector2i = Vector2i(-1, -2)
 ) -> String:
-	if grid == null or blocked_cells.is_empty():
-		return ""
-	var use_anchor: Vector2i = anchor
-	if use_anchor.x < 0 or not grid.is_in_bounds(use_anchor):
-		use_anchor = default_access_anchor(grid, ops)
-	if use_anchor.x < 0 or not CrewNavigator.can_stand(grid, ops, use_anchor):
-		return ""
-	var before: Dictionary = get_reachable_stand_cells(grid, ops, use_anchor)
-	if before.is_empty():
-		return ""
-	var after: Dictionary = get_reachable_stand_cells(grid, ops, use_anchor, blocked_cells)
-	if after.is_empty():
-		return "警告：此放置会封闭全部可站立区域，形成无解布局"
-	var lost_count: int = 0
-	for cell_var: Variant in before.keys():
-		var cell: Vector2i = cell_var as Vector2i
-		if blocked_cells.has(cell) or after.has(cell):
-			continue
-		lost_count += 1
-	if lost_count <= 0:
-		return ""
-	return "警告：此放置会封闭 %d 个可站立格，被封闭区域将无法到达（可能无法抢修）" % lost_count
+	return String(get_blocking_access_preview(grid, ops, blocked_cells, anchor).get("warning", ""))
+
+
+## 把格集合键转为按 (y, x) 升序的确定性数组。
+static func _sorted_cells(cell_set: Dictionary) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell_var: Variant in cell_set.keys():
+		cells.append(cell_var as Vector2i)
+	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x
+	)
+	return cells

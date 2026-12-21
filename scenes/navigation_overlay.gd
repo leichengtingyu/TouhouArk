@@ -23,6 +23,8 @@ static var _portrait_trim_cache: Dictionary = {}
 var _host: Node
 var _page := Page.CLOSED
 var _previous := Page.CLOSED
+## 设置页返回目标：封面进入返回封面；局内 Esc 航行菜单进入返回航行菜单。
+var _settings_return_page: Page = Page.COVER
 var _gallery_view: ArtworkGalleryView = null
 var _gallery_return_page: Page = Page.MENU
 var _curtain := ColorRect.new()
@@ -251,20 +253,54 @@ func show_title() -> void:
 	standard.grab_focus()
 
 
-func show_settings() -> void:
+func show_settings(return_page: Page = Page.COVER) -> void:
+	_settings_return_page = Page.MENU if return_page == Page.MENU else Page.COVER
 	_open(Page.SETTINGS, "设置")
-	_details.text = "调整航行音效档位与显示模式；游戏内 Esc 菜单或按 F11 / Alt+Enter 可随时切换。"
+	var in_run_menu: bool = _settings_return_page == Page.MENU
+	if in_run_menu:
+		_details.text = "调整航行音效档位、背景音乐音量与显示模式（立即生效并保存）；Esc 或下方按钮返回航行菜单。"
+	else:
+		_details.text = "调整航行音效档位、背景音乐音量与显示模式；游戏内 Esc 菜单或按 F11 / Alt+Enter 可随时切换。"
 	var sound := _button("", _toggle_sound)
 	sound.name = "SoundToggle"
 	sound.pressed.connect(_refresh_sound.bind(sound))
 	_refresh_sound(sound)
+	var bgm_row := HBoxContainer.new()
+	bgm_row.name = "BgmVolumeRow"
+	bgm_row.add_theme_constant_override("separation", 8)
+	var bgm_label := Label.new()
+	bgm_label.name = "BgmVolumeLabel"
+	bgm_label.text = "背景音乐音量  %d%%" % AudioManager.bgm_volume_percent
+	bgm_row.add_child(bgm_label)
+	var bgm_slider := HSlider.new()
+	bgm_slider.name = "BgmVolumeSlider"
+	bgm_slider.min_value = 0.0
+	bgm_slider.max_value = 100.0
+	bgm_slider.step = 1.0
+	bgm_slider.value = float(AudioManager.bgm_volume_percent)
+	bgm_slider.custom_minimum_size = Vector2(170.0, 24.0)
+	bgm_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bgm_slider.tooltip_text = "背景音乐音量（0%–100%，独立于音效音量）"
+	bgm_slider.value_changed.connect(func(v: float) -> void:
+		AudioManager.set_bgm_volume_percent(int(round(v)), true)
+		bgm_label.text = "背景音乐音量  %d%%" % AudioManager.bgm_volume_percent)
+	bgm_row.add_child(bgm_slider)
+	_actions.add_child(bgm_row)
 	var display_btn := _button("", _toggle_display_mode)
 	display_btn.name = "DisplayModeToggle"
 	_display_mode_button = display_btn
 	_refresh_display_mode(display_btn)
-	var back := _button("返回封面", show_cover)
+	var back := _button("返回航行菜单" if in_run_menu else "返回封面", _leave_settings)
 	back.name = "SettingsBack"
 	sound.grab_focus()
+
+
+## 设置页返回：按进入来源回到航行菜单或封面，避免局内误跳封面。
+func _leave_settings() -> void:
+	if _settings_return_page == Page.MENU:
+		show_menu()
+	else:
+		show_cover()
 
 
 func _fill_slot_summary(slot: Dictionary) -> void:
@@ -735,6 +771,9 @@ func show_menu() -> void:
 	var sound := _button("", _toggle_sound)
 	sound.pressed.connect(_refresh_sound.bind(sound))
 	_refresh_sound(sound)
+	var settings_btn := _button("设置", show_settings.bind(Page.MENU))
+	settings_btn.name = "MenuSettings"
+	settings_btn.tooltip_text = "设置：调整音效档位、背景音乐音量与全屏显示模式（立即生效并保存）"
 	_button("重新开始新航行", request_new.bind(_host.voyage.voyage_mode))
 	_button("返回封面", show_cover)
 	_button("名作图鉴", show_gallery).name = "MenuGallery"
@@ -936,7 +975,7 @@ func _return_from_gallery() -> void:
 		Page.TITLE:
 			show_title()
 		Page.SETTINGS:
-			show_settings()
+			show_settings(_settings_return_page)
 		Page.MENU:
 			show_menu()
 		_:
@@ -945,6 +984,22 @@ func _return_from_gallery() -> void:
 
 func is_open() -> bool:
 	return _page != Page.CLOSED or (_gallery_view != null and _gallery_view.is_open())
+
+
+## 当前是否处于封面首页上下文（封面 / 出航整备，或从封面进入的设置 / 图鉴）。
+## 局内 Esc 航行菜单、设置、确认框与局内图鉴均返回 false，避免 BGM 误切回封面曲。
+func is_cover_context() -> bool:
+	match _page:
+		Page.COVER, Page.TITLE:
+			return true
+		Page.SETTINGS:
+			return _settings_return_page == Page.COVER
+		Page.GALLERY:
+			if _gallery_return_page in [Page.COVER, Page.TITLE]:
+				return true
+			return _gallery_return_page == Page.SETTINGS and _settings_return_page == Page.COVER
+		_:
+			return false
 
 
 func is_gallery() -> bool:
@@ -1002,7 +1057,7 @@ func _input(event: InputEvent) -> void:
 		Page.TITLE:
 			show_cover()
 		Page.SETTINGS:
-			show_cover()
+			_leave_settings()
 		Page.CONFIRM:
 			_cancel_confirm()
 		Page.MENU:

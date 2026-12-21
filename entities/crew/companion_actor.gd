@@ -23,6 +23,25 @@ const BUBBLE_STACK_STEP: float = 18.0
 const AURA_BADGE_OFFSET_Y: float = -30.0
 const PROGRESS_HEIGHT: float = 4.0
 const AURA_RING_PADDING: float = 4.0
+## 泵效光环三套配色：仅按 pump_efficiency 净泵效正负选择（其他分舱光环绝不参与染色）。
+## legacy_positive：河城荷取等原 compartment_pump_aura 正增益，完全沿用既有青色光环与微标；
+## positive_gold：含 pump_efficiency 分舱光环的净正泵效（如琪露诺进化后 +5%）——青色底/边 + 浅金点缀；
+## negative：净负泵效（如琪露诺进化前 -25%）——暗青底 + 琥珀橙边（不用红色，避开破洞/跳闸警报色）。
+const PUMP_AURA_RING_BG_LEGACY: Color = Color(0.18, 0.86, 0.96, 0.16)
+const PUMP_AURA_RING_BORDER_LEGACY: Color = Color(0.34, 0.96, 1.0, 0.90)
+const PUMP_AURA_BADGE_BG_LEGACY: Color = Color(0.04, 0.22, 0.28, 0.92)
+const PUMP_AURA_BADGE_BORDER_LEGACY: Color = Color(0.32, 0.94, 0.98, 0.92)
+const PUMP_AURA_BADGE_TEXT_LEGACY: Color = Color(0.62, 0.98, 1.0, 1.0)
+const PUMP_AURA_RING_BG_NEGATIVE: Color = Color(0.05, 0.17, 0.21, 0.32)
+const PUMP_AURA_RING_BORDER_NEGATIVE: Color = Color(1.0, 0.62, 0.16, 0.96)
+const PUMP_AURA_BADGE_BG_NEGATIVE: Color = Color(0.05, 0.14, 0.18, 0.94)
+const PUMP_AURA_BADGE_BORDER_NEGATIVE: Color = Color(1.0, 0.64, 0.18, 0.96)
+const PUMP_AURA_BADGE_TEXT_NEGATIVE: Color = Color(1.0, 0.82, 0.46, 1.0)
+const PUMP_AURA_RING_BG_POSITIVE_GOLD: Color = Color(0.16, 0.72, 0.82, 0.18)
+const PUMP_AURA_RING_BORDER_POSITIVE_GOLD: Color = Color(0.36, 0.94, 1.0, 0.92)
+const PUMP_AURA_BADGE_BG_POSITIVE_GOLD: Color = Color(0.05, 0.20, 0.26, 0.94)
+const PUMP_AURA_BADGE_BORDER_GOLD: Color = Color(1.0, 0.90, 0.62, 0.96)
+const PUMP_AURA_BADGE_TEXT_GOLD: Color = Color(1.0, 0.93, 0.70, 1.0)
 const SLIP_BUBBLE_TEXT: String = "滑倒!"
 const SAME_CELL_OFFSET_STEP_PX: float = 14.0
 const SAME_CELL_MAX_SPAN_RATIO: float = 0.75
@@ -86,6 +105,13 @@ var _bubble_bg: Panel = null
 var _bubble_style: StyleBoxFlat = null
 var _bubble_label: Label = null
 var _aura_badge: Label = null
+var _aura_badge_style: StyleBoxFlat = null
+var _pump_aura_style: StringName = &"none"
+var _aura_ring_bg: Color = PUMP_AURA_RING_BG_LEGACY
+var _aura_ring_border: Color = PUMP_AURA_RING_BORDER_LEGACY
+var _aura_badge_bg: Color = PUMP_AURA_BADGE_BG_LEGACY
+var _aura_badge_border: Color = PUMP_AURA_BADGE_BORDER_LEGACY
+var _aura_badge_font: Color = PUMP_AURA_BADGE_TEXT_LEGACY
 var _progress_bg: ColorRect = null
 var _progress_fill: ColorRect = null
 
@@ -198,6 +224,62 @@ func is_pump_aura_feedback_visible() -> bool:
 
 func get_pump_aura_badge_text() -> String:
 	return _aura_badge.text if (_aura_badge != null and _aura_badge.visible) else ""
+
+
+## 当前泵效光环展示样式（none / legacy_positive / positive_gold / negative；自检用）。
+func get_pump_aura_style() -> StringName:
+	return _pump_aura_style
+
+
+func get_pump_aura_ring_bg_color() -> Color:
+	return _aura_ring_bg
+
+
+func get_pump_aura_ring_border_color() -> Color:
+	return _aura_ring_border
+
+
+func get_pump_aura_badge_bg_color() -> Color:
+	return _aura_badge_bg
+
+
+func get_pump_aura_badge_border_color() -> Color:
+	return _aura_badge_border
+
+
+func get_pump_aura_badge_text_color() -> Color:
+	return _aura_badge_font
+
+
+## 按净泵效样式刷新光环/微标配色（不新增粒子、不闪烁、不染全舱）。
+func _apply_pump_aura_style(style: StringName) -> void:
+	_pump_aura_style = style
+	match style:
+		&"negative":
+			_aura_ring_bg = PUMP_AURA_RING_BG_NEGATIVE
+			_aura_ring_border = PUMP_AURA_RING_BORDER_NEGATIVE
+			_aura_badge_bg = PUMP_AURA_BADGE_BG_NEGATIVE
+			_aura_badge_border = PUMP_AURA_BADGE_BORDER_NEGATIVE
+			_aura_badge_font = PUMP_AURA_BADGE_TEXT_NEGATIVE
+		&"positive_gold":
+			_aura_ring_bg = PUMP_AURA_RING_BG_POSITIVE_GOLD
+			_aura_ring_border = PUMP_AURA_RING_BORDER_POSITIVE_GOLD
+			_aura_badge_bg = PUMP_AURA_BADGE_BG_POSITIVE_GOLD
+			_aura_badge_border = PUMP_AURA_BADGE_BORDER_GOLD
+			_aura_badge_font = PUMP_AURA_BADGE_TEXT_GOLD
+		_:
+			_aura_ring_bg = PUMP_AURA_RING_BG_LEGACY
+			_aura_ring_border = PUMP_AURA_RING_BORDER_LEGACY
+			_aura_badge_bg = PUMP_AURA_BADGE_BG_LEGACY
+			_aura_badge_border = PUMP_AURA_BADGE_BORDER_LEGACY
+			_aura_badge_font = PUMP_AURA_BADGE_TEXT_LEGACY
+	if _aura_badge_style != null:
+		_aura_badge_style.bg_color = _aura_badge_bg
+		_aura_badge_style.border_color = _aura_badge_border
+	if _aura_badge != null:
+		_aura_badge.add_theme_color_override("font_color", _aura_badge_font)
+	if _aura_ring != null:
+		_refresh_visual_style()
 
 
 func is_slip_stun_feedback_active() -> bool:
@@ -355,8 +437,9 @@ func sync_from_state() -> void:
 	_apply_art_pose()
 	_update_art_facing()
 
-	# 1) 泵增效激活态反馈（柔和青蓝微环 + 紧凑 `泵+X%` 微标）
+	# 1) 泵效激活态反馈（按净 pump_efficiency 决定样式与正负微标；环/微标显隐逻辑不变）
 	var aura_active: bool = _state.is_pump_aura_active()
+	_apply_pump_aura_style(_state.get_pump_aura_style() if aura_active else &"none")
 	if _aura_ring != null:
 		_aura_ring.visible = aura_active
 	if _aura_badge != null:
@@ -514,16 +597,16 @@ func _build_visual() -> void:
 	_aura_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_aura_badge.add_theme_font_size_override("font_size", 9)
 	_aura_badge.add_theme_color_override("font_color", Color(0.62, 0.98, 1.0, 1.0))
-	var aura_badge_style: StyleBoxFlat = StyleBoxFlat.new()
-	aura_badge_style.bg_color = Color(0.04, 0.22, 0.28, 0.92)
-	aura_badge_style.border_color = Color(0.32, 0.94, 0.98, 0.92)
-	aura_badge_style.set_border_width_all(1)
-	aura_badge_style.set_corner_radius_all(4)
-	aura_badge_style.content_margin_left = 3.0
-	aura_badge_style.content_margin_right = 3.0
-	aura_badge_style.content_margin_top = 0.0
-	aura_badge_style.content_margin_bottom = 0.0
-	_aura_badge.add_theme_stylebox_override("normal", aura_badge_style)
+	_aura_badge_style = StyleBoxFlat.new()
+	_aura_badge_style.bg_color = _aura_badge_bg
+	_aura_badge_style.border_color = _aura_badge_border
+	_aura_badge_style.set_border_width_all(1)
+	_aura_badge_style.set_corner_radius_all(4)
+	_aura_badge_style.content_margin_left = 3.0
+	_aura_badge_style.content_margin_right = 3.0
+	_aura_badge_style.content_margin_top = 0.0
+	_aura_badge_style.content_margin_bottom = 0.0
+	_aura_badge.add_theme_stylebox_override("normal", _aura_badge_style)
 	_aura_badge.visible = false
 	_bubble_root.add_child(_aura_badge)
 
@@ -551,8 +634,8 @@ func _refresh_visual_style() -> void:
 		_art_sprite.visible = has_art
 	if _aura_ring != null:
 		var ring_style: StyleBoxFlat = StyleBoxFlat.new()
-		ring_style.bg_color = Color(0.18, 0.86, 0.96, 0.16)
-		ring_style.border_color = Color(0.34, 0.96, 1.0, 0.90)
+		ring_style.bg_color = _aura_ring_bg
+		ring_style.border_color = _aura_ring_border
 		ring_style.set_border_width_all(2)
 		ring_style.set_corner_radius_all(0 if _whitebox_mode else 8)
 		_aura_ring.add_theme_stylebox_override("panel", ring_style)
