@@ -4,7 +4,7 @@
 		{
 			"id": "milestone_recruit_cirno",
 			"pool": "milestone",
-			"priority": 75,
+			"priority": 80,
 			"weight": 100,
 			"unique_per_run": false,
 			"cooldown_days": 3,

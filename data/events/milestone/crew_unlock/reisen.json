@@ -16,13 +16,13 @@
         {
           "type": "min_day",
           "params": {
-            "day": 4
+            "day": 3
           }
         },
         {
           "type": "min_deck_cells",
           "params": {
-            "cells": 16
+            "cells": 12
           }
         },
         {
@@ -99,7 +99,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "铃仙点头应下：“那我明日再来。”"
+                "message": "铃仙点头应下：“那我过几天再来。”"
               }
             }
           ]

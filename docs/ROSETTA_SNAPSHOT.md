@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`b5a6089`
-- 完整哈希：`b5a6089b2fe9ba4c9090aa0f958fb280c6d09fc1`
-- 提交时间：`2026-12-22 18:12:58 +0800`
-- 提交说明：feat(baton21a-2): dry overload, vertical stability, pump diversion, span curve, and exposed-column rain
+- 当前 commit 短哈希：`b182a94`
+- 完整哈希：`b182a9494ba943775b409d63333dc519f92001bc`
+- 提交时间：`2026-12-22 20:00:44 +0800`
+- 提交说明：fix(ui): keep left build drawer entries visible and localize ledger operators
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.1.2`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.1.2`（creatordate=`2026-12-21 19:24:46 +0800`，tag 对象短哈希=`27fda9d`）
 - HEAD 指向的 tag：（无）
