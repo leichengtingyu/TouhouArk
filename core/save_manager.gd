@@ -12,18 +12,22 @@ func _init(path: String = DEFAULT_PATH) -> void:
 
 
 func write(state: Dictionary) -> Error:
+	var save_state: Dictionary = state.duplicate(true)
+	# 调试满槽注入绝不写入正式存档；正式档 unlocked_slots 只含自然槽，读档恢复后调试标记恒为 false。
+	if save_state.get("crew") is Dictionary:
+		(save_state["crew"] as Dictionary).erase("debug_unlock_all")
 	var meta := {
-		"day": state.cycle.day_index,
-		"voyage_mode": state.voyage.voyage_mode,
-		"crew_count": state.crew.roster.size() + 1,
-		"run_seed": state.run_seed,
+		"day": save_state.cycle.day_index,
+		"voyage_mode": save_state.voyage.voyage_mode,
+		"crew_count": save_state.crew.roster.size() + 1,
+		"run_seed": save_state.run_seed,
 		"saved_at_unix": int(Time.get_unix_time_from_system()),
 	}
-	if state.crew.has("captain_id"):
-		meta["captain_id"] = state.crew.captain_id
-	if state.has("difficulty_id"):
-		meta["difficulty_id"] = Difficulty.normalize_id(str(state.difficulty_id))
-	var payload := _ascii_json(JSON.stringify(state, "", true, true))
+	if save_state.crew.has("captain_id"):
+		meta["captain_id"] = save_state.crew.captain_id
+	if save_state.has("difficulty_id"):
+		meta["difficulty_id"] = Difficulty.normalize_id(str(save_state.difficulty_id))
+	var payload := _ascii_json(JSON.stringify(save_state, "", true, true))
 	var envelope := {"schema_version": SCHEMA_VERSION, "meta": meta, "payload": payload, "sha256": payload.sha256_text()}
 	var temp := "%s.tmp.%d" % [_path, OS.get_process_id()]
 	var file := FileAccess.open(temp, FileAccess.WRITE)

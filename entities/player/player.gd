@@ -322,6 +322,17 @@ func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
 	return {}
 
 
+## 船长当前是否正在实际执行合闸：按住交互键、未被打断且当前交互意图锁定为故障电源/联锁盘。
+## 返回锁定的合闸目标格；仅靠近站桩或未按住交互键时返回 Vector2i(-1, -1)。
+func get_active_breaker_cell(hazards: HazardManager = null) -> Vector2i:
+	if _interaction_blocked or not _interact_held or is_crew_slip_stunned():
+		return Vector2i(-1, -1)
+	var intent: Dictionary = resolve_interact_intent(hazards)
+	if (intent.get("kind", &"none") as StringName) != &"breaker":
+		return Vector2i(-1, -1)
+	return intent.get("cell", Vector2i(-1, -1)) as Vector2i
+
+
 ## 同格存在未修危机与跳闸电箱时，按 Tab 在「抢修」与「合闸」之间切换当前锁定目标。
 ## 不同格或只有一个候选目标时保持既有空间仲裁，不改变行为。
 func cycle_interact_target(hazards: HazardManager = null) -> Dictionary:

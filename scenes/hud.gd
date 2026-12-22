@@ -2132,6 +2132,8 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 			return "这里不能这样建"
 		M2DeckOps.ERR_CORE_PLATFORM:
 			return "核心破板不可拆"
+		M2DeckOps.ERR_CREW_CAPACITY:
+			return "拆除后船员编制不足（在船人数超出剩余编制）"
 		M2DeckOps.ERR_NOT_OUTERMOST:
 			return "只能拆最外侧甲板"
 		M2DeckOps.ERR_LOAD_BEARING:

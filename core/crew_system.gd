@@ -178,7 +178,8 @@ var synergies := SynergySystem.new()
 var _legacy_cell_slots := 0
 var _max_slots := 0
 var _thresholds: Array[int] = []
-var _restored_slots: int = 0
+var _debug_unlock_all: bool = false
+var _last_player_breaker_cell: Vector2i = Vector2i(-1, -1)
 ## 单同伴独立职责覆写：card_id (String) -> OVERRIDE_*
 var _stance_overrides: Dictionary = {}
 ## 当夜同伴协作贡献统计：card_id (StringName) -> Dictionary
@@ -638,10 +639,11 @@ func configure_slots(config: Dictionary) -> void:
 		for i in mini(_legacy_cell_slots, _thresholds.size()):
 			_thresholds[i] = slot_progress(i, _thresholds[i])
 	_max_slots = _thresholds.size()
-	_restored_slots = 0
+	_debug_unlock_all = false
 
 
-func get_unlocked_crew_slots(columns := -1) -> int:
+## 纯几何自然解锁槽位：只由当前真实甲板列数与门槛决定，不受调试注入、历史峰值或在船人数覆写。
+func get_natural_crew_slots(columns := -1) -> int:
 	if columns < 0:
 		columns = deck_columns()
 	var slots := 0
@@ -650,7 +652,19 @@ func get_unlocked_crew_slots(columns := -1) -> int:
 		if slot_progress(slots, columns) < threshold:
 			break
 		slots += 1
-	return mini(_max_slots, maxi(slots, maxi(_restored_slots, get_companion_count())))
+	return mini(_max_slots, maxi(slots, 0))
+
+
+## 当前有效解锁槽位：自然槽位与 unlock_all_slots() 调试全解锁状态。
+func get_unlocked_crew_slots(columns := -1) -> int:
+	if _debug_unlock_all:
+		return _max_slots
+	return get_natural_crew_slots(columns)
+
+
+## 在船总人数（船长 + 同伴），与正式存档 meta.crew_count 口径一致。
+func get_onboard_crew_count() -> int:
+	return get_companion_count() + 1
 
 
 func deck_columns() -> int:
@@ -891,6 +905,10 @@ func advance(delta: float) -> void:
 				bail_candidates[room.id] = room.level >= AUTO_BAIL_THRESHOLD
 	var need_retarget: bool = _retarget_timer <= 0.0 or bail_candidates != _bail_candidates
 	_bail_candidates = bail_candidates
+	var active_breaker_cell := _player_active_breaker_cell()
+	if active_breaker_cell != _last_player_breaker_cell:
+		_last_player_breaker_cell = active_breaker_cell
+		need_retarget = true
 	if not need_retarget:
 		for comp: CompanionState in _companions:
 			if not comp.is_slip_stunned() and _is_task_invalid(comp):
@@ -1024,22 +1042,26 @@ func _is_task_invalid(comp: CompanionState) -> bool:
 	return false
 
 
+func _player_active_breaker_cell() -> Vector2i:
+	if _player != null and is_instance_valid(_player):
+		return _player.get_active_breaker_cell(_hazards)
+	return Vector2i(-1, -1)
+
+
 func _assign_tasks(portal_routes_changed := false) -> void:
 	var auto_bail_threshold: float = 0.001 if _phase == GameCycle.Phase.DAY else AUTO_BAIL_THRESHOLD
 	var player_hazard_cell: Vector2i = Vector2i(-1, -1)
-	var player_at_breaker: bool = false
 	if _player != null:
 		var intent: Dictionary = _player.resolve_interact_intent(_hazards)
-		var kind: StringName = intent.get("kind", &"none") as StringName
-		if kind == &"hazard":
+		if (intent.get("kind", &"none") as StringName) == &"hazard":
 			player_hazard_cell = intent.get("cell", Vector2i(-1, -1)) as Vector2i
-		elif kind == &"breaker":
-			player_at_breaker = true
+	# 仅让位船长正在长按合闸锁定的那个故障电源/联锁盘；其他故障电源与灾害照常由同伴接手。
+	var player_breaker_cell: Vector2i = _player_active_breaker_cell()
 
 	var claimed_hazards: Dictionary = {}
 	var claimed_compartments: Dictionary = {}
 	var claimed_standby: Dictionary = {}
-	var breaker_assigned: bool = false
+	var claimed_breakers: Dictionary = {}
 
 	# 硬直中的同伴保持原任务锁定，避免 0.6s 硬直期间目标抖动或半格路径重置。
 	for comp: CompanionState in _companions:
@@ -1047,8 +1069,8 @@ func _assign_tasks(portal_routes_changed := false) -> void:
 			continue
 		if comp.task_kind == ACTION_REPAIR and comp.target_cell.x >= 0:
 			claimed_hazards[comp.target_cell] = true
-		elif comp.task_kind == ACTION_BREAKER:
-			breaker_assigned = true
+		elif comp.task_kind == ACTION_BREAKER and comp.target_cell.x >= 0:
+			claimed_breakers[comp.target_cell] = true
 		elif comp.task_kind == ACTION_BAIL and comp.target_compartment_id >= 0:
 			claimed_compartments[comp.target_compartment_id] = true
 
@@ -1061,36 +1083,26 @@ func _assign_tasks(portal_routes_changed := false) -> void:
 		match member_stance:
 			CrewStance.AUTO:
 				assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
-				if not assigned and not breaker_assigned and not player_at_breaker:
-					assigned = _try_assign_breaker(comp)
-					if assigned:
-						breaker_assigned = true
+				if not assigned:
+					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
 				if not assigned:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
 				if not assigned:
 					assigned = _try_assign_bail(comp, auto_bail_threshold, claimed_compartments)
 			CrewStance.REPAIR:
 				assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
-				if not assigned and not breaker_assigned and not player_at_breaker:
-					assigned = _try_assign_breaker(comp)
-					if assigned:
-						breaker_assigned = true
+				if not assigned:
+					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
 				if not assigned:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
-				if not assigned and not breaker_assigned:
-					assigned = _try_assign_breaker(comp)
-					if assigned:
-						breaker_assigned = true
 				if not assigned:
 					assigned = _try_assign_bail(comp, 0.001, claimed_compartments)
 			CrewStance.BAIL:
 				assigned = _try_assign_bail(comp, 0.001, claimed_compartments)
 				if not assigned:
 					assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
-				if not assigned and not breaker_assigned and not player_at_breaker:
-					assigned = _try_assign_breaker(comp)
-					if assigned:
-						breaker_assigned = true
+				if not assigned:
+					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
 				if not assigned:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
 
@@ -1171,7 +1183,7 @@ func _try_assign_hazard(
 	return true
 
 
-func _try_assign_breaker(comp: CompanionState) -> bool:
+func _try_assign_breaker(comp: CompanionState, claimed_breakers: Dictionary, avoid_breaker_cell: Vector2i = Vector2i(-1, -1)) -> bool:
 	if _flood == null or not _flood.is_power_tripped():
 		return false
 	var breakers: Array[Vector2i] = _flood.get_breaker_cells()
@@ -1182,6 +1194,8 @@ func _try_assign_breaker(comp: CompanionState) -> bool:
 	var best_cost := INF
 	var edges := _portal_edges(comp)
 	for breaker_cell: Vector2i in breakers:
+		if breaker_cell == avoid_breaker_cell or claimed_breakers.has(breaker_cell):
+			continue
 		var stand_cells: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(
 			_grid, _ops, breaker_cell, FloodSystem.REACH_RADIUS
 		)
@@ -1200,6 +1214,7 @@ func _try_assign_breaker(comp: CompanionState) -> bool:
 	comp.target_cell = best_breaker
 	comp.target_stand_cell = best_path[best_path.size() - 1]
 	comp.target_compartment_id = -1
+	claimed_breakers[best_breaker] = true
 	_set_companion_path(comp, best_path)
 	return true
 
@@ -1559,17 +1574,21 @@ func export_state() -> Dictionary:
 		var k: String = str(key_var).strip_edges()
 		if k != "":
 			overrides_copy[k] = _normalize_override_stance(str(_stance_overrides[key_var]))
-	return {
+	var out := {
 		"version": SNAPSHOT_VERSION,
 		"captain_id": String(_captain_id),
 		"prefer_base": forms.prefer_base.duplicate(),
 		"captain_form": _captain_card.get("form_id", ""),
-		"unlocked_slots": get_unlocked_crew_slots(),
+		"unlocked_slots": get_natural_crew_slots(),
 		"stance": _stance,
 		"stance_overrides": overrides_copy,
 		"roster": roster,
 		"contributions": get_all_night_contributions(), "retarget": _retarget_timer,
 	}
+	# 仅供同会话内存/F1 快照往返的调试标记；unlocked_slots 始终为纯几何自然槽，SaveManager 写正式盘前会剔除本标记。
+	if _debug_unlock_all:
+		out["debug_unlock_all"] = true
+	return out
 
 
 func import_state(data: Dictionary) -> void:
@@ -1583,7 +1602,8 @@ func import_state(data: Dictionary) -> void:
 	_stance_overrides.clear()
 	_night_contributions.clear()
 
-	_restored_slots = clampi(int(data.get("unlocked_slots", 0)), 0, _max_slots)
+	# 自然槽位只由当前船体几何重算；存档 unlocked_slots 仅存自然槽不回灌。调试标记缺省为 false（正式存档已被 SaveManager 剔除）。
+	_debug_unlock_all = bool(data.get("debug_unlock_all", false))
 	forms.prefer_base = {}
 	var saved_card := _registry.get_card(StringName(str(data.get("captain_id", "")).strip_edges()))
 	_set_captain(saved_card if not saved_card.is_empty() else get_default_captain_card())
@@ -1639,7 +1659,6 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 func _on_grid_changed() -> void:
 	_retarget_timer = 0.0
 	refresh_forms()
-	_restored_slots = 0
 	relocate_displaced_companions()
 	# 第 19 棒：[M] 原位搬移 / 拆建后清理被堵死的旧寻路缓存，让同伴立刻重新寻路。
 	invalidate_obstructed_paths()
@@ -1667,7 +1686,7 @@ func _on_stance_cycle_requested() -> void:
 
 
 func unlock_all_slots() -> void:
-	_restored_slots = _max_slots
+	_debug_unlock_all = true
 
 
 func dismiss_companion(id: StringName) -> bool:

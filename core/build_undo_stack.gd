@@ -6,6 +6,7 @@ extends RefCounted
 ## - 保存每步合法白昼建造/拆除前的全量状态快照（GridModel / M2DeckOps / ScrapEconomy / FloodSystem / 已退款甲板段）。
 ## - 上限 MAX_UNDO_STEPS = 20，超限自动丢弃最旧条目；非法或被拦截操作绝不压栈。
 ## - 离开 DAY 阶段（进入 NIGHT 或 SUMMARY）立即清空撤销栈，严禁跨夜回滚。
+## - 新同伴招募登船成功后立即清空撤销栈，禁止用招募前的扩建快照把船体缩回导致船员超编。
 
 const MAX_UNDO_STEPS: int = 20
 
@@ -63,15 +64,23 @@ func bind_camera_rig(camera: Node) -> void:
 func dispose() -> void:
 	if _bus_connected and EventBus.phase_changed.is_connected(_on_phase_changed):
 		EventBus.phase_changed.disconnect(_on_phase_changed)
+	if EventBus.companion_recruited.is_connected(_on_companion_recruited_clear_undo):
+		EventBus.companion_recruited.disconnect(_on_companion_recruited_clear_undo)
 	_bus_connected = false
 
 
 func _connect_bus() -> void:
+	if not EventBus.companion_recruited.is_connected(_on_companion_recruited_clear_undo):
+		EventBus.companion_recruited.connect(_on_companion_recruited_clear_undo)
 	if _bus_connected:
 		return
 	_bus_connected = true
 	if not EventBus.phase_changed.is_connected(_on_phase_changed):
 		EventBus.phase_changed.connect(_on_phase_changed)
+
+
+func _on_companion_recruited_clear_undo(_card_id: StringName, _display_name: String) -> void:
+	clear()
 
 
 func get_count() -> int:

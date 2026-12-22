@@ -52,6 +52,7 @@ Godot 4.7.2 stable · Wave 2 内容合入与 Wave 2d 家具协议修正 · 开�
 
 - 通用家具 `remote_power_interlock_1x1.json` 使用 wall_mounted 独立槽，造价 18、重 1、max_count 2。art_key 对应 art_manifest.general_furniture 可选 PNG，缺图由 FurnitureOrnament 的 copper_switch 图案绘制。
 - `interlock_reset_scope: "ship"` 在拓扑重建时登记设备原点。盘无需额外电源容量，按所在格电路状态判定可用，同格电路故障时暂停联锁。故障期间可用盘进入船长和 AI 的合闸目标集。任一可用盘或故障电源合闸时，所有故障电源和短路泵同时进入保护期，只派发一次 breaker_reset，音效与战报均计一次。独立修泵、无可用盘时仍单点复位。拆除、撤销、读档由网格与原 circuits 重建。
+- 同伴合闸避让按目标格粒度判定：仅当船长按住交互键且 `Player.get_active_breaker_cell()` 锁定某故障电源/联锁盘格时，同伴才跳过该格；船长仅靠近或站桩不构成阻塞。同伴合闸任务按 `claimed_breakers` 每格最多一名认领，其余故障电源、灾害与积水照常调度；船长开始/停止/切换合闸目标会立即触发重评。
 
 ## 船舱、接缝与积水
 
@@ -261,7 +262,8 @@ Godot 4.7.2 stable · Wave 2 内容合入与 Wave 2d 家具协议修正 · 开�
 共 13 个条件、7 个效果。事件级条件过滤抽卡池，选项级条件控制解锁，结算时重新求值。
 
 ### 编制、招募与高潮夜
-- `data/voyage_config.json → crew_slots.unlock_deck_thresholds` 每项代表一个同伴槽，长度决定上限，船长另计。默认 [0,18,30,64,84,102,114]。legacy_cell_slots 指定前 3 槽沿用总列数 × 2，故开局 1 槽，9、15 列升至 2、3 槽。其余按全船各层实际甲板列数累计，最多 120 格。64、84 格达总编制 5、6 人，102、114 格达 7、8 人。编制区按下一槽口径显示进度。扩建仅开放空位，撤销保留在船者。CrewSystem v3 保存 unlocked_slots 和名单，旧档按甲板和名单恢复。F1 满额解锁与读档均遵守配置长度。
+- `data/voyage_config.json → crew_slots.unlock_deck_thresholds` 每项代表一个同伴槽，长度决定上限（当前 7 槽，船长另计），默认 `[6, 9, 15, 24, 32, 42, 54]`，`thresholds_in_columns: true`，`legacy_cell_slots: 3`。列数口径有效门槛依次为 6 / 9 / 15 / 24 / 32 / 42 / 54 列。编制区按下一槽口径显示进度。
+- 槽位拆分：`CrewSystem.get_natural_crew_slots(columns)` 只按当前真实船体几何计算，不受历史峰值、调试注入或在船人数托底；`get_unlocked_crew_slots()` 为有效槽（调试全解锁时返回 `_max_slots`）。`unlock_all_slots()` 仅置内存调试标记，不写存档；`export_state().unlocked_slots` 只存自然槽；`configure_slots` 重置调试标记，同会话/F1 快照用可选 `debug_unlock_all` 布尔标记往返调试状态，`SaveManager.write` 写正式盘前深拷贝并剔除该标记，因此正式存档不含调试解锁、正式读档后调试标记恒为 false。CrewSystem v3 按名单恢复同伴（上限 `_max_slots`），旧档超编不删人；在船人数 `get_onboard_crew_count()`（同伴+1，同 `meta.crew_count`）超过自然槽时禁止继续招募。白昼拆除 `REMOVE_DECK` 前用 `M2DeckOps.count_deck_columns_after_removal()` 只读模拟拆除后自然槽，若拆除后含船长位总编制槽（自然同伴槽+1）小于当前在船总人数（等价于自然同伴槽小于当前同伴数），则以 `ERR_CREW_CAPACITY`（`&"crew_capacity"`）拒绝并通过 `placement_rejected`、HUD `_reason_text` 与 `event_toast`（含当前在船人数）提示；不影响其他类型拆除与仅船长的小船拆板。撤销方面，招募成功广播 `companion_recruited` 时 `BuildUndoStack` 清空撤销栈，杜绝“先扩建 → 招人 → Ctrl+Z 缩船”绕过编制底线；读档亦清空撤销栈。
 - `data/events/milestone/crew_unlock/` 递归加载八份登船卡，全库 19 包、27 卡、25 个有效插图键。第 2 天航程整备优先级 100，访客 75～85，单日自动弹窗最多一次。船长也受 crew_not_onboard 排除。确认选项检查空槽、玉和废料，暂缓冷却 3 或 4 天，婉拒设置 declined_*。抽水泵来自 m2_config.json 的 blocks_extra。
 - `day_actions.hazard_night_jade_reward.min_weather_chips` 只过滤高潮夜候选天气，缺少合格卡时沿用原池。间隔和奖励统一见航程协议，奖励不再依赖天气芯片数。
 

@@ -1457,7 +1457,23 @@ func _removal_info_at(cell: Vector2i, edge: StringName = &"") -> Dictionary:
 	if target != null:
 		return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.OK,
 			"occupant_ids": [target.id], "refund": _occupant_refund(target, target.block_type), "remove_by_id": true}
-	return _ops.get_removal_info(cell)
+	var info: Dictionary = _ops.get_removal_info(cell)
+	if StringName(info.get("reason", M2DeckOps.OK)) == M2DeckOps.OK and StringName(info.get("type", &"")) == M2DeckOps.REMOVE_DECK:
+		var cap: Dictionary = _check_deck_removal_crew_capacity(info, cell)
+		if not bool(cap.get("ok", true)):
+			info["reason"] = M2DeckOps.ERR_CREW_CAPACITY
+	return info
+
+
+## 白昼拆甲板编制校验：模拟拆除后含船长位的自然编制总槽位不得低于在船总人数（等价于自然同伴槽 >= 当前同伴数）。
+func _check_deck_removal_crew_capacity(info: Dictionary, cell: Vector2i) -> Dictionary:
+	var crew_sys: CrewSystem = _resolve_crew_system()
+	if crew_sys == null or _ops == null:
+		return {"ok": true, "onboard": 0, "after_slots": 0}
+	var after_columns: int = _ops.count_deck_columns_after_removal(info, cell)
+	var after_total_slots: int = crew_sys.get_natural_crew_slots(after_columns) + 1
+	var onboard: int = crew_sys.get_onboard_crew_count()
+	return {"ok": after_total_slots >= onboard, "onboard": onboard, "after_slots": after_total_slots}
 
 
 ## 公开只读入口：供 WorldHoverCard 等表现层核对真实可拆状态（与拆除管线同一真源）。
@@ -1504,6 +1520,10 @@ func _try_remove_m2(cell: Vector2i, edge: StringName = &"") -> bool:
 		var reject_detail: StringName = StringName(info.get("detail", M2DeckOps.DETAIL_NONE))
 		if reject_detail != M2DeckOps.DETAIL_NONE:
 			EventBus.placement_rejected_detail.emit(reject_reason, cell, reject_detail)
+		if reject_reason == M2DeckOps.ERR_CREW_CAPACITY:
+			var cap: Dictionary = _check_deck_removal_crew_capacity(info, cell)
+			EventBus.event_toast.emit("拆除后船员编制不足，当前在船 %d 人（拆除后仅剩 %d 个船员编制槽）" % [
+				int(cap.get("onboard", 0)), int(cap.get("after_slots", 0))], &"")
 		return false
 
 	# 先记下占位 id：拆除会把家具从网格里摘掉，之后再查就查不到了（会留下视觉残影）。

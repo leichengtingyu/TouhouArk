@@ -24,6 +24,8 @@ const ERR_DISCONNECT: StringName = &"disconnect"
 const ERR_BREAKER_BOX: StringName = &"breaker_box"
 ## 最后一座电源等关键设施受保护，禁止拆除。
 const ERR_KEY_FACILITY_PROTECTED: StringName = &"key_facility_protected"
+## 拆除甲板后会令自然船员编制槽位低于当前在船总人数。
+const ERR_CREW_CAPACITY: StringName = &"crew_capacity"
 ## 目标列不在已建成舱室内部。
 const ERR_NOT_INTERIOR: StringName = &"not_interior"
 ## 目标列位于船体最外侧边界，不可砌隔墙。
@@ -1515,6 +1517,28 @@ func get_total_deck_columns() -> int:
 	for deck: DeckInfo in _decks:
 		for x: int in range(_grid.width):
 			if _is_deck_column(deck, x):
+				total += 1
+	return total
+
+
+## 只读模拟：若按 info 拆除指定格，拆除后的全船舱室甲板列数（供船员自然编制校验，不改动网格）。
+func count_deck_columns_after_removal(info: Dictionary, cell: Vector2i) -> int:
+	var current_total: int = get_total_deck_columns()
+	if _grid == null or _registry == null or StringName(info.get("type", &"")) != REMOVE_DECK:
+		return current_total
+	var segment: DeckRegistry.Segment = _registry.find_segment_at(normalize_cell(cell))
+	if segment == null:
+		return current_total
+	var removed_cells: Dictionary = {}
+	for p: Vector2i in segment.cells:
+		removed_cells[p] = true
+	var total: int = 0
+	for deck: DeckInfo in _decks:
+		for x: int in range(_grid.width):
+			var foot := Vector2i(x, deck.floor_row)
+			if removed_cells.has(foot) or removed_cells.has(foot + Vector2i.UP):
+				continue
+			if _grid.has_cabin(foot):
 				total += 1
 	return total
 

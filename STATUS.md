@@ -1,3 +1,10 @@
+## 第 21 棒 · 21a-fix：配电箱按目标避让 + 船员编制防超编（待制作人验收，未 commit）
+1. 当前里程碑：v0.2-system-overhaul，子任务 21a-fix 施工完成；分支 v0.2-system-overhaul（未 push / 未 tag / 未合 master）。
+2. 生产代码：entities/player/player.gd（get_active_breaker_cell）、core/crew_system.gd（get_natural_crew_slots / get_onboard_crew_count / claimed_breakers 按目标让位 / 调试解锁隔离）、core/save_manager.gd（正式盘剔除调试标记）、core/m2_deck_ops.gd（ERR_CREW_CAPACITY、count_deck_columns_after_removal）、core/build_undo_stack.gd（招募清空撤销栈）、scenes/build_controller.gd（白昼拆板编制拦截与 toast）、scenes/hud.gd（文案）。
+3. 测试与文档：新增 tests/test_baton21a_fix_selfcheck.gd/.tscn；修正 tests/diag_v02_baton21_baseline.gd 连续航程 D9 标准终局转 continue_endless、daytime_recovery=zero 标签与 hull_max 快照错位；刷新外部 aggregate_supplement.py 报告与 docs/ROSETTA_SNAPSHOT.md、ARCHITECTURE.md。
+4. 验证状态：专项自检 50/50 通过；全量 54/54 套无头回归全绿（均 exit=0、0 failed、0 SCRIPT/运行时 ERROR，每套独立隔离 APPDATA user://，未执行 --import，未改正式存档）；export_rosetta 54 场景 anomalies=0。
+5. 下一步：等待制作人验收拍板。
+
 ## 第 20 棒 · v0.2 第二拍：白昼船员派遣系统（已完成收口精修与本地 checkpoint）
 - 分支与纪律：在 `v0.2-system-overhaul` 分支施工并完成本地 checkpoint commit；未执行 `git push` / 合入 `master` / 打 tag。未改动船长 AP 曲线、打捞/祈愿逻辑、224 张事件 JSON（203 文件）、21 份船员与进化 JSON、`docs/EVENTS_INDEX.tsv`、夜航平衡；存档 `version` 与 `actions.version` 保持 1，旧档兼容；派遣不消耗 AP、不入撤销栈。
 - 配置与独立领域：新增 `data/dispatch_config.json` 与 `core/crew_dispatch_system.gd`（`RefCounted`，无全局 `class_name`、不写死船员 ID）：
