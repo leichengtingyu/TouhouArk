@@ -4,7 +4,6 @@ extends RefCounted
 const FLOOD_CONFIG: Dictionary = {
 	"hole_leak_rate": 2.5,
 	"window_surge_amount": 20.0,
-	"max_effective_dilution_cols": 6,
 	"manual_bail_rate": 4.0,
 	"pump_drain_rate": 2.0,
 	"wading_threshold": 30.0,
@@ -18,12 +17,12 @@ const FLOOD_CONFIG: Dictionary = {
 	"dawn_damage_threshold": 80.0,
 }
 
-## 容量归一化的基准列数与钳制范围。
-const CAPACITY_BASE_COLUMNS: float = 4.0
-const WINDOW_SURGE_DILUTION_START_COLUMNS := 6.0
+## 4 列标准舱（8 格）标定：K = 8 / 100 = 0.08 vol/百分点；所有实体积结算边界统一乘此系数。
+const STANDARD_COMPARTMENT_CELLS: float = 8.0
+const VOL_PER_PCT: float = 0.08
 const RESET_PUMP_GRACE_SECONDS := 4.0
-const CAPACITY_MIN: float = 0.75
-const CAPACITY_MAX: float = 2.5
+const MIN_BAIL_MULT: float = 0.25
+const MAX_BAIL_MULT: float = 3.0
 
 ## 危机类型与结果码（与 HazardManager 保持一致）。
 const LEAK_KIND: StringName = &"leak"
@@ -140,6 +139,15 @@ class Compartment:
 		return level * cells.size() / 100.0
 
 
+	## 唯一派生口径：百分比水位只由当前实际存储的 cell_fills 之和计算（1e-6 去二进制浮点毛刺），不从外部 level 覆写。
+	func refresh_level_from_fills() -> void:
+		var total := 0.0
+		for v: Variant in cell_fills.values():
+			total += float(v)
+		var raw_level: float = 100.0 * total / float(maxi(cells.size(), 1))
+		level = clampf(roundf(raw_level * 1000000.0) / 1000000.0, 0.0, 100.0)
+
+
 	func fills() -> Dictionary:
 		var result := {}
 		for cell: Vector2i in cell_fills.keys():
@@ -197,9 +205,19 @@ var _breaker_held_since_advance: bool = false
 var _crew_breaker_progress: float = 0.0
 var _crew_breaker_held_since_advance: bool = false
 var _power_restored_at_dawn: bool = false
-## 当前正在被手动舀水的分舱 id 与宽限计时（仅供只读净速率查询，不改任何排水逻辑）。
+## 当前正在被手动舀水的分舱 id、有效倍率与宽限计时（仅供只读净速率查询，不改任何排水逻辑）。
 var _manual_bail_compartment_id: int = -1
+var _manual_bail_mult: float = 1.0
 var _manual_bail_timer: float = 0.0
+var _last_manual_bail_vol: float = 0.0
+var _last_crew_bail_vol: float = 0.0
+var _last_dawn_drained_vol: float = 0.0
+## 同伴实时舀水记录：comp_id -> {mult_sum, timer, step}（带真实倍率，仅供界面实时趋势，不进 AI 被动净速率）。
+var _crew_bail_rates: Dictionary = {}
+var _bail_step_serial: int = 0
+## 固定拓扑实体积账目（vol）：requested = accepted + rejected；ΔV = accepted - pump - captain - crew - dawn。
+var _water_ledger: Dictionary = {}
+var _comp_ledgers: Dictionary = {}
 ## 重新分舱时失去归属的残水（原始水量），下次分舱时并回最大的分舱。
 var _pending_raw: float = 0.0
 ## 高位溢流记录（兼容接口）：open H-Edge 上格脚位 -> 本次结算倾泻水量。
@@ -282,7 +300,7 @@ func setup(grid: GridModel, ops: M2DeckOps, overrides: Dictionary = {}) -> bool:
 	_config = FLOOD_CONFIG.duplicate()
 	for key: Variant in overrides.keys():
 		var key_str: String = str(key)
-		if key_str.begins_with("gravity_seepage_"):
+		if key_str.begins_with("gravity_seepage_") or key_str == "max_effective_dilution_cols":
 			continue
 		if not _config.has(key):
 			push_warning("FloodSystem: 未知配置项 %s，已忽略" % [key])
@@ -418,6 +436,7 @@ func rebuild_topology() -> void:
 	_refresh_breaker_cells()
 	if previous_timer != _overload_buffer_timer:
 		EventBus.overload_buffer_updated.emit(_overload_buffer_timer)
+	_reset_water_ledger()
 	_publish_topology()
 
 
@@ -433,7 +452,7 @@ func _build_compartments() -> void:
 	for deck in _ops.get_decks():
 		for x in _ops.get_built_columns(deck.index):
 			var start := Vector2i(x, deck.floor_row)
-			if _cell_index.has(start) or not _grid.has_cabin(start):
+			if _cell_index.has(start) or not _grid.has_cabin(start) or not _ops.is_built_column_at(start) or _grid.blocks_water_at(start):
 				continue
 			var room := Compartment.new()
 			room.id = _compartments.size()
@@ -454,9 +473,7 @@ func _build_compartments() -> void:
 				(room.rows[row_y] as Array).sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x)
 	for compartment in _compartments:
 		compartment.total_columns = compartment.cells.size() >> 1
-		compartment.capacity_factor = clampf(
-			float(compartment.total_columns) / CAPACITY_BASE_COLUMNS, CAPACITY_MIN, CAPACITY_MAX
-		)
+		compartment.capacity_factor = float(compartment.cells.size()) / STANDARD_COMPARTMENT_CELLS
 		compartment.min_row = 999999
 		compartment.max_row = -999999
 		for cell: Vector2i in compartment.cells:
@@ -644,10 +661,10 @@ func _settle_compartment(room: Compartment, seed: Dictionary) -> void:
 		settled_sum += float(settled.get(c, 0.0))
 	room.cell_fills = {}
 	for c in room.cells:
-		var f: float = float(settled.get(c, 0.0))
+		var f: float = clampf(float(settled.get(c, 0.0)), 0.0, 1.0)
 		if f > WATER_EPS:
-			room.cell_fills[c] = clampf(f, 0.0, 1.0)
-	room.level = clampf(100.0 * settled_sum / float(maxi(room.cells.size(), 1)), 0.0, 100.0)
+			room.cell_fills[c] = f
+	room.refresh_level_from_fills()
 	_rebuild_basins(room)
 
 
@@ -1413,7 +1430,7 @@ func _finalize_basin_geometry(basin: WaterBasin, cell_fills: Dictionary, is_wet:
 
 
 func _water_connected(a: Vector2i, b: Vector2i) -> bool:
-	if not _ops.is_built_column_at(b) or _grid.blocks_water_at(a) or _grid.blocks_water_at(b):
+	if not _ops.is_built_column_at(a) or not _ops.is_built_column_at(b) or _grid.blocks_water_at(a) or _grid.blocks_water_at(b):
 		return false
 	var edge := _ops.edge_card_between(a, b)
 	return edge == null or not edge.blocks_water
@@ -1430,9 +1447,7 @@ func _append_cell(room: Compartment, cell: Vector2i) -> void:
 func add_cell_volume(cell: Vector2i, volume: float) -> void:
 	var room := get_compartment_at(cell)
 	if room != null and volume > 0.0:
-		var seed: Dictionary = room.cell_fills.duplicate()
-		seed[cell] = float(seed.get(cell, 0.0)) + volume
-		_settle_compartment(room, seed)
+		_add_settled_volume(room, volume, cell)
 		_publish_flood()
 
 
@@ -1668,6 +1683,7 @@ func drain_all() -> void:
 		compartment.cell_fills = {}
 		compartment.level = 0.0
 		_rebuild_basins(compartment)
+	_reset_water_ledger()
 	_publish_flood()
 
 
@@ -2562,7 +2578,7 @@ func get_compartment_pump_efficiency_multiplier(compartment_id: int, pump_cell: 
 	return clampf(_pump_modifiers.evaluate(value, pump_efficiency_stat_key(compartment_id)), 0.0, MAX_PUMP_EFFICIENCY_MULT)
 
 
-## 只读查询：指定分舱当前生效泵的实际原始排水速率（未除以 capacity_factor）。
+## 只读查询：指定分舱当前生效泵的标定排水速率（4 列标准舱百分点标定单位，乘 VOL_PER_PCT 得 vol/s）。
 ## 停电、无生效泵、或唯一候选泵不满足 is_pump_cell_effective() 时严格返回 0.0，绝不激活超限待机泵。
 func get_compartment_effective_pump_drain_rate(compartment_id: int) -> float:
 	if not is_compartment_powered(compartment_id):
@@ -2706,9 +2722,7 @@ func inject_window_surge(window_cell: Vector2i) -> bool:
 			seed_cell = adjacent
 	var base := _stat_modifiers.evaluate(get_value("window_surge_amount"), &"ship.window_surge")
 	var surge := clampf(_stat_modifiers.evaluate(base, ShipPhysics.wave_key(compartment.id)), 5.0, 30.0)
-	# 持续漏水沿用容量封顶；瞬时浪涌在六列后继续按实际舱宽稀释。
-	var dilution := WINDOW_SURGE_DILUTION_START_COLUMNS / maxf(compartment.total_columns, WINDOW_SURGE_DILUTION_START_COLUMNS)
-	_add_inflow(compartment, surge * dilution, seed_cell)
+	_add_inflow(compartment, surge, seed_cell)
 	_publish_flood()
 	return false
 
@@ -2783,42 +2797,25 @@ func _is_window_contiguous_hull_cell(cell: Vector2i) -> bool:
 		or ct == GridModel.CellType.WINDOW
 
 
-## 只限制外部进水稀释。排水、存量守恒及舱间转移仍使用真实容量。
-func _inflow_factor(compartment: Compartment) -> float:
-	var limit: float = maxf(get_value("max_effective_dilution_cols"), 1.0)
-	return clampf(minf(compartment.total_columns, limit) / CAPACITY_BASE_COLUMNS, CAPACITY_MIN, CAPACITY_MAX)
-
-
-func _scaled_inflow(compartment: Compartment, raw: float) -> float:
-	return raw * compartment.capacity_factor / _inflow_factor(compartment)
-
-
-## 向分舱注入原始水量：水位变化量 = 原始水量 / capacity_factor（保持旧数值管线不变）。
-## 水量按液面水盆结算：只在注水源格所属水盆灌装并高位溢流，绝不跨完好隔墙瞬移。
-func _add_raw(compartment: Compartment, raw: float, seed_cell: Vector2i = Vector2i(-1, -1)) -> void:
+## 向分舱注入 4 列标定原始百分点水量（实体积 ΔV = VOL_PER_PCT * raw），返回真实接收体积（vol）。
+func _add_raw(compartment: Compartment, raw: float, seed_cell: Vector2i = Vector2i(-1, -1)) -> float:
 	if compartment == null or raw <= 0.0:
-		return
-	_add_settled_volume(
-		compartment,
-		raw * compartment.cells.size() / (100.0 * compartment.capacity_factor),
-		seed_cell
-	)
+		return 0.0
+	return _add_settled_volume(compartment, VOL_PER_PCT * raw, seed_cell)
 
 
-func _add_inflow(compartment: Compartment, raw: float, seed_cell: Vector2i = Vector2i(-1, -1)) -> void:
+## 同上：连续/瞬时进水统一经 VOL_PER_PCT 标定转换，无任何额外宽舱稀释系数。
+func _add_inflow(compartment: Compartment, raw: float, seed_cell: Vector2i = Vector2i(-1, -1)) -> float:
 	if compartment == null or raw <= 0.0:
-		return
-	_add_settled_volume(
-		compartment,
-		raw * compartment.cells.size() / (100.0 * _inflow_factor(compartment)),
-		seed_cell
-	)
+		return 0.0
+	return _add_settled_volume(compartment, VOL_PER_PCT * raw, seed_cell)
 
 
-## 按体积向分舱注水并做液面水盆结算。seed_cell 为注水源格（破洞/舷窗）；无效时优先平摊进现有水体，再退到底行。
-func _add_settled_volume(compartment: Compartment, volume: float, seed_cell: Vector2i) -> void:
+## 按实体积（vol）向分舱注水并做液面水盆结算，返回实际接收体积 accepted（vol）；满舱拒收 = requested - accepted。
+func _add_settled_volume(compartment: Compartment, volume: float, seed_cell: Vector2i) -> float:
 	if compartment == null or compartment.cells.is_empty() or volume <= 0.0:
-		return
+		return 0.0
+	var v_before := _comp_fill_volume(compartment)
 	var seed := compartment.cell_fills.duplicate()
 	if seed_cell.x >= 0 and int(_cell_index.get(seed_cell, -1)) == compartment.id:
 		seed[seed_cell] = float(seed.get(seed_cell, 0.0)) + volume
@@ -2836,6 +2833,10 @@ func _add_settled_volume(compartment: Compartment, volume: float, seed_cell: Vec
 		for cell: Vector2i in targets:
 			seed[cell] = float(seed.get(cell, 0.0)) + share
 	_settle_compartment(compartment, seed)
+	var v_after := _comp_fill_volume(compartment)
+	var accepted: float = maxf(0.0, v_after - v_before)
+	_record_inflow_ledger(compartment.id, volume, accepted)
+	return accepted
 
 
 ## 按体积从分舱排水并做液面水盆结算，返回实际排出量（格体积单位）。
@@ -2846,7 +2847,7 @@ func _add_settled_volume(compartment: Compartment, volume: float, seed_cell: Vec
 func _remove_settled_volume(compartment: Compartment, volume: float, anchor_cell: Vector2i, local_only: bool = true) -> float:
 	if compartment == null or volume <= 0.0:
 		return 0.0
-	var total_drained := 0.0
+	var v_before_total := _comp_fill_volume(compartment)
 	var remaining: float = volume
 	var guard := 0
 	while remaining > WATER_EPS and guard < 8:
@@ -2860,9 +2861,8 @@ func _remove_settled_volume(compartment: Compartment, volume: float, anchor_cell
 		if drained <= WATER_EPS:
 			break
 		_settle_compartment(compartment, seed)
-		total_drained += drained
 		remaining -= drained
-	return total_drained
+	return maxf(0.0, v_before_total - _comp_fill_volume(compartment))
 
 
 ## 局部排水：只扣锚点所在楼层同层连通区域内真实存在的水，自最高有水行向下抽取保持液面平整。
@@ -3007,19 +3007,19 @@ func can_bail_at(cell: Vector2i) -> bool:
 	return false
 
 
-## 主角手动舀水：按 manual_bail_rate * delta / capacity_factor 降低所在分舱水位。
-## 返回是否真的舀到了水（需满足 can_bail_at）。
-func manual_bail(cell: Vector2i, delta: float) -> bool:
-	if delta <= 0.0 or not can_bail_at(cell):
+## 主角手动舀水：实体积速率 Q = VOL_PER_PCT * manual_bail_rate * rate_mult（标准舱基础 0.32 vol/s）。
+## delta 为纯时间秒数、rate_mult 为已合成有效倍率（倍率只在此乘一次）；按实际排出体积入账并返回是否处理。
+func manual_bail(cell: Vector2i, delta: float, rate_mult: float = 1.0) -> bool:
+	_last_manual_bail_vol = 0.0
+	if delta <= 0.0 or rate_mult <= 0.0 or not can_bail_at(cell):
 		return false
 	var compartment: Compartment = get_compartment_at(cell)
-	var raw: float = get_value("manual_bail_rate") * delta
-	_remove_settled_volume(
-		compartment,
-		raw * compartment.cells.size() / (100.0 * compartment.capacity_factor),
-		cell
-	)
+	var mult := clampf(rate_mult, MIN_BAIL_MULT, MAX_BAIL_MULT)
+	var q_vol: float = VOL_PER_PCT * get_value("manual_bail_rate") * mult
+	_last_manual_bail_vol = _remove_settled_volume(compartment, q_vol * delta, cell)
+	_record_drain_ledger("captain_drained", compartment.id, _last_manual_bail_vol)
 	_manual_bail_compartment_id = compartment.id
+	_manual_bail_mult = mult
 	_manual_bail_timer = 0.15
 	_publish_flood()
 	return true
@@ -3030,42 +3030,248 @@ func clear_manual_bail() -> void:
 	var was_bailing: bool = _manual_bail_compartment_id != -1
 	_manual_bail_compartment_id = -1
 	_manual_bail_timer = 0.0
+	_manual_bail_mult = 1.0
 	if was_bailing and _grid != null:
 		_publish_flood()
 
 
-## 通用船员协同舀水：按 manual_bail_rate * rate_mult * delta / capacity_factor 排水，
-## 不干扰主角原有 manual_bail 交互状态。返回是否真的舀到了水（需满足 can_bail_at）。
+## 通用船员协同舀水：Q = VOL_PER_PCT * manual_bail_rate * rate_mult，倍率只乘一次并按实际排出体积入账。
 func crew_bail(cell: Vector2i, delta: float, rate_mult: float = 1.0) -> bool:
+	_last_crew_bail_vol = 0.0
 	if delta <= 0.0 or rate_mult <= 0.0 or not can_bail_at(cell):
 		return false
 	var compartment: Compartment = get_compartment_at(cell)
-	var raw: float = get_value("manual_bail_rate") * rate_mult * delta
-	_remove_settled_volume(
-		compartment,
-		raw * compartment.cells.size() / (100.0 * compartment.capacity_factor),
-		cell
-	)
+	var mult := clampf(rate_mult, MIN_BAIL_MULT, MAX_BAIL_MULT)
+	var q_vol: float = VOL_PER_PCT * get_value("manual_bail_rate") * mult
+	_last_crew_bail_vol = _remove_settled_volume(compartment, q_vol * delta, cell)
+	_record_drain_ledger("crew_drained", compartment.id, _last_crew_bail_vol)
+	var entry: Dictionary = _crew_bail_rates.get(compartment.id, {"mult_sum": 0.0, "timer": 0.0, "step": -1})
+	if int(entry.get("step", -1)) != _bail_step_serial or float(entry.get("timer", 0.0)) <= 0.0:
+		entry["mult_sum"] = mult
+	else:
+		entry["mult_sum"] = float(entry["mult_sum"]) + mult
+	entry["timer"] = 0.15
+	entry["step"] = _bail_step_serial
+	_crew_bail_rates[compartment.id] = entry
 	_publish_flood()
 	return true
 
 
-## 只读查询：计算某个分舱当前的净水位变化速率（%/秒，正 = 净上涨，负 = 净下降）。
+func get_last_manual_bail_volume() -> float:
+	return _last_manual_bail_vol
+
+
+func get_last_crew_bail_volume() -> float:
+	return _last_crew_bail_vol
+
+
+func get_last_dawn_drained_vol() -> float:
+	return _last_dawn_drained_vol
+
+
+func _passive_vol_rates(compartment: Compartment) -> Dictionary:
+	var in_vol := 0.0
+	if _phase == GameCycle.Phase.NIGHT:
+		for key: Variant in _leak_cells.keys():
+			var leak_cell: Vector2i = key as Vector2i
+			if int(_cell_index.get(leak_cell, -1)) != compartment.id:
+				continue
+			var leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id, leak_cell)
+			in_vol += VOL_PER_PCT * leak_rate
+		in_vol += VOL_PER_PCT * get_exposed_roof_inflow_rate(compartment.id)
+	var pump_vol: float = VOL_PER_PCT * get_compartment_effective_pump_drain_rate(compartment.id)
+	return {"in_vol": in_vol, "pump_vol": pump_vol}
+
+
+func _human_bail_out_vol_rate(compartment_id: int) -> float:
+	var q := 0.0
+	if _manual_bail_compartment_id == compartment_id and _manual_bail_timer > 0.0:
+		q += VOL_PER_PCT * get_value("manual_bail_rate") * _manual_bail_mult
+	var entry: Variant = _crew_bail_rates.get(compartment_id, null)
+	if entry is Dictionary and float((entry as Dictionary).get("timer", 0.0)) > 0.0:
+		q += VOL_PER_PCT * get_value("manual_bail_rate") * float((entry as Dictionary).get("mult_sum", 0.0))
+	return q
+
+
+func _clamp_comp_net_vol(compartment: Compartment, net_vol: float) -> float:
+	if compartment.level <= 0.0 and net_vol < 0.0:
+		return 0.0
+	if compartment.level >= 100.0 and net_vol > 0.0:
+		return 0.0
+	return net_vol
+
+
+## 界面实时趋势实体积口径（vol/s，正 = 净流入）：含进水+雨水-生效泵-船长实时舀水-同伴实时舀水。
+func get_compartment_net_vol_rate(compartment_id: int) -> float:
+	var comp: Compartment = get_compartment_by_id(compartment_id)
+	if comp == null or comp.cells.is_empty():
+		return 0.0
+	var pr: Dictionary = _passive_vol_rates(comp)
+	var net_v: float = float(pr["in_vol"]) - float(pr["pump_vol"]) - _human_bail_out_vol_rate(comp.id)
+	return _clamp_comp_net_vol(comp, net_v)
+
+
+## 界面实时趋势百分比口径（%/秒，正 = 净上涨）：100 * net_vol / N，±0.05 趋势阈值沿用。
 func get_compartment_net_rate(compartment_id: int) -> float:
-	var compartment: Compartment = get_compartment_by_id(compartment_id)
+	var comp: Compartment = get_compartment_by_id(compartment_id)
+	if comp == null or comp.cells.is_empty():
+		return 0.0
+	return 100.0 * get_compartment_net_vol_rate(comp.id) / float(comp.cells.size())
+
+
+## AI 决策底盘实体积净速率（vol/s）：仅进水 + 雨水 - 生效泵，不含船长/同伴瞬态人力舀水。
+func get_compartment_passive_net_vol_rate(compartment_id: int) -> float:
+	var comp: Compartment = get_compartment_by_id(compartment_id)
+	if comp == null or comp.cells.is_empty():
+		return 0.0
+	var pr: Dictionary = _passive_vol_rates(comp)
+	var net_v: float = float(pr["in_vol"]) - float(pr["pump_vol"])
+	return _clamp_comp_net_vol(comp, net_v)
+
+
+## AI 决策底盘净速率（%/秒）：仅进水 + 雨水 - 生效泵，彻底规避舀水自我撤销抖动。
+func get_compartment_passive_net_rate(compartment_id: int) -> float:
+	var comp: Compartment = get_compartment_by_id(compartment_id)
+	if comp == null or comp.cells.is_empty():
+		return 0.0
+	return 100.0 * get_compartment_passive_net_vol_rate(comp.id) / float(comp.cells.size())
+
+
+## 当前船长实时舀水速率（vol/s，带真实有效倍率）。
+func get_active_manual_bail_vol_per_sec() -> float:
+	if _manual_bail_compartment_id < 0 or _manual_bail_timer <= 0.0:
+		return 0.0
+	return VOL_PER_PCT * get_value("manual_bail_rate") * _manual_bail_mult
+
+
+## 当前船长实时舀水在该舱真实舱容下的百分比速率（%/秒，供舀水徽标显示）。
+func get_active_manual_bail_pct_per_sec() -> float:
+	var comp: Compartment = get_compartment_by_id(_manual_bail_compartment_id)
+	if comp == null or comp.cells.is_empty():
+		return 0.0
+	return 100.0 * get_active_manual_bail_vol_per_sec() / float(comp.cells.size())
+
+
+## 全船当前水账流量（vol/s，数值亦等于格/秒）：逐分舱按干湿/满舱边界计算有效进出流量后求和。
+## 干舱：Q_out_eff = min(Q_out_rated, Q_in)；满舱：Q_in_eff = Q_out_eff（超出部分计入 rejected_vol 拒收流速）。
+func get_ship_water_flows_vol_per_sec() -> Dictionary:
+	var in_eff_sum := 0.0
+	var out_eff_sum := 0.0
+	var rej_sum := 0.0
+	var rated_in_sum := 0.0
+	var rated_pump_sum := 0.0
+	var bail_rated_sum := 0.0
+	for comp: Compartment in _compartments:
+		if comp.cells.is_empty():
+			continue
+		var pr: Dictionary = _passive_vol_rates(comp)
+		var q_in: float = maxf(0.0, float(pr["in_vol"]))
+		var q_pump: float = maxf(0.0, float(pr["pump_vol"]))
+		var q_human: float = maxf(0.0, _human_bail_out_vol_rate(comp.id))
+		var q_out_rated: float = q_pump + q_human
+		rated_in_sum += q_in
+		rated_pump_sum += q_pump
+		bail_rated_sum += q_human
+
+		var v_cur: float = _comp_fill_volume(comp)
+		var v_max: float = float(comp.cells.size())
+		var q_out_eff: float = q_out_rated
+		if v_cur <= WATER_EPS:
+			# 干舱截断：只能抵消同舱当帧进水；无进水的干舱泵实际排水为 0。
+			q_out_eff = minf(q_out_rated, q_in)
+		var q_in_eff: float = q_in
+		var q_rej: float = 0.0
+		if v_cur >= v_max - WATER_EPS and q_in > q_out_eff:
+			# 满舱截断：超出有效排水的进水被拒收。
+			q_in_eff = q_out_eff
+			q_rej = q_in - q_out_eff
+		in_eff_sum += q_in_eff
+		out_eff_sum += q_out_eff
+		rej_sum += q_rej
+	return {
+		"in_vol": in_eff_sum, "out_vol": out_eff_sum, "net_vol": in_eff_sum - out_eff_sum,
+		"rejected_vol": rej_sum,
+		"rated_in_vol": rated_in_sum, "rated_pump_vol": rated_pump_sum,
+		"rated_out_vol": rated_pump_sum + bail_rated_sum, "pump_vol": rated_pump_sum, "bail_vol": bail_rated_sum,
+	}
+
+
+func get_ship_single_hole_base_vol_per_sec() -> float:
+	return VOL_PER_PCT * get_value("hole_leak_rate")
+
+
+func get_ship_single_hole_eff_vol_per_sec() -> float:
+	return VOL_PER_PCT * get_effective_leak_inflow_rate()
+
+
+func _comp_fill_volume(compartment: Compartment) -> float:
 	if compartment == null:
 		return 0.0
-	var inflows: Dictionary = _compute_compartment_inflow_raw_rates()
-	var raw_in: float = float(inflows.get(compartment.id, 0.0))
-	var raw_out: float = get_compartment_effective_pump_drain_rate(compartment.id)
-	if _manual_bail_compartment_id == compartment.id and _manual_bail_timer > 0.0:
-		raw_out += get_value("manual_bail_rate")
-	var net_raw: float = raw_in - raw_out
-	if compartment.level <= 0.0 and net_raw < 0.0:
-		return 0.0
-	if compartment.level >= 100.0 and net_raw > 0.0:
-		return 0.0
-	return net_raw / compartment.capacity_factor
+	var total := 0.0
+	for v: Variant in compartment.cell_fills.values():
+		total += float(v)
+	return total
+
+
+func get_ship_water_volume() -> float:
+	var total := 0.0
+	for comp: Compartment in _compartments:
+		total += comp.volume()
+	return total
+
+
+func get_ship_water_capacity_vol() -> float:
+	var total := 0
+	for comp: Compartment in _compartments:
+		total += comp.cells.size()
+	return float(total)
+
+
+func _empty_ledger_bucket() -> Dictionary:
+	return {"in_requested": 0.0, "in_accepted": 0.0, "in_rejected": 0.0,
+		"pump_drained": 0.0, "captain_drained": 0.0, "crew_drained": 0.0, "dawn_drained": 0.0}
+
+
+func _reset_water_ledger() -> void:
+	_water_ledger = _empty_ledger_bucket()
+	_comp_ledgers.clear()
+
+
+func reset_water_ledger() -> void:
+	_reset_water_ledger()
+
+
+func _ledger_bucket_for(comp_id: int) -> Dictionary:
+	if not _comp_ledgers.has(comp_id):
+		_comp_ledgers[comp_id] = _empty_ledger_bucket()
+	return _comp_ledgers[comp_id] as Dictionary
+
+
+func _record_inflow_ledger(comp_id: int, requested: float, accepted: float) -> void:
+	var rej: float = maxf(0.0, requested - accepted)
+	for bucket: Dictionary in [_water_ledger, _ledger_bucket_for(comp_id)]:
+		bucket["in_requested"] = float(bucket["in_requested"]) + requested
+		bucket["in_accepted"] = float(bucket["in_accepted"]) + accepted
+		bucket["in_rejected"] = float(bucket["in_rejected"]) + rej
+
+
+func _record_drain_ledger(field: String, comp_id: int, vol: float) -> void:
+	if vol <= 0.0:
+		return
+	for bucket: Dictionary in [_water_ledger, _ledger_bucket_for(comp_id)]:
+		bucket[field] = float(bucket[field]) + vol
+
+
+func get_water_ledger() -> Dictionary:
+	if _water_ledger.is_empty():
+		_reset_water_ledger()
+	return _water_ledger.duplicate(true)
+
+
+func get_compartment_water_ledger(comp_id: int) -> Dictionary:
+	if not _comp_ledgers.has(comp_id):
+		return _empty_ledger_bucket()
+	return (_comp_ledgers[comp_id] as Dictionary).duplicate(true)
 
 
 ## 只读查询：某一格所在分舱的净水位变化速率（%/秒）。
@@ -3084,26 +3290,6 @@ func get_compartment_trend(compartment_id: int) -> int:
 	if rate < -0.05:
 		return -1
 	return 0
-
-
-func _compute_compartment_inflow_raw_rates() -> Dictionary:
-	var raw_inflows: Dictionary = {}
-	if _phase != GameCycle.Phase.NIGHT:
-		return raw_inflows
-	for key: Variant in _leak_cells.keys():
-		var leak_cell: Vector2i = key as Vector2i
-		var compartment: Compartment = get_compartment_at(leak_cell)
-		if compartment == null:
-			continue
-		var leak_rate: float = get_compartment_effective_leak_inflow_rate(compartment.id, leak_cell)
-		raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + _scaled_inflow(compartment, leak_rate)
-	if not _exposed_roof_inflow_sources.is_empty():
-		for compartment: Compartment in _compartments:
-			var roof_rate: float = get_exposed_roof_inflow_rate(compartment.id)
-			if roof_rate > 0.0:
-				raw_inflows[compartment.id] = float(raw_inflows.get(compartment.id, 0.0)) + _scaled_inflow(compartment, roof_rate)
-	# 考虑上层分舱 >= deep_water_threshold 时经梯井向正下方分舱溢流的原始进水速率。
-	return raw_inflows
 
 
 # —— 总电闸 ——
@@ -3372,6 +3558,7 @@ func advance(delta: float) -> void:
 	if voyage_frozen or _grid == null or delta <= 0.0:
 		return
 	_trip_step_id += 1
+	_bail_step_serial += 1
 	_trip_step_delta = delta
 	_auto_reset_step_guard.clear()
 	# 两个修饰器栈必须各自独立 tick，禁止用 or 短路导致第二个栈漏计该帧。
@@ -3406,12 +3593,13 @@ func advance(delta: float) -> void:
 		var drain_rate: float = get_compartment_effective_pump_drain_rate(compartment.id)
 		if drain_rate <= 0.0:
 			continue
-		var raw: float = drain_rate * delta
-		_remove_settled_volume(
+		var q_pump_vol: float = VOL_PER_PCT * drain_rate
+		var pump_drained_v: float = _remove_settled_volume(
 			compartment,
-			raw * compartment.cells.size() / (100.0 * compartment.capacity_factor),
+			q_pump_vol * delta,
 			compartment.effective_pump_cell
 		)
+		_record_drain_ledger("pump_drained", compartment.id, pump_drained_v)
 		changed = true
 
 
@@ -3419,6 +3607,11 @@ func advance(delta: float) -> void:
 		_manual_bail_timer = maxf(_manual_bail_timer - delta, 0.0)
 		if _manual_bail_timer <= 0.0:
 			_manual_bail_compartment_id = -1
+	for cb_key: Variant in _crew_bail_rates.keys():
+		var entry: Dictionary = _crew_bail_rates[cb_key] as Dictionary
+		entry["timer"] = maxf(float(entry.get("timer", 0.0)) - delta, 0.0)
+		if float(entry["timer"]) <= 0.0:
+			_crew_bail_rates.erase(cb_key)
 
 	if _overload_buffer_timer > 0.0:
 		_overload_buffer_timer = 0.0
@@ -3459,6 +3652,7 @@ func set_phase(new_phase: int) -> void:
 	_surged_windows.clear()
 	_leak_cells.clear()
 	clear_manual_bail()
+	_crew_bail_rates.clear()
 	_auto_reset_step_guard.clear()
 	_trip_delay_timers.clear()
 	_trip_delay_decrement_step.clear()
@@ -3495,18 +3689,25 @@ func apply_dawn_settlement() -> Dictionary:
 	if damaged:
 		dawn_damage_requested.emit(DAWN_DAMAGE_AMOUNT)
 		if voyage_frozen:
-			return {"damaged": true, "drained": 0.0, "power_restored": false}
+			_last_dawn_drained_vol = 0.0
+			return {"damaged": true, "drained": 0.0, "drained_vol": 0.0, "power_restored": false}
 
 	var ratio := dawn_drain_ratio()
 	var drained: float = 0.0
+	var dawn_drained_vol_total := 0.0
 	for compartment: Compartment in _compartments:
 		var before: float = compartment.level
+		var v_before := _comp_fill_volume(compartment)
 		var seed := compartment.cell_fills.duplicate()
 		var scale: float = clampf(1.0 - ratio, 0.0, 1.0)
 		for cell_var: Variant in seed.keys():
 			seed[cell_var as Vector2i] = float(seed[cell_var as Vector2i]) * scale
 		_settle_compartment(compartment, seed)
 		drained += before - compartment.level
+		var d_vol: float = maxf(0.0, v_before - _comp_fill_volume(compartment))
+		dawn_drained_vol_total += d_vol
+		_record_drain_ledger("dawn_drained", compartment.id, d_vol)
+	_last_dawn_drained_vol = dawn_drained_vol_total
 
 	_power_restored_at_dawn = false
 	if not _any_compartment_over_trip_threshold():
@@ -3527,7 +3728,7 @@ func apply_dawn_settlement() -> Dictionary:
 			EventBus.overload_buffer_updated.emit(0.0)
 
 	_publish_flood()
-	return {"damaged": damaged, "drained": drained, "power_restored": _power_restored_at_dawn}
+	return {"damaged": damaged, "drained": drained, "drained_vol": dawn_drained_vol_total, "power_restored": _power_restored_at_dawn}
 
 
 # —— 自检与调试 ——
@@ -3549,12 +3750,7 @@ func set_level_at(cell: Vector2i, level: float) -> void:
 	elif delta < -WATER_EPS:
 		_drain_seed_volumes(seed, compartment, -delta, cell)
 	_settle_compartment(compartment, seed)
-	# 全部水量仍留在舱内时保留精确设定值，避免浮点舍入把 65%/85% 阈值压到阈值线以下。
-	var settled_volume: float = 0.0
-	for value: Variant in compartment.cell_fills.values():
-		settled_volume += float(value)
-	if absf(settled_volume - target_volume) <= 0.0001:
-		compartment.level = target_level
+	compartment.refresh_level_from_fills()
 	_publish_flood()
 
 
@@ -3579,7 +3775,7 @@ func set_leak_spawn_surge_suppressed(suppressed: bool) -> void:
 	_leak_spawn_surge_suppressed = suppressed
 
 
-## 普通破洞生成瞬时拍浪涌水：基准 4.0% × 当前有效进水速率比（含难度进水倍率与减漏下限 0.55×），按分舱容积因子稀释。
+## 普通破洞生成瞬涌：m_s = clamp(L_j / B, 0.55, 5/B)，ΔV = VOL_PER_PCT * 4.0 * m_s（常世 0.32 vol、怒海 0.464 vol）。
 ## 严格守卫：仅普通破洞（leak）允许注入；破窗/撞窗（window_threat / window_breach）等其他危机类型一律拒绝。
 func inject_leak_spawn_surge(cell: Vector2i, kind: StringName = LEAK_KIND) -> bool:
 	if kind != LEAK_KIND:
@@ -3778,7 +3974,6 @@ func restore_snapshot(data: Dictionary) -> void:
 	if raw_comps is Array:
 		var version: int = int(data.get("version", 1))
 		var fill_by_cell := {}
-		var level_by_cell := {}
 		for entry_var: Variant in raw_comps as Array:
 			if not (entry_var is Dictionary):
 				continue
@@ -3803,7 +3998,6 @@ func restore_snapshot(data: Dictionary) -> void:
 					if _cell_index.has(cell):
 						var saved_fill: float = saved_level / 100.0 if use_uniform_fill else float(fill_map.get(cell, 0.0))
 						fill_by_cell[cell] = saved_fill
-						level_by_cell[cell] = saved_level
 		# 旧墙消失时可能有多舱合并：按格种水量做液面水盆结算，水量严格守恒。
 		for compartment: Compartment in _compartments:
 			var seed := {}
@@ -3811,20 +4005,14 @@ func restore_snapshot(data: Dictionary) -> void:
 				var f: float = float(fill_by_cell.get(p, 0.0))
 				if f > WATER_EPS:
 					seed[p] = f
+			# level 仅由实际恢复的 cell_fills 经液面结算派生，不用快照外部 level 覆盖重算值。
 			_settle_compartment(compartment, seed)
-			var expected_level_sum: float = 0.0
-			for p in compartment.cells:
-				expected_level_sum += float(level_by_cell.get(p, 0.0))
-			var expected_level: float = expected_level_sum / float(maxi(compartment.cells.size(), 1))
-			var settled_volume: float = 0.0
-			for value: Variant in compartment.cell_fills.values():
-				settled_volume += float(value)
-			if absf(settled_volume - expected_level * float(compartment.cells.size()) / 100.0) <= 0.0005:
-				compartment.level = clampf(expected_level, 0.0, 100.0)
 	for compartment: Compartment in _compartments:
 		if compartment.basins.is_empty() and not compartment.cells.is_empty():
 			_settle_compartment(compartment, compartment.cell_fills)
+		compartment.refresh_level_from_fills()
 
+	_reset_water_ledger()
 	_publish_topology()
 	# 读档完成后标记配电缓存失效，并在统一刷新点批量执行一次 _distribute()。
 	mark_power_distribution_dirty()

@@ -2251,7 +2251,8 @@ func set_dawn_flood_summary(
 	repair_scrap: int = 0,
 	repair_cap: int = -1,
 	drain_ratio: float = FloodSystem.FLOOD_CONFIG.dawn_drain_ratio,
-	damage_actual: int = -1
+	damage_actual: int = -1,
+	dawn_drained_vol: float = -1.0
 ) -> void:
 	# damage_actual < 0（旧调用方）按旧语义推导；0 表示触发但已免损；>0 为实际扣血。
 	var actual_damage: int = damage_actual
@@ -2270,6 +2271,8 @@ func set_dawn_flood_summary(
 		base_flood_text = "黎明水电结算：高水位 >=80%% 触发泡水扣 %d 船体耐久！已排去 %d%% 积水，残余最高 %d%%（%s）" % [actual_damage, drained, pct, power_text]
 	else:
 		base_flood_text = "黎明水电结算：未达 80%% 泡水红线（安全）· 已自动排去 %d%% 积水，残余最高 %d%%（%s）" % [drained, pct, power_text]
+	if dawn_drained_vol >= 0.0:
+		base_flood_text += " · 实排 %.1f 格" % dawn_drained_vol
 
 	if repair_cap >= 0:
 		base_flood_text += "\n抢修废料 %d/%d" % [repair_scrap, repair_cap]

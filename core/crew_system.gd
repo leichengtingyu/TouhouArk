@@ -184,6 +184,8 @@ var _last_player_breaker_cell: Vector2i = Vector2i(-1, -1)
 var _stance_overrides: Dictionary = {}
 ## 当夜同伴协作贡献统计：card_id (StringName) -> Dictionary
 var _night_contributions: Dictionary = {}
+## 全航程全部同伴累计实际舀水排出体积（vol/格），随船员快照持久化，读档按值恢复不重放累加。
+var total_bail_vol_run: float = 0.0
 var _day_patrol_serial: int = 0
 var _assignment_paths: Dictionary = {}
 var _bail_candidates: Dictionary = {}
@@ -527,6 +529,7 @@ func _ensure_contribution_entry(card_id: StringName) -> Dictionary:
 		_night_contributions[card_id] = {
 			"repairs_completed": 0,
 			"water_bailed_pct": 0.0,
+			"water_bailed_vol": 0.0,
 			"breakers_reset": 0,
 			"slip_count": 0,
 		}
@@ -540,11 +543,17 @@ func _record_repair_completed(card_id: StringName, amount: int = 1) -> void:
 	entry["repairs_completed"] = int(entry["repairs_completed"]) + amount
 
 
-func _record_water_bailed(card_id: StringName, bailed_pct: float) -> void:
-	if card_id == &"" or bailed_pct <= 0.0:
+func _record_water_bailed(card_id: StringName, bailed_pct: float, bailed_vol: float = 0.0) -> void:
+	if card_id == &"" or (bailed_pct <= 0.0 and bailed_vol <= 0.0):
 		return
 	var entry: Dictionary = _ensure_contribution_entry(card_id)
-	entry["water_bailed_pct"] = float(entry["water_bailed_pct"]) + bailed_pct
+	entry["water_bailed_pct"] = float(entry["water_bailed_pct"]) + maxf(bailed_pct, 0.0)
+	entry["water_bailed_vol"] = float(entry.get("water_bailed_vol", 0.0)) + maxf(bailed_vol, 0.0)
+	total_bail_vol_run += maxf(bailed_vol, 0.0)
+
+
+func get_total_bail_vol_run() -> float:
+	return total_bail_vol_run
 
 
 func _record_breaker_reset(card_id: StringName, amount: int = 1) -> void:
@@ -567,6 +576,7 @@ func get_night_contribution(card_id: StringName) -> Dictionary:
 		return {
 			"repairs_completed": 0,
 			"water_bailed_pct": 0.0,
+			"water_bailed_vol": 0.0,
 			"breakers_reset": 0,
 			"slip_count": 0,
 		}
@@ -596,7 +606,11 @@ func build_dawn_contribution_summary() -> String:
 		if repairs > 0:
 			actions.append("修补 %d 处" % repairs)
 		if bailed_pct > 0:
-			actions.append("舀水 %d%%" % bailed_pct)
+			var bailed_vol: float = float(stats.get("water_bailed_vol", 0.0))
+			if bailed_vol > 0.05:
+				actions.append("舀水 %d%%（%.1f 格）" % [bailed_pct, bailed_vol])
+			else:
+				actions.append("舀水 %d%%" % bailed_pct)
 		if breakers > 0:
 			actions.append("合闸 %d 次" % breakers)
 
@@ -1245,7 +1259,7 @@ func _try_assign_bail(
 			continue
 		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges)
 		var is_unclaimed: bool = not claimed_compartments.has(compartment.id)
-		var net_rate: float = _flood.get_compartment_net_rate(compartment.id)
+		var net_rate: float = _flood.get_compartment_passive_net_rate(compartment.id)
 		var better: bool = false
 		if best_comp == null:
 			better = true
@@ -1366,8 +1380,9 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 				if _flood.crew_bail(comp.cell, avail_dt, rate):
 					var lv_after: float = _flood.get_level_at(comp.cell)
 					var dropped: float = maxf(lv_before - lv_after, 0.0)
-					if dropped > 0.0:
-						_record_water_bailed(comp.card_id, dropped)
+					var drained_v: float = _flood.get_last_crew_bail_volume()
+					if dropped > 0.0 or drained_v > 0.0:
+						_record_water_bailed(comp.card_id, dropped, drained_v)
 				comp.action_progress = clampf(_flood.get_level_at(comp.cell) / 100.0, 0.0, 1.0)
 				return true
 
@@ -1584,6 +1599,7 @@ func export_state() -> Dictionary:
 		"stance_overrides": overrides_copy,
 		"roster": roster,
 		"contributions": get_all_night_contributions(), "retarget": _retarget_timer,
+		"bail_vol_run": total_bail_vol_run,
 	}
 	# 仅供同会话内存/F1 快照往返的调试标记；unlocked_slots 始终为纯几何自然槽，SaveManager 写正式盘前会剔除本标记。
 	if _debug_unlock_all:
@@ -1604,6 +1620,7 @@ func import_state(data: Dictionary) -> void:
 
 	# 自然槽位只由当前船体几何重算；存档 unlocked_slots 仅存自然槽不回灌。调试标记缺省为 false（正式存档已被 SaveManager 剔除）。
 	_debug_unlock_all = bool(data.get("debug_unlock_all", false))
+	total_bail_vol_run = maxf(0.0, float(data.get("bail_vol_run", 0.0)))
 	forms.prefer_base = {}
 	var saved_card := _registry.get_card(StringName(str(data.get("captain_id", "")).strip_edges()))
 	_set_captain(saved_card if not saved_card.is_empty() else get_default_captain_card())

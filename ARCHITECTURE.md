@@ -188,7 +188,9 @@ Godot 4.7.2 stable · Wave 2 内容合入与 Wave 2d 家具协议修正 · 开�
 | --- | --- | --- |
 | 格子是否合法、舷窗在哪里 | `grid_model.gd`、`m2_deck_ops.gd` | GridModel 是唯一空间真源，逻辑行从船底向上递增，画布 y 向下递增。保留默认 `set_cell_type()` 对内圈 WINDOW 的拒绝逻辑。动态船体独立查询舷窗和漏水行，供危机系统初始化。 |
 | 建造与撤销 | `scrap_economy.gd`、`build_undo_stack.gd` | 建造控制器接入网格、视图和方块目录。撤销时核对船体、废料、积水与视图刷新。 |
-| 水位、跳闸与设备被动 | `flood_system.gd` | 依赖网格、船体操作和 flood 配置。`flood.max_effective_dilution_cols` 默认 6，仅限制外部进水稀释，排水和水量守恒按真实舱容计算。 |
+| 水位、跳闸与设备被动 | `flood_system.gd` | 依赖网格、船体操作和 flood 配置。统一按实体积结算：`V_max = N = cells.size()` 格、`K = VOL_PER_PCT = 0.08` vol/百分点（4 列 8 格标准舱标定），移除旧容量钳制（`capacity_factor` 兼容属性恒为 `N/8`）与 6 列封顶及破窗宽舱稀释；配置键 `max_effective_dilution_cols` 已删除并在外部覆盖时静默忽略。 |
+
+21a-1 水路契约：七条水路只在进入实体积结算边界乘 `VOL_PER_PCT`（单洞 `K*L_j`、生成瞬涌 `K*4*m_s`、破窗 `K*S_j`、露天雨水 `K*sum(r)`、泵 `K*pump_drain`、舀水 `K*manual_bail*mult` 且 `rate_mult` 只传不预乘 delta），排水返回 `_remove_settled_volume` 的实测体积差。`get_water_ledger()` / `get_compartment_water_ledger(id)` 提供 `in_requested / in_accepted / in_rejected / pump_drained / captain_drained / crew_drained / dawn_drained`（vol），固定拓扑满足 `ΔV = accepted - 各类排水`（容差 0.0005）。 `get_ship_water_flows_vol_per_sec()` 按各舱干湿/满舱边界返回有效 `in_vol`/`out_vol`/`net_vol` 与 `rejected_vol`（干舱泵不抵消他舱进水），`rated_pump_vol` 仅供账本泵盘点详情参考。全船累计舀水由 `night_feedback.get_ship_total_bailed_vol()` 汇总（船长持久累计 + `CrewSystem.total_bail_vol_run` 同伴持久累计，存读档按值恢复不重算）。快照恢复 `level` 一律经 `refresh_level_from_fills()` 由 `cell_fills` 派生（不用外部 level 覆写），`get_ship_water_volume()` 与 `voyage.weighted` 同以 `comp.volume()` 求和。净速率拆分为界面实时 `get_compartment_net_rate`（%/s，含船长+同伴实时舀水）与 AI 底盘 `get_compartment_passive_net_rate`（%/s，仅进水+雨水-生效泵，供 `CrewSystem._try_assign_bail`）。面向玩家 UI 与 JSON 描述一律用「格」「格/秒」，禁用 `vol` 字样。
 | 招募、行动与寻路 | `crew_system.gd`、`crew_navigator.gd`、`crew_traits.gd` | 船员系统接入网格、船体、积水、危机和玩家。梯顶须有同列已建船舱，待命优先选地板，避免在梯井反复改道。 |
 | 打捞与选项结算 | `event_system.gd` | 主场景用 `build_event_context()` 构造上下文，调用 `trigger_pool()` 抽卡。选项结算查 `resolve_option()`，通过注入的经济、积水、危机、船员、天气和船体接口执行效果。弹窗见 `scenes/event_modal.gd`。 |
 

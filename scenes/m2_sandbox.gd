@@ -612,7 +612,8 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 				_economy.get_night_repair_scrap(),
 				_economy.get_night_repair_cap(),
 				_flood.dawn_drain_ratio(),
-				_dawn_flood_damage_actual
+				_dawn_flood_damage_actual,
+				_flood.get_last_dawn_drained_vol()
 			)
 		if previous_phase == GameCycle.Phase.NIGHT:
 			_evaluate_hazard_night_jade_reward()

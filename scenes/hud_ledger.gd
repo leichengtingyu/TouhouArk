@@ -118,16 +118,27 @@ func setup(host: Node) -> void:
 	mark_dirty()
 
 
+const DIRTY_SIGNAL_NAMES: Array[String] = [
+	"grid_changed", "phase_changed", "night_started", "day_started",
+	"scrap_changed", "spirit_jade_changed", "hull_changed",
+	"companion_recruited", "compartment_topology_changed", "flood_updated",
+]
+
+
 func _connect_dirty_signals() -> void:
-	for sig_name: String in [
-		"grid_changed", "phase_changed", "night_started", "day_started",
-		"scrap_changed", "spirit_jade_changed", "hull_changed",
-		"companion_recruited", "compartment_topology_changed",
-	]:
+	for sig_name: String in DIRTY_SIGNAL_NAMES:
 		if EventBus.has_signal(sig_name):
 			var sig: Signal = EventBus.get(sig_name)
 			if not sig.is_connected(mark_dirty):
 				sig.connect(mark_dirty)
+
+
+func _exit_tree() -> void:
+	for sig_name: String in DIRTY_SIGNAL_NAMES:
+		if EventBus.has_signal(sig_name):
+			var sig: Signal = EventBus.get(sig_name)
+			if sig.is_connected(mark_dirty):
+				sig.disconnect(mark_dirty)
 
 
 func mark_dirty(_a: Variant = null, _b: Variant = null, _c: Variant = null, _d: Variant = null) -> void:
@@ -455,15 +466,32 @@ func _collect_rows() -> Array[Dictionary]:
 	# ── 组 2：水密（6 行）──
 	var w_ratio: float = _host.water_ratio() if _host.has_method("water_ratio") else 0.0
 	var comps: Array = flood.get_compartments() if flood != null else []
-	rows.append({"group": "水密", "index": 5, "name": "全船水占比 / 舱数", "value": "%.1f%%（%d 舱）" % [w_ratio * 100.0, comps.size()],
-		"detail": "按格数加权计算"})
+	var ship_v_cur: float = flood.get_ship_water_volume() if flood != null else 0.0
+	var ship_v_max: float = flood.get_ship_water_capacity_vol() if flood != null else 0.0
+	rows.append({"group": "水密", "index": 5, "name": "全船水占比 / 储水格", "value": "%.1f%% · 当前 %.1f / 最大 %d 格" % [w_ratio * 100.0, ship_v_cur, int(round(ship_v_max))],
+		"detail": "实际全船积水占比（按储水格数加权）· 当前共 %d 舱" % comps.size()})
 
 	var leak_rate: float = flood.get_effective_leak_inflow_rate() if flood != null else 0.0
 	var min_leak: float = flood.get_min_effective_leak_inflow_rate() if flood != null else 1.375
 	var raw_leak: float = shared_stack.evaluate(2.5, &"leak_inflow_rate") if shared_stack != null else 2.5
-	var leak_clamp: String = " [护栏生效：下限 %.2f%%/s]" % min_leak if raw_leak < min_leak else ""
-	rows.append({"group": "水密", "index": 6, "name": "进水速率", "value": "%.2f %%/s" % leak_rate,
-		"detail": _format_modifier_entries(shared_stack, &"leak_inflow_rate", 2.5, leak_rate, leak_clamp)})
+	var leak_clamp: String = " [护栏生效：下限标定 %.2f]" % min_leak if raw_leak < min_leak else ""
+	var flow_dict: Dictionary = flood.get_ship_water_flows_vol_per_sec() if flood != null else {"in_vol": 0.0, "out_vol": 0.0, "net_vol": 0.0}
+	var in_g: float = float(flow_dict.get("in_vol", 0.0))
+	var out_g: float = float(flow_dict.get("out_vol", 0.0))
+	var net_g: float = float(flow_dict.get("net_vol", 0.0))
+	var base_hole_g: float = flood.get_ship_single_hole_base_vol_per_sec() if flood != null else 0.2
+	var eff_hole_g: float = flood.get_ship_single_hole_eff_vol_per_sec() if flood != null else 0.2
+	if absf(in_g) < 0.0005:
+		in_g = 0.0
+	if absf(out_g) < 0.0005:
+		out_g = 0.0
+	if absf(net_g) < 0.0005:
+		net_g = 0.0
+	var net_str: String = "0.00" if net_g == 0.0 else ("%+.2f" % net_g)
+	var rej_g: float = float(flow_dict.get("rejected_vol", 0.0))
+	var rej_txt: String = (" · 满舱拒收 %.2f 格/秒" % rej_g) if rej_g > 0.0005 else ""
+	rows.append({"group": "水密", "index": 6, "name": "连续进水 / 排水 / 净变化", "value": "进 +%.2f 格/秒 · 排 -%.2f 格/秒 · 净 %s 格/秒%s" % [in_g, out_g, net_str, rej_txt],
+		"detail": ("当前进排水已按各舱干湿/满舱边界计有效流量；单洞全船级标定（4 列 8 格标准舱）基础 %.2f 格/秒、当前 %.2f 格/秒；修饰器明细：" % [base_hole_g, eff_hole_g]) + _format_modifier_entries(shared_stack, &"leak_inflow_rate", 2.5, leak_rate, leak_clamp)})
 
 	var eff_pumps: int = 0
 	var red_pumps: int = 0
@@ -477,8 +505,9 @@ func _collect_rows() -> Array[Dictionary]:
 				eff_pumps += 1
 			if flood.power_status(cell) != "":
 				fault_pumps += 1
+	var rated_pump_g: float = float(flow_dict.get("rated_pump_vol", 0.0))
 	rows.append({"group": "水密", "index": 7, "name": "泵盘点", "value": "生效 %d / 待机 %d / 异常 %d" % [eff_pumps, red_pumps, fault_pumps],
-		"detail": "单舱生效泵上限 1 台"})
+		"detail": "单舱生效泵上限 1 台；额定泵排水能力 %.2f 格/秒（仅能力参考，干舱泵实际排水为 0）" % rated_pump_g})
 
 	var raw_pump_eff: float = flood.get_stat(&"pump_efficiency", 1.0) if flood != null else 1.0
 	var pump_eff: float = flood.get_effective_pump_efficiency_multiplier() if flood != null else clampf(raw_pump_eff, 0.0, 1.55)
@@ -494,7 +523,7 @@ func _collect_rows() -> Array[Dictionary]:
 	var load_ratio: float = float(physics.load_ratio) if physics != null else 0.0
 	var flood_frac: float = float(physics.flood_fraction) if physics != null else 0.0
 	rows.append({"group": "水密", "index": 10, "name": "吃水档 / 载荷比", "value": "%s（%.0f%% / 进水 %.0f%%）" % [tier_label, load_ratio * 100.0, flood_frac * 100.0],
-		"detail": "换档改变底舱漏率乘区"})
+		"detail": "吃水载荷比为含沉没压力的吃水占比修正项，区别于第 5 行实际全船积水占比；换档改变底舱漏率乘区"})
 
 	# ── 组 3：电力（4 行）──
 	var trip_pct: float = flood.get_effective_power_trip_threshold_pct() if flood != null else 65.0

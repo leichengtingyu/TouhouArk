@@ -11,6 +11,8 @@ var repairs := 0
 var resets := 0
 var bonus := 0
 var bailed := 0.0
+var bailed_vol := 0.0
+var total_bailed_vol := 0.0
 var mvp := &""
 var remaining := 0.0
 var alarm := false
@@ -52,6 +54,8 @@ func setup(game: Node) -> void:
 	hud._main_button.pressed.connect(banner.hide)
 	host._view.add_child(barks)
 	host._player.water_bailed.connect(captain_bail)
+	if host._player.has_signal("water_bailed_volume") and not host._player.is_connected("water_bailed_volume", captain_bail_volume):
+		host._player.connect("water_bailed_volume", captain_bail_volume)
 	barks.rng.seed = hash(str(host.run_seed) + "/barks")
 	EventBus.build_preview_changed.connect(_preview)
 	EventBus.placement_rejected.connect(_rejected)
@@ -95,6 +99,7 @@ func toggle(key: Key) -> void:
 
 func export_stats() -> Dictionary:
 	return {"repairs": repairs, "resets": resets, "bailed": bailed,
+		"bailed_vol": bailed_vol, "total_bailed_vol": total_bailed_vol,
 		"total_repairs": total_repairs, "total_resets": total_resets, "total_bailed": total_bailed,
 		"total_leaks_repaired": total_leaks_repaired, "total_windows_repaired": total_windows_repaired}
 
@@ -103,6 +108,8 @@ func restore_stats(stats: Dictionary) -> void:
 	repairs = int(stats.get("repairs", host._hazards.get_repairs()))
 	resets = int(stats.get("resets", 0))
 	bailed = float(stats.get("bailed", 0))
+	bailed_vol = maxf(0.0, float(stats.get("bailed_vol", 0.0)))
+	total_bailed_vol = maxf(0.0, float(stats.get("total_bailed_vol", 0.0)))
 	bonus = 0
 	high_water = false
 	alarm = false
@@ -161,6 +168,7 @@ func _phase(phase: int, previous: int) -> void:
 		resets = 0
 		bonus = 0
 		bailed = 0
+		bailed_vol = 0.0
 		high_water = false
 		mvp = &""
 		if banner != null:
@@ -249,6 +257,22 @@ func captain_bail(drop: float) -> void:
 			barks.say(host._crew.get_captain_id(), "bail", host._player)
 
 
+func captain_bail_volume(drained_vol: float, _mult: float = 1.0) -> void:
+	if _night() and drained_vol > 0.0:
+		bailed_vol += drained_vol
+		total_bailed_vol += drained_vol
+
+
+## 全航程全船累计舀水排出（船长 + 全部同伴，真实格数）：船长累计由本节点持久化，同伴累计由 CrewSystem 持久化。
+func get_ship_total_bailed_vol() -> float:
+	var crew_total := 0.0
+	if host != null:
+		var crew: Variant = host.get("_crew")
+		if crew != null and crew.has_method("get_total_bail_vol_run"):
+			crew_total = float(crew.call("get_total_bail_vol_run"))
+	return total_bailed_vol + crew_total
+
+
 ## 终夜功勋（只读辅助）：沿用既有 MVP 评分与同分规则，不受 run_state != "running" 拦截，
 ## 供黎明战报与胜利卷轴共用。无有效贡献时 mvp_id 为空、has_merit=false（展示「昨夜平静」）。
 func compute_night_merit() -> Dictionary:
@@ -257,7 +281,7 @@ func compute_night_merit() -> Dictionary:
 		return empty
 	var crew: CrewSystem = host._crew
 	var best := 0.0
-	var captain := {"repairs_completed": repairs, "breakers_reset": resets, "water_bailed_pct": bailed}
+	var captain := {"repairs_completed": repairs, "breakers_reset": resets, "water_bailed_pct": bailed, "water_bailed_vol": bailed_vol}
 	var contribution: Dictionary = captain.duplicate(true)
 	var mvp_id: StringName = &""
 	for member in crew.get_companions():

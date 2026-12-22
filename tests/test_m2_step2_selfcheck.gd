@@ -401,7 +401,6 @@ func _test_config() -> void:
 	var expected: Dictionary = {
 		"hole_leak_rate": 2.5,
 		"window_surge_amount": 20.0,
-		"max_effective_dilution_cols": 6,
 		"manual_bail_rate": 4.0,
 		"pump_drain_rate": 2.0,
 		"wading_threshold": 30.0,
@@ -469,9 +468,9 @@ func _test_capacity_clamp() -> void:
 	_check("拆楼板合并上下两层", _controller._try_toggle_floor(Vector2i(3, 6)))
 	var merged: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
 	_check("合并后总列数 16", merged.total_columns == 16)
-	_check("16 列 → 容量倍率钳制到上限 2.5", is_equal_approx(merged.capacity_factor, 2.5))
+	_check("16 列 → capacity_factor = N/8 = 4.0（32 格容量）", merged.cells.size() == 32 and is_equal_approx(merged.capacity_factor, 4.0))
 
-	# 下限钳制：1 列分舱原始倍率 0.25，必须钳到 0.75。
+	# 窄舱容量：1 列分舱 N=2 格，capacity_factor = 0.25。
 	_rebuild_world()
 	_set_scrap(4000)
 	for x: int in [3, 2, 8, 9]:
@@ -481,7 +480,7 @@ func _test_capacity_clamp() -> void:
 	EventBus.grid_changed.emit()
 	var single: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
 	_check("隔墙夹出 1 列分舱", single != null and single.total_columns == 1)
-	_check("1 列 → 容量倍率钳制到下限 0.75", is_equal_approx(single.capacity_factor, 0.75))
+	_check("1 列 → capacity_factor = N/8 = 0.25（2 格容量）", single.cells.size() == 2 and is_equal_approx(single.capacity_factor, 0.25))
 
 
 func _test_ladder_overflow() -> void:
@@ -550,8 +549,8 @@ func _test_inflow() -> void:
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.spawn_at(&"leak", Vector2i(5, 8))
 	_flood.advance(1.0)
-	# 第 16 棒：生成瞬涌 4.0/容量 2.0 = 2.0%，持续进水仍按 6 列封顶 2.5/1.5。
-	_check("8 列分舱进水按 6 列封顶", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 4.0 / 2.0 + 2.5 / 1.5))
+	# 8 列舱（N=16 格）生成瞬涌 0.32 格 + 1s 持续进水 0.20 格 = 0.52 格，占舱容 3.25%。
+	_check("8 列分舱单洞 1s 后 3.25%（0.32+0.20 vol / 16 格）", is_equal_approx(_flood.get_level_at(Vector2i(5, 8)), 3.25))
 	_rebuild_world()
 	_set_scrap(4000)
 	for x: int in [3, 2, 8, 9, 10, 11]:
@@ -559,12 +558,12 @@ func _test_inflow() -> void:
 	_flood.set_phase(GameCycle.Phase.NIGHT)
 	_hazards.set_phase(GameCycle.Phase.NIGHT)
 	var wide: FloodSystem.Compartment = _flood.get_compartment_at(Vector2i(5, 8))
-	_check("十列舱仍按真实容量存水", wide.total_columns == 10 and is_equal_approx(wide.capacity_factor, 2.5))
+	_check("十列舱仍按真实格数存水（N/8=2.5，最大 20 格）", wide.total_columns == 10 and wide.cells.size() == 20 and is_equal_approx(wide.capacity_factor, 2.5))
 	_hazards.spawn_at(&"leak", Vector2i(5, 8))
 	_flood.advance(1.0)
-	_check("十列舱漏水与预估速率一致", is_equal_approx(wide.level, 4.0 / 2.5 + 2.5 / 1.5) and is_equal_approx(_flood.get_compartment_net_rate(wide.id), 2.5 / 1.5))
+	_check("十列舱单洞 1s 后 2.6% 且实时净涨 1.0%/s", is_equal_approx(wide.level, 2.6) and is_equal_approx(_flood.get_compartment_net_rate(wide.id), 1.0))
 	_flood.inject_window_surge(Vector2i(1, 7))
-	_check("十列舱破窗按实际舱宽稀释，持续漏水保持六列口径", is_equal_approx(wide.level, 4.0 / 2.5 + 2.5 / 1.5 + 20.0 / 2.5))
+	_check("十列舱破窗注 1.6 格水后 10.6%", is_equal_approx(wide.level, 10.6))
 	_rebuild_world()
 	_set_scrap(4000)
 	for x: int in [3, 2, 8, 9, 10, 11, 12, 13, 14]:
@@ -574,8 +573,8 @@ func _test_inflow() -> void:
 	_flood.inject_window_surge(Vector2i(1, 7))
 	_flood.inject_window_surge(Vector2i(15, 7))
 	wide = _flood.get_compartment_at(Vector2i(5, 8))
-	_check("十三列单舱双窗齐破由 58% 升至约 70.31%，低于 73% 跳闸线",
-		wide.total_columns == 13 and is_equal_approx(wide.level, 58.0 + 2 * 20.0 / 3.25)
+	_check("十三列单舱双窗齐破（各 1.6 格 / 26 格）由 58% 升至约 70.31%，低于 73% 跳闸线",
+		wide.total_columns == 13 and is_equal_approx(wide.level, 58.0 + 100.0 * (2.0 * FloodSystem.VOL_PER_PCT * 20.0) / float(wide.cells.size()))
 		and wide.level < 73.0)
 
 	# 舷窗撞击破窗：瞬时灌水 20%。

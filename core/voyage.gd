@@ -98,8 +98,8 @@ static func weighted(compartments: Array) -> float:
 	var water := 0.0
 	for room: FloodSystem.Compartment in compartments:
 		cells += room.cells.size()
-		water += room.cells.size() * room.level
-	return water / cells / 100.0 if cells else 0.0
+		water += room.volume()
+	return water / float(cells) if cells else 0.0
 
 
 func remaining() -> float:

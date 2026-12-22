@@ -1,3 +1,17 @@
+## 第 21 棒 · 21a-1b 验收补修：账本动态刷新 / 分舱边界流向 / 累计舀水与 MVP / level 同源（待签收，未 commit）
+1. 分支纪律：v0.2-system-overhaul，HEAD 保持 3d2d100，在 21a-1 工作区继续补修；未 commit/push/tag，未 --import，未改进排公式与美术。
+2. 生产补修：hud_ledger 订阅 flood_updated 并 0.25s 节流刷新（释放断连）；FloodSystem.get_ship_water_flows_vol_per_sec 按舱干湿/满舱算有效流量与拒收流速；全船累计舀水=船长+全部同伴（night_feedback.get_ship_total_bailed_vol 汇总 CrewSystem.total_bail_vol_run）；船长 MVP 字典补 water_bailed_vol；Compartment.refresh_level_from_fills 统一 level 由 fills 派生。
+3. 测试与门禁：test_baton21a1_volume_selfcheck 扩至 39/39（含双舱同水位 AI 被动速率对照、边界流量、账本节流刷新、累计与 MVP、同源恢复）；test_m2_step2 旧 6 列注释清理；diag 强化 C 预检与 D 修船账流水口径。
+4. 验证：全量 55/55 回归全绿（隔离 APPDATA）；仅重跑矩阵 D 9 条更新 D.json，A1/A2/C/B 未重跑（离线核验强化门禁通过）；报告 E:/TouhouArk_v02_reports/baton21a1_acceptance_report.md 已勘误；ROSETTA 同步 test_scenes=55 anomalies=0。
+5. 下一步：等待制作人最终签收。
+
+## 第 21 棒 · 21a-1：全链路实体积进排水统一 + 守恒验收 + 最小沙盘（待制作人验收，未 commit）
+1. 里程碑与分支：v0.2 第 21 棒 21a-1，分支 `v0.2-system-overhaul`（基于已提交 `21a-fix` `3d2d100`，未 push / 未 tag / 未合 master）。
+2. 核心生产改动：`core/flood_system.gd`（K=0.08 七水路统一、accepted/rejected 账本、移除 capacity_factor 钳制与 `_inflow_factor`/破窗稀释、被动净速率 `get_compartment_passive_net_rate` 与实时净速率分离、BFS/阻水对称修复）、`core/voyage.gd`（真实水量加权）、`core/crew_system.gd`（被动净速率选舱、真实舀水格数记录）、`entities/player/player.gd`（倍率不重复乘）、`core/grid_view.gd`（舀水徽标真实 %/秒）、HUD/战报/指南/雷暴文案改「格 / 格/秒」、`data/m2_config.json` 删 `max_effective_dilution_cols`、`data/weather_cards.json` 雷暴文案。
+3. 测试与文档：更新 `test_m2_step2` / `test_baton6a` / `test_m2_step3` A 类口径；新增 `tests/test_baton21a1_volume_selfcheck.tscn`（27/27 通过）；同步 `ARCHITECTURE.md` 与 `docs/ROSETTA_SNAPSHOT.md`（55 个 test 场景，anomalies=0）；外部最小沙盘报告 `E:/TouhouArk_v02_reports/baton21a1_acceptance_report.md`。
+4. 验证状态：55/55 全量无头回归全绿（隔离临时 APPDATA，未执行 --import）；A1/A2/C/D/B 五批最小沙盘门禁全部 PASS；未触碰正式存档与 ArtStaging，无残留 Godot 进程。
+5. 下一步：等待制作人验收拍板。
+
 ## 第 21 棒 · 21a-fix：配电箱按目标避让 + 船员编制防超编（待制作人验收，未 commit）
 1. 当前里程碑：v0.2-system-overhaul，子任务 21a-fix 施工完成；分支 v0.2-system-overhaul（未 push / 未 tag / 未合 master）。
 2. 生产代码：entities/player/player.gd（get_active_breaker_cell）、core/crew_system.gd（get_natural_crew_slots / get_onboard_crew_count / claimed_breakers 按目标让位 / 调试解锁隔离）、core/save_manager.gd（正式盘剔除调试标记）、core/m2_deck_ops.gd（ERR_CREW_CAPACITY、count_deck_columns_after_removal）、core/build_undo_stack.gd（招募清空撤销栈）、scenes/build_controller.gd（白昼拆板编制拦截与 toast）、scenes/hud.gd（文案）。
@@ -79,8 +93,8 @@
 
 ## 第 15 棒（v0.1.1 核心玩法张力、水电收口、难度曲线与事件数据清洗）— 已完成待封板
 - **任务 1（禁止隔空舀水）**：FloodSystem.can_bail_at(cell) 成为唯一真源（有水分舱 + 实心甲板/梯底 + 积水覆盖层或分舱最底层）；玩家干高层/挂梯拦截并提示「需下到积水层舀水」；CrewSystem 舀水选格与中途失效判定同步收敛，杜绝二层隔空舀水与原地抽搐。
-- **任务 2（水电 3 刀收口 + 大舱稀释核验）**：应急蓄电柜 cost 10→18、power_trip_threshold_bonus_pct 20.0→12.0；河童双联涡轮泵 pump_rate_mult 2.5→2.0；新增 3 道硬封顶（常规跳闸上限 80.0% / 雷暴激活期上限 60.0%、泵效上限 1.55×、破洞减漏下限相对难度基准  .55×）并接入 hud_ledger.gd 如实显示；核实 6 列大舱水泵已按真实 capacity_factor 稀释，无单向放大。
-- **任务 3（难度曲线修正）**：保持第 1–3 夜斜率零变动；MIN_EFFECTIVE_SPAWN_INTERVAL_SEC 1.50s→1.30s；常规并发上限 6→7，第 9 夜终局与无尽模式 8（天气定向爆发硬上限同步 max(8, _max_active)）；dawn_auto_heal_hull 切分为安澜/常世 1、巨涛/怒海  ；四档高潮夜与第 9 夜奉纳玉改为显式整数表。
+- **任务 2（水电 3 刀收口 + 大舱稀释核验）**：应急蓄电柜 cost 10→18、power_trip_threshold_bonus_pct 20.0→12.0；河童双联涡轮泵 pump_rate_mult 2.5→2.0；新增 3 道硬封顶（常规跳闸上限 80.0% / 雷暴激活期上限 60.0%、泵效上限 1.55×、破洞减漏下限相对难度基准 .55×）并接入 hud_ledger.gd 如实显示；核实 6 列大舱水泵已按真实 capacity_factor 稀释，无单向放大。
+- **任务 3（难度曲线修正）**：保持第 1–3 夜斜率零变动；MIN_EFFECTIVE_SPAWN_INTERVAL_SEC 1.50s→1.30s；常规并发上限 6→7，第 9 夜终局与无尽模式 8（天气定向爆发硬上限同步 max(8, _max_active)）；dawn_auto_heal_hull 切分为安澜/常世 1、巨涛/怒海 ；四档高潮夜与第 9 夜奉纳玉改为显式整数表。
 - **任务 4（224 张事件卡 3 项数据清洗）**：137 个事件文件完成清洗（零改动事件/选项 ID、标题与正文）：129 条旧 100 血量纲折回 10 血量纲；11 条卖血换玉纠偏为 -1 船体 + 贴合事件本身的 1 天差异化 Debuff（修补耗时/破洞进水/跳闸阈值/全船泵效/危机刷新倍率），并移除芙兰 2 条事件倒送的废料收益；79 条 leak_inflow_rate ADD 转为 MULT 并按四档防通胀校正；修正 salvage_myouren_bronze_bell::ring_the_bell 矛盾奉纳玉效果。
 - **验收**：新增 	ests/test_baton15_balance_waterpower_selfcheck.gd/.tscn；4 份字库子集 missing == 0；全量 44 套无头自检隔离 APPDATA 下 44/44 PASS（0 SCRIPT ERROR）。
 # STATUS.md · TouhouArk 交接

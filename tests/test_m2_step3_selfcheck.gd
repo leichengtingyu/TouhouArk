@@ -1100,11 +1100,12 @@ func _test_crew_card_registry_and_virtual_card() -> void:
 	crew.set_stance(CrewSystem.CrewStance.BAIL)
 	flood.set_level_at(Vector2i(5, 8), 50.0)
 	var comp_before: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(5, 8))
-	var cap_factor: float = comp_before.capacity_factor
+	var cap_cells_n: int = comp_before.cells.size()
 	var level_before: float = flood.get_level_at(Vector2i(5, 8))
 	crew.advance(0.5)
 	var level_after: float = flood.get_level_at(Vector2i(5, 8))
-	var expected_drop: float = (flood.get_value("manual_bail_rate") * 0.80 * 0.5) / cap_factor
+	var bail_q_vol: float = FloodSystem.VOL_PER_PCT * flood.get_value("manual_bail_rate") * 0.80
+	var expected_drop: float = 100.0 * (bail_q_vol * 0.5) / float(cap_cells_n)
 	_check("test_fairy 按 0.80 倍率精准舀水", absf((level_before - level_after) - expected_drop) < 0.05)
 
 	# 切回 REPAIR 并放置破洞，验证按 0.75 倍率修补
@@ -1365,7 +1366,7 @@ func _test_crew_stances_antistack_and_whitebox() -> void:
 	var lv_before: float = flood.get_level_at(Vector2i(4, 8))
 	crew.advance(0.5)
 	var lv_after: float = flood.get_level_at(Vector2i(4, 8))
-	var expected_nitori_drop: float = (flood.get_value("manual_bail_rate") * 0.65 * 0.5) / comp_info.capacity_factor
+	var expected_nitori_drop: float = 100.0 * (FloodSystem.VOL_PER_PCT * flood.get_value("manual_bail_rate") * 0.65 * 0.5) / float(comp_info.cells.size())
 	_check("BAIL 模式下荷取舀水速率精准等于 0.65 * manual_bail_rate",
 		absf((lv_before - lv_after) - expected_nitori_drop) < 0.05)
 
@@ -1990,7 +1991,7 @@ func _test_step3c_dawn_report_f3_and_zero_hardcode() -> void:
 	crew.place_companion_at(&"marisa", Vector2i(8, 8))
 	crew.set_stance(CrewSystem.CrewStance.BAIL)
 	var right_comp: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(8, 8))
-	var bail_per_sec: float = (flood.get_value("manual_bail_rate") * marisa.get_bail_rate_mult()) / right_comp.capacity_factor
+	var bail_per_sec: float = 100.0 * (FloodSystem.VOL_PER_PCT * flood.get_value("manual_bail_rate") * marisa.get_bail_rate_mult()) / float(right_comp.cells.size())
 	var needed_bail_sec: float = 15.0 / bail_per_sec
 	crew.advance(needed_bail_sec)
 	_check("魔理沙累计舀水精准达 15%",

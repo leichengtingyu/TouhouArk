@@ -63,7 +63,6 @@
 		}
 	},
 	"flood": {
-		"max_effective_dilution_cols": 6,
 		"pump_drain_rate": 2.0
 	},
 	"refund": {

@@ -8,6 +8,7 @@ const HullReach = preload("res://core/hull_reachability.gd")
 ## 梯子覆盖下层头格，通向上层脚格。平台与梯子同高时可水平进出。
 
 signal water_bailed(drop: float)
+signal water_bailed_volume(drained_vol: float, rate_mult: float)
 signal repair_held(delta: float)
 
 ## 基准移动速度（像素 / 秒）。
@@ -250,9 +251,12 @@ func hold_interact(delta: float) -> void:
 		if not _is_mid_ladder_climb() and _flood.can_bail_at(interact_cell):
 			var before := _flood.get_level_at(interact_cell)
 			var rate := CrewTraits.work_rate(form_traits, _cell, _flood, &"bail", _crew_stats.get("bail_rate_mult", 1.0))
-			_bailing = _flood.manual_bail(interact_cell, delta * rate)
+			_bailing = _flood.manual_bail(interact_cell, delta, rate)
 			if _bailing:
-				water_bailed.emit(before - _flood.get_level_at(interact_cell))
+				var drained_v: float = _flood.get_last_manual_bail_volume()
+				water_bailed.emit(maxf(before - _flood.get_level_at(interact_cell), 0.0))
+				if drained_v > 0.0:
+					water_bailed_volume.emit(drained_v, rate)
 			else:
 				_flood.clear_manual_bail()
 		else:
