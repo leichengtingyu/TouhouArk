@@ -153,6 +153,9 @@ func _apply_tab_state(notify: bool) -> void:
 	offset_bottom = offset_top + total_height
 	if _header != null:
 		_header.visible = true
+	for btn: Button in [_energy_entry, _special_entry]:
+		if btn != null:
+			btn.visible = true
 	if notify:
 		expanded_changed.emit(expanded)
 

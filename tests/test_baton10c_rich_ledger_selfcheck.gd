@@ -180,6 +180,25 @@ func _test_hud_ledger() -> void:
 	check(row21_val.contains("×2.00") and row21_val.contains("×0.50") and row21_val.contains("+12"), "ledger reflects 9D guardrail clamps", row21_val)
 	check(row21_detail.contains("护栏生效"), "ledger marks guardrail active", row21_detail)
 
+	stack.set_modifier(&"test_add_cn", &"power_trip_threshold_pct", ModifierStack.Op.ADD, 12.0, -1.0, 0)
+	stack.set_modifier(&"test_mult_cn", &"power_trip_threshold_pct", ModifierStack.Op.MULT, 0.45, -1.0, 0)
+	stack.set_modifier(&"test_override_cn", &"power_trip_delay_seconds", ModifierStack.Op.OVERRIDE, 4.5, -1.0, 2)
+	ledger.refresh_now()
+	var localized_rows: Array[Dictionary] = ledger.get_cached_rows()
+	var all_ledger_text := ""
+	for r: Dictionary in localized_rows:
+		all_ledger_text += "%s | %s | %s\n" % [str(r.get("name", "")), str(r.get("value", "")), str(r.get("detail", ""))]
+	check(localized_rows.size() == 28, "HudLedger still has exact 28 rows with all op kinds")
+	check(not all_ledger_text.contains("MULT") and not all_ledger_text.contains("ADD") and not all_ledger_text.contains("OVERRIDE"),
+		"ledger 28 rows contain no MULT/ADD/OVERRIDE operator tokens", all_ledger_text)
+	check(not all_ledger_text.to_lower().contains("vol"), "ledger 28 rows keep zero vol token")
+	check(str(localized_rows[10]["detail"]).contains("+45%") and str(localized_rows[10]["detail"]).contains("+12.00")
+		and str(localized_rows[11]["detail"]).contains("固定为 4.50"),
+		"ledger renders MULT as %, ADD as signed number, OVERRIDE in Chinese", str(localized_rows[10]["detail"]) + " / " + str(localized_rows[11]["detail"]))
+	stack.remove_source(&"test_add_cn")
+	stack.remove_source(&"test_mult_cn")
+	stack.remove_source(&"test_override_cn")
+
 	var vp1280 := get_viewport().get_visible_rect()
 	ledger._layout_panel()
 	await get_tree().process_frame

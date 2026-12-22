@@ -273,9 +273,15 @@ func _format_modifier_entries(stack: ModifierStack, key: StringName, base_val: f
 		var op: int = int(entry.get("op", ModifierStack.Op.ADD))
 		var val: float = float(entry.get("value", 0.0))
 		var prio: int = int(entry.get("priority", 0))
-		var op_str: String = "ADD" if op == ModifierStack.Op.ADD else ("MULT" if op == ModifierStack.Op.MULT else "OVERRIDE")
-		var val_str: String = "%+.2f" % val if op != ModifierStack.Op.OVERRIDE else "%.2f(p%d)" % [val, prio]
-		parts.append("%s %s %s" % [src_label, op_str, val_str])
+		var op_str: String = ""
+		if op == ModifierStack.Op.ADD:
+			op_str = "%+.2f" % val
+		elif op == ModifierStack.Op.MULT:
+			var pct: float = val * 100.0
+			op_str = ("%+.0f%%" % roundf(pct)) if absf(pct - roundf(pct)) <= 0.05 else ("%+.1f%%" % pct)
+		else:
+			op_str = "固定为 %.2f（优先级 %d）" % [val, prio]
+		parts.append("%s %s" % [src_label, op_str])
 	return "基础 %.2f -> %.2f | 来源：%s%s" % [base_val, effective_val, "；".join(parts), clamp_note]
 
 

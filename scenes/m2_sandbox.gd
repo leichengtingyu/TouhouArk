@@ -813,9 +813,8 @@ func _on_crew_dispatch_toggled(open: bool) -> void:
 			_controller.cancel_tool()
 			if _controller.stroke != null:
 				_controller.stroke.clear()
-		if _hud != null and _hud.drawer != null and (_hud.drawer.expanded or _hud.drawer.visible):
-			_hud.drawer.expanded = false
-			_hud.drawer.visible = false
+		if _hud != null and _hud.has_method("set_build_tab"):
+			_hud.set_build_tab("normal")
 		if _ledger != null and _ledger.has_method("is_expanded") and bool(_ledger.call("is_expanded")):
 			if _ledger.has_method("set_expanded"):
 				_ledger.call("set_expanded", false)

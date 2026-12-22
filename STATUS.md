@@ -1,9 +1,8 @@
-## 第 21 棒 · 21a-2b：定点补修（账本第 8 行分舱泵效 + 3 处预测/账本边界 + 驱动定点补验，待制作人签收，未 commit）
-1. 分支纪律：分支 `v0.2-system-overhaul`，HEAD 保持 `c738494`，未 commit/push/tag、未合 master、未 `--import`，未改美术/ArtStaging/正式存档，平衡参数与核心物理公式零改动。
-2. 本轮生产改动（生产 `.gd` 共 3 个；21a-2 累计相对 HEAD 为 8 个）：`core/flood_system.gd`（新增 `get_effective_pump_facility_efficiency_summary()`）、`scenes/hud_ledger.gd`（第 8 行显示分舱泵效单值/区间并独立 G 与综合效率；第 20 行低产出维修封顶对齐真实逐笔累计）、`scenes/build_controller.gd`（带水扩拆按真实水量÷新格容算湿吃水档、拆泵冗余接替按真实顺位重算 D/G 软预览）；另修 `tests/diag_v02_baton21_baseline.gd` 的 `events_today` 重复递增。
-3. 测试与快照：`tests/test_baton21a2_stability_selfcheck.gd` 补强 13 项断言至 46/46（P1-01 泵效账本、S08 真实 CrewSystem AI 分流翻转选舱、S15 异跨报价、S17 paid=0 退款、S07/S18/S20 各边界）；`docs/ROSETTA_SNAPSHOT.md` 真实 Python 导出（`test_scenes=56`、`anomalies=0`，`EVENTS_INDEX.tsv` 无内容差异已还原）。
-4. 验证：56/56 全量无头回归（7 并发、单测超时 360s、独立临时 APPDATA）全绿（`rc` 全 0、0 failed、0 SCRIPT/运行时 ERROR、0 新增残留进程，原始日志在 `E:/TouhouArk_v02_reports/regression_21a2b_final_56/`）；定点验收 Gate 0 全项通过，新跑 40 夜（A16 含末步真实 G min=mean=max 且 active=720/720、C_full 4、D 20）全门禁通过，B 保留 8 夜不重跑、原 C 保留对照；D 异闻实收严格对齐、怒海自动回血自然为 0，报告与合并 JSON 已刷新至 `E:/TouhouArk_v02_reports/baton21a2_acceptance_report.md`。
-5. 下一步：等待制作人最终签收与拍板（未擅自调参）。
+## 临时小单：招募漏斗只读审计 + 左侧双抽屉常驻修复 + 账本去英文操作符（未 commit）
+1. 里程碑与纪律：分支 `v0.2-system-overhaul`（HEAD `b5a6089`），未 commit/push/tag、未合 master、未 `--import`；21 张招募 JSON、招募优先级/权重、21a 平衡与核心物理参数零改动（左侧第一入口源码现名为「能源与家具」）。
+2. 核心改动：`scenes/m2_sandbox.gd`（派遣打开改调 `set_build_tab("normal")` 收起列表，不再写 `drawer.visible=false` 或裸改 `drawer.expanded`）、`scenes/hud.gd`（白昼下 `set_build_tab`/`refresh_special_furniture_buttons`/`_on_build_mode_changed` 同步抽屉可见性）、`scenes/special_build_drawer.gd`（`_apply_tab_state` 保持双入口按钮可见）、`scenes/hud_ledger.gd`（`MULT` 转为百分比增减、`ADD` 转为带符号数值、`OVERRIDE` 转为「固定为 X（优先级 P）」）；`docs/ROSETTA_SNAPSHOT.md` 已重导出（`docs/EVENTS_INDEX.tsv` 无内容差异）。
+3. 自检与验证：扩充 `tests/test_baton10c_rich_ledger_selfcheck.gd`（95/95，含 28 行拦截 `MULT/ADD/OVERRIDE` 与零 `vol` 及中文格式断言）和 `tests/test_v02_baton20_selfcheck.gd`（564/564，含开派遣→开见闻→关见闻、`[M]` 切换、选设施进放置态与切回普通态左入口可见断言），未新增 `.tscn`；4 字库新增文案缺字为 0；7 并发全量 **56/56** 套无头回归全绿（每套独立隔离 APPDATA，`rc=0`、0 failed、0 SCRIPT/运行时/Parse ERROR、0 新增残留 Godot 进程，未 `--import`；核验汇总 `E:/TouhouArk_v02_reports/baton_hotfix_left_ledger/full_56/summary_verified.json`）；`py -3 tools/export_rosetta.py` 实测 `test_scenes=56`、`anomalies=0`。
+4. 已知事项与下一步：21 张招募卡门槛/概率表已交付制作人（荷取 `priority=80` 压制琪露诺 `75`；Day 4 `min_deck_cells=16` 需总列数 ≥8；6–8 总列数自然同伴槽仅 1 槽，而空席位只锁招募选项不拦卡池），待制作人拍板是否调早期招募池并 F5 实机复核观感；开工前已有的未跟踪 `tests/diag_v02_baton21_baseline.gd/.tscn` 保持原样未动。
 
 
 ## 第 21 棒 · 21a-1b 验收补修：账本动态刷新 / 分舱边界流向 / 累计舀水与 MVP / level 同源（待签收，未 commit）

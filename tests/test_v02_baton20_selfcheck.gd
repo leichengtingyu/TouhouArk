@@ -38,6 +38,7 @@ func _run() -> void:
 	await _test_f_input_undo_isolation()
 	await _test_g_save_and_cross_day()
 	await _test_h_ui_layout()
+	await _test_i_left_drawer_visibility()
 	for path: String in _temp_files:
 		for suffix: String in ["", ".bak", ".tmp"]:
 			if FileAccess.file_exists(path + suffix):
@@ -1735,3 +1736,89 @@ func _find_child_of_type(root: Node, type_name: String) -> Node:
 	for child: Node in root.find_children("*", type_name, true, false):
 		return child
 	return null
+
+
+
+func _left_drawer_entries_visible(hud) -> bool:
+	if hud == null or hud.drawer == null or not hud.drawer.visible or not hud.drawer.is_visible_in_tree():
+		return false
+	var e: Button = hud.get_energy_entry_button()
+	var c: Button = hud.get_crew_entry_button()
+	return e != null and c != null and e.visible and c.visible \
+		and e.is_visible_in_tree() and c.is_visible_in_tree() \
+		and e.get_global_rect().size.y > 0.0 and c.get_global_rect().size.y > 0.0
+
+
+func _test_i_left_drawer_visibility() -> void:
+	await _prepare_viewport(1280, 720)
+	var g := await _spawn_game()
+	var hud = g._hud
+	var drawer = hud.drawer
+	_recruit_until(g, 3)
+	await get_tree().process_frame
+	hud.set_build_tab("energy")
+	await get_tree().process_frame
+	_check("I: baseline left entries visible with energy drawer expanded",
+		_left_drawer_entries_visible(hud) and drawer.expanded and hud.get_build_tab() == "energy")
+
+	hud.get_day_actions().get_dispatch_button().pressed.emit()
+	await get_tree().process_frame
+	var open_ok: bool = hud.is_crew_dispatch_open() and not drawer.expanded and _left_drawer_entries_visible(hud)
+	hud.close_crew_dispatch()
+	await get_tree().process_frame
+	_check("I: open then close dispatch keeps left entries visible and drawer collapsed",
+		open_ok and not hud.is_crew_dispatch_open() and not drawer.expanded and _left_drawer_entries_visible(hud))
+
+	hud.get_day_actions().get_dispatch_button().pressed.emit()
+	await get_tree().process_frame
+	var admin_panel = hud.get_crew_dispatch_panel()
+	var inv_btn: Button = null
+	for cid: StringName in _all_companion_ids(g):
+		if not g._crew.is_onboard(cid):
+			continue
+		var cand: Array[Dictionary] = g._event_system.get_dispatch_candidates(cid, g.build_event_context())
+		var b: Button = admin_panel.get_station_button(cid, CrewDispatchSystem.STATION_INVESTIGATION)
+		if not cand.is_empty() and b != null and not b.disabled:
+			inv_btn = b
+			break
+	_check("I: investigation button available for story flow", inv_btn != null)
+	if inv_btn != null:
+		inv_btn.pressed.emit()
+		await get_tree().process_frame
+		var modal = hud.get_event_modal()
+		var story_open: bool = g._event_system.is_modal_open() and modal.is_modal_visible()
+		_check("I: dispatch investigation story modal opened", story_open)
+		if story_open:
+			var cb: Button = modal.get_option_button(&"dispatch_confirm")
+			if cb != null:
+				cb.pressed.emit()
+			else:
+				g._event_system.close_modal_without_option()
+			await get_tree().process_frame
+		_check("I: after closing investigation story left entries still visible",
+			not g._event_system.is_modal_open() and not drawer.expanded and _left_drawer_entries_visible(hud))
+	elif hud.is_crew_dispatch_open():
+		hud.close_crew_dispatch()
+
+	g._controller._handle_key(KEY_M)
+	await get_tree().process_frame
+	var move_on_ok: bool = g._controller.get_mode() == BuildController.BuildMode.MOVE and _left_drawer_entries_visible(hud)
+	g._controller._handle_key(KEY_M)
+	await get_tree().process_frame
+	_check("I: toggling [M] keeps left entries visible",
+		move_on_ok and g._controller.get_mode() == BuildController.BuildMode.NONE and _left_drawer_entries_visible(hud))
+
+	hud.set_build_tab("energy")
+	var pump_btn: Button = hud.get_special_furniture_button(&"pump_1x1")
+	_check("I: pump card visible inside expanded drawer", pump_btn != null and pump_btn.visible and drawer.visible)
+	if pump_btn != null:
+		pump_btn.pressed.emit()
+		await get_tree().process_frame
+		_check("I: picking furniture enters placement and collapses list only",
+			g._controller.get_mode() == BuildController.BuildMode.FURNITURE and hud.get_build_tab() == "normal"
+			and not drawer.expanded and _left_drawer_entries_visible(hud))
+		g._controller.cancel_tool()
+		await get_tree().process_frame
+		_check("I: returning to normal mode keeps left entries visible",
+			g._controller.get_mode() == BuildController.BuildMode.NONE and _left_drawer_entries_visible(hud))
+	await _free_game(g)

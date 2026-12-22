@@ -1622,6 +1622,8 @@ func _on_build_mode_changed(mode: int) -> void:
 	if mode != BuildController.BuildMode.MOVE:
 		_move_hint_text = ""
 		_move_preview_state = BuildController.PreviewState.OK
+	if drawer != null and _phase == GameCycle.Phase.DAY:
+		drawer.visible = true
 	_refresh_selection_label()
 	_refresh_toolbar_highlights()
 
@@ -3010,6 +3012,7 @@ func set_build_tab(tab_name: String) -> void:
 		_energy_tab_has_new_unlock = false
 	if drawer != null:
 		drawer.set_active_tab(clean)
+		drawer.visible = (_phase == GameCycle.Phase.DAY)
 	refresh_special_furniture_buttons()
 
 
@@ -3074,6 +3077,7 @@ var _last_crew_tab_count: int = 0
 func refresh_special_furniture_buttons() -> void:
 	if drawer == null:
 		return
+	drawer.visible = (_phase == GameCycle.Phase.DAY)
 	_refresh_quote_labels_only()
 	_reorder_crew_cards()
 	var is_energy_tab: bool = (_active_build_tab == "energy")
