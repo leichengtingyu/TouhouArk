@@ -760,6 +760,9 @@ func _on_display_mode_changed(_is_fullscreen: bool) -> void:
 
 
 func show_menu() -> void:
+	# 第 20 棒：打开导航菜单前自动收起白昼船员派遣条（若仍展开）。
+	if _host != null and _host.has_method("close_crew_dispatch_if_open"):
+		_host.call("close_crew_dispatch_if_open")
 	_open(Page.MENU, "航行菜单")
 	var daytime: bool = _host.session.can_manage_formal_save()
 	var slot: Dictionary = _host.session.formal_slot() if daytime else {"error": ERR_UNAVAILABLE}

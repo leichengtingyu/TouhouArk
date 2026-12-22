@@ -82,6 +82,9 @@ func continue_from_title() -> bool:
 
 
 func _restore_formal_slot(slot: Dictionary) -> bool:
+	# 第 20 棒：读档前先收起派遣条（避免旧面板残留）。
+	if _host.has_method("close_crew_dispatch_if_open"):
+		_host.call("close_crew_dispatch_if_open")
 	if slot.error != OK or not _host.import_state(slot.state):
 		return false
 	_has_run = true

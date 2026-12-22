@@ -19,6 +19,8 @@ const REASON_HULL_REPAIR: StringName = &"hull_repair"
 const REASON_EVENT: StringName = &"event"
 ## 第 6B 棒：日结算额外废料奖励（享受 scrap_gain_mult）。
 const REASON_DAILY_BONUS: StringName = &"daily_bonus"
+## 第 20 棒：白昼船员派遣收益（不进 scrap_gain_mult 白名单，独立结算）。
+const REASON_DISPATCH: StringName = &"dispatch"
 
 ## 正向产出倍率白名单（仅这些正向收入享受 scrap_gain_mult）。
 const GAIN_MULT_REASONS: Array[StringName] = [

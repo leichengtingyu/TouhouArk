@@ -73,6 +73,8 @@ var _artwork_presentations: Array[Dictionary] = []
 var _presentation_transition := false
 var _presentation_scheduled := false
 var _artwork_pause_snapshot: Dictionary = {}
+## 第 20 棒：白昼船员派遣领域模块（槽位阶梯 / 三工位 / 契合 / 确定性 RNG / 经济硬顶）。
+var _dispatch: CrewDispatchSystem = null
 
 
 var debug_panel: PanelContainer
@@ -313,6 +315,15 @@ func _ready() -> void:
 	_portal_overlay.setup(_grid, _view, _controller, _portals)
 	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
+	# 第 20 棒：白昼船员派遣系统（配置驱动；不消耗 AP，独立于行动点逻辑）。
+	_dispatch = CrewDispatchSystem.new()
+	_dispatch.can_act_provider = Callable(self, "_can_crew_dispatch_now")
+	_dispatch.context_provider = Callable(self, "build_event_context")
+	if not _dispatch.setup(_crew, _economy, _event_system, run_seed):
+		push_warning("CrewDispatchSystem 配置加载失败，白昼船员派遣不可用")
+	_hud.bind_dispatch_system(_dispatch)
+	_hud.crew_dispatch_toggled.connect(_on_crew_dispatch_toggled)
+	_hud.crew_dispatch_requested.connect(_on_crew_dispatch_requested)
 	_load_day_actions_config(config)
 	add_child(voyage_ui)
 	voyage_ui.setup(self)
@@ -556,6 +567,9 @@ func _sync_night_pressure_context() -> void:
 func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if _player == null or voyage.run_state != "running":
 		return
+	# 第 20 棒：离开白昼/入夜前先收起派遣条，避免跨阶段残留模态。
+	if new_phase != GameCycle.Phase.DAY and _is_crew_dispatch_open():
+		_hud.close_crew_dispatch()
 	if new_phase != GameCycle.Phase.NIGHT:
 		night_speed_mult = 1.0
 		_artwork_pause_snapshot = {}
@@ -611,17 +625,23 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if new_phase == GameCycle.Phase.DAY:
 		_player.settle_for_new_day()
 		var cur_day: int = _cycle.day_index if _cycle != null else 1
+		# 跨日顺序（SUMMARY → DAY，早于 day_started 自动存档）：先清空旧日 opened 与派遣记录 →
+		# 再抽天气并尝试打开黎明自动事件（新打开的黎明卡写入 opened_today 并随存档保存）→ 幂等初始化。
+		if _dispatch != null:
+			_dispatch.begin_day(cur_day)
+		if _event_system != null:
+			_event_system.on_day_started(cur_day)
 		if _weather != null:
 			_hud.peak_night = voyage.climax(cur_day)
 			_weather.draw_forecast(cur_day)
 			if next_weather != &"":
 				_weather.override_forecast(next_weather)
-		if _event_system != null:
-			_event_system.on_day_started(cur_day)
-			if _auto_day_events_enabled and previous_phase == GameCycle.Phase.SUMMARY:
-				_event_system.try_trigger_day_start(build_event_context())
-				_sync_modal_pause_state()
+		if _event_system != null and _auto_day_events_enabled and previous_phase == GameCycle.Phase.SUMMARY:
+			_event_system.try_trigger_day_start(build_event_context())
+			_sync_modal_pause_state()
 		_reset_day_actions_for_new_day()
+		if _hud != null:
+			_hud.refresh_crew_strip()
 	_refresh_highlight()
 
 
@@ -651,6 +671,27 @@ func is_event_modal_open() -> bool:
 		or (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition
 
 
+## 第 20 棒：白昼船员派遣条是否展开（独立模态，不计入事件模态，避免自我阻塞派遣提交）。
+func _is_crew_dispatch_open() -> bool:
+	return _hud != null and _hud.has_method("is_crew_dispatch_open") and bool(_hud.call("is_crew_dispatch_open"))
+
+
+func is_crew_dispatch_open() -> bool:
+	return _is_crew_dispatch_open()
+
+
+func is_dispatch_open() -> bool:
+	return _is_crew_dispatch_open()
+
+
+## 公开关闭钩子（导航菜单 / 读档前调用）：派遣条开启时收起并返回 true。
+func close_crew_dispatch_if_open() -> bool:
+	if not _is_crew_dispatch_open():
+		return false
+	_hud.close_crew_dispatch()
+	return true
+
+
 ## 世界悬停卡唯一阻塞真源：账本/事件/名作图鉴/航行菜单/招募进化/夜结战报/结算页/
 ## 建造抽屉或其他模态 overlay 任一开启即阻塞世界悬停，关闭后自动恢复。
 func is_world_hover_blocked() -> bool:
@@ -672,6 +713,8 @@ func is_world_hover_blocked() -> bool:
 		return true
 	if _hud != null and _hud.has_method("is_hover_blocking_overlay_open") and bool(_hud.call("is_hover_blocking_overlay_open")):
 		return true
+	if _is_crew_dispatch_open():
+		return true
 	return false
 
 
@@ -681,6 +724,8 @@ func is_aux_hover_blocked() -> bool:
 	if voyage.run_state != "running":
 		return true
 	if _is_guide_open():
+		return true
+	if _is_crew_dispatch_open():
 		return true
 	if _navigation_blocked:
 		return true
@@ -725,14 +770,72 @@ func _on_gameplay_guide_toggled(_open: bool) -> void:
 
 
 func get_effective_sim_dt(delta: float) -> float:
-	if voyage.run_state != "running" or is_event_modal_open() or _is_guide_open() or night_paused or _navigation_blocked:
+	if voyage.run_state != "running" or is_event_modal_open() or _is_guide_open() or _is_crew_dispatch_open() or night_paused or _navigation_blocked:
 		return 0.0
 	return maxf(delta, 0.0) * (night_speed_mult if _cycle.phase == GameCycle.Phase.NIGHT else 1.0)
 
 
 func _on_event_modal_opened(_event_id: StringName, _card_data: Dictionary) -> void:
+	# 探查成功打开的见闻弹窗置顶：自动收起派遣条（若仍展开）。
+	if _is_crew_dispatch_open():
+		_hud.close_crew_dispatch()
 	if _salvage_context_event_id != &"" and _event_id != _salvage_context_event_id:
 		_clear_salvage_context()
+	_sync_modal_pause_state()
+
+
+# —— 第 20 棒：白昼船员派遣 ——
+
+
+func _can_crew_dispatch_now() -> bool:
+	if voyage.run_state != "running" or restoring:
+		return false
+	if _cycle == null or _cycle.phase != GameCycle.Phase.DAY:
+		return false
+	if _navigation_blocked:
+		return false
+	return not is_event_modal_open()
+
+
+func _on_crew_dispatch_toggled(open: bool) -> void:
+	if open:
+		# 打开派遣条前：完整退出建造/搬移工具（含 MOVE_PICK）、清空 stroke、收起冲突抽屉/账本。
+		if _controller != null:
+			_controller.cancel_tool()
+			if _controller.stroke != null:
+				_controller.stroke.clear()
+		if _hud != null and _hud.drawer != null and (_hud.drawer.expanded or _hud.drawer.visible):
+			_hud.drawer.expanded = false
+			_hud.drawer.visible = false
+		if _ledger != null and _ledger.has_method("is_expanded") and bool(_ledger.call("is_expanded")):
+			if _ledger.has_method("set_expanded"):
+				_ledger.call("set_expanded", false)
+	_refresh_day_actions_ui()
+	_sync_modal_pause_state()
+	_refresh_world_hover_block_state()
+
+
+func _on_crew_dispatch_requested(crew_id: StringName, station_id: StringName) -> void:
+	if _dispatch == null or _hud == null:
+		return
+	if not _can_crew_dispatch_now():
+		_hud.show_crew_dispatch_feedback("当前无法派遣（仅白昼且无其他弹窗时可用）", false)
+		return
+	var result: Dictionary = _dispatch.try_dispatch(crew_id, station_id)
+	var ok: bool = bool(result.get("ok", false))
+	var message: String = str(result.get("message", ""))
+	if not ok:
+		_hud.show_crew_dispatch_feedback(message, false)
+		_hud.refresh_crew_dispatch(false)
+		return
+	# 探查成功打开故事：事件模态置顶，派遣条自动关闭（在 _on_event_modal_opened 中已收起）。
+	if bool(result.get("opened_event", false)):
+		close_crew_dispatch_if_open()
+	else:
+		_hud.show_crew_dispatch_feedback(message, true)
+		_hud.refresh_crew_dispatch(true)
+	_refresh_day_actions_ui()
+	_refresh_world_hover_block_state()
 	_sync_modal_pause_state()
 
 
@@ -777,8 +880,9 @@ func _artwork_pause_lock_active() -> bool:
 
 func _sync_modal_pause_state() -> void:
 	var guide_open: bool = _is_guide_open()
-	var modal_open: bool = is_event_modal_open() or guide_open
-	var other_modal_block: bool = blueprints.visible or guide_open or (_event_system != null and _event_system.is_modal_open())
+	var dispatch_open: bool = _is_crew_dispatch_open()
+	var modal_open: bool = is_event_modal_open() or guide_open or dispatch_open
+	var other_modal_block: bool = blueprints.visible or guide_open or dispatch_open or (_event_system != null and _event_system.is_modal_open())
 	var artwork_active: bool = _artwork_pause_lock_active() and not other_modal_block \
 		and not _navigation_blocked and voyage.run_state == "running"
 	if artwork_active:
@@ -851,7 +955,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_event_modal_open():
+	if is_event_modal_open() or _is_crew_dispatch_open():
 		if is_inside_tree() and get_viewport() != null:
 			get_viewport().set_input_as_handled()
 		return
@@ -888,6 +992,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_companion_recruited(card_id: StringName, _display_name: String) -> void:
 	_hud.refresh_special_furniture_buttons()
+	# 第 20 棒：新同伴登船后立即刷新「船员派遣」入口可用态（不再受 0 同伴禁用限制）。
+	_refresh_day_actions_ui()
 	if _crew == null or _crew_layer == null or _grid == null:
 		return
 	if _companion_actors.has(card_id):
@@ -1031,7 +1137,8 @@ func _reset_day_actions_for_new_day() -> void:
 
 func _refresh_day_actions_ui() -> void:
 	if _hud != null:
-		_hud.refresh_day_actions(_day_ap_remaining, _day_ap_max, _prayed_today, is_event_modal_open())
+		var dispatch_available: bool = _crew != null and _crew.get_companion_count() > 0
+		_hud.refresh_day_actions(_day_ap_remaining, _day_ap_max, _prayed_today, is_event_modal_open(), dispatch_available)
 
 
 func get_day_ap_remaining() -> int:
@@ -1529,10 +1636,13 @@ func export_state() -> Dictionary:
 		"start_hull": _night_start_hull, "surged": _flood.export_surged_windows(),
 		"night_stats": feedback.export_stats(), "night_speed": night_speed_mult,
 		"paused": night_paused, "next_weather": String(next_weather),
+		"day_dispatch": _dispatch.export_state() if _dispatch != null else {},
 		"artworks": _artworks.export_state() if _artworks != null else {}}
 
 
 func import_state(data: Dictionary) -> bool:
+	if _is_crew_dispatch_open():
+		_hud.close_crew_dispatch()
 	if is_event_modal_open() or data.get("version") != 1:
 		return false
 	for key: String in ["ship", "cycle", "crew", "weather", "events", "actions", "hazards", "player"]:
@@ -1593,6 +1703,12 @@ func import_state(data: Dictionary) -> bool:
 	_crew.set_phase(_cycle.phase)
 	_event_system.import_state(data.events)
 	_crew.import_state(data.crew)
+	# 第 20 棒：读档恢复当日派遣审计记录（不重发收益；旧档缺失 day_dispatch 时无效果）。
+	if _dispatch != null:
+		_dispatch.set_run_seed(run_seed)
+		_dispatch.begin_day(_cycle.day_index)
+		var dd_var: Variant = data.get("day_dispatch", {})
+		_dispatch.import_state(dd_var as Dictionary if dd_var is Dictionary else {})
 	if _cycle.phase == GameCycle.Phase.DAY:
 		_player.set_active(false)
 		_player.set_day_controllable(true)
@@ -1606,6 +1722,8 @@ func import_state(data: Dictionary) -> bool:
 	if not data.ship.grid.has("platform_edges") and not _player.is_moving():
 		_player.settle_for_new_day()
 	_hud.refresh_crew_strip()
+	if _hud.has_method("mark_dispatch_hint_done"):
+		_hud.call("mark_dispatch_hint_done", _crew.get_companion_count() > 0)
 	refresh_roster()
 	_sync_night_pressure_context()
 	_sync_voyage()
@@ -1738,6 +1856,9 @@ func _sync_navigation_process() -> void:
 
 
 func cancel_active_tool() -> bool:
+	# 第 20 棒：Esc 优先收起白昼派遣条，不穿透打开导航菜单。
+	if close_crew_dispatch_if_open():
+		return true
 	if debug_panel != null and debug_panel.tool != debug_panel.Tool.NONE:
 		debug_panel.toggle_tool(debug_panel.Tool.NONE)
 		return true

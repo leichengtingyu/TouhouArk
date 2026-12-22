@@ -25,12 +25,19 @@ const COLOR_DOT_BLOCKED: Color = Color(1.0, 0.56, 0.16, 1.0)
 
 const COLOR_LABEL_GLOBAL: Color = Color(0.92, 0.95, 1.0, 1.0)
 const COLOR_LABEL_LOCKED: Color = Color(1.0, 0.88, 0.40, 1.0)
+## 第 20 棒：白昼已派遣「勤」角标与头像灰化参数。
+const COLOR_DISPATCH_BADGE_BG: Color = Color(0.80, 0.24, 0.16, 0.97)
+const COLOR_DISPATCH_BADGE_BORDER: Color = Color(0.98, 0.86, 0.55, 0.96)
+const COLOR_DISPATCH_GRAY: Color = Color(0.68, 0.69, 0.73, 0.94)
 
 var badges := SynergyBadges.new()
 var _slots: Label = Label.new()
 var _slots_tip: Control = null
 var _slots_tooltip_text: String = ""
 var _crew_system: CrewSystem = null
+var _dispatch: CrewDispatchSystem = null
+var _dispatch_suppressed: bool = false
+var _phase: int = GameCycle.Phase.DAY
 var _art_library: CrewArtLibrary = null
 var _whitebox_mode: bool = false
 var _tooltip_suppressed: bool = false
@@ -130,6 +137,47 @@ func bind_crew_system(crew: CrewSystem) -> void:
 	_refresh_slots()
 	_roster_signature = ""
 	refresh()
+
+
+## 第 20 棒：绑定白昼船员派遣系统（仅白昼有派遣记录时在头像左上角显示「勤」角标）。
+func bind_dispatch_system(dispatch: CrewDispatchSystem) -> void:
+	_dispatch = dispatch
+	if is_inside_tree():
+		refresh()
+
+
+func is_dispatch_badge_visible(card_id: StringName) -> bool:
+	if not _cards.has(card_id):
+		return false
+	var badge: Panel = (_cards[card_id] as Dictionary).get("dispatch_badge", null) as Panel
+	return badge != null and badge.visible
+
+
+func is_card_dispatch_grayed(card_id: StringName) -> bool:
+	if not _cards.has(card_id):
+		return false
+	var portrait: TextureRect = (_cards[card_id] as Dictionary).get("portrait", null) as TextureRect
+	if portrait == null:
+		return false
+	return portrait.modulate.is_equal_approx(COLOR_DISPATCH_GRAY)
+
+
+## 第 20 棒：派遣条展开期间临时成组隐藏同伴条（含席位胶囊与羁绊徽章），关闭后原样恢复。
+func set_dispatch_suppressed(suppressed: bool) -> void:
+	if _dispatch_suppressed == suppressed:
+		return
+	_dispatch_suppressed = suppressed
+	if suppressed:
+		visible = false
+		if is_instance_valid(badges):
+			badges.visible = false
+		if is_instance_valid(_slots):
+			_slots.visible = false
+		if _slots_tip != null and is_instance_valid(_slots_tip):
+			_slots_tip.visible = false
+	else:
+		refresh()
+		_refresh_slots()
 
 
 ## 只读绑定 GridView 以同步 F3 白盒切换（不修改 GridView）。
@@ -233,6 +281,14 @@ func is_card_art_shown(card_id: StringName) -> bool:
 
 
 func _refresh_slots() -> void:
+	if _dispatch_suppressed:
+		if is_instance_valid(badges):
+			badges.visible = false
+		if is_instance_valid(_slots):
+			_slots.visible = false
+		if _slots_tip != null and is_instance_valid(_slots_tip):
+			_slots_tip.visible = false
+		return
 	badges.visible = _crew_system != null
 	_slots.visible = _crew_system != null
 	if _crew_system == null:
@@ -278,7 +334,7 @@ func get_slots_tip_catcher() -> Control:
 
 
 func refresh() -> void:
-	if _row == null:
+	if _row == null or _dispatch_suppressed:
 		return
 	if _bound_view != null and is_instance_valid(_bound_view) and _bound_view.has_method("is_art_whitebox_mode"):
 		_whitebox_mode = bool(_bound_view.call("is_art_whitebox_mode"))
@@ -353,8 +409,11 @@ func _connect_bus() -> void:
 
 
 ## 阶段切换后刷新羁绊徽章（night_only 的 effective 白昼/夜间状态会变化）。
-func _on_phase_changed_badges(_new_phase: int, _previous_phase: int) -> void:
+func _on_phase_changed_badges(new_phase: int, _previous_phase: int) -> void:
+	_phase = new_phase
 	_refresh_slots()
+	if is_inside_tree():
+		refresh()
 
 
 func _on_member_override_changed(_card_id: StringName, _override_stance: String) -> void:
@@ -516,6 +575,35 @@ func _rebuild_cards(companions: Array[CrewSystem.CompanionState]) -> void:
 		lock_frame.visible = false
 		btn.add_child(lock_frame)
 
+		# 4. 第 20 棒：「勤」角标（白昼已派遣；z 最高，与右上状态点不重叠）
+		var dispatch_badge: Panel = Panel.new()
+		dispatch_badge.name = "DispatchBadge"
+		dispatch_badge.position = Vector2(2.0, 3.0)
+		dispatch_badge.size = Vector2(16.0, 16.0)
+		dispatch_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dispatch_badge.z_index = 5
+		dispatch_badge.visible = false
+		var badge_sb: StyleBoxFlat = StyleBoxFlat.new()
+		badge_sb.bg_color = COLOR_DISPATCH_BADGE_BG
+		badge_sb.border_color = COLOR_DISPATCH_BADGE_BORDER
+		badge_sb.set_border_width_all(1)
+		badge_sb.set_corner_radius_all(3)
+		dispatch_badge.add_theme_stylebox_override("panel", badge_sb)
+		var dispatch_badge_label: Label = Label.new()
+		dispatch_badge_label.name = "DispatchBadgeLabel"
+		dispatch_badge_label.text = "勤"
+		dispatch_badge_label.position = Vector2.ZERO
+		dispatch_badge_label.size = dispatch_badge.size
+		dispatch_badge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		dispatch_badge_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		dispatch_badge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dispatch_badge_label.add_theme_font_size_override("font_size", 11)
+		dispatch_badge_label.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92, 1.0))
+		dispatch_badge_label.add_theme_color_override("font_outline_color", Color(0.22, 0.05, 0.03, 0.95))
+		dispatch_badge_label.add_theme_constant_override("outline_size", 2)
+		dispatch_badge.add_child(dispatch_badge_label)
+		btn.add_child(dispatch_badge)
+
 		_row.add_child(btn)
 		_cards[card_id] = {
 			"button": btn,
@@ -524,6 +612,7 @@ func _rebuild_cards(companions: Array[CrewSystem.CompanionState]) -> void:
 			"status_dot": status_dot,
 			"stance_label": stance_label,
 			"lock_frame": lock_frame,
+			"dispatch_badge": dispatch_badge,
 		}
 
 
@@ -557,6 +646,16 @@ func _refresh_card_visuals() -> void:
 			lock_frame.visible = locked
 		if status_dot != null:
 			_apply_status_dot_style(status_dot, _resolve_status_key(comp))
+		var is_day: bool = _phase == GameCycle.Phase.DAY
+		var dispatched: bool = is_day and _dispatch != null and _dispatch.is_dispatched(comp.card_id)
+		var dispatch_badge: Panel = entry.get("dispatch_badge", null) as Panel
+		if dispatch_badge != null:
+			dispatch_badge.visible = dispatched
+		var gray_mod: Color = COLOR_DISPATCH_GRAY if dispatched else Color(1.0, 1.0, 1.0, 1.0)
+		if portrait != null:
+			portrait.modulate = gray_mod
+		if wb_badge != null:
+			wb_badge.modulate = gray_mod
 		if btn != null:
 			_apply_card_button_style(btn, locked)
 			var disp_name: String = comp.display_name if comp.display_name != "" else String(comp.card_id)
@@ -569,6 +668,9 @@ func _refresh_card_visuals() -> void:
 			var char_tip: String = CrewInfoText.build_character_tooltip(
 				comp.card, form_spec, lookup, "当前职责：%s" % ov_text
 			)
+			if dispatched:
+				var assignment: Dictionary = _dispatch.get_assignment_for(comp.card_id)
+				char_tip += "\n今日执勤（已派）：%s（保留原职责切换）" % _dispatch.describe_assignment(assignment)
 			btn.tooltip_text = "" if _tooltip_suppressed else (char_tip + "\n左键点击切换职责")
 			btn.tooltip_max_width = 400.0
 

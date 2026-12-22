@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "max_slots": 3,
+  "max_per_companion": 1,
+  "slot_steps": [
+    {"min_companions": 1, "slots": 1},
+    {"min_companions": 3, "slots": 2},
+    {"min_companions": 5, "slots": 3}
+  ],
+  "stations": [
+    {
+      "id": "salvage",
+      "name": "海上打捞",
+      "short_name": "捞",
+      "daily_limit": 1,
+      "base_scrap": 2,
+      "fit_scrap": 3,
+      "fit_tags": ["water_affinity"],
+      "fit_traits": ["compartment_pump_aura", "dry_work_bonus", "flood_wade_immunity", "repair_streak_haste"],
+      "description": "派同伴到海面打捞漂流物：废料 +2，契合 +3。"
+    },
+    {
+      "id": "offering",
+      "name": "神社奉纳",
+      "short_name": "奉",
+      "daily_limit": 1,
+      "jade_chance": 0.20,
+      "fit_jade_chance": 0.25,
+      "jade_amount": 1,
+      "miss_scrap": 1,
+      "fit_tags": ["shrine_miko", "youkai_mountain"],
+      "fit_traits": [],
+      "description": "派同伴前往神社奉纳：20% 得 1 奉纳玉（契合 25%），未得玉 +1 废料。"
+    },
+    {
+      "id": "investigation",
+      "name": "异闻探查",
+      "short_name": "探",
+      "daily_limit": 1,
+      "source_pools": ["day_start"],
+      "story_scrap": 1,
+      "fallback_scrap": 1,
+      "fit_tags": ["scarlet_library", "three_witches", "chireiden", "eientei"],
+      "fit_traits": ["crisis_surge"],
+      "description": "派同伴探查今日异闻：带回一段轻量见闻并 +1 废料；无见闻时 +1 废料兜底。"
+    }
+  ]
+}

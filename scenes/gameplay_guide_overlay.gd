@@ -34,8 +34,20 @@ func setup(icons: Dictionary) -> void:
 func open_guide() -> void:
 	if not _built:
 		setup(_icons)
+	_fit_panel_to_viewport()
 	visible = true
 	guide_toggled.emit(true)
+
+
+func _fit_panel_to_viewport() -> void:
+	if _panel == null:
+		return
+	var vp_size: Vector2 = get_viewport_rect().size
+	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
+		vp_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
+	_panel.custom_minimum_size = Vector2(
+		minf(PANEL_WIDTH, maxf(vp_size.x - 24.0, 320.0)),
+		minf(PANEL_HEIGHT, maxf(vp_size.y - 24.0, 240.0)))
 
 
 func close_guide() -> void:
@@ -129,6 +141,15 @@ func _build_ui() -> void:
 	_close_button.pressed.connect(close_guide)
 	header.add_child(_close_button)
 
+	var scroll := ScrollContainer.new()
+	scroll.name = "GuideScroll"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	root.add_child(scroll)
+
 	var grid := GridContainer.new()
 	grid.name = "GuideGrid"
 	grid.columns = 2
@@ -137,7 +158,7 @@ func _build_ui() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(grid)
+	scroll.add_child(grid)
 
 	grid.add_child(_make_section("hull", "区块 1 · 昼夜与胜负", [
 		"白昼（不限时）：安全建造与布局，备齐电源、水泵与船舱结构；准备好后点右上角【进入黑夜】。",
@@ -146,6 +167,7 @@ func _build_ui() -> void:
 		"破窗/破洞超时：破窗超时直接扣 1 点船体并瞬间大灌水；破洞超时会扣船体并持续进水。",
 		"吃水与水位：全船加权水位达到 75% 并持续 10 秒即全船沉没（倾覆危机倒计时归零）。",
 		"胜利：撑过 9 日标准航程即可凯旋；无尽漂流以坚持更久为目标。",
+		"同伴登船后，可在白昼派遣打捞、奉纳或探查异闻，不消耗船长 AP；每人每日一次，每日最多派遣三人。",
 	]))
 	grid.add_child(_make_section("floor", "区块 2 · 船体结构速查", [
 		["expand", "扩建：扩大甲板列数，同时解锁更多空余船员席位"],
@@ -165,14 +187,15 @@ func _build_ui() -> void:
 		"选中耗电设施预览时，若目标格无供电覆盖，顶栏会提示：当前无供电覆盖，需先在附近建造配电箱。",
 	]))
 	grid.add_child(_make_section("pump", "区块 4 · 常用按键", [
+		"右上角常驻主按钮【进入黑夜】进入夜间；派遣条展开时首次点击先收起派遣条，不穿透",
+		"船员派遣：右下【同伴派遣】开底部派遣条；最多 3 名、三工位各限 1 次、不耗行动点",
+		"三工位：打捞 废料+2（契合+3）｜奉纳 20% 得 1 玉（未得废料+1）｜探查 见闻·废料+1",
 		"WASD / 方向键：移动；白昼空手左键点击甲板可寻路",
 		"滚轮：缩放视角；右键/中键拖拽平移；Home 复位视角",
-		"[E]：抢修破洞 / 破窗，或靠近故障设备合闸复位",
-		"[Tab]：同格有多个目标时切换目标；也可切换视角",
-		"白昼空手右键：直接拆除设施（100% 返还废料）",
-		"左键点击船员头像：切换该船员职责（跟全局 / 专抢修 / 专排水 / 自主防）",
-		"Esc：菜单 / 关闭弹窗；F11 或 Alt+Enter：全屏切换",
-		"数字键 1–6：快速选中吸水垫 / 抽水泵 / 配电箱等；Ctrl+Z：撤销",
+		"[E]：抢修破洞 / 破窗或合闸复位；[Tab]：切换同格目标 / 视角",
+		"白昼空手右键：拆除设施（100% 返还废料）；左键点船员头像：切换职责",
+		"数字键 1–6：快速选中吸水垫 / 抽水泵 / 配电箱等；Ctrl+Z：撤销（派遣条展开时不穿透）",
+		"Esc：优先关闭派遣条，再关图解 / 弹窗或取消当前工具，最后打开菜单；F11 或 Alt+Enter：全屏切换",
 	]))
 
 
@@ -180,7 +203,7 @@ func _make_section(icon_key: String, title_text: String, rows: Array) -> PanelCo
 	var section := PanelContainer.new()
 	section.name = "GuideSection_" + icon_key
 	section.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	section.custom_minimum_size = Vector2((PANEL_WIDTH - 44.0) * 0.5, 0.0)
+	section.custom_minimum_size = Vector2(280.0, 0.0)
 	section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sb: StyleBoxFlat = StyleBoxFlat.new()
 	sb.bg_color = Color(0.08, 0.11, 0.15, 0.92)

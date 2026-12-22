@@ -96,6 +96,9 @@ signal undo_requested
 signal artwork_gallery_requested
 ## 顶部「? 图解」玩法图解弹窗开合状态（场景据此暂停模拟/拦截底层点击）。
 signal gameplay_guide_toggled(open: bool)
+## 第 20 棒：白昼船员派遣条开合 / 派遣请求（HUD 只转发，由沙盒校验并结算）。
+signal crew_dispatch_toggled(open: bool)
+signal crew_dispatch_requested(crew_id: StringName, station_id: StringName)
 
 var _catalog: Dictionary = {}
 var _cycle: GameCycle = null
@@ -226,6 +229,12 @@ var _event_modal: EventModal = null
 var _event_system: EventSystem = null
 ## M3 Step 2b 外挂白昼行动点面板与限定家具副栏、黎明保底奉纳玉提示。
 var _day_actions: HudDayActions = null
+## 第 20 棒：白昼船员派遣系统引用与底部派遣条、首次招募引导状态。
+var _dispatch: CrewDispatchSystem = null
+var _crew_dispatch: HudCrewDispatch = null
+var _dispatch_restore_visibility: Dictionary = {}
+var _dispatch_first_recruit_hint_pending: bool = false
+var _dispatch_first_recruit_hint_done: bool = false
 var drawer: SpecialBuildDrawer
 var _special_furniture_meta: Dictionary = {}
 var _dawn_jade_reward_text: String = ""
@@ -384,6 +393,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_build_camera_capsule()
 	_build_crew_strip()
 	_build_day_actions()
+	_build_crew_dispatch()
 	_build_event_modal()
 	_build_artwork_toast()
 	_build_breach_notice()
@@ -1517,13 +1527,15 @@ func _on_day_started(day_index: int) -> void:
 func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 	_phase = new_phase
 	_phase_label.text = _phase_text(new_phase)
-	# 进入黑夜/结算自动收起左侧两张建造面板。
+	# 进入黑夜/结算自动收起左侧两张建造面板与白昼船员派遣条。
 	if new_phase != GameCycle.Phase.DAY:
 		_active_build_tab = "normal"
 		if drawer != null:
 			drawer.set_active_tab("normal")
 		if _guide_overlay != null and _guide_overlay.visible:
 			close_gameplay_guide()
+		if is_crew_dispatch_open():
+			close_crew_dispatch()
 	_update_main_button_text()
 	if new_phase != GameCycle.Phase.SUMMARY:
 		_dawn_summary_active = false
@@ -2065,6 +2077,12 @@ func _update_main_button_text() -> void:
 func _on_force_phase() -> void:
 	if _cycle == null or _cycle.phase == GameCycle.Phase.NIGHT:
 		return
+	# 派遣条自身是合法模态：第一次点主按钮只收起派遣条，不穿透入夜；其他模态阻塞时同样不穿透。
+	if is_crew_dispatch_open():
+		close_crew_dispatch()
+		return
+	if (_event_modal != null and _event_modal.is_modal_visible()) or is_gameplay_guide_open():
+		return
 	_cycle.force_next_phase()
 
 
@@ -2536,25 +2554,187 @@ func _build_day_actions() -> void:
 		return
 	_day_actions = HudDayActions.new()
 	add_child(_day_actions)
+	_day_actions.dispatch_requested.connect(_on_day_actions_dispatch_requested)
 
 
 func get_day_actions() -> HudDayActions:
 	return _day_actions
 
 
-func refresh_day_actions(ap_remaining: int, ap_max: int, prayed_today: bool, modal_open: bool = false) -> void:
+func refresh_day_actions(
+	ap_remaining: int,
+	ap_max: int,
+	prayed_today: bool,
+	modal_open: bool = false,
+	dispatch_available: bool = true
+) -> void:
 	if _day_actions != null:
-		_day_actions.refresh_state(ap_remaining, ap_max, prayed_today, _live_phase(), modal_open)
+		var dispatch_open: bool = is_crew_dispatch_open()
+		var has_companions: bool = _crew_system != null and _crew_system.get_companion_count() > 0
+		var dispatch_available_now: bool = dispatch_available and has_companions
+		var dispatch_remaining: int = _dispatch.get_remaining_slots() if _dispatch != null else 0
+		var dispatch_limit: int = _dispatch.get_slot_limit() if _dispatch != null else 1
+		var narrow: bool = true
+		if is_inside_tree() and get_viewport() != null:
+			narrow = get_viewport().get_visible_rect().size.x < 1000.0
+		_day_actions.refresh_state(
+			ap_remaining, ap_max, prayed_today, _live_phase(), modal_open or dispatch_open,
+			dispatch_available_now, dispatch_remaining, dispatch_limit, narrow
+		)
+		if dispatch_open:
+			_day_actions.visible = false
+
+
+# —— 第 20 棒：白昼船员派遣条（入口按钮 → 底部横向派遣条） ——
+
+func _build_crew_dispatch() -> void:
+	if _crew_dispatch != null:
+		return
+	_crew_dispatch = HudCrewDispatch.new()
+	add_child(_crew_dispatch)
+	_crew_dispatch.setup(_art_lib)
+	_crew_dispatch.panel_opened.connect(_on_crew_dispatch_panel_opened)
+	_crew_dispatch.panel_closed.connect(_on_crew_dispatch_panel_closed)
+	_crew_dispatch.dispatch_requested.connect(_on_crew_dispatch_requested)
+
+
+func bind_dispatch_system(dispatch: CrewDispatchSystem) -> void:
+	_dispatch = dispatch
+	if _crew_dispatch != null:
+		_crew_dispatch.bind_systems(dispatch, _crew_system)
+	if _crew_strip != null:
+		_crew_strip.bind_dispatch_system(dispatch)
+	refresh_crew_dispatch()
+
+
+func get_crew_dispatch_panel() -> HudCrewDispatch:
+	return _crew_dispatch
+
+
+func is_crew_dispatch_open() -> bool:
+	return _crew_dispatch != null and _crew_dispatch.is_open()
+
+
+func is_dispatch_open() -> bool:
+	return is_crew_dispatch_open()
+
+
+func _sync_dispatch_whitebox() -> void:
+	if _crew_dispatch == null or _crew_strip == null:
+		return
+	if _crew_strip.has_method("is_whitebox_mode"):
+		_crew_dispatch.set_whitebox_mode(bool(_crew_strip.call("is_whitebox_mode")))
+
+
+func _on_day_actions_dispatch_requested() -> void:
+	open_crew_dispatch()
+
+
+func _on_crew_dispatch_requested(crew_id: StringName, station_id: StringName) -> void:
+	crew_dispatch_requested.emit(crew_id, station_id)
+
+
+func _on_crew_dispatch_panel_opened() -> void:
+	_hide_conflicts_for_crew_dispatch()
+	crew_dispatch_toggled.emit(true)
+
+
+func _on_crew_dispatch_panel_closed() -> void:
+	_restore_conflicts_after_crew_dispatch()
+	crew_dispatch_toggled.emit(false)
+
+
+func _hide_conflicts_for_crew_dispatch() -> void:
+	if not _dispatch_restore_visibility.is_empty():
+		return
+	if _crew_strip != null:
+		_crew_strip.set_dispatch_suppressed(true)
+	if _day_actions != null:
+		_dispatch_restore_visibility["day_actions"] = _day_actions.visible
+		_day_actions.visible = false
+	if _camera_capsule_button != null:
+		_dispatch_restore_visibility["camera_capsule"] = _camera_capsule_button.visible
+		_camera_capsule_button.visible = false
+
+
+func _restore_conflicts_after_crew_dispatch() -> void:
+	if _crew_strip != null:
+		_crew_strip.set_dispatch_suppressed(false)
+	if _day_actions != null:
+		_day_actions.visible = bool(_dispatch_restore_visibility.get("day_actions", _live_phase() == GameCycle.Phase.DAY))
+	if _camera_capsule_button != null:
+		_camera_capsule_button.visible = bool(_dispatch_restore_visibility.get("camera_capsule", true))
+	_dispatch_restore_visibility.erase("day_actions")
+	_dispatch_restore_visibility.erase("camera_capsule")
+
+
+## 由右下行动面板入口或自检直接调用：打开底部派遣条。
+func open_crew_dispatch() -> bool:
+	if _crew_dispatch == null or _crew_system == null or _dispatch == null:
+		return false
+	if _live_phase() != GameCycle.Phase.DAY:
+		return false
+	if _event_modal != null and _event_modal.is_modal_visible():
+		return false
+	if is_gameplay_guide_open():
+		close_gameplay_guide()
+	if is_crew_dispatch_open():
+		_sync_dispatch_whitebox()
+		_crew_dispatch.refresh()
+		return true
+	_sync_dispatch_whitebox()
+	return _crew_dispatch.open_panel()
+
+
+func close_crew_dispatch() -> void:
+	if _crew_dispatch != null and _crew_dispatch.is_open():
+		_crew_dispatch.close_panel()
+
+
+## 刷新派遣条（auto_advance=true 时成功派遣后自动跳到下一位可派同伴）。
+func refresh_crew_dispatch(auto_advance: bool = false) -> void:
+	if _crew_dispatch != null and _crew_dispatch.is_open():
+		_sync_dispatch_whitebox()
+		_crew_dispatch.refresh(auto_advance)
+	if _crew_strip != null:
+		_crew_strip.refresh()
+
+
+func show_crew_dispatch_feedback(message: String, positive: bool = true) -> void:
+	if _crew_dispatch != null:
+		_crew_dispatch.set_feedback(message, positive)
+
+
+## 读档后有在船同伴则不再弹首次招募派遣引导。
+func mark_dispatch_hint_done(has_companions: bool) -> void:
+	if has_companions:
+		_dispatch_first_recruit_hint_pending = false
+		_dispatch_first_recruit_hint_done = true
 
 
 func show_day_action_feedback(message: String, positive: bool = true) -> void:
 	var clean: String = message.strip_edges()
+	clean = _consume_first_recruit_dispatch_hint(clean)
 	if clean == "" or _live_phase() != GameCycle.Phase.DAY:
 		return
 	_hint_text = clean
 	if _status_label != null and not _report_active:
 		_status_label.add_theme_color_override("font_color", COLOR_ALIVE if positive else Color(0.98, 0.84, 0.45))
 	_refresh_status()
+
+
+## 第 20 棒：首次招募同伴后补一句派遣引导（仅在白昼首次反馈时消费一次）。
+func _consume_first_recruit_dispatch_hint(message: String) -> String:
+	if not _dispatch_first_recruit_hint_pending:
+		return message
+	_dispatch_first_recruit_hint_pending = false
+	_dispatch_first_recruit_hint_done = true
+	var suffix: String = "新同伴可点右下【同伴派遣】派活"
+	if message.contains(suffix):
+		return message
+	if message == "":
+		return suffix
+	return message + " · " + suffix
 
 
 func set_dawn_jade_reward(amount: int, bonus: int = 0) -> void:
@@ -3041,6 +3221,8 @@ func is_hover_blocking_overlay_open() -> bool:
 		return true
 	if is_gameplay_guide_open():
 		return true
+	if is_crew_dispatch_open():
+		return true
 	return false
 
 
@@ -3103,6 +3285,8 @@ func open_gameplay_guide() -> void:
 	_ensure_guide_overlay()
 	if _guide_overlay == null:
 		return
+	if is_crew_dispatch_open():
+		close_crew_dispatch()
 	_guide_overlay.open_guide()
 
 
@@ -3142,6 +3326,8 @@ func _on_crew_stance_changed(stance_name: StringName) -> void:
 
 func _on_companion_recruited(_card_id: StringName, display_name: String) -> void:
 	_recruit_notice_text = "新同伴登船：%s" % display_name
+	if _crew_system != null and _crew_system.get_companion_count() == 1 and not _dispatch_first_recruit_hint_done:
+		_dispatch_first_recruit_hint_pending = true
 	if _live_phase() == GameCycle.Phase.SUMMARY:
 		# 结算阶段：登船提示进入黎明横幅独立一行，顶栏战报保持精简。
 		if _dawn_recruit_notice_text == "":
@@ -3150,7 +3336,7 @@ func _on_companion_recruited(_card_id: StringName, display_name: String) -> void
 			_dawn_recruit_notice_text = "%s、%s" % [_dawn_recruit_notice_text, display_name]
 		_refresh_alert()
 	else:
-		_hint_text = _recruit_notice_text
+		_hint_text = _consume_first_recruit_dispatch_hint(_recruit_notice_text)
 		if _status_label != null and not _report_active:
 			_status_label.add_theme_color_override("font_color", COLOR_ALIVE)
 	_refresh_status()
