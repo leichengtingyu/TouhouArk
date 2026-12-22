@@ -239,6 +239,13 @@ var _trip_step_id: int = 0
 ## 天气跳闸上限覆写（>0 时生效，如雷暴 60.0%）与难度基础漏水乘区（供破洞减漏下限护栏使用）。
 var _weather_power_trip_cap_pct: float = 0.0
 var _difficulty_leak_rate_mult: float = 1.0
+## 全船水泵设计负载 D：每水密舱仅计 1 台生效泵的 power_draw 之和，拓扑重建时重算。
+var _pump_design_load: float = 0.0
+## 船舷排水分流上下文（由 m2_sandbox 注入难度/高潮/无尽；昼夜取系统自身 _phase）。
+var _pg_difficulty_id: String = "normal"
+var _pg_climax: bool = false
+var _pg_endless: bool = false
+static var _ship_physics_rules_cache: Dictionary = {}
 var _trip_step_delta: float = 0.0
 ## 每日自动复位：全船共享已用额度与同模拟步已自动复位保护集合。
 var _auto_reset_used_today: int = 0
@@ -493,7 +500,84 @@ func _build_compartments() -> void:
 			for pump_idx: int in range(1, pump_cells.size()):
 				_redundant_pump_cells[pump_cells[pump_idx]] = true
 
+	_recalc_pump_design_load()
 	_refresh_furniture_passive_modifiers()
+
+
+static func _get_ship_physics_rules() -> Dictionary:
+	if _ship_physics_rules_cache.is_empty():
+		_ship_physics_rules_cache = ConfigLoader.load_dict("res://data/ship_physics_config.json")
+	return _ship_physics_rules_cache
+
+
+func _pump_power_draw_at(cell: Vector2i) -> float:
+	if _grid != null:
+		for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
+			if occ.origin == cell and _has_device_trait(occ, PUMP_TRAIT):
+				var card: BlockDefinition = _catalog.get(occ.block_type)
+				if card != null and card.power_draw >= 1:
+					return float(card.power_draw)
+				return 1.0
+	var ld: BlockDefinition = _loads.get(cell)
+	if ld != null and ld.power_draw >= 1:
+		return float(ld.power_draw)
+	return 1.0
+
+
+func _recalc_pump_design_load() -> void:
+	_pump_design_load = 0.0
+	for compartment: Compartment in _compartments:
+		if compartment.effective_pump_count <= 0 or compartment.effective_pump_cell.x < 0:
+			continue
+		_pump_design_load += _pump_power_draw_at(compartment.effective_pump_cell)
+
+
+## 只读查询：全船水泵设计负载 D（与是否有水、跳闸、闲置电器无关）。
+func get_pump_design_load() -> float:
+	return _pump_design_load
+
+
+## 注入排水分流上下文（难度、高潮夜、无尽模式）；昼夜状态由 FloodSystem._phase 实时判定。
+func configure_pump_group_context(difficulty_id: String, is_climax: bool, is_endless: bool) -> void:
+	if _pg_difficulty_id == difficulty_id and _pg_climax == is_climax and _pg_endless == is_endless:
+		return
+	_pg_difficulty_id = difficulty_id
+	_pg_climax = is_climax
+	_pg_endless = is_endless
+	if _grid != null:
+		_publish_flood()
+
+
+func is_pump_group_diversion_active() -> bool:
+	if _phase != GameCycle.Phase.NIGHT:
+		return false
+	var rules: Dictionary = _get_ship_physics_rules().get("pump_group_load", {})
+	var exempt: Array = rules.get("exempt_difficulty_ids", ["easy"])
+	if exempt.has(_pg_difficulty_id):
+		return false
+	var diff_list: Array = rules.get("difficulty_ids", ["lunatic"])
+	if diff_list.has(_pg_difficulty_id):
+		return true
+	if _pg_climax and bool(rules.get("apply_on_climax", true)):
+		return true
+	if _pg_endless and bool(rules.get("apply_on_endless", true)):
+		return true
+	return false
+
+
+## 排水分流倍率 G(D, A) = 1 / (1 + factor * A * max(0, D - free_power_draw))。
+## force_active 传 1 可强制按高压夜口径估算（供白昼建造预览提示），-1 为当前实时上下文。
+func get_pump_diversion_multiplier_for_load(design_load: float, force_active: int = -1) -> float:
+	var rules: Dictionary = _get_ship_physics_rules().get("pump_group_load", {})
+	var free_draw := float(rules.get("free_power_draw", 6))
+	var factor := float(rules.get("excess_draw_factor", 0.15))
+	var active := is_pump_group_diversion_active() if force_active < 0 else force_active == 1
+	var a_val := 1.0 if active else 0.0
+	return 1.0 / (1.0 + factor * a_val * maxf(0.0, design_load - free_draw))
+
+
+func get_pump_group_diversion_multiplier() -> float:
+	return get_pump_diversion_multiplier_for_load(_pump_design_load)
 
 
 ## 确定性「液面连通水盆 + 高位溢流」结算：
@@ -2440,19 +2524,32 @@ func is_compartment_surge_tripped(compartment_id: int) -> bool:
 	return false
 
 
-## 通用几何查询：分舱内是否至少存在 1 格甲板上方没有相邻室内甲板遮挡（露天顶棚）。
-func is_compartment_roof_exposed(compartment_id: int) -> bool:
+## 通用几何查询：分舱独立露天水平列数 u_j（按列 x 去重，贯通多层舱同一列只按顶层计一次）。
+func get_compartment_exposed_columns(compartment_id: int) -> int:
 	if _grid == null:
-		return false
+		return 0
 	var compartment: Compartment = get_compartment_by_id(compartment_id)
 	if compartment == null or compartment.column_spans.is_empty():
-		return false
+		return 0
+	var count := 0
 	for col_var: Variant in compartment.column_spans.keys():
 		var col_x: int = int(col_var)
 		var span: Vector2i = compartment.column_spans[col_var] as Vector2i
 		if not _is_column_covered_above(col_x, span.x):
-			return true
-	return false
+			count += 1
+	return count
+
+
+func get_total_exposed_roof_columns() -> int:
+	var total := 0
+	for compartment: Compartment in _compartments:
+		total += get_compartment_exposed_columns(compartment.id)
+	return total
+
+
+## 通用几何查询：分舱内是否至少存在 1 个上方没有相邻室内甲板遮挡的露天水平列。
+func is_compartment_roof_exposed(compartment_id: int) -> bool:
+	return get_compartment_exposed_columns(compartment_id) > 0
 
 
 func _is_column_covered_above(col_x: int, top_row: int) -> bool:
@@ -2489,16 +2586,28 @@ func clear_exposed_roof_inflows() -> void:
 		_publish_flood()
 
 
-## 只读查询：指定分舱当前生效的露天顶棚暴雨进水速率（原始水量/秒）。
+## 只读查询：指定分舱当前露天顶棚暴雨进水速率（4 列标定百分点/秒；乘 VOL_PER_PCT 得格/秒实体积流量）。
+## Q_rain = 0.08 * (u_j / reference_exposed_columns) * sum(max(r_s, 0)) 格/秒。
 func get_exposed_roof_inflow_rate(compartment_id: int) -> float:
 	if _phase != GameCycle.Phase.NIGHT or _exposed_roof_inflow_sources.is_empty():
 		return 0.0
-	if not is_compartment_roof_exposed(compartment_id):
+	var exposed_cols := get_compartment_exposed_columns(compartment_id)
+	if exposed_cols <= 0:
 		return 0.0
 	var total: float = 0.0
 	for val: Variant in _exposed_roof_inflow_sources.values():
 		total += maxf(float(val), 0.0)
-	return total
+	var rules: Dictionary = _get_ship_physics_rules().get("roof_rain", {})
+	var ref_cols := maxf(1.0, float(rules.get("reference_exposed_columns", 4)))
+	return total * (float(exposed_cols) / ref_cols)
+
+
+## 全船当前露天雨水实体积进水速率（格/秒，与 advance 注入体积同源）。
+func get_exposed_roof_rain_vol_per_sec() -> float:
+	var raw_sum := 0.0
+	for compartment: Compartment in _compartments:
+		raw_sum += get_exposed_roof_inflow_rate(compartment.id)
+	return VOL_PER_PCT * raw_sum
 
 
 ## 局部电磁脉冲跳闸接口：在指定有电分舱触发跳闸，严格尊重合闸后 15s 过载保护缓冲期。
@@ -2560,6 +2669,27 @@ func get_effective_pump_efficiency_multiplier() -> float:
 	return clampf(_stat_modifiers.evaluate(1.0, &"pump_efficiency"), 0.0, MAX_PUMP_EFFICIENCY_MULT)
 
 
+## 只读汇总：全部拥有生效泵分舱的设施泵效范围（与实际排水同源，不含船舷排水分流 G）。
+## 全船无生效泵时回退全船级基础倍率，effective_pump_count 为 0。
+func get_effective_pump_facility_efficiency_summary() -> Dictionary:
+	var base_mult := get_effective_pump_efficiency_multiplier()
+	var min_mult := base_mult
+	var max_mult := base_mult
+	var effective_count := 0
+	for comp: Compartment in _compartments:
+		if comp.effective_pump_count <= 0 or comp.effective_pump_cell.x < 0 or not is_pump_cell_effective(comp.effective_pump_cell):
+			continue
+		var mult := get_compartment_pump_efficiency_multiplier(comp.id, comp.effective_pump_cell)
+		if effective_count == 0:
+			min_mult = mult
+			max_mult = mult
+		else:
+			min_mult = minf(min_mult, mult)
+			max_mult = maxf(max_mult, mult)
+		effective_count += comp.effective_pump_count
+	return {"min_mult": min_mult, "max_mult": max_mult, "effective_pump_count": effective_count}
+
+
 ## 只读查询：指定分舱当前生效泵的效率倍率（基础 1.0，按泵实际所在楼层叠加楼层泵栈后再叠分舱泵栈，上限 1.55×）。
 func get_compartment_pump_efficiency_multiplier(compartment_id: int, pump_cell: Vector2i = Vector2i(-1, -1)) -> float:
 	if compartment_id < 0:
@@ -2589,6 +2719,8 @@ func get_compartment_effective_pump_drain_rate(compartment_id: int) -> float:
 	if compartment.effective_pump_cell.x < 0 or not is_pump_cell_effective(compartment.effective_pump_cell):
 		return 0.0
 	var eff_mult: float = get_compartment_pump_efficiency_multiplier(compartment_id, compartment.effective_pump_cell)
+	# 船舷排水分流为独立后乘区：在泵效钳制 [0, 1.55] 之后统一乘一次，绝不混入加法/MULT 泵效栈。
+	eff_mult *= get_pump_group_diversion_multiplier()
 	var pump: BlockDefinition = _loads.get(compartment.effective_pump_cell)
 	var rate := pump.pump_rate_mult if pump != null else 1.0
 	return get_value("pump_drain_rate") * rate * float(compartment.effective_pump_count) * eff_mult
@@ -3667,6 +3799,8 @@ func set_phase(new_phase: int) -> void:
 		rebuild_topology()
 	elif new_phase == GameCycle.Phase.SUMMARY:
 		apply_dawn_settlement()
+	else:
+		_publish_flood()
 
 
 func get_phase() -> int:

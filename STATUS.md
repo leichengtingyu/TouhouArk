@@ -1,3 +1,11 @@
+## 第 21 棒 · 21a-2b：定点补修（账本第 8 行分舱泵效 + 3 处预测/账本边界 + 驱动定点补验，待制作人签收，未 commit）
+1. 分支纪律：分支 `v0.2-system-overhaul`，HEAD 保持 `c738494`，未 commit/push/tag、未合 master、未 `--import`，未改美术/ArtStaging/正式存档，平衡参数与核心物理公式零改动。
+2. 本轮生产改动（生产 `.gd` 共 3 个；21a-2 累计相对 HEAD 为 8 个）：`core/flood_system.gd`（新增 `get_effective_pump_facility_efficiency_summary()`）、`scenes/hud_ledger.gd`（第 8 行显示分舱泵效单值/区间并独立 G 与综合效率；第 20 行低产出维修封顶对齐真实逐笔累计）、`scenes/build_controller.gd`（带水扩拆按真实水量÷新格容算湿吃水档、拆泵冗余接替按真实顺位重算 D/G 软预览）；另修 `tests/diag_v02_baton21_baseline.gd` 的 `events_today` 重复递增。
+3. 测试与快照：`tests/test_baton21a2_stability_selfcheck.gd` 补强 13 项断言至 46/46（P1-01 泵效账本、S08 真实 CrewSystem AI 分流翻转选舱、S15 异跨报价、S17 paid=0 退款、S07/S18/S20 各边界）；`docs/ROSETTA_SNAPSHOT.md` 真实 Python 导出（`test_scenes=56`、`anomalies=0`，`EVENTS_INDEX.tsv` 无内容差异已还原）。
+4. 验证：56/56 全量无头回归（7 并发、单测超时 360s、独立临时 APPDATA）全绿（`rc` 全 0、0 failed、0 SCRIPT/运行时 ERROR、0 新增残留进程，原始日志在 `E:/TouhouArk_v02_reports/regression_21a2b_final_56/`）；定点验收 Gate 0 全项通过，新跑 40 夜（A16 含末步真实 G min=mean=max 且 active=720/720、C_full 4、D 20）全门禁通过，B 保留 8 夜不重跑、原 C 保留对照；D 异闻实收严格对齐、怒海自动回血自然为 0，报告与合并 JSON 已刷新至 `E:/TouhouArk_v02_reports/baton21a2_acceptance_report.md`。
+5. 下一步：等待制作人最终签收与拍板（未擅自调参）。
+
+
 ## 第 21 棒 · 21a-1b 验收补修：账本动态刷新 / 分舱边界流向 / 累计舀水与 MVP / level 同源（待签收，未 commit）
 1. 分支纪律：v0.2-system-overhaul，HEAD 保持 3d2d100，在 21a-1 工作区继续补修；未 commit/push/tag，未 --import，未改进排公式与美术。
 2. 生产补修：hud_ledger 订阅 flood_updated 并 0.25s 节流刷新（释放断连）；FloodSystem.get_ship_water_flows_vol_per_sec 按舱干湿/满舱算有效流量与拒收流速；全船累计舀水=船长+全部同伴（night_feedback.get_ship_total_bailed_vol 汇总 CrewSystem.total_bail_vol_run）；船长 MVP 字典补 water_bailed_vol；Compartment.refresh_level_from_fills 统一 level 由 fills 派生。

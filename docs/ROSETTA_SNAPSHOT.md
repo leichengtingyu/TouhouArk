@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`3d2d100`
-- 完整哈希：`3d2d100b728d7d49a3dc565107914b8abd7a5f86`
-- 提交时间：`2026-12-22 13:07:35 +0800`
-- 提交说明：fix(baton21a-fix): per-cell breaker yield and natural crew slot enforcement
+- 当前 commit 短哈希：`c738494`
+- 完整哈希：`c738494ea17b33568fbb2d24076a6b2b1f8d41c9`
+- 提交时间：`2026-12-22 14:52:59 +0800`
+- 提交说明：feat(baton21a-1): unify volumetric water flow, ledger accuracy, and conservation checks
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.1.2`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.1.2`（creatordate=`2026-12-21 19:24:46 +0800`，tag 对象短哈希=`27fda9d`）
 - HEAD 指向的 tag：（无）
@@ -54,7 +54,7 @@
 | `data/events/` | 事件卡带（day_start / salvage / milestone 分层） | 203 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 99 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 55 个 test_*.tscn；58 个 .tscn 总计 |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 56 个 test_*.tscn；59 个 .tscn 总计 |
 | `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 5 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
@@ -159,7 +159,7 @@
 | `palanquin_anchor_2x1` | 圣辇船镇流锚<br>短名: 镇流锚 | 2×1 | 废料 16（卡带 cost）；奉纳玉 2 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1.0, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="murasa", required_flag="", build_tab="special"<br>被动(passive_modifiers): leak_inflow_rate MULT -0.15{scope="ship", target="flood"}<br>说明(description): 全船破洞进水速率 -15%（需村纱在船，限 1 座）<br>备注(note): 沉甸甸的圣辇船镇流铁锚：稳住船身并降低全船破洞进水速率 -15%。<br>来源: blocks_data.json#milestone_blocks |
 | `art_frame_2x1` | 装饰画框<br>短名: 画框 | 2×1 | 废料 4（卡带 cost） | 3 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["indoor"], weight=1, allows_platform_pass=true<br>traits(标签): ["art_frame", "no_ladder_overlap", "no_floor_support_required", "no_furniture_overlap"]<br>规则: build_tab="special"<br>被动(passive_modifiers): []<br>说明(description): 室内 · 轻型可挂载收藏画作（挂载后生效词条，不阻挡通行）<br>来源: data/blocks/general/art_frame_2x1.json |
 | `gap_portal_1x1` | 隙间短距传送门<br>短名: 隙间传送门 | 1×1 | 废料 22（卡带 cost）；奉纳玉 0 | 2（max_count=2，max_per_ship 未声明） | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1.0（BlockDefinition 默认）, slot_layer=floor_solid（BlockDefinition 默认）, wall_mounted=true, weight=1, full_cell_art=true<br>traits(标签): []<br>规则: portal_link={"enabled": true, "group": "short_gap", "cooldown_sec": 1.2, "path_cost_cells": 1.0}, build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 墙挂 · 需成对建造 2 座以连通。可跨舱跨层，船长按 E 穿越，同伴自动择路。<br>来源: data/blocks/general/gap_portal_1x1.json |
-| `kappa_twin_turbopump_2x1` | 河童双联涡轮泵<br>短名: 双联泵 | 2×1 | 废料 26（卡带 cost） | —（未声明 max_per_ship / max_count） | 耗电 -2（power_draw=2）；pump_rate_mult=2.0 | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, weight=9<br>traits(标签): ["powered_pump"]<br>规则: build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 平整双格 · 排水 ×2.0 · 用电 2<br>来源: data/blocks/general/kappa_twin_turbopump_2x1.json |
+| `kappa_twin_turbopump_2x1` | 河童双联涡轮泵<br>短名: 双联泵 | 2×1 | 废料 36（卡带 cost） | —（未声明 max_per_ship / max_count） | 耗电 -2（power_draw=2）；pump_rate_mult=2.0 | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, weight=9<br>traits(标签): ["powered_pump"]<br>规则: build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 平整双格 · 排水 ×2.0 · 用电 2<br>来源: data/blocks/general/kappa_twin_turbopump_2x1.json |
 | `keel_pillar_1x2` | 雕花龙骨柱<br>短名: 龙骨柱 | 1×2 | 废料 16（卡带 cost） | —（未声明 max_per_ship / max_count） | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, weight=3, structural_support=3, span_stress_reduction=0.12, occludes_porthole=true, structure_back=true<br>traits(标签): []<br>规则: build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 单层满高 · 外缘浪压 −0.12 · 结构支撑 +3<br>来源: data/blocks/general/keel_pillar_1x2.json |
 | `lightning_vane_mast_1x1` | 避雷风向桅<br>短名: 风向桅 | 1×1 | 废料 14（卡带 cost） | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["roof", "cantilever"], weight=2, open_sky_only=true<br>traits(标签): []<br>规则: build_tab="special"<br>被动(passive_modifiers): power_trip_threshold_pct ADD 12{scope="ship", target="flood"}<br>说明(description): 露天 · 全船跳闸阈值 +12 个百分点<br>来源: data/blocks/general/lightning_vane_mast_1x1.json |
 | `outrigger_pontoon_1x1` | 外挂防浪浮筒<br>短名: 防浪浮筒 | 1×1 | 废料 12（卡带 cost） | 2 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["external_mount"], weight=1, buoyancy_bonus=14, span_stress_reduction=0.08<br>traits(标签): []<br>规则: build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 两侧外缘 · 浮力 +14 · 浪压 −0.08<br>来源: data/blocks/general/outrigger_pontoon_1x1.json |
@@ -243,7 +243,7 @@
 - `core/event_bus.gd` — `无 class_name` — 全局信号总线（Autoload 单例名：EventBus）。 约定： - 模块之间只通过这里的信号通信，不跨层直接改别人的内部状态。 - 本文件只声明信号，不放业务逻辑，也不缓存任何状态。 - phase 取值见 GameCycle.Phase；reason 取值见 GridModel.REASON_* 常量。… — 入口: 无公开顶层函数（仅信号/常量/内部类）
 - `core/event_card_registry.gd` — `EventCardRegistry` — 事件卡带读卡器（主板组件，零具体事件/天气/角色 ID 硬编码）。 职责边界： - 从 res://data/events（经 CardLoader 多文件分层加载）或单文件加载并校验标准事件卡 Schema；… — 入口: load_from_file, load_from_array, clear, register_card, register_card_for_test, validate_and_normalize_card, get_loaded_files, get_last_load_errors（+8 个其余公开函数未列）
 - `core/event_system.gd` — `EventSystem` — 通用声明式事件引擎主板（Trigger -> Condition -> Effect）。 职责边界： - 零具体事件 ID、天气 ID 或角色 ID 硬编码； - 严禁裸调全局随机函数，所有抽选使用基于 (run_seed, day, domain) 的分域 RandomNumberGenerator；… — 入口: setup, create_domain_rng, set_run_seed, resolve_option, evaluate_conditions, evaluate_condition, apply_status_effect, export_state（+24 个其余公开函数未列）
-- `core/flood_system.gd` — `FloodSystem` — 分舱内以格为体积单位。保留水电、泵和 UI 使用的满舱百分比接口。 — 入口: setup, refresh_power_distribution_if_dirty, rebuild_topology, consume_water_transfers, clear_water_transfers, consume_overflow_spills, clear_overflow_spills, add_cell_volume（+148 个其余公开函数未列）
+- `core/flood_system.gd` — `FloodSystem` — 分舱内以格为体积单位。保留水电、泵和 UI 使用的满舱百分比接口。 — 入口: setup, refresh_power_distribution_if_dirty, rebuild_topology, configure_pump_group_context, consume_water_transfers, clear_water_transfers, consume_overflow_spills, clear_overflow_spills（+157 个其余公开函数未列）
 - `core/flush_hull_layout.gd` — `FlushHullLayout` — Upper portholes dress structural cells without changing their furniture slots. — 入口: inset_windows
 - `core/furniture_space.gd` — `FurnitureSpace` — （无文件级 ## 说明） — 入口: placement_origin, check, wrong_zone_text, bounds, visual_bounds
 - `core/game_cycle.gd` — `GameCycle` — 昼夜循环状态机：DAY -> NIGHT -> SUMMARY -> DAY（day_index + 1）-> ... 职责： - 按配置时长倒计时，推进阶段并通过 EventBus 广播； - 不生成危机、不做结算内容，只回答“现在是什么阶段、还剩多久”。… — 入口: setup, set_day_timer_enabled, start, stop, advance, force_next_phase, serialize, deserialize（+4 个其余公开函数未列）
@@ -251,13 +251,13 @@
 - `core/grid_view.gd` — `GridView` — 网格的可视化层：把 GridModel 的格子类型、平台覆盖与占格数据画成色块与贴图。 职责边界： - 只读 GridModel，绝不修改格子数据；一切修改由建造交互层发起。… — 入口: setup, refresh_cells, add_block_visual, remove_block_visual, set_preview, sync_block_visual_positions, set_edge_preview, set_highlight_cells（+112 个其余公开函数未列）
 - `core/hull_reachability.gd` — `HullReachability` — 统一的船体可达性 / 修复站位判定。 规则： - 修复站位只取与目标格同层（deck_index 相同）的有效可站立格，并显式排除屋顶格，禁止隔屋顶维修； - 目标格自身若可站立（例如可通行家具脚下）也纳入站位； - 路径一律走 CrewNavigator（尊重梯子、平台、楼板开口、隔板/接缝状态），不做四邻近似；… — 入口: is_valid_repair_stand, get_repair_stand_cells, get_reachable_stand_cells, is_repair_cell_reachable, get_blocking_access_preview, get_blocking_access_warning, default_access_anchor
 - `core/legacy_cabin_layout.gd` — `无 class_name` — 旧版每三行有一行过渡格。只在读档时解码，避免把旧格型带入运行时。 — 入口: migrate_ship, migrate_actors, convert_y
-- `core/m2_deck_ops.gd` — `M2DeckOps` — 每层只有脚格和头格。结构连通、通行、积水分别查询船舱与接缝。 独立调用在操作结束时通知分舱。建造和读档事务通过 grid_changed 统一提交。 — 入口: setup, build_initial_world, place_initial_breaker_box, check_floor_toggle, toggle_floor, clear_internal_edges, find_airborne_cells, check_expand_deck（+76 个其余公开函数未列）
+- `core/m2_deck_ops.gd` — `M2DeckOps` — 每层只有脚格和头格。结构连通、通行、积水分别查询船舱与接缝。 独立调用在操作结束时通知分舱。建造和读档事务通过 grid_changed 统一提交。 — 入口: setup, build_initial_world, place_initial_breaker_box, check_floor_toggle, toggle_floor, clear_internal_edges, find_airborne_cells, check_expand_deck（+77 个其余公开函数未列）
 - `core/modifier_stack.gd` — `ModifierStack` — 轻量通用属性修饰器栈（零视图依赖、零外部节点依赖、100% 无头可测）。 职责边界： - 按 source_id + stat_key 注册、刷新、移除修饰器，绝不直接覆写数据卡基础值； - 支持 Op.ADD、Op.MULT（百分比加区乘算，如 +0.25 表示 ×1.25）、Op.OVERRIDE 三类运算；… — 入口: set_modifier, add_modifier, remove_modifier, remove_source, clear_stat, clear, tick, evaluate（+5 个其余公开函数未列）
 - `core/night_mix.gd` — `无 class_name` — v0.1.2 夜间分层融色（night_mix）单一真源：集中式档位映射表 + 有限份共享 ShaderMaterial 缓存。… — 入口: apply_to_canvas_item, clear_material_cache, read_night_mix, get_material, get_cached_material_count, level_for_definition, level_for_meta, level_for_cell_art_key
 - `core/portal_network.gd` — `PortalNetwork` — 从占格与卡片重建有向边。分组恰好有两个可用端点时才形成一对。 — 入口: setup, refresh, has_endpoint, partner_at, preview_partner, preview_partner_excluding, navigation_edges, cooldown_at（+1 个其余公开函数未列）
 - `core/save_manager.gd` — `无 class_name` — 正式槽位的版本、校验和文件替换。沙盒负责何时允许存取。 — 入口: write, read, valid_exclusive_locks
 - `core/scrap_economy.gd` — `ScrapEconomy` — 废料经济：M2 的建造货币。 职责边界： - 只管余额与收支，每次变化都通过 EventBus.scrap_changed 广播，界面自己订阅刷新。 - 夜间奖励不直接找危机系统，而是订阅 EventBus 的既有信号（修好 / 过夜）， 与危机系统保持解耦。 — 入口: setup, add_spirit_jade, set_shared_modifier_stack, add_scrap, serialize, deserialize, export_snapshot, restore_snapshot（+14 个其余公开函数未列）
-- `core/ship_physics.gd` — `ShipPhysics` — （无文件级 ## 说明） — 入口: configure, rebuild, set_sink_pressure_mult, update_water, get_hull_height_px, get_max_sink_px, get_sink_pressure_mult, get_support_config（+16 个其余公开函数未列）
+- `core/ship_physics.gd` — `ShipPhysics` — （无文件级 ## 说明） — 入口: configure, rebuild, compute_dry_metrics, set_sink_pressure_mult, update_water, get_block_weight, get_dry_weight, get_reserve_buoyancy（+29 个其余公开函数未列）
 - `core/synergy_system.gd` — `SynergySystem` — 只保存卡表和派生状态。名单、阶段和分舱拓扑变化后按来源重建。 — 入口: load_cards, clear_effects, rebuild, tag_text, synergy_names_for_card, all_synergy_text
 - `core/voyage.gd` — `无 class_name` — （无文件级 ## 说明） — 入口: set_difficulty, tick, export_state, import_state, target, interval, finale, climax（+4 个其余公开函数未列）
 - `core/weather_card_registry.gd` — `WeatherCardRegistry` — 夜间灾害天气卡带读卡器（主板组件，零具体天气/角色硬编码）。 职责边界： - 从 data/weather_cards.json 加载并校验标准天气卡 Schema； - 对 chips 行为芯片执行严格白名单与参数类型校验，自动剔除非法芯片与非法权重卡片；… — 入口: load_from_file, load_from_array, clear, register_card, register_card_for_test, validate_and_normalize_card, is_allowed_chip_type, get_card（+4 个其余公开函数未列）
@@ -284,7 +284,7 @@
 - `scenes/sandbox_mvp.gd` — `无 class_name` — M1 白盒测试场景：两层船舱网格 + 白昼建造 + 黑夜危机救火 + 顶部 HUD。 运行：编辑器按 F5（project.godot 已把本场景设为 run/main_scene）。… — 入口: 无公开顶层函数（仅信号/常量/内部类）
 - `scenes/voyage_session.gd` — `无 class_name` — Coordinates the formal slot, launch flow and navigation for one sandbox. — 入口: setup, save_formal, load_formal, start_new_voyage, has_navigation, is_navigation_open, can_manage_formal_save, formal_slot（+8 个其余公开函数未列）
 - `scenes/event_modal.gd` — `EventModal` — P 社风格独立事件弹窗 UI（独立 Control 子节点，不堆进 hud.gd）。 职责边界： - 订阅 EventBus.event_modal_opened / event_modal_closed 自动显隐并渲染事件卡带； - 全屏半透明遮罩（MOUSE_FILTER_STOP）吞掉底层鼠标点击与滚轮，并在 _input 截断除 F3 外按键；… — 入口: setup, set_whitebox_mode, rebuild_illustration_index, is_whitebox_mode, has_paper_panel_style, is_modal_visible, get_title_text, is_dispatch_source_badge_visible（+14 个其余公开函数未列）
-- `scenes/build_controller.gd` — `BuildController` — 建造交互：M1 的家具放置/拆除 + M2 的动态扩建（横向扩建 / 架梯 / 楼板 / 薄墙 / 加盖上层 / 高架平台）与白昼无损拆除。 职责边界： - 只在 GameCycle.Phase.DAY 生效；黑夜禁止建造与拆除，也不扣废料。 - 放置前一律走合法性校验；非法时不改数据，只广播 placement_rejected。… — 入口: setup, register_block_meta, setup_m2, export_refunded_segment_ids, restore_refunded_segment_ids, refresh_preview_after_undo, set_phase, set_mode（+39 个其余公开函数未列）
+- `scenes/build_controller.gd` — `BuildController` — 建造交互：M1 的家具放置/拆除 + M2 的动态扩建（横向扩建 / 架梯 / 楼板 / 薄墙 / 加盖上层 / 高架平台）与白昼无损拆除。 职责边界： - 只在 GameCycle.Phase.DAY 生效；黑夜禁止建造与拆除，也不扣废料。 - 放置前一律走合法性校验；非法时不改数据，只广播 placement_rejected。… — 入口: setup, register_block_meta, setup_m2, export_refunded_segment_ids, restore_refunded_segment_ids, refresh_preview_after_undo, set_phase, set_mode（+40 个其余公开函数未列）
 - `scenes/hud.gd` — `SandboxHud` — 顶部 HUD：天数 / 阶段 / 倒计时 / 当前选中方块 / 船体 / 状态栏 / 废料 / M2 建造工具栏。 只读展示 + 工具栏按钮，不直接改网格数据；阶段切换走 GameCycle.force_next_phase()。 状态栏优先级：结算阶段的夜间战报 > 建造提示。… — 入口: setup, refresh_now, refresh_build_quotes, set_selected_block, sync_build_mode, set_dawn_flood_summary, refresh_day_actions, refresh_crew_dispatch（+120 个其余公开函数未列）
 - `scenes/hud_day_actions.gd` — `HudDayActions` — 白昼硬封顶行动点（AP）外挂面板（M3 Step 2b）。 职责边界： - 仅在 GameCycle.Phase.DAY 显示，NIGHT / SUMMARY 自动隐藏； - 定位在右下角镜头胶囊正上方安全区，严格避开顶栏、工具栏、左下同伴头像条与右下镜头胶囊； - 原地刷新按钮文案与 disabled 状态，绝不销毁重建按钮节点；按钮内部无遮挡子节点。 — 入口: refresh_state, get_salvage_button, get_prayer_button, get_dispatch_button, is_dispatch_entry_visible, get_dispatch_entry_text, get_dispatch_entry_tooltip, get_ap_text（+1 个其余公开函数未列）
 - `scenes/hud_ledger.gd` — `无 class_name` — 第 10C 棒：HUD 透明「船况数值账本」（7 组 28 行）。 严格遵循 docs/overnight_audit_9c_10_balance.md §4.8，只“读”不“算”，不引入任何新结算。… — 入口: setup, toggle_expanded, set_expanded, refresh_now, is_expanded, get_toggle_button, get_panel, get_cached_rows（+1 个其余公开函数未列）
@@ -312,9 +312,9 @@
 | `milestone/core` | 3 |
 | `milestone/crew_unlock` | 21 |
 
-## 8. 测试清单（`tests/test_*.tscn`，55 个）
+## 8. 测试清单（`tests/test_*.tscn`，56 个）
 
-脚本枚举：`tests/test_*.tscn` = 55 个；`tests/*.tscn` 总计 = 58 个；非 `test_` 前缀的诊断场景 = `diag_balance_sandbox.tscn`、`diag_v02_baton21_baseline.tscn`、`v012_night_showcase.tscn`。
+脚本枚举：`tests/test_*.tscn` = 56 个；`tests/*.tscn` 总计 = 59 个；非 `test_` 前缀的诊断场景 = `diag_balance_sandbox.tscn`、`diag_v02_baton21_baseline.tscn`、`v012_night_showcase.tscn`。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -329,6 +329,7 @@
 | `tests/test_baton15_balance_waterpower_selfcheck.tscn` | `tests/test_baton15_balance_waterpower_selfcheck.gd` | 存在 |
 | `tests/test_baton16_hull_surge_filter_selfcheck.tscn` | `tests/test_baton16_hull_surge_filter_selfcheck.gd` | 存在 |
 | `tests/test_baton21a1_volume_selfcheck.tscn` | `tests/test_baton21a1_volume_selfcheck.gd` | 存在 |
+| `tests/test_baton21a2_stability_selfcheck.tscn` | `tests/test_baton21a2_stability_selfcheck.gd` | 存在 |
 | `tests/test_baton21a_fix_selfcheck.tscn` | `tests/test_baton21a_fix_selfcheck.gd` | 存在 |
 | `tests/test_baton2_selfcheck.tscn` | `tests/test_baton2_selfcheck.gd` | 存在 |
 | `tests/test_baton3_selfcheck.tscn` | `tests/test_baton3_selfcheck.gd` | 存在 |
@@ -384,7 +385,7 @@
 | 设施 | 39 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, signature=21 |
 | 事件 | 224 | 203 个 JSON；重复 id 0 条 |
 | 图鉴 | 99 | enabled 99；webp 99；manifest 99 |
-| 测试场景 | 55 | `tests/test_*.tscn` 枚举 |
+| 测试场景 | 56 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 

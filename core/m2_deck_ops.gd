@@ -814,8 +814,8 @@ func get_removal_info(cell: Vector2i) -> Dictionary:
 		info["type"] = REMOVE_FURNITURE
 		info["reason"] = OK
 		info["cost"] = _furniture_cost(target.block_type)
-		# 实付优先（-1 旧档哨兵回退卡表原价）；合法实付 0 按 0 退。
-		info["refund"] = target.paid_scrap if target.paid_scrap >= 0 else get_furniture_refund(target.block_type)
+		# 实付优先（-1 旧档哨兵回退历史基准或卡表原价）；合法实付 0 按 0 退。
+		info["refund"] = get_instance_furniture_refund(target, target.block_type)
 		info["occupant_ids"] = [target.id]
 		return info
 
@@ -955,6 +955,29 @@ func apply_remove_at(cell: Vector2i, notify := true) -> Dictionary:
 ## 家具拆除的返还额（100%）。
 func get_furniture_refund(block_type: StringName) -> int:
 	return int(floor(float(_furniture_cost(block_type))))
+
+
+static var _legacy_refund_cache: Dictionary = {}
+
+
+func _legacy_refund_baseline() -> Dictionary:
+	if physics != null and physics.config.get("legacy_refund_baseline") is Dictionary:
+		return physics.config["legacy_refund_baseline"]
+	if _legacy_refund_cache.is_empty():
+		var rules: Dictionary = ConfigLoader.load_dict("res://data/ship_physics_config.json")
+		_legacy_refund_cache = rules.get("legacy_refund_baseline", {}) if rules.get("legacy_refund_baseline") is Dictionary else {}
+	return _legacy_refund_cache
+
+
+## 实例退款统一口径：有 paid_scrap（含 0）按实付退；极旧无 paid_scrap 哨兵回退集中配置的历史退款基准。
+func get_instance_furniture_refund(occ: GridModel.Occupant, block_type: StringName) -> int:
+	if occ != null and occ.paid_scrap >= 0:
+		return occ.paid_scrap
+	var baseline := _legacy_refund_baseline()
+	var key := String(block_type)
+	if baseline.has(key):
+		return maxi(0, int(baseline[key]))
+	return get_furniture_refund(block_type)
 
 
 # —— 可建位置（视图高亮用）——

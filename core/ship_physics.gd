@@ -32,6 +32,18 @@ var _dry_weight := 0.0
 ## 难度「吃水沉没压力」相对倍率。1.0 时与旧基线逐位一致；只放大/压低淹水吃水占比，
 ## 不改 draft_sink 的动态下沉像素封顶。
 var sink_pressure_mult := 1.0
+## 1 起始楼层号 -> 该层干重 M_f（含甲板列重 2*n_f 与设施分摊重，跨层浮点均摊）。
+var floor_masses: Dictionary = {}
+var dry_overload_extra := 0.0
+var high_load_draft_extra := 0.0
+## 高空载荷力矩 J 与归一化高空指标 H。
+var high_load_moment := 0.0
+var high_load_ratio := 0.0
+## 平均重心高度 Z 与稳性状态标签。
+var center_of_gravity_z := 0.0
+var stability_label := "重心平稳"
+## 未经难度沉没压力修正的真实全船积水占比（体积/总格容，与倾覆口径一致）。
+var real_water_fraction := 0.0
 
 
 # 将可建列换成含两侧舷窗的网格。M1/M2 独立旧场景仍可按原布局装配。
@@ -52,7 +64,14 @@ func surcharge(columns: Array[int], column: int) -> int:
 	if columns.is_empty() or (column >= columns.front() and column <= columns.back()):
 		return 0
 	var span := maxi(columns.back(), column) - mini(columns.front(), column) + 1
-	return maxi(0, span - int(config.span_stress.safe_span_width)) * int(config.span_stress.extra_scrap_per_cell)
+	var stress: Dictionary = config.span_stress
+	var e := maxi(0, span - int(stress.safe_span_width))
+	var raw_sd: Variant = config.get("span_discount", {})
+	var sd: Dictionary = raw_sd if raw_sd is Dictionary else {}
+	var steps := maxi(0, int(sd.get("full_surcharge_steps", 2)))
+	var per_extra := int(stress.extra_scrap_per_cell)
+	var later_extra := maxi(0, int(sd.get("later_extra_scrap_per_cell", 1)))
+	return mini(e, steps) * per_extra + maxi(0, e - steps) * later_extra
 
 
 # 船体结构改变时重新归类。贯通中庭按一个水密舱处理。
@@ -73,15 +92,22 @@ func rebuild(grid: GridModel, ops: M2DeckOps, rooms: Array, stack: ModifierStack
 		_dry_weight += columns.size() * float(draft.deck_column_weight)
 	var flotation := 0.0
 	var relief := 0.0
+	floor_masses.clear()
+	for deck in ops.get_decks():
+		var cols: Array[int] = ops.get_built_columns(deck.index)
+		if not cols.is_empty():
+			floor_masses[deck.index + 1] = float(cols.size()) * float(draft.deck_column_weight)
 	for block in grid.get_all_occupants():
 		var card: BlockDefinition = catalog.get(block.block_type)
-		var weight := float(draft.block_weights.get(String(block.block_type), draft.default_block_weight))
+		var weight := get_block_weight(card, block.block_type)
 		if card != null:
-			if card.weight >= 0:
-				weight = card.weight
 			flotation += card.buoyancy_bonus
 			relief += card.span_stress_reduction
 		_dry_weight += weight
+		var shares := get_occupant_floor_shares(block.origin, block.size, block.row_step, card, weight, ops)
+		for f_key: Variant in shares.keys():
+			var f_num := int(f_key)
+			floor_masses[f_num] = float(floor_masses.get(f_num, 0.0)) + float(shares[f_key])
 	total_buoyancy = ops.get_built_columns(0).size() * float(draft.base_buoyancy_per_hull_cell) + flotation
 	width = maxi(right - left + 1, 0)
 	_rebuild_draft_sink(grid)
@@ -103,7 +129,188 @@ func rebuild(grid: GridModel, ops: M2DeckOps, rooms: Array, stack: ModifierStack
 				break
 	tier = {}
 	_rebuild_structural_support(grid, ops, catalog)
+	_refresh_dry_stability()
 	update_water(rooms, stack)
+
+
+func get_block_weight(card: BlockDefinition, block_type: StringName) -> float:
+	var draft: Dictionary = config.buoyancy_draft
+	var weight := float(draft.block_weights.get(String(block_type), draft.default_block_weight))
+	if card != null and card.weight >= 0.0:
+		weight = card.weight
+	return weight
+
+
+func get_dry_weight() -> float:
+	return _dry_weight
+
+
+func get_reserve_buoyancy() -> float:
+	return total_buoyancy
+
+
+func get_buoyancy_margin() -> float:
+	return total_buoyancy - _dry_weight
+
+
+func get_floor_masses() -> Dictionary:
+	return floor_masses.duplicate(true)
+
+
+func get_center_of_gravity() -> float:
+	return center_of_gravity_z
+
+
+func get_high_load_moment() -> float:
+	return high_load_moment
+
+
+func get_high_load_ratio() -> float:
+	return high_load_ratio
+
+
+func get_stability_label() -> String:
+	return stability_label
+
+
+func get_stability_advice() -> String:
+	if stability_label == "重心平稳":
+		return "高层载荷处于安全力矩内，继续保持重物靠下放"
+	return "建议下放重机/重型设施到一/二层、加宽底层或安装浮筒，可降低重心与干吃水"
+
+
+func _vertical_stability_config() -> Dictionary:
+	var raw: Variant = config.get("vertical_stability", {})
+	return raw if raw is Dictionary else {}
+
+
+func _dry_overload_config() -> Dictionary:
+	var raw: Variant = config.get("dry_overload", {})
+	return raw if raw is Dictionary else {}
+
+
+func _nearest_deck(ops: M2DeckOps, row: int) -> M2DeckOps.DeckInfo:
+	if ops == null:
+		return null
+	var best: M2DeckOps.DeckInfo = null
+	var best_dist := 1 << 30
+	for d: M2DeckOps.DeckInfo in ops.get_decks():
+		var dist := absi(d.floor_row - row)
+		if dist < best_dist or (dist == best_dist and best != null and d.index > best.index):
+			best = d
+			best_dist = dist
+	return best
+
+
+func _resolve_floor_number(ops: M2DeckOps, row: int) -> int:
+	if ops == null:
+		return 1
+	var deck: M2DeckOps.DeckInfo = ops.get_deck_at_row(row)
+	if deck != null:
+		return deck.index + 1
+	var nearest := _nearest_deck(ops, row)
+	return (nearest.index + 1) if nearest != null else 1
+
+
+## 计算单个实例设施在各 1 起始楼层的重量分摊份额（跨层浮点均摊，末层补残差保证份额总和严格等于 weight）。
+func get_occupant_floor_shares(occ_origin: Vector2i, occ_size: Vector2i, row_step: int, card: BlockDefinition, weight: float, ops: M2DeckOps) -> Dictionary:
+	var result: Dictionary = {}
+	var is_cross := row_step < 0 or (card != null and card.span_decks)
+	if is_cross and ops != null:
+		var floors: Array[int] = []
+		var step := row_step if row_step != 0 else -1
+		for dy in range(maxi(1, occ_size.y)):
+			var fn := _resolve_floor_number(ops, occ_origin.y + dy * step)
+			if not floors.has(fn):
+				floors.append(fn)
+		floors.sort()
+		if floors.size() >= 2:
+			var share := weight / float(floors.size())
+			var acc := 0.0
+			for i in range(floors.size() - 1):
+				result[floors[i]] = share
+				acc += share
+			result[floors[floors.size() - 1]] = weight - acc
+			return result
+	var single_floor := _resolve_floor_number(ops, occ_origin.y)
+	if ops != null:
+		var is_roof := ops.is_roof_cell(occ_origin)
+		var roof_only := card != null and card.placement_zone.has("roof") and not card.placement_zone.has("indoor")
+		if is_roof or roof_only:
+			var support: M2DeckOps.DeckInfo = ops.get_top_built_deck(occ_origin.x)
+			if support == null:
+				for d: M2DeckOps.DeckInfo in ops.get_decks():
+					if d.floor_row > occ_origin.y and (support == null or d.floor_row < support.floor_row):
+						support = d
+			if support != null:
+				single_floor = support.index + 2
+			else:
+				single_floor += 1
+	result[single_floor] = weight
+	return result
+
+
+## 纯函数稳性指标计算：供正式 rebuild 与建造/搬移/拆除预览共用同一公式真源。
+func compute_dry_metrics(p_floor_masses: Dictionary, dry_weight: float, reserve_buoyancy: float, flood_frac_for_tier: float = -1.0) -> Dictionary:
+	var draft: Dictionary = config.buoyancy_draft
+	var vs := _vertical_stability_config()
+	var od := _dry_overload_config()
+	var free_floor := float(vs.get("free_floor_count", 2))
+	var free_high := float(vs.get("free_high_load_ratio", 0.75))
+	var warn_high := float(vs.get("warning_high", 1.25))
+	var warn_severe := float(vs.get("warning_severe", 2.0))
+	var j_val := 0.0
+	var z_num := 0.0
+	for f_key: Variant in p_floor_masses.keys():
+		var fv := float(int(f_key))
+		var mv := float(p_floor_masses[f_key])
+		j_val += mv * maxf(0.0, fv - free_floor)
+		z_num += fv * mv
+	var denom_b := maxf(1.0, reserve_buoyancy)
+	var h_val := j_val / denom_b
+	var z_val := z_num / maxf(1.0, dry_weight)
+	var label := "重心平稳"
+	if h_val > warn_severe:
+		label = "高层过重"
+	elif h_val > warn_high:
+		label = "头重脚轻"
+	elif h_val > free_high:
+		label = "重心偏高"
+	var q := dry_weight / denom_b
+	var r_base := lerpf(float(draft.dry_ratio_min), float(draft.dry_ratio_limit), q / (1.0 + q))
+	var free_load := float(od.get("free_load_ratio", 1.0))
+	var dw := float(od.get("overload_draft_per_ratio", 0.10)) * maxf(0.0, q - free_load)
+	var dh := float(vs.get("high_load_draft_per_ratio", 0.12)) * maxf(0.0, h_val - free_high)
+	var max_dry := float(od.get("max_dry_draft_ratio", 0.90))
+	var r_dry := minf(max_dry, r_base + dw + dh)
+	var wet_ratio := lerpf(r_dry, float(draft.full_flood_ratio), flood_frac_for_tier) if flood_frac_for_tier >= 0.0 else r_dry
+	return {
+		"q": q, "r_base": r_base, "dw": dw, "dh": dh, "r_dry": r_dry,
+		"J": j_val, "H": h_val, "Z": z_val, "label": label,
+		"load_ratio": wet_ratio, "tier_label": get_tier_label_for_ratio(wet_ratio),
+	}
+
+
+func get_tier_label_for_ratio(ratio: float) -> String:
+	var draft: Dictionary = config.buoyancy_draft
+	var label := ""
+	if not draft.tiers.is_empty():
+		label = str(draft.tiers[0].label)
+	for entry: Dictionary in draft.tiers:
+		if ratio >= float(entry.min_ratio):
+			label = str(entry.label)
+	return label
+
+
+func _refresh_dry_stability() -> void:
+	var m := compute_dry_metrics(floor_masses, _dry_weight, total_buoyancy)
+	dry_draft_ratio = float(m["r_dry"])
+	dry_overload_extra = float(m["dw"])
+	high_load_draft_extra = float(m["dh"])
+	high_load_moment = float(m["J"])
+	high_load_ratio = float(m["H"])
+	center_of_gravity_z = float(m["Z"])
+	stability_label = str(m["label"])
 
 
 ## 最大下沉量 = clamp(实际船体总高度 × 配置比例, 最小/最大像素封顶)。
@@ -252,9 +459,8 @@ func update_water(rooms: Array, stack: ModifierStack) -> void:
 		full_water_weight += capacity
 		water_weight += capacity * room.level / 100.0
 	total_weight = _dry_weight + water_weight
-	var dry_load := _dry_weight / maxf(1.0, total_buoyancy)
-	dry_draft_ratio = lerpf(draft.dry_ratio_min, draft.dry_ratio_limit, dry_load / (1.0 + dry_load))
 	var raw_flood_fraction: float = water_weight / maxf(0.001, full_water_weight)
+	real_water_fraction = clampf(raw_flood_fraction, 0.0, 1.0)
 	if not is_equal_approx(sink_pressure_mult, 1.0):
 		raw_flood_fraction *= sink_pressure_mult
 	flood_fraction = clampf(raw_flood_fraction, 0.0, 1.0)

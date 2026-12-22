@@ -517,6 +517,14 @@ func _apply_difficulty_runtime() -> void:
 			_ops.physics.update_water(_flood.get_compartments(), _flood.get_stat_modifier_stack())
 	if _hud != null:
 		_hud.set_difficulty(id)
+	_sync_pump_group_context()
+
+
+func _sync_pump_group_context() -> void:
+	if _flood == null or voyage == null:
+		return
+	var day: int = _cycle.day_index if _cycle != null else 1
+	_flood.configure_pump_group_context(voyage.difficulty_id, voyage.climax(day), voyage.voyage_mode == "endless")
 
 
 ## 主沙盒运行态由 CameraRig 统一接管视口适配与缩放，GridView 与 HazardManager 保持 1:1 世界坐标。
@@ -1801,6 +1809,7 @@ func _sync_voyage() -> void:
 	# MULT 接收相对增量。普通夜不注册空修饰器。
 	if night and voyage.pressure(day) != 1.0:
 		_hazards.set_stat_modifier(&"voyage", &"spawn_rate_multiplier", ModifierStack.Op.MULT, voyage.pressure(day) - 1.0)
+	_sync_pump_group_context()
 
 
 func _finish(state: String, reason: String) -> void:

@@ -770,6 +770,9 @@ func _update_preview_at_cell(cell: Vector2i, picked_edge: StringName = &"") -> v
 	var power_warning: String = String(preview.get("power_warning", ""))
 	if not power_warning.is_empty():
 		warning_text = power_warning if warning_text.is_empty() else "%s · %s" % [warning_text, power_warning]
+	var stability_warning: String = String(preview.get("stability_warning", ""))
+	if not stability_warning.is_empty():
+		warning_text = stability_warning if warning_text.is_empty() else "%s · %s" % [warning_text, stability_warning]
 	_emit_access_warning(warning_text)
 
 
@@ -808,6 +811,7 @@ func get_preview_state(cell: Vector2i, picked_edge: StringName = &"") -> Diction
 		"origin": shape["origin"],
 		"size": shape["size"],
 		"power_warning": "",
+		"stability_warning": "",
 	}
 	if _grid == null or not _grid.is_in_bounds(cell):
 		result["reason"] = GridModel.REASON_OUT_OF_BOUNDS
@@ -843,6 +847,7 @@ func get_preview_state(cell: Vector2i, picked_edge: StringName = &"") -> Diction
 	else:
 		result["state"] = PreviewState.OK
 	result["support_warning"] = get_support_preview_warning(cell)
+	result["stability_warning"] = get_stability_preview_warning(cell)
 	result["power_warning"] = get_power_preview_warning(cell)
 	var access_info: Dictionary = get_access_preview_info(cell, picked_edge) if reason == OK else {}
 	result["access_warning"] = String(access_info.get("warning", ""))
@@ -893,6 +898,242 @@ func get_support_preview_warning(cell: Vector2i) -> String:
 			if physics.get_required_support(upper_floor) > predicted_provided + 0.0001:
 				return physics.get_removed_support_warning()
 	return ""
+
+
+## 独立稳性与船舷排水分流软预览：与 support_warning 完全分离，只预警绝不阻断建造/搬移/拆除。
+func get_stability_preview_warning(cell: Vector2i) -> String:
+	if _grid == null or _ops == null or _ops.physics == null or not _grid.is_in_bounds(cell):
+		return ""
+	var physics: ShipPhysics = _ops.physics
+	var m_before := physics.compute_dry_metrics(physics.floor_masses, physics.get_dry_weight(), physics.get_reserve_buoyancy(), physics.flood_fraction)
+	var parts: Array[String] = []
+	var flood := _resolve_flood_system()
+	var d_before: float = flood.get_pump_design_load() if flood != null else 0.0
+	if _mode == BuildMode.MOVE:
+		if _move_state != MoveState.MOVE_PLACE or _move_occupant_ref == null or _move_card == null:
+			return ""
+		var dest := _move_destination_origin(cell)
+		var occ_m: GridModel.Occupant = _move_occupant_ref
+		if dest == occ_m.origin:
+			return ""
+		var weight_m := physics.get_block_weight(_move_card, occ_m.block_type)
+		var fm_m := physics.get_floor_masses()
+		var src_sh := physics.get_occupant_floor_shares(occ_m.origin, occ_m.size, occ_m.row_step, _move_card, weight_m, _ops)
+		var dst_sh := physics.get_occupant_floor_shares(dest, occ_m.size, occ_m.row_step, _move_card, weight_m, _ops)
+		for k: Variant in src_sh.keys():
+			var fn := int(k)
+			fm_m[fn] = maxf(0.0, float(fm_m.get(fn, 0.0)) - float(src_sh[k]))
+		for k2: Variant in dst_sh.keys():
+			var fn2 := int(k2)
+			fm_m[fn2] = float(fm_m.get(fn2, 0.0)) + float(dst_sh[k2])
+		var m_after_m := physics.compute_dry_metrics(fm_m, physics.get_dry_weight(), physics.get_reserve_buoyancy(), physics.flood_fraction)
+		var t_move := _preview_draft_delta_text(m_before, m_after_m)
+		if not t_move.is_empty():
+			parts.append(t_move)
+		return " · ".join(parts)
+
+	match _mode:
+		BuildMode.FURNITURE:
+			var definition := _current_definition()
+			if definition == null:
+				return ""
+			var origin := FurnitureSpace.placement_origin(_ops, cell, definition)
+			var row_step := _ops.furniture_step(definition)
+			var size := definition.occupied_size()
+			var weight := physics.get_block_weight(definition, definition.id)
+			var shares := physics.get_occupant_floor_shares(origin, size, row_step, definition, weight, _ops)
+			var fm := physics.get_floor_masses()
+			for k: Variant in shares.keys():
+				var fn := int(k)
+				fm[fn] = float(fm.get(fn, 0.0)) + float(shares[k])
+			var w_new := physics.get_dry_weight() + weight
+			var b_new := physics.get_reserve_buoyancy() + float(definition.buoyancy_bonus)
+			if definition.buoyancy_bonus > 0.0:
+				parts.append("底层浮力 +%d" % roundi(definition.buoyancy_bonus))
+			if definition.traits.has("powered_pump") and flood != null:
+				var has_pump_already := flood.has_pump_in_compartment_at(origin)
+				var draw_new := float(maxi(1, definition.power_draw))
+				var d_after := d_before + (0.0 if has_pump_already else draw_new)
+				var g_hp_b := flood.get_pump_diversion_multiplier_for_load(d_before, 1)
+				var g_hp_a := flood.get_pump_diversion_multiplier_for_load(d_after, 1)
+				if g_hp_a < g_hp_b - 0.0001:
+					parts.append("船舷排水分流，高压夜效率预计由 %.0f%% 降至 %.0f%%（增设电源只解决供电不足，减少同时投入的水泵可提高单泵效率）" % [g_hp_b * 100.0, g_hp_a * 100.0])
+				elif d_after > d_before and not has_pump_already and d_after <= _pump_free_draw_limit():
+					parts.append("水泵总功率将增至 %d，未超高压夜免分流额度" % roundi(d_after))
+			var m_after := physics.compute_dry_metrics(fm, w_new, b_new, physics.flood_fraction)
+			var t_txt := _preview_draft_delta_text(m_before, m_after)
+			if not t_txt.is_empty():
+				parts.append(t_txt)
+		BuildMode.EXPAND_DECK, BuildMode.BUILD_UPPER:
+			var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
+			if deck == null or _ops.get_built_columns(deck.index).has(cell.x):
+				return ""
+			var draft: Dictionary = physics.config.buoyancy_draft
+			var col_w := float(draft.deck_column_weight)
+			var b_add := float(draft.base_buoyancy_per_hull_cell) if deck.index == 0 else 0.0
+			var fm_e := physics.get_floor_masses()
+			var fnum := deck.index + 1
+			fm_e[fnum] = float(fm_e.get(fnum, 0.0)) + col_w
+			var cap_delta_e := _preview_water_capacity_delta(deck, cell.x, false, flood)
+			var m_after_e := physics.compute_dry_metrics(fm_e, physics.get_dry_weight() + col_w, physics.get_reserve_buoyancy() + b_add, _preview_flood_fraction_after(cap_delta_e, flood, physics))
+			if b_add > 0.0:
+				parts.append("底层浮力 +%d" % roundi(b_add))
+			var t_e := _preview_draft_delta_text(m_before, m_after_e)
+			if not t_e.is_empty():
+				parts.append(t_e)
+		BuildMode.REMOVE:
+			var info := _removal_info_at(cell)
+			var rtype := StringName(info.get("type", &""))
+			if rtype == M2DeckOps.REMOVE_FURNITURE:
+				var ids: Array = info.get("occupant_ids", [])
+				if ids.is_empty():
+					return ""
+				var occ: GridModel.Occupant = _grid.get_occupant(int(ids[0]))
+				if occ == null:
+					return ""
+				var card: BlockDefinition = _catalog.get(occ.block_type)
+				var weight_r := physics.get_block_weight(card, occ.block_type)
+				var shares_r := physics.get_occupant_floor_shares(occ.origin, occ.size, occ.row_step, card, weight_r, _ops)
+				var fm_r := physics.get_floor_masses()
+				for k: Variant in shares_r.keys():
+					var fn := int(k)
+					fm_r[fn] = maxf(0.0, float(fm_r.get(fn, 0.0)) - float(shares_r[k]))
+				var b_loss := float(card.buoyancy_bonus) if card != null else 0.0
+				if card != null and card.buoyancy_bonus > 0.0:
+					parts.append("底层浮力将减少 %d" % roundi(card.buoyancy_bonus))
+				if card != null and card.span_stress_reduction > 0.0:
+					var wave_after := _predict_wave_without_relief(card.span_stress_reduction)
+					if wave_after > physics.wave + 0.0001:
+						parts.append("外缘浪压将上升（%.2f 升至 %.2f）" % [physics.wave, wave_after])
+				if card != null and card.traits.has("powered_pump") and flood != null:
+					var d_after_r := d_before
+					var pump_draw_r := float(maxi(1, card.power_draw))
+					if flood.is_pump_cell_effective(occ.origin):
+						d_after_r = maxf(0.0, d_before - pump_draw_r + _replacement_pump_draw_after_removal(occ, flood))
+					var gr_b := flood.get_pump_diversion_multiplier_for_load(d_before, 1)
+					var gr_a := flood.get_pump_diversion_multiplier_for_load(d_after_r, 1)
+					if gr_a > gr_b + 0.0001:
+						parts.append("减少同时投入的泵后，高压夜排水分流效率预计由 %.0f%% 升至 %.0f%%" % [gr_b * 100.0, gr_a * 100.0])
+					elif gr_a < gr_b - 0.0001:
+						parts.append("接替泵投入后，高压夜排水分流效率预计由 %.0f%% 降至 %.0f%%（水泵总功率预计由 %d 变为 %d）" % [gr_b * 100.0, gr_a * 100.0, roundi(d_before), roundi(d_after_r)])
+				var m_after_r := physics.compute_dry_metrics(fm_r, physics.get_dry_weight() - weight_r, physics.get_reserve_buoyancy() - b_loss, physics.flood_fraction)
+				var t_r := _preview_draft_delta_text(m_before, m_after_r)
+				if not t_r.is_empty():
+					parts.append(t_r)
+			elif rtype == M2DeckOps.REMOVE_DECK:
+				var deck_r: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
+				if deck_r != null:
+					var draft_r: Dictionary = physics.config.buoyancy_draft
+					var cw_r := float(draft_r.deck_column_weight)
+					var b_sub := float(draft_r.base_buoyancy_per_hull_cell) if deck_r.index == 0 else 0.0
+					var fm_dr := physics.get_floor_masses()
+					var fn_dr := deck_r.index + 1
+					fm_dr[fn_dr] = maxf(0.0, float(fm_dr.get(fn_dr, 0.0)) - cw_r)
+					var cap_delta_dr := _preview_water_capacity_delta(deck_r, cell.x, true, flood)
+					var m_after_dr := physics.compute_dry_metrics(fm_dr, maxf(0.0, physics.get_dry_weight() - cw_r), maxf(0.0, physics.get_reserve_buoyancy() - b_sub), _preview_flood_fraction_after(cap_delta_dr, flood, physics))
+					var t_dr := _preview_draft_delta_text(m_before, m_after_dr)
+					if not t_dr.is_empty():
+						parts.append(t_dr)
+	return " · ".join(parts)
+
+
+func _pump_free_draw_limit() -> float:
+	if _ops != null and _ops.physics != null:
+		return float(_ops.physics.config.get("pump_group_load", {}).get("free_power_draw", 6))
+	return 6.0
+
+
+func _preview_water_capacity_delta(deck: M2DeckOps.DeckInfo, col: int, removing: bool, flood: FloodSystem) -> float:
+	if deck == null or flood == null or _grid == null:
+		return 0.0
+	var rows: Array[int] = [deck.window_row, deck.floor_row]
+	var count := 0
+	if removing:
+		for comp: FloodSystem.Compartment in flood.get_compartments():
+			for c: Vector2i in comp.cells:
+				if c.x == col and rows.has(c.y):
+					count += 1
+		return -float(count)
+	for y: int in rows:
+		if not _grid.blocks_water_at(Vector2i(col, y)):
+			count += 1
+	return float(count)
+
+
+func _preview_flood_fraction_after(cap_delta: float, flood: FloodSystem, physics: ShipPhysics) -> float:
+	if flood == null or physics == null:
+		return physics.flood_fraction if physics != null else 0.0
+	var cap_after := maxf(0.001, flood.get_ship_water_capacity_vol() + cap_delta)
+	var real_frac := clampf(flood.get_ship_water_volume() / cap_after, 0.0, 1.0)
+	return clampf(real_frac * physics.sink_pressure_mult, 0.0, 1.0)
+
+
+func _replacement_pump_draw_after_removal(removed_occ: GridModel.Occupant, flood: FloodSystem) -> float:
+	if removed_occ == null or flood == null or _grid == null:
+		return 0.0
+	var comp := flood.get_compartment_at(removed_occ.origin)
+	if comp == null:
+		return 0.0
+	var pump_origins: Array[Vector2i] = []
+	for cc: Vector2i in comp.cells:
+		for other: GridModel.Occupant in _grid.get_occupants_at(cc):
+			if other.id == removed_occ.id or other.origin != cc or pump_origins.has(other.origin):
+				continue
+			var has_pump_trait := false
+			for t: Variant in other.traits:
+				if str(t) == "powered_pump":
+					has_pump_trait = true
+					break
+			if has_pump_trait:
+				pump_origins.append(other.origin)
+	pump_origins.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y > b.y
+		return a.x < b.x
+	)
+	if pump_origins.is_empty():
+		return 0.0
+	var repl_occ := _grid.get_occupant(_grid.get_occupant_id_at(pump_origins[0]))
+	var repl_card: BlockDefinition = _catalog.get(repl_occ.block_type) if repl_occ != null else null
+	return float(repl_card.power_draw) if repl_card != null and repl_card.power_draw >= 1 else 1.0
+
+
+func _predict_wave_without_relief(removal_relief: float) -> float:
+	var physics: ShipPhysics = _ops.physics
+	var stress: Dictionary = physics.config.span_stress
+	var excess := maxi(physics.excess, 0)
+	var raw_wave := 1.0
+	if excess > 0:
+		raw_wave = minf(float(stress.max_outer_wave_mult), float(stress.first_outer_wave_mult) + float(excess - 1) * float(stress.wave_step))
+	var relief_total := 0.0
+	for occ: GridModel.Occupant in _grid.get_all_occupants():
+		var c: BlockDefinition = _catalog.get(occ.block_type)
+		if c != null:
+			relief_total += c.span_stress_reduction
+	return maxf(1.0, raw_wave - maxf(0.0, relief_total - removal_relief))
+
+
+func _preview_draft_delta_text(m_before: Dictionary, m_after: Dictionary) -> String:
+	var r_b := float(m_before["r_dry"]) * 100.0
+	var r_a := float(m_after["r_dry"]) * 100.0
+	var tier_b := str(m_before["tier_label"])
+	var tier_a := str(m_after["tier_label"])
+	var lbl_b := str(m_before["label"])
+	var lbl_a := str(m_after["label"])
+	var parts: Array[String] = []
+	if lbl_a != lbl_b and lbl_a != "重心平稳":
+		parts.append(lbl_a)
+	if tier_a != tier_b:
+		if r_a > r_b:
+			parts.append("吃水将升至%s" % tier_a)
+		else:
+			parts.append("吃水将回落至%s" % tier_a)
+	if absf(r_a - r_b) >= 0.05:
+		var verb := "升至" if r_a > r_b else "降至"
+		parts.append("干船吃水将由 %.2f%% %s %.2f%%" % [r_b, verb, r_a])
+	if lbl_a != "重心平稳" and (lbl_a != lbl_b or r_a > r_b):
+		parts.append("建议改放一/二层（下放重机、加宽底层或装浮筒）")
+	return "，".join(parts)
 
 
 ## 建造预览的可达性预警（结构化）：一次寻路同时给出 warning / blocking_cells / unreachable_cells。
@@ -1662,10 +1903,12 @@ func _on_furniture_crushed(occupant_id: int, _cell: Vector2i) -> void:
 		_view.remove_block_visual(occupant_id)
 
 
-## 家具实例退款：优先实付 paid_scrap（-1 旧档哨兵回退卡表原价；合法实付 0 退 0）。
+## 家具实例退款：优先实付 paid_scrap（合法实付 0 退 0）；极旧缺失 paid_scrap 哨兵回退集中配置的历史退款基准，防涨价套利。
 func _occupant_refund(occupant: GridModel.Occupant, fallback_block_id: StringName) -> int:
 	if occupant != null and occupant.paid_scrap >= 0:
 		return occupant.paid_scrap
+	if _ops != null:
+		return _ops.get_instance_furniture_refund(occupant, fallback_block_id)
 	return _furniture_refund(fallback_block_id)
 
 
@@ -2393,7 +2636,7 @@ func _update_move_preview_at_cell(cell: Vector2i) -> void:
 			_view.set_preview(preview["origin"], preview["size"], PreviewState.BAD, false, [], [])
 		_view.set_highlight_cells(_move_source_cells())
 		_emit_preview(int(preview["state"]), cell, StringName(preview["reason"]), M2DeckOps.DETAIL_NONE)
-		_emit_access_warning("")
+		_emit_access_warning(String(preview.get("stability_warning", "")))
 		_emit_move_hint_for_state()
 		return
 	_view.hide_preview()
@@ -2415,6 +2658,7 @@ func _get_move_preview_state(cell: Vector2i) -> Dictionary:
 		"origin": shape["origin"],
 		"size": shape["size"],
 		"power_warning": "",
+		"stability_warning": "",
 		"access_warning": "",
 		"access_blocking_cells": [],
 		"access_unreachable_cells": [],
@@ -2448,6 +2692,7 @@ func _get_move_preview_state(cell: Vector2i) -> Dictionary:
 		var reason: StringName = _check_move_destination(dest, _move_occupant_ref, _move_card)
 		result["reason"] = reason
 		result["state"] = PreviewState.OK if reason == OK else PreviewState.BAD
+		result["stability_warning"] = get_stability_preview_warning(cell)
 		return result
 	result["reason"] = MOVE_REASON_NO_TARGET
 	return result
@@ -2511,4 +2756,9 @@ func _emit_move_hint_for_state() -> void:
 
 
 func _move_place_hint_text() -> String:
-	return "搬移：%s · 左键放下 / 右键取消 / Esc 放弃" % _move_display_name(_move_occupant_ref)
+	var base_txt := "搬移：%s · 左键放下 / 右键取消 / Esc 放弃" % _move_display_name(_move_occupant_ref)
+	if _grid != null and _grid.is_in_bounds(_move_hover_cell):
+		var sw := get_stability_preview_warning(_move_hover_cell)
+		if not sw.is_empty():
+			base_txt += " · " + sw
+	return base_txt

@@ -482,15 +482,15 @@ func _build_right_column(col: VBoxContainer, host: Node, crew: CrewSystem, v) ->
 		physics = host._ops.physics
 	var tier_label := str(physics.tier.label) if physics != null else "—"
 	var load_ratio := float(physics.load_ratio) if physics != null else 0.0
-	var flood_frac := float(physics.flood_fraction) if physics != null else 0.0
+	var real_water_frac: float = float(physics.real_water_fraction) if physics != null else (float(host.water_ratio()) if host != null else 0.0)
 	col.add_child(_wrap_label("船体 %d / %d   ·   加权水位 %.1f%%   ·   甲板 %d 列（%d 格）" % [
 		host._hazards.get_hull(), host._hazards.get_hull_max(), host.water_ratio() * 100.0,
 		crew.deck_columns(), int(host.call("_get_deck_cell_count"))], 14, INK))
 	var bail_v_txt := ""
 	if host.get("feedback") != null and host.feedback.has_method("get_ship_total_bailed_vol"):
 		bail_v_txt = "\n全船累计舀水排出 %.1f 格" % float(host.feedback.call("get_ship_total_bailed_vol"))
-	col.add_child(_wrap_label("吃水档 %s（载荷 %.0f%% / 进水 %.0f%%）%s" % [
-		tier_label, load_ratio * 100.0, flood_frac * 100.0, bail_v_txt], 14, INK))
+	col.add_child(_wrap_label("吃水档 %s（吃水载荷 %.0f%% / 实际积水占比 %.0f%%）%s" % [
+		tier_label, load_ratio * 100.0, real_water_frac * 100.0, bail_v_txt], 14, INK))
 
 	_section(col, "航行履历")
 	var jade_line := "高潮夜累计奉纳玉 %d 玉" % int(v.jade_earned)

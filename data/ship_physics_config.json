@@ -8,7 +8,21 @@
 		"base_buoyancy_per_hull_cell": 7,
 		"deck_column_weight": 2,
 		"default_block_weight": 1,
-		"block_weights": { "bulkhead_2x2": 4, "donation_box_1x1": 3, "pump_1x1": 2 },
+		"block_weights": {
+			"bulkhead_2x2": 4,
+			"donation_box_1x1": 3,
+			"pump_1x1": 2,
+			"kappa_twin_turbopump_2x1": 9,
+			"keel_pillar_1x2": 3,
+			"outrigger_pontoon_1x1": 1,
+			"art_frame_2x1": 1,
+			"emergency_capacitor_1x1": 4,
+			"seawater_filter_1x1": 3,
+			"palanquin_anchor_2x1": 5,
+			"flandre_crystal_cabinet_2x2": 5,
+			"cirno_fumo_icemaker_2x4": 7,
+			"utsuho_solar_furnace_2x2": 6
+		},
 		"floodwater_weight_per_full_cell": 5,
 		"dry_ratio_min": 0.18,
 		"dry_ratio_limit": 0.55,
@@ -40,5 +54,35 @@
 	},
 	"cantilever": {
 		"max_cells": 2
+	},
+	"dry_overload": {
+		"free_load_ratio": 1.0,
+		"overload_draft_per_ratio": 0.10,
+		"max_dry_draft_ratio": 0.90
+	},
+	"vertical_stability": {
+		"free_floor_count": 2,
+		"free_high_load_ratio": 0.75,
+		"high_load_draft_per_ratio": 0.12,
+		"warning_high": 1.25,
+		"warning_severe": 2.0
+	},
+	"pump_group_load": {
+		"free_power_draw": 6,
+		"excess_draw_factor": 0.15,
+		"difficulty_ids": ["lunatic"],
+		"apply_on_climax": true,
+		"apply_on_endless": true,
+		"exempt_difficulty_ids": ["easy"]
+	},
+	"span_discount": {
+		"full_surcharge_steps": 2,
+		"later_extra_scrap_per_cell": 1
+	},
+	"roof_rain": {
+		"reference_exposed_columns": 4
+	},
+	"legacy_refund_baseline": {
+		"kappa_twin_turbopump_2x1": 26
 	}
 }

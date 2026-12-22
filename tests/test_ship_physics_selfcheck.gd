@@ -82,6 +82,7 @@ func _run() -> void:
 	check(expected == _readings(g), "derived stats round trip")
 	DirAccess.remove_absolute(path)
 	_fill_upper(g)
+	_overload_and_wide(g)
 	_legacy(g)
 	g.free()
 	print("RESULT: %d passed, %d failed" % [passed, failed])
@@ -164,6 +165,39 @@ func _fill_upper(g: Node) -> void:
 	EventBus.grid_changed.emit()
 	check(filled and ops.get_total_deck_columns() == 120, "all 120 columns")
 	check(not ops.apply_build_upper_deck(3, 31), "upper width blocked")
+
+
+func _overload_and_wide(g: Node) -> void:
+	var p: ShipPhysics = g._ops.physics
+	# 超宽报价：4–8 列 +0（底10/上12），9 列 +2（12/14），10 列 +4（14/16），11 列 +5（15/17），16 列 +10（20/22），30 列 +24（34/36）
+	var built8: Array[int] = [4, 5, 6, 7, 8, 9, 10, 11]
+	for case_var: Array in [[8, 0, 10, 12], [9, 2, 12, 14], [10, 4, 14, 16], [11, 5, 15, 17], [16, 10, 20, 22], [30, 24, 34, 36]]:
+		var target_span := int(case_var[0])
+		var extend_col := 4 + target_span - 1
+		var sc := p.surcharge(built8, extend_col)
+		check(sc == int(case_var[1]) and 10 + sc == int(case_var[2]) and 12 + sc == int(case_var[3]), "wide surcharge span %d -> bottom %d / upper %d" % [target_span, case_var[2], case_var[3]])
+	check(p.surcharge(built8, 4 + 30 - 1) == 24, "30-col surcharge direct")
+
+	# 超重曲线与高空重心临界分档（纯指标函数验证，不依赖夹具摆放）
+	var fm_flat := {1: 40.0, 2: 40.0, 3: 40.0, 4: 40.0} # W=160, B=56 -> J = 40*(1+2) = 120? lever f-2: f3->1, f4->2
+	var m_heavy := p.compute_dry_metrics(fm_flat, 160.0, 56.0)
+	check(absf(float(m_heavy["J"]) - 120.0) <= 0.0001 and str(m_heavy["label"]) == "高层过重", "high load moment & label")
+	var fm_calm := {1: 40.0, 2: 40.0} # 1~2 层力臂为 0
+	var m_calm := p.compute_dry_metrics(fm_calm, 80.0, 56.0)
+	check(is_zero_approx(float(m_calm["J"])) and str(m_calm["label"]) == "重心平稳" and is_zero_approx(float(m_calm["dh"])), "free floors zero moment")
+	# H = 0.75 临界：B=100, J=75 -> M_3=75（力臂 1）时 H=0.75 平稳，略超则偏高
+	var h_edge := p.compute_dry_metrics({3: 75.0}, 100.0, 100.0)
+	var h_over := p.compute_dry_metrics({3: 75.001}, 100.0, 100.0)
+	check(str(h_edge["label"]) == "重心平稳" and str(h_over["label"]) == "重心偏高", "H=0.75 threshold")
+	check(str(p.compute_dry_metrics({3: 125.0}, 125.0, 100.0)["label"]) == "重心偏高", "H=1.25 threshold")
+	check(str(p.compute_dry_metrics({3: 125.01}, 125.0, 100.0)["label"]) == "头重脚轻", "H>1.25 threshold")
+	check(str(p.compute_dry_metrics({3: 200.0}, 200.0, 100.0)["label"]) == "头重脚轻", "H=2.0 threshold")
+	check(str(p.compute_dry_metrics({3: 200.01}, 200.0, 100.0)["label"]) == "高层过重", "H>2.0 threshold")
+	# q=1 与 q>1 超载曲线 & 0.90 封顶
+	var q1_m := p.compute_dry_metrics({1: 100.0}, 100.0, 100.0)
+	var q2_m := p.compute_dry_metrics({1: 200.0}, 200.0, 100.0)
+	check(is_zero_approx(float(q1_m["dw"])) and is_equal_approx(float(q2_m["dw"]), 0.10), "dry overload linear extra")
+	check(is_equal_approx(float(p.compute_dry_metrics({4: 1000.0}, 1000.0, 10.0)["r_dry"]), 0.90), "max dry draft cap 0.90")
 
 
 func _legacy(g: Node) -> void:

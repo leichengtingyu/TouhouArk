@@ -192,22 +192,36 @@ func _test_v01_to_v04_waterways() -> void:
 	_check("V03 破窗瞬灌 ΔV=0.08*S_j（基础 S=20 → 1.60 vol）", w_cell.x >= 0 and not blocked_by_crate and absf(win_dv - 1.60) <= TOL)
 	_close_world(w)
 
-	# V04 雷暴露天渗水 0.08 vol/s，白昼/遮挡归零
+	# V04 雷暴露天渗水：21a-2 按独立露天列计雨，7 列露天舱 Q=0.08*(7/4)=0.14 格/秒，白昼/遮挡归零
 	w = _make_world(7)
 	flood = w["flood"]
 	comp = flood.get_compartments()[0]
 	flood.set_exposed_roof_inflow(&"rain_test", 1.0)
 	flood.set_phase(GameCycle.Phase.NIGHT)
-	_check("V04 分舱露天判定为真", flood.is_compartment_roof_exposed(comp.id))
+	_check("V04 分舱露天判定为真且独立露天列为 7", flood.is_compartment_roof_exposed(comp.id) and flood.get_compartment_exposed_columns(comp.id) == 7)
 	comp = flood.get_compartment_by_id(comp.id)
 	v0 = _comp_vol(comp)
 	flood.advance(1.0)
 	var rain_dv := _comp_vol(comp) - v0
+	var rain_q7 := flood.get_exposed_roof_rain_vol_per_sec()
 	flood.set_phase(GameCycle.Phase.DAY)
 	v0 = _comp_vol(comp)
 	flood.advance(1.0)
 	var day_rain_dv := _comp_vol(comp) - v0
-	_check("V04 雷暴露天渗水夜间 Q=0.08*sum(r)（1.0 → 0.08 vol/s），白昼归零", absf(rain_dv - 0.08) <= TOL and absf(day_rain_dv) <= TOL)
+	_check("V04 7 列露天舱夜间 Q=0.08*(7/4)=0.14 格/秒，白昼归零", absf(rain_dv - 0.14) <= TOL and absf(rain_q7 - 0.14) <= TOL and absf(day_rain_dv) <= TOL)
+	_close_world(w)
+
+	# V04b 4 列标准露天基准舱：Q=0.08*(4/4)=0.08 格/秒
+	w = _make_world(4)
+	flood = w["flood"]
+	comp = flood.get_compartments()[0]
+	flood.set_exposed_roof_inflow(&"rain_test", 1.0)
+	flood.set_phase(GameCycle.Phase.NIGHT)
+	comp = flood.get_compartment_by_id(comp.id)
+	v0 = _comp_vol(comp)
+	flood.advance(1.0)
+	var rain_dv4 := _comp_vol(comp) - v0
+	_check("V04b 4 列标准露天舱夜间 Q=0.08 格/秒", absf(rain_dv4 - 0.08) <= TOL and absf(flood.get_exposed_roof_rain_vol_per_sec() - 0.08) <= TOL)
 	_close_world(w)
 
 
@@ -673,8 +687,8 @@ func _test_v18_and_sandbox_ai_and_ui() -> void:
 					rain_val_ok = true
 	_check("玩家文案零 vol：HUD 账本 7 组 28 行无 vol/inflow_factor 且第5/6行用格、格/秒",
 		ui_ok and zero_vol_ok and row5_txt.contains("当前") and row5_txt.contains("格") and row6_txt.contains("格/秒"))
-	_check("雷暴文案去除写死 +1.0%/s 改为人话露天渗水且 inflow_per_sec=1.0 不变",
-		not t_desc.to_lower().contains("vol") and not t_desc.contains("+1.0%/s") and t_desc.contains("露天") and t_desc.contains("格/秒") and rain_val_ok)
+	_check("雷暴文案去除写死 +1.0%/s 改为人话按露天列渗水且 inflow_per_sec=1.0 不变",
+		not t_desc.to_lower().contains("vol") and not t_desc.contains("+1.0%/s") and t_desc.contains("露天列") and t_desc.contains("0.02") and t_desc.contains("格/秒") and rain_val_ok)
 
 	game.free()
 	# 画廊临时文件按构造路径清理
