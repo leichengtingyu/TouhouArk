@@ -570,8 +570,8 @@ func is_pump_group_diversion_active() -> bool:
 ## force_active 传 1 可强制按高压夜口径估算（供白昼建造预览提示），-1 为当前实时上下文。
 func get_pump_diversion_multiplier_for_load(design_load: float, force_active: int = -1) -> float:
 	var rules: Dictionary = _get_ship_physics_rules().get("pump_group_load", {})
-	var free_draw := float(rules.get("free_power_draw", 6))
-	var factor := float(rules.get("excess_draw_factor", 0.15))
+	var free_draw := float(rules.get("free_power_draw", 4))
+	var factor := float(rules.get("excess_draw_factor", 0.125))
 	var active := is_pump_group_diversion_active() if force_active < 0 else force_active == 1
 	var a_val := 1.0 if active else 0.0
 	return 1.0 / (1.0 + factor * a_val * maxf(0.0, design_load - free_draw))

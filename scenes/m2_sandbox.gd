@@ -299,7 +299,7 @@ func _ready() -> void:
 	_weather = WeatherSystem.new()
 	run_seed = int(config.get("weather_seed", WeatherSystem.DEFAULT_RUN_SEED)) if launch_seed == null else int(launch_seed)
 	_weather.setup(_flood, _hazards, null, run_seed)
-	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval())
+	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval(), voyage.difficulty_id)
 	_crew.bind_weather_system(_weather)
 	_hud.bind_weather_system(_weather)
 	_hud.bind_command_host(self)
@@ -365,6 +365,7 @@ func _ready() -> void:
 	_art_bridge.setup(_flood, _hazards, _crew)
 	_artworks = ArtworkSystem.new()
 	_artworks.setup(_art_registry, _art_gallery, _grid, _cycle, _art_bridge, run_seed)
+	_controller.bind_artwork_system(_artworks)
 	# Z=11 挂画渲染层：挂为 GridView 子节点（不改冻结的 core/grid_view.gd），严格低于船员 15 / 漏水 17 / 进水 18。
 	_artwork_overlay = ArtworkFrameOverlay.new()
 	_artwork_overlay.name = "ArtworkFrameOverlay"
@@ -540,6 +541,8 @@ func _sync_pump_group_context() -> void:
 		return
 	var day: int = _cycle.day_index if _cycle != null else 1
 	_flood.configure_pump_group_context(voyage.difficulty_id, voyage.climax(day), voyage.voyage_mode == "endless")
+	if _weather != null:
+		_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval(), voyage.difficulty_id)
 
 
 ## 主沙盒运行态由 CameraRig 统一接管视口适配与缩放，GridView 与 HazardManager 保持 1:1 世界坐标。
@@ -1788,7 +1791,7 @@ func import_state(data: Dictionary) -> bool:
 	_sync_night_pressure_context()
 	_sync_voyage()
 	_hud.refresh_loaded_phase(data.report)
-	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval())
+	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval(), voyage.difficulty_id)
 	_weather.import_state(data.weather)
 	_night_start_hull = int(data.start_hull)
 	next_weather = StringName(data.next_weather)
@@ -1852,7 +1855,7 @@ func _sync_voyage() -> void:
 	_hazards.set_finale_or_endless_cap_active(voyage.finale(day) or (voyage.voyage_mode == "endless" and day > voyage.target()))
 	_hazard_jade_reward_cfg.day_interval = voyage.interval()
 	_weather.configure_jade_reward(_hazard_jade_reward_cfg)
-	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval())
+	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval(), voyage.difficulty_id)
 	_hud.peak_night = voyage.climax(day)
 	_hud.voyage_title = ""
 	if voyage.finale(day):

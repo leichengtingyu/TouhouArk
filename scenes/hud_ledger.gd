@@ -304,6 +304,8 @@ func _display_source_name(source: String) -> String:
 	var src: String = source.strip_edges()
 	if src.is_empty():
 		return ""
+	if src.begins_with("ship_physics:support_shortfall"):
+		return "结构欠支"
 	if src.begins_with("furniture:"):
 		var parts: PackedStringArray = src.split(":")
 		var block_id: String = parts[2] if parts.size() >= 3 else ""
@@ -601,7 +603,7 @@ func _collect_rows() -> Array[Dictionary]:
 	elif div_mult >= 0.9999:
 		div_detail = "高压夜排水分流判定已激活，但水泵总功率未超过免分流线，分流效率仍为 100%"
 	else:
-		var free_draw_n: int = int(physics.config.get("pump_group_load", {}).get("free_power_draw", 6)) if physics != null else 6
+		var free_draw_n: int = int(physics.config.get("pump_group_load", {}).get("free_power_draw", 4)) if physics != null else 4
 		div_detail = "风浪顶压船舷排水口，全船水泵总功率超过 %d 后会产生排水分流，每台泵效率按比例分摊；增设电源只解决供电不足，减少同时投入的水泵可提高单泵效率" % free_draw_n
 	rows.append({"group": "水密", "index": 8, "name": "抽水效率", "value": "设施增益 %s · 船舷排水分流效率 %.2f%% · 最终效率 %s" % [fac_text, div_mult * 100.0, final_text],
 		"detail": "%s；设施增益按各舱生效泵全局/楼层/分舱泵效汇总（上限 ×1.55）%s，最终效率为设施增益与船舷排水分流 G 的乘积" % [div_detail, pump_clamp]})
@@ -664,8 +666,21 @@ func _collect_rows() -> Array[Dictionary]:
 		"detail": "超时固定 -1 船体"})
 
 	var shortfall: Array = physics.support_shortfall_floors if physics != null else []
+	var s_rules: Dictionary = physics.get_support_config() if physics != null else {}
+	var hw_text: String = "%.1f" % float(s_rules.get("undersupported_hole_weight", 2.0))
+	var leak_pct: int = roundi(float(s_rules.get("undersupported_leak_inflow_mult", 0.25)) * 100.0)
+	var row17_detail: String = "3 层起每列需正下层支撑；补建龙骨柱可保持结构稳固"
+	if not shortfall.is_empty():
+		var floor_names: PackedStringArray = PackedStringArray()
+		for sf: Variant in shortfall:
+			floor_names.append("%d 层" % (int(sf) + 1))
+		row17_detail = "欠支楼层：%s · 破洞权重 ×%s · 破洞进水 +%d%%（补建龙骨柱可解除）" % ["、".join(floor_names), hw_text, leak_pct]
+		if shared_stack != null and physics != null:
+			var f0: int = int(shortfall[0])
+			var fkey: StringName = FloodSystem.floor_stat_key(FloodSystem.STAT_LEAK_INFLOW_RATE, f0)
+			row17_detail += "；" + _format_modifier_entries(shared_stack, fkey, 1.0, shared_stack.evaluate(1.0, fkey))
 	rows.append({"group": "危机", "index": 17, "name": "结构欠支", "value": "无欠支" if shortfall.is_empty() else "%d 层欠支" % shortfall.size(),
-		"detail": "3 层起每列需正下层支撑"})
+		"detail": row17_detail})
 
 	var weather_status: String = "晴朗"
 	var rain_active_card: bool = false

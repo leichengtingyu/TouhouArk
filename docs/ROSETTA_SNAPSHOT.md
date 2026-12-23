@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`9a5634e`
-- 完整哈希：`9a5634e85b98e0a7b452233b144b2598dc2c34d6`
-- 提交时间：`2026-12-23 08:16:06 +0800`
-- 提交说明：feat(baton21b): pausable emergency commands, spatial weather warnings, and endless compound weather
+- 当前 commit 短哈希：`5276aa5`
+- 完整哈希：`5276aa57a4209f7552ec6866ca1f85ff75d8eab4`
+- 提交时间：`2026-12-23 11:06:20 +0800`
+- 提交说明：feat(baton22): artwork spatial linkage, flooded gallery hysteresis, and UI/font cleanup
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.1.2`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.1.2`（creatordate=`2026-12-21 19:24:46 +0800`，tag 对象短哈希=`27fda9d`）
 - HEAD 指向的 tag：（无）
@@ -224,7 +224,7 @@
 - `core/artwork_card_registry.gd` — `ArtworkCardRegistry` — 收藏画作数据卡带注册表：只做数据校验与查询，不加载高清纹理、不写死任何画作 ID。 — 入口: load_from_file, load_from_data, get_card_count, has_card, get_card, is_enabled, is_category, get_all_ids（+8 个其余公开函数未列）
 - `core/artwork_modifier_bridge.gd` — `ArtworkModifierBridge` — 画作动态词条桥：按 source_id 把收藏画作词条接入积水/灾害/船长缩放四个通道。 只清理本桥施加的 source_id，不干预难度/祈愿/航程/事件等其他来源词条。 — 入口: setup, apply_frame, clear_frame, apply_spatial_modifier, clear_spatial_source, clear_all_spatial, clear_all, get_flood（+6 个其余公开函数未列）
 - `core/artwork_spatial_rules.gd` — `无 class_name` — 名作 × 船舱空间联动纯逻辑规则模块（无场景依赖，显式 preload 引用）。 配置真源：res://data/artworks/artwork_spatial_rules.json；Schema 非法时安全降级关闭空间/湿态规则。 — 入口: load_from_file, load_from_data, validate_schema, is_enabled, get_validation_errors, get_environment_rules, get_resonance_rules, get_environment_rule_by_id（+13 个其余公开函数未列）
-- `core/artwork_system.gd` — `ArtworkSystem` — 收藏画作局内系统：打捞掉落（15% + 连败 4 次保底）、唯一挂载、拆框暂留与撤销恢复、存读档。 并含纯局内派生的夜间展厅湿态迟滞、分舱环境适配与同层策展共鸣（不写入正式日间存档、不碰永久图鉴）。 不硬编码任何画作或家具 ID；装饰框一律按 occupant 词条 art_frame 识别。 — 入口: setup, resolve_salvage, rebuild_modifiers, set_spatial_runtime_enabled, force_pre_dawn_night_sample, export_state, import_state, get_owned_ids（+30 个其余公开函数未列）
+- `core/artwork_system.gd` — `ArtworkSystem` — 收藏画作局内系统：打捞掉落（15% + 连败 4 次保底）、唯一挂载、拆框暂留与撤销恢复、存读档。 并含纯局内派生的夜间展厅湿态迟滞、分舱环境适配与同层策展共鸣（不写入正式日间存档、不碰永久图鉴）。 不硬编码任何画作或家具 ID；装饰框一律按 occupant 词条 art_frame 识别。 — 入口: setup, resolve_salvage, rebuild_modifiers, set_spatial_runtime_enabled, force_pre_dawn_night_sample, export_state, import_state, get_owned_ids（+34 个其余公开函数未列）
 - `core/bgm_manager.gd` — `无 class_name` — BGM 零报错热插拔管理器（Autoload 单例名：BgmManager）。 约定： - 资源目录 res://assets/audio/bgm/，4 个逻辑槽位：title / day / night / victory。… — 入口: resolve_slot_path, stop_all, get_effective_volume_db, get_current_slot, get_current_path, is_active_playing, get_active_volume_db, get_player_count（+2 个其余公开函数未列）
 - `core/build_undo_stack.gd` — `BuildUndoStack` — 白昼建造/拆除原子撤销栈（M2 3a-undo）。 职责边界： - 保存每步合法白昼建造/拆除前的全量状态快照（GridModel / M2DeckOps / ScrapEconomy / FloodSystem / 已退款甲板段）。 - 上限 MAX_UNDO_STEPS = 20，超限自动丢弃最旧条目；非法或被拦截操作绝不压栈。… — 入口: setup, set_phase, clear, restore_snapshot, get_count, is_empty, get_latest_label, can_undo（+10 个其余公开函数未列）
 - `core/cabin_edges_view.gd` — `CabinEdgesView` — 2× 高清底龙骨（高度 48 = 2 × KEEL_HEIGHT，横向无缝平铺段）：整张贴图按 KEEL_HEIGHT 绘制， 不再裁切放大 batch1/hull_keel.png 的 38×14.25 局部。登记于 art_manifest.json 的 hull_ornaments.hull_keel_hd。 — 入口: setup, set_keel_tint, refresh, advance, get_keel_tint, keel_rect, keel_crop_rect
@@ -259,11 +259,11 @@
 - `core/portal_network.gd` — `PortalNetwork` — 从占格与卡片重建有向边。分组恰好有两个可用端点时才形成一对。 — 入口: setup, refresh, has_endpoint, partner_at, preview_partner, preview_partner_excluding, navigation_edges, cooldown_at（+1 个其余公开函数未列）
 - `core/save_manager.gd` — `无 class_name` — 正式槽位的版本、校验和文件替换。沙盒负责何时允许存取。 — 入口: write, read, valid_exclusive_locks
 - `core/scrap_economy.gd` — `ScrapEconomy` — 废料经济：M2 的建造货币。 职责边界： - 只管余额与收支，每次变化都通过 EventBus.scrap_changed 广播，界面自己订阅刷新。 - 夜间奖励不直接找危机系统，而是订阅 EventBus 的既有信号（修好 / 过夜）， 与危机系统保持解耦。 — 入口: setup, add_spirit_jade, set_shared_modifier_stack, add_scrap, serialize, deserialize, export_snapshot, restore_snapshot（+14 个其余公开函数未列）
-- `core/ship_physics.gd` — `ShipPhysics` — （无文件级 ## 说明） — 入口: configure, rebuild, compute_dry_metrics, set_sink_pressure_mult, update_water, get_block_weight, get_dry_weight, get_reserve_buoyancy（+29 个其余公开函数未列）
+- `core/ship_physics.gd` — `ShipPhysics` — （无文件级 ## 说明） — 入口: configure, rebuild, compute_dry_metrics, set_sink_pressure_mult, update_water, get_block_weight, get_dry_weight, get_reserve_buoyancy（+30 个其余公开函数未列）
 - `core/synergy_system.gd` — `SynergySystem` — 只保存卡表和派生状态。名单、阶段和分舱拓扑变化后按来源重建。 — 入口: load_cards, clear_effects, rebuild, tag_text, synergy_names_for_card, all_synergy_text
 - `core/voyage.gd` — `无 class_name` — （无文件级 ## 说明） — 入口: set_difficulty, tick, export_state, import_state, target, interval, finale, climax（+4 个其余公开函数未列）
 - `core/weather_card_registry.gd` — `WeatherCardRegistry` — 夜间灾害天气卡带读卡器（主板组件，零具体天气/角色硬编码）。 职责边界： - 从 data/weather_cards.json 加载并校验标准天气卡 Schema； - 对 chips 行为芯片执行严格白名单与参数类型校验，自动剔除非法芯片与非法权重卡片；… — 入口: normalize_compound_policy, load_from_file, load_from_array, clear, register_card, register_card_for_test, validate_and_normalize_card, set_compound_policy_for_test（+10 个其余公开函数未列）
-- `core/weather_system.gd` — `WeatherSystem` — 夜间灾害天气卡带主板（零具体天气/角色硬编码、零视觉节点依赖、零裸随机数）。 支持单卡兼容模式与数据驱动无尽复合模式，结构化空间预警只走只读克隆预测。 — 入口: setup, create_domain_rng, set_run_seed, configure_jade_reward, set_voyage_context, tick, export_state, import_state（+38 个其余公开函数未列）
+- `core/weather_system.gd` — `WeatherSystem` — 夜间灾害天气卡带主板（零具体天气/角色硬编码、零视觉节点依赖、零裸随机数）。 支持单卡兼容模式与数据驱动无尽复合模式，结构化空间预警只走只读克隆预测。 — 入口: setup, create_domain_rng, set_run_seed, configure_jade_reward, set_voyage_context, set_difficulty_id, tick, export_state（+40 个其余公开函数未列）
 - `core/z_layer.gd` — `Z_LAYER` — （无文件级 ## 说明） — 入口: 无公开顶层函数（仅信号/常量/内部类）
 
 ### 6.2 `entities/`
@@ -286,7 +286,7 @@
 - `scenes/sandbox_mvp.gd` — `无 class_name` — M1 白盒测试场景：两层船舱网格 + 白昼建造 + 黑夜危机救火 + 顶部 HUD。 运行：编辑器按 F5（project.godot 已把本场景设为 run/main_scene）。… — 入口: 无公开顶层函数（仅信号/常量/内部类）
 - `scenes/voyage_session.gd` — `无 class_name` — Coordinates the formal slot, launch flow and navigation for one sandbox. — 入口: setup, save_formal, load_formal, start_new_voyage, has_navigation, is_navigation_open, can_manage_formal_save, formal_slot（+8 个其余公开函数未列）
 - `scenes/event_modal.gd` — `EventModal` — P 社风格独立事件弹窗 UI（独立 Control 子节点，不堆进 hud.gd）。 职责边界： - 订阅 EventBus.event_modal_opened / event_modal_closed 自动显隐并渲染事件卡带； - 全屏半透明遮罩（MOUSE_FILTER_STOP）吞掉底层鼠标点击与滚轮，并在 _input 截断除 F3 外按键；… — 入口: setup, set_whitebox_mode, rebuild_illustration_index, is_whitebox_mode, has_paper_panel_style, is_modal_visible, get_title_text, is_dispatch_source_badge_visible（+14 个其余公开函数未列）
-- `scenes/build_controller.gd` — `BuildController` — 建造交互：M1 的家具放置/拆除 + M2 的动态扩建（横向扩建 / 架梯 / 楼板 / 薄墙 / 加盖上层 / 高架平台）与白昼无损拆除。 职责边界： - 只在 GameCycle.Phase.DAY 生效；黑夜禁止建造与拆除，也不扣废料。 - 放置前一律走合法性校验；非法时不改数据，只广播 placement_rejected。… — 入口: setup, register_block_meta, setup_m2, export_refunded_segment_ids, restore_refunded_segment_ids, refresh_preview_after_undo, set_phase, set_mode（+40 个其余公开函数未列）
+- `scenes/build_controller.gd` — `BuildController` — 建造交互：M1 的家具放置/拆除 + M2 的动态扩建（横向扩建 / 架梯 / 楼板 / 薄墙 / 加盖上层 / 高架平台）与白昼无损拆除。 职责边界： - 只在 GameCycle.Phase.DAY 生效；黑夜禁止建造与拆除，也不扣废料。 - 放置前一律走合法性校验；非法时不改数据，只广播 placement_rejected。… — 入口: setup, register_block_meta, setup_m2, export_refunded_segment_ids, restore_refunded_segment_ids, refresh_preview_after_undo, set_phase, set_mode（+43 个其余公开函数未列）
 - `scenes/hud.gd` — `SandboxHud` — 顶部 HUD：天数 / 阶段 / 倒计时 / 当前选中方块 / 船体 / 状态栏 / 废料 / M2 建造工具栏。 只读展示 + 工具栏按钮，不直接改网格数据；阶段切换走 GameCycle.force_next_phase()。 状态栏优先级：结算阶段的夜间战报 > 建造提示。… — 入口: setup, refresh_now, refresh_build_quotes, set_selected_block, sync_build_mode, set_dawn_flood_summary, refresh_day_actions, refresh_crew_dispatch（+133 个其余公开函数未列）
 - `scenes/hud_day_actions.gd` — `HudDayActions` — 白昼硬封顶行动点（AP）外挂面板（M3 Step 2b）。 职责边界： - 仅在 GameCycle.Phase.DAY 显示，NIGHT / SUMMARY 自动隐藏； - 定位在右下角镜头胶囊正上方安全区，严格避开顶栏、工具栏、左下同伴头像条与右下镜头胶囊； - 原地刷新按钮文案与 disabled 状态，绝不销毁重建按钮节点；按钮内部无遮挡子节点。 — 入口: refresh_state, get_salvage_button, get_prayer_button, get_dispatch_button, is_dispatch_entry_visible, get_dispatch_entry_text, get_dispatch_entry_tooltip, get_ap_text（+1 个其余公开函数未列）
 - `scenes/hud_ledger.gd` — `无 class_name` — 第 10C 棒：HUD 透明「船况数值账本」（7 组 28 行）。 严格遵循 docs/overnight_audit_9c_10_balance.md §4.8，只“读”不“算”，不引入任何新结算。… — 入口: setup, toggle_expanded, set_expanded, refresh_now, is_expanded, get_toggle_button, get_panel, get_cached_rows（+1 个其余公开函数未列）

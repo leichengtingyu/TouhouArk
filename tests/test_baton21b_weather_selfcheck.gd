@@ -67,6 +67,7 @@ func _run() -> void:
 	_test_pairs_conflicts_cooldown_and_virtual()
 	_test_single_structured_warning_and_clone_rng()
 	_test_compound_effective_guards_and_snapshot()
+	_test_standard_lunatic_finale_night_and_forgery()
 	for gp: String in _galleries:
 		for suffix: String in ["", ".bak", ".tmp"]:
 			if FileAccess.file_exists(gp + suffix):
@@ -86,22 +87,55 @@ func _test_official_unchanged_and_eligibility() -> void:
 	check("注册器保留 power_trip_threshold_cap_pct=60", is_equal_approx(float(thunder.get("power_trip_threshold_cap_pct", 0.0)), 60.0))
 	check("原始单卡芯片参数保持冻结", int(wave.chips[0].params.burst_count) == 2 and is_equal_approx(float(thunder.chips[0].params.value), -30.0) and is_equal_approx(float(reef.chips[1].params.value), 0.25))
 	var pol := reg.get_compound_policy()
-	check("compound_policy 阈值与曲线符合规格", int(pol.max_cards) == 2 and bool(pol.peak_only) and int(pol.min_day) == 10 and is_equal_approx(float(pol.probability_curve["12"]), 0.5) and is_equal_approx(float(pol.probability_curve["15"]), 0.75) and is_equal_approx(float(pol.probability_curve["18"]), 1.0))
+	check("compound_policy 阈值与曲线符合规格且怒海终局复合配置入册", int(pol.max_cards) == 2 and bool(pol.peak_only) and int(pol.min_day) == 10 and is_equal_approx(float(pol.probability_curve["12"]), 0.5) and is_equal_approx(float(pol.probability_curve["15"]), 0.75) and is_equal_approx(float(pol.probability_curve["18"]), 1.0) and pol.get("standard_finale_difficulty_ids", []) == ["lunatic"] and is_equal_approx(float(pol.get("standard_finale_chance", 0.0)), 1.0))
+	check("compound_policy 缺省可选字段向后兼容为空数组与 0.0", WeatherCardRegistry.normalize_compound_policy({}).get("standard_finale_difficulty_ids", null) == [] and is_equal_approx(float(WeatherCardRegistry.normalize_compound_policy({}).get("standard_finale_chance", -1.0)), 0.0))
 
-	var ws_std := WeatherSystem.new()
-	ws_std.setup(null, null, reg, 8888)
-	ws_std.set_voyage_context("standard", 9, 3)
 	var forced_policy := pol.duplicate(true)
 	forced_policy["probability_curve"] = {"1": 1.0}
 	forced_policy["min_day"] = 1
 	forced_policy["peak_only"] = false
-	reg.set_compound_policy_for_test(forced_policy)
-	var std_zero := true
-	for d: int in range(1, 10):
-		ws_std.draw_forecast(d)
-		if not ws_std.get_forecast_card_ids().size() == 1 or ws_std.get_forecast_secondary_id() != &"":
-			std_zero = false
-	check("标准模式 D1-D9 即使复合概率拉满也严格 0 副卡", std_zero)
+	for diff_id: String in ["normal", "easy", "hard"]:
+		var reg_d := _clean_registry()
+		reg_d.set_compound_policy_for_test(forced_policy)
+		var ws_d := WeatherSystem.new()
+		ws_d.setup(null, null, reg_d, 8888)
+		ws_d.set_voyage_context("standard", 9, 3, diff_id)
+		var diff_zero := true
+		for d: int in range(1, 10):
+			ws_d.draw_forecast(d)
+			if ws_d.get_forecast_card_ids().size() != 1 or ws_d.get_forecast_secondary_id() != &"" or not is_zero_approx(ws_d.compound_probability_for_day(d)):
+				diff_zero = false
+		check("标准模式 %s D1-D9 即使复合曲线拉满也严格 0 副卡" % diff_id, diff_zero)
+		ws_d.dispose()
+
+	# 怒海 D1-D8 保持 0 副卡；仅 D9 终局夜确定性触发合法复合海况且同日幂等
+	var reg_l := _clean_registry()
+	var ws_l := WeatherSystem.new()
+	ws_l.setup(null, null, reg_l, 8888)
+	ws_l.set_voyage_context("standard", 9, 3, "lunatic")
+	var lun_early_zero := true
+	for dl: int in range(1, 9):
+		ws_l.draw_forecast(dl)
+		if ws_l.get_forecast_card_ids().size() != 1 or ws_l.get_forecast_secondary_id() != &"":
+			lun_early_zero = false
+	check("标准模式 lunatic D1-D8 严格 0 副卡", lun_early_zero)
+	ws_l.draw_forecast(9)
+	var l_ids_1: Array[StringName] = ws_l.get_forecast_card_ids()
+	var l_sec: StringName = ws_l.get_forecast_secondary_id()
+	ws_l.draw_forecast(9)
+	var l_ids_2: Array[StringName] = ws_l.get_forecast_card_ids()
+	var ws_l2 := WeatherSystem.new()
+	ws_l2.setup(null, null, _clean_registry(), 8888)
+	ws_l2.set_voyage_context("standard", 9, 3, "lunatic")
+	ws_l2.draw_forecast(9)
+	var lun_d9_ok: bool = ws_l.is_compound_forecast() and l_ids_1.size() == 2 and l_sec != &"" and l_sec != ws_l.get_forecast_card_id() \
+		and WeatherCardRegistry.are_compound_pair_compatible(ws_l.get_forecast_card(), reg_l.get_card(l_sec)) \
+		and is_equal_approx(ws_l.compound_probability_for_day(9), 1.0) \
+		and l_ids_1 == l_ids_2 and l_ids_1 == ws_l2.get_forecast_card_ids() \
+		and int(ws_l.get("_compound_history").size()) == 1
+	check("标准模式 lunatic 仅 D9 终局夜触发合法复合且同日重抽/跨实例幂等确定", lun_d9_ok)
+	ws_l2.dispose()
+	ws_l.dispose()
 
 	var ws_end := WeatherSystem.new()
 	ws_end.setup(null, null, reg, 9999)
@@ -146,7 +180,6 @@ func _test_official_unchanged_and_eligibility() -> void:
 			all_three_comp = false
 	check("概率 100% 曲线驱动下 D12/D15/D18 均确定性复合", all_three_comp)
 	wp.dispose()
-	ws_std.dispose()
 	ws_end.dispose()
 	w12a.dispose()
 	w12b.dispose()
@@ -477,7 +510,7 @@ func _test_compound_effective_guards_and_snapshot() -> void:
 	check("复合快照重复导入幂等且副卡/周期计时恢复", exp_a == exp_b and w.get_active_secondary_id() == StringName(IDS[2]) and w.get_chip_runtimes().size() == 2)
 	var ws_forge := WeatherSystem.new()
 	ws_forge.setup(fl, hz, w.get_registry(), 999)
-	ws_forge.set_voyage_context("standard", 9, 3)
+	ws_forge.set_voyage_context("standard", 9, 3, "normal")
 	var forged := snap.duplicate(true)
 	forged["voyage_mode"] = "endless"
 	ws_forge.import_state(forged)
@@ -510,3 +543,83 @@ func _test_compound_effective_guards_and_snapshot() -> void:
 				clean_src = false
 	check("WeatherSystem/注册器源码零正式天气 ID 硬编码、零裸随机函数", clean_src)
 	g.free()
+
+
+
+func _test_standard_lunatic_finale_night_and_forgery() -> void:
+	var g := _spawn(53109, "lunatic")
+	g.voyage.voyage_mode = "standard"
+	g.voyage.has_won_standard = false
+	g._cycle.day_index = 9
+	g.apply_difficulty("lunatic")
+	g._sync_voyage()
+	var w: WeatherSystem = g._weather
+	w.draw_forecast(9)
+	var fc_ids: Array[StringName] = w.get_forecast_card_ids()
+	check("标准 lunatic D9 白昼预报即确定主副两张合法卡", w.is_compound_forecast() and fc_ids.size() == 2 and w.get_forecast_secondary_id() != &"" and w.get_forecast_secondary_id() != w.get_forecast_card_id())
+	g._cycle.force_next_phase()
+	var hz: HazardManager = g._hazards
+	var uses_st: Dictionary = g._crew.get_emergency_command_status()
+	check("标准 lunatic D9 入夜复合生效且应急指挥自动配发 3 次", w.is_compound_active() and w.get_active_card_ids().size() == 2 and int(uses_st.get("uses_max", 0)) == 3 and int(uses_st.get("uses_remaining", 0)) == 3)
+
+	var max_seen: int = 0
+	for step: int in range(360):
+		w.tick(0.1)
+		max_seen = maxi(max_seen, hz.get_active_count())
+	var impacts: Array[Dictionary] = w.get_compound_impact_log()
+	var gap_ok: bool = impacts.size() >= 2
+	var wave_exec_le1: bool = true
+	for ii: int in range(impacts.size()):
+		var imp: Dictionary = impacts[ii]
+		if str(imp.get("chip_type", "")) == WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST and int(imp.get("executed", 0)) > 1:
+			wave_exec_le1 = false
+		if ii > 0 and float(imp.get("time_sec", 0.0)) - float(impacts[ii - 1].get("time_sec", 0.0)) < 5.999:
+			gap_ok = false
+	check("标准 lunatic D9 复用 21b 护栏：跨类间隔 >=6s、单波 <=1 处、并发不超上限", gap_ok and wave_exec_le1 and max_seen <= hz.get_max_active())
+
+	var snap_d9: Dictionary = w.export_state()
+	var rt_before_n: int = w.get_chip_runtimes().size()
+	w.import_state(snap_d9)
+	var idem_a: String = JSON.stringify(w.export_state(), "", true)
+	w.import_state(snap_d9)
+	var idem_b: String = JSON.stringify(w.export_state(), "", true)
+	check("标准 lunatic D9 复合快照读入保留合法副卡且重复读档幂等", w.get_active_secondary_id() != &"" and w.get_active_card_ids().size() == 2 and w.get_chip_runtimes().size() == rt_before_n and idem_a == idem_b)
+	_free_weather(g)
+	g.free()
+
+	var sec_id: String = str(snap_d9.get("active_secondary_id", ""))
+	var forged_base: Dictionary = snap_d9.duplicate(true)
+	forged_base["voyage_mode"] = "standard"
+	var forged_rts: Array = forged_base.get("chip_runtimes", []).duplicate(true)
+	forged_rts.append({"card_id": sec_id, "index": 0, "type": WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST, "remaining_sec": 5.0, "params": {}, "role": "secondary"})
+	forged_base["chip_runtimes"] = forged_rts
+
+	var clean_cases: Array[Dictionary] = [
+		{"mode": "standard", "diff": "normal", "day": 9},
+		{"mode": "standard", "diff": "easy", "day": 9},
+		{"mode": "standard", "diff": "hard", "day": 9},
+		{"mode": "standard", "diff": "lunatic", "day": 1},
+		{"mode": "standard", "diff": "lunatic", "day": 8},
+	]
+	for cc: Dictionary in clean_cases:
+		var wf := WeatherSystem.new()
+		wf.setup(null, null, _clean_registry(), 999)
+		wf.set_voyage_context(str(cc["mode"]), 9, 3, str(cc["diff"]))
+		var fd: Dictionary = forged_base.duplicate(true)
+		fd["current_day"] = int(cc["day"])
+		wf.import_state(fd)
+		var no_sec_rt := true
+		for rt: Dictionary in wf.get_chip_runtimes():
+			if str(rt.get("card_id", "")) == sec_id or str(rt.get("role", "")) == "secondary":
+				no_sec_rt = false
+		var log_base: int = wf.get_compound_impact_log().size()
+		for st: int in range(300):
+			wf.tick(0.1)
+		var sec_imp: int = 0
+		var full_log: Array[Dictionary] = wf.get_compound_impact_log()
+		for li: int in range(log_base, full_log.size()):
+			if str(full_log[li].get("card_id", "")) == sec_id:
+				sec_imp += 1
+		check("读入伪造副卡彻底清洗副卡与运行器：%s D%d" % [str(cc["diff"]), int(cc["day"])],
+			wf.get_active_secondary_id() == &"" and wf.get_forecast_secondary_id() == &"" and wf.get_active_card_ids().size() <= 1 and no_sec_rt and sec_imp == 0)
+		wf.dispose()

@@ -490,8 +490,8 @@ func _s08_s12_pump_group_diversion() -> void:
 	var rate8_hp := _sum_effective_pump_rate(f16)
 	f16.configure_pump_group_context("normal", false, false)
 	var rate8_calm := _sum_effective_pump_rate(f16)
-	_check("S08 D=8 高压夜分流倍率 = 1/(1+0.30) ≈ 0.76923 且实际排水同源缩放",
-		is_equal_approx(g8, 1.0 / 1.3) and absf(g8 - 0.76923) < 0.00001 and rate8_calm > 0.0 and absf(rate8_hp / rate8_calm - g8) <= 0.00001)
+	_check("S08 D=8 高压夜分流倍率 = 1/(1+0.125×4) = 2/3 ≈ 0.66667 且实际排水同源缩放",
+		is_equal_approx(g8, 2.0 / 3.0) and absf(g8 - 0.66667) < 0.00001 and rate8_calm > 0.0 and absf(rate8_hp / rate8_calm - g8) <= 0.00001)
 	_close_world(w16)
 
 	# D=16：8 舱各 1 双联（8x4 每层 4+4 双舱 -> 8 舱）
@@ -515,26 +515,45 @@ func _s08_s12_pump_group_diversion() -> void:
 			passive_ok_hp = false
 	fd16.configure_pump_group_context("normal", false, false)
 	var r16_calm := _sum_effective_pump_rate(fd16)
-	_check("S08 8 双联宽船 D=16 高压夜倍率 0.40（40%%）且实际排水/水账/AI被动净速率同源",
-		design_d16 == 16.0 and is_equal_approx(g16, 0.40) and r16_calm > 0.0 and absf(r16_hp / r16_calm - 0.40) <= 0.00001 and passive_ok_hp and absf(float(flow16_hp.get("rated_pump_vol", 0.0)) - 0.08 * r16_hp) <= 0.0005)
+	_check("S08 8 双联宽船 D=16 高压夜倍率精确 0.40（与旧值逐位一致）且实际排水/水账/AI被动净速率同源",
+		design_d16 == 16.0 and is_equal_approx(g16, 1.0 / 2.5) and is_equal_approx(g16, 0.40) and r16_calm > 0.0 and absf(r16_hp / r16_calm - 0.40) <= 0.00001 and passive_ok_hp and absf(float(flow16_hp.get("rated_pump_vol", 0.0)) - 0.08 * r16_hp) <= 0.0005)
 	_close_world(wd16)
 
-	# S09：D=6 免罚（6 普通泵 或 2 双联+2 普通）
-	var w6a := _make_twin_rooms_world(12, 1, [2, 4, 6, 8, 10], [false, false, false, false, false, false])
-	var f6a: FloodSystem = w6a["flood"]
-	f6a.set_phase(GameCycle.Phase.NIGHT)
-	f6a.configure_pump_group_context("lunatic", false, false)
-	var d6a := f6a.get_pump_design_load()
-	_close_world(w6a)
-	var w6b := _make_twin_rooms_world(8, 1, [2, 4, 6], [true, true, false, false])
+	# S09：新免罚线 F=4（2 双联 或 4 普通，D<=4 恒 1.00）；D=5 为 1/(1+0.125)=0.88889；D=6（3 双联）为 1/1.25=0.80
+	var w4a := _make_twin_rooms_world(8, 1, [2, 4, 6], [false, false, false, false])
+	var f4a: FloodSystem = w4a["flood"]
+	f4a.set_phase(GameCycle.Phase.NIGHT)
+	f4a.configure_pump_group_context("lunatic", false, false)
+	var d4a := f4a.get_pump_design_load()
+	var g4a := f4a.get_pump_group_diversion_multiplier()
+	_close_world(w4a)
+	var w4b := _make_twin_rooms_world(6, 1, [2, 4], [true, true])
+	var f4b: FloodSystem = w4b["flood"]
+	f4b.set_phase(GameCycle.Phase.NIGHT)
+	f4b.configure_pump_group_context("lunatic", false, false)
+	var d4b := f4b.get_pump_design_load()
+	var g4b := f4b.get_pump_group_diversion_multiplier()
+	_close_world(w4b)
+	var w5 := _make_twin_rooms_world(6, 1, [2, 4], [true, true, false])
+	var f5: FloodSystem = w5["flood"]
+	f5.set_phase(GameCycle.Phase.NIGHT)
+	f5.configure_pump_group_context("lunatic", false, false)
+	var d5 := f5.get_pump_design_load()
+	var g5 := f5.get_pump_group_diversion_multiplier()
+	_close_world(w5)
+	var w6b := _make_twin_rooms_world(8, 1, [2, 4, 6], [true, true, true])
 	var f6b: FloodSystem = w6b["flood"]
 	f6b.set_phase(GameCycle.Phase.NIGHT)
 	f6b.configure_pump_group_context("lunatic", false, false)
 	var d6b := f6b.get_pump_design_load()
 	var g6b := f6b.get_pump_group_diversion_multiplier()
 	_close_world(w6b)
-	_check("S09 6 普通泵或 2 双联+2 普通（D=6）高压夜倍率恒 1.00",
-		is_equal_approx(d6a, 6.0) and is_equal_approx(d6b, 6.0) and is_equal_approx(g6b, 1.0))
+	_check("S09 D=4（2 双联或 4 普通）免分流倍率恒 1.00",
+		is_equal_approx(d4a, 4.0) and is_equal_approx(d4b, 4.0) and is_equal_approx(g4a, 1.0) and is_equal_approx(g4b, 1.0))
+	_check("S09 D=5（2 双联+1 普通）分流倍率 1/1.125 ≈ 0.88889",
+		is_equal_approx(d5, 5.0) and is_equal_approx(g5, 1.0 / 1.125) and absf(g5 - 0.88889) <= 0.00001)
+	_check("S09 D=6（3 双联一层一双泵）分流倍率精确 0.80",
+		is_equal_approx(d6b, 6.0) and is_equal_approx(g6b, 0.80))
 
 	# S10：同舱第 2 台冗余泵不增加 D 与有效排水
 	var w10 := _build_world(4, 1, [], true)
@@ -596,7 +615,7 @@ func _s08_s12_pump_group_diversion() -> void:
 	_close_world(w11)
 
 	# S12：常世/巨涛普通夜、安澜（含高潮/无尽/高压日）与白昼恒 1.00；常世高潮夜与无尽作为正向对照
-	var ws := _make_twin_rooms_world(8, 1, [2, 4, 6], [true, true, true, true]) # D=8 > 6
+	var ws := _make_twin_rooms_world(8, 1, [2, 4, 6], [true, true, true, true]) # D=8 > 4
 	var fs: FloodSystem = ws["flood"]
 	fs.set_phase(GameCycle.Phase.NIGHT)
 	fs.configure_pump_group_context("normal", false, false)
@@ -1031,12 +1050,12 @@ func _s20_save_roundtrip_and_ui_text() -> void:
 	g._flood.advance(0.5)
 	var vol_after_restored_adv: float = g._flood.get_ship_water_volume()
 	var after_restored_advance := _pump_metrics(g._flood)
-	_check("S20 高压夜夹具激活分流（D>6 且 G<1）",
-		D_now > 6.0 and G_now < 1.0 and g._flood.get_phase() == GameCycle.Phase.NIGHT and g._flood.is_pump_group_diversion_active())
+	_check("S20 高压夜夹具激活分流（D>4 且 G<1）",
+		D_now > 4.0 and G_now < 1.0 and g._flood.get_phase() == GameCycle.Phase.NIGHT and g._flood.is_pump_group_diversion_active())
 	_check("S20 高压夜存读档往返后额定排水、实时水账、AI 被动净速率完全一致且无重复乘算/瞬涌（res=%s vol0=%.6f imp=%.6f adv0=%.6f adv1=%.6f）" % [str(restored), vol_before_save, vol_after_import, vol_after_orig, vol_after_restored_adv],
 		restored and is_equal_approx(D_now, float(before_import_advance[3])) and _metrics_equal(before_immediate, before_import_advance) and _metrics_equal(after_orig_advance, after_restored_advance) and absf(vol_after_import - vol_before_save) <= 0.0005 and absf(vol_after_restored_adv - vol_after_orig) <= 0.0005)
 
-	# UI 文案透明检查：账本 28 行 + 顶栏 + 预览提示（含 4F 双联泵、跨 6 分流、浮筒、拆龙骨柱场景）
+	# UI 文案透明检查：账本 28 行 + 顶栏 + 预览提示（含 4F 双联泵、跨 4 分流、浮筒、拆龙骨柱场景）
 	var ledger: Node = g._hud.get_node("HudLedger")
 	ledger.set_expanded(true)
 	ledger.call("refresh_now")
@@ -1057,7 +1076,7 @@ func _s20_save_roundtrip_and_ui_text() -> void:
 	for sc: Vector2i in ops.get_external_mount_slots():
 		texts.append(ctl.get_stability_preview_warning(sc))
 	# 账本与预览统一硬禁词：vol / 电网负担 / inflow_factor（所有文本追加完毕后统一扫描）
-	# 定向预览场景验证：跨 6 分流提示与禁词零命中
+	# 定向预览场景验证：跨 4 分流提示与禁词零命中
 	g.set_process(true)
 	var g2: Node = preload("res://scenes/m2_sandbox.tscn").instantiate()
 	add_child(g2)
@@ -1143,7 +1162,7 @@ func _s20_save_roundtrip_and_ui_text() -> void:
 		if low.contains("vol") or t.contains("电网负担") or low.contains("inflow_factor"):
 			clean_ok = false
 			printerr("UI_TEXT_FORBIDDEN: ", t)
-	_check("S20 全 UI 文本零 vol、零「电网负担」，跨 6 分流/浮筒/拆柱预览文案全部命中",
+	_check("S20 全 UI 文本零 vol、零「电网负担」，跨 4 分流/浮筒/拆柱预览文案全部命中",
 		clean_ok and last_pump_probe_ok and is_equal_approx(d_pre_prev, 6.0) and not pontoon_txt.is_empty() and pillar_wave_txt.contains("外缘浪压"))
 	g2.free()
 	g.free()

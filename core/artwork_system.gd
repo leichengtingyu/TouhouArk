@@ -562,6 +562,8 @@ func get_mount_preview(frame_occupant_id: int, candidate_artwork_id: StringName)
 		return {"ok": false, "lines": PackedStringArray()}
 	var comp_id: int = _flood.get_compartment_id_for_cell(occ.origin)
 	var deck_index: int = _flood.get_cell_deck_index(occ.origin)
+	if _bindings_dirty:
+		_rebuild_bindings()
 	var card: Dictionary = _registry.get_card(candidate_artwork_id)
 	var category: String = str(card.get("category", ""))
 	var group_base: String = str(_registry.get_group_base_id(candidate_artwork_id))
@@ -628,12 +630,161 @@ func get_mount_preview(frame_occupant_id: int, candidate_artwork_id: StringName)
 		"deck_index": deck_index,
 		"env_rule_id": str(env_rule.get("id", "")),
 		"env_rule_name": str(env_rule.get("name", "")),
+		"env_rule_value": float(env_rule.get("value", 0.0)),
 		"resonance_rule_id": str(res_rule.get("id", "")),
 		"resonance_rule_name": str(res_rule.get("name", "")),
 		"group_count": group_count,
 		"category_count": cat_count,
 		"lines": lines,
 	}
+
+
+## 画框列表行内短标签：如 [灯影展厅 +5%] [双画联展]（无适配且无联展时返回空串）。
+func get_mount_short_tag_text(frame_occupant_id: int, candidate_artwork_id: StringName) -> String:
+	var prev: Dictionary = get_mount_preview(frame_occupant_id, candidate_artwork_id)
+	if not bool(prev.get("ok", false)):
+		return ""
+	var tags: PackedStringArray = PackedStringArray()
+	var env_name: String = str(prev.get("env_rule_name", ""))
+	if env_name != "":
+		tags.append("[%s %s]" % [env_name, SpatialRulesScript.format_bonus_pct(float(prev.get("env_rule_value", 0.0)))])
+	var res_name: String = str(prev.get("resonance_rule_name", ""))
+	if str(prev.get("resonance_rule_id", "")) != "" and res_name != "":
+		tags.append("[%s]" % res_name)
+	return " ".join(tags)
+
+
+## 空框打开时的默认首画候选：首张未挂于任何画框且可挂载的已拥有名作。
+func get_first_mountable_owned_id() -> StringName:
+	if _registry == null:
+		return &""
+	for aid: StringName in get_owned_ids():
+		if not _registry.is_enabled(aid):
+			continue
+		if get_artwork_holder(aid) != GridModel.NO_OCCUPANT:
+			continue
+		return aid
+	return &""
+
+
+# ———————————————————————— 建造/搬移/拆除展厅适配软预览（纯只读） ————————————————————————
+
+func _sim_comp_caps(comp_id: int, excluded_occ_ids: Dictionary, added_caps: Dictionary) -> Dictionary:
+	var caps: Array = SpatialRulesScript.all_rule_capabilities(_spatial_rules.get_environment_rules() if _spatial_rules != null else [])
+	var present: Dictionary = {}
+	for cap_var: Variant in caps:
+		present[str(cap_var)] = false
+	if comp_id < 0 or _grid == null or _flood == null:
+		return present
+	var catalog: Dictionary = {}
+	var raw_cat: Variant = _flood.get("_catalog")
+	if raw_cat is Dictionary:
+		catalog = raw_cat as Dictionary
+	var seen: Dictionary = {}
+	for occ_var: Variant in _grid.get_all_occupants():
+		var occ: GridModel.Occupant = occ_var as GridModel.Occupant
+		if occ == null or seen.has(occ.id) or excluded_occ_ids.has(occ.id):
+			continue
+		if _flood.get_compartment_id_for_cell(occ.origin) != comp_id:
+			continue
+		seen[occ.id] = true
+		var def: BlockDefinition = catalog.get(occ.block_type, _grid.block_rules.get(occ.block_type)) as BlockDefinition
+		for cap: String in caps:
+			if not bool(present.get(cap, false)) and SpatialRulesScript.occupant_has_capability(cap, occ, def):
+				present[cap] = true
+	for key_var: Variant in added_caps.keys():
+		if bool(added_caps[key_var]):
+			present[str(key_var)] = true
+	return present
+
+
+static func _gallery_stat_short_label(stat_key: String) -> String:
+	match stat_key:
+		"crew.move_speed":
+			return "同舱移速"
+		"crew.repair_speed":
+			return "同舱抢修"
+		"crew.bail_speed":
+			return "同舱舀水"
+	return SpatialRulesScript.stat_display_name(stat_key)
+
+
+## 单分舱内已挂名作的展厅适配变化软提示（cause_is_removal 区分移出电源与放入电源文案）。
+func get_facility_gallery_hint_for_comp(comp_id: int, added_caps: Dictionary, excluded_occ_ids: Dictionary, cause_is_removal: bool) -> String:
+	if comp_id < 0 or _spatial_rules == null or _registry == null or _flood == null or _grid == null or not _is_spatial_active():
+		return ""
+	var cur_caps: Dictionary = _sim_comp_caps(comp_id, {}, {})
+	var sim_caps: Dictionary = _sim_comp_caps(comp_id, excluded_occ_ids, added_caps)
+	var lost_add: PackedStringArray = PackedStringArray()
+	var lost_rem: PackedStringArray = PackedStringArray()
+	var gains: PackedStringArray = PackedStringArray()
+	var oids: Array = _mounts.keys()
+	oids.sort()
+	for key: Variant in oids:
+		var oid: int = int(key)
+		var occ: GridModel.Occupant = _grid.get_occupant(oid)
+		if occ == null or _flood.get_compartment_id_for_cell(occ.origin) != comp_id:
+			continue
+		var deck_idx: int = _flood.get_cell_deck_index(occ.origin)
+		if deck_idx < 0:
+			continue
+		var card: Dictionary = _registry.get_card(_mounts[oid] as StringName)
+		var cat: String = str(card.get("category", ""))
+		var r_before: Dictionary = _spatial_rules.match_environment_rule(cat, deck_idx, cur_caps)
+		var r_after: Dictionary = _spatial_rules.match_environment_rule(cat, deck_idx, sim_caps)
+		var name_b: String = str(r_before.get("name", "")) if not r_before.is_empty() else ""
+		var name_a: String = str(r_after.get("name", "")) if not r_after.is_empty() else ""
+		if name_b != "" and name_b != name_a:
+			if cause_is_removal and not lost_rem.has(name_b):
+				lost_rem.append(name_b)
+			elif not cause_is_removal and not lost_add.has(name_b):
+				lost_add.append(name_b)
+		if name_a != "" and name_b != name_a:
+			var line: String = "本舱将激活「%s」：%s %s" % [
+				name_a,
+				_gallery_stat_short_label(str(r_after.get("stat_key", ""))),
+				SpatialRulesScript.format_bonus_pct(float(r_after.get("value", 0.0))),
+			]
+			if not gains.has(line):
+				gains.append(line)
+	var parts: PackedStringArray = PackedStringArray()
+	if not lost_add.is_empty():
+		parts.append("本舱挂有艺术名作，放入后将失去「%s」加成" % " / ".join(lost_add))
+	if not lost_rem.is_empty():
+		parts.append("移走后本舱将失去「%s」加成" % " / ".join(lost_rem))
+	for gline: String in gains:
+		parts.append(gline)
+	return " · ".join(parts)
+
+
+## 已挂画框搬入新分舱的正向/损失软提示。
+func get_frame_move_gallery_hint(frame_occupant_id: int, dest_cell: Vector2i) -> String:
+	if _spatial_rules == null or _registry == null or _flood == null or _grid == null or not _is_spatial_active():
+		return ""
+	var aid: StringName = get_mounted_artwork(frame_occupant_id)
+	if aid == &"" or not _registry.has_card(aid):
+		return ""
+	var occ: GridModel.Occupant = _grid.get_occupant(frame_occupant_id)
+	if occ == null or _flood.get_compartment_id_for_cell(dest_cell) < 0:
+		return ""
+	var cat: String = str(_registry.get_card(aid).get("category", ""))
+	var old_comp: int = _flood.get_compartment_id_for_cell(occ.origin)
+	var new_comp: int = _flood.get_compartment_id_for_cell(dest_cell)
+	var old_deck: int = _flood.get_cell_deck_index(occ.origin)
+	var new_deck: int = _flood.get_cell_deck_index(dest_cell)
+	var r_before: Dictionary = _spatial_rules.match_environment_rule(cat, old_deck, _get_comp_caps(old_comp))
+	var r_after: Dictionary = _spatial_rules.match_environment_rule(cat, new_deck, _get_comp_caps(new_comp))
+	var name_b: String = str(r_before.get("name", "")) if not r_before.is_empty() else ""
+	var name_a: String = str(r_after.get("name", "")) if not r_after.is_empty() else ""
+	if name_a != "" and name_b != name_a:
+		return "本舱将激活「%s」：%s %s" % [
+			name_a,
+			_gallery_stat_short_label(str(r_after.get("stat_key", ""))),
+			SpatialRulesScript.format_bonus_pct(float(r_after.get("value", 0.0))),
+		]
+	if name_b != "" and name_a == "":
+		return "搬走后本框将失去「%s」加成" % name_b
+	return ""
 
 
 ## 阶段预钩子：由 m2_sandbox._on_pre_phase_changed 调用，保证黎明结算与次日预报/自动存档前完成锁定/清理。

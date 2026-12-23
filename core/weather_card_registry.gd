@@ -45,6 +45,8 @@ static func default_compound_policy() -> Dictionary:
 		"min_impact_gap_sec": 6.0,
 		"warning_lead_sec": 5.0,
 		"probability_curve": {"12": 0.5, "15": 0.75, "18": 1.0},
+		"standard_finale_difficulty_ids": [],
+		"standard_finale_chance": 0.0,
 	}
 
 
@@ -71,6 +73,9 @@ static func normalize_compound_policy(raw: Variant) -> Dictionary:
 			if _is_finite_number(v):
 				curve[str(day_key)] = clampf(float(v), 0.0, 1.0)
 		out["probability_curve"] = curve
+	out["standard_finale_difficulty_ids"] = _normalize_string_array(d.get("standard_finale_difficulty_ids", []))
+	if d.has("standard_finale_chance") and _is_finite_number(d["standard_finale_chance"]):
+		out["standard_finale_chance"] = clampf(float(d["standard_finale_chance"]), 0.0, 1.0)
 	return out
 
 

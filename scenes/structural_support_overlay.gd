@@ -53,7 +53,21 @@ func _on_build_preview_changed(state: int, cell: Vector2i, _reason: StringName, 
 	_preview_warning = ""
 	if state != BuildController.PreviewState.BAD and _controller != null and _grid != null and _grid.is_in_bounds(cell):
 		_preview_warning = _controller.get_support_preview_warning(cell)
+	if _preview_warning == "" and _ops != null and _ops.physics != null and _ops.physics.has_structural_shortfall():
+		_preview_warning = get_support_detail_text()
 	queue_redraw()
+
+
+func get_support_detail_text() -> String:
+	if _ops == null or _ops.physics == null:
+		return ""
+	var physics: ShipPhysics = _ops.physics
+	var rules: Dictionary = physics.get_support_config()
+	if rules.is_empty():
+		return ""
+	var hw: float = float(rules.get("undersupported_hole_weight", 2.0))
+	var lm_pct: int = roundi(physics.get_undersupported_leak_inflow_mult() * 100.0)
+	return "结构欠支：破洞权重 ×%.1f · 破洞进水 +%d%%（补建龙骨柱可解除）" % [hw, lm_pct]
 
 
 func get_preview_warning() -> String:
@@ -83,7 +97,7 @@ func _draw() -> void:
 	if _preview_warning != "" and _grid.is_in_bounds(_preview_cell):
 		var cell_size_px: float = float(_grid.cell_size)
 		var pos := Vector2(float(_preview_cell.x) * cell_size_px, float(_preview_cell.y) * cell_size_px) + PREVIEW_OFFSET
-		pos.x = clampf(pos.x, 4.0, float(_grid.width) * cell_size_px - 180.0)
+		pos.x = clampf(pos.x, 4.0, maxf(4.0, float(_grid.width) * cell_size_px - _measure_badge_size(_preview_warning).x - 4.0))
 		pos.y = clampf(pos.y, 4.0, float(_grid.height) * cell_size_px - 24.0)
 		_draw_badge(_preview_warning, pos, Color(0.10, 0.20, 0.26, 0.88),
 			Color(0.98, 0.82, 0.42, 0.95), Color(0.98, 0.96, 0.84, 1.0))

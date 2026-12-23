@@ -31,6 +31,7 @@ var _forecast_secondary_id: StringName = &""
 var _active_secondary_id: StringName = &""
 var _voyage_mode: String = "standard"
 var _target_day: int = 9
+var _difficulty_id: String = ""
 var _voyage_context_explicit: bool = false
 var _compound_history: Array[Dictionary] = []
 var _compound_serial: int = 0
@@ -162,9 +163,10 @@ func is_peak_night(day: int) -> bool:
 	return day > 0 and day % _day_interval == 0
 
 
-func set_voyage_context(voyage_mode: String, target_day: int, interval_days: int = -1) -> void:
+func set_voyage_context(voyage_mode: String, target_day: int, interval_days: int = -1, difficulty_id: String = "") -> void:
 	_voyage_mode = voyage_mode if voyage_mode == "endless" else "standard"
 	_target_day = maxi(target_day, 1)
+	_difficulty_id = difficulty_id.strip_edges()
 	_voyage_context_explicit = true
 	if interval_days > 0:
 		_day_interval = interval_days
@@ -172,6 +174,14 @@ func set_voyage_context(voyage_mode: String, target_day: int, interval_days: int
 
 func get_voyage_mode() -> String:
 	return _voyage_mode
+
+
+func set_difficulty_id(difficulty_id: String) -> void:
+	_difficulty_id = difficulty_id.strip_edges()
+
+
+func get_difficulty_id() -> String:
+	return _difficulty_id
 
 
 func is_compound_forecast() -> bool:
@@ -260,6 +270,10 @@ func is_compound_eligible_day(day: int) -> bool:
 
 
 func compound_probability_for_day(day: int) -> float:
+	if _is_standard_finale_compound_day(day):
+		return clampf(float(_compound_policy().get("standard_finale_chance", 0.0)), 0.0, 1.0)
+	if _voyage_mode != "endless":
+		return 0.0
 	var curve: Dictionary = _compound_policy().get("probability_curve", {})
 	var best_day := -1
 	var best_val := 0.0
@@ -278,6 +292,8 @@ func _compound_policy() -> Dictionary:
 
 
 func _is_compound_day_basic(day: int) -> bool:
+	if _is_standard_finale_compound_day(day):
+		return float(_compound_policy().get("standard_finale_chance", 0.0)) > 0.0
 	var policy := _compound_policy()
 	if _voyage_mode != "endless" or day <= _target_day:
 		return false
@@ -286,6 +302,16 @@ func _is_compound_day_basic(day: int) -> bool:
 	if bool(policy.get("peak_only", true)) and not is_peak_night(day):
 		return false
 	return true
+
+
+## 标准航程终局复合海况：完全由 compound_policy.standard_finale_difficulty_ids 数据驱动。
+func _is_standard_finale_compound_day(day: int) -> bool:
+	if _voyage_mode != "standard" or _target_day <= 0 or day != _target_day:
+		return false
+	if _difficulty_id == "":
+		return false
+	var allowed: Array = _compound_policy().get("standard_finale_difficulty_ids", [])
+	return allowed.has(_difficulty_id)
 
 
 func _card_effective_weight(card: Dictionary, secondary: bool) -> float:
@@ -1248,6 +1274,7 @@ func export_state() -> Dictionary:
 		"compound_rng_state": str(_compound_rng.state),
 		"voyage_mode": _voyage_mode,
 		"target_day": _target_day,
+		"difficulty_id": _difficulty_id,
 		"compound_history": _compound_history.duplicate(true),
 		"compound_serial": _compound_serial,
 		"last_history_day": _last_history_day,
@@ -1314,17 +1341,17 @@ func import_state(data: Dictionary) -> void:
 	_run_seed = int(data.get("run_seed", _run_seed))
 	_current_day = maxi(int(data.get("current_day", 1)), 1)
 	if not _voyage_context_explicit:
-		_voyage_mode = str(data.get("voyage_mode", _voyage_mode))
+		_voyage_mode = str(data.get("voyage_mode", _voyage_mode)) if str(data.get("voyage_mode", _voyage_mode)) in ["standard", "endless"] else "standard"
 		_target_day = maxi(int(data.get("target_day", _target_day)), 1)
+		_difficulty_id = str(data.get("difficulty_id", _difficulty_id)).strip_edges()
 	_forecast_card_id = StringName(str(data.get("forecast_card_id", "")).strip_edges())
 	_active_card_id = StringName(str(data.get("active_card_id", "")).strip_edges())
 	_is_active = bool(data.get("is_active", false))
 
-	var ctx_mode := _voyage_mode
+	# 副卡字段仅在当前航程模式 + 难度 + 终局（或无尽复合日）合法时保留；非法快照强制清洗并随后清理其运行器。
 	var sec_forecast := String(str(data.get("forecast_secondary_id", ""))).strip_edges()
 	var sec_active := String(str(data.get("active_secondary_id", ""))).strip_edges()
-	if ctx_mode != "endless":
-		# 标准模式快照绝不接受副卡字段激活。
+	if not _is_compound_day_basic(_current_day):
 		sec_forecast = ""
 		sec_active = ""
 

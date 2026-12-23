@@ -26,6 +26,7 @@ var bottom: Array[int] = []
 var support_required: Dictionary = {}
 var support_provided: Dictionary = {}
 var support_shortfall_floors: Array[int] = []
+var _applied_support_leak_sources: Array[String] = []
 ## 每层已建成卡带的 structural_support 总值（供预测与自检）。
 var support_by_floor: Dictionary = {}
 var _dry_weight := 0.0
@@ -420,6 +421,38 @@ func get_structural_shortfall_floors() -> Array[int]:
 	return support_shortfall_floors.duplicate()
 
 
+func get_undersupported_leak_inflow_mult() -> float:
+	return maxf(float(get_support_config().get("undersupported_leak_inflow_mult", 0.0)), 0.0)
+
+
+## 欠支层破洞进水软约束：对 support_shortfall_floors 注册唯一来源 MULT 修饰器，
+## 补柱达标或拆层后下一次 rebuild/update_water 立即彻底清理；全程幂等，绝不阻断建造。
+func _sync_support_shortfall_leak_modifiers(stack: ModifierStack) -> void:
+	if stack == null:
+		return
+	var to_remove: Dictionary = {}
+	for floor_key_var: Variant in support_required.keys():
+		var f_idx: int = int(floor_key_var)
+		var key: StringName = FloodSystem.floor_stat_key(FloodSystem.STAT_LEAK_INFLOW_RATE, f_idx)
+		for entry: Dictionary in stack.entries_for(key):
+			var sid: String = str(entry.get("source_id", ""))
+			if sid.begins_with("ship_physics:support_shortfall:"):
+				to_remove[sid] = true
+	for src_old: Variant in _applied_support_leak_sources:
+		to_remove[str(src_old)] = true
+	for sid_var: Variant in to_remove.keys():
+		stack.remove_source(StringName(str(sid_var)))
+	_applied_support_leak_sources.clear()
+	var mult: float = get_undersupported_leak_inflow_mult()
+	if mult <= 0.0:
+		return
+	for deck_index: int in support_shortfall_floors:
+		var src_id: String = "ship_physics:support_shortfall:%d" % deck_index
+		var target_key: StringName = FloodSystem.floor_stat_key(FloodSystem.STAT_LEAK_INFLOW_RATE, deck_index)
+		stack.set_modifier(StringName(src_id), target_key, ModifierStack.Op.MULT, mult, -1.0)
+		_applied_support_leak_sources.append(src_id)
+
+
 ## 高层破洞抽取倍率：欠支楼层按配置提高，稳固高楼按配置小幅降低，1~2 层恒为 1。
 func get_support_hole_weight_multiplier(floor_index: int) -> float:
 	var rules := get_support_config()
@@ -435,7 +468,7 @@ func get_support_badge() -> String:
 
 
 func get_support_warning() -> String:
-	return str(get_support_config().get("warning", "高层结构欠支：风浪破洞风险上升，建议在下层增设承重柱"))
+	return str(get_support_config().get("warning", "高层结构欠支：破洞权重 ×2.0 · 破洞进水 +25%，建议在下层增设龙骨柱"))
 
 
 func get_support_stable_text() -> String:
@@ -443,14 +476,15 @@ func get_support_stable_text() -> String:
 
 
 func get_removed_support_warning() -> String:
-	return str(get_support_config().get("removed_warning", "上层结构支撑已不足"))
+	return str(get_support_config().get("removed_warning", "上层结构支撑已不足（破洞进水 +25%）"))
 
 
 func get_preview_shortfall_text() -> String:
-	return str(get_support_config().get("preview_shortfall", "扩建后高层结构欠支"))
+	return str(get_support_config().get("preview_shortfall", "扩建后高层结构欠支：破洞进水 +25%（补建龙骨柱可解除）"))
 
 
 func update_water(rooms: Array, stack: ModifierStack) -> void:
+	_sync_support_shortfall_leak_modifiers(stack)
 	var draft: Dictionary = config.buoyancy_draft
 	var water_weight := 0.0
 	var full_water_weight := 0.0

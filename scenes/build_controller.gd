@@ -100,6 +100,7 @@ var _enabled: bool = false
 var _ops: M2DeckOps = null
 var _economy: ScrapEconomy = null
 var _flood: FloodSystem = null
+var _artworks: ArtworkSystem = null
 var _event_system: EventSystem = null
 var _portal_network: PortalNetwork = null
 var _furniture_meta: Dictionary = {}
@@ -259,6 +260,10 @@ func bind_flood_system(flood: FloodSystem) -> void:
 	_flood = flood
 	if flood != null:
 		flood.bind_catalog(_catalog)
+
+
+func bind_artwork_system(art: ArtworkSystem) -> void:
+	_artworks = art
 
 
 ## 绑定白昼建造原子撤销栈。
@@ -773,6 +778,9 @@ func _update_preview_at_cell(cell: Vector2i, picked_edge: StringName = &"") -> v
 	var stability_warning: String = String(preview.get("stability_warning", ""))
 	if not stability_warning.is_empty():
 		warning_text = stability_warning if warning_text.is_empty() else "%s · %s" % [warning_text, stability_warning]
+	var gallery_warning: String = String(preview.get("gallery_warning", ""))
+	if not gallery_warning.is_empty():
+		warning_text = gallery_warning if warning_text.is_empty() else "%s · %s" % [warning_text, gallery_warning]
 	_emit_access_warning(warning_text)
 
 
@@ -812,6 +820,7 @@ func get_preview_state(cell: Vector2i, picked_edge: StringName = &"") -> Diction
 		"size": shape["size"],
 		"power_warning": "",
 		"stability_warning": "",
+		"gallery_warning": "",
 	}
 	if _grid == null or not _grid.is_in_bounds(cell):
 		result["reason"] = GridModel.REASON_OUT_OF_BOUNDS
@@ -849,6 +858,7 @@ func get_preview_state(cell: Vector2i, picked_edge: StringName = &"") -> Diction
 	result["support_warning"] = get_support_preview_warning(cell)
 	result["stability_warning"] = get_stability_preview_warning(cell)
 	result["power_warning"] = get_power_preview_warning(cell)
+	result["gallery_warning"] = get_gallery_preview_warning(cell) if reason == OK else ""
 	var access_info: Dictionary = get_access_preview_info(cell, picked_edge) if reason == OK else {}
 	result["access_warning"] = String(access_info.get("warning", ""))
 	result["access_blocking_cells"] = access_info.get("blocking_cells", [])
@@ -877,7 +887,7 @@ func get_support_preview_warning(cell: Vector2i) -> String:
 				return physics.get_preview_shortfall_text()
 		BuildMode.REMOVE:
 			var info: Dictionary = _removal_info_at(cell)
-			if StringName(info.get("type", &"")) != M2DeckOps.REMOVE_FURNITURE:
+			if StringName(info.get("type", &"")) != M2DeckOps.REMOVE_FURNITURE or StringName(info.get("reason", &"")) != OK:
 				return ""
 			var ids: Array = info.get("occupant_ids", [])
 			if ids.is_empty():
@@ -1039,8 +1049,87 @@ func get_stability_preview_warning(cell: Vector2i) -> String:
 
 func _pump_free_draw_limit() -> float:
 	if _ops != null and _ops.physics != null:
-		return float(_ops.physics.config.get("pump_group_load", {}).get("free_power_draw", 6))
-	return 6.0
+		return float(_ops.physics.config.get("pump_group_load", {}).get("free_power_draw", 4))
+	return 4.0
+
+
+## 展厅适配变化的非阻断软提示：与 support_warning / stability_warning / power_warning 完全分离。
+## 覆盖建造放入电源/水泵、搬移([M])搬走电源/水泵或画框、拆除电源/水泵；仅提示，绝不阻断。
+func get_gallery_preview_warning(cell: Vector2i) -> String:
+	if _grid == null or _ops == null or not _grid.is_in_bounds(cell):
+		return ""
+	var art: ArtworkSystem = _resolve_artwork_system()
+	var flood: FloodSystem = _resolve_flood_system()
+	if art == null or flood == null or not art.is_spatial_enabled():
+		return ""
+	match _mode:
+		BuildMode.FURNITURE:
+			var def: BlockDefinition = _current_definition()
+			if def == null or def.blocks_water:
+				return ""
+			var added_caps: Dictionary = _gallery_caps_for(def, null)
+			if added_caps.is_empty():
+				return ""
+			var origin_f: Vector2i = FurnitureSpace.placement_origin(_ops, cell, def)
+			var comp_f: int = flood.get_compartment_id_for_cell(origin_f)
+			return art.get_facility_gallery_hint_for_comp(comp_f, added_caps, {}, false)
+		BuildMode.REMOVE:
+			var info: Dictionary = _removal_info_at(cell, _picked_removal_edge(cell))
+			if StringName(info.get("type", &"")) != M2DeckOps.REMOVE_FURNITURE:
+				return ""
+			var excl_r: Dictionary = {}
+			var comp_r: int = -1
+			for id_v: Variant in (info.get("occupant_ids", []) as Array):
+				var oid_r: int = int(id_v)
+				var occ_r: GridModel.Occupant = _grid.get_occupant(oid_r)
+				if occ_r == null:
+					continue
+				excl_r[oid_r] = true
+				if comp_r < 0:
+					comp_r = flood.get_compartment_id_for_cell(occ_r.origin)
+			if excl_r.is_empty() or comp_r < 0:
+				return ""
+			return art.get_facility_gallery_hint_for_comp(comp_r, {}, excl_r, true)
+		BuildMode.MOVE:
+			if _move_state != MoveState.MOVE_PLACE or _move_occupant_ref == null or _move_card == null:
+				return ""
+			var dest: Vector2i = _move_destination_origin(cell)
+			var src_origin: Vector2i = _move_from_origin if _move_from_origin.x >= 0 else _move_occupant_ref.origin
+			if dest == src_origin or not _grid.is_in_bounds(dest):
+				return ""
+			var excl_m: Dictionary = {_move_occupant_ref.id: true}
+			var comp_old: int = flood.get_compartment_id_for_cell(src_origin)
+			var comp_new: int = flood.get_compartment_id_for_cell(dest)
+			if _move_occupant_ref.has_trait("art_frame") or _move_card.traits.has("art_frame"):
+				return art.get_frame_move_gallery_hint(_move_occupant_ref.id, dest)
+			if def_blocks_water_gallery(_move_card):
+				return ""
+			var added_m: Dictionary = _gallery_caps_for(_move_card, _move_occupant_ref)
+			if added_m.is_empty():
+				return ""
+			var parts_m: PackedStringArray = PackedStringArray()
+			if comp_old != comp_new:
+				var h_old: String = art.get_facility_gallery_hint_for_comp(comp_old, {}, excl_m, true)
+				if h_old != "":
+					parts_m.append(h_old)
+			var h_new: String = art.get_facility_gallery_hint_for_comp(comp_new, added_m, excl_m, false)
+			if h_new != "":
+				parts_m.append(h_new)
+			return " · ".join(parts_m)
+	return ""
+
+
+static func def_blocks_water_gallery(def: BlockDefinition) -> bool:
+	return def == null or def.blocks_water
+
+
+static func _gallery_caps_for(def: BlockDefinition, occ: GridModel.Occupant) -> Dictionary:
+	var out: Dictionary = {}
+	if def != null and (def.is_power_source or def.traits.has("main_breaker") or (occ != null and occ.has_trait("main_breaker"))):
+		out["power_source"] = true
+	if (def != null and def.traits.has("powered_pump")) or (occ != null and occ.has_trait("powered_pump")):
+		out["powered_pump"] = true
+	return out
 
 
 func _preview_water_capacity_delta(deck: M2DeckOps.DeckInfo, col: int, removing: bool, flood: FloodSystem) -> float:
@@ -2124,13 +2213,17 @@ func _resolve_crew_system() -> CrewSystem:
 	return null
 
 
-## 解析宿主上的名作系统（仅用于搬移撤销记录里的 mounted_artwork_id 留档，不直接改挂画绑定）。
+## 解析宿主上的名作系统（用于搬移撤销留档与展厅适配软预览；只读派生提示，不直接改挂画绑定）。
 func _resolve_artwork_system() -> ArtworkSystem:
+	if _artworks != null and is_instance_valid(_artworks):
+		return _artworks
 	var host: Node = get_parent()
-	if host != null:
+	while host != null:
 		var raw: Variant = host.get("_artworks")
 		if raw is ArtworkSystem:
-			return raw as ArtworkSystem
+			_artworks = raw as ArtworkSystem
+			return _artworks
+		host = host.get_parent()
 	return null
 
 
@@ -2636,7 +2729,12 @@ func _update_move_preview_at_cell(cell: Vector2i) -> void:
 			_view.set_preview(preview["origin"], preview["size"], PreviewState.BAD, false, [], [])
 		_view.set_highlight_cells(_move_source_cells())
 		_emit_preview(int(preview["state"]), cell, StringName(preview["reason"]), M2DeckOps.DETAIL_NONE)
-		_emit_access_warning(String(preview.get("stability_warning", "")))
+		var move_warns: PackedStringArray = PackedStringArray()
+		for wkey: String in ["stability_warning", "gallery_warning"]:
+			var wtxt: String = String(preview.get(wkey, ""))
+			if wtxt != "" and not move_warns.has(wtxt):
+				move_warns.append(wtxt)
+		_emit_access_warning(" · ".join(move_warns))
 		_emit_move_hint_for_state()
 		return
 	_view.hide_preview()
@@ -2659,6 +2757,7 @@ func _get_move_preview_state(cell: Vector2i) -> Dictionary:
 		"size": shape["size"],
 		"power_warning": "",
 		"stability_warning": "",
+		"gallery_warning": "",
 		"access_warning": "",
 		"access_blocking_cells": [],
 		"access_unreachable_cells": [],
@@ -2693,6 +2792,7 @@ func _get_move_preview_state(cell: Vector2i) -> Dictionary:
 		result["reason"] = reason
 		result["state"] = PreviewState.OK if reason == OK else PreviewState.BAD
 		result["stability_warning"] = get_stability_preview_warning(cell)
+		result["gallery_warning"] = get_gallery_preview_warning(cell) if reason == OK else ""
 		return result
 	result["reason"] = MOVE_REASON_NO_TARGET
 	return result

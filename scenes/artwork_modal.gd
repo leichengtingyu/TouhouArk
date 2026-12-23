@@ -632,6 +632,8 @@ func open_frame(occupant_id: int) -> bool:
 	_frame_id = occupant_id
 	_frame_message = ""
 	_candidate_id = &""
+	if _artworks.can_edit() and _artworks.get_mounted_artwork(occupant_id) == &"":
+		_candidate_id = _artworks.get_first_mountable_owned_id()
 	show()
 	_show_layer(_frame_layer)
 	_backdrop.color = BACKDROP_FRAME
@@ -817,6 +819,8 @@ func _refresh_frame_panel() -> void:
 	_frame_message_label.visible = _frame_message != ""
 	if not can_edit:
 		_candidate_id = &""
+	elif _candidate_id != &"" and (not _artworks.owns(_candidate_id) or _artworks.get_artwork_holder(_candidate_id) != GridModel.NO_OCCUPANT):
+		_candidate_id = &""
 	_update_frame_gallery_status()
 
 	for child: Node in _frame_list.get_children():
@@ -837,6 +841,7 @@ func _refresh_frame_panel() -> void:
 		return
 	for aid: StringName in owned:
 		_build_frame_row(aid, can_edit)
+	_fit_frame_panel_to_viewport()
 
 
 func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
@@ -861,13 +866,36 @@ func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
 	thumb.texture = _thumb_for(str(card.get("image", "")))
 	row.add_child(thumb)
 
+	var text_col: VBoxContainer = VBoxContainer.new()
+	text_col.name = "RowTextColumn"
+	text_col.custom_minimum_size = Vector2.ZERO
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_col.add_theme_constant_override("separation", 1)
+	text_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(text_col)
+
 	var title: Label = Label.new()
 	title.text = str(card.get("title", ""))
 	title.theme_type_variation = &"SubheadingLabel"
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(title)
+	text_col.add_child(title)
+
+	var spatial_tags: String = _artworks.get_mount_short_tag_text(_frame_id, artwork_id) if not is_elsewhere else ""
+	var tag_label: Label = null
+	if spatial_tags != "":
+		tag_label = Label.new()
+		tag_label.name = "SpatialTagLabel"
+		tag_label.text = spatial_tags
+		tag_label.theme_type_variation = &"CaptionLabel"
+		tag_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tag_label.custom_minimum_size = Vector2.ZERO
+		tag_label.add_theme_color_override("font_color", Color("9ad6a8"))
+		tag_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text_col.add_child(tag_label)
 
 	var status_label: Label = Label.new()
 	status_label.text = status_text
@@ -894,6 +922,8 @@ func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
 		"status": status_text,
 		"button": button,
 		"status_label": status_label,
+		"spatial_tags": spatial_tags,
+		"spatial_label": tag_label,
 		"holder": holder,
 		"is_current": is_here,
 		"is_elsewhere": is_elsewhere,
@@ -1039,6 +1069,14 @@ func get_frame_row(artwork_id: StringName) -> Dictionary:
 
 func get_frame_row_status(artwork_id: StringName) -> String:
 	return str(get_frame_row(artwork_id).get("status", ""))
+
+
+func get_frame_row_spatial_tags(artwork_id: StringName) -> String:
+	return str(get_frame_row(artwork_id).get("spatial_tags", ""))
+
+
+func get_frame_row_spatial_label(artwork_id: StringName) -> Label:
+	return get_frame_row(artwork_id).get("spatial_label", null) as Label
 
 
 func get_frame_row_button(artwork_id: StringName) -> Button:

@@ -158,6 +158,10 @@
 			"12": 0.5,
 			"15": 0.75,
 			"18": 1.0
-		}
+		},
+		"standard_finale_difficulty_ids": [
+			"lunatic"
+		],
+		"standard_finale_chance": 1.0
 	}
 }

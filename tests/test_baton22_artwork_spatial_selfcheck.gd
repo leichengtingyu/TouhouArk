@@ -1,6 +1,6 @@
 extends Node
 ## 第 22 棒专项自检：名作×船舱空间联动、展厅受淹暂失迟滞、空间/共鸣隔离、持久隔离与 UI/字体清欠。
-## 契约六组原 100 例保留并补强，另增 E11/U21/U22 共 103 例。
+## 契约六组原 100 例保留并补强，另增 E11/U21/U22/U23/U24/U25/U26 共 107 例。
 
 const SANDBOX := preload("res://scenes/m2_sandbox.tscn")
 const SpatialRulesScript = preload("res://core/artwork_spatial_rules.gd")
@@ -62,7 +62,7 @@ func _run() -> void:
 	_print_group_summary("S", 22)
 	_print_group_summary("C", 16)
 	_print_group_summary("P", 18)
-	_print_group_summary("U", 22)
+	_print_group_summary("U", 26)
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
 	print("B22_CASES total=%d case_failed=%d" % [_passed + _failed, _failed])
 	_cleanup_tmp()
@@ -2564,7 +2564,7 @@ func _run_u_group() -> void:
 		var oid: int = (g._grid as GridModel).get_occupant_id_at(cell)
 		var modal: ArtworkModal = g._artwork_modal
 		var ok_open: bool = modal.open_frame(oid)
-		_expect(modal.get_frame_detail().visible == false and art.get_mounted_artwork(oid) == &"", "U05 前置：打开确为空画框初始态")
+		_expect(modal.get_frame_detail().visible and modal.get_selected_candidate_id() == ART_FILM and art.get_mounted_artwork(oid) == &"" and not (modal.get("_frame_info_empty") as Control).visible, "U05 前置：空框存在唯一可挂名作时打开即自动预选并展示详情预览（未实际挂载）")
 		var ok_sel: bool = modal.select_frame_candidate(ART_FILM)
 		var txt: String = modal.get_frame_gallery_status_text()
 		_expect(ok_open and ok_sel and txt.contains("灯影展厅") and txt.contains("电源设施") and txt.contains("夜间生效"), "U05 未点挂载前实时显示灯影展厅预览、电源设施与夜间生效: %s" % txt)
@@ -3044,7 +3044,39 @@ func _run_u_group() -> void:
 						clean = false
 		_expect(clean and ArtworkSystem.WET_HINT_TEXT == "展厅进水，画作效果暂时失效，排水后自动恢复，不会损毁", "U20 清欠 11 字符在 7 个生产文件字符串字面量中零残留")
 	)
-	_run_u21_u22_extra()
+	# U24 自动预选 + 行内标签在 1280×720 与 768×640 下不越界、不重叠
+	get_window().size = Vector2i(1280, 720)
+	var fx24: Dictionary = _make_u23_tag_fixture()
+	(fx24["modal"] as ArtworkModal).select_frame_candidate(ART_CLASSIC2)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_run_case("U24", func() -> void:
+		var modal: ArtworkModal = fx24["modal"] as ArtworkModal
+		var issues: Array[String] = _modal_layout_issues(modal)
+		issues.append_array(_row_layout_issues(modal, modal.get_viewport().get_visible_rect()))
+		_expect(issues.is_empty(), "U24 1280×720 空框自动预选与行内空间标签不越界不遮挡: %s" % str(issues))
+	)
+
+	# 切换 768×640 再验一次（独立 case 标记放在 _run 的 U 组计数内）
+	get_window().size = Vector2i(768, 640)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	(fx24["modal"] as ArtworkModal).call("_fit_frame_panel_to_viewport")
+	await get_tree().process_frame
+	_run_case("U25", func() -> void:
+		var modal: ArtworkModal = fx24["modal"] as ArtworkModal
+		var issues: Array[String] = _modal_layout_issues(modal)
+		issues.append_array(_row_layout_issues(modal, modal.get_viewport().get_visible_rect()))
+		_expect(issues.is_empty(), "U24b 768×640 空框自动预选与行内空间标签不越界不遮挡: %s" % str(issues))
+	)
+	(fx24["modal"] as ArtworkModal).close_all()
+	remove_child(fx24["modal"])
+	(fx24["modal"] as Node).free()
+	_dispose_world(fx24["w"])
+	get_window().size = Vector2i(1280, 720)
+	await get_tree().process_frame
+	_check_build_gallery_soft_warnings()
+	await _run_u21_u22_extra()
 
 
 func _run_u21_u22_extra() -> void:
@@ -3118,6 +3150,301 @@ func _run_u21_u22_extra() -> void:
 		modal.close_all()
 		_free_sandbox(g)
 	)
+
+	# U23 行内空间短标签外露 + 空框打开默认预选首画（含无可挂名作回退）
+	_run_case("U23", func() -> void:
+		var fx: Dictionary = _make_u23_tag_fixture()
+		var w: Dictionary = fx["w"]
+		var modal: ArtworkModal = fx["modal"] as ArtworkModal
+		var art: ArtworkSystem = w["art"] as ArtworkSystem
+		var f_film: int = int(fx["f_film"])
+		var f_up: int = int(fx["f_up"])
+		_expect(modal.open_frame(f_film), "U23 打开 1F 有电源分舱空画框")
+		_expect(modal.get_frame_row_spatial_tags(ART_FILM) == "[灯影展厅 +5%]" and modal.get_frame_row_spatial_label(ART_FILM) != null and modal.get_frame_row_spatial_label(ART_FILM).text.contains("灯影展厅 +5%"), "U23 行内直接外露 [灯影展厅 +5%] 短标签且状态列保持纯 [可挂载]")
+		_expect(modal.get_frame_row_status(ART_FILM) == "[可挂载]" and modal.get_frame_row_spatial_tags(ART_GAME) == "" and modal.get_frame_row_spatial_label(ART_GAME) == null, "U23 无适配且无联展的名作不加多余标签")
+		_expect(modal.open_frame(f_up), "U23 重新打开 2F 空框")
+		var expected_first: StringName = &""
+		for aid: StringName in art.get_owned_ids():
+			if art.get_artwork_holder(aid) == GridModel.NO_OCCUPANT:
+				expected_first = aid
+				break
+		var sel: StringName = modal.get_selected_candidate_id()
+		_expect(expected_first != &"" and sel == expected_first and modal.get_frame_detail().visible and modal.get_frame_gallery_status_text().contains("备选") and modal.get_frame_gallery_status_text().contains("夜间生效") and not bool((modal.get("_frame_info_empty") as Control).visible), "U23 空框存在可挂名作时打开自动预选首画并展示详情与空间预览（未实际挂载）")
+		_expect(art.get_mounted_artwork(f_up) == &"" and modal.get_frame_row_spatial_tags(ART_CLASSIC2).contains("[高层雅室 +5%]") and modal.get_frame_row_spatial_tags(ART_CLASSIC2).contains("[双画联展]"), "U23 高层雅室行同时标出 [高层雅室 +5%] 与 [双画联展] 且原画框未被挂载")
+		# 三艺同展短标签直接由预览派生验证
+		_mount_art(w, int(fx["f_res2"]), ART_FILM)
+		_expect(art.get_mount_short_tag_text(f_up, ART_GAME) == "[三艺同展]", "U23 满足三艺同展时短标签为 [三艺同展]")
+		art.try_unmount(int(fx["f_res2"]))
+
+		# 无可挂名作（所有已拥有画均挂在别处）时保持 _frame_info_empty
+		var w2: Dictionary = _make_world({"occupants": [
+			{"key": "fa", "x": 1, "type": FRAME_TYPE, "size": Vector2i(2, 1), "traits": ["art_frame"]},
+			{"key": "fb", "x": 6, "type": FRAME_TYPE, "size": Vector2i(2, 1), "traits": ["art_frame"]},
+		]})
+		var art2: ArtworkSystem = w2["art"] as ArtworkSystem
+		var fa: int = (w2["placed"] as Dictionary)["fa"]
+		var fb: int = (w2["placed"] as Dictionary)["fb"]
+		_mount_art(w2, fa, ART_FILM)
+		var modal2 := ArtworkModal.new()
+		add_child(modal2)
+		modal2.setup(_registry, w2["gallery"], art2, w2["cycle"])
+		var opened2: bool = modal2.open_frame(fb)
+		_expect(opened2 and modal2.get_selected_candidate_id() == &"" and (modal2.get("_frame_info_empty") as Control).visible and not modal2.get_frame_detail().visible, "U23 手头无可挂名作时打开空框继续正常显示 _frame_info_empty")
+		modal2.close_all()
+		remove_child(modal2)
+		modal2.free()
+		modal.close_all()
+		remove_child(modal)
+		modal.free()
+	)
+
+func _make_u23_tag_fixture() -> Dictionary:
+	var w: Dictionary = _make_world({"width": 20, "decks": 2, "seam_offsets": [8]})
+	var grid: GridModel = w["grid"] as GridModel
+	var ops: M2DeckOps = w["ops"] as M2DeckOps
+	var flood: FloodSystem = w["flood"] as FloodSystem
+	var d1: M2DeckOps.DeckInfo = ops.get_decks()[1]
+	var d0: M2DeckOps.DeckInfo = ops.get_decks()[0]
+	var deck1_comps: Array = []
+	for room: FloodSystem.Compartment in flood.get_compartments():
+		var c0: Vector2i = room.cells[0] if not room.cells.is_empty() else Vector2i(-1, -1)
+		if c0.x >= 0 and flood.get_cell_deck_index(c0) == d1.index and flood.get_compartment_id_for_cell(Vector2i(c0.x, d1.floor_row)) == room.id:
+			var cells1: Array[Vector2i] = []
+			for rc: Vector2i in room.cells:
+				if rc.y == d1.floor_row and not cells1.has(rc):
+					cells1.append(rc)
+			cells1.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x)
+			if cells1.size() >= 2:
+				deck1_comps.append({"min_x": cells1.front().x, "cells": cells1})
+	deck1_comps.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["min_x"]) < int(b["min_x"]))
+	var f_up: int = GridModel.NO_OCCUPANT
+	var f_res1: int = GridModel.NO_OCCUPANT
+	var f_res2: int = GridModel.NO_OCCUPANT
+	if deck1_comps.size() >= 2:
+		var cells_l: Array[Vector2i] = (deck1_comps[0]["cells"] as Array).duplicate()
+		var cells_r: Array[Vector2i] = (deck1_comps[1]["cells"] as Array).duplicate()
+		var c_up: Vector2i = _free_origin_in_cells(grid, cells_l, 2)
+		if c_up.x >= 0:
+			f_up = _place_raw(grid, c_up, FRAME_TYPE, ["art_frame"], Vector2i(2, 1))
+		var c_r1: Vector2i = _free_origin_in_cells(grid, cells_r, 2)
+		if c_r1.x >= 0:
+			f_res1 = _place_raw(grid, c_r1, FRAME_TYPE, ["art_frame"], Vector2i(2, 1))
+		var c_r2: Vector2i = _free_origin_in_cells(grid, cells_r, 2)
+		if c_r2.x >= 0:
+			f_res2 = _place_raw(grid, c_r2, FRAME_TYPE, ["art_frame"], Vector2i(2, 1))
+	# 1F 左侧分舱挂画框与配电箱（避开初始家具）
+	var min_c: int = int(w["min_c"])
+	var f_film: int = GridModel.NO_OCCUPANT
+	var box_oid: int = GridModel.NO_OCCUPANT
+	var comp1_left: int = flood.get_compartment_id_for_cell(Vector2i(min_c, d0.floor_row))
+	for x: int in range(min_c, min_c + 10):
+		var c := Vector2i(x, d0.floor_row)
+		if flood.get_compartment_id_for_cell(c) != comp1_left:
+			continue
+		var ok2: bool = grid.get_occupant_id_at(c) == GridModel.NO_OCCUPANT and grid.get_occupant_id_at(c + Vector2i.RIGHT) == GridModel.NO_OCCUPANT
+		if ok2 and flood.get_compartment_id_for_cell(c + Vector2i.RIGHT) == comp1_left:
+			f_film = _place_raw(grid, c, FRAME_TYPE, ["art_frame"], Vector2i(2, 1))
+			break
+	for x2: int in range(min_c, min_c + 12):
+		var cb := Vector2i(x2, d0.floor_row)
+		if flood.get_compartment_id_for_cell(cb) == comp1_left and grid.get_occupant_id_at(cb) == GridModel.NO_OCCUPANT:
+			box_oid = _place_raw(grid, cb, &"donation_box_1x1", ["main_breaker"], Vector2i(1, 1))
+			break
+	flood.rebuild_topology()
+	_mount_art(w, f_res1, ART_CLASSIC)
+	var art: ArtworkSystem = w["art"] as ArtworkSystem
+	for aid: StringName in [ART_CLASSIC2, ART_FILM, ART_GAME]:
+		_own(art, aid)
+	var modal := ArtworkModal.new()
+	add_child(modal)
+	modal.setup(_registry, w["gallery"], art, w["cycle"])
+	modal.open_frame(f_up)
+	modal.select_frame_candidate(ART_CLASSIC2)
+	return {"w": w, "modal": modal, "f_film": f_film, "f_up": f_up, "f_res2": f_res2}
+
+
+func _row_layout_issues(modal: ArtworkModal, vp_rect: Rect2) -> Array[String]:
+	var out: Array[String] = []
+	var pr: Rect2 = modal.get_frame_panel().get_global_rect()
+	var sc: ScrollContainer = modal.get("_frame_scroll") as ScrollContainer
+	var scr: Rect2 = sc.get_global_rect() if sc != null else pr
+	if not vp_rect.encloses(scr):
+		out.append("scroll outside vp: %s vs %s" % [str(scr), str(vp_rect)])
+	for key: Variant in modal.get_frame_rows().keys():
+		var aid: StringName = key as StringName
+		var btn: Button = modal.get_frame_row_button(aid)
+		if btn == null:
+			out.append("row button missing: %s" % String(aid))
+			continue
+		var row: Control = btn.get_parent() as Control
+		if row == null:
+			continue
+		var rr: Rect2 = row.get_global_rect()
+		if rr.size.x > scr.size.x + 2.0:
+			out.append("row wider than scroll: %.1f > %.1f" % [rr.size.x, scr.size.x])
+		var br: Rect2 = btn.get_global_rect()
+		if br.position.x < rr.position.x - 0.5 or br.end.x > rr.end.x + 0.5:
+			out.append("row button outside row box: %s %s vs %s" % [String(aid), str(br), str(rr)])
+		var info: Dictionary = modal.get_frame_row(aid)
+		var sl: Label = info.get("status_label", null) as Label
+		var tl: Label = modal.get_frame_row_spatial_label(aid)
+		if tl != null and tl.text != "":
+			var tr: Rect2 = tl.get_global_rect()
+			if tr.position.x < rr.position.x - 0.5 or tr.end.x > br.position.x + 0.5 or (sl != null and tr.end.x > sl.get_global_rect().position.x + 0.5):
+				out.append("row tag horizontally overlaps status/button: %s" % String(aid))
+	return out
+
+
+func _check_build_gallery_soft_warnings() -> void:
+	_run_case("U26", func() -> void:
+		var g: Node = _spawn_sandbox("u25_gal", 25025)
+		var grid: GridModel = g._grid
+		var ops: M2DeckOps = g._ops
+		var flood: FloodSystem = g._flood
+		var ctl: BuildController = g._controller
+		var art: ArtworkSystem = g._artworks
+		g._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+		for x: int in range(1, 30):
+			if ops.get_built_columns(0).size() >= 12:
+				break
+			ops.apply_expand_deck(0, x, false)
+		var cols0: Array[int] = ops.get_built_columns(0)
+		cols0.sort()
+		var use_cols: Array[int] = []
+		for i: int in range(mini(12, cols0.size())):
+			use_cols.append(cols0[i])
+			ops.apply_build_upper_deck(1, cols0[i], false)
+		use_cols.sort()
+		var d1: M2DeckOps.DeckInfo = ops.get_decks()[1]
+		var seam_x: int = int(use_cols.front()) + 6
+		if use_cols.size() >= 12 and use_cols.has(seam_x):
+			grid.bulkheads[Vector2i(seam_x, d1.floor_row)] = true
+		flood.rebuild_topology()
+
+		var left_cells: Array[Vector2i] = []
+		var right_cells: Array[Vector2i] = []
+		var left_comp_id: int = -1
+		var right_comp_id: int = -1
+		for cx: int in use_cols:
+			var fc := Vector2i(cx, d1.floor_row)
+			var room: FloodSystem.Compartment = flood.get_compartment_at(fc)
+			if room == null:
+				continue
+			if cx < seam_x:
+				left_comp_id = room.id
+				left_cells.append(fc)
+			else:
+				right_comp_id = room.id
+				right_cells.append(fc)
+		# 用 ArtworkSystem 环境预览确认高层雅室初始条件成立（无泵无电源）
+		var f_classic_cell: Vector2i = _free_origin_in_cells(grid, left_cells, 2)
+		var f_film_cell: Vector2i = _free_origin_in_cells(grid, right_cells, 2)
+		_expect(left_comp_id >= 0 and right_comp_id >= 0 and left_comp_id != right_comp_id and f_classic_cell.x >= 0 and f_film_cell.x >= 0, "U25 沙盒 2F 左右独立分舱与画框落位夹具就绪")
+		if f_classic_cell.x < 0 or f_film_cell.x < 0:
+			_free_sandbox(g)
+			return
+		var oc1: int = grid.place_occupant(f_classic_cell, Vector2i(2, 1), false, 1.0, FRAME_TYPE, GridModel.SLOT_FLOOR_SOLID, ["art_frame"])
+		var oc2: int = grid.place_occupant(f_film_cell, Vector2i(2, 1), false, 1.0, FRAME_TYPE, GridModel.SLOT_FLOOR_SOLID, ["art_frame"])
+		flood.rebuild_topology()
+		art._owned[ART_CLASSIC] = true
+		art._owned[ART_FILM] = true
+		var m1: bool = art.try_mount(oc1, ART_CLASSIC).get("ok", false)
+		var m2: bool = art.try_mount(oc2, ART_FILM).get("ok", false)
+		var pv_up: Dictionary = art.get_mount_preview(oc1, ART_CLASSIC)
+		_expect(m1 and m2 and str(pv_up.get("env_rule_id", "")) == "upper_gallery", "U25 前置：2F 左舱艺术名作原可享高层雅室")
+
+		var all_warns: Array[String] = []
+		ctl.set_mode(BuildController.BuildMode.FURNITURE)
+		ctl.select_block(&"pump_1x1")
+		var pump_warn_cell: Vector2i = Vector2i(-1, -1)
+		for c: Vector2i in left_cells:
+			var pv: Dictionary = ctl.get_preview_state(c)
+			var gw: String = str(pv.get("gallery_warning", ""))
+			if int(pv.get("state", -1)) == BuildController.PreviewState.OK and gw.contains("本舱挂有艺术名作，放入后将失去「高层雅室」加成"):
+				pump_warn_cell = c
+				all_warns.append(gw)
+				_expect(gw != str(pv.get("stability_warning", "")) and str(pv.get("stability_warning", "")) == ctl.get_stability_preview_warning(c), "U25 展厅软提示与 stability_warning 字段分离且不覆盖原预警")
+				break
+		_expect(pump_warn_cell.x >= 0, "U25 2F 艺术画舱放水泵预览给出失去「高层雅室」非阻断软警告")
+		ctl.select_block(&"donation_box_1x1")
+		var box_warn_left_found := false
+		for cb: Vector2i in left_cells:
+			var pv_b: Dictionary = ctl.get_preview_state(cb)
+			if str(pv_b.get("gallery_warning", "")).contains("放入后将失去「高层雅室」"):
+				box_warn_left_found = true
+				all_warns.append(str(pv_b.get("gallery_warning", "")))
+				break
+		_expect(box_warn_left_found, "U25 2F 已挂艺术舱放入基础配电箱同样预警失去「高层雅室」")
+		ctl.select_block(&"pump_1x1")
+		if pump_warn_cell.x >= 0:
+			_expect(ctl.place_at(pump_warn_cell) and grid.get_occupant_id_at(pump_warn_cell) != GridModel.NO_OCCUPANT, "U25 放入水泵合法操作不被软预警阻断")
+
+		# 右舱影视画放入电源正向激活 + 移走/拆电源失去灯影（蓄电柜同为电源且无总闸保护）
+		ctl.select_block(&"emergency_capacitor_1x1")
+		var box_pos_cell: Vector2i = Vector2i(-1, -1)
+		for c: Vector2i in right_cells:
+			var pv_p: Dictionary = ctl.get_preview_state(c)
+			var gw_p: String = str(pv_p.get("gallery_warning", ""))
+			if int(pv_p.get("state", -1)) == BuildController.PreviewState.OK and gw_p.contains("本舱将激活「灯影展厅」") and gw_p.contains("移速") and gw_p.contains("+5%") and not gw_p.contains("失去"):
+				box_pos_cell = c
+				all_warns.append(gw_p)
+				break
+		_expect(box_pos_cell.x >= 0, "U25 放入电源激活影视画「灯影展厅」给出简明正向提示")
+		if box_pos_cell.x >= 0:
+			_expect(ctl.place_at(box_pos_cell) and grid.get_occupant_id_at(box_pos_cell) != GridModel.NO_OCCUPANT, "U25 正向软提示不阻断电源实际放置")
+			ctl.set_mode(BuildController.BuildMode.REMOVE)
+			var pv_rm: Dictionary = ctl.get_preview_state(box_pos_cell)
+			var gw_rm: String = str(pv_rm.get("gallery_warning", ""))
+			all_warns.append(gw_rm)
+			_expect(gw_rm.contains("移走后本舱将失去「灯影展厅」") and gw_rm.contains("加成") and int(pv_rm.get("state", -1)) != BuildController.PreviewState.BAD, "U25 拆除唯一电源预览提示失去「灯影展厅」且不阻断")
+
+			ctl.set_mode(BuildController.BuildMode.MOVE)
+			var box_oid: int = grid.get_occupant_id_at(box_pos_cell)
+			var entered: bool = ctl._enter_move_place(box_oid, box_pos_cell)
+			var mv_warn_found := false
+			for x0: int in ops.get_built_columns(0):
+				var c0: Vector2i = Vector2i(x0, ops.get_decks()[0].floor_row)
+				if flood.get_compartment_id_for_cell(c0) == right_comp_id:
+					continue
+				var pv_mv: Dictionary = ctl.get_preview_state(c0)
+				var gw_mv: String = str(pv_mv.get("gallery_warning", ""))
+				if gw_mv.contains("移走后本舱将失去「灯影展厅」"):
+					mv_warn_found = true
+					all_warns.append(gw_mv)
+					break
+			_expect(entered and mv_warn_found, "U25 搬移 [M] 搬走唯一电源至其他分舱同样提示失去「灯影展厅」")
+			ctl.cancel_move()
+
+		# 纯 ArtworkSystem 机关展厅正向提示补充核验（右舱无泵，仅有电源，挂载电子游戏名作预览加泵）
+		art._owned[ART_GAME] = true
+		var m_game: bool = art.try_mount(oc2, ART_GAME).get("ok", false)
+		var game_hint: String = art.get_facility_gallery_hint_for_comp(right_comp_id, {"powered_pump": true}, {}, false)
+		_expect(m_game and game_hint.contains("本舱将激活「机关展厅」") and game_hint.contains("+5%"), "U25 放入水泵激活电子游戏名作「机关展厅」正向提示")
+		all_warns.append(game_hint)
+
+		var forbidden_ok := true
+		for wtxt: String in all_warns:
+			if wtxt.is_empty() or wtxt.to_lower().contains("vol") or wtxt.contains("art_space:") or wtxt.contains("power_source") or wtxt.contains("powered_pump") or wtxt.contains("MULT"):
+				forbidden_ok = false
+		_expect(forbidden_ok and not all_warns.is_empty(), "U25 全部展厅软提示文案非空且零内部标识/零 vol 禁词")
+		_free_sandbox(g)
+	)
+
+
+static func _free_origin_in_cells(grid: GridModel, cells: Array[Vector2i], w: int) -> Vector2i:
+	var set_c: Dictionary = {}
+	for c: Vector2i in cells:
+		set_c[c] = true
+	for c: Vector2i in cells:
+		var ok := true
+		for dx: int in range(w):
+			var p: Vector2i = c + Vector2i(dx, 0)
+			if not set_c.has(p) or grid.get_occupant_id_at(p) != GridModel.NO_OCCUPANT:
+				ok = false
+				break
+		if ok:
+			return c
+	return Vector2i(-1, -1)
 
 
 func _prepare_empty_candidate_sandbox(tag: String, candidate_id: StringName) -> Dictionary:
