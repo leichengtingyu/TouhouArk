@@ -1,20 +1,13 @@
-## 当前里程碑与纪律（方案 1 终调施工完成，待制作人验收拍板，未 commit）
+## 当前里程碑与纪律（怒海开局 0 同伴起坡与全 21 船长独守平衡补修完成，待制作人验收，未 commit）
 
-1. 分支与红线：分支 `v0.2-system-overhaul`（基于第 22 棒 HEAD `5276aa5`）；未 `git commit` / `push` / tag / 合入 `master`；全程未执行 `--import`；美术贴图、字体、音频资产与 `artworks_manifest.json`、`artwork_cards.json`（99 卡/206 词条/B02）、`art_frame_2x1.json`（限 3）、`ArtGalleryStore`、正式存档格式、应急指挥 `2`/`12s`/`18s` 基础参数零改动；未触碰 `E:\TouhouArk_ArtStaging`；正式 `user://` 三件套（`save_slot_1.json` / `art_gallery.json` / `settings.cfg`）SHA256 与开工前一致（无头进程均使用隔离 `APPDATA/LOCALAPPDATA/TMP/TEMP` 或临时画廊/正式槽路径）。
-2. 模块一（第 22 棒显性 UX，纯交互）：
-   - `ArtworkModal` 行内文案列外露空间短标签 `[展厅名 +%]` 与 `[双画联展]`/`[三艺同展]`（`ArtworkSystem.get_mount_short_tag_text` 复用 `get_mount_preview`，行 `status` 保持纯状态文案）；空画框白昼有可挂名作时打开自动预选首幅未挂载可挂名作并展示右侧详情与空间预览，无可挂名作时显示 `_frame_info_empty`，卸下不自动预选；1280×720 与 768×640 布局断言通过。
-   - `BuildController` 新增独立 `gallery_warning` 软提示（与 `support_warning`/`stability_warning`/`power_warning` 分离、不覆盖、仅合法预览触发、绝不阻断）：放入/搬入电源或水泵失去「高层雅室」、移走/拆走唯一电源失去「灯影展厅 / 机关展厅」及放入激活正向提示；文案全中文，四字库零缺字。
-3. 模块二（9 日怒海破局三件套）：
-   - 船舷排水分流 `F=4 / k=0.125`：`pump_group_load` 修改 `free_power_draw: 4`、`excess_draw_factor: 0.125`，其余字段不变。锚点 `D=4→1.0`、`D=5→0.88889`、`D=6→0.80`、`D=8→0.66667`、`D=16→0.40`（`D=16` 与旧值精确相等）；账本第 8 行与预览免分流提示动态读配置。
-   - 怒海 D9 终局复合：`compound_policy` 新增 `standard_finale_difficulty_ids: ["lunatic"]` 与 `standard_finale_chance: 1.0`（注册器缺省 `[]`/`0.0` 兼容）；`WeatherSystem` 仅对 `standard && day == target() && difficulty_id in 列表` 追加标准终局复合路径，`m2_sandbox` 同步注入难度与终局上下文，复用独立复合 RNG 域与全部 21b 护栏，`compound_bonus_uses: 1` 自动配发 3 次应急指挥；`easy/normal/hard`（安澜/常世/巨涛）标准 D1–D9 与 `lunatic` D1–D8 严格 0 副卡；`import_state` 按模式+难度+终局校验并彻底清洗非法副卡及运行器。
-   - 结构欠支进水代价：`structural_support` 新增 `undersupported_leak_inflow_mult: 0.25`，`ShipPhysics` 向欠支层 `leak_inflow_rate@deck:<deck_index>` 注册唯一来源 `ship_physics:support_shortfall:<deck_index>`（`MULT` 增量 `+0.25`），补柱/拆层/读档/拓扑重建幂等同步并立即清零，保持 3F+ 无柱建造非阻断；账本第 17 行、顶栏悬停警告、建造预览与结构角标详情同步显示「破洞权重 ×2.0 · 破洞进水 +25%（补建龙骨柱可解除）」，保持 7 组 28 行与零禁词。
-4. 测试与全量回归（仓库外日志）：
-   - 同步 `test_baton21a2_stability_selfcheck`（S08/S09/S12/S20，`48/48`）、`test_baton21b_weather_selfcheck`（难度分组 0 副卡、怒海 D9 复合/护栏/3 次指挥、多情形伪造副卡读入清洗，`57/57`），`test_ship_physics_selfcheck` 新增欠支 `leak_inflow_rate@deck:2` 生效/补柱归零/拆柱恢复/读档幂等（`85/85`），`test_baton22_artwork_spatial_selfcheck` 强化 U05 并新增 U23–U26（短标签、默认预选与回退、双分辨率行布局、建造/搬移/拆除展厅软预警，`107/107`）；`test_baton5` `394/394`、`test_baton3` `622/622`（原无柱 3F 夹具全绿）。
-   - 61/61 全量无头回归：7 并发、单测超时 360s、逐套隔离 `APPDATA/LOCALAPPDATA/TMP/TEMP`、未 `--import`，总耗时 `186.116s`：**61/61 场景全绿、`exit_code=0`、`all_ok=true`、0 failed、0 `SCRIPT ERROR` / `Parse Error` / 运行时 `ERROR:`、0 新增残留 Godot 进程**。诚实拆分口径：59 套原生 `passed` 计数合计 `11008`（保留各套件原生口径）、`test_baton16_hull_surge_filter_selfcheck` 单列 `checks_total=55 / checks_passed=55 / checks_failed=0`、`test_baton15_balance_waterpower_selfcheck` 仅记 `pass_marker_only`（`[BATON15 PASS]`）、`unparsed=0`。汇总与明细：`E:/TouhouArk_v02_reports/regression_plan1_full_61/summary.json`，原始日志 `E:/TouhouArk_v02_reports/regression_plan1_full_61/logs/`。
-   - `fontTools` 扫描全仓 `data/**/*.json` + `core/`/`scenes/`/`entities/` 字符串字面量，4 套字体 `missing=[]`（结果 `E:/TouhouArk_v02_reports/plan1_font_check.json`）；`py -3 tools/export_rosetta.py` 已执行，摘要 `test_scenes=61`、`anomalies=0`，`docs/EVENTS_INDEX.tsv` 无内容差异；`ARCHITECTURE.md` 已同步本方案协议。
-5. 聚焦沙盘（27 夜，仓库外驱动不修改 `tests/diag_v02_baton21_baseline.gd`）：
-   - 批次 1 怒海 D9 复合 P1/P2 各 6 夜（共 12 夜）+ 批次 2 无尽 D12 `C1` 3 复合 × 3 模式 9 夜、`C2` 1 组 × 3 模式 3 夜（共 12 夜）+ 批次 3 常世 `normal` D9 3 夜 = **27 夜**（符合 24–27 夜口径），6 并发约 `105s`。
-   - 全部 27 夜 `tech_ok=true`、水账守恒 `≤0.0005`、双币闭合、`F100 ≤ A80 ≤ F80`、复合单波 `≤1`、跨类冲击间隔 `≥6s`、并发不超上限、同组三臂入夜前快照 SHA256 完全一致；`0` 新增残留进程、`0` 脚本/解析/引擎错误。
-   - 主要观测：怒海 D9 全部自然触发双卡复合与 3 次应急上限；P1 `AFK` 两夜峰值舱水位均达 `100%`（非旧录屏 15% 峰值躺赢），P1 `S1` 中 `Active` 相对 `AFK` 将 `F80` 从 `52.36%` 降至 `0%`；P2 控 `D=4`（`G=100%`）+ 2 柱消欠支 + 纯高层雅室，但在 `S1 AFK` 出现 1 例泵容量/冗余不足导致的倾覆（`capsized`），与 P1 形成真实取舍而非单向碾压；`C2` 实测 `D=16` 且 `G=40%` 逐位不变；常世 D9 三夜严格单卡、副卡 0、应急上限 2。
-   - 完整报告：`E:/TouhouArk_v02_reports/baton_v02_plan1_report.md`；原始记录 `E:/TouhouArk_v02_reports/plan1_sandbox_full/results.json` 与 `worker_*.jsonl`。
-6. 下一步：等待制作人审阅工作区与验收报告后拍板；提交、推送与合入均未执行。
+1. 分支与红线：分支 `v0.2-system-overhaul`（HEAD `dd63dd5`）；未 `git commit` / `push` / tag / 合入 `master`；全程未执行 `--import`；`assets/`、字体与 `E:\TouhouArk_ArtStaging` 零改动；正式 `user://` 三件套（`save_slot_1.json` / `art_gallery.json` / `settings.cfg`）SHA256 与开工前一致；未跟踪的 `tests/diag_v02_baton21_baseline.gd/.tscn` 未改动（SHA256 不变），0 仓库临时文件残留。
+2. 核心改动清单：
+   - `data/m2_config.json`：新增 `solo_opening_ramp.solo_opening_spawn_excess_scales={"1":0.35,"2":0.65}`，并在 `flood` 显式登记 `breaker_reset_hold_sec: 1.2`。
+   - `scenes/m2_sandbox.gd`：0 同伴且 D1/D2 命中配置时按 `1+(diff-1)*scale` 修正难度刷洞分量（`diff_spawn_mult>1.0` 才生效）；入夜/切阶段、招募信号、遣散/读档 `refresh_roster`、难度切换与读档恢复统一同步；动态难度亚线性曲线与 ≥1 同伴、D3–D9、无尽曲线 0 偏移。
+   - `scenes/hud_ledger.gd`：账本第 15 行显示实际压力速率倍率并在起坡时以纯中文标注「单人起坡」；第 13 行合闸基准改读 `flood.get_value("breaker_reset_hold_sec")`。
+   - `data/crew/marisa.json`：`repair_rate_mult` `0.65→0.78`（早苗 `0.82`、琪露诺 `0.78` 不变）。`entities/player/player.gd`：船长手操按 E 合闸基础耗时统一读 `breaker_reset_hold_sec` 再走 `CrewTraits.reset_seconds`；`core/crew_system.gd` AI 同伴仍读卡面 `2.40s`。
+   - `tests/test_baton4_selfcheck.gd`：同步 D1 难度间隔断言并新增 26 项专项断言（`1306/1306`）；`docs/ROSETTA_SNAPSHOT.md` 已由 `export_rosetta.py` 刷新。
+3. 验证结果与已知事项：
+   - 61/61 无头全量回归（7 并发、单测 360s、隔离 `APPDATA/LOCALAPPDATA/TMP/TEMP`、无 `--import`）耗时 `194.217s`：61/61 绿、`exit_code=0`、0 failed、0 `SCRIPT/Parse/运行时 ERROR`、0 新增残留进程；诚实口径：59 套原生 `passed` 合计 `11034`，baton16 `checks=55/55`，baton15 仅 `pass_marker_only`，`unparsed=0`（`E:/TouhouArk_v02_reports/regression_solo_fix_61/summary.json`）。四字库 `missing=[]`（`E:/TouhouArk_v02_reports/solo_fix_font_check.json`）；快照 `test_scenes=61, anomalies=0`，`EVENTS_INDEX.tsv` 无差异。
+   - 怒海 D1 独守 63 夜（净版 0 失误外部 Bot 原驱动）：21/21 全部 `3/3` 存活（63/63，0 倾覆），水账最大误差 `0.0`、双币闭合、0 错误；魔理沙 `0/3→3/3`、峰值 `100%→11.97%`、跳闸 `4→0`，早苗峰值均值 `44.13%→11.65%`，琪露诺 `35.35%→7.02%`（`E:/TouhouArk_v02_reports/d1_captain_audit/report_after_fix.md`）。已知脚本/运行错误为 0；实机手柄/键鼠手感与界面视觉仍待人工验收。
+4. 下一步：等待制作人审阅工作区与外部报告后拍板；提交、推送、打 tag 与合入均未执行。

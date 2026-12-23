@@ -5,6 +5,7 @@ const SAVE := preload("res://core/save_manager.gd")
 const MAST := &"lightning_vane_mast_1x1"
 const PONTOON := &"outrigger_pontoon_1x1"
 const CRATE := &"crate_1x1"
+const SANDBOX_SCRIPT := preload("res://scenes/m2_sandbox.gd")
 
 var passed := 0
 var failed := 0
@@ -19,6 +20,7 @@ func _run() -> void:
 	get_window().size = Vector2i(1280, 720)
 	await get_tree().process_frame
 	_test_difficulty_config_and_runtime()
+	_test_solo_opening_ramp_marisa_and_captain_reset()
 	await _test_captain_scale_and_multiplier()
 	_test_platform_refactor()
 	_test_daytime_movement_and_companions()
@@ -143,8 +145,8 @@ func _test_difficulty_config_and_runtime() -> void:
 		# 夜长倍率、危机刷新倍率与无尽曲线。
 		g._cycle.force_next_phase()
 		var interval: float = g._hazards.get_spawn_interval()
-		var rate: float = Difficulty.mult(id, "hazard_rate_mult")
-		_check(is_equal_approx(interval, 6.0 / rate), "%s hazard spawn interval scales by hazard_rate_mult" % id)
+		var rate: float = g.get_effective_diff_spawn_mult(Difficulty.mult(id, "hazard_rate_mult"))
+		_check(is_equal_approx(interval, 6.0 / rate), "%s solo D1 hazard spawn interval uses effective diff rate" % id)
 		g.voyage.voyage_mode = "endless"
 		_check(is_equal_approx(g.voyage.pressure(99999), float(want["cap"])), "%s endless pressure caps at configured value" % id)
 		_check(g.voyage.pressure(10) > 1.0, "%s endless pressure grows after day 10" % id)
@@ -219,6 +221,230 @@ func _test_difficulty_config_and_runtime() -> void:
 	if is_instance_valid(restored):
 		restored.free()
 	game = null
+
+
+func _difficulty_spawn_entry_value(g: Node) -> float:
+	for entry: Dictionary in g._hazards.get_stat_modifier_stack().entries_for(&"spawn_rate_mult"):
+		if StringName(str(entry.get("source_id", ""))) == &"difficulty":
+			return 1.0 + float(entry.get("value", 0.0))
+	return 1.0
+
+
+func _expected_interval_for_diff(g: Node, diff_mult: float) -> float:
+	var day: int = int(g._cycle.day_index)
+	var deck_cells: int = int(g._get_deck_cell_count())
+	var comps: int = int(g._crew.get_companion_count())
+	var base_profile: Dictionary = g._hazards.compute_night_pressure_profile(day, deck_cells, comps)
+	var total_rate: float = float(base_profile.get("rate_multiplier", 1.0)) * diff_mult
+	var base_iv: float = float(g._hazards._base_spawn_interval)
+	return maxf(base_iv / total_rate, minf(base_iv, HazardManager.MIN_EFFECTIVE_SPAWN_INTERVAL_SEC))
+
+
+func _advance_to_night_day(g: Node, day: int) -> void:
+	for _i: int in range(16):
+		if int(g._cycle.day_index) == day and int(g._cycle.phase) == GameCycle.Phase.NIGHT:
+			return
+		g._cycle.force_next_phase()
+
+
+func _test_solo_opening_ramp_marisa_and_captain_reset() -> void:
+	var m2_cfg: Dictionary = ConfigLoader.load_dict("res://data/m2_config.json")
+	var ramp_cfg: Dictionary = m2_cfg.get("solo_opening_ramp", {})
+	var scales: Dictionary = ramp_cfg.get("solo_opening_spawn_excess_scales", {})
+	_check(is_equal_approx(float(scales.get("1", 0.0)), 0.35) and is_equal_approx(float(scales.get("2", 0.0)), 0.65),
+		"solo opening ramp scales come from m2_config")
+	_check(is_equal_approx(SANDBOX_SCRIPT.compute_solo_opening_spawn_mult(1.55, 1, 0, m2_cfg), 1.1925)
+		and is_equal_approx(SANDBOX_SCRIPT.compute_solo_opening_spawn_mult(1.55, 2, 0, m2_cfg), 1.3575)
+		and is_equal_approx(SANDBOX_SCRIPT.compute_solo_opening_spawn_mult(1.55, 3, 0, m2_cfg), 1.55)
+		and is_equal_approx(SANDBOX_SCRIPT.compute_solo_opening_spawn_mult(1.55, 1, 1, m2_cfg), 1.55)
+		and is_equal_approx(SANDBOX_SCRIPT.compute_solo_opening_spawn_mult(1.0, 1, 0, m2_cfg), 1.0)
+		and is_equal_approx(SANDBOX_SCRIPT.compute_solo_opening_spawn_mult(0.70, 1, 0, m2_cfg), 0.70),
+		"solo opening pure formula exact anchors and normal/easy untouched")
+	var custom_cfg := {"solo_opening_ramp": {"solo_opening_spawn_excess_scales": {"1": 0.5, "4": 0.25}}}
+	_check(is_equal_approx(SANDBOX_SCRIPT.compute_solo_opening_spawn_mult(1.5, 1, 0, custom_cfg), 1.25)
+		and is_equal_approx(SANDBOX_SCRIPT.compute_solo_opening_spawn_mult(1.5, 4, 0, custom_cfg), 1.125)
+		and is_equal_approx(SANDBOX_SCRIPT.compute_solo_opening_spawn_mult(1.5, 2, 0, custom_cfg), 1.5),
+		"solo opening scales are config-driven with zero hardcoded day table")
+
+	var g1: Node = GAME.instantiate()
+	g1.launch_seed = 81201
+	g1.launch_captain_id = &"sanae"
+	g1.launch_difficulty_id = "lunatic"
+	g1.set_process(false)
+	add_child(g1)
+	_advance_to_night_day(g1, 1)
+	_check(int(g1._crew.get_companion_count()) == 0
+		and is_equal_approx(_difficulty_spawn_entry_value(g1), 1.1925)
+		and g1.is_solo_opening_ramp_active()
+		and is_equal_approx(g1._hazards.get_spawn_interval(), 6.0 / 1.1925)
+		and absf(g1._hazards.get_spawn_interval() - 5.0314) < 0.0001,
+		"lunatic D1 solo effective diff spawn = 1.1925 and base interval 5.03s")
+	_check(is_equal_approx(g1._flood.get_effective_leak_inflow_rate(), 2.5 * 1.45)
+		and is_equal_approx(g1._ops.physics.get_sink_pressure_mult(), 1.30)
+		and is_equal_approx(g1._cycle.night_duration, 72.0),
+		"lunatic leak/sink/night duration parameters unchanged by solo ramp")
+	var ledger: Node = g1._hud.get_node_or_null("HudLedger")
+	if ledger != null:
+		ledger.call("refresh_now")
+		var row15: Dictionary = {}
+		for r: Dictionary in ledger.call("get_cached_rows"):
+			if int(r.get("index", -1)) == 15:
+				row15 = r
+				break
+		var detail15: String = str(row15.get("detail", ""))
+		_check(str(row15.get("value", "")).begins_with("5.03 s")
+			and detail15.contains("单人起坡") and detail15.contains("速率 ×1.1925")
+			and not detail15.contains("solo_opening") and not detail15.contains("spawn_rate"),
+			"ledger row 15 reports effective rate and Chinese solo ramp source")
+	g1._crew.unlock_all_slots()
+	var recruited_ok: bool = g1._crew.recruit_companion(&"nitori")
+	_check(recruited_ok and int(g1._crew.get_companion_count()) == 1
+		and is_equal_approx(_difficulty_spawn_entry_value(g1), 1.55)
+		and not g1.is_solo_opening_ramp_active()
+		and absf(g1._hazards.get_spawn_interval() - _expected_interval_for_diff(g1, 1.55)) < 0.0001,
+		"D1 recruiting 1st companion restores 1.55 diff spawn immediately (final interval unchanged)")
+	_check(g1._crew.dismiss_companion(&"nitori"), "dismiss test companion succeeds")
+	g1.refresh_roster()
+	_check(int(g1._crew.get_companion_count()) == 0 and is_equal_approx(_difficulty_spawn_entry_value(g1), 1.1925),
+		"returning to 0 companions re-applies D1 solo ramp")
+
+	var g2: Node = GAME.instantiate()
+	g2.launch_seed = 81202
+	g2.launch_captain_id = &"cirno"
+	g2.launch_difficulty_id = "lunatic"
+	g2.set_process(false)
+	add_child(g2)
+	_advance_to_night_day(g2, 2)
+	_check(is_equal_approx(_difficulty_spawn_entry_value(g2), 1.3575)
+		and is_equal_approx(6.0 / _difficulty_spawn_entry_value(g2), 4.419924318)
+		and absf(g2._hazards.get_spawn_interval() - _expected_interval_for_diff(g2, 1.3575)) < 0.0001,
+		"lunatic D2 solo effective diff spawn = 1.3575 (diff base interval 4.42s)")
+	var d2_snap: Dictionary = g2.export_state()
+	var d2_iv: float = g2._hazards.get_spawn_interval()
+	g2.apply_difficulty("normal")
+	g2._crew.unlock_all_slots()
+	g2._crew.recruit_companion(&"nitori")
+	_check(g2.import_state(d2_snap) and is_equal_approx(_difficulty_spawn_entry_value(g2), 1.3575)
+		and is_equal_approx(g2._hazards.get_spawn_interval(), d2_iv),
+		"D2 solo snapshot load restores exact ramp state")
+	var d2_snap2: Dictionary = g2.export_state()
+	_check(g2.import_state(d2_snap2) and is_equal_approx(_difficulty_spawn_entry_value(g2), 1.3575)
+		and is_equal_approx(g2._hazards.get_spawn_interval(), d2_iv),
+		"repeated save/load of solo ramp is idempotent")
+	_advance_to_night_day(g2, 3)
+	_check(is_equal_approx(_difficulty_spawn_entry_value(g2), 1.55)
+		and is_equal_approx(6.0 / _difficulty_spawn_entry_value(g2), 6.0 / 1.55)
+		and absf(g2._hazards.get_spawn_interval() - _expected_interval_for_diff(g2, 1.55)) < 0.0001,
+		"lunatic D3 solo restores full 1.55 diff spawn with zero change to prior D3 interval")
+	g2.free()
+
+	for diff_id: String in ["normal", "easy"]:
+		var gn: Node = GAME.instantiate()
+		gn.launch_seed = 81300 + diff_id.length()
+		gn.launch_difficulty_id = diff_id
+		gn.set_process(false)
+		add_child(gn)
+		var raw_rate: float = Difficulty.mult(diff_id, "hazard_rate_mult")
+		_advance_to_night_day(gn, 1)
+		var ok_diff: bool = is_equal_approx(_difficulty_spawn_entry_value(gn), raw_rate) \
+			and not gn.is_solo_opening_ramp_active() \
+			and absf(gn._hazards.get_spawn_interval() - _expected_interval_for_diff(gn, raw_rate)) < 0.0001
+		_advance_to_night_day(gn, 2)
+		ok_diff = ok_diff and is_equal_approx(_difficulty_spawn_entry_value(gn), raw_rate) \
+			and not gn.is_solo_opening_ramp_active() \
+			and absf(gn._hazards.get_spawn_interval() - _expected_interval_for_diff(gn, raw_rate)) < 0.0001
+		gn._crew.unlock_all_slots()
+		gn._crew.recruit_companion(&"nitori")
+		ok_diff = ok_diff and is_equal_approx(_difficulty_spawn_entry_value(gn), raw_rate)
+		_advance_to_night_day(gn, 3)
+		ok_diff = ok_diff and is_equal_approx(_difficulty_spawn_entry_value(gn), raw_rate) \
+			and absf(gn._hazards.get_spawn_interval() - _expected_interval_for_diff(gn, raw_rate)) < 0.0001
+		_check(ok_diff, "%s D1-D3 solo/with companion spawn rate stays 0%% changed" % diff_id)
+		gn.free()
+
+	var marisa_card: Dictionary = ConfigLoader.load_dict("res://data/crew/marisa.json")
+	var cirno_card: Dictionary = ConfigLoader.load_dict("res://data/crew/cirno.json")
+	var sanae_card: Dictionary = ConfigLoader.load_dict("res://data/crew/sanae.json")
+	_check(is_equal_approx(float(marisa_card.stats.get("repair_rate_mult", 0.0)), 0.78)
+		and is_equal_approx(float(marisa_card.stats.get("repair_rate_mult", 0.0)), float(cirno_card.stats.get("repair_rate_mult", -1.0)))
+		and is_equal_approx(float(sanae_card.stats.get("repair_rate_mult", 0.0)), 0.82),
+		"marisa repair_rate_mult == 0.78 (cirno parity), sanae stays 0.82")
+	g1.free()
+
+	var cap_ids: Array[StringName] = [&"sanae", &"marisa", &"reisen"]
+	for idx: int in range(cap_ids.size()):
+		var cid: StringName = cap_ids[idx]
+		var gcap: Node = GAME.instantiate()
+		gcap.launch_seed = 81500 + idx
+		gcap.launch_captain_id = cid
+		gcap.launch_difficulty_id = "lunatic"
+		gcap.set_process(false)
+		add_child(gcap)
+		gcap._cycle.force_next_phase()
+		var flood: FloodSystem = gcap._flood
+		var p: Player = gcap._player
+		p.set_process(false)
+		var tripped: bool = false
+		for src: Vector2i in flood.get_power_source_cells():
+			if flood.trip_source(src):
+				tripped = flood.is_power_tripped()
+			if tripped:
+				break
+		var positioned := false
+		var stand_cell := Vector2i(-1, -1)
+		if tripped:
+			var faults: Array[Vector2i] = flood.get_fault_cells()
+			var center_cell: Vector2i = faults[0] if not faults.is_empty() else Vector2i(7, 8)
+			for radius: int in range(0, 4):
+				for dx: int in range(-radius, radius + 1):
+					for dy: int in range(-radius, radius + 1):
+						var cand := center_cell + Vector2i(dx, dy)
+						if not p._can_stand(cand):
+							continue
+						_place_player(p, cand)
+						if StringName(p.resolve_interact_intent(gcap._hazards).get("kind", &"")) == &"breaker":
+							stand_cell = cand
+							positioned = true
+							break
+					if positioned:
+						break
+				if positioned:
+					break
+		_check(positioned and tripped, "captain %s positioned for manual breaker reset" % String(cid))
+		if positioned:
+			var duration_expected: float = CrewTraits.reset_seconds(p.form_traits, p.get_grid_cell(), flood, float(flood.get_value("breaker_reset_hold_sec")))
+			var target_dur: float = 1.2 / 1.12 if cid == &"reisen" else 1.2
+			var prog_before: float = float(flood._breaker_progress)
+			var handled: bool = p.execute_prioritized_interact(0.12)
+			var prog_after: float = float(flood._breaker_progress)
+			_check(is_equal_approx(duration_expected, target_dur)
+				and absf((prog_after - prog_before) - 0.12 / target_dur) < 0.0005
+				and float(p._crew_stats.get("breaker_reset_sec", 0.0)) == 2.4
+				and (cid != &"marisa" or is_equal_approx(float(p._crew_stats.get("repair_rate_mult", 0.0)), 0.78)),
+				"captain %s manual reset uses 1.20s base (duration %.4fs) while card breaker_reset_sec stays 2.40" % [String(cid), duration_expected])
+			var faults_before: int = flood.get_fault_cells().size()
+			p.execute_prioritized_interact(duration_expected)
+			_check(flood.get_fault_cells().size() < faults_before, "captain %s completes manual reset" % String(cid))
+		gcap.free()
+
+	var gai: Node = GAME.instantiate()
+	gai.launch_seed = 81600
+	gai.launch_captain_id = &"reimu"
+	gai.set_process(false)
+	add_child(gai)
+	gai._crew.unlock_all_slots()
+	var ai_bases_ok := true
+	for aid: StringName in [&"sanae", &"marisa", &"reisen"]:
+		if not gai._crew.recruit_companion(aid):
+			ai_bases_ok = false
+			continue
+		var comp: CrewSystem.CompanionState = gai._crew.get_companion(aid)
+		if comp == null or not is_equal_approx(comp.get_breaker_reset_sec(), 2.4):
+			ai_bases_ok = false
+		elif aid == &"reisen" and absf(CrewTraits.reset_seconds(comp.trait_runtime, comp.cell, gai._flood, comp.get_breaker_reset_sec()) - 2.4 / 1.12) > 0.0001:
+			ai_bases_ok = false
+	_check(ai_bases_ok, "same characters as AI companions keep card breaker_reset_sec = 2.40s base")
+	gai.free()
 
 
 # —— 第 4.5B 棒（一）：船长默认身高 + 通用 visual_scale_mult 接口 ——

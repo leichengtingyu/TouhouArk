@@ -63,7 +63,8 @@
 		}
 	},
 	"flood": {
-		"pump_drain_rate": 2.0
+		"pump_drain_rate": 2.0,
+		"breaker_reset_hold_sec": 1.2
 	},
 	"refund": {
 		"furniture": 1.0,
@@ -173,6 +174,12 @@
 		"day_concurrent_step": 4,
 		"max_rate_multiplier": 2.6,
 		"max_concurrent_hazards_cap": 7
+	},
+	"solo_opening_ramp": {
+		"solo_opening_spawn_excess_scales": {
+			"1": 0.35,
+			"2": 0.65
+		}
 	},
 	"emergency_command": {
 		"uses_per_night": 2,

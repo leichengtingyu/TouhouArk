@@ -382,7 +382,7 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 		&"breaker":
 			if _flood == null:
 				return false
-			var base := float(_crew_stats.get("breaker_reset_sec", _flood.get_value("breaker_reset_hold_sec")))
+			var base := float(_flood.get_value("breaker_reset_hold_sec"))
 			var duration := CrewTraits.reset_seconds(form_traits, _cell, _flood, base)
 			var before := _flood.get_fault_cells().size()
 			var held := _flood.hold_breaker_reset_near(get_interaction_cell(), get_body_center(), delta, duration)

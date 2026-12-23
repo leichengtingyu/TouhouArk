@@ -636,10 +636,11 @@ func _collect_rows() -> Array[Dictionary]:
 	rows.append({"group": "电力", "index": 12, "name": "延时 / 自动合闸 / 浪涌率", "value": "%.1fs / %d 次 / %.0f%%" % [maxf(trip_delay, 0.0), roundi(maxf(auto_reset, 0.0)), surge_pct * 100.0],
 		"detail": _format_modifier_entries(shared_stack, &"power_trip_delay_seconds", 0.0, maxf(trip_delay, 0.0))})
 
-	var reset_sec: float = CrewTraits.reset_seconds(null, Vector2i(-1, -1), flood, 1.2)
+	var reset_base: float = flood.get_value("breaker_reset_hold_sec") if flood != null else 1.2
+	var reset_sec: float = CrewTraits.reset_seconds(null, Vector2i(-1, -1), flood, reset_base)
 	var reset_clamp: String = " [护栏生效：下限 0.5s]" if reset_sec <= 0.5 else ""
 	rows.append({"group": "电力", "index": 13, "name": "合闸用时", "value": "%.2f s" % reset_sec,
-		"detail": _format_modifier_entries(shared_stack, &"crew.reset_seconds", 1.2, reset_sec, reset_clamp)})
+		"detail": _format_modifier_entries(shared_stack, &"crew.reset_seconds", reset_base, reset_sec, reset_clamp)})
 
 	var src_count: int = flood.get_sources().size() if flood != null else 0
 	var load_count: int = flood.get_load_cells().size() if flood != null else 0
@@ -652,11 +653,14 @@ func _collect_rows() -> Array[Dictionary]:
 	var max_act: int = hazards.get_max_active() if hazards != null else 4
 	var h_stack: ModifierStack = hazards.get_stat_modifier_stack() if hazards != null else null
 	var spawn_rate_mult: float = h_stack.evaluate(1.0, &"spawn_rate_mult") if h_stack != null else 1.0
-	var detail_15: String = _format_modifier_entries(h_stack, &"spawn_rate_mult", 1.0, spawn_rate_mult)
-	if detail_15.begins_with("基础 "):
-		detail_15 = "速率 " + detail_15.substr(3)
-	elif detail_15.begins_with("基础值 "):
-		detail_15 = "速率 " + detail_15.substr(4)
+	var profile_rate: float = float(hazards.get_current_pressure_profile().get("rate_multiplier", spawn_rate_mult)) if hazards != null else spawn_rate_mult
+	var detail_15: String = "速率 ×%.4f" % profile_rate
+	if _host != null and _host.has_method("is_solo_opening_ramp_active") and bool(_host.call("is_solo_opening_ramp_active")):
+		var raw_diff_rate: float = Difficulty.mult(str((_host.get("voyage") as Object).get("difficulty_id")), "hazard_rate_mult") if _host.get("voyage") != null else 1.0
+		detail_15 += " · 单人起坡（难度原值 ×%.2f）" % raw_diff_rate
+	var src_detail_15: String = _format_modifier_entries(h_stack, &"spawn_rate_mult", 1.0, spawn_rate_mult)
+	if not src_detail_15.contains("无外部修正"):
+		detail_15 += " · " + src_detail_15
 	rows.append({"group": "危机", "index": 15, "name": "灾害间隔 / 并发上限", "value": "%.2f s / %d" % [spawn_iv, max_act],
 		"detail": detail_15})
 

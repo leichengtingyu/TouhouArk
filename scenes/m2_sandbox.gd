@@ -523,10 +523,7 @@ func _apply_difficulty_runtime() -> void:
 	if _hazards != null:
 		_hazards.remove_stat_modifiers_by_source(&"difficulty")
 		_hazards.set_dawn_auto_heal_hull(Difficulty.orbs(id, "dawn_auto_heal_hull", 1))
-		var hazard_mult: float = Difficulty.mult(id, "hazard_rate_mult")
-		if not is_equal_approx(hazard_mult, 1.0):
-			_hazards.set_stat_modifier(&"difficulty", &"spawn_rate_mult",
-				ModifierStack.Op.MULT, hazard_mult - 1.0)
+		_sync_difficulty_spawn_modifier()
 	if _ops != null and _ops.physics != null:
 		_ops.physics.set_sink_pressure_mult(Difficulty.mult(id, "sink_pressure_mult"))
 		if _flood != null:
@@ -575,6 +572,50 @@ func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
 		_sync_voyage()
 		if _weather != null and _weather.is_active():
 			_weather.deactivate_night()
+		_sync_night_pressure_context()
+
+
+static func compute_solo_opening_spawn_mult(
+	diff_spawn_mult: float,
+	day: int,
+	companion_count: int,
+	m2_config: Dictionary
+) -> float:
+	if companion_count != 0 or diff_spawn_mult <= 1.0:
+		return diff_spawn_mult
+	var ramp_var: Variant = m2_config.get("solo_opening_ramp", {})
+	if not (ramp_var is Dictionary):
+		return diff_spawn_mult
+	var scales_var: Variant = (ramp_var as Dictionary).get("solo_opening_spawn_excess_scales", {})
+	if not (scales_var is Dictionary):
+		return diff_spawn_mult
+	var scales: Dictionary = scales_var as Dictionary
+	var key: String = str(day)
+	if not scales.has(key):
+		return diff_spawn_mult
+	var scale: float = float(scales[key])
+	return 1.0 + (diff_spawn_mult - 1.0) * scale
+
+
+func get_effective_diff_spawn_mult(diff_spawn_mult: float) -> float:
+	var day: int = _cycle.day_index if _cycle != null else 1
+	var companion_count: int = _crew.get_companion_count() if _crew != null else 0
+	return compute_solo_opening_spawn_mult(diff_spawn_mult, day, companion_count, _load_config())
+
+
+func is_solo_opening_ramp_active() -> bool:
+	var raw_mult: float = Difficulty.mult(voyage.difficulty_id, "hazard_rate_mult") if voyage != null else 1.0
+	return not is_equal_approx(get_effective_diff_spawn_mult(raw_mult), raw_mult)
+
+
+func _sync_difficulty_spawn_modifier() -> void:
+	if _hazards == null or voyage == null:
+		return
+	_hazards.remove_stat_modifiers_by_source(&"difficulty")
+	var hazard_mult: float = get_effective_diff_spawn_mult(Difficulty.mult(voyage.difficulty_id, "hazard_rate_mult"))
+	if not is_equal_approx(hazard_mult, 1.0):
+		_hazards.set_stat_modifier(&"difficulty", &"spawn_rate_mult",
+			ModifierStack.Op.MULT, hazard_mult - 1.0)
 
 
 func _get_deck_cell_count() -> int:
@@ -586,6 +627,7 @@ func _get_deck_cell_count() -> int:
 func _sync_night_pressure_context() -> void:
 	if _hazards == null:
 		return
+	_sync_difficulty_spawn_modifier()
 	var day: int = _cycle.day_index if _cycle != null else 1
 	var deck_cells: int = _get_deck_cell_count()
 	var companion_count: int = _crew.get_companion_count() if _crew != null else 0
@@ -1032,6 +1074,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_companion_recruited(card_id: StringName, _display_name: String) -> void:
+	_sync_night_pressure_context()
 	_hud.refresh_special_furniture_buttons()
 	# 第 20 棒：新同伴登船后立即刷新「船员派遣」入口可用态（不再受 0 同伴禁用限制）。
 	_refresh_day_actions_ui()
