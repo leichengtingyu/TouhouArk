@@ -1430,11 +1430,11 @@ func _test_h_one_resolution(res: Vector2i, narrow: bool) -> void:
 			cid1_highlighted_count += 1
 			_check("H %s: station btn %s highlighted border 2px" % [tag, str(sid)],
 				sb_n != null and sb_n.border_width_left >= 2)
-			_check("H %s: station btn %s highlighted tooltip star" % [tag, str(sid)],
-				tip.contains("★") and tip.contains("契合工位"))
+			_check("H %s: station btn %s highlighted tooltip marker" % [tag, str(sid)],
+				tip.contains("[重点]") and tip.contains("契合工位"))
 		else:
 			_check("H %s: station btn %s regular border 1px" % [tag, str(sid)],
-				sb_n != null and sb_n.border_width_left == 1 and not tip.contains("★"))
+				sb_n != null and sb_n.border_width_left == 1 and not tip.contains("[重点]"))
 	_check("H %s: cid1 has available fit station highlighted" % tag, cid1_highlighted_count >= 1)
 	_check("H %s: card preview shows 3 stations" % tag,
 		admin_panel.get_card_preview_text(cid1).contains("捞")

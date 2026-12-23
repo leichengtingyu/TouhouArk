@@ -58,6 +58,7 @@ const MIN_LEAK_INFLOW_RATE: float = 0.5
 const MIN_LEAK_INFLOW_MULT: float = 0.55
 
 signal dawn_damage_requested(amount: int)
+signal flood_step_completed
 
 
 ## 液面连通水盆：仅包含在当前液面高度以下直接连通的格子（禁止跨高空干燥楼层合并）。
@@ -4058,6 +4059,7 @@ func advance(delta: float) -> void:
 
 	if changed:
 		_publish_flood()
+	flood_step_completed.emit()
 
 
 func set_phase(new_phase: int) -> void:

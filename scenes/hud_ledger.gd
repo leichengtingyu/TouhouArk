@@ -8,6 +8,7 @@ extends Control
 ## - 所有指标数值/修正来源明细复用 UkiyoRichLabel 语义上色。
 
 const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
+const SpatialRulesScript = preload("res://core/artwork_spatial_rules.gd")
 
 const REFRESH_INTERVAL_SEC: float = 0.25
 const GROUP_COUNT: int = 7
@@ -31,6 +32,7 @@ var _cached_rows: Array[Dictionary] = []
 var _last_viewport_size: Vector2 = Vector2.ZERO
 var _last_toggle_top: float = -1.0
 var _night_reward_cache: Dictionary = {}
+var _spatial_rules_cfg: RefCounted = null
 
 
 func _init() -> void:
@@ -71,6 +73,7 @@ func _build_ui() -> void:
 	sb.content_margin_top = 8.0
 	sb.content_margin_bottom = 8.0
 	_panel.add_theme_stylebox_override("panel", sb)
+	_spatial_rules_cfg = null
 	add_child(_panel)
 
 	var outer_vbox := VBoxContainer.new()
@@ -116,6 +119,13 @@ func setup(host: Node) -> void:
 	_host = host
 	_layout_panel()
 	_connect_dirty_signals()
+	if _host != null:
+		var art_sys: Variant = _host.get("_artworks")
+		if art_sys != null:
+			if not art_sys.mounts_changed.is_connected(mark_dirty):
+				art_sys.mounts_changed.connect(mark_dirty)
+			if not art_sys.spatial_state_changed.is_connected(mark_dirty):
+				art_sys.spatial_state_changed.connect(mark_dirty)
 	mark_dirty()
 
 
@@ -305,6 +315,39 @@ func _display_source_name(source: String) -> String:
 	if src.begins_with("art_frame:"):
 		var art_title: String = _mounted_artwork_title(src.substr(10))
 		return ("名作「%s」" % art_title) if not art_title.is_empty() else "装饰画框"
+	if src.begins_with("art_space:"):
+		var space_parts: PackedStringArray = src.split(":")
+		var rule_id: String = space_parts[2] if space_parts.size() >= 3 else ""
+		var cfg: RefCounted = _get_spatial_rules_cfg()
+		if cfg != null:
+			var rule: Dictionary = cfg.get_environment_rule_by_id(rule_id)
+			var rule_name: String = str(rule.get("name", "")).strip_edges()
+			if not rule_name.is_empty():
+				return rule_name
+		return "展厅效果"
+	if src.begins_with("art_resonance:"):
+		var res_parts: PackedStringArray = src.split(":")
+		var deck_text: String = res_parts[1] if res_parts.size() >= 2 else ""
+		if deck_text.is_valid_int():
+			var deck_idx: int = int(deck_text)
+			if deck_idx >= 0:
+				var res_name: String = ""
+				if _host != null:
+					var art_sys: Variant = _host.get("_artworks")
+					if art_sys != null and art_sys.has_method("get_deck_resonance_state"):
+						var st: Dictionary = art_sys.call("get_deck_resonance_state", deck_idx)
+						res_name = str(st.get("name", "")).strip_edges()
+				if res_name.is_empty():
+					var cfg2: RefCounted = _get_spatial_rules_cfg()
+					if cfg2 != null:
+						var rules_list: Array = cfg2.get_resonance_rules()
+						if not rules_list.is_empty():
+							res_name = str((rules_list[rules_list.size() - 1] as Dictionary).get("name", "")).strip_edges()
+				if not res_name.is_empty():
+					return "%d 层·%s" % [deck_idx + 1, res_name]
+		return "展厅效果"
+	if src.begins_with("art_"):
+		return "展厅效果"
 	if src.begins_with("weather:"):
 		var parts: PackedStringArray = src.split(":")
 		var weather_name: String = _weather_display_name(parts[1] if parts.size() >= 2 else "")
@@ -333,6 +376,14 @@ func _display_source_name(source: String) -> String:
 		"hull_status:critical":
 			return "船体重损"
 	return src
+
+
+func _get_spatial_rules_cfg() -> RefCounted:
+	if _spatial_rules_cfg == null:
+		var inst: RefCounted = SpatialRulesScript.new()
+		inst.load_from_file(SpatialRulesScript.DEFAULT_PATH)
+		_spatial_rules_cfg = inst
+	return _spatial_rules_cfg
 
 
 func _block_display_name(block_id: String) -> String:
@@ -552,8 +603,8 @@ func _collect_rows() -> Array[Dictionary]:
 	else:
 		var free_draw_n: int = int(physics.config.get("pump_group_load", {}).get("free_power_draw", 6)) if physics != null else 6
 		div_detail = "风浪顶压船舷排水口，全船水泵总功率超过 %d 后会产生排水分流，每台泵效率按比例分摊；增设电源只解决供电不足，减少同时投入的水泵可提高单泵效率" % free_draw_n
-	rows.append({"group": "水密", "index": 8, "name": "抽水效率", "value": "设施增益 %s · 船舷排水分流效率 %.2f%% · 综合效率 %s" % [fac_text, div_mult * 100.0, final_text],
-		"detail": "%s；设施增益按各舱生效泵全局/楼层/分舱泵效汇总（上限 ×1.55）%s，最终综合效率为设施增益与船舷排水分流 G 的乘积" % [div_detail, pump_clamp]})
+	rows.append({"group": "水密", "index": 8, "name": "抽水效率", "value": "设施增益 %s · 船舷排水分流效率 %.2f%% · 最终效率 %s" % [fac_text, div_mult * 100.0, final_text],
+		"detail": "%s；设施增益按各舱生效泵全局/楼层/分舱泵效汇总（上限 ×1.55）%s，最终效率为设施增益与船舷排水分流 G 的乘积" % [div_detail, pump_clamp]})
 
 	var dawn_drain: float = flood.dawn_drain_ratio() if flood != null else 0.6
 	rows.append({"group": "水密", "index": 9, "name": "黎明排水比 / 泡水伤", "value": "%.0f%% / 1 点" % (dawn_drain * 100.0),
@@ -713,8 +764,21 @@ func _collect_rows() -> Array[Dictionary]:
 			var active_mounts: Variant = artworks.call("get_active_mounts")
 			if active_mounts is Dictionary:
 				mounted_count = (active_mounts as Dictionary).size()
+	var wet_count: int = 0
+	if artworks != null and artworks.has_method("get_wet_count"):
+		wet_count = int(artworks.call("get_wet_count"))
+	var eff_count: int = maxi(0, mounted_count - wet_count)
+	var row25_detail: String = "专武每船限 1；画框上限 3；生效 %d 幅 / 进水暂停 %d 幅" % [eff_count, wet_count]
+	var active_res_names: PackedStringArray = PackedStringArray()
+	if artworks != null and artworks.has_method("get_active_deck_resonances"):
+		for r_info: Dictionary in artworks.call("get_active_deck_resonances") as Array:
+			var rname: String = str(r_info.get("name", "")).strip_edges()
+			if not rname.is_empty() and not active_res_names.has(rname):
+				active_res_names.append(rname)
+	if not active_res_names.is_empty():
+		row25_detail += " · 同层联展：" + "、".join(active_res_names)
 	rows.append({"group": "船员", "index": 25, "name": "专武 / 觉醒 / 名作", "value": "挂画 %d / 3 幅" % mounted_count,
-		"detail": "专武每船限 1；画框上限 3"})
+		"detail": row25_detail})
 
 	# ── 组 7：航程（3 行）──
 	var day_num: int = cycle.day_index if cycle != null else 1

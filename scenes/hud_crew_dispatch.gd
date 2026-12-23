@@ -624,7 +624,7 @@ func _update_card_visuals() -> void:
 		card.add_theme_stylebox_override("panel", _make_box_style(
 			COLOR_CARD_BG_DISPATCHED if dispatched else COLOR_CARD_BG,
 			Color(0.35, 0.33, 0.30, 0.80) if dispatched else Color(0.42, 0.39, 0.33, 0.90), 5, 4.0))
-		card.tooltip_text = "%s｜契合工位：%s" % [comp.display_name, _describe_fit_stations(crew_id)]
+		card.tooltip_text = "%s · 契合工位：%s" % [comp.display_name, _describe_fit_stations(crew_id)]
 		var buttons: Dictionary = entry.get("buttons", {}) as Dictionary
 		var highlight_map: Dictionary = {}
 		for sid_var: Variant in buttons.keys():
@@ -643,7 +643,7 @@ func _update_card_visuals() -> void:
 			var block_text: String = str(preview.get("block_text", ""))
 			var footer: String = ("不可用：%s" % block_text) if block_text != "" else "点击即结算（不消耗 AP）"
 			if highlighted:
-				footer = "★ 契合工位 · 点击即结算（不消耗 AP）"
+				footer = "[重点] 契合工位 · 点击即结算（不消耗 AP）"
 			btn.tooltip_text = "%s\n收益：%s\n契合：%s（%d 分）\n%s" % [
 				str(preview.get("station_name", str(sid))),
 				str(preview.get("reward_text", "")),

@@ -442,7 +442,7 @@ func _build_left_column(col: VBoxContainer, host: Node, crew: CrewSystem) -> voi
 	var facility_count := _evolved_facility_count(crew)
 	col.add_child(_wrap_label("当前进化 %d 人  ·  在船专属进化设施 %d 件" % [evolved, facility_count], 14, INK))
 
-	_section(col, "终夜功勋")
+	_section(col, "终夜贡献")
 	var merit: Dictionary = {}
 	if host.feedback != null:
 		merit = host.feedback.compute_night_merit()
@@ -476,7 +476,7 @@ func _build_left_column(col: VBoxContainer, host: Node, crew: CrewSystem) -> voi
 
 
 func _build_right_column(col: VBoxContainer, host: Node, crew: CrewSystem, v) -> void:
-	_section(col, "船舶终况")
+	_section(col, "船体终况")
 	var physics: ShipPhysics = null
 	if host._ops != null:
 		physics = host._ops.physics

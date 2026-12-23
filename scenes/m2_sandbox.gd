@@ -386,6 +386,7 @@ func _ready() -> void:
 	_artwork_modal.changed.connect(_sync_modal_pause_state)
 	_artwork_modal.closed.connect(_on_artwork_modal_closed)
 	_artworks.acquired.connect(_on_artwork_acquired)
+	_artworks.gallery_alert.connect(_hud.show_gallery_alert)
 	_hud.artwork_gallery_requested.connect(_on_artwork_gallery_requested)
 	_undo_stack.undo_completed.connect(_on_undo_completed)
 	EventBus.event_option_resolved.connect(_on_event_option_resolved)
@@ -555,6 +556,8 @@ func _fit_view() -> void:
 
 
 func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
+	if _artworks != null:
+		_artworks.on_pre_phase_changed(new_phase, previous_phase)
 	if new_phase != GameCycle.Phase.DAY:
 		_clear_salvage_context()
 	if new_phase == GameCycle.Phase.NIGHT:
@@ -1265,8 +1268,6 @@ func _apply_prayer_buffs() -> void:
 func _on_compartment_topology_changed(_compartment_count: int) -> void:
 	if _prayed_today:
 		_apply_prayer_buffs()
-	if _artworks != null and not restoring:
-		_artworks.on_topology_changed()
 
 
 func _evaluate_hazard_night_jade_reward() -> void:

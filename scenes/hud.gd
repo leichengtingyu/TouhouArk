@@ -133,6 +133,7 @@ var _artwork_toast_panel: PanelContainer = null
 var _artwork_toast_label: RichTextLabel = null
 var _artwork_toast_timer: float = 0.0
 var _artwork_toast_message: String = ""
+var _last_gallery_alert: Dictionary = {}
 ## 只读积水/电力系统引用：用于超载直白指引与新手提示。
 var _flood: FloodSystem = null
 ## 破窗/破洞超时爆发醒目红字通知（不拦截鼠标，仅提示）。
@@ -2201,9 +2202,9 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 		BuildController.MOVE_REASON_REF_GONE:
 			return "搬移目标已不存在"
 		BuildController.MOVE_REASON_NO_SAFE_CELL:
-			return "落点会把角色困死，无法搬移"
+			return "落点没有安全站位，无法搬移"
 		_:
-			return str(reason)
+			return "当前操作受船体结构限制"
 
 
 # —— M2 Step 2 水电警示横幅 ——
@@ -3987,6 +3988,28 @@ func refresh_command_bar() -> void:
 		_command_power_btn.tooltip_text = "应急保电：锁定预警电源或影响排水的故障电源（快捷键 2）"
 	_layout_command_bar()
 
+
+## 第 22 棒：仅 HUD 消费的展厅进水提醒（绝不进入 WeatherSystem 或 EmergencyCommandSystem 公开预警列表）。
+func show_gallery_alert(comp_id: int, level: float, alert_kind: StringName) -> void:
+	var msg: String = ""
+	if alert_kind == &"wet":
+		msg = ArtworkSystem.WET_HINT_TEXT
+	else:
+		msg = "展厅水位偏高（当前 %.1f%%），进水继续画作效果将暂时失效" % level
+		var uses_now: int = 0
+		if _command_host != null and _command_host.has_method("get_emergency_command_status"):
+			var st: Dictionary = _command_host.call("get_emergency_command_status")
+			uses_now = int(st.get("uses_remaining", 0))
+		if uses_now > 0:
+			msg += "，可下达重点抢险（剩余 %d 次）" % uses_now
+		else:
+			msg += "，应急指挥次数已耗尽"
+	_last_gallery_alert = {"comp_id": comp_id, "level": level, "kind": String(alert_kind), "text": msg}
+	show_artwork_toast(msg, 5.0)
+
+
+func get_last_gallery_alert() -> Dictionary:
+	return _last_gallery_alert.duplicate(true)
 
 func _layout_command_bar() -> void:
 	if _command_bar == null or not _command_bar.visible:

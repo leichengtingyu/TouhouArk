@@ -1237,10 +1237,10 @@ func _s21_pump_facility_ledger() -> void:
 		cirno_ok and icemaker_ok and absf(f.get_effective_pump_efficiency_multiplier() - 1.0) <= TOL
 		and absf(float(summary.get("min_mult", 0.0)) - 1.15) <= TOL and absf(float(summary.get("max_mult", 0.0)) - 1.15) <= TOL
 		and int(summary.get("effective_pump_count", 0)) >= 1 and val8.contains("设施增益 115%")
-		and val8.contains("船舷排水分流效率") and val8.contains("综合效率") and not all8.to_lower().contains("vol") and not all8.contains("电网负担"))
+		and val8.contains("船舷排水分流效率") and val8.contains("最终效率") and not all8.to_lower().contains("vol") and not all8.contains("电网负担"))
 	g.free()
 
-	# 2) 两舱不同泵效显示区间，船舷排水分流倍率 G 与综合效率独立展示
+	# 2) 两舱不同泵效显示区间，船舷排水分流倍率 G 与最终效率独立展示
 	var g2: Node = preload("res://scenes/m2_sandbox.tscn").instantiate()
 	add_child(g2)
 	await get_tree().process_frame
@@ -1273,7 +1273,7 @@ func _s21_pump_facility_ledger() -> void:
 	_check("P1-01 两舱泵效不同（100%/115%）账本第 8 行显示 100%–115% 区间并独立展示分流 G",
 		comps2.size() == 2 and absf(float(summary2.get("min_mult", 0.0)) - 1.0) <= TOL
 		and absf(float(summary2.get("max_mult", 0.0)) - 1.15) <= TOL and int(summary2.get("effective_pump_count", 0)) == 2
-		and val8b.contains("设施增益 100%–115%") and val8b.contains("船舷排水分流效率") and val8b.contains("综合效率"))
+		and val8b.contains("设施增益 100%–115%") and val8b.contains("船舷排水分流效率") and val8b.contains("最终效率"))
 	g2.free()
 
 
