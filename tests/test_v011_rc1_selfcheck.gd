@@ -792,10 +792,10 @@ func _test_player_text_and_reimu_copy() -> void:
 	hud.set_build_tab("normal")
 	var facility_checked: int = _scan_player_texts("all facilities + hover/drawer dynamic outputs", facility_texts)
 
-	# 全部 224 条事件：标题、正文、选项 label/effect_hint、提示消息。
+	# 全部 235 条事件：标题、正文、选项 label/effect_hint、提示消息。
 	var ev_reg := EventCardRegistry.new()
 	var ev_ok: bool = ev_reg.load_from_file()
-	_check(ev_ok and ev_reg.get_card_count() == 224, "224 event cards loaded for text scan (got %d)" % ev_reg.get_card_count())
+	_check(ev_ok and ev_reg.get_card_count() == 235, "235 event cards loaded for text scan (got %d)" % ev_reg.get_card_count())
 	var event_texts := PackedStringArray()
 	var event_cards: Array[Dictionary] = ev_reg.get_all_cards()
 	for card: Dictionary in event_cards:
@@ -813,7 +813,7 @@ func _test_player_text_and_reimu_copy() -> void:
 				var eff: Dictionary = eff_var as Dictionary
 				if str(eff.get("type", "")) == "emit_toast":
 					event_texts.append(str((eff.get("params", {}) as Dictionary).get("message", "")))
-	var event_checked: int = _scan_player_texts("224 events: title/body/options/hints/toasts", event_texts)
+	var event_checked: int = _scan_player_texts("235 events: title/body/options/hints/toasts", event_texts)
 
 	# 图鉴未解锁等静态玩家文案。
 	var static_texts := PackedStringArray([

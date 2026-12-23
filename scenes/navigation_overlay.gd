@@ -943,6 +943,13 @@ func show_gallery() -> void:
 			and _host.get("voyage_ui") != null and _host.voyage_ui.has_method("hide_scroll_for_overlay"):
 		_host.voyage_ui.hide_scroll_for_overlay()
 	_gallery_return_page = _page if _page in [Page.COVER, Page.TITLE, Page.MENU, Page.SETTINGS, Page.CLOSED] else Page.MENU
+	if _gallery_view != null:
+		var run_menu_gallery: bool = _gallery_return_page == Page.MENU and _host != null and _host.get("voyage") != null \
+			and _host.voyage.run_state == "running" and _host.get("_artworks") != null and _host.has_method("_get_gallery_visit_status_for_ui")
+		if run_menu_gallery:
+			_gallery_view.bind_curation_context(_host.get("_artworks"), Callable(_host, "_get_gallery_visit_status_for_ui"))
+		else:
+			_gallery_view.bind_curation_context(null)
 	_page = Page.GALLERY
 	_curtain.hide()
 	_gallery_view.open()
@@ -961,7 +968,14 @@ func _build_gallery_view() -> void:
 	_gallery_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_gallery_view.setup(registry, store)
 	_gallery_view.close_requested.connect(_return_from_gallery)
+	_gallery_view.receive_visitor_requested.connect(_on_gallery_receive_visitor)
 	_gallery_view.hide()
+
+
+func _on_gallery_receive_visitor() -> void:
+	if _gallery_return_page != Page.MENU or _host == null or not _host.has_method("request_gallery_visit_from_navigation"):
+		return
+	_host.call("request_gallery_visit_from_navigation", self)
 
 
 func _hide_gallery_view() -> void:

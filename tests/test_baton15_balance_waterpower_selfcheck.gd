@@ -259,7 +259,7 @@ func _test_event_cleanup_integrity() -> void:
 	var registry := EventCardRegistry.new()
 	registry.load_from_file()
 	var cards: Array = registry.get_all_cards()
-	_check(cards.size() == 224, "T4: expected 224 event cards, got %d" % cards.size())
+	_check(cards.size() == 235, "T4: expected 235 event cards, got %d" % cards.size())
 
 	var old_hull_count: int = 0
 	var leak_add_count: int = 0

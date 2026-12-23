@@ -112,9 +112,9 @@ func _check(ok: bool, label: String) -> void:
 func _cards_and_art() -> void:
 	var loaded: bool = _registry.load_from_file()
 	var cards: Array = _registry.get_all_cards()
-	_check(loaded and _registry.get_loaded_files().size() == 203 and _registry.get_card_count() == 224
-		and _registry.get_last_load_errors().is_empty() and cards.size() == 224,
-		"全量事件卡：203 个主题包 / 224 张卡加载 0 报错")
+	_check(loaded and _registry.get_loaded_files().size() == 205 and _registry.get_card_count() == 235
+		and _registry.get_last_load_errors().is_empty() and cards.size() == 235,
+		"全量事件卡：205 个主题包 / 235 张卡加载 0 报错")
 	var ids: Dictionary = {}
 	var key_use: Dictionary = {}
 	for card: Dictionary in cards:
@@ -126,8 +126,8 @@ func _cards_and_art() -> void:
 	for card_id in ids.keys():
 		if str(card_id).is_empty() or int(ids[card_id]) != 1:
 			duplicate_ids.append(str(card_id))
-	_check(ids.size() == 224 and duplicate_ids.is_empty(),
-		"224 张事件卡 0 重复 ID、0 空 ID " + str(duplicate_ids.slice(0, 5)))
+	_check(ids.size() == 235 and duplicate_ids.is_empty(),
+		"235 张事件卡 0 重复 ID、0 空 ID " + str(duplicate_ids.slice(0, 5)))
 
 	var modal: EventModal = EventModal.new()
 	var index: Dictionary = modal.rebuild_illustration_index()
@@ -149,7 +149,7 @@ func _cards_and_art() -> void:
 		var texture: Texture2D = ResourceLoader.load(path) as Texture2D
 		if texture == null or texture.get_size() != Vector2(800, 450):
 			broken.append(str(card.get("id", "")))
-	_check(broken.is_empty(), "224 张卡插图 0 断链、全部解析为 800×450 " + str(broken.slice(0, 5)))
+	_check(broken.is_empty(), "235 张卡插图 0 断链、全部解析为 800×450 " + str(broken.slice(0, 5)))
 
 	var problems: Array[String] = []
 	for key: String in NEW_KEYS:

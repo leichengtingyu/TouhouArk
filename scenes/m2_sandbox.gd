@@ -70,8 +70,13 @@ var _artwork_overlay: ArtworkFrameOverlay = null
 var _artwork_interaction: ArtworkInteraction = null
 var _artwork_modal: ArtworkModal = null
 var _artwork_presentations: Array[Dictionary] = []
+const GuestChronicleScript = preload("res://core/guest_chronicle_store.gd")
+
 var _presentation_transition := false
 var _presentation_scheduled := false
+var _guest_chronicle: RefCounted = null
+var _guest_handoff_lock: bool = false
+var _guest_handoff_serial: int = 0
 var _artwork_pause_snapshot: Dictionary = {}
 ## 第 20 棒：白昼船员派遣领域模块（槽位阶梯 / 三工位 / 契合 / 确定性 RNG / 经济硬顶）。
 var _dispatch: CrewDispatchSystem = null
@@ -102,6 +107,7 @@ var crew_registry_override: CrewCardRegistry
 var formal_save_path := ""
 ## 无头测试可在进入场景树前注入隔离图鉴路径，避免读写玩家正式文件。
 var artwork_gallery_path := "user://art_gallery.json"
+var guest_chronicle_path := "user://guest_chronicle.json"
 var show_navigation := false
 var blueprints := BlueprintUnlockModal.new()
 var session := preload("res://scenes/voyage_session.gd").new()
@@ -384,6 +390,7 @@ func _ready() -> void:
 	_artwork_modal.name = "ArtworkModal"
 	_hud.add_child(_artwork_modal)
 	_artwork_modal.setup(_art_registry, _art_gallery, _artworks, _cycle)
+	_setup_guest_chronicle_and_visitors()
 	_artwork_modal.changed.connect(_sync_modal_pause_state)
 	_artwork_modal.closed.connect(_on_artwork_modal_closed)
 	_artworks.acquired.connect(_on_artwork_acquired)
@@ -741,7 +748,7 @@ func get_dawn_flood_actual_damage() -> int:
 
 func is_event_modal_open() -> bool:
 	return blueprints.visible or (_event_system != null and _event_system.is_modal_open()) \
-		or (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition
+		or (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition or _guest_handoff_lock
 
 
 ## 第 20 棒：白昼船员派遣条是否展开（独立模态，不计入事件模态，避免自我阻塞派遣提交）。
@@ -1162,14 +1169,21 @@ func is_auto_day_events_enabled() -> bool:
 	return _auto_day_events_enabled
 
 
-## 事件求值上下文：始终携带最新 day / deck_cells / 天气卡带主板 / 船员系统。
+## 事件求值上下文：始终携带最新 day / deck_cells / 天气卡带主板 / 船员系统 / 画廊只读快照。
 func build_event_context() -> Dictionary:
-	return {
-		"day": _cycle.day_index if _cycle != null else 1,
+	var cur_day: int = _cycle.day_index if _cycle != null else 1
+	var ctx: Dictionary = {
+		"day": cur_day,
 		"deck_cells": _get_deck_cell_count(),
 		"weather": _weather,
 		"crew": _crew,
+		"phase": _cycle.phase if _cycle != null else GameCycle.Phase.DAY,
+		"run_state": voyage.run_state,
+		"dawn_handled": _event_system != null and int(_event_system.get("_last_auto_popup_day")) == cur_day,
 	}
+	if _artworks != null:
+		ctx["gallery"] = _artworks.get_curation_snapshot()
+	return ctx
 
 
 func trigger_day_start_event() -> Dictionary:
@@ -1223,6 +1237,125 @@ func _refresh_day_actions_ui() -> void:
 	if _hud != null:
 		var dispatch_available: bool = _crew != null and _crew.get_companion_count() > 0
 		_hud.refresh_day_actions(_day_ap_remaining, _day_ap_max, _prayed_today, is_event_modal_open(), dispatch_available)
+	_refresh_gallery_visit_indicators()
+
+
+func _setup_guest_chronicle_and_visitors() -> void:
+	var eff_path: String = guest_chronicle_path.strip_edges()
+	var default_gc: String = GuestChronicleScript.DEFAULT_PATH
+	if eff_path == "" or (eff_path == default_gc and (DisplayServer.get_name() == "headless" or get_parent() != get_tree().root)):
+		eff_path = "user://_test_isolated/guest_chronicle_%d.json" % get_instance_id()
+	guest_chronicle_path = eff_path
+	_guest_chronicle = GuestChronicleScript.new(eff_path)
+	_guest_chronicle.call("load_store")
+	if _event_system != null:
+		_event_system.set_guest_chronicle_store(_guest_chronicle)
+		_event_system.set_gallery_source(_artworks)
+	if _artwork_modal != null:
+		_artwork_modal.bind_gallery_visit_host(Callable(self, "_get_gallery_visit_status_for_ui"), Callable(self, "request_gallery_visit_reception"))
+	if _artworks != null:
+		if not _artworks.spatial_state_changed.is_connected(_refresh_gallery_visit_indicators):
+			_artworks.spatial_state_changed.connect(_refresh_gallery_visit_indicators)
+		if not _artworks.mounts_changed.is_connected(_refresh_gallery_visit_indicators):
+			_artworks.mounts_changed.connect(_refresh_gallery_visit_indicators)
+	_refresh_gallery_visit_indicators()
+
+
+func get_guest_chronicle() -> RefCounted:
+	return _guest_chronicle
+
+
+func get_guest_chronicle_store() -> RefCounted:
+	return _guest_chronicle
+
+
+func _get_gallery_visit_status_for_ui() -> Dictionary:
+	return get_gallery_visit_status()
+
+
+func get_gallery_visit_status() -> Dictionary:
+	if _event_system == null:
+		return {}
+	var ctx: Dictionary = build_event_context()
+	ctx["modal_conflict"] = blueprints.visible or (_event_system.is_modal_open()) or _presentation_transition \
+		or _navigation_blocked or restoring or _is_guide_open() or voyage.run_state != "running"
+	return _event_system.get_gallery_visit_status(ctx)
+
+
+func can_open_gallery_visit() -> bool:
+	return bool(get_gallery_visit_status().get("can_receive", false))
+
+
+func request_gallery_visit_reception() -> bool:
+	if _guest_handoff_lock or restoring or _event_system == null or voyage.run_state != "running":
+		return false
+	var st: Dictionary = get_gallery_visit_status()
+	if not bool(st.get("can_receive", false)):
+		if _hud != null and _hud.has_method("show_artwork_toast"):
+			_hud.show_artwork_toast(str(st.get("reason_text", "当前不可接待访客")))
+		return false
+	_guest_handoff_lock = true
+	_guest_handoff_serial += 1
+	var token: int = _guest_handoff_serial
+	if _artwork_modal != null:
+		_artwork_modal.close_all()
+	close_crew_dispatch_if_open()
+	if _world_hover_card != null and _world_hover_card.has_method("hide_card"):
+		_world_hover_card.call("hide_card")
+	_refresh_world_hover_block_state()
+	_sync_modal_pause_state()
+	_run_gallery_visit_handoff(token)
+	return true
+
+
+func request_gallery_visit_from_navigation(nav: Node) -> bool:
+	if nav != null and nav.has_method("close_overlay"):
+		nav.call("close_overlay")
+	return request_gallery_visit_reception()
+
+
+func _run_gallery_visit_handoff(token: int) -> void:
+	await get_tree().process_frame
+	if token != _guest_handoff_serial or not _guest_handoff_lock:
+		_guest_handoff_lock = false
+		_sync_modal_pause_state()
+		_refresh_gallery_visit_indicators()
+		return
+	if _event_system != null and _cycle != null and _cycle.phase == GameCycle.Phase.DAY and int(_event_system.get("_last_auto_popup_day")) != _cycle.day_index:
+		_event_system.on_day_started(_cycle.day_index)
+	var ext_blocked: bool = blueprints.visible or (_event_system == null or _event_system.is_modal_open()) \
+		or _navigation_blocked or restoring or _presentation_transition or _is_guide_open() \
+		or (_artwork_modal != null and _artwork_modal.is_open()) or voyage.run_state != "running" \
+		or _cycle == null or _cycle.phase != GameCycle.Phase.DAY
+	var overrides: Dictionary = build_event_context()
+	overrides["modal_conflict"] = ext_blocked
+	var opened: Dictionary = {}
+	if not ext_blocked and _event_system != null and _event_system.can_open_gallery_visit(overrides):
+		_clear_salvage_context()
+		opened = _event_system.try_open_gallery_visit(overrides)
+	_guest_handoff_lock = false
+	if not opened.is_empty() and _world_hover_card != null and _world_hover_card.has_method("hide_card"):
+		_world_hover_card.call("hide_card")
+	_refresh_world_hover_block_state()
+	_sync_modal_pause_state()
+	_refresh_gallery_visit_indicators()
+
+
+func _refresh_gallery_visit_indicators() -> void:
+	if _event_system == null or _artworks == null:
+		return
+	var can_visit: bool = false
+	var hint: String = ""
+	if not _guest_handoff_lock and voyage.run_state == "running":
+		var st: Dictionary = get_gallery_visit_status()
+		can_visit = bool(st.get("can_receive", false))
+		hint = "有客来访，可接待" if can_visit else ""
+	if _hud != null and _hud.has_method("set_artwork_visitor_highlight"):
+		_hud.call("set_artwork_visitor_highlight", can_visit, hint)
+	if _ledger != null and _ledger.has_method("mark_dirty"):
+		_ledger.call("mark_dirty")
+	if _artwork_modal != null and _artwork_modal.has_method("refresh_gallery_visit_status"):
+		_artwork_modal.call("refresh_gallery_visit_status")
 
 
 func get_day_ap_remaining() -> int:
@@ -1854,6 +1987,7 @@ func import_state(data: Dictionary) -> bool:
 		_water_fx.sync_now()
 	_refresh_highlight()
 	restoring = false
+	_refresh_gallery_visit_indicators()
 	voyage.last_hull = _hazards.get_hull()
 	if voyage.run_state != "running":
 		_set_frozen(true)

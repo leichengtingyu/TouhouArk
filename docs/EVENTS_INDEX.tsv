@@ -223,3 +223,14 @@ milestone_recruit_tewi	「踩着鲨鱼来的，船上缺不缺运气？」	miles
 milestone_recruit_utsuho	「核融合的‘空’，来帮你们烧干积水！」	milestone/crew_unlock	min_day(day=6) & min_deck_cells(cells=18) & crew_not_onboard(card_id=utsuho) & flag_not_set(flag=declined_utsuho)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 灵乌路空登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_youmu	“白玉楼庭师，前来报到。”	milestone/crew_unlock	min_day(day=3) & min_deck_cells(cells=12) & crew_not_onboard(card_id=youmu) & flag_not_set(flag=declined_youmu)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -8 · 魂魄妖梦登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_stormbelt_outer_sea	驶入风暴带：外海整备令	milestone/core	min_day(day=5)	3	1) 废料 +14；2) 奉纳玉 +1（单局唯一节点）；3) 船体耐久 +1 · 2 天内全船修补耗时 -0.30s
+gallery_visit_byakuren_human_stage	人间一席灯	gallery_visit/core	min_day(day=5) & min_theme_count(theme_id=human_stage, count=2)	2	1) 今夜跳闸阈值 +12；2) 废料 +6 · 策展线索
+gallery_visit_curators_note	夹在图录里的话	gallery_visit/core	min_day(day=5) & min_theme_count(count=2)	2	1) 读一读旧策展人的话；2) 废料 +4 · 策展线索
+gallery_visit_eirin_moment	一瞬的分寸	gallery_visit/core	min_day(day=5) & min_theme_count(theme_id=moment, count=2)	2	1) 今夜抢修耗时 -0.3 秒；2) 废料 +6 · 策展线索
+gallery_visit_kanako_journey	风止浪尖	gallery_visit/core	min_day(day=5) & min_theme_count(theme_id=journey, count=2)	2	1) 今夜破损进水 -12%；2) 废料 +6 · 策展线索
+gallery_visit_lantern_review	熄灯前的回看	gallery_visit/core	min_day(day=5) & min_mounted_artworks(count=2)	2	1) 记下夜看画的感受；2) 废料 +4 · 策展线索
+gallery_visit_marisa_three_arts	三样宝贝同框	gallery_visit/core	min_day(day=5) & crew_not_onboard(card_id=marisa) & has_exhibition_resonance(rule_id=three_arts)	2	1) 听她不服气地辩解；2) 废料 +4 · 策展线索
+gallery_visit_murasa_voyage	池水也是海	gallery_visit/core	min_day(day=5) & crew_not_onboard(card_id=murasa) & min_theme_count(count=2)	2	1) 听村纱点评水路；2) 废料 +4 · 策展线索
+gallery_visit_patchouli_upper	干燥的一层书架	gallery_visit/core	min_day(day=5) & crew_not_onboard(card_id=patchouli) & min_mounted_artworks(count=2) & has_gallery_env(rule_id=upper_gallery)	2	1) 听她聊聊高层雅室；2) 废料 +4 · 策展线索
+gallery_visit_sakuya_grand	第三杯茶的位置	gallery_visit/core	min_day(day=5) & crew_not_onboard(card_id=sakuya) & min_theme_count(count=3)	2	1) 品味刚好泡好的茶；2) 废料 +4 · 策展线索
+gallery_visit_yukari_dream	画框另一侧	gallery_visit/core	min_day(day=5) & min_theme_count(theme_id=dream, count=2)	2	1) 今夜排水效率 +15%；2) 废料 +6 · 策展线索
+gallery_visit_yuyuko_bonds	未说完的别话	gallery_visit/core	min_day(day=5) & min_theme_count(theme_id=bonds, count=2)	2	1) 今夜黎明排水比 +15%；2) 废料 +6 · 策展线索

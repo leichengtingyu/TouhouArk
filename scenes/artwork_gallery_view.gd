@@ -15,6 +15,8 @@ signal detail_opened(artwork_id: StringName)
 
 signal preview_opened(artwork_id: StringName)
 
+signal receive_visitor_requested
+
 enum Stage { LIST, DETAIL, PREVIEW }
 
 const BG_COLOR: Color = Color(0.03, 0.06, 0.10, 0.96)
@@ -40,6 +42,11 @@ var _unlocked_count: int = 0
 var _total_count: int = 0
 var _hidden_unlocked_count: int = 0
 var _thumb_cache: Dictionary = {}
+var _curation_source: Variant = null
+var _visitor_status_provider: Callable = Callable()
+var _visitor_bar: HBoxContainer = null
+var _visitor_status_label: Label = null
+var _receive_visitor_button: Button = null
 
 var _bg: ColorRect
 var _content: MarginContainer
@@ -122,6 +129,28 @@ func _build_ui() -> void:
 	_tab_row.name = "GalleryTabs"
 	_tab_row.add_theme_constant_override("separation", 8)
 	_list_layer.add_child(_tab_row)
+
+	_visitor_bar = HBoxContainer.new()
+	_visitor_bar.name = "VisitorStatusBar"
+	_visitor_bar.add_theme_constant_override("separation", 12)
+	_visitor_bar.visible = false
+	_visitor_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list_layer.add_child(_visitor_bar)
+	_visitor_status_label = Label.new()
+	_visitor_status_label.name = "VisitorStatusLabel"
+	_visitor_status_label.theme_type_variation = &"CaptionLabel"
+	_visitor_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_visitor_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_visitor_status_label.add_theme_color_override("font_color", Color("e8d49b"))
+	_visitor_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_visitor_bar.add_child(_visitor_status_label)
+	_receive_visitor_button = Button.new()
+	_receive_visitor_button.name = "ReceiveVisitorButton"
+	_receive_visitor_button.text = "接待访客"
+	_receive_visitor_button.focus_mode = Control.FOCUS_NONE
+	_receive_visitor_button.custom_minimum_size = Vector2(96, 32)
+	_receive_visitor_button.pressed.connect(_on_receive_visitor_pressed)
+	_visitor_bar.add_child(_receive_visitor_button)
 
 	var hint_label: Label = Label.new()
 	hint_label.text = "已解锁作品可点击进入鉴赏；未解锁作品显示为暗色剪影。"
@@ -247,6 +276,134 @@ func _disconnect_signals() -> void:
 
 func _exit_tree() -> void:
 	_disconnect_signals()
+	_disconnect_curation_signals()
+
+
+func bind_curation_context(artworks: Variant, status_provider: Callable = Callable()) -> void:
+	_disconnect_curation_signals()
+	_curation_source = artworks
+	_visitor_status_provider = status_provider
+	if _curation_source != null:
+		if _curation_source.has_signal("spatial_state_changed") and not _curation_source.spatial_state_changed.is_connected(_on_curation_changed):
+			_curation_source.spatial_state_changed.connect(_on_curation_changed)
+		if _curation_source.has_signal("mounts_changed") and not _curation_source.mounts_changed.is_connected(_on_curation_changed):
+			_curation_source.mounts_changed.connect(_on_curation_changed)
+	refresh_visitor_status()
+
+
+func is_run_curation_bound() -> bool:
+	return _curation_source != null
+
+
+func _disconnect_curation_signals() -> void:
+	if _curation_source != null and is_instance_valid(_curation_source):
+		if _curation_source.has_signal("spatial_state_changed") and _curation_source.spatial_state_changed.is_connected(_on_curation_changed):
+			_curation_source.spatial_state_changed.disconnect(_on_curation_changed)
+		if _curation_source.has_signal("mounts_changed") and _curation_source.mounts_changed.is_connected(_on_curation_changed):
+			_curation_source.mounts_changed.disconnect(_on_curation_changed)
+
+
+func _on_curation_changed() -> void:
+	refresh_visitor_status()
+
+
+func _on_receive_visitor_pressed() -> void:
+	if _receive_visitor_button != null and _receive_visitor_button.disabled:
+		return
+	receive_visitor_requested.emit()
+
+
+static func format_visitor_status_lines(st: Dictionary) -> String:
+	var completed: int = int(st.get("completed", st.get("completed_count", 0)))
+	var limit: int = int(st.get("limit", st.get("max_quota", 2)))
+	var line1: String
+	if limit > 2:
+		line1 = "本局访客 %d/%d（第 3 位已解锁）" % [completed, limit]
+	else:
+		line1 = "本局访客 %d/2（盛展 3/3 或三艺同展解锁第 3 位）" % completed
+	var next_day: int = int(st.get("next_available_day", st.get("day", 1)))
+	var line2: String = "下次可接待：第 %d 天" % next_day
+	if bool(st.get("can_receive", false)):
+		line2 += "（今日可接待）"
+	elif str(st.get("reason_text", "")) != "":
+		line2 += " · " + str(st.get("reason_text", ""))
+	var names: PackedStringArray = PackedStringArray()
+	var raw_names: Variant = st.get("visited_names", [])
+	if raw_names is Array:
+		for n: Variant in (raw_names as Array):
+			if str(n) != "":
+				names.append(str(n))
+	var line3: String = "本局已接待：" + ("、".join(names) if names.size() > 0 else "暂无")
+	return "%s\n%s\n%s" % [line1, line2, line3]
+
+
+func refresh_visitor_status() -> void:
+	if _visitor_bar == null:
+		return
+	var bound: bool = _curation_source != null and is_instance_valid(_curation_source)
+	_visitor_bar.visible = bound
+	if not bound:
+		if _detail_view != null:
+			_detail_view.set_theme_progress_text("")
+		return
+	var st: Dictionary = _compute_visitor_status()
+	_visitor_status_label.text = format_visitor_status_lines(st)
+	_receive_visitor_button.disabled = not bool(st.get("can_receive", false))
+	_receive_visitor_button.tooltip_text = str(st.get("reason_text", ""))
+	_sync_detail_theme_text()
+
+
+func _compute_visitor_status() -> Dictionary:
+	if _visitor_status_provider.is_valid():
+		var res: Variant = _visitor_status_provider.call()
+		if res is Dictionary:
+			return (res as Dictionary).duplicate(true)
+	var snap: Dictionary = {}
+	if _curation_source != null and _curation_source.has_method("get_curation_snapshot"):
+		snap = _curation_source.call("get_curation_snapshot") as Dictionary
+	return {
+		"can_receive": false,
+		"reason_text": "白昼时段方可接待访客",
+		"day": 1,
+		"next_available_day": 5,
+		"completed": 0,
+		"limit": 2,
+		"visited_names": [],
+		"snapshot": snap,
+	}
+
+
+func _theme_text_for_card(card_id: StringName) -> String:
+	if _curation_source == null or not is_instance_valid(_curation_source) or card_id == &"":
+		return ""
+	if _curation_source.has_method("get_theme_progress_text_for_art"):
+		return str(_curation_source.call("get_theme_progress_text_for_art", card_id))
+	return ""
+
+
+func _sync_detail_theme_text() -> void:
+	if _detail_view == null:
+		return
+	if _stage == Stage.DETAIL and _curation_source != null:
+		_detail_view.set_theme_progress_text(_theme_text_for_card(_detail_artwork_id))
+	else:
+		_detail_view.set_theme_progress_text("")
+
+
+func get_visitor_status_bar() -> HBoxContainer:
+	return _visitor_bar
+
+
+func get_visitor_status_label() -> Label:
+	return _visitor_status_label
+
+
+func get_receive_visitor_button() -> Button:
+	return _receive_visitor_button
+
+
+func get_visitor_status_text() -> String:
+	return _visitor_status_label.text if _visitor_status_label != null else ""
 
 
 func _on_store_changed() -> void:
@@ -296,6 +453,7 @@ func refresh() -> void:
 	_update_progress()
 	_rebuild_grid()
 	_sync_layers()
+	refresh_visitor_status()
 
 
 # ———————————————————————— 进度与分类页签 ————————————————————————
@@ -582,6 +740,7 @@ func show_detail(artwork_id: StringName) -> bool:
 	_detail_artwork_id = artwork_id
 	_detail_view.set_preview_mode(false)
 	_detail_view.show_card(card)
+	_detail_view.set_theme_progress_text(_theme_text_for_card(artwork_id))
 	_stage = Stage.DETAIL
 	_sync_layers()
 	stage_changed.emit(_stage)
@@ -612,6 +771,7 @@ func handle_escape() -> bool:
 			_preview_detail.set_preview_mode(false)
 			if _registry != null and _is_unlocked_viewable(_detail_artwork_id):
 				_detail_view.show_card(_registry.get_card(_detail_artwork_id))
+				_detail_view.set_theme_progress_text(_theme_text_for_card(_detail_artwork_id))
 			_stage = Stage.DETAIL
 			_sync_layers()
 			stage_changed.emit(_stage)

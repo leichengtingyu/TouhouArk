@@ -149,7 +149,7 @@ func _events() -> void:
 	var used := {}
 	var ids := {}
 	_check(entries.errors.is_empty() and registry.get_last_load_errors().is_empty()
-		and entries.cards.size() == 27 + 65 + 7 + 125 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival + 125 Baton 7B events, zero loader errors")
+		and entries.cards.size() == 27 + 65 + 7 + 125 + 11 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival + 125 Baton 7B + 11 gallery visit events, zero loader errors")
 	for raw: Dictionary in entries.cards:
 		var data := registry.get_card(StringName(raw.id))
 		var key: String = raw.illustration_key

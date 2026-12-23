@@ -16,6 +16,7 @@ const PITY_MISS_LIMIT: int = 4
 const WET_HINT_TEXT: String = "展厅进水，画作效果暂时失效，排水后自动恢复，不会损毁"
 
 const SpatialRulesScript = preload("res://core/artwork_spatial_rules.gd")
+const CurationRulesScript = preload("res://core/artwork_curation_rules.gd")
 
 var _registry: ArtworkCardRegistry = null
 var _gallery: ArtGalleryStore = null
@@ -31,6 +32,8 @@ var _mounts: Dictionary = {}
 var _detached_mounts: Dictionary = {}
 
 var _spatial_rules: RefCounted = null
+var _curation_rules: RefCounted = null
+var _curation_snapshot: Dictionary = {}
 var _spatial_runtime_enabled: bool = true
 var _frame_bindings: Dictionary = {}
 var _wet_frames: Dictionary = {}
@@ -78,7 +81,10 @@ func setup(
 	_clear_derived_caches()
 	_spatial_rules = SpatialRulesScript.new()
 	_spatial_rules.load_from_file(SpatialRulesScript.DEFAULT_PATH, _registry)
+	_curation_rules = CurationRulesScript.new()
+	_curation_rules.load_from_file(CurationRulesScript.DEFAULT_PATH, _registry)
 	_spatial_runtime_enabled = true
+	_refresh_curation_snapshot()
 	_connect_runtime_signals()
 
 
@@ -118,6 +124,7 @@ func _disconnect_runtime_signals() -> void:
 
 
 func _clear_derived_caches() -> void:
+	_curation_snapshot = {}
 	_frame_bindings.clear()
 	_wet_frames.clear()
 	_spatial_effects.clear()
@@ -525,6 +532,288 @@ func get_active_spatial_effects() -> Array[Dictionary]:
 	for key: Variant in keys:
 		out.append((_spatial_effects[key] as Dictionary).duplicate(true))
 	return out
+
+
+# ———————————————————————— 策展主题派生快照与纯只读预览 ————————————————————————
+
+func is_curation_enabled() -> bool:
+	return _curation_rules != null and bool(_curation_rules.call("is_enabled"))
+
+
+func get_curation_snapshot() -> Dictionary:
+	return _curation_snapshot.duplicate(true)
+
+
+func get_curation_validation_errors() -> PackedStringArray:
+	if _curation_rules == null:
+		return PackedStringArray(["curation not initialized"])
+	return _curation_rules.call("get_validation_errors") as PackedStringArray
+
+
+func preview_mount_curation(frame_occupant_id: int, candidate_art_id: StringName) -> Dictionary:
+	var empty_result: Dictionary = {"ok": false, "lines": PackedStringArray(), "dissolved_theme_ids": []}
+	if _registry == null or _curation_rules == null or not _curation_rules.call("is_enabled"):
+		return empty_result
+	if not _registry.has_card(candidate_art_id):
+		return empty_result
+	var cand_base: String = String(_registry.get_group_base_id(candidate_art_id))
+	if cand_base == "":
+		return empty_result
+	var cand_card: Dictionary = _registry.get_card(candidate_art_id)
+	var sim_wet: Dictionary = _wet_frames.duplicate()
+	sim_wet.erase(frame_occupant_id)
+
+	var before_bindings: Array[Dictionary] = _collect_local_effective_bindings(_wet_frames)
+	var before_info: Dictionary = _compute_env_and_res_for_bindings(before_bindings, _wet_frames)
+	var before_counts: Dictionary = _curation_rules.call("compute_theme_counts", before_info.get("base_ids", [])) as Dictionary
+
+	var after_bindings: Array[Dictionary] = []
+	for b: Dictionary in before_bindings:
+		if int(b.get("occupant_id", -1)) != frame_occupant_id:
+			after_bindings.append(b)
+	var comp_id: int = -1
+	var deck_index: int = -1
+	if _grid != null and _flood != null:
+		var occ: GridModel.Occupant = _grid.get_occupant(frame_occupant_id)
+		if occ != null:
+			comp_id = _flood.get_compartment_id_for_cell(occ.origin)
+			deck_index = _flood.get_cell_deck_index(occ.origin)
+	after_bindings.append({
+		"occupant_id": frame_occupant_id,
+		"comp_id": comp_id,
+		"deck_index": deck_index,
+		"group_base_id": cand_base,
+		"category": str(cand_card.get("category", "")),
+	})
+	var after_info: Dictionary = _compute_env_and_res_for_bindings(after_bindings, sim_wet)
+	var after_counts: Dictionary = _curation_rules.call("compute_theme_counts", after_info.get("base_ids", [])) as Dictionary
+
+	var ex: int = int(_curation_rules.call("get_exhibition_threshold"))
+	var grand: int = int(_curation_rules.call("get_grand_threshold"))
+	var lines: PackedStringArray = PackedStringArray()
+	var dissolved: Array[String] = []
+	var changed_theme_ids: Array[String] = []
+	for t_var: Variant in (_curation_rules.call("get_themes") as Array):
+		var t: Dictionary = t_var as Dictionary
+		var tid: String = str(t.get("id", ""))
+		var b_cnt: int = int(before_counts.get(tid, 0))
+		var a_cnt: int = int(after_counts.get(tid, 0))
+		if b_cnt != a_cnt:
+			changed_theme_ids.append(tid)
+			lines.append("%s %s → %s" % [
+				str(t.get("name", "")),
+				CurationRulesScript.format_progress_compact(b_cnt, ex, grand),
+				CurationRulesScript.format_progress_compact(a_cnt, ex, grand),
+			])
+		if b_cnt >= ex and a_cnt < ex:
+			dissolved.append(tid)
+			lines.append("换入后，%s暂时散展" % str(t.get("name", "")))
+
+	return {
+		"ok": true,
+		"frame_id": frame_occupant_id,
+		"candidate_art_id": candidate_art_id,
+		"candidate_base_id": cand_base,
+		"candidate_theme_ids": _curation_rules.call("get_themes_for_base", cand_base),
+		"before_counts": before_counts,
+		"after_counts": after_counts,
+		"theme_counts": after_counts.duplicate(true),
+		"mounted_groups_before": int(before_info.get("mounted_groups", 0)),
+		"mounted_groups_after": int(after_info.get("mounted_groups", 0)),
+		"environment_ids": after_info.get("environment_ids", []),
+		"resonance_ids": after_info.get("resonance_ids", []),
+		"changed_theme_ids": changed_theme_ids,
+		"dissolved_theme_ids": dissolved,
+		"lines": lines,
+	}
+
+
+func get_mount_theme_tag_text(frame_occupant_id: int, candidate_artwork_id: StringName) -> String:
+	if _registry == null or _curation_rules == null or not _curation_rules.call("is_enabled"):
+		return ""
+	if not _registry.has_card(candidate_artwork_id):
+		return ""
+	var base_id: String = String(_registry.get_group_base_id(candidate_artwork_id))
+	if base_id == "":
+		return ""
+	var theme_counts: Dictionary = _curation_snapshot.get("theme_counts", {}) as Dictionary
+	return str(_curation_rules.call("format_tag_text_for_base", base_id, theme_counts))
+
+
+func get_theme_progress_text_for_art(artwork_id: StringName) -> String:
+	if _registry == null or _curation_rules == null or not _curation_rules.call("is_enabled"):
+		return ""
+	if not _registry.has_card(artwork_id):
+		return ""
+	var base_id: String = String(_registry.get_group_base_id(artwork_id))
+	if base_id == "":
+		return ""
+	var theme_counts: Dictionary = _curation_snapshot.get("theme_counts", {}) as Dictionary
+	return str(_curation_rules.call("format_curation_text_for_base", base_id, theme_counts))
+
+
+func _curation_signature(snapshot: Dictionary) -> String:
+	return JSON.stringify([
+		snapshot.get("mounted_groups", 0),
+		snapshot.get("theme_counts", {}),
+		snapshot.get("environment_ids", []),
+		snapshot.get("resonance_ids", []),
+	])
+
+
+func _refresh_curation_snapshot() -> void:
+	if _curation_rules == null:
+		_curation_snapshot = {}
+		return
+	_curation_snapshot = _build_curation_snapshot_data()
+
+
+func _collect_local_effective_bindings(wet_map: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _registry == null:
+		return out
+	var keys: Array = _mounts.keys()
+	keys.sort()
+	for key: Variant in keys:
+		var oid: int = int(key)
+		var aid: StringName = _mounts[key] as StringName
+		if bool(wet_map.get(oid, false)):
+			continue
+		if not is_art_frame(oid) or not _registry.has_card(aid):
+			continue
+		if _grid == null:
+			continue
+		var occ: GridModel.Occupant = _grid.get_occupant(oid)
+		if occ == null:
+			continue
+		var comp_id: int = _flood.get_compartment_id_for_cell(occ.origin) if _flood != null else -1
+		var deck_index: int = _flood.get_cell_deck_index(occ.origin) if _flood != null else -1
+		if comp_id < 0 or deck_index < 0:
+			continue
+		var group_base: String = String(_registry.get_group_base_id(aid))
+		if group_base == "":
+			continue
+		out.append({
+			"occupant_id": oid,
+			"comp_id": comp_id,
+			"deck_index": deck_index,
+			"group_base_id": group_base,
+			"category": str(_registry.get_card(aid).get("category", "")),
+		})
+	return out
+
+
+func _comp_caps_pure(comp_id: int) -> Dictionary:
+	if _comp_caps_cache.has(comp_id):
+		return (_comp_caps_cache[comp_id] as Dictionary).duplicate(true)
+	var caps: Array = SpatialRulesScript.all_rule_capabilities(_spatial_rules.get_environment_rules()) if _spatial_rules != null else []
+	var catalog: Dictionary = {}
+	if _flood != null:
+		var raw_cat: Variant = _flood.get("_catalog")
+		if raw_cat is Dictionary:
+			catalog = raw_cat as Dictionary
+	return SpatialRulesScript.compartment_capabilities(_flood, _grid, comp_id, caps, catalog)
+
+
+func _compute_env_and_res_for_bindings(bindings: Array[Dictionary], wet_map: Dictionary) -> Dictionary:
+	var out: Dictionary = {"base_ids": [], "mounted_groups": 0, "environment_ids": [], "resonance_ids": []}
+	if _spatial_rules == null or _curation_rules == null or not _curation_rules.call("is_enabled"):
+		return out
+	var env_set: Dictionary = {}
+	var deck_groups: Dictionary = {}
+	var deck_cats: Dictionary = {}
+	var used_groups: Dictionary = {}
+	var base_ids: Array = []
+	for b: Dictionary in bindings:
+		var oid: int = int(b.get("occupant_id", -1))
+		var comp_id: int = int(b.get("comp_id", -1))
+		var deck_idx: int = int(b.get("deck_index", -1))
+		if comp_id < 0 or deck_idx < 0 or bool(wet_map.get(oid, false)):
+			continue
+		var rule: Dictionary = _spatial_rules.match_environment_rule(str(b.get("category", "")), deck_idx, _comp_caps_pure(comp_id))
+		if not rule.is_empty():
+			env_set[str(rule.get("id", ""))] = true
+		var g: String = str(b.get("group_base_id", ""))
+		if g == "" or used_groups.has(g):
+			continue
+		used_groups[g] = true
+		base_ids.append(g)
+		var dkey: String = str(deck_idx)
+		if not deck_groups.has(dkey):
+			deck_groups[dkey] = {}
+			deck_cats[dkey] = {}
+		(deck_groups[dkey] as Dictionary)[g] = true
+		(deck_cats[dkey] as Dictionary)[str(b.get("category", ""))] = true
+
+	var res_set: Dictionary = {}
+	for dkey_var: Variant in deck_groups.keys():
+		var dkey: String = str(dkey_var)
+		var rrule: Dictionary = _spatial_rules.pick_resonance_rule((deck_groups[dkey] as Dictionary).size(), (deck_cats[dkey] as Dictionary).size())
+		if not rrule.is_empty():
+			res_set[str(rrule.get("id", ""))] = true
+
+	var env_ids: Array[String] = []
+	for k: Variant in env_set.keys():
+		if str(k) != "":
+			env_ids.append(str(k))
+	env_ids.sort()
+	var res_ids: Array[String] = []
+	for k: Variant in res_set.keys():
+		if str(k) != "":
+			res_ids.append(str(k))
+	res_ids.sort()
+
+	out["base_ids"] = base_ids
+	out["mounted_groups"] = base_ids.size()
+	out["environment_ids"] = env_ids
+	out["resonance_ids"] = res_ids
+	return out
+
+
+func _build_curation_snapshot_data() -> Dictionary:
+	if _curation_rules == null or not _curation_rules.call("is_enabled"):
+		return {}
+	if _bindings_dirty and not _syncing_effects:
+		_rebuild_bindings()
+	var bindings: Array[Dictionary] = []
+	for key: Variant in _frame_bindings.keys():
+		bindings.append((_frame_bindings[key] as Dictionary).duplicate(true))
+	bindings.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("occupant_id", 0)) < int(b.get("occupant_id", 0)))
+	var info: Dictionary = _compute_env_and_res_for_bindings(bindings, _wet_frames)
+	var theme_counts: Dictionary = _curation_rules.call("compute_theme_counts", info.get("base_ids", [])) as Dictionary
+	var ex: int = int(_curation_rules.call("get_exhibition_threshold"))
+	var grand: int = int(_curation_rules.call("get_grand_threshold"))
+	var themes_list: Array[Dictionary] = []
+	for t_var: Variant in (_curation_rules.call("get_themes") as Array):
+		var t: Dictionary = t_var as Dictionary
+		var tid: String = str(t.get("id", ""))
+		var c: int = int(theme_counts.get(tid, 0))
+		var stage: String = "none"
+		if c >= grand:
+			stage = "grand_exhibition"
+		elif c >= ex:
+			stage = "exhibition"
+		elif c == 1:
+			stage = "initial"
+		themes_list.append({
+			"id": tid,
+			"name": str(t.get("name", "")),
+			"order": int(t.get("order", 0)),
+			"count": c,
+			"progress": CurationRulesScript.format_progress(c, ex, grand),
+			"compact_progress": CurationRulesScript.format_progress_compact(c, ex, grand),
+			"stage": stage,
+		})
+	return {
+		"mounted_groups": int(info.get("mounted_groups", 0)),
+		"theme_counts": theme_counts,
+		"environment_ids": info.get("environment_ids", []),
+		"resonance_ids": info.get("resonance_ids", []),
+		"themes": themes_list,
+		"exhibition_threshold": ex,
+		"grand_threshold": grand,
+	}
 
 
 func get_frame_status_text(occupant_id: int) -> String:
@@ -1129,6 +1418,10 @@ func _commit_impl(force_base: bool, sample_levels: bool) -> void:
 			_applied_base_card[oid] = aid
 
 	_wet_frames = next_wet
+	var old_curation_sig: String = _curation_signature(_curation_snapshot)
+	_curation_snapshot = _build_curation_snapshot_data()
+	if _curation_signature(_curation_snapshot) != old_curation_sig:
+		changed_derived = true
 	var vis_sig: String = _compute_visual_signature()
 	if vis_sig != _last_visual_sig:
 		_last_visual_sig = vis_sig
@@ -1296,6 +1589,7 @@ func _commit_with_specific_wet(target_wet: Dictionary) -> void:
 			_applied_base_card[oid] = aid
 
 	_wet_frames = target_wet.duplicate()
+	_curation_snapshot = _build_curation_snapshot_data()
 	_last_visual_sig = _compute_visual_signature()
 	_syncing_effects = false
 	spatial_state_changed.emit()

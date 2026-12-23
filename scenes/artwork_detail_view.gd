@@ -80,6 +80,7 @@ var image_frame: Control
 var info_panel: VBoxContainer
 var title_label: Label
 var category_label: Label
+var theme_progress_label: Label
 var epigraph_label: Label
 var modifier_box: VBoxContainer
 var spatial_status_label: Label
@@ -101,6 +102,7 @@ var _origin_expanded: bool = false
 var _origin_note_text: String = ""
 var _modifier_lines: Array[Dictionary] = []
 var _spatial_status_text: String = ""
+var _theme_progress_text: String = ""
 
 var _zoom: float = ZOOM_MIN
 var _pan: Vector2 = Vector2.ZERO
@@ -182,6 +184,16 @@ func _build_ui() -> void:
 	category_label.theme_type_variation = &"CaptionLabel"
 	category_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_panel.add_child(category_label)
+
+	theme_progress_label = Label.new()
+	theme_progress_label.name = "ThemeProgressLabel"
+	theme_progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	theme_progress_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	theme_progress_label.theme_type_variation = &"CaptionLabel"
+	theme_progress_label.add_theme_color_override("font_color", Color("d8c48f"))
+	theme_progress_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	theme_progress_label.visible = false
+	info_panel.add_child(theme_progress_label)
 
 	epigraph_label = Label.new()
 	epigraph_label.name = "EpigraphLabel"
@@ -296,6 +308,9 @@ func show_card(card: Dictionary) -> void:
 	_spatial_status_text = ""
 	if spatial_status_label != null:
 		spatial_status_label.text = ""
+	_theme_progress_text = ""
+	if theme_progress_label != null:
+		theme_progress_label.text = ""
 
 	_origin_note_text = format_origin_text(_card)
 	_origin_expanded = false
@@ -361,6 +376,27 @@ func _sync_card_visibility() -> void:
 	info_panel.visible = has_card and not _preview_mode
 	empty_label.visible = not has_card
 	_sync_spatial_status_visibility()
+	_sync_theme_progress_visibility()
+
+
+func _sync_theme_progress_visibility() -> void:
+	if theme_progress_label != null:
+		theme_progress_label.visible = _theme_progress_text != "" and not _preview_mode and not _card.is_empty()
+
+
+func set_theme_progress_text(text: String) -> void:
+	_theme_progress_text = text.strip_edges()
+	if theme_progress_label != null:
+		theme_progress_label.text = _theme_progress_text
+	_sync_theme_progress_visibility()
+
+
+func get_theme_progress_text() -> String:
+	return _theme_progress_text
+
+
+func get_theme_progress_label() -> Label:
+	return theme_progress_label
 
 
 func _sync_spatial_status_visibility() -> void:

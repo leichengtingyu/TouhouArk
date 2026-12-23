@@ -891,7 +891,7 @@ def main():
         [B("data/crew_evolutions/"), "专属设施进化卡", f"{data_evo_count} 文件"],
         [B("data/synergies/"), "羁绊卡（crew_pair / tag）", f"{data_syn_count} 文件"],
         [B("data/blocks/"), "设施/结构卡带目录（general / signature / edges）", f"{data_block_files} 个 .json（general {facility_source_files['general']} / signature {facility_source_files['signature']} / edges {count_files(DATA / 'blocks' / 'edges', '*.json')}）"],
-        [B("data/events/"), "事件卡带（day_start / salvage / milestone 分层）", f"{event_json_count} 个 .json"],
+        [B("data/events/"), "事件卡带（day_start / salvage / milestone / gallery_visit 分层）", f"{event_json_count} 个 .json"],
         [B("data/artworks/artwork_cards.json"), "收藏名作图鉴卡带唯一真源", "1 文件"],
         [B("assets/artworks/"), f"名作图像资产与 {B('artworks_manifest.json')}", f"{len(webp_files)} 个 .webp"],
         [B("tests/"), f"自检/诊断场景（{B('test_*.tscn')} 与诊断场景）", f"{len(tests_tscn)} 个 test_*.tscn；{len(tests_all_tscn)} 个 .tscn 总计"],
@@ -1223,7 +1223,7 @@ def main():
     L.append("")
 
     # ---- section 7: events summary + TSV ----
-    pool_order = {"day_start": 0, "salvage": 1, "milestone": 2}
+    pool_order = {"day_start": 0, "salvage": 1, "milestone": 2, "gallery_visit": 3}
     stage_counts = {}
     pool_counts = {}
     for ev in events:

@@ -1,0 +1,687 @@
+{
+	"version": 1,
+	"enabled": true,
+	"themes": [
+		{
+			"id": "journey",
+			"name": "山海远行",
+			"order": 1
+		},
+		{
+			"id": "human_stage",
+			"name": "人间百戏",
+			"order": 2
+		},
+		{
+			"id": "dream",
+			"name": "镜里梦外",
+			"order": 3
+		},
+		{
+			"id": "moment",
+			"name": "惊鸿一瞬",
+			"order": 4
+		},
+		{
+			"id": "bonds",
+			"name": "聚散有情",
+			"order": 5
+		}
+	],
+	"thresholds": {
+		"exhibition": 2,
+		"grand_exhibition": 3
+	},
+	"groups": [
+		{
+			"base_id": "art_angler_on_a_wintry_lake",
+			"theme_ids": [
+				"journey"
+			]
+		},
+		{
+			"base_id": "art_assassins_creed",
+			"theme_ids": [
+				"journey",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_batman_the_killing_joke",
+			"theme_ids": [
+				"dream",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_battlefield_1",
+			"theme_ids": [
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_bayonetta",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_bleach",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_city_hunter",
+			"theme_ids": [
+				"human_stage",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_civilization",
+			"theme_ids": [
+				"journey",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_codex_zouche_nuttall",
+			"theme_ids": [
+				"journey",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_counter_strike_16",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_court_ladies_with_flowers",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_court_of_gayumars",
+			"theme_ids": [
+				"journey",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_dances_with_wolves",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_dead_space",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_dragon_quest",
+			"theme_ids": [
+				"journey",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_emperor_justinian_mosaic",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_empress_theodora_mosaic",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_expedition_33",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_fine_wind_clear_morning",
+			"theme_ids": [
+				"journey"
+			]
+		},
+		{
+			"base_id": "art_fireboy_and_watergirl",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_five_oxen",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_getting_home",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_ghosts_before_breakfast",
+			"theme_ids": [
+				"human_stage",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_girl_before_a_mirror",
+			"theme_ids": [
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_girl_with_a_pearl_earring",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_grand_theft_auto_v",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_hollow_knight",
+			"theme_ids": [
+				"journey",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_hyakki_yagyo_emaki",
+			"theme_ids": [
+				"human_stage",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_ice_age",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_jahangir_embracing_shah_abbas",
+			"theme_ids": [
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_king_of_fighters_98",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_kung_fu_hustle",
+			"theme_ids": [
+				"human_stage",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_las_meninas",
+			"theme_ids": [
+				"human_stage",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_lovers_under_umbrella_snow",
+			"theme_ids": [
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_luoshen_farewell",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_luoshen_meeting",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_madonna_and_donors_ethiopia",
+			"theme_ids": [
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_malat_courtly_romance",
+			"theme_ids": [
+				"dream",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_minecraft",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_modern_times",
+			"theme_ids": [
+				"human_stage",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_mona_lisa",
+			"theme_ids": [
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_monster_hunter",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_naruto",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_nighthawks",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_oath_of_the_horatii",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_one_and_three_chairs",
+			"theme_ids": [
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_one_piece",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_ophelia",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_ori_and_the_blind_forest",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_pac_man",
+			"theme_ids": [
+				"human_stage",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_persistence_of_memory",
+			"theme_ids": [
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_persona_5",
+			"theme_ids": [
+				"human_stage",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_phantom_blade_zero",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_pirates_of_the_caribbean",
+			"theme_ids": [
+				"journey",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_plants_vs_zombies",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_portrait_of_an_unknown_woman",
+			"theme_ids": [
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_reclining_girl_boucher",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_sekiro_shadows_die_twice",
+			"theme_ids": [
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_shadow_of_the_colossus",
+			"theme_ids": [
+				"journey",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_sharknado",
+			"theme_ids": [
+				"journey",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_silent_hill_2",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_skyrim",
+			"theme_ids": [
+				"journey",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_sonic_adventure_2",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_sonic_the_hedgehog",
+			"theme_ids": [
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_spongebob_squarepants",
+			"theme_ids": [
+				"journey",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_spring_excursion",
+			"theme_ids": [
+				"journey",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_super_mario",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_super_mario_odyssey",
+			"theme_ids": [
+				"journey",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_terraria",
+			"theme_ids": [
+				"journey",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_the_birth_of_venus",
+			"theme_ids": [
+				"journey",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_the_dance",
+			"theme_ids": [
+				"human_stage",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_the_dark_knight",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_the_godfather",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_the_good_bad_ugly",
+			"theme_ids": [
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_the_kiss",
+			"theme_ids": [
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_the_legend_of_zelda",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_the_matrix",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_the_milkmaid",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_the_night_watch",
+			"theme_ids": [
+				"human_stage",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_the_painted_veil",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_the_scream",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_the_shining_laevateinn",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_the_son_of_man",
+			"theme_ids": [
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_the_starry_night",
+			"theme_ids": [
+				"journey",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_the_swing",
+			"theme_ids": [
+				"human_stage",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_the_three_graces",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_the_usual_suspects",
+			"theme_ids": [
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_they_did_not_expect_him",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_thousand_li_rivers_mountains",
+			"theme_ids": [
+				"journey"
+			]
+		},
+		{
+			"base_id": "art_three_musicians_egypt",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_titanic",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_tom_and_jerry",
+			"theme_ids": [
+				"human_stage",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_wanderer_above_the_sea_of_fog",
+			"theme_ids": [
+				"journey",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_woman_with_a_parasol",
+			"theme_ids": [
+				"journey",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_yakuza_0",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_yes_minister",
+			"theme_ids": [
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_zelda_ocarina_of_time",
+			"theme_ids": [
+				"journey",
+				"dream"
+			]
+		}
+	]
+}

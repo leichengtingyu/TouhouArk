@@ -11,6 +11,13 @@ extends RefCounted
 const SNAPSHOT_VERSION: int = 1
 const DEFAULT_RUN_SEED: int = 20261211
 const STAT_PUMP_EFFICIENCY: String = "pump_efficiency"
+const GALLERY_VISIT_SHARED_COOLDOWN_KEY: String = "gallery_visit:shared"
+const GALLERY_VISIT_MIN_DAY: int = 5
+const GALLERY_VISIT_SHARED_COOLDOWN_DAYS: int = 2
+const GALLERY_VISIT_BASE_QUOTA: int = 2
+const GALLERY_VISIT_GRAND_QUOTA: int = 3
+const GALLERY_VISIT_PICK_DOMAIN: String = "gallery_visit_pick"
+const GALLERY_QUOTA_RESONANCE_RULE: String = "three_arts"
 ## 船长通用视觉缩放倍率状态键（巨大化恶搞等外部效果）。
 const STAT_CAPTAIN_SCALE_MULT: String = "captain_scale_mult"
 
@@ -42,6 +49,8 @@ var opened_today: Array[StringName] = []
 var dispatch_opened_today: Array[StringName] = []
 ## 派遣见闻待结算奖励（仅 resolve_option 安全通道一次性发放）。
 var _active_dispatch_reward_pending: int = 0
+var _guest_chronicle: Variant = null
+var _gallery_source: Variant = null
 const DISPATCH_LAYER_ONBOARD: int = 1
 const DISPATCH_LAYER_SPEAKER: int = 2
 const DISPATCH_LAYER_ROSTER: int = 3
@@ -150,6 +159,18 @@ func get_registry() -> EventCardRegistry:
 	return _registry
 
 
+func set_guest_chronicle_store(store: Variant) -> void:
+	_guest_chronicle = store
+
+
+func get_guest_chronicle_store() -> Variant:
+	return _guest_chronicle
+
+
+func set_gallery_source(source: Variant) -> void:
+	_gallery_source = source
+
+
 func is_modal_open() -> bool:
 	return _modal_open
 
@@ -230,6 +251,8 @@ func try_trigger_day_start(context: Dictionary = {}) -> Dictionary:
 
 ## 主动触发指定事件池（如 "salvage"）：按优先级与分域 Seeded RNG 抽取并打开弹窗。
 func trigger_pool(pool: String, context: Dictionary = {}) -> Dictionary:
+	if pool == EventCardRegistry.POOL_GALLERY_VISIT:
+		return {}
 	if _modal_open or not EventCardRegistry.is_allowed_pool(pool):
 		return {}
 	var day: int = _resolve_day(context)
@@ -395,7 +418,50 @@ func evaluate_condition(cond: Dictionary, context: Dictionary) -> bool:
 			if flag_name == "":
 				return false
 			return not _flags.has(flag_name) or not bool(_flags[flag_name])
+		EventCardRegistry.COND_MIN_MOUNTED_ARTWORKS:
+			var g_m: Dictionary = _context_gallery_dict(context)
+			var req_m: int = int(params.get("count", 0))
+			if g_m.is_empty() or req_m < 1:
+				return false
+			return int(g_m.get("mounted_groups", 0)) >= req_m
+		EventCardRegistry.COND_MIN_THEME_COUNT:
+			var g_t: Dictionary = _context_gallery_dict(context)
+			var req_t: int = int(params.get("count", 0))
+			if g_t.is_empty() or req_t < 1 or not (g_t.get("theme_counts", null) is Dictionary):
+				return false
+			var tc: Dictionary = g_t["theme_counts"] as Dictionary
+			var tid: String = str(params.get("theme_id", "")).strip_edges()
+			if tid != "":
+				return int(tc.get(tid, 0)) >= req_t
+			var best_count: int = 0
+			for v: Variant in tc.values():
+				best_count = maxi(best_count, int(v))
+			return best_count >= req_t
+		EventCardRegistry.COND_HAS_GALLERY_ENV:
+			var g_e: Dictionary = _context_gallery_dict(context)
+			var env_rule_id: String = str(params.get("rule_id", "")).strip_edges()
+			if g_e.is_empty() or env_rule_id == "" or not (g_e.get("environment_ids", null) is Array):
+				return false
+			for item: Variant in (g_e["environment_ids"] as Array):
+				if str(item) == env_rule_id:
+					return true
+			return false
+		EventCardRegistry.COND_HAS_EXHIBITION_RESONANCE:
+			var g_r: Dictionary = _context_gallery_dict(context)
+			var res_rule_id: String = str(params.get("rule_id", "")).strip_edges()
+			if g_r.is_empty() or res_rule_id == "" or not (g_r.get("resonance_ids", null) is Array):
+				return false
+			for item2: Variant in (g_r["resonance_ids"] as Array):
+				if str(item2) == res_rule_id:
+					return true
+			return false
 	return false
+
+
+static func _context_gallery_dict(context: Dictionary) -> Dictionary:
+	if context.get("gallery", null) is Dictionary:
+		return context["gallery"] as Dictionary
+	return {}
 
 
 func _resolve_day(context: Dictionary) -> int:
@@ -418,6 +484,18 @@ func _build_eval_context(day: int, overrides: Dictionary) -> Dictionary:
 		ctx["forecast_chips"] = overrides["forecast_chips"]
 	if overrides.has("crew_traits"):
 		ctx["crew_traits"] = overrides["crew_traits"]
+	var gallery_dict: Dictionary = {}
+	if overrides.has("gallery") and overrides["gallery"] is Dictionary:
+		gallery_dict = (overrides["gallery"] as Dictionary).duplicate(true)
+	elif _gallery_source != null and is_instance_valid(_gallery_source) and _gallery_source.has_method("get_curation_snapshot"):
+		var snap: Variant = _gallery_source.call("get_curation_snapshot")
+		if snap is Dictionary:
+			gallery_dict = (snap as Dictionary).duplicate(true)
+	if not gallery_dict.is_empty():
+		ctx["gallery"] = gallery_dict
+	for pass_key: String in ["phase", "dawn_handled", "modal_conflict", "modal_open", "run_state"]:
+		if overrides.has(pass_key):
+			ctx[pass_key] = overrides[pass_key]
 	return ctx
 
 
@@ -559,6 +637,14 @@ func _lock_reason(chip: Dictionary, context: Dictionary) -> String:
 			return "当前海况不符"
 		EventCardRegistry.COND_HAS_CREW_TRAIT:
 			return "缺少所需的船员特性"
+		EventCardRegistry.COND_MIN_MOUNTED_ARTWORKS:
+			return "展品数量不足"
+		EventCardRegistry.COND_MIN_THEME_COUNT:
+			return "主题展品数量不足"
+		EventCardRegistry.COND_HAS_GALLERY_ENV:
+			return "展厅环境未达成"
+		EventCardRegistry.COND_HAS_EXHIBITION_RESONANCE:
+			return "同层联展未达成"
 	return ""
 
 
@@ -672,6 +758,9 @@ func _execute_effect(eff: Dictionary, event_id_str: String, opt_id_str: String, 
 			var msg: String = str(params.get("message", "")).strip_edges()
 			if msg != "":
 				EventBus.event_toast.emit(msg, StringName(event_id_str))
+		EventCardRegistry.EFF_RECORD_GUEST_VISIT:
+			if _guest_chronicle != null and is_instance_valid(_guest_chronicle) and _guest_chronicle.has_method("record_visit"):
+				_guest_chronicle.call("record_visit", str(params.get("guest_key", "")), str(params.get("display_name", "")))
 
 
 ## 通用状态/事件效果入口：登记一条带持续天数的临时修饰器并立即生效。
@@ -886,6 +975,8 @@ func import_state(data: Dictionary) -> void:
 
 
 func trigger_card(id: StringName, context: Dictionary) -> Dictionary:
+	if _registry != null and _registry.has_card(id) and str(_registry.get_card(id).get("pool", "")) == EventCardRegistry.POOL_GALLERY_VISIT:
+		return {}
 	if _modal_open or not _registry.has_card(id):
 		return {}
 	var day := _resolve_day(context)
@@ -1132,3 +1223,225 @@ func trigger_dispatch_story(
 	EventBus.event_triggered.emit(_active_event_id, snap.duplicate(true))
 	EventBus.event_modal_opened.emit(_active_event_id, snap.duplicate(true))
 	return {"status": "opened", "event_id": card_id, "card": snap.duplicate(true)}
+
+
+# —— 画廊访客独立接待入口（不占自动弹窗、不进派遣/打捞链、不递增 _draw_serial） ——
+
+func get_gallery_visited_card_ids() -> Array[String]:
+	var out: Array[String] = []
+	if _registry == null:
+		return out
+	var pool_set: Dictionary = {}
+	for card: Dictionary in _registry.get_cards_by_pool(EventCardRegistry.POOL_GALLERY_VISIT):
+		pool_set[String(card.get("id", &""))] = true
+	var seen: Dictionary = {}
+	for uid: String in _triggered_unique_ids:
+		if pool_set.has(uid) and not seen.has(uid):
+			seen[uid] = true
+			out.append(uid)
+	return out
+
+
+func get_gallery_visited_names() -> Array[String]:
+	var out: Array[String] = []
+	if _registry == null:
+		return out
+	for cid_text: String in get_gallery_visited_card_ids():
+		var card: Dictionary = _registry.get_card(StringName(cid_text))
+		var name_text: String = str(card.get("speaker_name", "")).strip_edges()
+		if name_text == "":
+			var spk: String = str(card.get("speaker_card_id", "")).strip_edges()
+			if spk != "" and _crew != null:
+				var crew_reg: CrewCardRegistry = _crew.get_registry()
+				if crew_reg != null:
+					name_text = str(crew_reg.get_card(StringName(spk)).get("name", "")).strip_edges()
+		if name_text == "":
+			name_text = str(card.get("title", "")).strip_edges()
+		if name_text != "":
+			out.append(name_text)
+	return out
+
+
+func get_gallery_visit_status(ctx: Dictionary = {}) -> Dictionary:
+	var day: int = _resolve_day(ctx)
+	var eval_ctx: Dictionary = _build_eval_context(day, ctx)
+	var g_dict: Dictionary = _context_gallery_dict(eval_ctx)
+	var phase_ok: bool = _gallery_phase_ok(eval_ctx)
+	var run_ok: bool = str(eval_ctx.get("run_state", "running")) == "running"
+	var dawn_ok: bool = bool(eval_ctx.get("dawn_handled", true))
+	var modal_clear: bool = not _modal_open and not voyage_frozen and not bool(eval_ctx.get("modal_conflict", false)) and not bool(eval_ctx.get("modal_open", false))
+	var cooldown_until: int = int(_cooldown_until_day.get(GALLERY_VISIT_SHARED_COOLDOWN_KEY, 0))
+	var cooldown_ok: bool = day >= cooldown_until and not _has_gallery_opened_today()
+
+	var completed: int = get_gallery_visited_card_ids().size()
+	var grand_threshold: int = int(g_dict.get("grand_threshold", 3))
+	var grand_unlocked: bool = false
+	if not g_dict.is_empty():
+		var tc: Variant = g_dict.get("theme_counts", {})
+		if tc is Dictionary:
+			for v: Variant in (tc as Dictionary).values():
+				if int(v) >= maxi(grand_threshold, 1):
+					grand_unlocked = true
+					break
+		if not grand_unlocked and g_dict.get("resonance_ids", null) is Array:
+			for r_item: Variant in (g_dict["resonance_ids"] as Array):
+				if str(r_item) == GALLERY_QUOTA_RESONANCE_RULE:
+					grand_unlocked = true
+					break
+	var limit: int = GALLERY_VISIT_GRAND_QUOTA if grand_unlocked else GALLERY_VISIT_BASE_QUOTA
+	var remaining: int = maxi(0, limit - completed)
+
+	var candidates: Array[Dictionary] = _get_eligible_gallery_candidates(day, eval_ctx)
+	var candidate_ids: Array[String] = []
+	for c: Dictionary in candidates:
+		candidate_ids.append(String(c.get("id", &"")))
+	var next_day: int = maxi(maxi(day, GALLERY_VISIT_MIN_DAY), cooldown_until)
+	if _has_gallery_opened_today() and cooldown_until <= day:
+		next_day = day + 1
+
+	var reason: String = "ok"
+	var reason_text: String = "有客来访，可接待"
+	if _registry == null:
+		reason = "no_registry"
+		reason_text = "事件卡库未就绪"
+	elif not run_ok:
+		reason = "run_state"
+		reason_text = "当前航程不在运行中"
+	elif not phase_ok:
+		reason = "phase"
+		reason_text = "白昼时段方可接待访客"
+	elif day < GALLERY_VISIT_MIN_DAY:
+		reason = "min_day"
+		reason_text = "第 %d 天起有访客到访" % GALLERY_VISIT_MIN_DAY
+	elif not dawn_ok:
+		reason = "dawn"
+		reason_text = "待黎明事务处理完毕后再接待"
+	elif not modal_clear:
+		reason = "modal"
+		reason_text = "当前正有其他弹窗进行中"
+	elif not cooldown_ok:
+		reason = "cooldown"
+		reason_text = "访客尚未回访，请稍候再邀请"
+	elif remaining <= 0:
+		reason = "quota"
+		reason_text = "本局接待额度已用完"
+	elif candidates.is_empty():
+		reason = "no_candidate"
+		reason_text = "当前暂无满足条件的来客"
+
+	return {
+		"can_receive": reason == "ok",
+		"open": reason == "ok",
+		"reason": reason,
+		"reason_text": reason_text,
+		"day": day,
+		"min_day": GALLERY_VISIT_MIN_DAY,
+		"phase_ok": phase_ok,
+		"dawn_handled": dawn_ok,
+		"modal_clear": modal_clear,
+		"cooldown_ok": cooldown_ok,
+		"cooldown_until_day": cooldown_until,
+		"cooldown_remaining": maxi(0, cooldown_until - day),
+		"next_available_day": next_day,
+		"completed": completed,
+		"completed_count": completed,
+		"base_quota": GALLERY_VISIT_BASE_QUOTA,
+		"limit": limit,
+		"max_quota": limit,
+		"grand_unlocked": grand_unlocked,
+		"remaining": remaining,
+		"remaining_quota": remaining,
+		"candidate_ids": candidate_ids,
+		"candidate_count": candidates.size(),
+		"visited_names": get_gallery_visited_names(),
+	}
+
+
+func can_open_gallery_visit(ctx: Dictionary = {}) -> bool:
+	return bool(get_gallery_visit_status(ctx).get("can_receive", false))
+
+
+func try_open_gallery_visit(ctx: Dictionary = {}) -> Dictionary:
+	if _registry == null or voyage_frozen:
+		return {}
+	var day: int = _resolve_day(ctx)
+	if day > _current_day:
+		on_day_started(day)
+	var ctx_use: Dictionary = ctx.duplicate(true)
+	ctx_use["day"] = day
+	var st: Dictionary = get_gallery_visit_status(ctx_use)
+	if not bool(st.get("can_receive", false)):
+		return {}
+	var eval_ctx: Dictionary = _build_eval_context(day, ctx_use)
+	var candidates: Array[Dictionary] = _get_eligible_gallery_candidates(day, eval_ctx)
+	if candidates.is_empty():
+		return {}
+	var best_priority: int = -2147483648
+	for card: Dictionary in candidates:
+		best_priority = maxi(best_priority, int(card.get("priority", 0)))
+	var top_tier: Array[Dictionary] = []
+	for card2: Dictionary in candidates:
+		if int(card2.get("priority", 0)) == best_priority:
+			top_tier.append(card2)
+	var chosen: Dictionary = top_tier[0]
+	if top_tier.size() > 1:
+		var total_weight: int = 0
+		for c3: Dictionary in top_tier:
+			total_weight += maxi(int(c3.get("weight", 1)), 1)
+		var rng: RandomNumberGenerator = create_domain_rng(_run_seed, day, GALLERY_VISIT_PICK_DOMAIN)
+		var roll: int = rng.randi_range(1, maxi(total_weight, 1))
+		var acc: int = 0
+		for c4: Dictionary in top_tier:
+			acc += maxi(int(c4.get("weight", 1)), 1)
+			if acc >= roll:
+				chosen = c4
+				break
+
+	var opened: Dictionary = _open_event(chosen, day, eval_ctx)
+	if opened.is_empty():
+		return {}
+	_cooldown_until_day[GALLERY_VISIT_SHARED_COOLDOWN_KEY] = day + GALLERY_VISIT_SHARED_COOLDOWN_DAYS
+	return opened
+
+
+func _get_eligible_gallery_candidates(day: int, eval_ctx: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _registry == null:
+		return out
+	for card: Dictionary in _registry.get_cards_by_pool(EventCardRegistry.POOL_GALLERY_VISIT):
+		if not _is_card_eligible(card, day, eval_ctx):
+			continue
+		var has_legal_option: bool = false
+		for opt_var: Variant in (card.get("options", []) as Array):
+			if opt_var is Dictionary:
+				var opt: Dictionary = opt_var as Dictionary
+				if bool(opt.get("visible", true)) and evaluate_conditions(opt.get("conditions", []) as Array, eval_ctx):
+					has_legal_option = true
+					break
+		if has_legal_option:
+			out.append(card)
+	return out
+
+
+func _has_gallery_opened_today() -> bool:
+	if _registry == null:
+		return false
+	for name_item: StringName in opened_today:
+		var card: Dictionary = _registry.get_card(name_item)
+		if not card.is_empty() and str(card.get("pool", "")) == EventCardRegistry.POOL_GALLERY_VISIT:
+			return true
+	return false
+
+
+static func _gallery_phase_ok(eval_ctx: Dictionary) -> bool:
+	if not eval_ctx.has("phase"):
+		return true
+	var pv: Variant = eval_ctx["phase"]
+	if pv is int or pv is float:
+		return int(pv) == GameCycle.Phase.DAY
+	var text: String = str(pv).strip_edges().to_upper()
+	if text == "DAY":
+		return true
+	if text.is_valid_int():
+		return int(text) == GameCycle.Phase.DAY
+	return false

@@ -1,0 +1,431 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "gallery_visit_patchouli_upper",
+			"pool": "gallery_visit",
+			"priority": 25,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "干燥的一层书架",
+			"body": "帕秋莉·诺蕾姬扶着栏杆上到高层，先看窗边的天光，再看墙角的水渍。\n“这里安静，也不容易返潮。借我坐一会儿，别让人打扰。”",
+			"illustration_key": "evt_crew_patchouli_arrival",
+			"speaker_card_id": "patchouli",
+			"speaker_name": "",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "patchouli"
+					}
+				},
+				{
+					"type": "min_mounted_artworks",
+					"params": {
+						"count": 2
+					}
+				},
+				{
+					"type": "has_gallery_env",
+					"params": {
+						"rule_id": "upper_gallery"
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "offer_chair",
+					"label": "搬一把椅子来",
+					"effect_hint": "听她聊聊高层雅室",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "帕秋莉满意地坐下。“把书放高处，把画挂在干燥的上层，都是同样的道理。”"
+							}
+						}
+					]
+				},
+				{
+					"id": "ask_gallery_tip",
+					"label": "请教高层陈列",
+					"effect_hint": "废料 +4 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "线索：高层雅室偏爱艺术名作，且旁边不能摆着水泵或电源。"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "gallery_visit_marisa_three_arts",
+			"pool": "gallery_visit",
+			"priority": 25,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "三样宝贝同框",
+			"body": "雾雨魔理沙绕着同一层的几幅画转了三圈，帽檐几乎蹭到画框。\n“画的来路完全不一样，凑在一起才热闹嘛！借我研究两天……喂，别收画啊！”",
+			"illustration_key": "evt_crew_marisa_arrival",
+			"speaker_card_id": "marisa",
+			"speaker_name": "",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "marisa"
+					}
+				},
+				{
+					"type": "has_exhibition_resonance",
+					"params": {
+						"rule_id": "three_arts"
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "only_story",
+					"label": "只准借故事",
+					"effect_hint": "听她不服气地辩解",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "“谁说要拿走啦！我是说把这些故事借去讲给全村听嘛。”"
+							}
+						}
+					]
+				},
+				{
+					"id": "ask_mix",
+					"label": "问她怎么凑齐",
+					"effect_hint": "废料 +4 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "线索：同一层凑齐三个不同原分类、三个不同基础组，就能达成三艺同展。"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "gallery_visit_sakuya_grand",
+			"pool": "gallery_visit",
+			"priority": 25,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "第三杯茶的位置",
+			"body": "十六夜咲夜把三杯热茶整整齐齐摆在画前，没人看清她是什么时候烧的水。\n“同一主题能走到第三幅，就不是随手一摆了。请按这个顺序慢慢看。”",
+			"illustration_key": "evt_crew_sakuya_arrival",
+			"speaker_card_id": "sakuya",
+			"speaker_name": "",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "sakuya"
+					}
+				},
+				{
+					"type": "min_theme_count",
+					"params": {
+						"count": 3
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "drink_tea",
+					"label": "趁热喝一口",
+					"effect_hint": "品味刚好泡好的茶",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "茶香刚好在最适合入口的温度。“盛展的主题，值得多看一会儿。”"
+							}
+						}
+					]
+				},
+				{
+					"id": "ask_route",
+					"label": "请她排参观次序",
+					"effect_hint": "废料 +4 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "线索：任一主题满三幅即成盛展；三艺同展也能解锁第 3 次接待。"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "gallery_visit_murasa_voyage",
+			"pool": "gallery_visit",
+			"priority": 15,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "池水也是海",
+			"body": "村纱水蜜拎着长柄杓路过画框，探出头端详半天，顺手在空中划出一道航迹。\n“水多的画看着就亲切。船嘛，能浮起来的地方都算海！”",
+			"illustration_key": "evt_crew_murasa_arrival",
+			"speaker_card_id": "murasa",
+			"speaker_name": "",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "crew_not_onboard",
+					"params": {
+						"card_id": "murasa"
+					}
+				},
+				{
+					"type": "min_theme_count",
+					"params": {
+						"count": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "ask_river",
+					"label": "问她认不认得这片水",
+					"effect_hint": "听村纱点评水路",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "“这条水道窄了点，不过舵手够胆大就能过！”她笑着敲了敲船舷。"
+							}
+						}
+					]
+				},
+				{
+					"id": "ask_pair",
+					"label": "请她帮挑一幅",
+					"effect_hint": "废料 +4 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "线索：一幅画能带两个主题标签；挑双标签名作更容易同时推进两个主题。"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "gallery_visit_curators_note",
+			"pool": "gallery_visit",
+			"priority": 10,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "夹在图录里的话",
+			"body": "翻开图录时，从纸页间掉出一张前代策展人留下的字条。船长把它举到灯下，念给围过来的船员听。\n“别急着把墙挂满。先看它们像不像在讲同一句话。”",
+			"illustration_key": "evt_bg_deck_dawn",
+			"speaker_card_id": "captain",
+			"speaker_name": "",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "min_theme_count",
+					"params": {
+						"count": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "read_aloud",
+					"label": "大声念给船员听",
+					"effect_hint": "读一读旧策展人的话",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "字条末尾写着：“主题成展不分高下，两幅真心喜欢的画就是一场小展。”"
+							}
+						}
+					]
+				},
+				{
+					"id": "file_note",
+					"label": "把字条收进图录",
+					"effect_hint": "废料 +4 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "线索：详情与画框列表都能看主题进度；成展到 2，盛展到 3。"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "gallery_visit_lantern_review",
+			"pool": "gallery_visit",
+			"priority": 10,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "熄灯前的回看",
+			"body": "收工前，船长提着灯在舱里走了一圈。影子落在画上，比白天多出几分层次。\n“挂上去只是第一步，看久了才知道哪幅该挪个位置。”",
+			"illustration_key": "evt_bg_deck_dawn",
+			"speaker_card_id": "captain",
+			"speaker_name": "",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "min_mounted_artworks",
+					"params": {
+						"count": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "lamp_walk",
+					"label": "提着灯再走一圈",
+					"effect_hint": "记下夜看画的感受",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "灯光掠过船舱，大家发现原本没留意的细节在暗处反而更清楚了。"
+							}
+						}
+					]
+				},
+				{
+					"id": "swap_plan",
+					"label": "记下换画打算",
+					"effect_hint": "废料 +4 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "线索：换画预览会先去掉原框的画再加上新画，散展风险会提前写明。"
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

@@ -796,6 +796,22 @@ func _collect_rows() -> Array[Dictionary]:
 				active_res_names.append(rname)
 	if not active_res_names.is_empty():
 		row25_detail += " · 同层联展：" + "、".join(active_res_names)
+	if artworks != null and artworks.has_method("get_curation_snapshot"):
+		var csnap: Dictionary = artworks.call("get_curation_snapshot") as Dictionary
+		var theme_names: PackedStringArray = PackedStringArray()
+		for t_var: Variant in (csnap.get("themes", []) as Array):
+			if t_var is Dictionary:
+				var td: Dictionary = t_var as Dictionary
+				if int(td.get("count", 0)) >= int(csnap.get("exhibition_threshold", 2)):
+					theme_names.append("%s %s" % [str(td.get("name", "")), str(td.get("compact_progress", td.get("progress", "")))])
+		if not theme_names.is_empty():
+			row25_detail += " · 主题展 " + " · ".join(theme_names)
+	if _host != null and _host.has_method("get_gallery_visit_status"):
+		var gv_st: Dictionary = _host.call("get_gallery_visit_status") as Dictionary
+		if not gv_st.is_empty():
+			row25_detail += " · 本局访客 %d/%d" % [int(gv_st.get("completed", 0)), int(gv_st.get("limit", 2))]
+			if bool(gv_st.get("can_receive", false)):
+				row25_detail += " · 有客来访"
 	rows.append({"group": "船员", "index": 25, "name": "专武 / 觉醒 / 名作", "value": "挂画 %d / 3 幅" % mounted_count,
 		"detail": row25_detail})
 

@@ -145,6 +145,7 @@ func make_new_voyage(mode: String, seed_override: Variant = null, captain_id: St
 	next.formal_save_path = _host.formal_save_path
 	# 注入隔离图鉴路径时，新航程须继承同一路径（测试隔离与自定义存储）。
 	next.artwork_gallery_path = _host.artwork_gallery_path
+	next.guest_chronicle_path = _host.guest_chronicle_path
 	next.show_navigation = _host.show_navigation
 	next.launch_seed = _fresh_seed() if seed_override == null else int(seed_override)
 	return next

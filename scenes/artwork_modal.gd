@@ -8,6 +8,8 @@ signal changed
 
 signal closed
 
+signal receive_visitor_requested
+
 enum Mode { CLOSED, WONDER, FRAME, PREVIEW, GALLERY }
 
 const WONDER_HEADING_TEXT: String = "名作重现"
@@ -92,6 +94,11 @@ var _frame_detail: ArtworkDetailView
 var _frame_info_empty: Label
 var _frame_lock_label: Label
 var _frame_message_label: Label
+var _frame_visitor_bar: HBoxContainer
+var _frame_visitor_label: Label
+var _frame_receive_button: Button
+var _visitor_status_provider: Callable = Callable()
+var _visitor_receive_handler: Callable = Callable()
 var _frame_inventory_title: Label
 var _frame_scroll: ScrollContainer
 var _frame_list: VBoxContainer
@@ -301,6 +308,26 @@ func _build_frame_layer() -> void:
 	_frame_message_label.visible = false
 	box.add_child(_frame_message_label)
 
+	_frame_visitor_bar = HBoxContainer.new()
+	_frame_visitor_bar.name = "FrameVisitorBar"
+	_frame_visitor_bar.add_theme_constant_override("separation", 10)
+	box.add_child(_frame_visitor_bar)
+	_frame_visitor_label = Label.new()
+	_frame_visitor_label.name = "FrameVisitorLabel"
+	_frame_visitor_label.theme_type_variation = &"CaptionLabel"
+	_frame_visitor_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_frame_visitor_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_frame_visitor_label.add_theme_color_override("font_color", Color("e8d49b"))
+	_frame_visitor_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_frame_visitor_bar.add_child(_frame_visitor_label)
+	_frame_receive_button = Button.new()
+	_frame_receive_button.name = "FrameReceiveVisitorButton"
+	_frame_receive_button.text = "接待访客"
+	_frame_receive_button.focus_mode = Control.FOCUS_NONE
+	_frame_receive_button.custom_minimum_size = Vector2(96, 30)
+	_frame_receive_button.pressed.connect(_request_receive_visitor)
+	_frame_visitor_bar.add_child(_frame_receive_button)
+
 	_frame_inventory_title = Label.new()
 	_frame_inventory_title.name = "FrameInventoryTitle"
 	_frame_inventory_title.theme_type_variation = &"SubheadingLabel"
@@ -368,6 +395,7 @@ func _build_gallery_layer() -> void:
 	_gallery_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_gallery_view.close_requested.connect(_on_gallery_close_requested)
 	_gallery_view.changed.connect(_on_gallery_changed)
+	_gallery_view.receive_visitor_requested.connect(_request_receive_visitor)
 
 
 func _show_layer(active: Control) -> void:
@@ -391,6 +419,8 @@ func setup(registry: ArtworkCardRegistry, store: ArtGalleryStore, artworks: Artw
 	_cycle = cycle
 	if _gallery_view != null:
 		_gallery_view.setup(registry, store)
+		_gallery_view.bind_curation_context(_artworks, _visitor_status_provider)
+	_refresh_frame_visitor_bar()
 	if _artworks != null and not _artworks.mounts_changed.is_connected(_on_mounts_changed):
 		_artworks.mounts_changed.connect(_on_mounts_changed)
 	if _artworks != null and not _artworks.spatial_state_changed.is_connected(_on_spatial_state_changed):
@@ -897,6 +927,20 @@ func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
 		tag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		text_col.add_child(tag_label)
 
+	var theme_tags: String = _artworks.get_mount_theme_tag_text(_frame_id, artwork_id) if not is_elsewhere else ""
+	var theme_label: Label = null
+	if theme_tags != "":
+		theme_label = Label.new()
+		theme_label.name = "ThemeTagLabel"
+		theme_label.text = theme_tags
+		theme_label.theme_type_variation = &"CaptionLabel"
+		theme_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		theme_label.custom_minimum_size = Vector2.ZERO
+		theme_label.add_theme_color_override("font_color", Color("e8d49b"))
+		theme_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		theme_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text_col.add_child(theme_label)
+
 	var status_label: Label = Label.new()
 	status_label.text = status_text
 	status_label.theme_type_variation = &"CaptionLabel"
@@ -924,6 +968,8 @@ func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
 		"status_label": status_label,
 		"spatial_tags": spatial_tags,
 		"spatial_label": tag_label,
+		"theme_tags": theme_tags,
+		"theme_label": theme_label,
 		"holder": holder,
 		"is_current": is_here,
 		"is_elsewhere": is_elsewhere,
@@ -978,6 +1024,7 @@ func get_frame_panel() -> PanelContainer:
 func _update_frame_gallery_status() -> void:
 	if _frame_detail == null or _artworks == null:
 		return
+	_refresh_frame_visitor_bar()
 	if _candidate_id != &"" and _artworks.can_edit() and _artworks.owns(_candidate_id):
 		var prev: Dictionary = _artworks.get_mount_preview(_frame_id, _candidate_id)
 		if bool(prev.get("ok", false)):
@@ -991,12 +1038,22 @@ func _update_frame_gallery_status() -> void:
 			var title: String = str(cand_card.get("title", ""))
 			lines.insert(0, "备选《%s》（未挂入预览）" % title)
 			_frame_detail.set_spatial_status("\n".join(lines))
+			var theme_text: String = _artworks.get_theme_progress_text_for_art(_candidate_id)
+			var cur_prev: Dictionary = _artworks.preview_mount_curation(_frame_id, _candidate_id)
+			if bool(cur_prev.get("ok", false)) and not (cur_prev.get("lines", PackedStringArray()) as PackedStringArray).is_empty():
+				var compact_delta: PackedStringArray = PackedStringArray()
+				for dline: Variant in (cur_prev.get("lines", []) as Array):
+					compact_delta.append(str(dline))
+				theme_text = " · ".join(compact_delta)
+			_frame_detail.set_theme_progress_text(theme_text)
 			_fit_frame_panel_to_viewport()
 			return
 	if _artworks.get_mounted_artwork(_frame_id) != &"":
 		_frame_detail.set_spatial_status(_artworks.get_frame_status_text(_frame_id))
+		_frame_detail.set_theme_progress_text(_artworks.get_theme_progress_text_for_art(_artworks.get_mounted_artwork(_frame_id)))
 	else:
 		_frame_detail.set_spatial_status("")
+		_frame_detail.set_theme_progress_text("")
 
 
 func _fit_frame_panel_to_viewport() -> void:
@@ -1079,6 +1136,14 @@ func get_frame_row_spatial_label(artwork_id: StringName) -> Label:
 	return get_frame_row(artwork_id).get("spatial_label", null) as Label
 
 
+func get_frame_row_theme_tags(artwork_id: StringName) -> String:
+	return str(get_frame_row(artwork_id).get("theme_tags", ""))
+
+
+func get_frame_row_theme_label(artwork_id: StringName) -> Label:
+	return get_frame_row(artwork_id).get("theme_label", null) as Label
+
+
 func get_frame_row_button(artwork_id: StringName) -> Button:
 	return get_frame_row(artwork_id).get("button", null) as Button
 
@@ -1093,6 +1158,68 @@ func get_frame_preview_button() -> Button:
 
 func get_frame_lock_label() -> Label:
 	return _frame_lock_label
+
+
+func bind_gallery_visit_host(status_provider: Callable, receive_handler: Callable) -> void:
+	_visitor_status_provider = status_provider
+	_visitor_receive_handler = receive_handler
+	if _gallery_view != null:
+		_gallery_view.bind_curation_context(_artworks, _visitor_status_provider)
+	_refresh_frame_visitor_bar()
+
+
+func _compute_frame_visitor_status() -> Dictionary:
+	if _visitor_status_provider.is_valid():
+		var res: Variant = _visitor_status_provider.call()
+		if res is Dictionary:
+			return (res as Dictionary).duplicate(true)
+	var day_num: int = _cycle.day_index if _cycle != null else 1
+	return {
+		"can_receive": false,
+		"reason_text": "白昼时段方可接待访客",
+		"day": day_num,
+		"next_available_day": maxi(5, day_num),
+		"completed": 0,
+		"limit": 2,
+		"visited_names": [],
+	}
+
+
+func _refresh_frame_visitor_bar() -> void:
+	if _frame_visitor_label == null or _frame_receive_button == null:
+		return
+	var st: Dictionary = _compute_frame_visitor_status()
+	_frame_visitor_label.text = ArtworkGalleryView.format_visitor_status_lines(st)
+	_frame_receive_button.disabled = not bool(st.get("can_receive", false))
+	_frame_receive_button.tooltip_text = str(st.get("reason_text", ""))
+
+
+func refresh_gallery_visit_status() -> void:
+	_refresh_frame_visitor_bar()
+	if _gallery_view != null:
+		_gallery_view.refresh_visitor_status()
+
+
+func _request_receive_visitor() -> void:
+	receive_visitor_requested.emit()
+	if _visitor_receive_handler.is_valid():
+		_visitor_receive_handler.call()
+
+
+func get_frame_visitor_bar() -> HBoxContainer:
+	return _frame_visitor_bar
+
+
+func get_frame_visitor_label() -> Label:
+	return _frame_visitor_label
+
+
+func get_frame_receive_button() -> Button:
+	return _frame_receive_button
+
+
+func get_frame_visitor_status_text() -> String:
+	return _frame_visitor_label.text if _frame_visitor_label != null else ""
 
 
 func get_wonder_tween() -> Tween:

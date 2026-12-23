@@ -124,11 +124,18 @@ func _run() -> void:
 		var def: BlockDefinition = hud._catalog[StringName(form.required_block_id)]
 		check(not def.unlock_quote.is_empty(), def.display_name)
 	for entry: Dictionary in events.get_registry().get_all_cards():
-		events.trigger_card(entry.id, {})
+		var is_visitor: bool = str(entry.get("pool", "")) == EventCardRegistry.POOL_GALLERY_VISIT
+		if is_visitor:
+			dialog.show_card(entry)
+		else:
+			events.trigger_card(entry.id, {})
 		await get_tree().process_frame
 		await get_tree().process_frame
 		check(dialog.visible and bounds.encloses(dialog._dialog_panel.get_global_rect()), str(entry.id))
-		events.close_modal_without_option()
+		if is_visitor:
+			dialog.hide_modal()
+		else:
+			events.close_modal_without_option()
 	game.voyage_ui.show_result(game)
 	await get_tree().process_frame
 	await get_tree().process_frame

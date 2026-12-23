@@ -1254,6 +1254,25 @@ func get_artwork_gallery_button() -> Button:
 	return _artwork_gallery_button
 
 
+func set_artwork_visitor_highlight(available: bool, hint: String = "") -> void:
+	if _artwork_gallery_button == null:
+		return
+	if available:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.25, 0.20, 0.11, 0.98)
+		sb.border_color = Color("f0cf78")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(4)
+		sb.set_content_margin_all(6.0)
+		_artwork_gallery_button.add_theme_stylebox_override("normal", sb)
+		_artwork_gallery_button.add_theme_color_override("font_color", Color("ffe3a0"))
+		_artwork_gallery_button.tooltip_text = "名作图鉴 · 有客来访" if hint == "" else "名作图鉴 · " + hint
+	else:
+		_artwork_gallery_button.remove_theme_stylebox_override("normal")
+		_artwork_gallery_button.remove_theme_color_override("font_color")
+		_artwork_gallery_button.tooltip_text = "查看已发现与未发现的名作收藏"
+
+
 func _build_artwork_toast() -> void:
 	if _artwork_toast_panel != null:
 		return

@@ -159,6 +159,16 @@ func is_speaker_badge_visible() -> bool:
 	return _speaker_badge != null and _speaker_badge.visible
 
 
+func get_speaker_badge_text() -> String:
+	return _speaker_fallback.text if _speaker_fallback != null else ""
+
+
+func get_speaker_portrait_texture() -> Texture2D:
+	if _speaker_portrait != null and _speaker_portrait.visible:
+		return _speaker_portrait.texture
+	return null
+
+
 func get_option_button(option_id: StringName) -> Button:
 	return _option_buttons.get(option_id, null) as Button
 
@@ -599,9 +609,56 @@ static func _collect_image_files_recursive(base_dir: String, rel_prefix: String,
 	dir.list_dir_end()
 
 
+func _resolve_guest_portrait_texture(portrait_key: String) -> Texture2D:
+	if portrait_key.strip_edges() == "":
+		return null
+	var manifest: Dictionary = ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
+	var gp: Dictionary = manifest.get("guest_portraits", {}) as Dictionary if manifest.get("guest_portraits", null) is Dictionary else {}
+	var path: String = str(gp.get(portrait_key.strip_edges(), "")).strip_edges()
+	if path == "" and portrait_key.strip_edges().begins_with("res://"):
+		path = portrait_key.strip_edges()
+	if path != "" and ResourceLoader.exists(path):
+		return load(path) as Texture2D
+	return null
+
+
 func _refresh_speaker_badge() -> void:
 	if _speaker_badge == null:
 		return
+	_speaker_fallback.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_speaker_fallback.remove_theme_font_size_override("font_size")
+	_speaker_badge.tooltip_text = ""
+
+	var guest_name: String = str(_current_card_data.get("speaker_name", "")).strip_edges()
+	var guest_portrait_key: String = str(_current_card_data.get("speaker_portrait_key", "")).strip_edges()
+	if guest_portrait_key != "" or guest_name != "":
+		var guest_tex: Texture2D = _resolve_guest_portrait_texture(guest_portrait_key)
+		if guest_tex != null:
+			_speaker_portrait.texture = guest_tex
+			_speaker_portrait.visible = true
+			_speaker_fallback.visible = false
+			_speaker_badge.tooltip_text = guest_name
+			_speaker_badge.visible = true
+			return
+		if guest_name != "":
+			_speaker_portrait.texture = null
+			_speaker_portrait.visible = false
+			_speaker_fallback.text = guest_name
+			_speaker_fallback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_speaker_fallback.add_theme_font_size_override("font_size", 10)
+			_speaker_fallback.add_theme_color_override("font_color", Color("f4efe2"))
+			_speaker_fallback.visible = true
+			var text_sb := StyleBoxFlat.new()
+			text_sb.bg_color = Color(0.16, 0.13, 0.10, 0.94)
+			text_sb.border_color = Color("e8c982")
+			text_sb.set_border_width_all(2)
+			text_sb.set_corner_radius_all(4)
+			text_sb.set_content_margin_all(3.0)
+			_speaker_badge.add_theme_stylebox_override("panel", text_sb)
+			_speaker_badge.tooltip_text = guest_name
+			_speaker_badge.visible = true
+			return
+
 	var speaker_id: String = str(_current_card_data.get("speaker_card_id", "")).strip_edges()
 	if speaker_id.is_empty() or speaker_id == "captain":
 		speaker_id = String(_event_system.get_captain_speaker_id()) if _event_system != null else ""

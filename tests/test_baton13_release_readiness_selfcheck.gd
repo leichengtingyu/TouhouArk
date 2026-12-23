@@ -3,7 +3,7 @@ extends Node
 ## 1. F1 测试面板 Release 门控（is_debug_panel_allowed 三分支纯函数校验）；
 ## 2. 封面页 Page.COVER 存在纯 ASCII `v0.2.0` 版本号角标，在 1280x720 与 768x640 下不遮挡左侧按钮，切入 Page.TITLE 后自动隐藏；
 ## 3. export_presets.cfg 存在且 include_filter 包含 *.json；
-## 4. 全仓核心注册表完整度（21 船员 / 224 事件 / 27 羁绊 / 99 名作 / 97 基础图鉴）+ EventModal .pck .import/.remap 剥离 + 零运行时硬编码磁盘路径；
+## 4. 全仓核心注册表完整度（21 船员 / 235 事件 / 27 羁绊 / 99 名作 / 97 基础图鉴）+ EventModal .pck .import/.remap 剥离 + 零运行时硬编码磁盘路径；
 ## 5. 0 SCRIPT ERROR / 0 ObjectDB or RID leaks。
 
 const DebugPanelScript = preload("res://scenes/debug_panel.gd")
@@ -81,8 +81,8 @@ func _test_core_registries_and_pck_helpers() -> void:
 
 	var events_res: Dictionary = CardLoader.load_card_entries("res://data/events")
 	var event_cards: Array = events_res.get("cards", [])
-	_check((events_res.get("errors", []) as Array).is_empty() and event_cards.size() == 224,
-		"224 event cards loaded with 0 errors",
+	_check((events_res.get("errors", []) as Array).is_empty() and event_cards.size() == 235,
+		"235 event cards loaded with 0 errors",
 		"count=%d errors=%d" % [event_cards.size(), (events_res.get("errors", []) as Array).size()])
 
 	var syn := SynergySystem.new()

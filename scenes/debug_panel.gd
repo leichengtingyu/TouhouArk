@@ -232,7 +232,14 @@ func _toggle_form(captain: bool) -> void:
 
 
 func _open_event() -> void:
-	if _event_list.selected < 0 or _events.trigger_card(_event_list.get_selected_metadata(), _host.build_event_context()).is_empty():
+	if _event_list.selected < 0:
+		return
+	var sel_id: StringName = _event_list.get_selected_metadata()
+	var sel_card: Dictionary = _events.get_registry().get_card(sel_id)
+	if not sel_card.is_empty() and str(sel_card.get("pool", "")) == EventCardRegistry.POOL_GALLERY_VISIT:
+		_status.text = "访客须从白昼画廊接待，调试面板不可直触"
+		return
+	if _events.trigger_card(sel_id, _host.build_event_context()).is_empty():
 		_status.text = "事件不可用"
 
 

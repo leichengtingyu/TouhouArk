@@ -1,0 +1,460 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "gallery_visit_kanako_journey",
+			"pool": "gallery_visit",
+			"priority": 30,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "风止浪尖",
+			"body": "海风忽然轻了下来。八坂神奈子站在船舷边，指尖拂过画框边缘，像在读一幅写进画里的风向图。\n“把山海挂进船舱的人，心里也装着远方吧。”",
+			"illustration_key": "evt_bg_deck_dawn",
+			"speaker_card_id": "",
+			"speaker_name": "八坂神奈子",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "min_theme_count",
+					"params": {
+						"theme_id": "journey",
+						"count": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "accept_guard",
+					"label": "请她稳住风浪",
+					"effect_hint": "今夜破损进水 -12%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": -0.12,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "kanako",
+								"display_name": "八坂神奈子"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "今夜破损进水减缓 12%，她借风势替船舱守住一夜平稳。"
+							}
+						}
+					]
+				},
+				{
+					"id": "take_clue",
+					"label": "请教山海线索",
+					"effect_hint": "废料 +6 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "kanako",
+								"display_name": "八坂神奈子"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "山水、江海与远航都归入山海远行。挑两幅同主题的画就能成展，三幅便成盛展。"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "gallery_visit_byakuren_human_stage",
+			"pool": "gallery_visit",
+			"priority": 30,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "人间一席灯",
+			"body": "船舱里像是多了一盏不烫人的灯。圣白莲轻声念着画上众生，连平日最吵闹的角落都安静了几分。\n“人间百戏，最难的是把日子过得有热气。”",
+			"illustration_key": "evt_bg_deck_dawn",
+			"speaker_card_id": "",
+			"speaker_name": "圣白莲",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "min_theme_count",
+					"params": {
+						"theme_id": "human_stage",
+						"count": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "accept_guard",
+					"label": "请她点一盏灯",
+					"effect_hint": "今夜跳闸阈值 +12",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 12.0,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "byakuren",
+								"display_name": "圣白莲"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "今夜跳闸阈值提高 12 点，她为一船灯火添了片刻从容。"
+							}
+						}
+					]
+				},
+				{
+					"id": "take_clue",
+					"label": "请教人间线索",
+					"effect_hint": "废料 +6 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "byakuren",
+								"display_name": "圣白莲"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "劳作、宴席与舞台都属于人间百戏。不同来历的日常场景并排挂，也能成一场好戏。"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "gallery_visit_yukari_dream",
+			"pool": "gallery_visit",
+			"priority": 30,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "画框另一侧",
+			"body": "画框旁无声裂开一道细缝，八云紫摇着扇子探出头来。她看了看画，又看了看画框外的舱壁。\n“你分得清哪边是画里，哪边是梦吗？”",
+			"illustration_key": "evt_bg_deck_dawn",
+			"speaker_card_id": "",
+			"speaker_name": "八云紫",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "min_theme_count",
+					"params": {
+						"theme_id": "dream",
+						"count": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "accept_guard",
+					"label": "借她的缝隙排水",
+					"effect_hint": "今夜排水效率 +15%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "MULT",
+								"value": 0.15,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "yukari",
+								"display_name": "八云紫"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "今夜水泵排水效率提高 15%，积水顺着看不见的隙间流走。"
+							}
+						}
+					]
+				},
+				{
+					"id": "take_clue",
+					"label": "问她梦境线索",
+					"effect_hint": "废料 +6 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "yukari",
+								"display_name": "八云紫"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "镜花、幻境与真假错位都属于镜里梦外。带有双标签的画能同时推进两条主题。"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "gallery_visit_yuyuko_bonds",
+			"pool": "gallery_visit",
+			"priority": 30,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "未说完的别话",
+			"body": "西行寺幽幽子在画前站了很久，久到漂浮的灵蝶都停了。她回过头，笑意比平常浅了一点。\n“有些相遇写在画上，就不用怕散场了。”",
+			"illustration_key": "evt_bg_deck_dawn",
+			"speaker_card_id": "",
+			"speaker_name": "西行寺幽幽子",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "min_theme_count",
+					"params": {
+						"theme_id": "bonds",
+						"count": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "accept_guard",
+					"label": "请她赏一杯茶",
+					"effect_hint": "今夜黎明排水比 +15%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "dawn_drain_ratio",
+								"op": "ADD",
+								"value": 0.15,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "yuyuko",
+								"display_name": "西行寺幽幽子"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "今夜黎明排水比提高，明日清晨甲板会比往常更快干爽。"
+							}
+						}
+					]
+				},
+				{
+					"id": "take_clue",
+					"label": "听她讲聚散线索",
+					"effect_hint": "废料 +6 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "yuyuko",
+								"display_name": "西行寺幽幽子"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "相遇、同行与告别都属于聚散有情。挂在不同楼层的同主题画，也按全船一起计数。"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "gallery_visit_eirin_moment",
+			"pool": "gallery_visit",
+			"priority": 30,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "一瞬的分寸",
+			"body": "八意永琳只用目光量了一遍两幅画的间距，伸手替你把其中一幅摆正了半寸。\n“动手之前先看准，时机只给有准备的人留一瞬。”",
+			"illustration_key": "evt_bg_deck_dawn",
+			"speaker_card_id": "",
+			"speaker_name": "八意永琳",
+			"speaker_portrait_key": "",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "min_theme_count",
+					"params": {
+						"theme_id": "moment",
+						"count": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "accept_guard",
+					"label": "请她指点手序",
+					"effect_hint": "今夜抢修耗时 -0.3 秒",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.3,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "eirin",
+								"display_name": "八意永琳"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "今夜抢修耗时缩短 0.3 秒，每个动作都快在危机扩大之前。"
+							}
+						}
+					]
+				},
+				{
+					"id": "take_clue",
+					"label": "请教瞬间线索",
+					"effect_hint": "废料 +6 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "eirin",
+								"display_name": "八意永琳"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "跃起、回眸与交锋都属于惊鸿一瞬。换画前先看主题增减预览，免得原有成展散掉。"
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

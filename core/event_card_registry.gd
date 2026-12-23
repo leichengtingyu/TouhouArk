@@ -10,14 +10,19 @@ extends RefCounted
 
 const DEFAULT_DATA_PATH: String = "res://data/events"
 
+const CurationRulesScript = preload("res://core/artwork_curation_rules.gd")
+const SpatialRulesScript = preload("res://core/artwork_spatial_rules.gd")
+
 const POOL_DAY_START: String = "day_start"
 const POOL_SALVAGE: String = "salvage"
 const POOL_MILESTONE: String = "milestone"
+const POOL_GALLERY_VISIT: String = "gallery_visit"
 
 const ALLOWED_POOLS: Array[String] = [
 	POOL_DAY_START,
 	POOL_SALVAGE,
 	POOL_MILESTONE,
+	POOL_GALLERY_VISIT,
 ]
 
 const COND_MIN_DAY: String = "min_day"
@@ -33,6 +38,17 @@ const COND_CREW_ONBOARD: String = "crew_onboard"
 const COND_CREW_NOT_ONBOARD: String = "crew_not_onboard"
 const COND_FLAG_IS: String = "flag_is"
 const COND_FLAG_NOT_SET: String = "flag_not_set"
+const COND_MIN_MOUNTED_ARTWORKS: String = "min_mounted_artworks"
+const COND_MIN_THEME_COUNT: String = "min_theme_count"
+const COND_HAS_GALLERY_ENV: String = "has_gallery_env"
+const COND_HAS_EXHIBITION_RESONANCE: String = "has_exhibition_resonance"
+
+const GALLERY_ONLY_CONDITIONS: Array[String] = [
+	COND_MIN_MOUNTED_ARTWORKS,
+	COND_MIN_THEME_COUNT,
+	COND_HAS_GALLERY_ENV,
+	COND_HAS_EXHIBITION_RESONANCE,
+]
 
 const ALLOWED_CONDITION_TYPES: Array[String] = [
 	COND_MIN_DAY,
@@ -48,6 +64,10 @@ const ALLOWED_CONDITION_TYPES: Array[String] = [
 	COND_CREW_NOT_ONBOARD,
 	COND_FLAG_IS,
 	COND_FLAG_NOT_SET,
+	COND_MIN_MOUNTED_ARTWORKS,
+	COND_MIN_THEME_COUNT,
+	COND_HAS_GALLERY_ENV,
+	COND_HAS_EXHIBITION_RESONANCE,
 ]
 
 const EFF_ADD_SCRAP: String = "add_scrap"
@@ -57,6 +77,7 @@ const EFF_ADD_TEMP_MODIFIER: String = "add_temp_modifier"
 const EFF_SET_FLAG: String = "set_flag"
 const EFF_RECRUIT: String = "recruit_crew"
 const EFF_EMIT_TOAST: String = "emit_toast"
+const EFF_RECORD_GUEST_VISIT: String = "record_guest_visit"
 
 const ALLOWED_EFFECT_TYPES: Array[String] = [
 	EFF_ADD_SCRAP,
@@ -66,7 +87,21 @@ const ALLOWED_EFFECT_TYPES: Array[String] = [
 	EFF_SET_FLAG,
 	EFF_RECRUIT,
 	EFF_EMIT_TOAST,
+	EFF_RECORD_GUEST_VISIT,
 ]
+
+const GALLERY_EFFECT_WHITELIST: Array[String] = [
+	EFF_EMIT_TOAST,
+	EFF_ADD_SCRAP,
+	EFF_ADD_TEMP_MODIFIER,
+	EFF_RECORD_GUEST_VISIT,
+]
+
+const GALLERY_GUARDIAN_MODIFIER_STATS: Dictionary = {
+	"flood": ["leak_inflow_rate", "power_trip_threshold_pct", "pump_efficiency", "dawn_drain_ratio"],
+	"hazard": ["repair_seconds"],
+}
+const GALLERY_MAX_ADD_SCRAP: int = 6
 
 const ALLOWED_MODIFIER_TARGETS: Array[String] = ["flood", "hazard", "captain"]
 const ALLOWED_MODIFIER_OPS: Array[String] = ["ADD", "MULT", "OVERRIDE"]
@@ -78,6 +113,13 @@ var _cards: Dictionary = {}
 var _order: Array[StringName] = []
 var _loaded_files: Array[String] = []
 var _last_load_errors: Array[String] = []
+
+static var _theme_ids_cache_loaded: bool = false
+static var _theme_ids_cache: Dictionary = {}
+static var _env_rule_ids_cache_loaded: bool = false
+static var _env_rule_ids_cache: Dictionary = {}
+static var _res_rule_ids_cache_loaded: bool = false
+static var _res_rule_ids_cache: Dictionary = {}
 
 
 ## 从指定目录或 JSON 文件加载事件卡带集合。返回是否至少成功加载 1 张合法事件卡。
@@ -197,6 +239,59 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 	var body: String = str(raw.get("body", "")).strip_edges()
 	var illustration_key: String = str(raw.get("illustration_key", "")).strip_edges()
 	var speaker_card_id: String = str(raw.get("speaker_card_id", "")).strip_edges()
+	var speaker_name: String = str(raw.get("speaker_name", "")).strip_edges()
+	var speaker_portrait_key: String = str(raw.get("speaker_portrait_key", "")).strip_edges()
+	var is_gallery: bool = pool == POOL_GALLERY_VISIT
+
+	if not is_gallery and _raw_contains_gallery_condition(raw):
+		push_warning("EventCardRegistry: 非访客事件卡 %s 使用了画廊专属条件，已拒绝" % raw_id)
+		return {}
+
+	if is_gallery:
+		if raw.has("conditions") and not (raw.get("conditions") is Array):
+			return {}
+		var raw_conds: Array = raw.get("conditions", []) as Array
+		var raw_opts: Variant = raw.get("options", null)
+		if not (raw_opts is Array):
+			return {}
+		var gallery_options: Array[Dictionary] = _normalize_options(raw_id, raw_opts, true)
+		if raw_conds.size() != _normalize_conditions(raw_id, raw_conds).size():
+			push_warning("EventCardRegistry: 访客卡 %s 存在被剔除的条件，严格拒绝" % raw_id)
+			return {}
+		if gallery_options.size() != (raw_opts as Array).size() \
+				or gallery_options.size() < MIN_OPTIONS_PER_CARD or gallery_options.size() > MAX_OPTIONS_PER_CARD:
+			push_warning("EventCardRegistry: 访客卡 %s 存在被剔除/非法的选项，严格拒绝" % raw_id)
+			return {}
+		for idx: int in range(gallery_options.size()):
+			var raw_opt: Dictionary = (raw_opts as Array)[idx] as Dictionary
+			var raw_oc: Variant = raw_opt.get("conditions", [])
+			var raw_oe: Variant = raw_opt.get("effects", null)
+			if not (raw_oc is Array) or not (raw_oe is Array):
+				return {}
+			if (gallery_options[idx].get("conditions", []) as Array).size() != (raw_oc as Array).size():
+				return {}
+			if (gallery_options[idx].get("effects", []) as Array).size() != (raw_oe as Array).size():
+				return {}
+			if not _gallery_effects_allowed(gallery_options[idx].get("effects", []) as Array):
+				push_warning("EventCardRegistry: 访客卡 %s 效果超出访客白名单，严格拒绝" % raw_id)
+				return {}
+		var gallery_conditions: Array[Dictionary] = _normalize_conditions(raw_id, raw_conds)
+		return {
+			"id": StringName(raw_id),
+			"pool": pool,
+			"priority": priority,
+			"weight": weight,
+			"unique_per_run": unique_per_run,
+			"cooldown_days": cooldown_days,
+			"title": title,
+			"body": body,
+			"illustration_key": illustration_key,
+			"speaker_card_id": speaker_card_id,
+			"speaker_name": speaker_name,
+			"speaker_portrait_key": speaker_portrait_key,
+			"conditions": gallery_conditions,
+			"options": gallery_options,
+		}
 
 	var conditions: Array[Dictionary] = _normalize_conditions(raw_id, raw.get("conditions", []))
 	var options: Array[Dictionary] = _normalize_options(raw_id, raw.get("options", []))
@@ -217,12 +312,57 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 		"body": body,
 		"illustration_key": illustration_key,
 		"speaker_card_id": speaker_card_id,
+		"speaker_name": speaker_name,
+		"speaker_portrait_key": speaker_portrait_key,
 		"conditions": conditions,
 		"options": options,
 	}
 
 
-static func _normalize_options(card_id: String, raw_options: Variant) -> Array[Dictionary]:
+static func _raw_contains_gallery_condition(raw: Dictionary) -> bool:
+	var check_arrays: Array = [raw.get("conditions", [])]
+	var raw_opts: Variant = raw.get("options", [])
+	if raw_opts is Array:
+		for opt_var: Variant in (raw_opts as Array):
+			if opt_var is Dictionary:
+				check_arrays.append((opt_var as Dictionary).get("conditions", []))
+	for arr_var: Variant in check_arrays:
+		if arr_var is Array:
+			for c_var: Variant in (arr_var as Array):
+				if c_var is Dictionary and GALLERY_ONLY_CONDITIONS.has(str((c_var as Dictionary).get("type", ""))):
+					return true
+	return false
+
+
+static func _gallery_effects_allowed(effects: Array) -> bool:
+	for eff_var: Variant in effects:
+		if not (eff_var is Dictionary):
+			return false
+		var eff: Dictionary = eff_var as Dictionary
+		var et: String = str(eff.get("type", ""))
+		if not GALLERY_EFFECT_WHITELIST.has(et):
+			return false
+		var p: Dictionary = eff.get("params", {}) as Dictionary
+		match et:
+			EFF_ADD_SCRAP:
+				if not _is_int_value(p.get("amount", null)) or int(p.get("amount", -1)) < 0 or int(p.get("amount", -1)) > GALLERY_MAX_ADD_SCRAP:
+					return false
+			EFF_ADD_TEMP_MODIFIER:
+				var target: String = str(p.get("target", ""))
+				var stat_key: String = str(p.get("stat_key", ""))
+				if not GALLERY_GUARDIAN_MODIFIER_STATS.has(target):
+					return false
+				if not (GALLERY_GUARDIAN_MODIFIER_STATS[target] as Array).has(stat_key):
+					return false
+				if int(p.get("duration_days", 0)) != 1:
+					return false
+			EFF_RECORD_GUEST_VISIT:
+				if str(p.get("guest_key", "")).strip_edges() == "" or str(p.get("display_name", "")).strip_edges() == "":
+					return false
+	return true
+
+
+static func _normalize_options(card_id: String, raw_options: Variant, allow_zero_scrap: bool = false) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not (raw_options is Array):
 		push_warning("EventCardRegistry: 事件卡 %s 的 options 应为数组" % card_id)
@@ -243,7 +383,7 @@ static func _normalize_options(card_id: String, raw_options: Variant) -> Array[D
 			continue
 		seen_ids[opt_id] = true
 		var opt_conds: Array[Dictionary] = _normalize_conditions("%s.%s" % [card_id, opt_id], dict.get("conditions", []))
-		var opt_effects: Array[Dictionary] = _normalize_effects("%s.%s" % [card_id, opt_id], dict.get("effects", []))
+		var opt_effects: Array[Dictionary] = _normalize_effects("%s.%s" % [card_id, opt_id], dict.get("effects", []), allow_zero_scrap)
 		result.append({
 			"id": StringName(opt_id),
 			"label": label,
@@ -346,6 +486,42 @@ static func _normalize_condition_entry(owner_tag: String, entry: Variant) -> Dic
 				push_warning("EventCardRegistry: %s 的 flag_not_set 缺少 flag" % owner_tag)
 				return {}
 			norm_params = {"flag": flag_name}
+		COND_MIN_MOUNTED_ARTWORKS:
+			var m_cnt: Variant = p.get("count", p.get("value", null))
+			if not _is_int_value(m_cnt) or int(m_cnt) < 1:
+				push_warning("EventCardRegistry: %s 的 min_mounted_artworks 需要 >= 1 整数 count" % owner_tag)
+				return {}
+			norm_params = {"count": int(m_cnt)}
+		COND_MIN_THEME_COUNT:
+			var t_cnt: Variant = p.get("count", p.get("value", null))
+			if not _is_int_value(t_cnt) or int(t_cnt) < 1:
+				push_warning("EventCardRegistry: %s 的 min_theme_count 需要 >= 1 整数 count" % owner_tag)
+				return {}
+			norm_params = {"count": int(t_cnt)}
+			if p.has("theme_id"):
+				var t_id_v: Variant = p.get("theme_id")
+				if not (t_id_v is String):
+					push_warning("EventCardRegistry: %s 的 theme_id 必须为字符串" % owner_tag)
+					return {}
+				var t_id: String = String(t_id_v).strip_edges()
+				if t_id == "" or not _is_known_theme_id(t_id):
+					push_warning("EventCardRegistry: %s 的 theme_id '%s' 未声明" % [owner_tag, t_id])
+					return {}
+				norm_params["theme_id"] = t_id
+		COND_HAS_GALLERY_ENV:
+			var env_id_v: Variant = p.get("rule_id")
+			if not (env_id_v is String) or String(env_id_v).strip_edges() == "" \
+					or not _is_known_env_rule_id(String(env_id_v).strip_edges()):
+				push_warning("EventCardRegistry: %s 的 has_gallery_env rule_id 未声明" % owner_tag)
+				return {}
+			norm_params = {"rule_id": String(env_id_v).strip_edges()}
+		COND_HAS_EXHIBITION_RESONANCE:
+			var res_id_v: Variant = p.get("rule_id")
+			if not (res_id_v is String) or String(res_id_v).strip_edges() == "" \
+					or not _is_known_res_rule_id(String(res_id_v).strip_edges()):
+				push_warning("EventCardRegistry: %s 的 has_exhibition_resonance rule_id 未声明" % owner_tag)
+				return {}
+			norm_params = {"rule_id": String(res_id_v).strip_edges()}
 
 	return {
 		"type": cond_type,
@@ -353,7 +529,7 @@ static func _normalize_condition_entry(owner_tag: String, entry: Variant) -> Dic
 	}
 
 
-static func _normalize_effects(owner_tag: String, raw_effects: Variant) -> Array[Dictionary]:
+static func _normalize_effects(owner_tag: String, raw_effects: Variant, allow_zero_scrap: bool = false) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if raw_effects == null:
 		return result
@@ -361,13 +537,13 @@ static func _normalize_effects(owner_tag: String, raw_effects: Variant) -> Array
 		push_warning("EventCardRegistry: %s 的 effects 应为数组，已忽略" % owner_tag)
 		return result
 	for entry: Variant in raw_effects as Array:
-		var norm: Dictionary = _normalize_effect_entry(owner_tag, entry)
+		var norm: Dictionary = _normalize_effect_entry(owner_tag, entry, allow_zero_scrap)
 		if not norm.is_empty():
 			result.append(norm)
 	return result
 
 
-static func _normalize_effect_entry(owner_tag: String, entry: Variant) -> Dictionary:
+static func _normalize_effect_entry(owner_tag: String, entry: Variant, allow_zero_scrap: bool = false) -> Dictionary:
 	if not (entry is Dictionary):
 		push_warning("EventCardRegistry: %s 跳过非字典效果条目" % owner_tag)
 		return {}
@@ -384,12 +560,18 @@ static func _normalize_effect_entry(owner_tag: String, entry: Variant) -> Dictio
 	var norm_params: Dictionary = {}
 
 	match eff_type:
-		EFF_ADD_SCRAP, EFF_ADD_SPIRIT_JADE:
+		EFF_ADD_SCRAP:
 			var amt_v: Variant = p.get("amount", p.get("value", null))
-			if not _is_int_value(amt_v) or int(amt_v) == 0:
+			if not _is_int_value(amt_v) or (int(amt_v) == 0 and not allow_zero_scrap):
 				push_warning("EventCardRegistry: %s 的 %s 缺少非零整数 amount" % [owner_tag, eff_type])
 				return {}
 			norm_params = {"amount": int(amt_v)}
+		EFF_ADD_SPIRIT_JADE:
+			var jade_v: Variant = p.get("amount", p.get("value", null))
+			if not _is_int_value(jade_v) or int(jade_v) == 0:
+				push_warning("EventCardRegistry: %s 的 %s 缺少非零整数 amount" % [owner_tag, eff_type])
+				return {}
+			norm_params = {"amount": int(jade_v)}
 		EFF_MODIFY_HULL:
 			var delta_v: Variant = p.get("delta", p.get("amount", p.get("value", null)))
 			if not _is_int_value(delta_v) or int(delta_v) == 0:
@@ -432,11 +614,66 @@ static func _normalize_effect_entry(owner_tag: String, entry: Variant) -> Dictio
 				push_warning("EventCardRegistry: %s 的 emit_toast 缺少 message" % owner_tag)
 				return {}
 			norm_params = {"message": msg}
+		EFF_RECORD_GUEST_VISIT:
+			var gk_v: Variant = p.get("guest_key")
+			var dn_v: Variant = p.get("display_name")
+			if not (gk_v is String) or String(gk_v).strip_edges() == "" or not (dn_v is String) or String(dn_v).strip_edges() == "":
+				push_warning("EventCardRegistry: %s 的 record_guest_visit 需要非空 guest_key 与 display_name" % owner_tag)
+				return {}
+			norm_params = {"guest_key": String(gk_v).strip_edges(), "display_name": String(dn_v).strip_edges()}
 
 	return {
 		"type": eff_type,
 		"params": norm_params,
 	}
+
+
+static func _ensure_theme_ids_cache() -> void:
+	if _theme_ids_cache_loaded:
+		return
+	_theme_ids_cache_loaded = true
+	_theme_ids_cache.clear()
+	var rules: RefCounted = CurationRulesScript.new()
+	if bool(rules.call("load_from_file", CurationRulesScript.DEFAULT_PATH, null)):
+		for tid: String in (rules.call("get_theme_ids") as Array):
+			_theme_ids_cache[tid] = true
+
+
+static func _is_known_theme_id(theme_id: String) -> bool:
+	_ensure_theme_ids_cache()
+	return _theme_ids_cache.has(theme_id)
+
+
+static func _ensure_env_rule_ids_cache() -> void:
+	if _env_rule_ids_cache_loaded:
+		return
+	_env_rule_ids_cache_loaded = true
+	_env_rule_ids_cache.clear()
+	var rules: RefCounted = SpatialRulesScript.new()
+	if bool(rules.call("load_from_file", SpatialRulesScript.DEFAULT_PATH, null)):
+		for r: Dictionary in (rules.call("get_environment_rules") as Array):
+			_env_rule_ids_cache[str(r.get("id", ""))] = true
+
+
+static func _is_known_env_rule_id(rule_id: String) -> bool:
+	_ensure_env_rule_ids_cache()
+	return _env_rule_ids_cache.has(rule_id)
+
+
+static func _ensure_res_rule_ids_cache() -> void:
+	if _res_rule_ids_cache_loaded:
+		return
+	_res_rule_ids_cache_loaded = true
+	_res_rule_ids_cache.clear()
+	var rules: RefCounted = SpatialRulesScript.new()
+	if bool(rules.call("load_from_file", SpatialRulesScript.DEFAULT_PATH, null)):
+		for r: Dictionary in (rules.call("get_resonance_rules") as Array):
+			_res_rule_ids_cache[str(r.get("id", ""))] = true
+
+
+static func _is_known_res_rule_id(rule_id: String) -> bool:
+	_ensure_res_rule_ids_cache()
+	return _res_rule_ids_cache.has(rule_id)
 
 
 static func _is_finite_number(v: Variant) -> bool:

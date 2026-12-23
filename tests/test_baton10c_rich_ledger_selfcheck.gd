@@ -2,7 +2,7 @@ extends Node
 ## 第 10C 棒专项无头自检：
 ## 1. UkiyoRichLabel R0-R13 全部规则代表用例 + BBCode 标签闭合合法性校验（dark 与 washi 双配色）；
 ## 2. 遍历实库全部含 "[需" 的 34 条 event effect_hint：可见内容完整无丢字、无未转义标签；
-## 3. 遍历 224 条事件剧情正文展示路径：确认 EventBodyLabel 为纯 Label 且正文未经 BBCode 上色器改写；
+## 3. 遍历 235 条事件剧情正文展示路径：确认 EventBodyLabel 为纯 Label 且正文未经 BBCode 上色器改写；
 ## 4. scenes/hud_ledger.gd 完整性断言：7 组 28 行齐备、默认折叠不遮挡、展开消费 ModifierStack.entries_for()、
 ##    9D 护栏生效时读数与提示一致、1280x720 与 768x640 下不越界、Esc 收起；
 ## 5. 羁绊徽章 Tooltip 档位阶梯与满档人数动态生成断言。
@@ -112,7 +112,7 @@ func _test_all_need_brackets_in_events() -> void:
 			bad += 1
 			print("BAD HINT: ", h, " => ", bb)
 	check(bad == 0, "all 34 [需...] hints preserve visible text with valid BBCode", "bad=%d" % bad)
-	check(bodies.size() == 224, "found exact 224 event bodies", "actual=%d" % bodies.size())
+	check(bodies.size() == 235, "found exact 235 event bodies", "actual=%d" % bodies.size())
 
 
 func _test_event_body_untouched() -> void:
@@ -129,7 +129,11 @@ func _test_event_body_untouched() -> void:
 	var recruit_suffix_count: int = 0
 	for entry: Dictionary in all_cards:
 		var expected_body: String = str(entry.get("body", ""))
-		events.trigger_card(entry.id, {})
+		var is_visitor: bool = str(entry.get("pool", "")) == EventCardRegistry.POOL_GALLERY_VISIT
+		if is_visitor:
+			dialog.show_card(entry)
+		else:
+			events.trigger_card(entry.id, {})
 		var actual_text: String = dialog._body_label.text
 		var body_ok: bool = actual_text == expected_body
 		if not body_ok and actual_text.begins_with(expected_body + "\n"):
@@ -141,8 +145,11 @@ func _test_event_body_untouched() -> void:
 		var no_bbcode: bool = not actual_text.contains("[color=") and not actual_text.contains("[/color]") and not actual_text.contains("[lb]") and not actual_text.contains("[b]") and not actual_text.contains("[/b]")
 		if body_ok and no_bbcode:
 			checked_bodies += 1
-		events.close_modal_without_option()
-	check(checked_bodies == all_cards.size() and all_cards.size() == 224, "all 224 event bodies untouched by BBCode", "checked=%d total=%d recruit_suffix=%d" % [checked_bodies, all_cards.size(), recruit_suffix_count])
+		if is_visitor:
+			dialog.hide_modal()
+		else:
+			events.close_modal_without_option()
+	check(checked_bodies == all_cards.size() and all_cards.size() == 235, "all 235 event bodies untouched by BBCode", "checked=%d total=%d recruit_suffix=%d" % [checked_bodies, all_cards.size(), recruit_suffix_count])
 	game.free()
 
 

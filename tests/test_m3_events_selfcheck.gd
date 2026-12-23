@@ -124,8 +124,8 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	print("[m3.2a.1 事件卡 Schema 校验与非法芯片容错]")
 	var reg: EventCardRegistry = EventCardRegistry.new()
 	_check("成功加载 res://data/events 目录卡包", reg.load_from_file())
-	_check("三层目录共加载 203 个主题包且全量正式卡为 224 张",
-		reg.get_loaded_files().size() == 203 and reg.get_card_count() == 224 and reg.get_last_load_errors().is_empty())
+	_check("目录树共加载 205 个主题包且全量正式卡为 235 张",
+		reg.get_loaded_files().size() == 205 and reg.get_card_count() == 235 and reg.get_last_load_errors().is_empty())
 
 	var seen_pools: Dictionary = {}
 	var all_valid: bool = true
@@ -151,11 +151,12 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 				if not EventCardRegistry.is_allowed_effect_type(str((ef_var as Dictionary).get("type", ""))):
 					all_valid = false
 
-	_check("224 张正式卡池分布覆盖 day_start/salvage/milestone 且全部白名单合法",
+	_check("235 张正式卡池分布覆盖 day_start/salvage/milestone/gallery_visit 且全部白名单合法",
 		all_valid \
 		and seen_pools.has("day_start") \
 		and seen_pools.has("salvage") \
-		and seen_pools.has("milestone"))
+		and seen_pools.has("milestone") \
+		and seen_pools.has("gallery_visit") and seen_pools.size() == 4)
 
 	var fault_reg: EventCardRegistry = EventCardRegistry.new()
 	var loaded_fault: bool = fault_reg.load_from_array([
@@ -1480,7 +1481,7 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 			seen_layers["weather"] = true
 		elif ipath.contains("/special/"):
 			seen_layers["special"] = true
-	_check("224 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
+	_check("235 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
 		all_art_ok and seen_layers.has("generic") and seen_layers.has("weather") and seen_layers.has("special"))
 
 	# 独立弹窗使用专属事件的显式发言人。
