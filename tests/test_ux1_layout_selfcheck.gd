@@ -133,6 +133,8 @@ func _run() -> void:
 		await get_tree().process_frame
 		check(dialog.visible and bounds.encloses(dialog._dialog_panel.get_global_rect()), str(entry.id))
 		if is_visitor:
+			if str(entry.get("speaker_portrait_key", "")) != "":
+				check(dialog.get_speaker_portrait_texture() != null and not dialog.is_illustration_placeholder_visible(), "visitor portrait loaded " + str(entry.id))
 			dialog.hide_modal()
 		else:
 			events.close_modal_without_option()

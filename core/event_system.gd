@@ -1397,11 +1397,30 @@ func try_open_gallery_visit(ctx: Dictionary = {}) -> Dictionary:
 				chosen = c4
 				break
 
-	var opened: Dictionary = _open_event(chosen, day, eval_ctx)
+	var chosen_for_open: Dictionary = chosen.duplicate(true)
+	_apply_gallery_visit_illustration_variant(chosen_for_open)
+	var opened: Dictionary = _open_event(chosen_for_open, day, eval_ctx)
 	if opened.is_empty():
 		return {}
 	_cooldown_until_day[GALLERY_VISIT_SHARED_COOLDOWN_KEY] = day + GALLERY_VISIT_SHARED_COOLDOWN_DAYS
 	return opened
+
+
+func _apply_gallery_visit_illustration_variant(card_snapshot: Dictionary) -> void:
+	var raw_variants: Variant = card_snapshot.get("illustration_variants", [])
+	if not (raw_variants is Array):
+		return
+	var variants: Array = raw_variants as Array
+	var guest_key: String = str(card_snapshot.get("variant_guest_key", "")).strip_edges()
+	if variants.is_empty() or guest_key == "":
+		return
+	var count: int = 0
+	if _guest_chronicle != null and is_instance_valid(_guest_chronicle) and _guest_chronicle.has_method("get_visit_count"):
+		count = maxi(0, int(_guest_chronicle.call("get_visit_count", guest_key)))
+	var idx: int = clampi(count, 0, variants.size() - 1)
+	var target_key: String = str(variants[idx]).strip_edges()
+	if target_key != "":
+		card_snapshot["illustration_key"] = target_key
 
 
 func _get_eligible_gallery_candidates(day: int, eval_ctx: Dictionary) -> Array[Dictionary]:

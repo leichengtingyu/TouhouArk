@@ -98,12 +98,14 @@ func _run() -> void:
 	print("B23_PHASE P done_ms=%d" % (Time.get_ticks_msec() - t_all))
 	await _run_u_group()
 	print("B23_PHASE U done_ms=%d" % (Time.get_ticks_msec() - t_all))
+	await _run_vip23b_group()
+	print("B23_PHASE V23 done_ms=%d" % (Time.get_ticks_msec() - t_all))
 	_run_a_group()
 	print("B23_PHASE A done_ms=%d" % (Time.get_ticks_msec() - t_all))
 
-	print("B23_GROUP_SUMMARY S=%s C=%s W=%s E=%s R=%s G=%s P=%s U=%s A=%s" % [
+	print("B23_GROUP_SUMMARY S=%s C=%s W=%s E=%s R=%s G=%s P=%s U=%s A=%s V=%s" % [
 		_group_stat("S"), _group_stat("C"), _group_stat("W"), _group_stat("E"), _group_stat("R"),
-		_group_stat("G"), _group_stat("P"), _group_stat("U"), _group_stat("A"),
+		_group_stat("G"), _group_stat("P"), _group_stat("U"), _group_stat("A"), _group_stat("V"),
 	])
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
 	_cleanup_all()
@@ -1101,12 +1103,21 @@ func _run_e_group() -> void:
 		var vip_themes: Array[String] = ["journey", "human_stage", "dream", "bonds", "moment"]
 		var vip_stats: Array[String] = ["leak_inflow_rate", "power_trip_threshold_pct", "pump_efficiency", "dawn_drain_ratio", "repair_seconds"]
 		var vip_guest_keys: Array[String] = ["kanako", "byakuren", "yukari", "yuyuko", "eirin"]
+		var vip_p_keys: Array[String] = ["guest_kanako", "guest_byakuren", "guest_yukari", "guest_yuyuko", "guest_eirin"]
+		var vip_ills: Array[String] = ["evt_visit_kanako1", "evt_visit_byakuren3", "evt_visit_yukari2", "evt_visit_yuyuko2", "evt_visit_eirin2"]
+		var vip_v_vars: Array = [
+			["evt_visit_kanako1", "evt_visit_kanako3", "evt_visit_kanako2"],
+			["evt_visit_byakuren3", "evt_visit_byakuren1", "evt_visit_byakuren2"],
+			["evt_visit_yukari2", "evt_visit_yukari1", "evt_visit_yukari3"],
+			["evt_visit_yuyuko2", "evt_visit_yuyuko1", "evt_visit_yuyuko3"],
+			["evt_visit_eirin2", "evt_visit_eirin1", "evt_visit_eirin3"],
+		]
 		var vip_ok: bool = true
 		for i: int in range(5):
 			var c: Dictionary = reg.get_card(StringName(VIP_IDS[i]))
 			if int(c.get("priority", 0)) != 30 or int(c.get("weight", 0)) != 10 or not bool(c.get("unique_per_run", false)) or int(c.get("cooldown_days", 0)) != 2:
 				vip_ok = false
-			if str(c.get("speaker_name", "")) != vip_names[i] or str(c.get("speaker_portrait_key", "x")) != "" or str(c.get("illustration_key", "")) != "evt_bg_deck_dawn":
+			if str(c.get("speaker_name", "")) != vip_names[i] or str(c.get("speaker_portrait_key", "")) != vip_p_keys[i] or str(c.get("illustration_key", "")) != vip_ills[i] or str(c.get("variant_guest_key", "")) != vip_guest_keys[i] or (c.get("illustration_variants", []) as Array) != (vip_v_vars[i] as Array):
 				vip_ok = false
 			var cond_types: Dictionary = {}
 			var theme_cond_found: bool = false
@@ -2063,12 +2074,15 @@ func _run_u_group() -> void:
 					if ob == null or ob.disabled:
 						badge_ok = false
 			var sp_name: String = str(c.get("speaker_name", ""))
-			if sp_name != "":
+			if sp_name != "" and str(c.get("speaker_portrait_key", "")) != "":
+				if not dialog.is_speaker_badge_visible() or dialog.get_speaker_portrait_texture() == null or not dialog.is_guest_name_plate_visible() or dialog.get_guest_name_text() != sp_name:
+					badge_ok = false
+			elif sp_name != "":
 				if not dialog.is_speaker_badge_visible() or dialog.get_speaker_badge_text() != sp_name or dialog.get_speaker_portrait_texture() != null:
 					badge_ok = false
 			dialog.hide_modal()
 		_expect(ill_ok, "11 张访客卡插图键全部实载 Texture2D，无和纸占位框")
-		_expect(label_ok and badge_ok, "正文保持纯 Label、双选项始终可点渲染、VIP 退回文字徽章显示规范全名")
+		_expect(label_ok and badge_ok, "正文保持纯 Label、双选项始终可点渲染、VIP 客座头像与全名正常显示")
 
 		# guest_portrait 键缺失时也安全回退文字徽章
 		var synthetic: Dictionary = {"id": "visual_only_test", "title": "头像测试", "body": "正文", "speaker_name": "八坂神奈子", "speaker_portrait_key": "not_in_manifest_key", "options": []}
@@ -2308,6 +2322,17 @@ func _run_a_group() -> void:
 					vis_hits.append("%s:%s" % [p, vid])
 		_expect(prod_gd.size() > 50 and art_hits.is_empty(), "全部生产 .gd 零具体画作 ID 硬编码：%s" % str(art_hits.slice(0, 3)))
 		_expect(vis_hits.is_empty(), "全部生产 .gd 零具体访客 ID 硬编码：%s" % str(vis_hits.slice(0, 3)))
+		var m23: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
+		var gp_keys_dyn: Array = (m23.get("guest_portraits", {}) as Dictionary).keys()
+		var b23_lit_hits: Array[String] = []
+		for p3: String in prod_gd:
+			var txt3: String = FileAccess.get_file_as_string(p3)
+			if txt3.contains("evt_visit_"):
+				b23_lit_hits.append(p3 + ":evt_visit_")
+			for gpk3: Variant in gp_keys_dyn:
+				if txt3.contains(str(gpk3)):
+					b23_lit_hits.append("%s:%s" % [p3, str(gpk3)])
+		_expect(b23_lit_hits.is_empty() and gp_keys_dyn.size() == 5, "全部生产 .gd 零 evt_visit_ / guest_portraits 具体键字面量：%s" % str(b23_lit_hits.slice(0, 3)))
 
 		# 新事件引擎文件零角色/天气/设施 ID 字面量
 		var engine_files: Array[String] = [
@@ -2382,7 +2407,6 @@ func _run_a_group() -> void:
 		var expected_sha: Dictionary = {
 			"data/artworks/artwork_cards.json": "067bd6469a50f52c501169bc09f03f6790d408135b16219183302de58e391a1c",
 			"data/artworks/artwork_spatial_rules.json": "b660109e48821b8d3d65ec5d51b7b640edd776040876af0a22848bf1e08ccc0b",
-			"data/art_manifest.json": "4036b1e7919ee4cbdb900a2b9d11e3391eec9593986175ab0b8cdecb58ab411e",
 			"core/art_gallery_store.gd": "21a3284ea29ec2076487d42205a95703a898898414274cff83a7e01ff8192a2f",
 			"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
 			"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
@@ -2396,7 +2420,7 @@ func _run_a_group() -> void:
 			var full_p: String = "res://" + str(rel)
 			if not FileAccess.file_exists(full_p) or FileAccess.get_sha256(full_p) != str(expected_sha[rel]):
 				sha_ok = false
-		_expect(sha_ok, "10 个冻结核心文件/配置 SHA256 与 HEAD 完全一致")
+		_expect(sha_ok, "9 个未改冻结核心文件/配置 SHA256 不变（art_manifest 为 23b 授权修改）")
 
 		# 原 203 个事件包 JSON 文件数保持不变
 		var ev_files: Array[String] = []
@@ -2465,4 +2489,334 @@ func _run_a_group() -> void:
 					if not ff2.has_char(cc):
 						extra_clean = false
 		_expect(extra_clean, "3 个新增 JSON 全文件字符在 4 套字体中零缺字")
+	)
+
+
+# ———————————————————————— V 组：23b 跨局三段差分插图与客座头像 ————————————————————————
+
+func _v23_variants() -> Array:
+	return [
+		["evt_visit_kanako1", "evt_visit_kanako3", "evt_visit_kanako2"],
+		["evt_visit_byakuren3", "evt_visit_byakuren1", "evt_visit_byakuren2"],
+		["evt_visit_yukari2", "evt_visit_yukari1", "evt_visit_yukari3"],
+		["evt_visit_yuyuko2", "evt_visit_yuyuko1", "evt_visit_yuyuko3"],
+		["evt_visit_eirin2", "evt_visit_eirin1", "evt_visit_eirin3"],
+	]
+
+
+func _v23_portraits() -> Array[String]:
+	return ["guest_kanako", "guest_byakuren", "guest_yukari", "guest_yuyuko", "guest_eirin"]
+
+
+func _v23_themes() -> Array[String]:
+	return ["journey", "human_stage", "dream", "bonds", "moment"]
+
+
+func _v23_open_ctx(theme_id: String, day: int = 5) -> Dictionary:
+	return {
+		"day": day, "phase": GameCycle.Phase.DAY, "dawn_handled": true, "modal_conflict": false, "run_state": "running",
+		"gallery": {"theme_counts": {theme_id: 2}, "mounted_groups": 2, "environment_ids": [], "resonance_ids": [], "grand_threshold": 3},
+	}
+
+
+func _run_vip23b_group() -> void:
+	_run_case("V01", func() -> void:
+		var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
+		var ev_ill: Dictionary = manifest.get("event_illustrations", {}) as Dictionary
+		var gp: Dictionary = manifest.get("guest_portraits", {}) as Dictionary
+		_expect(ev_ill.size() == 217 and gp.size() == 5 and (manifest.get("sprites", {}) as Dictionary).size() == 163, "manifest event_illustrations=217、guest_portraits=5 且 sprites=163 原样")
+
+		var all_v_keys: Array[String] = []
+		var vars_table: Array = _v23_variants()
+		for arr_v: Variant in vars_table:
+			for k_v: Variant in (arr_v as Array):
+				all_v_keys.append(str(k_v))
+		all_v_keys.sort()
+		_expect(all_v_keys.size() == 15, "三段差分表合计恰好 15 个独立插图键")
+
+		var ill_ok: bool = true
+		for k: String in all_v_keys:
+			var expected_path: String = "res://assets/sprites/events/gallery_visit/%s.png" % k
+			if str(ev_ill.get(k, "")) != expected_path or not FileAccess.file_exists(expected_path) or not FileAccess.file_exists(expected_path + ".import"):
+				ill_ok = false
+				continue
+			var tex: Texture2D = load(expected_path) as Texture2D if ResourceLoader.exists(expected_path, "Texture2D") else null
+			if tex == null or tex.get_size() != Vector2(800, 450):
+				ill_ok = false
+		_expect(ill_ok, "15 张差分插图全部注册、路径精确、贴图实载且尺寸严格 800×450")
+
+		var modal := EventModal.new()
+		var index: Dictionary = modal.rebuild_illustration_index()
+		var idx_ok: bool = index.size() == 217 and modal.get_illustration_duplicates().is_empty()
+		for k2: String in all_v_keys:
+			if modal.get_illustration_path(k2) != str(ev_ill.get(k2, "")):
+				idx_ok = false
+		modal.free()
+		_expect(idx_ok, "EventModal 插图索引 217 键零重名且 15 新键全部命中清单路径")
+
+		var reg: EventCardRegistry = EventCardRegistry.new()
+		reg.load_from_file()
+		var ref_keys: Array[String] = reg.get_all_referenced_illustration_keys()
+		var decl_keys: Array[String] = []
+		for dk: Variant in ev_ill.keys():
+			decl_keys.append(str(dk))
+		decl_keys.sort()
+		_expect(ref_keys == decl_keys and ref_keys.size() == 217, "get_all_referenced_illustration_keys 与 217 清单键集合完全相等")
+	)
+
+	_run_case("V02", func() -> void:
+		var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
+		var gp: Dictionary = manifest.get("guest_portraits", {}) as Dictionary
+		var p_names: Array[String] = _v23_portraits()
+		var all_ok: bool = true
+		for pk: String in p_names:
+			var exp_path: String = "res://assets/sprites/portraits/%s.png" % pk
+			var tex: Texture2D = load(exp_path) as Texture2D if ResourceLoader.exists(exp_path, "Texture2D") else null
+			if str(gp.get(pk, "")) != exp_path or tex == null or tex.get_size() != Vector2(256, 256) or not FileAccess.file_exists(exp_path + ".import"):
+				all_ok = false
+				continue
+			var imp_txt: String = FileAccess.get_file_as_string(exp_path + ".import")
+			if not imp_txt.contains('source_file="%s"' % exp_path) or not imp_txt.contains('type="CompressedTexture2D"') or not imp_txt.contains('path="res://.godot/imported/'):
+				all_ok = false
+		_expect(all_ok and gp.size() == 5, "5 张客座头像注册、实载 256×256、.import 字段与大小写全部合规")
+	)
+
+	_run_case("V03", func() -> void:
+		var vars_table: Array = _v23_variants()
+		var themes: Array[String] = _v23_themes()
+		var guest_keys: Array[String] = ["kanako", "byakuren", "yukari", "yuyuko", "eirin"]
+		var full_reg: EventCardRegistry = EventCardRegistry.new()
+		full_reg.load_from_file()
+
+		var count_vals: Array[int] = [0, 1, 2, 3, 9]
+		var select_ok: bool = true
+		for i: int in range(5):
+			var r_one: EventCardRegistry = EventCardRegistry.new()
+			r_one.load_from_array([_raw_card(VIP_IDS[i])])
+			var variants: Array = vars_table[i] as Array
+			for cv: int in count_vals:
+				var gc_path: String = _tmp_root.path_join("v03_%d_%d.json" % [i, cv])
+				var gc: Variant = GuestChronicleScript.new(gc_path)
+				for _n: int in range(cv):
+					gc.record_visit(guest_keys[i], str(full_reg.get_card(StringName(VIP_IDS[i])).get("speaker_name", "")))
+				if int(gc.get_visit_count(guest_keys[i])) != cv:
+					select_ok = false
+				var es: EventSystem = _make_pure_events(r_one, 1200 + i * 20 + cv)
+				es.set_guest_chronicle_store(gc)
+				var opened: Dictionary = es.try_open_gallery_visit(_v23_open_ctx(themes[i], 5))
+				var exp_key: String = str(variants[clampi(cv, 0, variants.size() - 1)])
+				if str(opened.get("illustration_key", "")) != exp_key or str(es.get_active_card().get("illustration_key", "")) != exp_key:
+					select_ok = false
+				es.close_modal_without_option()
+
+		# 未注入 GuestChronicleStore 时兜底取 variants[0]
+		var fallback_ok: bool = true
+		for i2: int in range(5):
+			var r_one2: EventCardRegistry = EventCardRegistry.new()
+			r_one2.load_from_array([_raw_card(VIP_IDS[i2])])
+			var es2: EventSystem = _make_pure_events(r_one2, 8800 + i2)
+			var opened2: Dictionary = es2.try_open_gallery_visit(_v23_open_ctx(themes[i2], 5))
+			if str(opened2.get("illustration_key", "")) != str((vars_table[i2] as Array)[0]):
+				fallback_ok = false
+			es2.close_modal_without_option()
+
+		# 原注册表定义不被改写
+		var registry_untouched: bool = true
+		for i3: int in range(5):
+			var rc: Dictionary = full_reg.get_card(StringName(VIP_IDS[i3]))
+			if str(rc.get("illustration_key", "")) != str((vars_table[i3] as Array)[0]) or (rc.get("illustration_variants", []) as Array) != (vars_table[i3] as Array):
+				registry_untouched = false
+		_expect(select_ok, "5 位角色在 visit_count=0/1/2/3/9 下精确选图且 >=2 钳位到末图")
+		_expect(fallback_ok, "GuestChronicleStore 未注入时兜底取 variants[0]")
+		_expect(registry_untouched, "选图仅写入开窗快照，不改写原注册表卡片定义")
+	)
+
+	_run_case("V04", func() -> void:
+		# 跨局持久化：局1接待结算 -> 新 EventSystem + 新读取同一隔离文件的侧车 -> 局2/局3/局4
+		var vars_table: Array = _v23_variants()
+		var themes: Array[String] = _v23_themes()
+		var guest_keys: Array[String] = ["kanako", "byakuren", "yukari", "yuyuko", "eirin"]
+		var all_cross_ok: bool = true
+		for i: int in range(5):
+			var r_one: EventCardRegistry = EventCardRegistry.new()
+			r_one.load_from_array([_raw_card(VIP_IDS[i])])
+			var chron_path: String = _tmp_root.path_join("v04_cross_%d.json" % i)
+			var variants: Array = vars_table[i] as Array
+			var expected_seq: Array[String] = [str(variants[0]), str(variants[1]), str(variants[2]), str(variants[2])]
+			for run_idx: int in range(4):
+				var es_run: EventSystem = EventSystem.new()
+				es_run.setup(null, null, null, null, null, null, r_one, 31000 + i * 100 + run_idx)
+				var gc_run: Variant = GuestChronicleScript.new(chron_path)
+				gc_run.load_store()
+				if int(gc_run.get_visit_count(guest_keys[i])) != run_idx:
+					all_cross_ok = false
+				es_run.set_guest_chronicle_store(gc_run)
+				var ctx: Dictionary = _v23_open_ctx(themes[i], 5)
+				var opened: Dictionary = es_run.try_open_gallery_visit(ctx)
+				if str(opened.get("illustration_key", "")) != expected_seq[run_idx]:
+					all_cross_ok = false
+				if run_idx < 3:
+					if not es_run.resolve_option(&"take_clue", ctx):
+						all_cross_ok = false
+					# 重新实例化侧车从磁盘重读，确认 visit_count 已持久化
+					var gc_verify: Variant = GuestChronicleScript.new(chron_path)
+					gc_verify.load_store()
+					if int(gc_verify.get_visit_count(guest_keys[i])) != run_idx + 1:
+						all_cross_ok = false
+				else:
+					es_run.close_modal_without_option()
+				es_run.dispose()
+		_expect(all_cross_ok, "5 位角色跨局重开实测：局1 variants[0] -> 局2 [1] -> 局3 [2] -> 局4 保持 [2]")
+	)
+
+	await _run_vip23b_portrait_case()
+
+	_run_case("V06", func() -> void:
+		var r_norm: EventCardRegistry = EventCardRegistry.new()
+		r_norm.load_from_file()
+		var some_old: Dictionary = r_norm.get_card(&"gallery_visit_lantern_review")
+		# 上述直接取正式卡已有默认字段；另用合成非访客卡验默认值
+		var syn_old: Dictionary = {
+			"id": "unit_plain_card", "pool": "day_start", "weight": 10, "title": "普通测试卡",
+			"options": [
+				{"id": "a", "label": "甲", "effects": [{"type": "emit_toast", "params": {"message": "好"}}]},
+				{"id": "b", "label": "乙", "effects": [{"type": "emit_toast", "params": {"message": "行"}}]},
+			],
+		}
+		var rp: EventCardRegistry = EventCardRegistry.new()
+		_expect(rp.register_card(syn_old), "普通卡不带新字段可正常注册")
+		var norm_old: Dictionary = rp.get_card(&"unit_plain_card")
+		_expect(str(norm_old.get("variant_guest_key", "x")) == "" and (norm_old.get("illustration_variants", ["x"]) as Array).is_empty(), "variant_guest_key 默认空串、illustration_variants 默认空数组")
+		some_old.get("id")
+
+		var ok_card: Dictionary = _make_test_gallery_card("g_var_ok", [], [{"type": "emit_toast", "params": {"message": "好"}}])
+		ok_card["variant_guest_key"] = "unit_vip_key"
+		ok_card["illustration_variants"] = ["unit_ill_a", "unit_ill_b"]
+		var r_ok: EventCardRegistry = EventCardRegistry.new()
+		_expect(r_ok.register_card(ok_card), "合法 variant_guest_key + illustration_variants 可注册")
+
+		var bad_specs: Array[Dictionary] = []
+		var b1: Dictionary = _make_test_gallery_card("g_var_noguest", [], [{"type": "emit_toast", "params": {"message": "好"}}]); b1["illustration_variants"] = ["unit_a"]; bad_specs.append(b1)
+		var b2: Dictionary = _make_test_gallery_card("g_var_empty_noguest", [], [{"type": "emit_toast", "params": {"message": "好"}}]); b2["illustration_variants"] = []; bad_specs.append(b2)
+		var b3: Dictionary = _make_test_gallery_card("g_var_empty_elem", [], [{"type": "emit_toast", "params": {"message": "好"}}]); b3["variant_guest_key"] = "gk"; b3["illustration_variants"] = ["unit_a", ""]; bad_specs.append(b3)
+		var b4: Dictionary = _make_test_gallery_card("g_var_space_elem", [], [{"type": "emit_toast", "params": {"message": "好"}}]); b4["variant_guest_key"] = "gk"; b4["illustration_variants"] = ["   "]; bad_specs.append(b4)
+		var b5: Dictionary = _make_test_gallery_card("g_var_int_elem", [], [{"type": "emit_toast", "params": {"message": "好"}}]); b5["variant_guest_key"] = "gk"; b5["illustration_variants"] = ["unit_a", 123]; bad_specs.append(b5)
+		var b6: Dictionary = _make_test_gallery_card("g_var_str_inst", [], [{"type": "emit_toast", "params": {"message": "好"}}]); b6["variant_guest_key"] = "gk"; b6["illustration_variants"] = "unit_a"; bad_specs.append(b6)
+		var all_rej: bool = true
+		for bd: Dictionary in bad_specs:
+			var rb: EventCardRegistry = EventCardRegistry.new()
+			if rb.register_card(bd):
+				all_rej = false
+		# 非访客池非法元素同样拒绝
+		syn_old["illustration_variants"] = ["unit_a", ""]
+		var rp_bad: EventCardRegistry = EventCardRegistry.new()
+		var non_gallery_rej: bool = not rp_bad.register_card(syn_old)
+		_expect(all_rej and non_gallery_rej, "缺 variant_guest_key 或非法 illustration_variants 元素/类型全部拒绝注册")
+
+		# 通用收集方法：跨主图与差分去重排序
+		var c1: Dictionary = _make_test_gallery_card("g_collect_1", [], [{"type": "emit_toast", "params": {"message": "好"}}])
+		c1["illustration_key"] = "unit_ill_a"
+		c1["illustration_variants"] = ["unit_ill_c", "unit_ill_b"]
+		c1["variant_guest_key"] = "gk1"
+		var r_col: EventCardRegistry = EventCardRegistry.new()
+		r_col.register_card(c1)
+		var col_keys: Array[String] = r_col.get_all_referenced_illustration_keys()
+		_expect(col_keys == ["unit_ill_a", "unit_ill_b", "unit_ill_c"], "辅助查询同时汇总 illustration_key 与 illustration_variants 并去重排序")
+	)
+
+	_run_case("V07", func() -> void:
+		# 弹窗打开状态序列化/读档恢复：快照已选 illustration_key 保持一致，不随当前侧车 count 重算
+		var r_one: EventCardRegistry = EventCardRegistry.new()
+		r_one.load_from_array([_raw_card(VIP_IDS[0])])
+		var chron_path: String = _tmp_root.path_join("v07_chron.json")
+		var gc: Variant = GuestChronicleScript.new(chron_path)
+		gc.load_store()
+		gc.record_visit("kanako", "八坂神奈子")
+		_expect(int(gc.get_visit_count("kanako")) == 1, "V07 预置 visit_count=1")
+
+		var es: EventSystem = _make_pure_events(r_one, 707)
+		es.set_guest_chronicle_store(gc)
+		var opened: Dictionary = es.try_open_gallery_visit(_v23_open_ctx("journey", 5))
+		var expected_2nd: String = str(((_v23_variants())[0] as Array)[1])
+		_expect(str(opened.get("illustration_key", "")) == expected_2nd, "visit_count=1 时开窗选中第 2 张差分")
+
+		var snap: Dictionary = es.export_state()
+		# 在存档前把侧车计数再推高到 9，验证恢复时读快照而非重新选图
+		gc.record_visit("kanako", "八坂神奈子")
+		gc.record_visit("kanako", "八坂神奈子")
+		gc.record_visit("kanako", "八坂神奈子")
+		_expect(int(gc.get_visit_count("kanako")) >= 4, "V07 侧车计数已改变以区分快照恢复")
+
+		var es2: EventSystem = EventSystem.new()
+		es2.setup(null, null, null, null, null, null, r_one, 707)
+		es2.set_guest_chronicle_store(gc)
+		es2.import_state(snap)
+		_expect(es2.is_modal_open() and str(es2.get_active_card().get("illustration_key", "")) == expected_2nd, "读档后活动弹窗快照保持原已选 illustration_key")
+
+		var modal := EventModal.new()
+		add_child(modal)
+		modal.show_card(es2.get_active_card())
+		var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
+		var exp_path: String = str((manifest.get("event_illustrations", {}) as Dictionary).get(expected_2nd, ""))
+		_expect(modal.get_illustration_key() == expected_2nd and modal.get_illustration_path(expected_2nd) == exp_path and not modal.is_illustration_placeholder_visible(), "恢复后的 EventModal 按快照键实载插图且无占位")
+		modal.hide_modal()
+		remove_child(modal)
+		modal.free()
+		es2.dispose()
+	)
+
+
+func _run_vip23b_portrait_case() -> void:
+	await _run_case_async("V05", func() -> void:
+		var g: Node = _spawn_sandbox("v23ui", 2323)
+		var dialog: EventModal = g._hud.get_event_modal()
+		dialog.set_whitebox_mode(false)
+		var reg: EventCardRegistry = EventCardRegistry.new()
+		reg.load_from_file()
+		var p_names: Array[String] = _v23_portraits()
+
+		var layout_ok: bool = true
+		for sz: Vector2i in [Vector2i(1280, 720), Vector2i(768, 640)]:
+			get_window().size = sz
+			for _f: int in range(2):
+				await get_tree().process_frame
+			var vp: Rect2 = dialog.get_viewport().get_visible_rect()
+			for i: int in range(5):
+				var card: Dictionary = reg.get_card(StringName(VIP_IDS[i]))
+				dialog.show_card(card)
+				for _f2: int in range(2):
+					await get_tree().process_frame
+				var tex: Texture2D = dialog.get_speaker_portrait_texture()
+				var badge: PanelContainer = dialog.get_speaker_badge_panel()
+				var plate: PanelContainer = dialog.get_guest_name_plate()
+				var panel_ctrl: Control = dialog.get("_dialog_panel") as Control
+				var fb_lbl: Label = dialog.get("_speaker_fallback") as Label
+				var body_lbl: Label = dialog.get("_body_label") as Label
+				if tex == null or tex.get_size() != Vector2(256, 256) or not dialog.is_speaker_badge_visible() or fb_lbl.visible:
+					layout_ok = false
+				if not dialog.is_guest_name_plate_visible() or dialog.get_guest_name_text() != str(card.get("speaker_name", "")):
+					layout_ok = false
+				if dialog.is_illustration_placeholder_visible() or plate == null or panel_ctrl == null:
+					layout_ok = false
+					continue
+				if badge.get_size().distance_to(Vector2(54, 54)) > 1.5:
+					layout_ok = false
+				var pr: Rect2 = panel_ctrl.get_global_rect()
+				var br: Rect2 = badge.get_global_rect()
+				var plr: Rect2 = plate.get_global_rect()
+				if not vp.encloses(pr) or not pr.encloses(br) or not pr.encloses(plr) or not vp.encloses(plr):
+					layout_ok = false
+				if br.intersects(plr) or (body_lbl != null and plr.intersects(body_lbl.get_global_rect())):
+					layout_ok = false
+		# 单独验白盒回退（1280×720）
+		get_window().size = Vector2i(1280, 720)
+		await get_tree().process_frame
+		var c_vip: Dictionary = reg.get_card(StringName(VIP_IDS[0]))
+		dialog.set_whitebox_mode(true)
+		dialog.show_card(c_vip)
+		_expect(dialog.get_speaker_portrait_texture() == null and dialog.get_speaker_badge_text() == str(c_vip.get("speaker_name", "")) and not dialog.is_guest_name_plate_visible(), "白盒模式下客座头像安全回退为文字徽章规范全名")
+		dialog.set_whitebox_mode(false)
+		dialog.hide_modal()
+		get_window().size = Vector2i(1280, 720)
+		_expect(layout_ok, "1280×720 与 768×640 下 5 位客座头像纹理实载 + 规范全名牌显示且零越界/重叠/裁断")
 	)

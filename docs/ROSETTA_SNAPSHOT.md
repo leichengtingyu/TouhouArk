@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`3b5e790`
-- 完整哈希：`3b5e790111de259a198a8261c28fb79f891f9293`
-- 提交时间：`2026-12-23 16:52:11 +0800`
-- 提交说明：chore(fonts): add v0.3 glyphs (U+5742, U+5BFA and curation chars) to 4 subset fonts
+- 当前 commit 短哈希：`5e7bbd4`
+- 完整哈希：`5e7bbd45171ee8389add6d427e3904e3379f2410`
+- 提交时间：`2026-12-23 18:37:53 +0800`
+- 提交说明：chore(art): import 20 baton23b VIP visitor illustrations and guest portraits
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.2.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.2.0`（creatordate=`2026-12-23 14:55:32 +0800`，tag 对象短哈希=`f1ecd2a`）
 - HEAD 指向的 tag：（无）
@@ -244,7 +244,7 @@
 - `core/difficulty.gd` — `Difficulty` — 四档难度配置读取器。所有数值只来自 data/difficulty_config.json； 本类只做校验、归一化与相对倍率查询，绝不保存局内状态。 — 入口: normalize_id, config, reload, order, default_id, profile, display_name, short_name（+3 个其余公开函数未列）
 - `core/emergency_command_system.gd` — `无 class_name` — 可暂停区域应急指挥调度器（由 CrewSystem 持有并薄封装）。 只改任务分配与目标承诺，不修改同伴属性/速度/工作效率，不消耗废料或奉纳玉，不掷随机数。 — 入口: setup, configure, set_manual_compound, set_external_warnings_provider, start_night, normalize_kind, tick, clear_active（+15 个其余公开函数未列）
 - `core/event_bus.gd` — `无 class_name` — 全局信号总线（Autoload 单例名：EventBus）。 约定： - 模块之间只通过这里的信号通信，不跨层直接改别人的内部状态。 - 本文件只声明信号，不放业务逻辑，也不缓存任何状态。 - phase 取值见 GameCycle.Phase；reason 取值见 GridModel.REASON_* 常量。… — 入口: 无公开顶层函数（仅信号/常量/内部类）
-- `core/event_card_registry.gd` — `EventCardRegistry` — 事件卡带读卡器（主板组件，零具体事件/天气/角色 ID 硬编码）。 职责边界： - 从 res://data/events（经 CardLoader 多文件分层加载）或单文件加载并校验标准事件卡 Schema；… — 入口: load_from_file, load_from_array, clear, register_card, register_card_for_test, validate_and_normalize_card, get_loaded_files, get_last_load_errors（+8 个其余公开函数未列）
+- `core/event_card_registry.gd` — `EventCardRegistry` — 事件卡带读卡器（主板组件，零具体事件/天气/角色 ID 硬编码）。 职责边界： - 从 res://data/events（经 CardLoader 多文件分层加载）或单文件加载并校验标准事件卡 Schema；… — 入口: load_from_file, load_from_array, clear, register_card, register_card_for_test, validate_and_normalize_card, get_loaded_files, get_last_load_errors（+9 个其余公开函数未列）
 - `core/event_system.gd` — `EventSystem` — 通用声明式事件引擎主板（Trigger -> Condition -> Effect）。 职责边界： - 零具体事件 ID、天气 ID 或角色 ID 硬编码； - 严禁裸调全局随机函数，所有抽选使用基于 (run_seed, day, domain) 的分域 RandomNumberGenerator；… — 入口: setup, create_domain_rng, set_run_seed, set_guest_chronicle_store, set_gallery_source, resolve_option, evaluate_conditions, evaluate_condition（+32 个其余公开函数未列）
 - `core/flood_system.gd` — `FloodSystem` — 分舱内以格为体积单位。保留水电、泵和 UI 使用的满舱百分比接口。 — 入口: setup, refresh_power_distribution_if_dirty, rebuild_topology, configure_pump_group_context, consume_water_transfers, clear_water_transfers, consume_overflow_spills, clear_overflow_spills（+173 个其余公开函数未列）
 - `core/flush_hull_layout.gd` — `FlushHullLayout` — Upper portholes dress structural cells without changing their furniture slots. — 入口: inset_windows
@@ -287,7 +287,7 @@
 - `scenes/m2_sandbox.gd` — `无 class_name` — 船舱、角色、灾害与白昼建造的场景入口。尺寸由基础配置与航程规则决定。 — 入口: apply_draft_offset, apply_difficulty, compute_solo_opening_spawn_mult, set_auto_day_events_enabled, build_event_context, export_day_actions_state, import_day_actions_state, set_night_paused（+66 个其余公开函数未列）
 - `scenes/sandbox_mvp.gd` — `无 class_name` — M1 白盒测试场景：两层船舱网格 + 白昼建造 + 黑夜危机救火 + 顶部 HUD。 运行：编辑器按 F5（project.godot 已把本场景设为 run/main_scene）。… — 入口: 无公开顶层函数（仅信号/常量/内部类）
 - `scenes/voyage_session.gd` — `无 class_name` — Coordinates the formal slot, launch flow and navigation for one sandbox. — 入口: setup, save_formal, load_formal, start_new_voyage, has_navigation, is_navigation_open, can_manage_formal_save, formal_slot（+8 个其余公开函数未列）
-- `scenes/event_modal.gd` — `EventModal` — P 社风格独立事件弹窗 UI（独立 Control 子节点，不堆进 hud.gd）。 职责边界： - 订阅 EventBus.event_modal_opened / event_modal_closed 自动显隐并渲染事件卡带； - 全屏半透明遮罩（MOUSE_FILTER_STOP）吞掉底层鼠标点击与滚轮，并在 _input 截断除 F3 外按键；… — 入口: setup, set_whitebox_mode, rebuild_illustration_index, is_whitebox_mode, has_paper_panel_style, is_modal_visible, get_title_text, is_dispatch_source_badge_visible（+16 个其余公开函数未列）
+- `scenes/event_modal.gd` — `EventModal` — P 社风格独立事件弹窗 UI（独立 Control 子节点，不堆进 hud.gd）。 职责边界： - 订阅 EventBus.event_modal_opened / event_modal_closed 自动显隐并渲染事件卡带； - 全屏半透明遮罩（MOUSE_FILTER_STOP）吞掉底层鼠标点击与滚轮，并在 _input 截断除 F3 外按键；… — 入口: setup, set_whitebox_mode, rebuild_illustration_index, is_whitebox_mode, has_paper_panel_style, is_modal_visible, get_title_text, is_dispatch_source_badge_visible（+20 个其余公开函数未列）
 - `scenes/build_controller.gd` — `BuildController` — 建造交互：M1 的家具放置/拆除 + M2 的动态扩建（横向扩建 / 架梯 / 楼板 / 薄墙 / 加盖上层 / 高架平台）与白昼无损拆除。 职责边界： - 只在 GameCycle.Phase.DAY 生效；黑夜禁止建造与拆除，也不扣废料。 - 放置前一律走合法性校验；非法时不改数据，只广播 placement_rejected。… — 入口: setup, register_block_meta, setup_m2, export_refunded_segment_ids, restore_refunded_segment_ids, refresh_preview_after_undo, set_phase, set_mode（+43 个其余公开函数未列）
 - `scenes/hud.gd` — `SandboxHud` — 顶部 HUD：天数 / 阶段 / 倒计时 / 当前选中方块 / 船体 / 状态栏 / 废料 / M2 建造工具栏。 只读展示 + 工具栏按钮，不直接改网格数据；阶段切换走 GameCycle.force_next_phase()。 状态栏优先级：结算阶段的夜间战报 > 建造提示。… — 入口: setup, refresh_now, refresh_build_quotes, set_artwork_visitor_highlight, set_selected_block, sync_build_mode, set_dawn_flood_summary, refresh_day_actions（+134 个其余公开函数未列）
 - `scenes/hud_day_actions.gd` — `HudDayActions` — 白昼硬封顶行动点（AP）外挂面板（M3 Step 2b）。 职责边界： - 仅在 GameCycle.Phase.DAY 显示，NIGHT / SUMMARY 自动隐藏； - 定位在右下角镜头胶囊正上方安全区，严格避开顶栏、工具栏、左下同伴头像条与右下镜头胶囊； - 原地刷新按钮文案与 disabled 状态，绝不销毁重建按钮节点；按钮内部无遮挡子节点。 — 入口: refresh_state, get_salvage_button, get_prayer_button, get_dispatch_button, is_dispatch_entry_visible, get_dispatch_entry_text, get_dispatch_entry_tooltip, get_ap_text（+1 个其余公开函数未列）

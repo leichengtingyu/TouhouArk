@@ -241,7 +241,26 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 	var speaker_card_id: String = str(raw.get("speaker_card_id", "")).strip_edges()
 	var speaker_name: String = str(raw.get("speaker_name", "")).strip_edges()
 	var speaker_portrait_key: String = str(raw.get("speaker_portrait_key", "")).strip_edges()
+	var variant_guest_key: String = str(raw.get("variant_guest_key", "")).strip_edges()
+	var illustration_variants: Array[String] = []
+	var variants_valid: bool = true
+	if raw.has("illustration_variants"):
+		var raw_iv: Variant = raw.get("illustration_variants")
+		if not (raw_iv is Array):
+			variants_valid = false
+		else:
+			for item_v: Variant in (raw_iv as Array):
+				if not (item_v is String) or String(item_v).strip_edges() == "":
+					variants_valid = false
+					break
+				illustration_variants.append(String(item_v).strip_edges())
+	if not variants_valid:
+		push_warning("EventCardRegistry: 事件卡 %s 的 illustration_variants 必须全部为非空字符串" % raw_id)
+		return {}
 	var is_gallery: bool = pool == POOL_GALLERY_VISIT
+	if is_gallery and raw.has("illustration_variants") and variant_guest_key == "":
+		push_warning("EventCardRegistry: 访客卡 %s 声明了 illustration_variants 却缺少 variant_guest_key" % raw_id)
+		return {}
 
 	if not is_gallery and _raw_contains_gallery_condition(raw):
 		push_warning("EventCardRegistry: 非访客事件卡 %s 使用了画廊专属条件，已拒绝" % raw_id)
@@ -289,6 +308,8 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 			"speaker_card_id": speaker_card_id,
 			"speaker_name": speaker_name,
 			"speaker_portrait_key": speaker_portrait_key,
+			"variant_guest_key": variant_guest_key,
+			"illustration_variants": illustration_variants,
 			"conditions": gallery_conditions,
 			"options": gallery_options,
 		}
@@ -314,6 +335,8 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 		"speaker_card_id": speaker_card_id,
 		"speaker_name": speaker_name,
 		"speaker_portrait_key": speaker_portrait_key,
+		"variant_guest_key": variant_guest_key,
+		"illustration_variants": illustration_variants,
 		"conditions": conditions,
 		"options": options,
 	}
@@ -715,6 +738,26 @@ func get_all_cards() -> Array[Dictionary]:
 	for card_id: StringName in _order:
 		result.append((_cards[card_id] as Dictionary).duplicate(true))
 	return result
+
+
+func get_all_referenced_illustration_keys() -> Array[String]:
+	var key_set: Dictionary = {}
+	for card_id: StringName in _order:
+		var card: Dictionary = _cards[card_id] as Dictionary
+		var main_key: String = str(card.get("illustration_key", "")).strip_edges()
+		if main_key != "":
+			key_set[main_key] = true
+		var vars_v: Variant = card.get("illustration_variants", [])
+		if vars_v is Array:
+			for v_item: Variant in (vars_v as Array):
+				var vk: String = str(v_item).strip_edges()
+				if vk != "":
+					key_set[vk] = true
+	var out: Array[String] = []
+	for key_var: Variant in key_set.keys():
+		out.append(str(key_var))
+	out.sort()
+	return out
 
 
 ## 只读查询：按确定性顺序返回指定池中的全部事件卡副本。

@@ -33,6 +33,8 @@ var _placeholder_label: Label = null
 var _speaker_badge: PanelContainer = null
 var _speaker_portrait: TextureRect = null
 var _speaker_fallback: Label = null
+var _guest_name_plate: PanelContainer = null
+var guest_name_label: Label = null
 ## 第 20 棒：轻量来源角标（仅 dispatch 快照显示「派遣异闻」），不改正文与选项结构。
 var _source_badge: Label = null
 var _title_label: Label = null
@@ -169,6 +171,22 @@ func get_speaker_portrait_texture() -> Texture2D:
 	return null
 
 
+func get_guest_name_text() -> String:
+	return guest_name_label.text if guest_name_label != null else ""
+
+
+func is_guest_name_plate_visible() -> bool:
+	return _guest_name_plate != null and _guest_name_plate.visible and is_speaker_badge_visible()
+
+
+func get_guest_name_plate() -> PanelContainer:
+	return _guest_name_plate
+
+
+func get_speaker_badge_panel() -> PanelContainer:
+	return _speaker_badge
+
+
 func get_option_button(option_id: StringName) -> Button:
 	return _option_buttons.get(option_id, null) as Button
 
@@ -202,6 +220,8 @@ func hide_modal() -> void:
 	if _source_badge != null:
 		_source_badge.visible = false
 		_source_badge.text = ""
+	if _guest_name_plate != null:
+		_guest_name_plate.visible = false
 
 
 func _input(event: InputEvent) -> void:
@@ -360,6 +380,27 @@ func _build_ui() -> void:
 	_speaker_fallback.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_speaker_fallback.visible = false
 	_speaker_badge.add_child(_speaker_fallback)
+
+	_guest_name_plate = PanelContainer.new()
+	_guest_name_plate.name = "GuestNamePlate"
+	_guest_name_plate.position = Vector2(8.0 + SPEAKER_BADGE_SIZE.x + 6.0, ILLUSTRATION_SIZE.y - 38.0)
+	_guest_name_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_guest_name_plate.visible = false
+	var name_sb := StyleBoxFlat.new()
+	name_sb.bg_color = Color(0.12, 0.09, 0.07, 0.92)
+	name_sb.border_color = Color("e8c982")
+	name_sb.set_border_width_all(1)
+	name_sb.set_corner_radius_all(4)
+	name_sb.set_content_margin_all(5.0)
+	_guest_name_plate.add_theme_stylebox_override("panel", name_sb)
+	illus_stack.add_child(_guest_name_plate)
+
+	guest_name_label = Label.new()
+	guest_name_label.name = "GuestNameLabel"
+	guest_name_label.theme_type_variation = &"CaptionLabel"
+	guest_name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	guest_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_guest_name_plate.add_child(guest_name_label)
 
 	_source_badge = Label.new()
 	_source_badge.name = "EventSourceBadge"
@@ -628,15 +669,31 @@ func _refresh_speaker_badge() -> void:
 	_speaker_fallback.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_speaker_fallback.remove_theme_font_size_override("font_size")
 	_speaker_badge.tooltip_text = ""
+	if _guest_name_plate != null:
+		_guest_name_plate.visible = false
+	_speaker_badge.custom_minimum_size = SPEAKER_BADGE_SIZE
 
 	var guest_name: String = str(_current_card_data.get("speaker_name", "")).strip_edges()
 	var guest_portrait_key: String = str(_current_card_data.get("speaker_portrait_key", "")).strip_edges()
 	if guest_portrait_key != "" or guest_name != "":
-		var guest_tex: Texture2D = _resolve_guest_portrait_texture(guest_portrait_key)
+		var guest_tex: Texture2D = _resolve_guest_portrait_texture(guest_portrait_key) if not _whitebox_mode else null
 		if guest_tex != null:
 			_speaker_portrait.texture = guest_tex
 			_speaker_portrait.visible = true
 			_speaker_fallback.visible = false
+			var p_sb := StyleBoxFlat.new()
+			p_sb.bg_color = Color(0.16, 0.13, 0.10, 0.94)
+			p_sb.border_color = Color("e8c982")
+			p_sb.set_border_width_all(2)
+			p_sb.set_corner_radius_all(4)
+			p_sb.set_content_margin_all(2.0)
+			_speaker_badge.add_theme_stylebox_override("panel", p_sb)
+			if guest_name != "" and _guest_name_plate != null and guest_name_label != null:
+				guest_name_label.text = guest_name
+				guest_name_label.add_theme_font_size_override("font_size", 13)
+				guest_name_label.add_theme_color_override("font_color", Color("f7ead0"))
+				_guest_name_plate.tooltip_text = guest_name
+				_guest_name_plate.visible = true
 			_speaker_badge.tooltip_text = guest_name
 			_speaker_badge.visible = true
 			return

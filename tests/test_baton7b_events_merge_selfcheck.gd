@@ -131,12 +131,12 @@ func _cards_and_art() -> void:
 
 	var modal: EventModal = EventModal.new()
 	var index: Dictionary = modal.rebuild_illustration_index()
-	_check(index.size() == 202 and modal.get_illustration_duplicates().is_empty(),
-		"事件插图索引：202 个键、0 重名告警")
+	_check(index.size() == 217 and modal.get_illustration_duplicates().is_empty(),
+		"事件插图索引：217 个键、0 重名告警")
 	var manifest: Dictionary = ConfigLoader.load_dict(ART_MANIFEST_PATH)
 	var declared: Dictionary = ConfigLoader.get_dict(manifest, "event_illustrations")
-	_check(declared.size() == 202 and declared.size() == index.size(),
-		"art_manifest 事件插图段 202 键且与索引等量")
+	_check(declared.size() == 217 and declared.size() == index.size(),
+		"art_manifest 事件插图段 217 键且与索引等量")
 
 	var broken: Array[String] = []
 	for card: Dictionary in cards:
@@ -150,6 +150,18 @@ func _cards_and_art() -> void:
 		if texture == null or texture.get_size() != Vector2(800, 450):
 			broken.append(str(card.get("id", "")))
 	_check(broken.is_empty(), "235 张卡插图 0 断链、全部解析为 800×450 " + str(broken.slice(0, 5)))
+	var variant_broken: Array[String] = []
+	for vcard: Dictionary in cards:
+		for vk_var: Variant in (vcard.get("illustration_variants", []) as Array):
+			var vk: String = str(vk_var)
+			var vpath: String = str(index.get(vk, ""))
+			if vpath == "" or str(declared.get(vk, "")) != vpath or not ResourceLoader.exists(vpath, "Texture2D"):
+				variant_broken.append(vk)
+				continue
+			var vtex: Texture2D = ResourceLoader.load(vpath) as Texture2D
+			if vtex == null or vtex.get_size() != Vector2(800, 450):
+				variant_broken.append(vk)
+	_check(variant_broken.is_empty(), "全部 illustration_variants 插图声明一致且精确 800×450")
 
 	var problems: Array[String] = []
 	for key: String in NEW_KEYS:

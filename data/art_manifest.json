@@ -231,7 +231,29 @@
     "evt_weather_calm_mirror_sea": "res://assets/sprites/events/evt_weather_calm_mirror_sea.png",
     "evt_weather_scarlet_mist_mirage": "res://assets/sprites/events/evt_weather_scarlet_mist_mirage.png",
     "evt_weather_thunder_copper_eels": "res://assets/sprites/events/evt_weather_thunder_copper_eels.png",
-    "evt_weather_typhoon_chime_eye": "res://assets/sprites/events/evt_weather_typhoon_chime_eye.png"
+    "evt_weather_typhoon_chime_eye": "res://assets/sprites/events/evt_weather_typhoon_chime_eye.png",
+    "evt_visit_byakuren1": "res://assets/sprites/events/gallery_visit/evt_visit_byakuren1.png",
+    "evt_visit_byakuren2": "res://assets/sprites/events/gallery_visit/evt_visit_byakuren2.png",
+    "evt_visit_byakuren3": "res://assets/sprites/events/gallery_visit/evt_visit_byakuren3.png",
+    "evt_visit_eirin1": "res://assets/sprites/events/gallery_visit/evt_visit_eirin1.png",
+    "evt_visit_eirin2": "res://assets/sprites/events/gallery_visit/evt_visit_eirin2.png",
+    "evt_visit_eirin3": "res://assets/sprites/events/gallery_visit/evt_visit_eirin3.png",
+    "evt_visit_kanako1": "res://assets/sprites/events/gallery_visit/evt_visit_kanako1.png",
+    "evt_visit_kanako2": "res://assets/sprites/events/gallery_visit/evt_visit_kanako2.png",
+    "evt_visit_kanako3": "res://assets/sprites/events/gallery_visit/evt_visit_kanako3.png",
+    "evt_visit_yukari1": "res://assets/sprites/events/gallery_visit/evt_visit_yukari1.png",
+    "evt_visit_yukari2": "res://assets/sprites/events/gallery_visit/evt_visit_yukari2.png",
+    "evt_visit_yukari3": "res://assets/sprites/events/gallery_visit/evt_visit_yukari3.png",
+    "evt_visit_yuyuko1": "res://assets/sprites/events/gallery_visit/evt_visit_yuyuko1.png",
+    "evt_visit_yuyuko2": "res://assets/sprites/events/gallery_visit/evt_visit_yuyuko2.png",
+    "evt_visit_yuyuko3": "res://assets/sprites/events/gallery_visit/evt_visit_yuyuko3.png"
+  },
+  "guest_portraits": {
+    "guest_byakuren": "res://assets/sprites/portraits/guest_byakuren.png",
+    "guest_eirin": "res://assets/sprites/portraits/guest_eirin.png",
+    "guest_kanako": "res://assets/sprites/portraits/guest_kanako.png",
+    "guest_yukari": "res://assets/sprites/portraits/guest_yukari.png",
+    "guest_yuyuko": "res://assets/sprites/portraits/guest_yuyuko.png"
   },
   "sprites": {
     "sanae_bail": {"texture": "res://assets/sprites/crew/sanae/sanae_bail.png", "grid_span": [1, 1], "scale": [0.5, 0.5], "anchor": "bottom_center", "z_index": 20},

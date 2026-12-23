@@ -1460,8 +1460,8 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 		if (not valid_layers.has(layer) and explicit_art.get(key) != path) or texture == null:
 			printerr("插图分层或加载错误: %s" % path)
 			all_indexed_art_ok = false
-	_check("202 张插图均来自分层目录或显式登记、可加载且零未声明重名",
-		index.size() == 202 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
+	_check("217 张插图均来自分层目录或显式登记、可加载且零未声明重名",
+		index.size() == 217 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
 
 	var seen_layers: Dictionary = {}
 	var all_art_ok: bool = true
@@ -1483,6 +1483,19 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 			seen_layers["special"] = true
 	_check("235 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
 		all_art_ok and seen_layers.has("generic") and seen_layers.has("weather") and seen_layers.has("special"))
+	var ref_keys: Array[String] = reg.get_all_referenced_illustration_keys()
+	var declared_keys: Array = explicit_art.keys()
+	declared_keys.sort()
+	_check("get_all_referenced_illustration_keys 同时收集主图与差分并与 217 清单键集合一致",
+		ref_keys.size() == 217 and ref_keys == declared_keys and ref_keys == _sorted_strings(ref_keys))
+	var gp_declared: Dictionary = ConfigLoader.get_dict(ConfigLoader.load_dict("res://data/art_manifest.json"), "guest_portraits")
+	var gp_ok: bool = gp_declared.size() == 5
+	for gpk: Variant in gp_declared.keys():
+		var gpp: String = str(gp_declared[gpk])
+		var gpt: Texture2D = ResourceLoader.load(gpp) as Texture2D if ResourceLoader.exists(gpp, "Texture2D") else null
+		if gpt == null or gpt.get_size() != Vector2(256, 256):
+			gp_ok = false
+	_check("manifest guest_portraits 5 张客座头像均实载且精确 256×256", gp_ok)
 
 	# 独立弹窗使用专属事件的显式发言人。
 	var explicit_card := reg.get_card(&"milestone_recruit_" + String(crew_reg.get_default_captain_card().id))
@@ -1936,3 +1949,9 @@ func _test_recruit_cards() -> void:
 		and crew.has_recruited(StringName(guest)) and econ.get_spirit_jade() == 0 and sandbox.call("get_companion_actor", StringName(guest)) != null)
 	_check("满槽拒绝新访客", events.trigger_pool("salvage").is_empty() and not crew.recruit_companion(crew.get_registry().get_recruitable_companion_cards()[0].id))
 	sandbox.free()
+
+
+static func _sorted_strings(arr: Array[String]) -> Array[String]:
+	var out: Array[String] = arr.duplicate()
+	out.sort()
+	return out

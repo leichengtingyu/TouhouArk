@@ -159,9 +159,15 @@ func _events() -> void:
 		_check(tex != null and tex.get_size() == Vector2(800, 450) and data.get("illustration_key") == key,
 			"illustration resolves at 800×450 " + raw.id)
 		used[key] = true
+		for vk_var: Variant in (data.get("illustration_variants", []) as Array):
+			var vk: String = str(vk_var)
+			used[vk] = true
+			var vpath: String = str(index.get(vk, ""))
+			var vtex: Texture2D = load(vpath) as Texture2D if ResourceLoader.exists(vpath, "Texture2D") else null
+			_check(vpath != "" and manifest.event_illustrations.get(vk, "") == vpath and vtex != null and vtex.get_size() == Vector2(800, 450), "variant illustration resolves at 800×450 " + vk)
 		ids[raw.id] = true
-	_check(index.size() == 202 and index.keys().all(func(key: String) -> bool: return used.has(key))
-		and modal.get_illustration_duplicates().is_empty(), "202 used event illustrations, no orphan or duplicate key")
+	_check(index.size() == 217 and index.keys().all(func(key: String) -> bool: return used.has(key))
+		and modal.get_illustration_duplicates().is_empty(), "217 used event illustrations, no orphan or duplicate key")
 	var image_files: Array[String] = []
 	EventModal._collect_image_files_recursive("res://assets/sprites/events", "", image_files)
 	_check(image_files.size() == index.size() and image_files.all(func(file: String) -> bool:
@@ -169,7 +175,7 @@ func _events() -> void:
 		"each raw event image is the sole file selected for its key")
 	_check(manifest.event_illustrations.keys().all(func(key: String) -> bool:
 		return used.has(key) and index.get(key) == manifest.event_illustrations[key])
-		and manifest.event_illustrations.size() == index.size(), "all 202 event paths are declared and resolve")
+		and manifest.event_illustrations.size() == index.size(), "all 217 event paths are declared and resolve")
 	for adopted: String in ADOPTED:
 		_check(index.has(adopted) and manifest.event_illustrations.has(adopted) and used.has(adopted),
 			"adopted orphan key now wired to a real card " + adopted)

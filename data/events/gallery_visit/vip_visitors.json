@@ -10,10 +10,10 @@
 			"cooldown_days": 2,
 			"title": "风止浪尖",
 			"body": "海风忽然轻了下来。八坂神奈子站在船舷边，指尖拂过画框边缘，像在读一幅写进画里的风向图。\n“把山海挂进船舱的人，心里也装着远方吧。”",
-			"illustration_key": "evt_bg_deck_dawn",
+			"illustration_key": "evt_visit_kanako1",
 			"speaker_card_id": "",
 			"speaker_name": "八坂神奈子",
-			"speaker_portrait_key": "",
+			"speaker_portrait_key": "guest_kanako",
 			"conditions": [
 				{
 					"type": "min_day",
@@ -90,6 +90,12 @@
 						}
 					]
 				}
+			],
+			"variant_guest_key": "kanako",
+			"illustration_variants": [
+				"evt_visit_kanako1",
+				"evt_visit_kanako3",
+				"evt_visit_kanako2"
 			]
 		},
 		{
@@ -101,10 +107,10 @@
 			"cooldown_days": 2,
 			"title": "人间一席灯",
 			"body": "船舱里像是多了一盏不烫人的灯。圣白莲轻声念着画上众生，连平日最吵闹的角落都安静了几分。\n“人间百戏，最难的是把日子过得有热气。”",
-			"illustration_key": "evt_bg_deck_dawn",
+			"illustration_key": "evt_visit_byakuren3",
 			"speaker_card_id": "",
 			"speaker_name": "圣白莲",
-			"speaker_portrait_key": "",
+			"speaker_portrait_key": "guest_byakuren",
 			"conditions": [
 				{
 					"type": "min_day",
@@ -181,6 +187,12 @@
 						}
 					]
 				}
+			],
+			"variant_guest_key": "byakuren",
+			"illustration_variants": [
+				"evt_visit_byakuren3",
+				"evt_visit_byakuren1",
+				"evt_visit_byakuren2"
 			]
 		},
 		{
@@ -192,10 +204,10 @@
 			"cooldown_days": 2,
 			"title": "画框另一侧",
 			"body": "画框旁无声裂开一道细缝，八云紫摇着扇子探出头来。她看了看画，又看了看画框外的舱壁。\n“你分得清哪边是画里，哪边是梦吗？”",
-			"illustration_key": "evt_bg_deck_dawn",
+			"illustration_key": "evt_visit_yukari2",
 			"speaker_card_id": "",
 			"speaker_name": "八云紫",
-			"speaker_portrait_key": "",
+			"speaker_portrait_key": "guest_yukari",
 			"conditions": [
 				{
 					"type": "min_day",
@@ -272,6 +284,12 @@
 						}
 					]
 				}
+			],
+			"variant_guest_key": "yukari",
+			"illustration_variants": [
+				"evt_visit_yukari2",
+				"evt_visit_yukari1",
+				"evt_visit_yukari3"
 			]
 		},
 		{
@@ -283,10 +301,10 @@
 			"cooldown_days": 2,
 			"title": "未说完的别话",
 			"body": "西行寺幽幽子在画前站了很久，久到漂浮的灵蝶都停了。她回过头，笑意比平常浅了一点。\n“有些相遇写在画上，就不用怕散场了。”",
-			"illustration_key": "evt_bg_deck_dawn",
+			"illustration_key": "evt_visit_yuyuko2",
 			"speaker_card_id": "",
 			"speaker_name": "西行寺幽幽子",
-			"speaker_portrait_key": "",
+			"speaker_portrait_key": "guest_yuyuko",
 			"conditions": [
 				{
 					"type": "min_day",
@@ -363,6 +381,12 @@
 						}
 					]
 				}
+			],
+			"variant_guest_key": "yuyuko",
+			"illustration_variants": [
+				"evt_visit_yuyuko2",
+				"evt_visit_yuyuko1",
+				"evt_visit_yuyuko3"
 			]
 		},
 		{
@@ -374,10 +398,10 @@
 			"cooldown_days": 2,
 			"title": "一瞬的分寸",
 			"body": "八意永琳只用目光量了一遍两幅画的间距，伸手替你把其中一幅摆正了半寸。\n“动手之前先看准，时机只给有准备的人留一瞬。”",
-			"illustration_key": "evt_bg_deck_dawn",
+			"illustration_key": "evt_visit_eirin2",
 			"speaker_card_id": "",
 			"speaker_name": "八意永琳",
-			"speaker_portrait_key": "",
+			"speaker_portrait_key": "guest_eirin",
 			"conditions": [
 				{
 					"type": "min_day",
@@ -454,6 +478,12 @@
 						}
 					]
 				}
+			],
+			"variant_guest_key": "eirin",
+			"illustration_variants": [
+				"evt_visit_eirin2",
+				"evt_visit_eirin1",
+				"evt_visit_eirin3"
 			]
 		}
 	]
