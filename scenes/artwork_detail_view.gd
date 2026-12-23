@@ -82,6 +82,7 @@ var title_label: Label
 var category_label: Label
 var epigraph_label: Label
 var modifier_box: VBoxContainer
+var spatial_status_label: Label
 var origin_button: Button
 var origin_label: Label
 var empty_label: Label
@@ -99,6 +100,7 @@ var _passive: bool = false
 var _origin_expanded: bool = false
 var _origin_note_text: String = ""
 var _modifier_lines: Array[Dictionary] = []
+var _spatial_status_text: String = ""
 
 var _zoom: float = ZOOM_MIN
 var _pan: Vector2 = Vector2.ZERO
@@ -196,6 +198,16 @@ func _build_ui() -> void:
 	modifier_box.mouse_filter = Control.MOUSE_FILTER_PASS
 	info_panel.add_child(modifier_box)
 
+	spatial_status_label = Label.new()
+	spatial_status_label.name = "SpatialStatusLabel"
+	spatial_status_label.theme_type_variation = &"CaptionLabel"
+	spatial_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	spatial_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	spatial_status_label.add_theme_color_override("font_color", Color("e8d49b"))
+	spatial_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spatial_status_label.visible = false
+	info_panel.add_child(spatial_status_label)
+
 	origin_button = Button.new()
 	origin_button.name = "OriginButton"
 	origin_button.text = ORIGIN_COLLAPSED_TEXT
@@ -281,6 +293,9 @@ func show_card(card: Dictionary) -> void:
 	category_label.text = category_display_name(str(_card.get("category", "")))
 	epigraph_label.text = str(_card.get("epigraph", ""))
 	_rebuild_modifiers(_card.get("modifiers", []) as Array if _card.get("modifiers", []) is Array else [])
+	_spatial_status_text = ""
+	if spatial_status_label != null:
+		spatial_status_label.text = ""
 
 	_origin_note_text = format_origin_text(_card)
 	_origin_expanded = false
@@ -330,6 +345,8 @@ func set_passive(passive: bool) -> void:
 	image_frame.mouse_filter = f
 	info_panel.mouse_filter = f
 	modifier_box.mouse_filter = f
+	if spatial_status_label != null:
+		spatial_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_image_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_image_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	origin_button.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -343,6 +360,30 @@ func _sync_card_visibility() -> void:
 	_image_missing_label.visible = show_image and _texture == null
 	info_panel.visible = has_card and not _preview_mode
 	empty_label.visible = not has_card
+	_sync_spatial_status_visibility()
+
+
+func _sync_spatial_status_visibility() -> void:
+	if spatial_status_label != null:
+		spatial_status_label.visible = _spatial_status_text != "" and not _preview_mode
+
+
+## 独立展厅状态区：绝不改动 modifier_lines 条数、顺序或描述；可见性独立于是否已挂载作品。
+func set_spatial_status(text: String) -> void:
+	_spatial_status_text = text
+	if spatial_status_label != null:
+		spatial_status_label.text = text
+	if _spatial_status_text != "" and not _preview_mode and info_panel != null:
+		info_panel.visible = true
+	_sync_spatial_status_visibility()
+
+
+func get_spatial_status_label() -> Label:
+	return spatial_status_label
+
+
+func get_spatial_status_text() -> String:
+	return _spatial_status_text
 
 
 func _rebuild_modifiers(modifiers: Array) -> void:

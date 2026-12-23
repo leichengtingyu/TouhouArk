@@ -82,6 +82,9 @@ func continue_from_title() -> bool:
 
 
 func _restore_formal_slot(slot: Dictionary) -> bool:
+	# 第 20 棒：读档前先收起派遣条（避免旧面板残留）。
+	if _host.has_method("close_crew_dispatch_if_open"):
+		_host.call("close_crew_dispatch_if_open")
 	if slot.error != OK or not _host.import_state(slot.state):
 		return false
 	_has_run = true
@@ -119,6 +122,14 @@ func retry_day() -> bool:
 func return_to_title() -> void:
 	if _navigation != null:
 		_navigation.show_cover()
+
+
+## 第 19 棒：胜利结算卷轴「名作图鉴」入口——只打开导航层的永久图鉴，不改动 run_state。
+func open_gallery() -> bool:
+	if _navigation == null:
+		return false
+	_navigation.show_gallery()
+	return true
 
 
 func make_new_voyage(mode: String, seed_override: Variant = null, captain_id: StringName = &"",

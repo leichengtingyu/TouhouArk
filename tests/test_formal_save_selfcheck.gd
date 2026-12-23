@@ -70,6 +70,7 @@ func _run() -> void:
 	_check("cold title loads day ten into a different scene instance", _resume_via_title(g) and g.run_seed == SEED and g._crew.is_onboard(&"sanae"))
 	_probe_invalid_slots(g)
 	g.free()
+	_probe_baton21b_compound_save()
 	for path: String in [_path, _debug_path, _artwork_gallery, _artwork_gallery + ".bak", _artwork_gallery + ".tmp"]:
 		if path != "" and FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
@@ -285,3 +286,43 @@ func _check(label: String, ok: bool) -> void:
 	else:
 		_failed += 1
 		printerr("FAIL: ", label)
+
+
+func _probe_baton21b_compound_save() -> void:
+	var p1 := OS.get_temp_dir().path_join("b21b_fs1_%d.json" % OS.get_process_id())
+	var p2 := OS.get_temp_dir().path_join("b21b_fs2_%d.json" % OS.get_process_id())
+	var g1: Node = SANDBOX.instantiate()
+	g1.launch_seed = 77011
+	g1.formal_save_path = p1
+	g1.artwork_gallery_path = p1 + ".gal"
+	g1.set_auto_day_events_enabled(false)
+	add_child(g1)
+	g1._cycle.day_index = 12
+	g1.voyage.voyage_mode = "endless"
+	g1.voyage.has_won_standard = true
+	g1._sync_voyage()
+	g1._weather.draw_forecast(12)
+	g1._weather.override_forecast_pair(&"thunderstorm", &"rogue_wave")
+	var save_ok: bool = g1.session.save_formal()
+	var slot: Dictionary = g1.session.formal_slot()
+	_check("21b formal day save writes compound forecast", save_ok and slot.get("error", FAILED) == OK)
+	var g2: Node = SANDBOX.instantiate()
+	g2.launch_seed = 77012
+	g2.formal_save_path = p2
+	g2.artwork_gallery_path = p2 + ".gal"
+	g2.set_auto_day_events_enabled(false)
+	add_child(g2)
+	var state_in: Dictionary = slot.get("state", {})
+	_check("21b compound formal slot imports into second scene", g2.import_state(state_in))
+	_check("21b formal day save roundtrip keeps main and secondary weather IDs", g2._weather.get_forecast_card_id() == &"thunderstorm" and g2._weather.get_forecast_secondary_id() == &"rogue_wave" and g2._weather.get_forecast_card_ids().size() == 2)
+	g1._cycle.force_next_phase()
+	var hz_before: int = g1._hazards.get_active_count()
+	var live_snap: Dictionary = JSON.parse_string(JSON.stringify(g1.export_state()))
+	_check("21b formal night save remains forbidden", not g1.session.can_manage_formal_save() and not g1.session.save_formal())
+	_check("21b night in-memory snapshot import allowed", g2.import_state(live_snap) and g2._hazards.get_active_count() == hz_before)
+	for pth: String in [p1, p2, p1 + ".gal", p2 + ".gal", p1 + ".bak", p2 + ".bak"]:
+		for suffix: String in ["", ".tmp"]:
+			if FileAccess.file_exists(pth + suffix):
+				DirAccess.remove_absolute(pth + suffix)
+	g1.free()
+	g2.free()

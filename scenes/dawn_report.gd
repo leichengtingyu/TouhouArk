@@ -104,7 +104,10 @@ func populate(game: Node, stats: Node, name_text: String, contribution: Dictiona
 	reward.set_semantic_text(reward_raw, &"dark")
 	payout.set_semantic_text("奉纳玉  +%d" % (base + stats.bonus), &"dark")
 	winner.text = "MVP\n" + name_text
+	var bail_vol: float = float(contribution.get("water_bailed_vol", 0.0))
 	var actions_raw := "修补 %d   复电 %d\n舀水 %d%%" % [contribution.repairs_completed, contribution.breakers_reset, roundi(contribution.water_bailed_pct)]
+	if bail_vol > 0.0:
+		actions_raw += " · 排出 %.1f 格" % bail_vol
 	portrait.texture = null
 	if stats.mvp != &"":
 		var card: Dictionary = game._crew.get_registry().get_card(stats.mvp)

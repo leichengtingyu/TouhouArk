@@ -24,6 +24,8 @@ const ERR_DISCONNECT: StringName = &"disconnect"
 const ERR_BREAKER_BOX: StringName = &"breaker_box"
 ## 最后一座电源等关键设施受保护，禁止拆除。
 const ERR_KEY_FACILITY_PROTECTED: StringName = &"key_facility_protected"
+## 拆除甲板后会令自然船员编制槽位低于当前在船总人数。
+const ERR_CREW_CAPACITY: StringName = &"crew_capacity"
 ## 目标列不在已建成舱室内部。
 const ERR_NOT_INTERIOR: StringName = &"not_interior"
 ## 目标列位于船体最外侧边界，不可砌隔墙。
@@ -685,7 +687,8 @@ func remove_platform(head: Vector2i) -> bool:
 
 
 ## 家具摆放前的通用 traits 防重叠校验（预览与真实建造共用同一结果）。
-func check_furniture_trait_overlap(cell: Vector2i, card: BlockDefinition) -> StringName:
+## ignore_occupant_id：第 19 棒原位搬移时忽略正在移动的自身占位，避免"自重叠"误判。
+func check_furniture_trait_overlap(cell: Vector2i, card: BlockDefinition, ignore_occupant_id: int = -1) -> StringName:
 	if _grid == null or card == null:
 		return OK
 	var forbid_ladder: bool = card.traits.has(TRAIT_NO_LADDER_OVERLAP)
@@ -697,15 +700,24 @@ func check_furniture_trait_overlap(cell: Vector2i, card: BlockDefinition) -> Str
 	for y: int in range(box.position.y, box.end.y):
 		for x: int in range(box.position.x, box.end.x):
 			var p: Vector2i = Vector2i(x, y)
-			if forbid_ladder and _is_ladder_overlapping(p):
+			if forbid_ladder and _is_ladder_overlapping(p) and not _is_ignored_move_cell(p, ignore_occupant_id):
 				return ERR_NO_LADDER_OVERLAP
-			if forbid_platform and (_grid.is_platform(p) or _grid.is_platform(p + Vector2i.UP)):
+			if forbid_platform and (_grid.is_platform(p) or _grid.is_platform(p + Vector2i.UP)) \
+					and not _is_ignored_move_cell(p, ignore_occupant_id) \
+					and not _is_ignored_move_cell(p + Vector2i.UP, ignore_occupant_id):
 				return ERR_NO_PLATFORM_OVERLAP
 	if forbid_platform:
 		for x: int in range(box.position.x, box.end.x):
 			if not has_floor_below(Vector2i(x, bottom)):
 				return ERR_NO_PLATFORM_OVERLAP
 	return OK
+
+
+## 第 19 棒：格 p 是否正被需要忽略的搬移实例占着（仅该实例自己的旧占格才豁免）。
+func _is_ignored_move_cell(p: Vector2i, ignore_occupant_id: int) -> bool:
+	if ignore_occupant_id < 0 or _grid == null:
+		return false
+	return _grid.get_occupant_id_at(p) == ignore_occupant_id
 
 
 ## 格子 p 是否被任一梯子的一段占据：
@@ -802,8 +814,8 @@ func get_removal_info(cell: Vector2i) -> Dictionary:
 		info["type"] = REMOVE_FURNITURE
 		info["reason"] = OK
 		info["cost"] = _furniture_cost(target.block_type)
-		# 实付优先（-1 旧档哨兵回退卡表原价）；合法实付 0 按 0 退。
-		info["refund"] = target.paid_scrap if target.paid_scrap >= 0 else get_furniture_refund(target.block_type)
+		# 实付优先（-1 旧档哨兵回退历史基准或卡表原价）；合法实付 0 按 0 退。
+		info["refund"] = get_instance_furniture_refund(target, target.block_type)
 		info["occupant_ids"] = [target.id]
 		return info
 
@@ -943,6 +955,29 @@ func apply_remove_at(cell: Vector2i, notify := true) -> Dictionary:
 ## 家具拆除的返还额（100%）。
 func get_furniture_refund(block_type: StringName) -> int:
 	return int(floor(float(_furniture_cost(block_type))))
+
+
+static var _legacy_refund_cache: Dictionary = {}
+
+
+func _legacy_refund_baseline() -> Dictionary:
+	if physics != null and physics.config.get("legacy_refund_baseline") is Dictionary:
+		return physics.config["legacy_refund_baseline"]
+	if _legacy_refund_cache.is_empty():
+		var rules: Dictionary = ConfigLoader.load_dict("res://data/ship_physics_config.json")
+		_legacy_refund_cache = rules.get("legacy_refund_baseline", {}) if rules.get("legacy_refund_baseline") is Dictionary else {}
+	return _legacy_refund_cache
+
+
+## 实例退款统一口径：有 paid_scrap（含 0）按实付退；极旧无 paid_scrap 哨兵回退集中配置的历史退款基准。
+func get_instance_furniture_refund(occ: GridModel.Occupant, block_type: StringName) -> int:
+	if occ != null and occ.paid_scrap >= 0:
+		return occ.paid_scrap
+	var baseline := _legacy_refund_baseline()
+	var key := String(block_type)
+	if baseline.has(key):
+		return maxi(0, int(baseline[key]))
+	return get_furniture_refund(block_type)
 
 
 # —— 可建位置（视图高亮用）——
@@ -1505,6 +1540,28 @@ func get_total_deck_columns() -> int:
 	for deck: DeckInfo in _decks:
 		for x: int in range(_grid.width):
 			if _is_deck_column(deck, x):
+				total += 1
+	return total
+
+
+## 只读模拟：若按 info 拆除指定格，拆除后的全船舱室甲板列数（供船员自然编制校验，不改动网格）。
+func count_deck_columns_after_removal(info: Dictionary, cell: Vector2i) -> int:
+	var current_total: int = get_total_deck_columns()
+	if _grid == null or _registry == null or StringName(info.get("type", &"")) != REMOVE_DECK:
+		return current_total
+	var segment: DeckRegistry.Segment = _registry.find_segment_at(normalize_cell(cell))
+	if segment == null:
+		return current_total
+	var removed_cells: Dictionary = {}
+	for p: Vector2i in segment.cells:
+		removed_cells[p] = true
+	var total: int = 0
+	for deck: DeckInfo in _decks:
+		for x: int in range(_grid.width):
+			var foot := Vector2i(x, deck.floor_row)
+			if removed_cells.has(foot) or removed_cells.has(foot + Vector2i.UP):
+				continue
+			if _grid.has_cabin(foot):
 				total += 1
 	return total
 

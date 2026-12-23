@@ -9,6 +9,8 @@ extends PanelContainer
 
 signal salvage_requested
 signal prayer_requested
+## 第 20 棒：白昼船员派遣入口按钮（标题区紧凑入口；0 同伴完全隐藏；不消耗 AP）。
+signal dispatch_requested
 
 const COLOR_NORMAL: Color = Color(0.95, 0.92, 0.85, 1.0)
 const COLOR_MUTED: Color = Color(0.75, 0.72, 0.66, 0.92)
@@ -16,12 +18,17 @@ const COLOR_MUTED: Color = Color(0.75, 0.72, 0.66, 0.92)
 var _ap_label: Label = null
 var _salvage_button: Button = null
 var _prayer_button: Button = null
+var _dispatch_button: Button = null
 
 var _ap_remaining: int = 1
 var _ap_max: int = 1
 var _prayed_today: bool = false
 var _phase: int = GameCycle.Phase.DAY
 var _modal_open: bool = false
+var _dispatch_has_companions: bool = false
+var _dispatch_remaining: int = 0
+var _dispatch_limit: int = 1
+var _narrow: bool = false
 var prayer_spirit_jade: int = 0
 
 
@@ -51,13 +58,24 @@ func _ready() -> void:
 	vbox.add_theme_constant_override("separation", 4)
 	add_child(vbox)
 
+	var header: HBoxContainer = HBoxContainer.new()
+	header.name = "DayActionsHeader"
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_theme_constant_override("separation", 6)
+	vbox.add_child(header)
+
 	_ap_label = Label.new()
 	_ap_label.name = "DayApLabel"
 	_ap_label.text = "白昼行动：1/1"
 	_ap_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ap_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ap_label.theme_type_variation = &"BodyLabel"
-	vbox.add_child(_ap_label)
+	header.add_child(_ap_label)
+
+	_dispatch_button = _make_action_button("同伴派遣 0/1", "CrewDispatchButton", Color(0.17, 0.30, 0.34, 1.0))
+	_dispatch_button.pressed.connect(func() -> void: dispatch_requested.emit())
+	header.add_child(_dispatch_button)
 
 	var btn_row: HBoxContainer = HBoxContainer.new()
 	btn_row.name = "ActionButtonsRow"
@@ -112,12 +130,26 @@ func _gui_input(event: InputEvent) -> void:
 
 
 ## 原地刷新 AP 文本、按钮禁用状态与阶段显隐（绝不重建按钮节点）。
-func refresh_state(ap_remaining: int, ap_max: int, prayed_today: bool, phase: int, modal_open: bool = false) -> void:
+func refresh_state(
+	ap_remaining: int,
+	ap_max: int,
+	prayed_today: bool,
+	phase: int,
+	modal_open: bool = false,
+	dispatch_has_companions: bool = false,
+	dispatch_remaining: int = 0,
+	dispatch_limit: int = 1,
+	narrow: bool = false
+) -> void:
 	_ap_remaining = maxi(ap_remaining, 0)
 	_ap_max = maxi(ap_max, 0)
 	_prayed_today = prayed_today
 	_phase = phase
 	_modal_open = modal_open
+	_dispatch_has_companions = dispatch_has_companions
+	_dispatch_remaining = maxi(dispatch_remaining, 0)
+	_dispatch_limit = maxi(dispatch_limit, 1)
+	_narrow = narrow
 	_apply_state()
 
 
@@ -135,6 +167,22 @@ func _apply_state() -> void:
 		_prayer_button.tooltip_text = "消耗 1 AP，获得 %d 奉纳玉和当夜防洪祈福。每日限 1 次。" % prayer_spirit_jade
 		_prayer_button.disabled = (not can_act) or _prayed_today
 		_ensure_children_ignore_mouse(_prayer_button)
+	if _dispatch_button != null:
+		# 0 同伴时完全隐藏且不留空白占位；次数耗尽时仍可点击查看今日执勤记录。
+		_dispatch_button.visible = _dispatch_has_companions
+		var entry_enabled: bool = (_phase == GameCycle.Phase.DAY) and (not _modal_open)
+		if _narrow:
+			_dispatch_button.text = "派遣 %d/%d" % [_dispatch_remaining, _dispatch_limit]
+		else:
+			_dispatch_button.text = "同伴派遣 %d/%d" % [_dispatch_remaining, _dispatch_limit]
+		_dispatch_button.disabled = not entry_enabled
+		if _dispatch_remaining > 0:
+			_dispatch_button.tooltip_text = "打开白昼船员派遣条（不消耗 AP）：今日剩余 %d/%d 名额；每人每日 1 次、三工位各 1 次" % [
+				_dispatch_remaining, _dispatch_limit
+			]
+		else:
+			_dispatch_button.tooltip_text = "今日派遣名额已用完：点击查看今日执勤记录（不消耗 AP）"
+		_ensure_children_ignore_mouse(_dispatch_button)
 	var min_sz: Vector2 = get_combined_minimum_size()
 	offset_right = -8.0
 	offset_bottom = -78.0
@@ -155,6 +203,22 @@ func get_salvage_button() -> Button:
 
 func get_prayer_button() -> Button:
 	return _prayer_button
+
+
+func get_dispatch_button() -> Button:
+	return _dispatch_button
+
+
+func is_dispatch_entry_visible() -> bool:
+	return _dispatch_button != null and _dispatch_button.visible
+
+
+func get_dispatch_entry_text() -> String:
+	return _dispatch_button.text if _dispatch_button != null else ""
+
+
+func get_dispatch_entry_tooltip() -> String:
+	return _dispatch_button.tooltip_text if _dispatch_button != null else ""
 
 
 func get_ap_text() -> String:

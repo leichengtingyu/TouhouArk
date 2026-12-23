@@ -83,7 +83,7 @@ func _badge(item: Dictionary) -> Label:
 	var tier_index: int = int(item.get("tier_index", 0 if active else -1))
 	var tier_ladder_text: String = format_tier_ladder_tooltip(item, top_count, tier_index, tier_count, active)
 	var upcoming := "已达最高档" if item.next.is_empty() else "%d 人 · %s" % [item.next.count, item.next.summary]
-	label.tooltip_text = "%s\n%s\n当前　%s\n下一档　%s\n在船　%s" % [item.name, tier_ladder_text, current, upcoming, "、".join(item.members)]
+	label.tooltip_text = "%s\n%s\n当前 %s\n下一档 %s\n在船 %s" % [item.name, tier_ladder_text, current, upcoming, "、".join(item.members)]
 	if active:
 		var bonus_lines: PackedStringArray = CrewInfoText.synergy_active_bonus_lines(item)
 		if not bonus_lines.is_empty():

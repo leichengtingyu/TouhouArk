@@ -7,7 +7,9 @@ extends RefCounted
 
 
 ## 判断指定格是否允许角色站立。
-static func can_stand(grid: GridModel, ops: M2DeckOps, cell: Vector2i, blocked_cells: Dictionary = {}) -> bool:
+## ignore_occupant_id（第 19 棒）：搬移落点校验时忽略正在搬移的自身实例（默认 NO_OCCUPANT 不忽略）。
+static func can_stand(grid: GridModel, ops: M2DeckOps, cell: Vector2i, blocked_cells: Dictionary = {},
+		ignore_occupant_id: int = GridModel.NO_OCCUPANT) -> bool:
 	if grid == null or not grid.is_in_bounds(cell):
 		return false
 	if blocked_cells.has(cell):
@@ -15,8 +17,8 @@ static func can_stand(grid: GridModel, ops: M2DeckOps, cell: Vector2i, blocked_c
 	if ops != null:
 		# 露天顶甲板、外部挑台与可站立平台都不占室内分舱格，但必须是合法结构面。
 		if ops.is_roof_cell(cell) or grid.is_cantilever(cell) or ops.is_walkable_platform(cell):
-			return not grid.has_blocking_occupant(cell)
-	if grid.is_blocked(cell):
+			return not grid.has_blocking_occupant(cell, ignore_occupant_id)
+	if grid.is_blocked(cell, ignore_occupant_id):
 		return false
 	if ops != null and not ops.is_built_column_at(cell):
 		return false
@@ -42,15 +44,16 @@ static func is_well_cell(grid: GridModel, ops: M2DeckOps, cell: Vector2i) -> boo
 	return ops != null and grid.ladders.has(cell)
 
 
-static func get_neighbors(grid: GridModel, ops: M2DeckOps, cell: Vector2i, blocked_cells: Dictionary = {}) -> Array[Vector2i]:
+static func get_neighbors(grid: GridModel, ops: M2DeckOps, cell: Vector2i, blocked_cells: Dictionary = {},
+		ignore_occupant_id: int = GridModel.NO_OCCUPANT) -> Array[Vector2i]:
 	var neighbors: Array[Vector2i] = []
-	if grid == null or not can_stand(grid, ops, cell, blocked_cells):
+	if grid == null or not can_stand(grid, ops, cell, blocked_cells, ignore_occupant_id):
 		return neighbors
 
 	# 1. 水平方向：左 (-1) → 右 (+1)
 	for offset in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		var next: Vector2i = cell + offset
-		if not can_stand(grid, ops, next, blocked_cells):
+		if not can_stand(grid, ops, next, blocked_cells, ignore_occupant_id):
 			continue
 		if not can_cross_edge(ops, cell, next):
 			continue
@@ -61,12 +64,12 @@ static func get_neighbors(grid: GridModel, ops: M2DeckOps, cell: Vector2i, block
 		for dx in [-1, 1]:
 			for dy in [1]:
 				var next := cell + Vector2i(dx, dy)
-				if not can_stand(grid, ops, next, blocked_cells) or not (ops.is_walkable_platform(cell) or ops.is_walkable_platform(next)):
+				if not can_stand(grid, ops, next, blocked_cells, ignore_occupant_id) or not (ops.is_walkable_platform(cell) or ops.is_walkable_platform(next)):
 					continue
 				var high := cell if cell.y < next.y else next
 				var low := next if cell.y < next.y else cell
 				var clearance := low + Vector2i.UP
-				if not ops.is_built_column_at(clearance) or grid.is_blocked(clearance) or ops.has_floor_below(clearance):
+				if not ops.is_built_column_at(clearance) or grid.is_blocked(clearance, ignore_occupant_id) or ops.has_floor_below(clearance):
 					continue
 				if can_cross_edge(ops, high, clearance):
 					neighbors.append(next)
@@ -76,11 +79,11 @@ static func get_neighbors(grid: GridModel, ops: M2DeckOps, cell: Vector2i, block
 			while grid.is_in_bounds(drop):
 				if blocked_cells.has(drop):
 					break
-				if can_stand(grid, ops, drop, blocked_cells):
+				if can_stand(grid, ops, drop, blocked_cells, ignore_occupant_id):
 					if not neighbors.has(drop):
 						neighbors.append(drop)
 					break
-				if grid.is_blocked(drop):
+				if grid.is_blocked(drop, ignore_occupant_id):
 					break
 				drop += Vector2i.DOWN
 	return neighbors
@@ -97,15 +100,16 @@ static func find_path(
 	from: Vector2i,
 	to: Vector2i,
 	portal_edges: Dictionary = {},
-	blocked_cells: Dictionary = {}
+	blocked_cells: Dictionary = {},
+	ignore_occupant_id: int = GridModel.NO_OCCUPANT
 ) -> Array[Vector2i]:
 	if grid == null:
 		return []
-	if not can_stand(grid, ops, from, blocked_cells) or not can_stand(grid, ops, to, blocked_cells):
+	if not can_stand(grid, ops, from, blocked_cells, ignore_occupant_id) or not can_stand(grid, ops, to, blocked_cells, ignore_occupant_id):
 		return []
 	if from == to:
 		return [from]
-	return find_path_to_any(grid, ops, from, [to], portal_edges, blocked_cells)
+	return find_path_to_any(grid, ops, from, [to], portal_edges, blocked_cells, ignore_occupant_id)
 
 
 ## 确定性网格 BFS：查找从 from 到 targets 集合中任意合法格的最短路径；均不可达返回 []。
@@ -115,23 +119,24 @@ static func find_path_to_any(
 	from: Vector2i,
 	targets: Array[Vector2i],
 	portal_edges: Dictionary = {},
-	blocked_cells: Dictionary = {}
+	blocked_cells: Dictionary = {},
+	ignore_occupant_id: int = GridModel.NO_OCCUPANT
 ) -> Array[Vector2i]:
 	if grid == null or targets.is_empty():
 		return []
-	if not can_stand(grid, ops, from, blocked_cells):
+	if not can_stand(grid, ops, from, blocked_cells, ignore_occupant_id):
 		return []
 
 	var target_set: Dictionary = {}
 	for target: Vector2i in targets:
-		if can_stand(grid, ops, target, blocked_cells):
+		if can_stand(grid, ops, target, blocked_cells, ignore_occupant_id):
 			target_set[target] = true
 	if target_set.is_empty():
 		return []
 	if target_set.has(from):
 		return [from]
 	if not portal_edges.is_empty():
-		return _find_weighted_path(grid, ops, from, target_set, portal_edges, blocked_cells)
+		return _find_weighted_path(grid, ops, from, target_set, portal_edges, blocked_cells, ignore_occupant_id)
 
 	var queue: Array[Vector2i] = [from]
 	var head: int = 0
@@ -143,7 +148,7 @@ static func find_path_to_any(
 	while head < queue.size() and head < max_nodes:
 		var current: Vector2i = queue[head]
 		head += 1
-		var next_cells: Array[Vector2i] = get_neighbors(grid, ops, current, blocked_cells)
+		var next_cells: Array[Vector2i] = get_neighbors(grid, ops, current, blocked_cells, ignore_occupant_id)
 		for nxt: Vector2i in next_cells:
 			if visited.has(nxt):
 				continue
@@ -158,7 +163,8 @@ static func find_path_to_any(
 
 static func _find_weighted_path(
 	grid: GridModel, ops: M2DeckOps, from: Vector2i, targets: Dictionary, edges: Dictionary,
-	blocked_cells: Dictionary = {}
+	blocked_cells: Dictionary = {},
+	ignore_occupant_id: int = GridModel.NO_OCCUPANT
 ) -> Array[Vector2i]:
 	var pending: Array[Vector2i] = [from]
 	var costs := {from: 0.0}
@@ -172,10 +178,10 @@ static func _find_weighted_path(
 		pending.remove_at(best)
 		if targets.has(current):
 			return _reconstruct_path(parent, from, current)
-		var neighbors := get_neighbors(grid, ops, current, blocked_cells)
+		var neighbors := get_neighbors(grid, ops, current, blocked_cells, ignore_occupant_id)
 		var walking_count := neighbors.size()
 		var portal: Dictionary = edges.get(current, {})
-		if not portal.is_empty() and can_stand(grid, ops, portal.exit, blocked_cells):
+		if not portal.is_empty() and can_stand(grid, ops, portal.exit, blocked_cells, ignore_occupant_id):
 			neighbors.append(portal.exit)
 		for i: int in neighbors.size():
 			var next := neighbors[i]
@@ -209,9 +215,10 @@ static func is_reachable(
 	ops: M2DeckOps,
 	from: Vector2i,
 	to: Vector2i,
-	blocked_cells: Dictionary = {}
+	blocked_cells: Dictionary = {},
+	ignore_occupant_id: int = GridModel.NO_OCCUPANT
 ) -> bool:
-	return not find_path(grid, ops, from, to, {}, blocked_cells).is_empty()
+	return not find_path(grid, ops, from, to, {}, blocked_cells, ignore_occupant_id).is_empty()
 
 
 ## 判断从 from 能否到达 targets 集合中的至少一个格。
@@ -220,9 +227,10 @@ static func is_any_reachable(
 	ops: M2DeckOps,
 	from: Vector2i,
 	targets: Array[Vector2i],
-	blocked_cells: Dictionary = {}
+	blocked_cells: Dictionary = {},
+	ignore_occupant_id: int = GridModel.NO_OCCUPANT
 ) -> bool:
-	return not find_path_to_any(grid, ops, from, targets, {}, blocked_cells).is_empty()
+	return not find_path_to_any(grid, ops, from, targets, {}, blocked_cells, ignore_occupant_id).is_empty()
 
 
 ## 收集某目标格交互半径（切比雪夫距离 <= reach_radius）内的全部可站立格（按 y, x 升序确定性排列）。
@@ -231,7 +239,8 @@ static func get_interaction_stand_cells(
 	ops: M2DeckOps,
 	target_cell: Vector2i,
 	reach_radius: int = 1,
-	blocked_cells: Dictionary = {}
+	blocked_cells: Dictionary = {},
+	ignore_occupant_id: int = GridModel.NO_OCCUPANT
 ) -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	if grid == null:
@@ -240,7 +249,7 @@ static func get_interaction_stand_cells(
 	for dy: int in range(-radius, radius + 1):
 		for dx: int in range(-radius, radius + 1):
 			var probe: Vector2i = target_cell + Vector2i(dx, dy)
-			if can_stand(grid, ops, probe, blocked_cells):
+			if can_stand(grid, ops, probe, blocked_cells, ignore_occupant_id):
 				cells.append(probe)
 	return cells
 

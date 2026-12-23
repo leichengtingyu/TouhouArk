@@ -61,6 +61,22 @@ const REPAIR_IDLE_BG_PRESSED: Color = Color("2c241c")
 const REPAIR_IDLE_BG_DISABLED: Color = Color("2a2622")
 const REPAIR_IDLE_BORDER: Color = Color("7a6040")
 const REPAIR_IDLE_TEXT: Color = Color("d9c7a3")
+## 第 19 棒：[M] 搬移按钮 — 常态青瓷深绿/青蓝底 + 青蓝描边；选中态提亮为明亮青瓷/湖蓝 + 亮青描边。
+## 与右上角朱红【进入黑夜】、锈红【拆除】、暖金【修补船体】保持明显色系区分（红通道始终显著低于青/绿通道）。
+const MOVE_BG: Color = Color("1e4d4f")
+const MOVE_BG_HOVER: Color = Color("28666a")
+const MOVE_BG_PRESSED: Color = Color("183e40")
+const MOVE_BORDER: Color = Color("4aa3a8")
+const MOVE_TEXT: Color = Color("ffffff")
+const MOVE_ACTIVE_BG: Color = Color("2b7a78")
+const MOVE_ACTIVE_BG_HOVER: Color = Color("349490")
+const MOVE_ACTIVE_BG_PRESSED: Color = Color("22625f")
+const MOVE_ACTIVE_BORDER: Color = Color("7fe3e0")
+## 第 19 棒：逻辑窄宽紧凑策略 — 逐级压间距/内边距/图标，仍不足再压缩结构工具文案（短名 + 快捷键）。
+const TOOLBAR_COMPACT_SEP: int = 3
+const TOOLBAR_COMPACT_MARGIN_X: float = 3.0
+const TOOLBAR_TIGHT_SEP: int = 2
+const TOOLBAR_TIGHT_MARGIN_X: float = 2.0
 ## M2 Step 2 水电警示横幅（跳闸 / 过载保护缓冲）。
 const ALERT_HEIGHT: float = 20.0
 const ALERT_FONT_SIZE: int = 12
@@ -80,6 +96,9 @@ signal undo_requested
 signal artwork_gallery_requested
 ## 顶部「? 图解」玩法图解弹窗开合状态（场景据此暂停模拟/拦截底层点击）。
 signal gameplay_guide_toggled(open: bool)
+## 第 20 棒：白昼船员派遣条开合 / 派遣请求（HUD 只转发，由沙盒校验并结算）。
+signal crew_dispatch_toggled(open: bool)
+signal crew_dispatch_requested(crew_id: StringName, station_id: StringName)
 
 var _catalog: Dictionary = {}
 var _cycle: GameCycle = null
@@ -114,6 +133,7 @@ var _artwork_toast_panel: PanelContainer = null
 var _artwork_toast_label: RichTextLabel = null
 var _artwork_toast_timer: float = 0.0
 var _artwork_toast_message: String = ""
+var _last_gallery_alert: Dictionary = {}
 ## 只读积水/电力系统引用：用于超载直白指引与新手提示。
 var _flood: FloodSystem = null
 ## 破窗/破洞超时爆发醒目红字通知（不拦截鼠标，仅提示）。
@@ -144,6 +164,17 @@ var _dawn_flood_damaged: bool = false
 ## 第 6B 棒：HUD 标价/悬停报价统一走 ScrapEconomy.quote_build_cost。
 var _economy: ScrapEconomy = null
 var _tool_quote_specs: Dictionary = {}
+## 第 19 棒：结构工具全量文案 / 窄屏短文案（mode → String），与图标备份（Button → Texture2D）。
+var _tool_full_texts: Dictionary = {}
+var _tool_compact_texts: Dictionary = {}
+var _toolbar_icon_backup: Dictionary = {}
+var _toolbar_margin_x: float = BUTTON_MARGIN_X
+var _toolbar_compact_level: int = -1
+var _toolbar_layout_width: float = -1.0
+var _toolbar_layout_dirty: bool = true
+## 第 19 棒：搬移工具提示文本与最近一次预览状态（用于区分「无法搬移：…」与搬移操作提示）。
+var _move_hint_text: String = ""
+var _move_preview_state: int = BuildController.PreviewState.OK
 var _furniture_quote_specs: Dictionary = {}
 var _raw_furniture_entries: Dictionary = {}
 var _procedural_icons: Dictionary = {}
@@ -194,11 +225,29 @@ var _active_weather_data: Dictionary = {}
 var _weather_active: bool = false
 var _weather_warning_label: Label = null
 var _weather_warning_timer: float = 0.0
+var _weather_system: WeatherSystem = null
+var _space_warning_panel: PanelContainer = null
+var _space_warning_lines: Array[Label] = []
+var _space_warning_items: Array[Dictionary] = []
+var _space_local_remaining: Dictionary = {}
+var _command_bar: HBoxContainer = null
+var _command_focus_btn: Button = null
+var _command_power_btn: Button = null
+var _command_uses_label: Label = null
+var _command_feedback_label: Label = null
+var _command_feedback_timer: float = 0.0
+var _command_host: Node = null
 ## M3 Step 2a 独立 P 社事件弹窗子节点。
 var _event_modal: EventModal = null
 var _event_system: EventSystem = null
 ## M3 Step 2b 外挂白昼行动点面板与限定家具副栏、黎明保底奉纳玉提示。
 var _day_actions: HudDayActions = null
+## 第 20 棒：白昼船员派遣系统引用与底部派遣条、首次招募引导状态。
+var _dispatch: CrewDispatchSystem = null
+var _crew_dispatch: HudCrewDispatch = null
+var _dispatch_restore_visibility: Dictionary = {}
+var _dispatch_first_recruit_hint_pending: bool = false
+var _dispatch_first_recruit_hint_done: bool = false
 var drawer: SpecialBuildDrawer
 var _special_furniture_meta: Dictionary = {}
 var _dawn_jade_reward_text: String = ""
@@ -338,6 +387,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	EventBus.breaker_reset.connect(_on_breaker_reset)
 	EventBus.overload_buffer_updated.connect(_on_overload_buffer_updated)
 	EventBus.build_mode_changed.connect(_on_build_mode_changed)
+	EventBus.move_hint_changed.connect(_on_move_hint_changed)
 	EventBus.camera_mode_changed.connect(_on_camera_mode_changed)
 	EventBus.camera_zoom_changed.connect(_on_camera_zoom_changed)
 	EventBus.crew_stance_changed.connect(_on_crew_stance_changed)
@@ -356,6 +406,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_build_camera_capsule()
 	_build_crew_strip()
 	_build_day_actions()
+	_build_crew_dispatch()
 	_build_event_modal()
 	_build_artwork_toast()
 	_build_breach_notice()
@@ -431,7 +482,12 @@ func _refresh_quote_labels_only() -> void:
 		var spec: Dictionary = _tool_quote_specs[mode_key] as Dictionary
 		var btn: Button = _tool_buttons.get(mode_key, null) as Button
 		if btn != null:
-			btn.text = "%s%d%s" % [str(spec.get("prefix", "")), _quote_cost(int(spec.get("base", 0))), str(spec.get("suffix", ""))]
+			var full_text: String = "%s%d%s" % [str(spec.get("prefix", "")), _quote_cost(int(spec.get("base", 0))), str(spec.get("suffix", ""))]
+			if _tool_compact_texts.has(mode_key):
+				_tool_full_texts[mode_key] = full_text
+				btn.text = str(_tool_compact_texts[mode_key]) if _toolbar_compact_level >= 3 else full_text
+			else:
+				btn.text = full_text
 	for bid_key: Variant in _furniture_quote_specs.keys():
 		var fspec: Dictionary = _furniture_quote_specs[bid_key] as Dictionary
 		var fbtn: Button = _furniture_buttons.get(bid_key, null) as Button
@@ -693,6 +749,8 @@ func enable_m2(config: Dictionary) -> void:
 	_tool_buttons[BuildController.BuildMode.BUILD_UPPER].tooltip_text = "上层：在现有甲板之上加盖新一层舱室，扩展布局空间（起价 %d 废料）" % cost_upper
 	_add_tool_button("楼板·%s" % key_labels[3], BuildController.BuildMode.TOGGLE_FLOOR, "hud_icon_floor")
 	_tool_buttons[BuildController.BuildMode.TOGGLE_FLOOR].tooltip_text = "楼板：拆开或补回上下舱之间的楼板，决定垂直通行与积水阻隔（免费切换）"
+	_tool_full_texts[BuildController.BuildMode.TOGGLE_FLOOR] = "楼板·%s" % key_labels[3]
+	_tool_compact_texts[BuildController.BuildMode.TOGGLE_FLOOR] = "楼板·%s" % key_labels[3]
 	_add_quoted_tool_button("薄墙", "·%s" % key_labels[5], cost_partition, BuildController.BuildMode.BUILD_PARTITION, "tool_partition")
 	_tool_buttons[BuildController.BuildMode.BUILD_PARTITION].tooltip_text = "薄墙：隔出水密分舱，限制单侧积水蔓延；人可通行，水不通过（%d 废料）" % cost_partition
 	_add_quoted_tool_button("平台", "·%s" % key_labels[4], cost_platform, BuildController.BuildMode.BUILD_PLATFORM, "tool_platform")
@@ -705,8 +763,11 @@ func enable_m2(config: Dictionary) -> void:
 	_undo_button.pressed.connect(func() -> void: undo_requested.emit())
 	_toolbar_row.add_child(_undo_button)
 
-	# 底栏右侧操作分区：用明显间距把【拆除】【修补船体】从船体结构按钮与撤销中隔开。
+	# 底栏右侧操作分区：用明显间距把【搬移】【拆除】【修补船体】从船体结构按钮与撤销中隔开。
 	_add_toolbar_spacer(TOOLBAR_SECTION_SPACER, "ToolbarActionSpacer")
+	_add_tool_button("搬移[%s]" % key_labels[8], BuildController.BuildMode.MOVE, "tool_move")
+	_tool_buttons[BuildController.BuildMode.MOVE].tooltip_text = "搬移：原位重排已有设施与家具，零费，可 Ctrl+Z 撤销；[M] 切换 / 右键取消 / 同格候选按 [Tab] 切换"
+	_apply_move_button_style(_tool_buttons[BuildController.BuildMode.MOVE], false)
 	_add_tool_button("拆除[%s]" % key_labels[6], BuildController.BuildMode.REMOVE, "tool_remove")
 	_tool_buttons[BuildController.BuildMode.REMOVE].tooltip_text = "拆除：拆除光标下的设施/结构；或白昼空手右键直接拆除，100% 返还废料（设施/家具）"
 	_apply_remove_button_style(_tool_buttons[BuildController.BuildMode.REMOVE], false)
@@ -716,9 +777,15 @@ func enable_m2(config: Dictionary) -> void:
 	_repair_button.tooltip_text = "修补船体：消耗 %d 废料恢复 1 点船体" % _repair_cost
 	_repair_button.pressed.connect(func() -> void: repair_requested.emit())
 	_toolbar_row.add_child(_repair_button)
+	# 记录全部底栏按钮的图标，窄屏紧凑时按级隐藏、回宽屏还原。
+	for child: Node in _toolbar_row.get_children():
+		if child is Button and (child as Button).icon != null:
+			_toolbar_icon_backup[child] = (child as Button).icon
 	_refresh_repair_button()
 	_refresh_undo_button()
 	_refresh_toolbar_highlights()
+	_toolbar_layout_dirty = true
+	_ensure_toolbar_layout_for_viewport(true)
 	_build_special_furniture_row(furniture_costs)
 	refresh_special_furniture_buttons()
 
@@ -787,8 +854,8 @@ func _apply_remove_button_style(button: Button, active: bool) -> void:
 		box.border_color = REMOVE_BORDER_ACTIVE if active else REMOVE_BORDER
 		box.set_border_width_all(2 if active else 1)
 		box.set_corner_radius_all(2)
-		box.content_margin_left = BUTTON_MARGIN_X
-		box.content_margin_right = BUTTON_MARGIN_X
+		box.content_margin_left = _toolbar_margin_x
+		box.content_margin_right = _toolbar_margin_x
 		box.content_margin_top = BUTTON_MARGIN_Y
 		box.content_margin_bottom = BUTTON_MARGIN_Y
 		button.add_theme_stylebox_override(state, box)
@@ -797,6 +864,36 @@ func _apply_remove_button_style(button: Button, active: bool) -> void:
 	button.add_theme_color_override("font_pressed_color", Color("ffe8dc"))
 	button.add_theme_color_override("font_focus_color", Color.WHITE if active else REMOVE_TEXT)
 	button.add_theme_color_override("font_disabled_color", Color(0.66, 0.56, 0.52, 0.85))
+
+
+## 底栏【搬移[M]】：常态青瓷深绿/青蓝底 + 青蓝描边；选中态提亮为明亮青瓷/湖蓝 + 亮青描边，白字。
+func _apply_move_button_style(button: Button, active: bool) -> void:
+	if button == null:
+		return
+	var bgs: Dictionary = {
+		"normal": MOVE_ACTIVE_BG if active else MOVE_BG,
+		"hover": MOVE_ACTIVE_BG_HOVER if active else MOVE_BG_HOVER,
+		"pressed": MOVE_ACTIVE_BG_PRESSED if active else MOVE_BG_PRESSED,
+		"disabled": Color("2a3a3b"),
+		"focus": MOVE_ACTIVE_BG if active else MOVE_BG,
+		"hover_pressed": MOVE_ACTIVE_BG_PRESSED if active else MOVE_BG_PRESSED,
+	}
+	for state: String in bgs:
+		var box: StyleBoxFlat = StyleBoxFlat.new()
+		box.bg_color = bgs[state] as Color
+		box.border_color = MOVE_ACTIVE_BORDER if active else MOVE_BORDER
+		box.set_border_width_all(2 if active else 1)
+		box.set_corner_radius_all(2)
+		box.content_margin_left = _toolbar_margin_x
+		box.content_margin_right = _toolbar_margin_x
+		box.content_margin_top = BUTTON_MARGIN_Y
+		box.content_margin_bottom = BUTTON_MARGIN_Y
+		button.add_theme_stylebox_override(state, box)
+	button.add_theme_color_override("font_color", MOVE_TEXT)
+	button.add_theme_color_override("font_hover_color", Color.WHITE)
+	button.add_theme_color_override("font_pressed_color", Color.WHITE)
+	button.add_theme_color_override("font_focus_color", MOVE_TEXT)
+	button.add_theme_color_override("font_disabled_color", Color(0.62, 0.72, 0.72, 0.85))
 
 
 ## 底栏【修补船体】：受损且废料足够时暖金/工具橙高亮；满血或不可修时保持低调常态。
@@ -818,8 +915,8 @@ func _apply_repair_button_style(ready: bool) -> void:
 		box.border_color = REPAIR_READY_BORDER if ready else REPAIR_IDLE_BORDER
 		box.set_border_width_all(2 if ready else 1)
 		box.set_corner_radius_all(2)
-		box.content_margin_left = BUTTON_MARGIN_X
-		box.content_margin_right = BUTTON_MARGIN_X
+		box.content_margin_left = _toolbar_margin_x
+		box.content_margin_right = _toolbar_margin_x
 		box.content_margin_top = BUTTON_MARGIN_Y
 		box.content_margin_bottom = BUTTON_MARGIN_Y
 		_repair_button.add_theme_stylebox_override(state, box)
@@ -862,7 +959,12 @@ func _tick_core_button_pulses(delta: float) -> void:
 ## 带报价的建造工具按钮：记录原价基准，标价由 quote_build_cost 生成。
 func _add_quoted_tool_button(prefix: String, suffix: String, base_cost: int, mode: int, icon_key: String = "") -> void:
 	_tool_quote_specs[mode] = {"prefix": prefix, "suffix": suffix, "base": base_cost}
-	_add_tool_button("%s%d%s" % [prefix, _quote_cost(base_cost), suffix], mode, icon_key)
+	var full_text: String = "%s%d%s" % [prefix, _quote_cost(base_cost), suffix]
+	_add_tool_button(full_text, mode, icon_key)
+	# 窄屏短文案：短名 + 「·」+ 快捷键（完整名称与报价留在悬停说明）。
+	var key_char: String = suffix.substr(suffix.length() - 1) if suffix.length() > 0 else ""
+	_tool_full_texts[mode] = full_text
+	_tool_compact_texts[mode] = "%s·%s" % [prefix, key_char] if key_char != "" else prefix
 
 
 func _add_tool_button(text: String, mode: int, icon_key: String = "") -> void:
@@ -910,8 +1012,10 @@ func _make_button(text: String, icon_key: String = "", icon_px: int = HUD_TOOLBA
 func _apply_compact_style(
 	button: Button,
 	highlighted: bool = false,
-	highlight_bg: Color = Color(0.20, 0.38, 0.58, 1.0)
+	highlight_bg: Color = Color(0.20, 0.38, 0.58, 1.0),
+	margin_x: float = -1.0
 ) -> void:
+	var mx: float = BUTTON_MARGIN_X if margin_x < 0.0 else margin_x
 	var normal_bg: Color = highlight_bg if highlighted else Color(0.16, 0.18, 0.24, 1.0)
 	var hover_bg: Color = highlight_bg.lightened(0.12) if highlighted else Color(0.22, 0.26, 0.34, 1.0)
 	var colors: Dictionary = {
@@ -925,8 +1029,8 @@ func _apply_compact_style(
 		var box: StyleBoxFlat = StyleBoxFlat.new()
 		box.bg_color = colors[state]
 		box.set_corner_radius_all(2)
-		box.content_margin_left = BUTTON_MARGIN_X
-		box.content_margin_right = BUTTON_MARGIN_X
+		box.content_margin_left = mx
+		box.content_margin_right = mx
 		box.content_margin_top = BUTTON_MARGIN_Y
 		box.content_margin_bottom = BUTTON_MARGIN_Y
 		button.add_theme_stylebox_override(state, box)
@@ -947,7 +1051,96 @@ func get_status_row_min_width() -> float:
 func get_toolbar_min_width() -> float:
 	if _toolbar_row == null:
 		return 0.0
+	_ensure_toolbar_layout_for_viewport()
 	return _toolbar_row.get_combined_minimum_size().x
+
+
+## 当前逻辑视口宽度（headless 测试与实机一致取可见矩形宽度）。
+func _toolbar_viewport_width() -> float:
+	if is_inside_tree() and get_viewport() != null:
+		return get_viewport().get_visible_rect().size.x
+	return 1280.0
+
+
+## 底栏可用宽度：视口宽度减去左右各 ROW_SIDE_MARGIN。
+func _available_toolbar_width() -> float:
+	return maxf(_toolbar_viewport_width() - ROW_SIDE_MARGIN * 2.0, 1.0)
+
+
+## 第 19 棒窄屏紧凑策略：Level 0 完整展示；Level 1 压按钮间距/水平内边距；
+## Level 2 再隐藏图标；Level 3 仍不足才把结构工具压成「短名·快捷键」（完整名称与报价留在悬停说明）。
+## 只在窗口宽度变化或文案/标价刷新（dirty）时重算，恢复宽屏自动回到 Level 0。
+func _ensure_toolbar_layout_for_viewport(force: bool = false) -> void:
+	if _toolbar_row == null:
+		return
+	var vp_width: float = _toolbar_viewport_width()
+	if not force and not _toolbar_layout_dirty and _toolbar_compact_level >= 0 and is_equal_approx(vp_width, _toolbar_layout_width):
+		return
+	_toolbar_layout_width = vp_width
+	var avail: float = _available_toolbar_width()
+	_apply_toolbar_compact_level(0)
+	var chosen: int = 0
+	if _toolbar_row.get_combined_minimum_size().x > avail + 0.01:
+		chosen = 1
+		_apply_toolbar_compact_level(1)
+		if _toolbar_row.get_combined_minimum_size().x > avail + 0.01:
+			chosen = 2
+			_apply_toolbar_compact_level(2)
+			if _toolbar_row.get_combined_minimum_size().x > avail + 0.01:
+				chosen = 3
+				_apply_toolbar_compact_level(3)
+	_toolbar_compact_level = chosen
+	_toolbar_layout_dirty = false
+
+
+## 按紧凑等级重设底栏间距、内边距、图标与结构工具文案，并重刷按钮样式。
+func _apply_toolbar_compact_level(level: int) -> void:
+	if _toolbar_row == null:
+		return
+	var sep: int = TOOLBAR_SEPARATION
+	if level == 1 or level == 2:
+		sep = TOOLBAR_COMPACT_SEP
+	elif level >= 3:
+		sep = TOOLBAR_TIGHT_SEP
+	_toolbar_row.add_theme_constant_override("separation", sep)
+	if level <= 0:
+		_toolbar_margin_x = BUTTON_MARGIN_X
+	elif level <= 2:
+		_toolbar_margin_x = TOOLBAR_COMPACT_MARGIN_X
+	else:
+		_toolbar_margin_x = TOOLBAR_TIGHT_MARGIN_X
+	var show_icons: bool = level <= 1
+	for mode_key: Variant in _tool_compact_texts.keys():
+		var btn: Button = _tool_buttons.get(mode_key, null) as Button
+		if btn == null or not is_instance_valid(btn):
+			continue
+		if level >= 3:
+			btn.text = str(_tool_compact_texts[mode_key])
+		else:
+			btn.text = str(_tool_full_texts.get(mode_key, btn.text))
+	for btn_key: Variant in _toolbar_icon_backup.keys():
+		var ibtn: Button = btn_key as Button
+		if ibtn == null or not is_instance_valid(ibtn):
+			continue
+		ibtn.icon = (_toolbar_icon_backup[btn_key] as Texture2D) if show_icons else null
+	_refresh_toolbar_highlights()
+	_refresh_undo_button()
+	_refresh_repair_button()
+
+
+## 底栏紧凑等级（自检用）。
+func get_toolbar_compact_level() -> int:
+	_ensure_toolbar_layout_for_viewport()
+	return _toolbar_compact_level
+
+
+## 每帧轻量检查：仅在宽度变化或文案刷新后重算紧凑等级。
+func _refresh_toolbar_compact_if_needed() -> void:
+	if _toolbar_row == null:
+		return
+	if not _toolbar_layout_dirty and is_equal_approx(_toolbar_viewport_width(), _toolbar_layout_width) and _toolbar_compact_level >= 0:
+		return
+	_ensure_toolbar_layout_for_viewport()
 
 
 ## 修船按钮当前文本（自检用）。
@@ -1027,10 +1220,13 @@ func _process(delta: float) -> void:
 	if _crew_strip != null and _crew_strip.visible:
 		_crew_strip.refresh_status_dots()
 	_tick_weather_warning(delta)
+	refresh_command_bar()
+	_tick_command_feedback(delta)
 	_tick_artwork_toast(delta)
 	_tick_breach_notice(delta)
 	_sync_quotes_if_changed()
 	_tick_core_button_pulses(delta)
+	_refresh_toolbar_compact_if_needed()
 
 
 ## 轻量非模态 Toast：非首次获得名作时无打断提示，不占模态锁、不拦输入。
@@ -1235,6 +1431,29 @@ func _make_procedural_icon(key: String) -> Texture2D:
 			for y: int in range(3, 15):
 				for x: int in range(7, 11):
 					img.set_pixel(x, y, Color(0.45, 0.92, 0.55, 1.0))
+		"tool_move":
+			# 四向搬移箭头：青瓷浅色十字 + 上下左右四枚阶梯箭头尖。
+			var move_col: Color = Color(0.72, 0.93, 0.86, 1.0)
+			for i: int in range(4, 14):
+				img.set_pixel(i, 8, move_col)
+				img.set_pixel(i, 9, move_col)
+				img.set_pixel(8, i, move_col)
+				img.set_pixel(9, i, move_col)
+			for k: int in range(4):
+				for off: int in range(-k, k + 1):
+					# 左 / 右箭头尖
+					var lx: int = 4 - k
+					var rx: int = 13 + k
+					var ly: int = clamp(8 + off, 0, size - 1)
+					if off >= -k and off <= k:
+						img.set_pixel(lx, clamp(ly, 0, size - 1), move_col)
+						img.set_pixel(rx, clamp(ly, 0, size - 1), move_col)
+					# 上 / 下箭头尖
+					var ty: int = 4 - k
+					var by: int = 13 + k
+					var tx: int = clamp(8 + off, 0, size - 1)
+					img.set_pixel(tx, clamp(ty, 0, size - 1), move_col)
+					img.set_pixel(tx, clamp(by, 0, size - 1), move_col)
 		_:
 			for y: int in range(4, 14):
 				for x: int in range(4, 14):
@@ -1323,13 +1542,15 @@ func _on_day_started(day_index: int) -> void:
 func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 	_phase = new_phase
 	_phase_label.text = _phase_text(new_phase)
-	# 进入黑夜/结算自动收起左侧两张建造面板。
+	# 进入黑夜/结算自动收起左侧两张建造面板与白昼船员派遣条。
 	if new_phase != GameCycle.Phase.DAY:
 		_active_build_tab = "normal"
 		if drawer != null:
 			drawer.set_active_tab("normal")
 		if _guide_overlay != null and _guide_overlay.visible:
 			close_gameplay_guide()
+		if is_crew_dispatch_open():
+			close_crew_dispatch()
 	_update_main_button_text()
 	if new_phase != GameCycle.Phase.SUMMARY:
 		_dawn_summary_active = false
@@ -1340,6 +1561,12 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 		_dawn_jade_reward_text = ""
 		_dawn_details = ""
 	refresh_special_furniture_buttons()
+	if new_phase != GameCycle.Phase.NIGHT:
+		_space_warning_items.clear()
+		_space_local_remaining.clear()
+		if _space_warning_panel != null:
+			_space_warning_panel.visible = false
+		_layout_weather_badge()
 	if new_phase == GameCycle.Phase.DAY:
 		# 新的一天开始：清掉昨天的战报与提示。
 		_report_text = ""
@@ -1366,18 +1593,95 @@ func _on_selection_changed(block_id: StringName) -> void:
 ## 直接设置当前选中方块的显示（用于 HUD 晚于建造交互创建时的初始化补偿）。
 func set_selected_block(block_id: StringName) -> void:
 	_current_selected_block = block_id
-	var definition: BlockDefinition = BlockCatalog.get_definition(_catalog, block_id)
+	_refresh_selection_label()
+	_refresh_toolbar_highlights()
+
+
+## 第 19 棒：顶栏第二行「选中」统一刷新 — 搬移工具激活时同步显示搬移状态，不再误显「选中：无」。
+func _refresh_selection_label() -> void:
+	if _selection_label == null:
+		return
+	if _current_build_mode == BuildController.BuildMode.MOVE:
+		_selection_label.text = _move_selection_text()
+		return
+	var definition: BlockDefinition = BlockCatalog.get_definition(_catalog, _current_selected_block)
 	if definition == null:
 		_selection_label.text = "选中：无"
-		_refresh_toolbar_highlights()
 		return
 	_selection_label.text = "选中：%s" % definition.describe()
-	_refresh_toolbar_highlights()
+
+
+func _move_selection_text() -> String:
+	var hint: String = _move_hint_text
+	var prefix: String = "搬移："
+	var tail_marker: String = " · 左键放下"
+	var tail_index: int = hint.find(tail_marker)
+	if hint.begins_with(prefix) and tail_index > prefix.length():
+		var name_text: String = hint.substr(prefix.length(), tail_index - prefix.length()).strip_edges()
+		if name_text != "" and not name_text.begins_with("左键点选") and not name_text.begins_with("已锁定"):
+			return "选中：搬移 · %s%s" % [name_text, _find_move_occupant_size_text(name_text)]
+	return "选中：搬移工具"
+
+
+func _find_move_occupant_size_text(display_name: String) -> String:
+	if _grid == null or display_name == "":
+		return ""
+	for occ: GridModel.Occupant in _grid.get_all_occupants():
+		var card: BlockDefinition = BlockCatalog.get_definition(_catalog, occ.block_type)
+		var raw: String = card.display_name if card != null and card.display_name != "" else str(occ.block_type)
+		# 与 BuildController._move_display_name 同口径（超 16 字截 15 字 + 省略号）。
+		var shown: String = raw
+		if raw.length() > 16:
+			shown = raw.substr(0, 15) + "…"
+		if shown == display_name:
+			return " (%d×%d)" % [occ.size.x, occ.size.y]
+	return ""
 
 
 func _on_build_mode_changed(mode: int) -> void:
 	_current_build_mode = mode
+	if mode != BuildController.BuildMode.MOVE:
+		_move_hint_text = ""
+		_move_preview_state = BuildController.PreviewState.OK
+	if drawer != null and _phase == GameCycle.Phase.DAY:
+		drawer.visible = true
+	_refresh_selection_label()
 	_refresh_toolbar_highlights()
+
+
+## 第 19 棒：BuildController 广播的搬移提示（锁定 / 拿起 / 放下 / 已搬移）。
+func _on_move_hint_changed(text: String) -> void:
+	_move_hint_text = text
+	_refresh_selection_label()
+	if _phase != GameCycle.Phase.DAY or _report_active:
+		return
+	if _current_build_mode != BuildController.BuildMode.MOVE:
+		return
+	if _move_preview_state == BuildController.PreviewState.BAD and _hint_text.begins_with("无法搬移"):
+		return
+	if text.is_empty():
+		_hint_text = _access_warning_text
+	else:
+		_hint_text = text
+	_status_label.add_theme_color_override("font_color", COLOR_NORMAL)
+	_refresh_status()
+
+
+## 第 19 棒：当前处于搬移模式时，状态栏优先显示搬移/落点提示。
+func is_move_mode_active_in_hud() -> bool:
+	return _current_build_mode == BuildController.BuildMode.MOVE
+
+
+func get_move_button() -> Button:
+	return _tool_buttons.get(BuildController.BuildMode.MOVE, null) as Button
+
+
+func is_move_button_highlighted() -> bool:
+	return is_tool_button_highlighted(BuildController.BuildMode.MOVE)
+
+
+func get_move_hint_text() -> String:
+	return _move_hint_text
 
 
 ## 场景初始化/读档后同步当前工具态显示（不改玩法状态）。
@@ -1395,8 +1699,11 @@ func _refresh_toolbar_highlights() -> void:
 		if m == BuildController.BuildMode.REMOVE:
 			_apply_remove_button_style(btn, active)
 			continue
+		if m == BuildController.BuildMode.MOVE:
+			_apply_move_button_style(btn, active)
+			continue
 		var bg: Color = Color(0.20, 0.38, 0.58, 1.0)
-		_apply_compact_style(btn, active, bg)
+		_apply_compact_style(btn, active, bg, _toolbar_margin_x)
 	for id_key: Variant in _furniture_buttons.keys():
 		var bid: StringName = id_key as StringName
 		var fbtn: Button = _furniture_buttons[id_key] as Button
@@ -1446,6 +1753,7 @@ func _unbind_undo_stack() -> void:
 func _on_undo_stack_changed(count: int, latest_label: String) -> void:
 	_undo_count = count
 	_undo_latest_label = latest_label
+	_toolbar_layout_dirty = true
 	_refresh_undo_button()
 
 
@@ -1476,7 +1784,7 @@ func _refresh_undo_button() -> void:
 	else:
 		_undo_button.text = "撤销 [Ctrl+Z]"
 		_undo_button.tooltip_text = "暂无可撤销的白昼建造/拆除操作 (Ctrl+Z)"
-	_apply_compact_style(_undo_button, enabled, Color(0.22, 0.34, 0.50, 1.0))
+	_apply_compact_style(_undo_button, enabled, Color(0.22, 0.34, 0.50, 1.0), _toolbar_margin_x)
 	_undo_button.add_theme_color_override(
 		"font_color",
 		Color(0.96, 0.98, 1.0, 1.0) if enabled else Color(0.52, 0.56, 0.62, 0.85)
@@ -1640,6 +1948,17 @@ func _on_build_preview_changed(state: int, _cell: Vector2i, reason: StringName, 
 	_sync_quotes_if_changed()
 	if _report_active:
 		return
+	if _current_build_mode == BuildController.BuildMode.MOVE:
+		_move_preview_state = state
+		if state == BuildController.PreviewState.BAD:
+			_hint_text = "无法搬移：%s" % _reason_text(reason, detail)
+		elif not _move_hint_text.is_empty():
+			_hint_text = _move_hint_text
+		else:
+			_hint_text = _access_warning_text
+		_status_label.add_theme_color_override("font_color", COLOR_NORMAL)
+		_refresh_status()
+		return
 	match state:
 		BuildController.PreviewState.OK:
 			_hint_text = _access_warning_text
@@ -1781,6 +2100,12 @@ func _update_main_button_text() -> void:
 func _on_force_phase() -> void:
 	if _cycle == null or _cycle.phase == GameCycle.Phase.NIGHT:
 		return
+	# 派遣条自身是合法模态：第一次点主按钮只收起派遣条，不穿透入夜；其他模态阻塞时同样不穿透。
+	if is_crew_dispatch_open():
+		close_crew_dispatch()
+		return
+	if (_event_modal != null and _event_modal.is_modal_visible()) or is_gameplay_guide_open():
+		return
 	_cycle.force_next_phase()
 
 
@@ -1830,6 +2155,8 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 			return "这里不能这样建"
 		M2DeckOps.ERR_CORE_PLATFORM:
 			return "核心破板不可拆"
+		M2DeckOps.ERR_CREW_CAPACITY:
+			return "拆除后船员编制不足（在船人数超出剩余编制）"
 		M2DeckOps.ERR_NOT_OUTERMOST:
 			return "只能拆最外侧甲板"
 		M2DeckOps.ERR_LOAD_BEARING:
@@ -1868,8 +2195,16 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 			return "已达全船建造上限"
 		BuildController.REASON_FLAG_LOCKED:
 			return "尚未解锁该限定家具"
+		BuildController.MOVE_REASON_NO_TARGET:
+			return "此处没有可搬移的设施"
+		BuildController.MOVE_REASON_UNREACHABLE:
+			return "目标位置旁没有可达的合闸交互站位"
+		BuildController.MOVE_REASON_REF_GONE:
+			return "搬移目标已不存在"
+		BuildController.MOVE_REASON_NO_SAFE_CELL:
+			return "落点没有安全站位，无法搬移"
 		_:
-			return str(reason)
+			return "当前操作受船体结构限制"
 
 
 # —— M2 Step 2 水电警示横幅 ——
@@ -1926,6 +2261,7 @@ func _build_alert_banner() -> void:
 	_weather_warning_label.add_theme_stylebox_override("normal", warn_sb)
 	_weather_warning_label.visible = false
 	add_child(_weather_warning_label)
+	_build_space_warning_ui()
 
 
 ## 黎明水电结算与同伴协作贡献展示（N2 + Step 3c）：
@@ -1939,7 +2275,8 @@ func set_dawn_flood_summary(
 	repair_scrap: int = 0,
 	repair_cap: int = -1,
 	drain_ratio: float = FloodSystem.FLOOD_CONFIG.dawn_drain_ratio,
-	damage_actual: int = -1
+	damage_actual: int = -1,
+	dawn_drained_vol: float = -1.0
 ) -> void:
 	# damage_actual < 0（旧调用方）按旧语义推导；0 表示触发但已免损；>0 为实际扣血。
 	var actual_damage: int = damage_actual
@@ -1958,6 +2295,8 @@ func set_dawn_flood_summary(
 		base_flood_text = "黎明水电结算：高水位 >=80%% 触发泡水扣 %d 船体耐久！已排去 %d%% 积水，残余最高 %d%%（%s）" % [actual_damage, drained, pct, power_text]
 	else:
 		base_flood_text = "黎明水电结算：未达 80%% 泡水红线（安全）· 已自动排去 %d%% 积水，残余最高 %d%%（%s）" % [drained, pct, power_text]
+	if dawn_drained_vol >= 0.0:
+		base_flood_text += " · 实排 %.1f 格" % dawn_drained_vol
 
 	if repair_cap >= 0:
 		base_flood_text += "\n抢修废料 %d/%d" % [repair_scrap, repair_cap]
@@ -2244,25 +2583,187 @@ func _build_day_actions() -> void:
 		return
 	_day_actions = HudDayActions.new()
 	add_child(_day_actions)
+	_day_actions.dispatch_requested.connect(_on_day_actions_dispatch_requested)
 
 
 func get_day_actions() -> HudDayActions:
 	return _day_actions
 
 
-func refresh_day_actions(ap_remaining: int, ap_max: int, prayed_today: bool, modal_open: bool = false) -> void:
+func refresh_day_actions(
+	ap_remaining: int,
+	ap_max: int,
+	prayed_today: bool,
+	modal_open: bool = false,
+	dispatch_available: bool = true
+) -> void:
 	if _day_actions != null:
-		_day_actions.refresh_state(ap_remaining, ap_max, prayed_today, _live_phase(), modal_open)
+		var dispatch_open: bool = is_crew_dispatch_open()
+		var has_companions: bool = _crew_system != null and _crew_system.get_companion_count() > 0
+		var dispatch_available_now: bool = dispatch_available and has_companions
+		var dispatch_remaining: int = _dispatch.get_remaining_slots() if _dispatch != null else 0
+		var dispatch_limit: int = _dispatch.get_slot_limit() if _dispatch != null else 1
+		var narrow: bool = true
+		if is_inside_tree() and get_viewport() != null:
+			narrow = get_viewport().get_visible_rect().size.x < 1000.0
+		_day_actions.refresh_state(
+			ap_remaining, ap_max, prayed_today, _live_phase(), modal_open or dispatch_open,
+			dispatch_available_now, dispatch_remaining, dispatch_limit, narrow
+		)
+		if dispatch_open:
+			_day_actions.visible = false
+
+
+# —— 第 20 棒：白昼船员派遣条（入口按钮 → 底部横向派遣条） ——
+
+func _build_crew_dispatch() -> void:
+	if _crew_dispatch != null:
+		return
+	_crew_dispatch = HudCrewDispatch.new()
+	add_child(_crew_dispatch)
+	_crew_dispatch.setup(_art_lib)
+	_crew_dispatch.panel_opened.connect(_on_crew_dispatch_panel_opened)
+	_crew_dispatch.panel_closed.connect(_on_crew_dispatch_panel_closed)
+	_crew_dispatch.dispatch_requested.connect(_on_crew_dispatch_requested)
+
+
+func bind_dispatch_system(dispatch: CrewDispatchSystem) -> void:
+	_dispatch = dispatch
+	if _crew_dispatch != null:
+		_crew_dispatch.bind_systems(dispatch, _crew_system)
+	if _crew_strip != null:
+		_crew_strip.bind_dispatch_system(dispatch)
+	refresh_crew_dispatch()
+
+
+func get_crew_dispatch_panel() -> HudCrewDispatch:
+	return _crew_dispatch
+
+
+func is_crew_dispatch_open() -> bool:
+	return _crew_dispatch != null and _crew_dispatch.is_open()
+
+
+func is_dispatch_open() -> bool:
+	return is_crew_dispatch_open()
+
+
+func _sync_dispatch_whitebox() -> void:
+	if _crew_dispatch == null or _crew_strip == null:
+		return
+	if _crew_strip.has_method("is_whitebox_mode"):
+		_crew_dispatch.set_whitebox_mode(bool(_crew_strip.call("is_whitebox_mode")))
+
+
+func _on_day_actions_dispatch_requested() -> void:
+	open_crew_dispatch()
+
+
+func _on_crew_dispatch_requested(crew_id: StringName, station_id: StringName) -> void:
+	crew_dispatch_requested.emit(crew_id, station_id)
+
+
+func _on_crew_dispatch_panel_opened() -> void:
+	_hide_conflicts_for_crew_dispatch()
+	crew_dispatch_toggled.emit(true)
+
+
+func _on_crew_dispatch_panel_closed() -> void:
+	_restore_conflicts_after_crew_dispatch()
+	crew_dispatch_toggled.emit(false)
+
+
+func _hide_conflicts_for_crew_dispatch() -> void:
+	if not _dispatch_restore_visibility.is_empty():
+		return
+	if _crew_strip != null:
+		_crew_strip.set_dispatch_suppressed(true)
+	if _day_actions != null:
+		_dispatch_restore_visibility["day_actions"] = _day_actions.visible
+		_day_actions.visible = false
+	if _camera_capsule_button != null:
+		_dispatch_restore_visibility["camera_capsule"] = _camera_capsule_button.visible
+		_camera_capsule_button.visible = false
+
+
+func _restore_conflicts_after_crew_dispatch() -> void:
+	if _crew_strip != null:
+		_crew_strip.set_dispatch_suppressed(false)
+	if _day_actions != null:
+		_day_actions.visible = bool(_dispatch_restore_visibility.get("day_actions", _live_phase() == GameCycle.Phase.DAY))
+	if _camera_capsule_button != null:
+		_camera_capsule_button.visible = bool(_dispatch_restore_visibility.get("camera_capsule", true))
+	_dispatch_restore_visibility.erase("day_actions")
+	_dispatch_restore_visibility.erase("camera_capsule")
+
+
+## 由右下行动面板入口或自检直接调用：打开底部派遣条。
+func open_crew_dispatch() -> bool:
+	if _crew_dispatch == null or _crew_system == null or _dispatch == null:
+		return false
+	if _live_phase() != GameCycle.Phase.DAY:
+		return false
+	if _event_modal != null and _event_modal.is_modal_visible():
+		return false
+	if is_gameplay_guide_open():
+		close_gameplay_guide()
+	if is_crew_dispatch_open():
+		_sync_dispatch_whitebox()
+		_crew_dispatch.refresh()
+		return true
+	_sync_dispatch_whitebox()
+	return _crew_dispatch.open_panel()
+
+
+func close_crew_dispatch() -> void:
+	if _crew_dispatch != null and _crew_dispatch.is_open():
+		_crew_dispatch.close_panel()
+
+
+## 刷新派遣条（auto_advance=true 时成功派遣后自动跳到下一位可派同伴）。
+func refresh_crew_dispatch(auto_advance: bool = false) -> void:
+	if _crew_dispatch != null and _crew_dispatch.is_open():
+		_sync_dispatch_whitebox()
+		_crew_dispatch.refresh(auto_advance)
+	if _crew_strip != null:
+		_crew_strip.refresh()
+
+
+func show_crew_dispatch_feedback(message: String, positive: bool = true) -> void:
+	if _crew_dispatch != null:
+		_crew_dispatch.set_feedback(message, positive)
+
+
+## 读档后有在船同伴则不再弹首次招募派遣引导。
+func mark_dispatch_hint_done(has_companions: bool) -> void:
+	if has_companions:
+		_dispatch_first_recruit_hint_pending = false
+		_dispatch_first_recruit_hint_done = true
 
 
 func show_day_action_feedback(message: String, positive: bool = true) -> void:
 	var clean: String = message.strip_edges()
+	clean = _consume_first_recruit_dispatch_hint(clean)
 	if clean == "" or _live_phase() != GameCycle.Phase.DAY:
 		return
 	_hint_text = clean
 	if _status_label != null and not _report_active:
 		_status_label.add_theme_color_override("font_color", COLOR_ALIVE if positive else Color(0.98, 0.84, 0.45))
 	_refresh_status()
+
+
+## 第 20 棒：首次招募同伴后补一句派遣引导（仅在白昼首次反馈时消费一次）。
+func _consume_first_recruit_dispatch_hint(message: String) -> String:
+	if not _dispatch_first_recruit_hint_pending:
+		return message
+	_dispatch_first_recruit_hint_pending = false
+	_dispatch_first_recruit_hint_done = true
+	var suffix: String = "新同伴可点右下【同伴派遣】派活"
+	if message.contains(suffix):
+		return message
+	if message == "":
+		return suffix
+	return message + " · " + suffix
 
 
 func set_dawn_jade_reward(amount: int, bonus: int = 0) -> void:
@@ -2533,6 +3034,7 @@ func set_build_tab(tab_name: String) -> void:
 		_energy_tab_has_new_unlock = false
 	if drawer != null:
 		drawer.set_active_tab(clean)
+		drawer.visible = (_phase == GameCycle.Phase.DAY)
 	refresh_special_furniture_buttons()
 
 
@@ -2597,6 +3099,7 @@ var _last_crew_tab_count: int = 0
 func refresh_special_furniture_buttons() -> void:
 	if drawer == null:
 		return
+	drawer.visible = (_phase == GameCycle.Phase.DAY)
 	_refresh_quote_labels_only()
 	_reorder_crew_cards()
 	var is_energy_tab: bool = (_active_build_tab == "energy")
@@ -2749,6 +3252,8 @@ func is_hover_blocking_overlay_open() -> bool:
 		return true
 	if is_gameplay_guide_open():
 		return true
+	if is_crew_dispatch_open():
+		return true
 	return false
 
 
@@ -2811,6 +3316,8 @@ func open_gameplay_guide() -> void:
 	_ensure_guide_overlay()
 	if _guide_overlay == null:
 		return
+	if is_crew_dispatch_open():
+		close_crew_dispatch()
 	_guide_overlay.open_guide()
 
 
@@ -2850,6 +3357,8 @@ func _on_crew_stance_changed(stance_name: StringName) -> void:
 
 func _on_companion_recruited(_card_id: StringName, display_name: String) -> void:
 	_recruit_notice_text = "新同伴登船：%s" % display_name
+	if _crew_system != null and _crew_system.get_companion_count() == 1 and not _dispatch_first_recruit_hint_done:
+		_dispatch_first_recruit_hint_pending = true
 	if _live_phase() == GameCycle.Phase.SUMMARY:
 		# 结算阶段：登船提示进入黎明横幅独立一行，顶栏战报保持精简。
 		if _dawn_recruit_notice_text == "":
@@ -2858,7 +3367,7 @@ func _on_companion_recruited(_card_id: StringName, display_name: String) -> void
 			_dawn_recruit_notice_text = "%s、%s" % [_dawn_recruit_notice_text, display_name]
 		_refresh_alert()
 	else:
-		_hint_text = _recruit_notice_text
+		_hint_text = _consume_first_recruit_dispatch_hint(_recruit_notice_text)
 		if _status_label != null and not _report_active:
 			_status_label.add_theme_color_override("font_color", COLOR_ALIVE)
 	_refresh_status()
@@ -2951,6 +3460,7 @@ func _layout_weather_warning_banner() -> void:
 		base_top = _alert_label.get_rect().end.y + 6.0
 	_weather_warning_label.offset_top = base_top
 	_weather_warning_label.offset_bottom = base_top + ALERT_HEIGHT
+	_layout_space_warning_panel()
 	_layout_weather_badge()
 
 
@@ -3011,6 +3521,8 @@ func _layout_weather_badge() -> void:
 		base_top = maxf(base_top, _alert_label.get_rect().end.y + 12.0)
 	if _weather_warning_label != null and _weather_warning_label.visible:
 		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 12.0)
+	if _space_warning_panel != null and _space_warning_panel.visible:
+		base_top = maxf(base_top, _space_warning_panel.get_rect().end.y + 6.0)
 	_weather_label.position = Vector2(ROW_SIDE_MARGIN, base_top)
 	_weather_label.size = _weather_label.get_combined_minimum_size()
 	_layout_difficulty_badge()
@@ -3047,6 +3559,8 @@ func _layout_difficulty_badge() -> void:
 		base_top = maxf(base_top, _alert_label.get_rect().end.y + 12.0)
 	if _weather_warning_label != null and _weather_warning_label.visible:
 		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 12.0)
+	if _space_warning_panel != null and _space_warning_panel.visible:
+		base_top = maxf(base_top, _space_warning_panel.get_rect().end.y + 6.0)
 	_difficulty_label.size = _difficulty_label.get_combined_minimum_size()
 	var viewport_width: float = get_viewport().get_visible_rect().size.x if is_inside_tree() else 1280.0
 	_difficulty_label.position = Vector2(
@@ -3077,7 +3591,26 @@ func _refresh_weather_label() -> void:
 	if _phase == GameCycle.Phase.SUMMARY:
 		_weather_label.visible = false
 		_weather_label.text = ""
+		if _space_warning_panel != null:
+			_space_warning_panel.visible = false
 		return
+	if _weather_system != null:
+		var multi_ids := _weather_system.get_active_card_ids() if (_phase == GameCycle.Phase.NIGHT and _weather_system.is_active()) else _weather_system.get_forecast_card_ids()
+		if multi_ids.size() >= 2:
+			var cards := _weather_system.get_active_effective_cards() if (_phase == GameCycle.Phase.NIGHT and _weather_system.is_active()) else _weather_system.get_forecast_effective_cards()
+			var names := PackedStringArray()
+			for c: Dictionary in cards:
+				names.append(str(c.get("name", "")))
+			_weather_label.text = ("今晚海况：%s" % "+".join(names)) if _phase == GameCycle.Phase.DAY else ("复合海况：%s" % "+".join(names))
+			if voyage_title != "" and _phase == GameCycle.Phase.DAY:
+				_weather_label.text = voyage_title + " · " + "+".join(names)
+			elif peak_night:
+				_weather_label.text += "【高潮夜·保底奖玉】"
+			_weather_label.tooltip_text = _weather_system.get_compound_tooltip_text()
+			_weather_label.add_theme_color_override("font_color", Color(0.98, 0.80, 0.55, 1.0))
+			_weather_label.visible = true
+			_layout_weather_badge()
+			return
 	var data: Dictionary = _active_weather_data \
 		if (_phase == GameCycle.Phase.NIGHT and _weather_active and not _active_weather_data.is_empty()) \
 		else _forecast_card_data
@@ -3180,6 +3713,8 @@ func _exit_tree() -> void:
 		EventBus.overload_buffer_updated.disconnect(_on_overload_buffer_updated)
 	if EventBus.build_mode_changed.is_connected(_on_build_mode_changed):
 		EventBus.build_mode_changed.disconnect(_on_build_mode_changed)
+	if EventBus.move_hint_changed.is_connected(_on_move_hint_changed):
+		EventBus.move_hint_changed.disconnect(_on_move_hint_changed)
 	if EventBus.camera_mode_changed.is_connected(_on_camera_mode_changed):
 		EventBus.camera_mode_changed.disconnect(_on_camera_mode_changed)
 	if EventBus.camera_zoom_changed.is_connected(_on_camera_zoom_changed):
@@ -3223,3 +3758,293 @@ func refresh_loaded_phase(report: Dictionary) -> void:
 	_dawn_recruit_notice_text = report.recruit
 	_dawn_summary_active = report.summary
 	_refresh_alert()
+
+
+# —— 第 21b 棒：5 秒结构化空间预警与应急指挥条 ——
+
+func _build_space_warning_ui() -> void:
+	if _space_warning_panel != null:
+		return
+	_space_warning_panel = PanelContainer.new()
+	_space_warning_panel.name = "SpaceWeatherWarningPanel"
+	_space_warning_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_space_warning_panel.z_index = 82
+	_space_warning_panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.11, 0.06, 0.90)
+	sb.border_color = Color(0.95, 0.72, 0.28, 0.90)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	_space_warning_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_space_warning_panel)
+	var vb := VBoxContainer.new()
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_theme_constant_override("separation", 2)
+	_space_warning_panel.add_child(vb)
+	for i: int in range(2):
+		var line := Label.new()
+		line.name = "SpaceWarningLine%d" % (i + 1)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_theme_font_size_override("font_size", 12)
+		line.add_theme_color_override("font_color", Color(1.0, 0.93, 0.78, 1.0))
+		line.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.02, 0.95))
+		line.add_theme_constant_override("outline_size", 2)
+		vb.add_child(line)
+		_space_warning_lines.append(line)
+
+	_command_bar = HBoxContainer.new()
+	_command_bar.name = "CommandBar"
+	_command_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_command_bar.add_theme_constant_override("separation", 4)
+	_command_bar.z_index = 83
+	_command_bar.visible = false
+	add_child(_command_bar)
+	_command_focus_btn = _make_button("重点抢险")
+	_command_focus_btn.name = "CommandFocusButton"
+	_command_focus_btn.theme_type_variation = &"CaptionButton"
+	_command_focus_btn.custom_minimum_size = Vector2(72.0, 28.0)
+	_command_focus_btn.focus_mode = Control.FOCUS_NONE
+	_command_focus_btn.tooltip_text = "选择舱室集中抢险（快捷键 1）；夜间暂停时先暂存草案，恢复运行再提交"
+	_command_focus_btn.pressed.connect(func() -> void:
+		if _command_host != null and _command_host.has_method("on_command_focus_button_pressed"):
+			_command_host.call("on_command_focus_button_pressed"))
+	_command_bar.add_child(_command_focus_btn)
+	_command_power_btn = _make_button("应急保电")
+	_command_power_btn.name = "CommandPowerButton"
+	_command_power_btn.theme_type_variation = &"CaptionButton"
+	_command_power_btn.custom_minimum_size = Vector2(72.0, 28.0)
+	_command_power_btn.focus_mode = Control.FOCUS_NONE
+	_command_power_btn.tooltip_text = "优先处理预警电源或影响排水的故障电源（快捷键 2）"
+	_command_power_btn.pressed.connect(func() -> void:
+		if _command_host != null and _command_host.has_method("on_command_power_button_pressed"):
+			_command_host.call("on_command_power_button_pressed"))
+	_command_bar.add_child(_command_power_btn)
+	_command_uses_label = Label.new()
+	_command_uses_label.name = "CommandUsesLabel"
+	_command_uses_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_command_uses_label.text = "0/2"
+	_command_uses_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_command_uses_label.add_theme_font_size_override("font_size", 12)
+	_command_bar.add_child(_command_uses_label)
+
+	_command_feedback_label = Label.new()
+	_command_feedback_label.name = "CommandFeedbackLabel"
+	_command_feedback_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_command_feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_command_feedback_label.add_theme_font_size_override("font_size", 12)
+	_command_feedback_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.70, 1.0))
+	_command_feedback_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	_command_feedback_label.add_theme_constant_override("outline_size", 3)
+	_command_feedback_label.visible = false
+	_command_feedback_label.z_index = 84
+	add_child(_command_feedback_label)
+
+
+func bind_weather_system(weather: WeatherSystem) -> void:
+	_weather_system = weather
+	_refresh_weather_label()
+	advance_structured_warnings(0.0)
+
+
+func bind_command_host(host: Node) -> void:
+	_command_host = host
+
+
+func _layout_space_warning_panel() -> void:
+	if _space_warning_panel == null:
+		return
+	var base_top: float = get_total_height() + 2.0
+	if _alert_label != null and _alert_label.visible:
+		base_top = maxf(base_top, _alert_label.get_rect().end.y + 6.0)
+	if _weather_warning_label != null and _weather_warning_label.visible:
+		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 6.0)
+	var vp_w: float = get_viewport().get_visible_rect().size.x if is_inside_tree() else 1280.0
+	_space_warning_panel.position = Vector2(ROW_SIDE_MARGIN, base_top)
+	_space_warning_panel.size = Vector2(minf(460.0, maxf(240.0, vp_w - 230.0)), 0.0)
+	_space_warning_panel.reset_size()
+	_space_warning_panel.position = Vector2(ROW_SIDE_MARGIN, base_top)
+
+
+func advance_structured_warnings(sim_dt: float) -> void:
+	if _space_warning_panel == null:
+		return
+	if _phase != GameCycle.Phase.NIGHT:
+		_space_warning_panel.visible = false
+		_layout_weather_badge()
+		return
+	var source: Array[Dictionary] = []
+	if _weather_system != null:
+		source = _weather_system.get_structured_warnings()
+	else:
+		source = _space_warning_items.duplicate(true)
+	if sim_dt <= 0.0 and source.is_empty() and not _space_warning_items.is_empty():
+		source = _space_warning_items.duplicate(true)
+
+	var kept: Array[Dictionary] = []
+	var seen_local: Dictionary = {}
+	for item: Dictionary in source:
+		if kept.size() >= 2:
+			break
+		var wid := str(item.get("warning_id", ""))
+		if wid == "":
+			continue
+		var model_rem := maxf(float(item.get("remaining_sec", 0.0)), 0.0)
+		var persistent := bool(item.get("persistent", false))
+		var local_rem := model_rem
+		if _space_local_remaining.has(wid):
+			var prev := float(_space_local_remaining[wid])
+			local_rem = prev if sim_dt <= 0.0 else minf(maxf(prev - sim_dt, 0.0), model_rem)
+		if not persistent and local_rem <= 0.0 and sim_dt > 0.0:
+			continue
+		_space_local_remaining[wid] = local_rem
+		seen_local[wid] = true
+		var copy := item.duplicate(true)
+		copy["display_remaining_sec"] = local_rem
+		kept.append(copy)
+	for k: Variant in _space_local_remaining.keys():
+		if not seen_local.has(k):
+			_space_local_remaining.erase(k)
+	_space_warning_items = kept
+	for i: int in range(_space_warning_lines.size()):
+		var line: Label = _space_warning_lines[i]
+		if i < kept.size():
+			var it: Dictionary = kept[i]
+			var loc := str(it.get("location_label", "舱室"))
+			if bool(it.get("persistent", false)):
+				line.text = "%s · %s" % [loc, str(it.get("description", "持续风险"))]
+			else:
+				line.text = "%s · %.1f 秒后：%s" % [loc, float(it.get("display_remaining_sec", 0.0)), str(it.get("description", "海况冲击"))]
+			line.visible = true
+		else:
+			line.text = ""
+			line.visible = false
+	_space_warning_panel.visible = not kept.is_empty()
+	_layout_space_warning_panel()
+	_layout_weather_badge()
+
+
+func is_space_warning_visible() -> bool:
+	return _space_warning_panel != null and _space_warning_panel.visible
+
+
+func get_space_warning_text() -> String:
+	var parts := PackedStringArray()
+	for line: Label in _space_warning_lines:
+		if line != null and line.visible and line.text != "":
+			parts.append(line.text)
+	return " | ".join(parts)
+
+
+func get_space_warning_panel() -> PanelContainer:
+	return _space_warning_panel
+
+
+func get_space_warning_items() -> Array[Dictionary]:
+	return _space_warning_items.duplicate(true)
+
+
+func set_space_warnings_for_test(items: Array[Dictionary]) -> void:
+	_space_warning_items = items.duplicate(true)
+	_space_local_remaining.clear()
+	for it: Dictionary in _space_warning_items:
+		_space_local_remaining[str(it.get("warning_id", ""))] = float(it.get("remaining_sec", 0.0))
+	advance_structured_warnings(0.0)
+
+
+func refresh_command_bar() -> void:
+	if _command_bar == null:
+		return
+	var is_night_now := _phase == GameCycle.Phase.NIGHT and (_command_host == null or str(_command_host.get("voyage").run_state) == "running")
+	_command_bar.visible = is_night_now
+	if not is_night_now:
+		return
+	var uses_now := 0
+	var uses_max := 0
+	var cd := 0.0
+	var active_rem := 0.0
+	var armed := false
+	var draft_text := ""
+	if _command_host != null:
+		if _command_host.has_method("get_emergency_command_status"):
+			var st: Dictionary = _command_host.call("get_emergency_command_status")
+			uses_now = int(st.get("uses_remaining", 0))
+			uses_max = int(st.get("uses_max", 0))
+			cd = float(st.get("cooldown_remaining", 0.0))
+			active_rem = float(st.get("active_remaining", 0.0))
+		armed = str(_command_host.get("_command_arm_kind")) != ""
+		draft_text = str(_command_host.get("_command_draft_summary"))
+	_command_uses_label.text = "%d/%d" % [uses_now, uses_max]
+	_command_focus_btn.modulate = Color(1.0, 0.88, 0.45, 1.0) if armed else Color.WHITE
+	_command_focus_btn.tooltip_text = "选择舱室重点抢险（快捷键 1）。剩余 %d/%d；冷却 %.1f 秒" % [uses_now, uses_max, cd]
+	if active_rem > 0.0:
+		_command_power_btn.tooltip_text = "应急保电执行中（剩余 %.1f 秒）" % active_rem
+	elif cd > 0.0:
+		_command_power_btn.tooltip_text = "应急保电（冷却剩余 %.1f 秒）" % cd
+	else:
+		_command_power_btn.tooltip_text = "应急保电：锁定预警电源或影响排水的故障电源（快捷键 2）"
+	_layout_command_bar()
+
+
+## 第 22 棒：仅 HUD 消费的展厅进水提醒（绝不进入 WeatherSystem 或 EmergencyCommandSystem 公开预警列表）。
+func show_gallery_alert(comp_id: int, level: float, alert_kind: StringName) -> void:
+	var msg: String = ""
+	if alert_kind == &"wet":
+		msg = ArtworkSystem.WET_HINT_TEXT
+	else:
+		msg = "展厅水位偏高（当前 %.1f%%），进水继续画作效果将暂时失效" % level
+		var uses_now: int = 0
+		if _command_host != null and _command_host.has_method("get_emergency_command_status"):
+			var st: Dictionary = _command_host.call("get_emergency_command_status")
+			uses_now = int(st.get("uses_remaining", 0))
+		if uses_now > 0:
+			msg += "，可下达重点抢险（剩余 %d 次）" % uses_now
+		else:
+			msg += "，应急指挥次数已耗尽"
+	_last_gallery_alert = {"comp_id": comp_id, "level": level, "kind": String(alert_kind), "text": msg}
+	show_artwork_toast(msg, 5.0)
+
+
+func get_last_gallery_alert() -> Dictionary:
+	return _last_gallery_alert.duplicate(true)
+
+func _layout_command_bar() -> void:
+	if _command_bar == null or not _command_bar.visible:
+		return
+	_command_bar.reset_size()
+	var vp_w: float = get_viewport().get_visible_rect().size.x if is_inside_tree() else 1280.0
+	var w: float = _command_bar.get_combined_minimum_size().x
+	var y := get_total_height() + 4.0
+	if _difficulty_label != null and _difficulty_label.visible:
+		y = maxf(y, _difficulty_label.get_rect().end.y + 6.0)
+	_command_bar.position = Vector2(maxf(ROW_SIDE_MARGIN, vp_w - w - ROW_SIDE_MARGIN), y)
+	_command_bar.size = Vector2(w, 28.0)
+	if _command_feedback_label != null and _command_feedback_label.visible:
+		_command_feedback_label.position = Vector2(maxf(ROW_SIDE_MARGIN, vp_w - 360.0 - ROW_SIDE_MARGIN), y + 30.0)
+		_command_feedback_label.size = Vector2(minf(360.0, vp_w - 2.0 * ROW_SIDE_MARGIN), 20.0)
+
+
+func show_command_feedback(message: String, positive: bool = true, duration_sec: float = 4.0) -> void:
+	if _command_feedback_label == null:
+		return
+	_command_feedback_label.text = message.strip_edges()
+	_command_feedback_label.add_theme_color_override("font_color", Color(0.82, 1.0, 0.86) if positive else Color(1.0, 0.78, 0.48))
+	_command_feedback_timer = maxf(duration_sec, 0.5)
+	_command_feedback_label.visible = true
+	_layout_command_bar()
+
+
+func get_command_feedback_text() -> String:
+	return _command_feedback_label.text if _command_feedback_label != null and _command_feedback_label.visible else ""
+
+
+func _tick_command_feedback(delta: float) -> void:
+	if _command_feedback_label == null or not _command_feedback_label.visible:
+		return
+	_command_feedback_timer = maxf(_command_feedback_timer - delta, 0.0)
+	if _command_feedback_timer <= 0.0:
+		_command_feedback_label.visible = false
+	_layout_command_bar()

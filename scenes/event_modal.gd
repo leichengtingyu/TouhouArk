@@ -33,6 +33,8 @@ var _placeholder_label: Label = null
 var _speaker_badge: PanelContainer = null
 var _speaker_portrait: TextureRect = null
 var _speaker_fallback: Label = null
+## 第 20 棒：轻量来源角标（仅 dispatch 快照显示「派遣异闻」），不改正文与选项结构。
+var _source_badge: Label = null
 var _title_label: Label = null
 var _body_label: Label = null
 var _options_box: VBoxContainer = null
@@ -133,6 +135,14 @@ func get_title_text() -> String:
 	return _title_label.text if _title_label != null else ""
 
 
+func is_dispatch_source_badge_visible() -> bool:
+	return _source_badge != null and _source_badge.visible
+
+
+func get_source_badge_text() -> String:
+	return _source_badge.text if _source_badge != null else ""
+
+
 func get_body_text() -> String:
 	return _body_label.text if _body_label != null else ""
 
@@ -179,6 +189,9 @@ func hide_modal() -> void:
 	visible = false
 	_current_card_data.clear()
 	_clear_options()
+	if _source_badge != null:
+		_source_badge.visible = false
+		_source_badge.text = ""
 
 
 func _input(event: InputEvent) -> void:
@@ -338,6 +351,15 @@ func _build_ui() -> void:
 	_speaker_fallback.visible = false
 	_speaker_badge.add_child(_speaker_fallback)
 
+	_source_badge = Label.new()
+	_source_badge.name = "EventSourceBadge"
+	_source_badge.text = "派遣异闻"
+	_source_badge.theme_type_variation = &"CaptionLabel"
+	_source_badge.add_theme_font_size_override("font_size", 12)
+	_source_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_source_badge.visible = false
+	content.add_child(_source_badge)
+
 	_title_label = Label.new()
 	_title_label.name = "EventTitleLabel"
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -410,9 +432,18 @@ func _refresh_text_theme_colors() -> void:
 		_title_label.add_theme_color_override("font_color", ink)
 	if _body_label != null:
 		_body_label.add_theme_color_override("font_color", body_ink)
+	if _source_badge != null:
+		_source_badge.add_theme_color_override(
+			"font_color",
+			Color(1.0, 0.78, 0.38, 1.0) if _whitebox_mode else Color(0.55, 0.32, 0.08, 1.0)
+		)
 
 
 func _render_card(card_data: Dictionary) -> void:
+	if _source_badge != null:
+		var is_dispatch_source: bool = str(card_data.get("source", "")) == "dispatch"
+		_source_badge.visible = is_dispatch_source
+		_source_badge.text = "派遣异闻" if is_dispatch_source else ""
 	if _title_label != null:
 		_title_label.text = str(card_data.get("title", ""))
 	if _body_label != null:

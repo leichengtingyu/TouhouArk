@@ -571,7 +571,9 @@ func _spawn_once_weighted() -> bool:
 func spawn_directed_burst(
 	burst_count: int,
 	prefer_kind: String = "any",
-	rng: RandomNumberGenerator = null
+	rng: RandomNumberGenerator = null,
+	strict_prefer_kind: bool = false,
+	active_cap: int = -1
 ) -> int:
 	_spawn_attempts += 1
 	if _grid == null or burst_count <= 0:
@@ -579,6 +581,8 @@ func spawn_directed_burst(
 	var use_rng: RandomNumberGenerator = rng if rng != null else _rng
 	var hard_cap: int = maxi(maxi(_dd_max_concurrent_cap, FINALE_ENDLESS_MAX_CONCURRENT_CAP), _max_active)
 	var effective_limit: int = mini(maxi(_max_active, _active.size() + 1), hard_cap)
+	if active_cap >= 0:
+		effective_limit = clampi(active_cap, 0, hard_cap)
 	if _active.size() >= effective_limit:
 		_skip_capacity_full_count += 1
 		_last_skip_reason = "capacity_full"
@@ -600,6 +604,8 @@ func spawn_directed_burst(
 		var chosen_kind: StringName = &"window_threat" if want_window else &"leak"
 		var cell: Vector2i = _pick_window_cell(use_rng) if want_window else _pick_leak_cell(use_rng)
 		if cell.x < 0:
+			if strict_prefer_kind:
+				break
 			chosen_kind = &"leak" if want_window else &"window_threat"
 			cell = _pick_leak_cell(use_rng) if want_window else _pick_window_cell(use_rng)
 		if cell.x < 0:
@@ -612,7 +618,92 @@ func spawn_directed_burst(
 		if _spawn_at_with_cap(chosen_kind, cell, effective_limit, prefer_kind == "window_breach"):
 			spawned += 1
 			_spawn_success_count += 1
+		elif strict_prefer_kind:
+			break
 	return spawned
+
+
+## 只读克隆预测定向爆发目标：克隆传入 RNG 状态，按真实候选过滤与权重推算，不消耗主随机流、不改候选缓存。
+func preview_directed_burst(
+	burst_count: int,
+	prefer_kind: String = "any",
+	rng_state: int = 0,
+	strict_prefer_kind: bool = false,
+	active_cap: int = -1
+) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if _grid == null or burst_count <= 0:
+		return out
+	var local_rng := RandomNumberGenerator.new()
+	local_rng.state = rng_state
+	var limit: int = _max_active if active_cap < 0 else maxi(active_cap, 0)
+	var sim_active: int = _active.size()
+	var diag_backup: Dictionary = _last_leak_pool_diag
+	for _i: int in range(burst_count):
+		if sim_active >= limit:
+			break
+		var want_window := false
+		if prefer_kind == "window_breach" or prefer_kind == "window_threat":
+			want_window = true
+		elif prefer_kind == "hull_leak" or prefer_kind == "leak":
+			want_window = false
+		else:
+			want_window = local_rng.randi_range(0, 1) == 0
+		var cell := _preview_pick_cell(want_window, local_rng, out)
+		if cell.x < 0 and not strict_prefer_kind:
+			cell = _preview_pick_cell(not want_window, local_rng, out)
+		if cell.x < 0:
+			break
+		out.append(cell)
+		sim_active += 1
+	_last_leak_pool_diag = diag_backup
+	return out
+
+
+func _preview_pick_cell(want_window: bool, rng: RandomNumberGenerator, excluded: Array[Vector2i]) -> Vector2i:
+	if want_window:
+		var wins: Array[Vector2i] = []
+		for w: Vector2i in _gather_window_candidates():
+			if not excluded.has(w):
+				wins.append(w)
+		return _pick_weighted_cell(wins, &"window_threat", rng) if not wins.is_empty() else Vector2i(-1, -1)
+	var pool: Dictionary = _gather_leak_pool()
+	var cells: Array[Vector2i] = []
+	for c: Vector2i in (pool["cells"] as Array[Vector2i]):
+		if not excluded.has(c):
+			cells.append(c)
+	return _pick_weighted_cell(cells, &"leak", rng) if not cells.is_empty() else Vector2i(-1, -1)
+
+
+func has_hazard_at_cell_public(cell: Vector2i) -> bool:
+	return _has_hazard_at(cell)
+
+
+func is_valid_directed_candidate(cell: Vector2i, prefer_kind: String = "any") -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell) or _has_hazard_at(cell):
+		return false
+	if prefer_kind == "window_breach" or prefer_kind == "window_threat":
+		return _is_outermost_window(cell)
+	if prefer_kind == "hull_leak" or prefer_kind == "leak":
+		return _gather_leak_pool()["cells"].has(cell)
+	return true
+
+
+## 只读区域候选查询（预警底舱承压区用），不污染刷洞诊断缓存。
+func get_zone_candidate_cells(zone: String, kind: String = "leak") -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var diag_backup: Dictionary = _last_leak_pool_diag
+	var base: Array[Vector2i] = []
+	if kind == "window":
+		base = _gather_window_candidates()
+	else:
+		var pool: Dictionary = _gather_leak_pool()
+		base = pool["cells"] as Array[Vector2i]
+	_last_leak_pool_diag = diag_backup
+	for c: Vector2i in base:
+		if _cell_matches_zone(c, &"leak" if kind != "window" else &"window_threat", zone):
+			out.append(c)
+	return out
 
 
 ## 在指定格生成指定类型的危机（调试与自检用）。返回是否成功生成。

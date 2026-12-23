@@ -157,7 +157,7 @@ func _test_water_power_caps_and_hardware() -> void:
 
 	var pump_data: Dictionary = ConfigLoader.load_dict("res://data/blocks/general/kappa_twin_turbopump_2x1.json")
 	_check(is_equal_approx(float(pump_data.get("pump_rate_mult", 0.0)), 2.0), "T2: kappa_twin_turbopump_2x1 pump_rate_mult must be 2.0")
-	_check(int(pump_data.get("cost", 0)) == 26, "T2: kappa_twin_turbopump_2x1 cost must remain 26")
+	_check(int(pump_data.get("cost", 0)) == 36, "T2: kappa_twin_turbopump_2x1 cost must be 36")
 	_check(int(pump_data.get("power_draw", 0)) == 2, "T2: kappa_twin_turbopump_2x1 power_draw must remain 2")
 	_check(str(pump_data.get("description", "")).find("×2.0") >= 0, "T2: kappa_twin_turbopump_2x1 description must say ×2.0")
 

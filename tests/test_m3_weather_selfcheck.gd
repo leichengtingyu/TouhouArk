@@ -33,6 +33,7 @@ func _ready() -> void:
 	_test_debug_panel()
 	_test_source_code_redline_audit()
 
+	_test_baton21b_contract_extensions()
 	if EventBus.weather_forecast_changed.is_connected(_on_forecast_changed):
 		EventBus.weather_forecast_changed.disconnect(_on_forecast_changed)
 	if EventBus.weather_state_changed.is_connected(_on_state_changed):
@@ -1017,3 +1018,37 @@ func _test_debug_panel() -> void:
 		and ship.get_companion_actor(fake.id) != null and flood.circuit_state(source) < 0
 		and saved_water > 35.0 and is_equal_approx(flood.get_level_at(cell), saved_water))
 	ship.free()
+
+
+func _test_baton21b_contract_extensions() -> void:
+	print("[21b 复合海况/空间预警/注册器兼容扩展]")
+	var reg := WeatherCardRegistry.new()
+	_check("21b 注册器加载 4 张正式卡与 compound_policy", reg.load_from_file() and reg.get_card_count() == 4 and int(reg.get_compound_policy().get("max_cards", 0)) == 2)
+	var th_card: Dictionary = reg.get_card(&"thunderstorm")
+	_check("21b 雷暴卡 power_trip_threshold_cap_pct=60 保留", is_equal_approx(float(th_card.get("power_trip_threshold_cap_pct", 0.0)), 60.0))
+	var cap_norm: Dictionary = WeatherCardRegistry.validate_and_normalize_card({"id": "test_cap_card", "name": "测试上限卡", "weight": 10, "power_trip_threshold_cap_pct": 66.0, "chips": []})
+	var no_cap_norm: Dictionary = WeatherCardRegistry.validate_and_normalize_card({"id": "test_nocap_card", "name": "测试无上限卡", "weight": 10, "chips": []})
+	_check("21b 自定义卡上限字段校验保留且缺省回退 0", is_equal_approx(float(cap_norm.get("power_trip_threshold_cap_pct", 0.0)), 66.0) and is_equal_approx(float(no_cap_norm.get("power_trip_threshold_cap_pct", -1.0)), 0.0))
+	_check("21b 暗涌不可复合且原始巨浪 burst_count=2 不变", not bool(reg.get_card(&"calm_swell").get("compound", {}).get("enabled", true)) and int(reg.get_card(&"rogue_wave").chips[0].params.burst_count) == 2)
+
+	var ws := WeatherSystem.new()
+	ws.setup(null, null, reg, 20261219)
+	ws.set_voyage_context("standard", 9, 3)
+	ws.draw_forecast(12)
+	_check("21b 标准模式第 12 天也绝不产生副卡", ws.get_forecast_secondary_id() == &"" and ws.get_forecast_card_ids().size() == 1)
+	ws.set_voyage_context("endless", 9, 3)
+	ws.draw_forecast(11)
+	_check("21b 无尽第 11 天非高潮/超门槛条件仍 0 副卡", ws.get_forecast_secondary_id() == &"")
+	ws.draw_forecast(12)
+	var pair_ok: bool = ws.override_forecast_pair(&"rogue_wave", &"thunderstorm")
+	_check("21b 只读多卡查询返回主副两卡且主卡接口不变", pair_ok and ws.get_forecast_card_ids().size() == 2 and ws.get_forecast_card_id() == &"rogue_wave" and ws.get_forecast_secondary_id() == &"thunderstorm")
+	var eff_cards: Array[Dictionary] = ws.get_forecast_effective_cards()
+	_check("21b 复合当夜副本巨浪为 1 处且原卡仍为 2 处", eff_cards.size() == 2 and int(eff_cards[0].chips[0].params.burst_count) == 1 and int(reg.get_card(&"rogue_wave").chips[0].params.burst_count) == 2)
+	var snap: Dictionary = ws.export_state()
+	ws.override_forecast(&"rogue_wave")
+	_check("21b override_forecast 覆盖单卡清副卡", not ws.is_compound_forecast() and ws.get_forecast_secondary_id() == &"")
+	ws.import_state(snap)
+	_check("21b 天气快照扩展字段恢复副卡预告与副卡 RNG 字符串", ws.get_forecast_secondary_id() == &"thunderstorm" and (snap.get("compound_rng_state") is String))
+	ws.import_state(snap)
+	_check("21b 未激活时结构化预警列表为空且幂等恢复", ws.get_structured_warnings().is_empty() and ws.get_forecast_card_ids().size() == 2)
+	ws.dispose()

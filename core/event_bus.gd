@@ -128,6 +128,9 @@ signal build_tool_cancel_requested
 ## screen_pos 为松手时的屏幕坐标。
 signal build_context_remove_requested(screen_pos: Vector2)
 
+## 第 19 棒：[M] 搬移工具状态提示（当前锁定对象名 / 拿起提示 / 取消提示；空串表示不在搬移态）。
+signal move_hint_changed(text: String)
+
 ## —— M2 Step 3b 多角色协同（数据驱动船员系统）——
 
 ## 新同伴通过里程碑/规则招募入队。card_id 对应 crew_cards.json 的 id。

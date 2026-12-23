@@ -8,6 +8,7 @@ const HullReach = preload("res://core/hull_reachability.gd")
 ## 梯子覆盖下层头格，通向上层脚格。平台与梯子同高时可水平进出。
 
 signal water_bailed(drop: float)
+signal water_bailed_volume(drained_vol: float, rate_mult: float)
 signal repair_held(delta: float)
 
 ## 基准移动速度（像素 / 秒）。
@@ -250,9 +251,12 @@ func hold_interact(delta: float) -> void:
 		if not _is_mid_ladder_climb() and _flood.can_bail_at(interact_cell):
 			var before := _flood.get_level_at(interact_cell)
 			var rate := CrewTraits.work_rate(form_traits, _cell, _flood, &"bail", _crew_stats.get("bail_rate_mult", 1.0))
-			_bailing = _flood.manual_bail(interact_cell, delta * rate)
+			_bailing = _flood.manual_bail(interact_cell, delta, rate)
 			if _bailing:
-				water_bailed.emit(before - _flood.get_level_at(interact_cell))
+				var drained_v: float = _flood.get_last_manual_bail_volume()
+				water_bailed.emit(maxf(before - _flood.get_level_at(interact_cell), 0.0))
+				if drained_v > 0.0:
+					water_bailed_volume.emit(drained_v, rate)
 			else:
 				_flood.clear_manual_bail()
 		else:
@@ -322,6 +326,17 @@ func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
 	return {}
 
 
+## 船长当前是否正在实际执行合闸：按住交互键、未被打断且当前交互意图锁定为故障电源/联锁盘。
+## 返回锁定的合闸目标格；仅靠近站桩或未按住交互键时返回 Vector2i(-1, -1)。
+func get_active_breaker_cell(hazards: HazardManager = null) -> Vector2i:
+	if _interaction_blocked or not _interact_held or is_crew_slip_stunned():
+		return Vector2i(-1, -1)
+	var intent: Dictionary = resolve_interact_intent(hazards)
+	if (intent.get("kind", &"none") as StringName) != &"breaker":
+		return Vector2i(-1, -1)
+	return intent.get("cell", Vector2i(-1, -1)) as Vector2i
+
+
 ## 同格存在未修危机与跳闸电箱时，按 Tab 在「抢修」与「合闸」之间切换当前锁定目标。
 ## 不同格或只有一个候选目标时保持既有空间仲裁，不改变行为。
 func cycle_interact_target(hazards: HazardManager = null) -> Dictionary:
@@ -367,7 +382,7 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 		&"breaker":
 			if _flood == null:
 				return false
-			var base := float(_crew_stats.get("breaker_reset_sec", _flood.get_value("breaker_reset_hold_sec")))
+			var base := float(_flood.get_value("breaker_reset_hold_sec"))
 			var duration := CrewTraits.reset_seconds(form_traits, _cell, _flood, base)
 			var before := _flood.get_fault_cells().size()
 			var held := _flood.hold_breaker_reset_near(get_interaction_cell(), get_body_center(), delta, duration)

@@ -573,17 +573,20 @@ func get_occupant_id_in_slot(pos: Vector2i, slot_layer: StringName) -> int:
 ## —— 阻挡与通行速度 ——
 
 ## 格型和家具的通行检查。楼板支撑由 CrewNavigator 判定，水密隔墙允许通行。
-func is_blocked(pos: Vector2i) -> bool:
+## ignore_occupant_id（第 19 棒）：搬移落点校验时可忽略正在搬移的自身实例（默认 NO_OCCUPANT 不忽略）。
+func is_blocked(pos: Vector2i, ignore_occupant_id: int = NO_OCCUPANT) -> bool:
 	if not is_in_bounds(pos):
 		return true
 	if not _is_placeable_type(get_cell_type(pos)):
 		return true
-	return has_blocking_occupant(pos)
+	return has_blocking_occupant(pos, ignore_occupant_id)
 
 
-## 这一格上是否有阻挡型方块（不看格子类型）。
-func has_blocking_occupant(pos: Vector2i) -> bool:
+## 这一格上是否有阻挡型方块（不看格子类型）。ignore_occupant_id 非 NO_OCCUPANT 时跳过该实例。
+func has_blocking_occupant(pos: Vector2i, ignore_occupant_id: int = NO_OCCUPANT) -> bool:
 	for occupant: Occupant in get_occupants_at(pos):
+		if ignore_occupant_id != NO_OCCUPANT and occupant.id == ignore_occupant_id:
+			continue
 		if not occupant.passable:
 			return true
 	return false

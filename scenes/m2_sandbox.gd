@@ -73,6 +73,12 @@ var _artwork_presentations: Array[Dictionary] = []
 var _presentation_transition := false
 var _presentation_scheduled := false
 var _artwork_pause_snapshot: Dictionary = {}
+## 第 20 棒：白昼船员派遣领域模块（槽位阶梯 / 三工位 / 契合 / 确定性 RNG / 经济硬顶）。
+var _dispatch: CrewDispatchSystem = null
+var _command_arm_kind: String = ""
+var _command_draft_summary: String = ""
+var _command_interaction: Node = null
+var _sea_command_overlay: Node2D = null
 
 
 var debug_panel: PanelContainer
@@ -293,6 +299,12 @@ func _ready() -> void:
 	_weather = WeatherSystem.new()
 	run_seed = int(config.get("weather_seed", WeatherSystem.DEFAULT_RUN_SEED)) if launch_seed == null else int(launch_seed)
 	_weather.setup(_flood, _hazards, null, run_seed)
+	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval(), voyage.difficulty_id)
+	_crew.bind_weather_system(_weather)
+	_hud.bind_weather_system(_weather)
+	_hud.bind_command_host(self)
+	_sea_command_overlay = _view.ensure_sea_command_overlay()
+	_sea_command_overlay.setup(_view, _grid, self)
 
 	_event_system = EventSystem.new()
 	_event_system.block_catalog = catalog
@@ -313,6 +325,15 @@ func _ready() -> void:
 	_portal_overlay.setup(_grid, _view, _controller, _portals)
 	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
+	# 第 20 棒：白昼船员派遣系统（配置驱动；不消耗 AP，独立于行动点逻辑）。
+	_dispatch = CrewDispatchSystem.new()
+	_dispatch.can_act_provider = Callable(self, "_can_crew_dispatch_now")
+	_dispatch.context_provider = Callable(self, "build_event_context")
+	if not _dispatch.setup(_crew, _economy, _event_system, run_seed):
+		push_warning("CrewDispatchSystem 配置加载失败，白昼船员派遣不可用")
+	_hud.bind_dispatch_system(_dispatch)
+	_hud.crew_dispatch_toggled.connect(_on_crew_dispatch_toggled)
+	_hud.crew_dispatch_requested.connect(_on_crew_dispatch_requested)
 	_load_day_actions_config(config)
 	add_child(voyage_ui)
 	voyage_ui.setup(self)
@@ -344,6 +365,7 @@ func _ready() -> void:
 	_art_bridge.setup(_flood, _hazards, _crew)
 	_artworks = ArtworkSystem.new()
 	_artworks.setup(_art_registry, _art_gallery, _grid, _cycle, _art_bridge, run_seed)
+	_controller.bind_artwork_system(_artworks)
 	# Z=11 挂画渲染层：挂为 GridView 子节点（不改冻结的 core/grid_view.gd），严格低于船员 15 / 漏水 17 / 进水 18。
 	_artwork_overlay = ArtworkFrameOverlay.new()
 	_artwork_overlay.name = "ArtworkFrameOverlay"
@@ -365,6 +387,7 @@ func _ready() -> void:
 	_artwork_modal.changed.connect(_sync_modal_pause_state)
 	_artwork_modal.closed.connect(_on_artwork_modal_closed)
 	_artworks.acquired.connect(_on_artwork_acquired)
+	_artworks.gallery_alert.connect(_hud.show_gallery_alert)
 	_hud.artwork_gallery_requested.connect(_on_artwork_gallery_requested)
 	_undo_stack.undo_completed.connect(_on_undo_completed)
 	EventBus.event_option_resolved.connect(_on_event_option_resolved)
@@ -421,6 +444,10 @@ func _ready() -> void:
 	blueprints.visibility_changed.connect(_on_hover_overlay_changed)
 	add_child(session)
 	session.setup(self, interactive)
+	_command_interaction = preload("res://scenes/command_interaction.gd").new()
+	_command_interaction.name = "CommandInteraction"
+	add_child(_command_interaction)
+	_command_interaction.setup(self)
 	_sync_bgm_slot()
 
 
@@ -496,16 +523,23 @@ func _apply_difficulty_runtime() -> void:
 	if _hazards != null:
 		_hazards.remove_stat_modifiers_by_source(&"difficulty")
 		_hazards.set_dawn_auto_heal_hull(Difficulty.orbs(id, "dawn_auto_heal_hull", 1))
-		var hazard_mult: float = Difficulty.mult(id, "hazard_rate_mult")
-		if not is_equal_approx(hazard_mult, 1.0):
-			_hazards.set_stat_modifier(&"difficulty", &"spawn_rate_mult",
-				ModifierStack.Op.MULT, hazard_mult - 1.0)
+		_sync_difficulty_spawn_modifier()
 	if _ops != null and _ops.physics != null:
 		_ops.physics.set_sink_pressure_mult(Difficulty.mult(id, "sink_pressure_mult"))
 		if _flood != null:
 			_ops.physics.update_water(_flood.get_compartments(), _flood.get_stat_modifier_stack())
 	if _hud != null:
 		_hud.set_difficulty(id)
+	_sync_pump_group_context()
+
+
+func _sync_pump_group_context() -> void:
+	if _flood == null or voyage == null:
+		return
+	var day: int = _cycle.day_index if _cycle != null else 1
+	_flood.configure_pump_group_context(voyage.difficulty_id, voyage.climax(day), voyage.voyage_mode == "endless")
+	if _weather != null:
+		_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval(), voyage.difficulty_id)
 
 
 ## 主沙盒运行态由 CameraRig 统一接管视口适配与缩放，GridView 与 HazardManager 保持 1:1 世界坐标。
@@ -522,6 +556,8 @@ func _fit_view() -> void:
 
 
 func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
+	if _artworks != null:
+		_artworks.on_pre_phase_changed(new_phase, previous_phase)
 	if new_phase != GameCycle.Phase.DAY:
 		_clear_salvage_context()
 	if new_phase == GameCycle.Phase.NIGHT:
@@ -536,6 +572,50 @@ func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
 		_sync_voyage()
 		if _weather != null and _weather.is_active():
 			_weather.deactivate_night()
+		_sync_night_pressure_context()
+
+
+static func compute_solo_opening_spawn_mult(
+	diff_spawn_mult: float,
+	day: int,
+	companion_count: int,
+	m2_config: Dictionary
+) -> float:
+	if companion_count != 0 or diff_spawn_mult <= 1.0:
+		return diff_spawn_mult
+	var ramp_var: Variant = m2_config.get("solo_opening_ramp", {})
+	if not (ramp_var is Dictionary):
+		return diff_spawn_mult
+	var scales_var: Variant = (ramp_var as Dictionary).get("solo_opening_spawn_excess_scales", {})
+	if not (scales_var is Dictionary):
+		return diff_spawn_mult
+	var scales: Dictionary = scales_var as Dictionary
+	var key: String = str(day)
+	if not scales.has(key):
+		return diff_spawn_mult
+	var scale: float = float(scales[key])
+	return 1.0 + (diff_spawn_mult - 1.0) * scale
+
+
+func get_effective_diff_spawn_mult(diff_spawn_mult: float) -> float:
+	var day: int = _cycle.day_index if _cycle != null else 1
+	var companion_count: int = _crew.get_companion_count() if _crew != null else 0
+	return compute_solo_opening_spawn_mult(diff_spawn_mult, day, companion_count, _load_config())
+
+
+func is_solo_opening_ramp_active() -> bool:
+	var raw_mult: float = Difficulty.mult(voyage.difficulty_id, "hazard_rate_mult") if voyage != null else 1.0
+	return not is_equal_approx(get_effective_diff_spawn_mult(raw_mult), raw_mult)
+
+
+func _sync_difficulty_spawn_modifier() -> void:
+	if _hazards == null or voyage == null:
+		return
+	_hazards.remove_stat_modifiers_by_source(&"difficulty")
+	var hazard_mult: float = get_effective_diff_spawn_mult(Difficulty.mult(voyage.difficulty_id, "hazard_rate_mult"))
+	if not is_equal_approx(hazard_mult, 1.0):
+		_hazards.set_stat_modifier(&"difficulty", &"spawn_rate_mult",
+			ModifierStack.Op.MULT, hazard_mult - 1.0)
 
 
 func _get_deck_cell_count() -> int:
@@ -547,6 +627,7 @@ func _get_deck_cell_count() -> int:
 func _sync_night_pressure_context() -> void:
 	if _hazards == null:
 		return
+	_sync_difficulty_spawn_modifier()
 	var day: int = _cycle.day_index if _cycle != null else 1
 	var deck_cells: int = _get_deck_cell_count()
 	var companion_count: int = _crew.get_companion_count() if _crew != null else 0
@@ -556,9 +637,14 @@ func _sync_night_pressure_context() -> void:
 func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if _player == null or voyage.run_state != "running":
 		return
+	# 第 20 棒：离开白昼/入夜前先收起派遣条，避免跨阶段残留模态。
+	if new_phase != GameCycle.Phase.DAY and _is_crew_dispatch_open():
+		_hud.close_crew_dispatch()
 	if new_phase != GameCycle.Phase.NIGHT:
 		night_speed_mult = 1.0
 		_artwork_pause_snapshot = {}
+		_command_arm_kind = ""
+		_command_draft_summary = ""
 		set_night_paused(false)
 		_portal_overlay.clear_flashes()
 	if new_phase == GameCycle.Phase.NIGHT:
@@ -598,7 +684,8 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 				_economy.get_night_repair_scrap(),
 				_economy.get_night_repair_cap(),
 				_flood.dawn_drain_ratio(),
-				_dawn_flood_damage_actual
+				_dawn_flood_damage_actual,
+				_flood.get_last_dawn_drained_vol()
 			)
 		if previous_phase == GameCycle.Phase.NIGHT:
 			_evaluate_hazard_night_jade_reward()
@@ -611,17 +698,23 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if new_phase == GameCycle.Phase.DAY:
 		_player.settle_for_new_day()
 		var cur_day: int = _cycle.day_index if _cycle != null else 1
+		# 跨日顺序（SUMMARY → DAY，早于 day_started 自动存档）：先清空旧日 opened 与派遣记录 →
+		# 再抽天气并尝试打开黎明自动事件（新打开的黎明卡写入 opened_today 并随存档保存）→ 幂等初始化。
+		if _dispatch != null:
+			_dispatch.begin_day(cur_day)
+		if _event_system != null:
+			_event_system.on_day_started(cur_day)
 		if _weather != null:
 			_hud.peak_night = voyage.climax(cur_day)
 			_weather.draw_forecast(cur_day)
 			if next_weather != &"":
 				_weather.override_forecast(next_weather)
-		if _event_system != null:
-			_event_system.on_day_started(cur_day)
-			if _auto_day_events_enabled and previous_phase == GameCycle.Phase.SUMMARY:
-				_event_system.try_trigger_day_start(build_event_context())
-				_sync_modal_pause_state()
+		if _event_system != null and _auto_day_events_enabled and previous_phase == GameCycle.Phase.SUMMARY:
+			_event_system.try_trigger_day_start(build_event_context())
+			_sync_modal_pause_state()
 		_reset_day_actions_for_new_day()
+		if _hud != null:
+			_hud.refresh_crew_strip()
 	_refresh_highlight()
 
 
@@ -651,6 +744,27 @@ func is_event_modal_open() -> bool:
 		or (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition
 
 
+## 第 20 棒：白昼船员派遣条是否展开（独立模态，不计入事件模态，避免自我阻塞派遣提交）。
+func _is_crew_dispatch_open() -> bool:
+	return _hud != null and _hud.has_method("is_crew_dispatch_open") and bool(_hud.call("is_crew_dispatch_open"))
+
+
+func is_crew_dispatch_open() -> bool:
+	return _is_crew_dispatch_open()
+
+
+func is_dispatch_open() -> bool:
+	return _is_crew_dispatch_open()
+
+
+## 公开关闭钩子（导航菜单 / 读档前调用）：派遣条开启时收起并返回 true。
+func close_crew_dispatch_if_open() -> bool:
+	if not _is_crew_dispatch_open():
+		return false
+	_hud.close_crew_dispatch()
+	return true
+
+
 ## 世界悬停卡唯一阻塞真源：账本/事件/名作图鉴/航行菜单/招募进化/夜结战报/结算页/
 ## 建造抽屉或其他模态 overlay 任一开启即阻塞世界悬停，关闭后自动恢复。
 func is_world_hover_blocked() -> bool:
@@ -672,6 +786,8 @@ func is_world_hover_blocked() -> bool:
 		return true
 	if _hud != null and _hud.has_method("is_hover_blocking_overlay_open") and bool(_hud.call("is_hover_blocking_overlay_open")):
 		return true
+	if _is_crew_dispatch_open():
+		return true
 	return false
 
 
@@ -681,6 +797,8 @@ func is_aux_hover_blocked() -> bool:
 	if voyage.run_state != "running":
 		return true
 	if _is_guide_open():
+		return true
+	if _is_crew_dispatch_open():
 		return true
 	if _navigation_blocked:
 		return true
@@ -725,14 +843,71 @@ func _on_gameplay_guide_toggled(_open: bool) -> void:
 
 
 func get_effective_sim_dt(delta: float) -> float:
-	if voyage.run_state != "running" or is_event_modal_open() or _is_guide_open() or night_paused or _navigation_blocked:
+	if voyage.run_state != "running" or is_event_modal_open() or _is_guide_open() or _is_crew_dispatch_open() or night_paused or _navigation_blocked:
 		return 0.0
 	return maxf(delta, 0.0) * (night_speed_mult if _cycle.phase == GameCycle.Phase.NIGHT else 1.0)
 
 
 func _on_event_modal_opened(_event_id: StringName, _card_data: Dictionary) -> void:
+	# 探查成功打开的见闻弹窗置顶：自动收起派遣条（若仍展开）。
+	if _is_crew_dispatch_open():
+		_hud.close_crew_dispatch()
 	if _salvage_context_event_id != &"" and _event_id != _salvage_context_event_id:
 		_clear_salvage_context()
+	_sync_modal_pause_state()
+
+
+# —— 第 20 棒：白昼船员派遣 ——
+
+
+func _can_crew_dispatch_now() -> bool:
+	if voyage.run_state != "running" or restoring:
+		return false
+	if _cycle == null or _cycle.phase != GameCycle.Phase.DAY:
+		return false
+	if _navigation_blocked:
+		return false
+	return not is_event_modal_open()
+
+
+func _on_crew_dispatch_toggled(open: bool) -> void:
+	if open:
+		# 打开派遣条前：完整退出建造/搬移工具（含 MOVE_PICK）、清空 stroke、收起冲突抽屉/账本。
+		if _controller != null:
+			_controller.cancel_tool()
+			if _controller.stroke != null:
+				_controller.stroke.clear()
+		if _hud != null and _hud.has_method("set_build_tab"):
+			_hud.set_build_tab("normal")
+		if _ledger != null and _ledger.has_method("is_expanded") and bool(_ledger.call("is_expanded")):
+			if _ledger.has_method("set_expanded"):
+				_ledger.call("set_expanded", false)
+	_refresh_day_actions_ui()
+	_sync_modal_pause_state()
+	_refresh_world_hover_block_state()
+
+
+func _on_crew_dispatch_requested(crew_id: StringName, station_id: StringName) -> void:
+	if _dispatch == null or _hud == null:
+		return
+	if not _can_crew_dispatch_now():
+		_hud.show_crew_dispatch_feedback("当前无法派遣（仅白昼且无其他弹窗时可用）", false)
+		return
+	var result: Dictionary = _dispatch.try_dispatch(crew_id, station_id)
+	var ok: bool = bool(result.get("ok", false))
+	var message: String = str(result.get("message", ""))
+	if not ok:
+		_hud.show_crew_dispatch_feedback(message, false)
+		_hud.refresh_crew_dispatch(false)
+		return
+	# 探查成功打开故事：事件模态置顶，派遣条自动关闭（在 _on_event_modal_opened 中已收起）。
+	if bool(result.get("opened_event", false)):
+		close_crew_dispatch_if_open()
+	else:
+		_hud.show_crew_dispatch_feedback(message, true)
+		_hud.refresh_crew_dispatch(true)
+	_refresh_day_actions_ui()
+	_refresh_world_hover_block_state()
 	_sync_modal_pause_state()
 
 
@@ -777,8 +952,9 @@ func _artwork_pause_lock_active() -> bool:
 
 func _sync_modal_pause_state() -> void:
 	var guide_open: bool = _is_guide_open()
-	var modal_open: bool = is_event_modal_open() or guide_open
-	var other_modal_block: bool = blueprints.visible or guide_open or (_event_system != null and _event_system.is_modal_open())
+	var dispatch_open: bool = _is_crew_dispatch_open()
+	var modal_open: bool = is_event_modal_open() or guide_open or dispatch_open
+	var other_modal_block: bool = blueprints.visible or guide_open or dispatch_open or (_event_system != null and _event_system.is_modal_open())
 	var artwork_active: bool = _artwork_pause_lock_active() and not other_modal_block \
 		and not _navigation_blocked and voyage.run_state == "running"
 	if artwork_active:
@@ -829,6 +1005,9 @@ func _process(delta: float) -> void:
 	if voyage.run_state != "running":
 		return
 	var sim_dt: float = get_effective_sim_dt(delta)
+	if _hud != null:
+		_hud.advance_structured_warnings(sim_dt)
+		_hud.refresh_command_bar()
 	if sim_dt <= 0.0:
 		_sync_modal_pause_state()
 		return
@@ -851,7 +1030,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if is_event_modal_open():
+	if is_event_modal_open() or _is_crew_dispatch_open():
 		if is_inside_tree() and get_viewport() != null:
 			get_viewport().set_input_as_handled()
 		return
@@ -876,6 +1055,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if key_event.ctrl_pressed or key_event.meta_pressed or key_event.alt_pressed:
 		return
+	if _cycle.phase == GameCycle.Phase.NIGHT and key_event.keycode in [KEY_1, KEY_2]:
+		if key_event.keycode == KEY_1:
+			on_command_focus_button_pressed()
+		else:
+			on_command_power_button_pressed()
+		if is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
+		return
 	if _cycle.phase == GameCycle.Phase.NIGHT and key_event.keycode in [KEY_SPACE, KEY_F]:
 		feedback.toggle(key_event.keycode)
 		get_viewport().set_input_as_handled()
@@ -887,7 +1074,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_companion_recruited(card_id: StringName, _display_name: String) -> void:
+	_sync_night_pressure_context()
 	_hud.refresh_special_furniture_buttons()
+	# 第 20 棒：新同伴登船后立即刷新「船员派遣」入口可用态（不再受 0 同伴禁用限制）。
+	_refresh_day_actions_ui()
 	if _crew == null or _crew_layer == null or _grid == null:
 		return
 	if _companion_actors.has(card_id):
@@ -1031,7 +1221,8 @@ func _reset_day_actions_for_new_day() -> void:
 
 func _refresh_day_actions_ui() -> void:
 	if _hud != null:
-		_hud.refresh_day_actions(_day_ap_remaining, _day_ap_max, _prayed_today, is_event_modal_open())
+		var dispatch_available: bool = _crew != null and _crew.get_companion_count() > 0
+		_hud.refresh_day_actions(_day_ap_remaining, _day_ap_max, _prayed_today, is_event_modal_open(), dispatch_available)
 
 
 func get_day_ap_remaining() -> int:
@@ -1123,8 +1314,6 @@ func _apply_prayer_buffs() -> void:
 func _on_compartment_topology_changed(_compartment_count: int) -> void:
 	if _prayed_today:
 		_apply_prayer_buffs()
-	if _artworks != null and not restoring:
-		_artworks.on_topology_changed()
 
 
 func _evaluate_hazard_night_jade_reward() -> void:
@@ -1338,7 +1527,7 @@ func get_artwork_modal() -> ArtworkModal:
 
 
 func _is_artwork_interaction_blocked() -> bool:
-	return is_event_modal_open() or _navigation_blocked or voyage.run_state != "running"
+	return is_event_modal_open() or _navigation_blocked or voyage.run_state != "running" or _command_arm_kind != ""
 
 
 func _on_artwork_frame_clicked(occupant_id: int) -> void:
@@ -1495,8 +1684,24 @@ func refill_ap() -> void:
 
 
 func set_night_paused(value: bool) -> void:
-	night_paused = value and _cycle.phase == GameCycle.Phase.NIGHT
+	var was_paused := night_paused
+	var target_paused := value and _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT and voyage.run_state == "running"
+	if was_paused and not target_paused and _crew != null and _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT:
+		var st: Dictionary = _crew.get_emergency_command_status()
+		var draft_dict: Dictionary = st.get("draft", {}) as Dictionary
+		if not draft_dict.is_empty():
+			var res := _crew.commit_emergency_command_draft()
+			_command_draft_summary = ""
+			if bool(res.get("ok", false)):
+				_command_arm_kind = ""
+				_hud.show_command_feedback(str(res.get("message", "应急指挥已生效")), true)
+			else:
+				_crew.cancel_emergency_command_draft()
+				_hud.show_command_feedback(str(res.get("message", "暂存指挥未能提交")), false)
+	night_paused = target_paused
 	_sync_modal_pause_state()
+	if _hud != null:
+		_hud.refresh_command_bar()
 
 
 func select_next_weather(id: StringName) -> void:
@@ -1529,10 +1734,14 @@ func export_state() -> Dictionary:
 		"start_hull": _night_start_hull, "surged": _flood.export_surged_windows(),
 		"night_stats": feedback.export_stats(), "night_speed": night_speed_mult,
 		"paused": night_paused, "next_weather": String(next_weather),
+		"day_dispatch": _dispatch.export_state() if _dispatch != null else {},
+		"emergency_command": _crew.export_emergency_command_state() if _crew != null else {},
 		"artworks": _artworks.export_state() if _artworks != null else {}}
 
 
 func import_state(data: Dictionary) -> bool:
+	if _is_crew_dispatch_open():
+		_hud.close_crew_dispatch()
 	if is_event_modal_open() or data.get("version") != 1:
 		return false
 	for key: String in ["ship", "cycle", "crew", "weather", "events", "actions", "hazards", "player"]:
@@ -1592,7 +1801,20 @@ func import_state(data: Dictionary) -> bool:
 	_flood.set_leak_spawn_surge_suppressed(false)
 	_crew.set_phase(_cycle.phase)
 	_event_system.import_state(data.events)
-	_crew.import_state(data.crew)
+	var crew_import_data: Dictionary = (data.crew as Dictionary).duplicate(true)
+	if data.has("emergency_command") and data.get("emergency_command") is Dictionary and not (data.get("emergency_command") as Dictionary).is_empty():
+		crew_import_data["emergency_command"] = data.get("emergency_command")
+	_crew.import_state(crew_import_data)
+	_command_arm_kind = ""
+	var cmd_st_after: Dictionary = _crew.get_emergency_command_status()
+	var imported_draft: Dictionary = cmd_st_after.get("draft", {}) as Dictionary
+	_command_draft_summary = ("预计调动 %d 人" % int(imported_draft.get("estimated_count", 0))) if not imported_draft.is_empty() else ""
+	# 第 20 棒：读档恢复当日派遣审计记录（不重发收益；旧档缺失 day_dispatch 时无效果）。
+	if _dispatch != null:
+		_dispatch.set_run_seed(run_seed)
+		_dispatch.begin_day(_cycle.day_index)
+		var dd_var: Variant = data.get("day_dispatch", {})
+		_dispatch.import_state(dd_var as Dictionary if dd_var is Dictionary else {})
 	if _cycle.phase == GameCycle.Phase.DAY:
 		_player.set_active(false)
 		_player.set_day_controllable(true)
@@ -1606,10 +1828,13 @@ func import_state(data: Dictionary) -> bool:
 	if not data.ship.grid.has("platform_edges") and not _player.is_moving():
 		_player.settle_for_new_day()
 	_hud.refresh_crew_strip()
+	if _hud.has_method("mark_dispatch_hint_done"):
+		_hud.call("mark_dispatch_hint_done", _crew.get_companion_count() > 0)
 	refresh_roster()
 	_sync_night_pressure_context()
 	_sync_voyage()
 	_hud.refresh_loaded_phase(data.report)
+	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval(), voyage.difficulty_id)
 	_weather.import_state(data.weather)
 	_night_start_hull = int(data.start_hull)
 	next_weather = StringName(data.next_weather)
@@ -1673,6 +1898,7 @@ func _sync_voyage() -> void:
 	_hazards.set_finale_or_endless_cap_active(voyage.finale(day) or (voyage.voyage_mode == "endless" and day > voyage.target()))
 	_hazard_jade_reward_cfg.day_interval = voyage.interval()
 	_weather.configure_jade_reward(_hazard_jade_reward_cfg)
+	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval(), voyage.difficulty_id)
 	_hud.peak_night = voyage.climax(day)
 	_hud.voyage_title = ""
 	if voyage.finale(day):
@@ -1682,9 +1908,14 @@ func _sync_voyage() -> void:
 	# MULT 接收相对增量。普通夜不注册空修饰器。
 	if night and voyage.pressure(day) != 1.0:
 		_hazards.set_stat_modifier(&"voyage", &"spawn_rate_multiplier", ModifierStack.Op.MULT, voyage.pressure(day) - 1.0)
+	_sync_pump_group_context()
 
 
 func _finish(state: String, reason: String) -> void:
+	_command_arm_kind = ""
+	_command_draft_summary = ""
+	if _crew != null:
+		_crew.clear_emergency_commands()
 	voyage.run_state = state
 	voyage.end_reason = reason
 	_set_frozen(true)
@@ -1696,6 +1927,8 @@ func _set_frozen(frozen: bool) -> void:
 	_event_system.voyage_frozen = frozen
 	_hud.voyage_frozen = frozen
 	_sync_navigation_process()
+	# 第 19 棒：冻结会停用本节点 _process()，必须同步主动切换 BGM 槽位，否则终局永远停在 night 槽。
+	_sync_bgm_slot()
 	if frozen:
 		_sync_modal_pause_state()
 		_cycle.stop()
@@ -1724,6 +1957,7 @@ func set_navigation_blocked(blocked: bool) -> void:
 	_navigation_blocked = blocked
 	_sync_modal_pause_state()
 	_sync_navigation_process()
+	_sync_bgm_slot()
 	if blocked:
 		voyage_ui.curtain.hide()
 	elif voyage.run_state != "running":
@@ -1735,11 +1969,24 @@ func _sync_navigation_process() -> void:
 
 
 func cancel_active_tool() -> bool:
+	if cancel_command_selection():
+		return true
+	# 第 20 棒：Esc 优先收起白昼派遣条，不穿透打开导航菜单。
+	if close_crew_dispatch_if_open():
+		return true
 	if debug_panel != null and debug_panel.tool != debug_panel.Tool.NONE:
 		debug_panel.toggle_tool(debug_panel.Tool.NONE)
 		return true
 	if _controller.get_mode() == BuildController.BuildMode.NONE:
 		return false
+	# 第 19 棒：[M] 搬移态按 Esc 优先取消拿起（退回 MOVE_PICK），再按一次才退出搬移工具。
+	if _controller.get_mode() == BuildController.BuildMode.MOVE:
+		if _controller.is_move_placing():
+			_controller.cancel_move_preview()
+			return true
+		if _controller.get_move_state() == BuildController.MoveState.MOVE_PICK:
+			_controller.cancel_tool()
+			return true
 	_controller.cancel_tool()
 	return true
 
@@ -1759,3 +2006,194 @@ func debug_final_day() -> void:
 	_cycle.day_index = voyage.target()
 	_cycle._enter_phase(GameCycle.Phase.DAY, 0.0)
 	session.debug_jumping = false
+
+
+# —————————————————————— 第 21b 棒：可暂停应急指挥公开接口 ——————————————————————
+
+func get_emergency_command_status() -> Dictionary:
+	return _crew.get_emergency_command_status() if _crew != null else {}
+
+
+func get_emergency_command_members() -> Array[String]:
+	return _crew.get_emergency_command_members() if _crew != null else []
+
+
+func preview_emergency_command(kind: String, target: Variant = null) -> Dictionary:
+	return _crew.preview_emergency_command(kind, target) if _crew != null else {"ok": false, "estimated_count": 0}
+
+
+func export_emergency_command_state() -> Dictionary:
+	return _crew.export_emergency_command_state() if _crew != null else {}
+
+
+func import_emergency_command_state(data: Dictionary) -> void:
+	if _crew != null:
+		_crew.import_emergency_command_state(data)
+
+
+func request_emergency_command(kind: String, target: Variant = null) -> Dictionary:
+	if _cycle == null or _cycle.phase != GameCycle.Phase.NIGHT or voyage.run_state != "running":
+		var rej := {"ok": false, "committed": false, "staged": false, "message": "应急指挥只能在夜间航程进行中下达"}
+		if _hud != null:
+			_hud.show_command_feedback(str(rej["message"]), false)
+		return rej
+	if is_event_modal_open() or _navigation_blocked:
+		var rej_modal := {"ok": false, "committed": false, "staged": false, "message": "请先关闭当前弹窗或菜单再下达应急指挥"}
+		_hud.show_command_feedback(str(rej_modal["message"]), false)
+		return rej_modal
+	var is_paused_cmd := night_paused
+	var res := _crew.submit_emergency_command(kind, target, is_paused_cmd)
+	if bool(res.get("ok", false)):
+		if is_paused_cmd:
+			_command_draft_summary = "预计调动 %d 人" % int(res.get("estimated_count", 0))
+		else:
+			_command_arm_kind = ""
+			_command_draft_summary = ""
+	_hud.show_command_feedback(str(res.get("message", "")), bool(res.get("ok", false)))
+	_hud.refresh_command_bar()
+	return res
+
+
+func issue_emergency_command(kind: String, target: Variant = null) -> Dictionary:
+	return request_emergency_command(kind, target)
+
+
+func arm_emergency_command(kind: String = "focus") -> bool:
+	var k := kind.strip_edges().to_lower()
+	if k in ["focus_rescue", "rescue"]:
+		k = "focus"
+	if k != "focus":
+		var direct := request_emergency_command(kind)
+		return bool(direct.get("ok", false))
+	if _cycle == null or _cycle.phase != GameCycle.Phase.NIGHT or voyage.run_state != "running":
+		_hud.show_command_feedback("重点抢险只能在夜间选舱下达", false)
+		return false
+	if _command_arm_kind == "focus":
+		cancel_command_selection()
+		return false
+	_command_arm_kind = "focus"
+	_crew.cancel_emergency_command_draft()
+	_command_draft_summary = ""
+	_controller.cancel_tool()
+	_hud.show_command_feedback("点击舱室格或舷窗选择抢险目标；右键或 Esc 取消选舱", true)
+	_hud.refresh_command_bar()
+	return true
+
+
+func cancel_command_selection() -> bool:
+	var has_draft := false
+	if _crew != null:
+		has_draft = not ((_crew.get_emergency_command_status().get("draft", {}) as Dictionary).is_empty())
+	if _command_arm_kind == "" and not has_draft:
+		return false
+	_command_arm_kind = ""
+	_command_draft_summary = ""
+	if _crew != null:
+		_crew.cancel_emergency_command_draft()
+	_hud.show_command_feedback("已取消应急选舱/草案", true, 2.5)
+	_hud.refresh_command_bar()
+	return true
+
+
+func on_command_focus_button_pressed() -> void:
+	arm_emergency_command("focus")
+
+
+func on_command_power_button_pressed() -> void:
+	request_emergency_command("power", null)
+
+
+func confirm_command_target(target: Variant) -> Dictionary:
+	if target is Dictionary:
+		return request_emergency_command("focus", target)
+	var cell := Vector2i(int(target.x), int(target.y)) if target is Vector2i else Vector2i(-1, -1)
+	if target is Array and (target as Array).size() >= 2:
+		cell = Vector2i(int(target[0]), int(target[1]))
+	if _flood == null or cell.x < 0 or _grid == null or not _grid.is_in_bounds(cell):
+		var bad := {"ok": false, "message": "该位置不在船体分舱内，未消耗次数"}
+		_hud.show_command_feedback(str(bad["message"]), false)
+		return bad
+	var comp := _flood.resolve_compartment_for_cell(cell)
+	if comp == null:
+		var bad_comp := {"ok": false, "message": "该位置没有关联水密分舱，未消耗次数"}
+		_hud.show_command_feedback(str(bad_comp["message"]), false)
+		return bad_comp
+	return request_emergency_command("focus", {"compartment_id": comp.id, "cell": cell})
+
+
+func select_command_target_at_screen(screen_point: Vector2) -> Dictionary:
+	if _controller == null:
+		return {"ok": false, "message": "建造拾取器未就绪"}
+	var cell: Vector2i = _controller.pick_target(screen_point)
+	return confirm_command_target(cell)
+
+
+func get_command_highlight_info() -> Dictionary:
+	return _crew.get_command_highlight_info() if _crew != null else {}
+
+
+func get_sea_command_overlay() -> Node2D:
+	return _sea_command_overlay
+
+
+func is_command_selection_armed() -> bool:
+	return _command_arm_kind != ""
+
+
+## 鼠标位置是否落在可见 HUD/模态 GUI 控件（MOUSE_FILTER_STOP）上；武装选舱不得吞掉按钮点击。
+func is_screen_point_over_gui(screen_point: Vector2) -> bool:
+	if _hud != null and is_instance_valid(_hud) and _contains_gui_stop_at(_hud, screen_point):
+		return true
+	var hovered := get_viewport().gui_get_hovered_control() if is_inside_tree() and get_viewport() != null else null
+	if hovered != null and is_instance_valid(hovered) and hovered.is_visible_in_tree() and hovered.mouse_filter == Control.MOUSE_FILTER_STOP:
+		if hovered.get_global_rect().has_point(screen_point):
+			return true
+	return false
+
+
+func _contains_gui_stop_at(node: Node, screen_point: Vector2) -> bool:
+	if node is Control:
+		var c := node as Control
+		if not c.is_visible_in_tree():
+			return false
+		if c.mouse_filter == Control.MOUSE_FILTER_STOP and c.get_global_rect().has_point(screen_point):
+			return true
+	for child: Node in node.get_children():
+		if _contains_gui_stop_at(child, screen_point):
+			return true
+	return false
+
+
+func _handle_command_input(event: InputEvent) -> bool:
+	if _cycle == null or _cycle.phase != GameCycle.Phase.NIGHT or voyage.run_state != "running":
+		return false
+	if is_event_modal_open() or _navigation_blocked:
+		return false
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if not ke.pressed or ke.echo or ke.ctrl_pressed or ke.meta_pressed or ke.alt_pressed:
+			return false
+		if ke.keycode == KEY_1:
+			on_command_focus_button_pressed()
+			return true
+		if ke.keycode == KEY_2:
+			on_command_power_button_pressed()
+			return true
+		if ke.keycode == KEY_ESCAPE and (_command_arm_kind != "" or not (get_emergency_command_status().get("draft", {}) as Dictionary).is_empty()):
+			cancel_active_tool()
+			return true
+		return false
+	if _command_arm_kind == "" or not (event is InputEventMouseButton):
+		return false
+	var mb := event as InputEventMouseButton
+	if not mb.pressed:
+		return false
+	if mb.button_index == MOUSE_BUTTON_RIGHT:
+		cancel_active_tool()
+		return true
+	if mb.button_index == MOUSE_BUTTON_LEFT:
+		if is_screen_point_over_gui(mb.position):
+			return false
+		select_command_target_at_screen(mb.position)
+		return true
+	return false

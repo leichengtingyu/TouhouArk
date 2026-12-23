@@ -80,6 +80,8 @@ func _connect_signals() -> void:
 		EventBus.grid_changed.connect(refresh)
 	if _artworks != null and not _artworks.mounts_changed.is_connected(refresh):
 		_artworks.mounts_changed.connect(refresh)
+	if _artworks != null and not _artworks.spatial_state_changed.is_connected(refresh):
+		_artworks.spatial_state_changed.connect(refresh)
 
 
 func _disconnect_signals() -> void:
@@ -87,6 +89,8 @@ func _disconnect_signals() -> void:
 		EventBus.grid_changed.disconnect(refresh)
 	if _artworks != null and is_instance_valid(_artworks) and _artworks.mounts_changed.is_connected(refresh):
 		_artworks.mounts_changed.disconnect(refresh)
+	if _artworks != null and is_instance_valid(_artworks) and _artworks.spatial_state_changed.is_connected(refresh):
+		_artworks.spatial_state_changed.disconnect(refresh)
 
 
 ## 重建装饰框条目缓存：每座 art_frame 的 2×1 网格矩形、挂载作品与已加载贴图。
@@ -117,6 +121,8 @@ func refresh() -> void:
 				"card": card,
 				"image_path": image_path,
 				"texture": texture,
+				"wet": _artworks != null and _artworks.is_frame_wet(occ.id),
+				"warning": _artworks != null and _artworks.is_frame_warning(occ.id),
 				"has_art": has_art,
 			})
 	queue_redraw()
@@ -291,6 +297,62 @@ func _draw() -> void:
 			draw_texture_rect(op.get("texture", null) as Texture2D, op.get("rect", Rect2()) as Rect2, false)
 		elif str(op.get("kind", "")) == "procedural_frame":
 			_draw_procedural_frame(op.get("entry", {}) as Dictionary)
+	_draw_wet_state_overlays()
+
+
+## 纯矢量湿态/预警叠加计划（独立于 build_draw_ops，绝不改变原绘制条数、顺序、Z 或纹理缓存）。
+func build_wet_draw_ops() -> Array[Dictionary]:
+	var ops: Array[Dictionary] = []
+	if _grid == null:
+		return ops
+	for entry: Dictionary in _frame_entries:
+		if str(entry.get("artwork_id", "")) == "":
+			continue
+		var opening: Rect2 = entry.get("opening_rect", Rect2()) as Rect2
+		if opening.size.x <= 2.0 or opening.size.y <= 2.0:
+			continue
+		if bool(entry.get("wet", false)):
+			ops.append({"kind": "wet_mist", "occupant_id": int(entry["occupant_id"]), "rect": opening, "color": Color(0.40, 0.52, 0.64, 0.48)})
+			for idx: int in range(2):
+				var y_base: float = opening.end.y - 6.0 - float(idx) * 6.0
+				var pts: PackedVector2Array = PackedVector2Array()
+				var segments: int = 8
+				for s: int in range(segments + 1):
+					var t: float = float(s) / float(segments)
+					var px: float = opening.position.x + 4.0 + t * maxf(0.0, opening.size.x - 8.0)
+					var py: float = y_base + sin(t * PI * 4.0 + float(idx) * 1.2) * 1.4
+					pts.append(Vector2(px, py))
+				ops.append({"kind": "wet_ripple", "occupant_id": int(entry["occupant_id"]), "points": pts, "color": Color(0.84, 0.92, 0.98, 0.88)})
+			# 右下角手绘水滴轮廓（纯矢量折线，不使用字体符号）。
+			var drop_c: Vector2 = Vector2(opening.end.x - 12.0, opening.end.y - 13.0)
+			var drop_pts: PackedVector2Array = PackedVector2Array([
+				drop_c + Vector2(0.0, -6.5),
+				drop_c + Vector2(3.2, -1.8),
+				drop_c + Vector2(4.2, 1.8),
+				drop_c + Vector2(2.2, 4.6),
+				drop_c + Vector2(-2.2, 4.6),
+				drop_c + Vector2(-4.2, 1.8),
+				drop_c + Vector2(-3.2, -1.8),
+				drop_c + Vector2(0.0, -6.5),
+			])
+			ops.append({"kind": "wet_drop", "occupant_id": int(entry["occupant_id"]), "points": drop_pts, "color": Color(0.86, 0.93, 1.0, 0.95)})
+		elif bool(entry.get("warning", false)):
+			ops.append({"kind": "warning_line", "occupant_id": int(entry["occupant_id"]), "rect": opening.grow(-1.0), "color": Color(0.96, 0.80, 0.45, 0.92)})
+	return ops
+
+
+func _draw_wet_state_overlays() -> void:
+	for op: Dictionary in build_wet_draw_ops():
+		var kind: String = str(op.get("kind", ""))
+		match kind:
+			"wet_mist":
+				draw_rect(op.get("rect", Rect2()) as Rect2, op.get("color", Color(0.4, 0.5, 0.6, 0.5)) as Color, true)
+			"warning_line":
+				draw_rect(op.get("rect", Rect2()) as Rect2, op.get("color", Color(1, 1, 1, 1)) as Color, false, 1.5)
+			"wet_ripple":
+				draw_polyline(op.get("points", PackedVector2Array()) as PackedVector2Array, op.get("color", Color(1, 1, 1, 1)) as Color, 1.5, true)
+			"wet_drop":
+				draw_polyline(op.get("points", PackedVector2Array()) as PackedVector2Array, op.get("color", Color(1, 1, 1, 1)) as Color, 1.4, true)
 
 
 ## 兜底程序化占位框：仅当 art_frame_2x1.png 缺失或加载失败时使用。

@@ -8,6 +8,7 @@ extends Control
 ## - 所有指标数值/修正来源明细复用 UkiyoRichLabel 语义上色。
 
 const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
+const SpatialRulesScript = preload("res://core/artwork_spatial_rules.gd")
 
 const REFRESH_INTERVAL_SEC: float = 0.25
 const GROUP_COUNT: int = 7
@@ -30,6 +31,8 @@ var _content_box: VBoxContainer = null
 var _cached_rows: Array[Dictionary] = []
 var _last_viewport_size: Vector2 = Vector2.ZERO
 var _last_toggle_top: float = -1.0
+var _night_reward_cache: Dictionary = {}
+var _spatial_rules_cfg: RefCounted = null
 
 
 func _init() -> void:
@@ -70,6 +73,7 @@ func _build_ui() -> void:
 	sb.content_margin_top = 8.0
 	sb.content_margin_bottom = 8.0
 	_panel.add_theme_stylebox_override("panel", sb)
+	_spatial_rules_cfg = null
 	add_child(_panel)
 
 	var outer_vbox := VBoxContainer.new()
@@ -115,19 +119,37 @@ func setup(host: Node) -> void:
 	_host = host
 	_layout_panel()
 	_connect_dirty_signals()
+	if _host != null:
+		var art_sys: Variant = _host.get("_artworks")
+		if art_sys != null:
+			if not art_sys.mounts_changed.is_connected(mark_dirty):
+				art_sys.mounts_changed.connect(mark_dirty)
+			if not art_sys.spatial_state_changed.is_connected(mark_dirty):
+				art_sys.spatial_state_changed.connect(mark_dirty)
 	mark_dirty()
 
 
+const DIRTY_SIGNAL_NAMES: Array[String] = [
+	"grid_changed", "phase_changed", "night_started", "day_started",
+	"scrap_changed", "spirit_jade_changed", "hull_changed",
+	"companion_recruited", "compartment_topology_changed", "flood_updated",
+]
+
+
 func _connect_dirty_signals() -> void:
-	for sig_name: String in [
-		"grid_changed", "phase_changed", "night_started", "day_started",
-		"scrap_changed", "spirit_jade_changed", "hull_changed",
-		"companion_recruited", "compartment_topology_changed",
-	]:
+	for sig_name: String in DIRTY_SIGNAL_NAMES:
 		if EventBus.has_signal(sig_name):
 			var sig: Signal = EventBus.get(sig_name)
 			if not sig.is_connected(mark_dirty):
 				sig.connect(mark_dirty)
+
+
+func _exit_tree() -> void:
+	for sig_name: String in DIRTY_SIGNAL_NAMES:
+		if EventBus.has_signal(sig_name):
+			var sig: Signal = EventBus.get(sig_name)
+			if sig.is_connected(mark_dirty):
+				sig.disconnect(mark_dirty)
 
 
 func mark_dirty(_a: Variant = null, _b: Variant = null, _c: Variant = null, _d: Variant = null) -> void:
@@ -185,6 +207,11 @@ func _compute_safe_toggle_top() -> float:
 		var wnr: Rect2 = warn_node.get_global_rect()
 		if wnr.size.y > 0.0:
 			base_top = maxf(base_top, wnr.end.y + 6.0)
+	var space_warn_node: Control = hud.get_node_or_null("SpaceWeatherWarningPanel") as Control
+	if space_warn_node != null and space_warn_node.is_visible_in_tree():
+		var swr: Rect2 = space_warn_node.get_global_rect()
+		if swr.size.y > 0.0:
+			base_top = maxf(base_top, swr.end.y + 6.0)
 	var weather_rect := Rect2()
 	if hud.has_method("is_weather_label_visible") and hud.has_method("get_weather_label_rect"):
 		if bool(hud.call("is_weather_label_visible")):
@@ -261,9 +288,15 @@ func _format_modifier_entries(stack: ModifierStack, key: StringName, base_val: f
 		var op: int = int(entry.get("op", ModifierStack.Op.ADD))
 		var val: float = float(entry.get("value", 0.0))
 		var prio: int = int(entry.get("priority", 0))
-		var op_str: String = "ADD" if op == ModifierStack.Op.ADD else ("MULT" if op == ModifierStack.Op.MULT else "OVERRIDE")
-		var val_str: String = "%+.2f" % val if op != ModifierStack.Op.OVERRIDE else "%.2f(p%d)" % [val, prio]
-		parts.append("%s %s %s" % [src_label, op_str, val_str])
+		var op_str: String = ""
+		if op == ModifierStack.Op.ADD:
+			op_str = "%+.2f" % val
+		elif op == ModifierStack.Op.MULT:
+			var pct: float = val * 100.0
+			op_str = ("%+.0f%%" % roundf(pct)) if absf(pct - roundf(pct)) <= 0.05 else ("%+.1f%%" % pct)
+		else:
+			op_str = "固定为 %.2f（优先级 %d）" % [val, prio]
+		parts.append("%s %s" % [src_label, op_str])
 	return "基础 %.2f -> %.2f | 来源：%s%s" % [base_val, effective_val, "；".join(parts), clamp_note]
 
 
@@ -271,6 +304,8 @@ func _display_source_name(source: String) -> String:
 	var src: String = source.strip_edges()
 	if src.is_empty():
 		return ""
+	if src.begins_with("ship_physics:support_shortfall"):
+		return "结构欠支"
 	if src.begins_with("furniture:"):
 		var parts: PackedStringArray = src.split(":")
 		var block_id: String = parts[2] if parts.size() >= 3 else ""
@@ -282,6 +317,39 @@ func _display_source_name(source: String) -> String:
 	if src.begins_with("art_frame:"):
 		var art_title: String = _mounted_artwork_title(src.substr(10))
 		return ("名作「%s」" % art_title) if not art_title.is_empty() else "装饰画框"
+	if src.begins_with("art_space:"):
+		var space_parts: PackedStringArray = src.split(":")
+		var rule_id: String = space_parts[2] if space_parts.size() >= 3 else ""
+		var cfg: RefCounted = _get_spatial_rules_cfg()
+		if cfg != null:
+			var rule: Dictionary = cfg.get_environment_rule_by_id(rule_id)
+			var rule_name: String = str(rule.get("name", "")).strip_edges()
+			if not rule_name.is_empty():
+				return rule_name
+		return "展厅效果"
+	if src.begins_with("art_resonance:"):
+		var res_parts: PackedStringArray = src.split(":")
+		var deck_text: String = res_parts[1] if res_parts.size() >= 2 else ""
+		if deck_text.is_valid_int():
+			var deck_idx: int = int(deck_text)
+			if deck_idx >= 0:
+				var res_name: String = ""
+				if _host != null:
+					var art_sys: Variant = _host.get("_artworks")
+					if art_sys != null and art_sys.has_method("get_deck_resonance_state"):
+						var st: Dictionary = art_sys.call("get_deck_resonance_state", deck_idx)
+						res_name = str(st.get("name", "")).strip_edges()
+				if res_name.is_empty():
+					var cfg2: RefCounted = _get_spatial_rules_cfg()
+					if cfg2 != null:
+						var rules_list: Array = cfg2.get_resonance_rules()
+						if not rules_list.is_empty():
+							res_name = str((rules_list[rules_list.size() - 1] as Dictionary).get("name", "")).strip_edges()
+				if not res_name.is_empty():
+					return "%d 层·%s" % [deck_idx + 1, res_name]
+		return "展厅效果"
+	if src.begins_with("art_"):
+		return "展厅效果"
 	if src.begins_with("weather:"):
 		var parts: PackedStringArray = src.split(":")
 		var weather_name: String = _weather_display_name(parts[1] if parts.size() >= 2 else "")
@@ -310,6 +378,14 @@ func _display_source_name(source: String) -> String:
 		"hull_status:critical":
 			return "船体重损"
 	return src
+
+
+func _get_spatial_rules_cfg() -> RefCounted:
+	if _spatial_rules_cfg == null:
+		var inst: RefCounted = SpatialRulesScript.new()
+		inst.load_from_file(SpatialRulesScript.DEFAULT_PATH)
+		_spatial_rules_cfg = inst
+	return _spatial_rules_cfg
 
 
 func _block_display_name(block_id: String) -> String:
@@ -433,7 +509,7 @@ func _collect_rows() -> Array[Dictionary]:
 	var hull_cur: int = hazards.get_hull() if hazards != null else 0
 	var hull_max: int = hazards.get_hull_max() if hazards != null else 0
 	rows.append({"group": "船体", "index": 1, "name": "船体 HP / 上限", "value": "%d / %d" % [hull_cur, hull_max],
-		"detail": "上限 clamp(4 + floor((列-4)/4), 4, 12)；过夜 +1 回血"})
+		"detail": "随甲板总列数增长，最低 4 点、最高 12 点；过夜恢复 1 点"})
 
 	var dmg_taken: float = hazards.shared_eval(1.0, &"hull_damage_taken_mult") if hazards != null else 1.0
 	var dmg_clamp: String = " [护栏生效：下限 0]" if dmg_taken < 0.0 else ""
@@ -455,15 +531,32 @@ func _collect_rows() -> Array[Dictionary]:
 	# ── 组 2：水密（6 行）──
 	var w_ratio: float = _host.water_ratio() if _host.has_method("water_ratio") else 0.0
 	var comps: Array = flood.get_compartments() if flood != null else []
-	rows.append({"group": "水密", "index": 5, "name": "全船水占比 / 舱数", "value": "%.1f%%（%d 舱）" % [w_ratio * 100.0, comps.size()],
-		"detail": "按格数加权计算"})
+	var ship_v_cur: float = flood.get_ship_water_volume() if flood != null else 0.0
+	var ship_v_max: float = flood.get_ship_water_capacity_vol() if flood != null else 0.0
+	rows.append({"group": "水密", "index": 5, "name": "全船水占比 / 储水格", "value": "%.1f%% · 当前 %.1f / 最大 %d 格" % [w_ratio * 100.0, ship_v_cur, int(round(ship_v_max))],
+		"detail": "实际全船积水占比（按储水格数加权）· 当前共 %d 舱" % comps.size()})
 
 	var leak_rate: float = flood.get_effective_leak_inflow_rate() if flood != null else 0.0
 	var min_leak: float = flood.get_min_effective_leak_inflow_rate() if flood != null else 1.375
 	var raw_leak: float = shared_stack.evaluate(2.5, &"leak_inflow_rate") if shared_stack != null else 2.5
-	var leak_clamp: String = " [护栏生效：下限 %.2f%%/s]" % min_leak if raw_leak < min_leak else ""
-	rows.append({"group": "水密", "index": 6, "name": "进水速率", "value": "%.2f %%/s" % leak_rate,
-		"detail": _format_modifier_entries(shared_stack, &"leak_inflow_rate", 2.5, leak_rate, leak_clamp)})
+	var leak_clamp: String = " [护栏生效：下限标定 %.2f]" % min_leak if raw_leak < min_leak else ""
+	var flow_dict: Dictionary = flood.get_ship_water_flows_vol_per_sec() if flood != null else {"in_vol": 0.0, "out_vol": 0.0, "net_vol": 0.0}
+	var in_g: float = float(flow_dict.get("in_vol", 0.0))
+	var out_g: float = float(flow_dict.get("out_vol", 0.0))
+	var net_g: float = float(flow_dict.get("net_vol", 0.0))
+	var base_hole_g: float = flood.get_ship_single_hole_base_vol_per_sec() if flood != null else 0.2
+	var eff_hole_g: float = flood.get_ship_single_hole_eff_vol_per_sec() if flood != null else 0.2
+	if absf(in_g) < 0.0005:
+		in_g = 0.0
+	if absf(out_g) < 0.0005:
+		out_g = 0.0
+	if absf(net_g) < 0.0005:
+		net_g = 0.0
+	var net_str: String = "0.00" if net_g == 0.0 else ("%+.2f" % net_g)
+	var rej_g: float = float(flow_dict.get("rejected_vol", 0.0))
+	var rej_txt: String = (" · 满舱拒收 %.2f 格/秒" % rej_g) if rej_g > 0.0005 else ""
+	rows.append({"group": "水密", "index": 6, "name": "连续进水 / 排水 / 净变化", "value": "进 +%.2f 格/秒 · 排 -%.2f 格/秒 · 净 %s 格/秒%s" % [in_g, out_g, net_str, rej_txt],
+		"detail": ("当前进排水已按各舱干湿/满舱边界计有效流量；单洞全船级标定（4 列 8 格标准舱）基础 %.2f 格/秒、当前 %.2f 格/秒；修饰器明细：" % [base_hole_g, eff_hole_g]) + _format_modifier_entries(shared_stack, &"leak_inflow_rate", 2.5, leak_rate, leak_clamp)})
 
 	var eff_pumps: int = 0
 	var red_pumps: int = 0
@@ -477,14 +570,43 @@ func _collect_rows() -> Array[Dictionary]:
 				eff_pumps += 1
 			if flood.power_status(cell) != "":
 				fault_pumps += 1
-	rows.append({"group": "水密", "index": 7, "name": "泵盘点", "value": "生效 %d / 待机 %d / 异常 %d" % [eff_pumps, red_pumps, fault_pumps],
-		"detail": "单舱生效泵上限 1 台"})
+	var rated_pump_g: float = float(flow_dict.get("rated_pump_vol", 0.0))
+	var design_load_d: float = flood.get_pump_design_load() if flood != null else 0.0
+	rows.append({"group": "水密", "index": 7, "name": "水泵运转", "value": "生效 %d / 待机 %d / 异常 %d · 水泵总功率 %d" % [eff_pumps, red_pumps, fault_pumps, roundi(design_load_d)],
+		"detail": "全船水泵总功率只计各舱生效泵（同舱冗余待机泵不计）；额定排水能力 %.2f 格/秒（仅能力参考，干舱泵实际排水为 0）" % rated_pump_g})
 
-	var raw_pump_eff: float = flood.get_stat(&"pump_efficiency", 1.0) if flood != null else 1.0
-	var pump_eff: float = flood.get_effective_pump_efficiency_multiplier() if flood != null else clampf(raw_pump_eff, 0.0, 1.55)
-	var pump_clamp: String = " [护栏生效：下限 0]" if raw_pump_eff < 0.0 else (" [护栏生效：上限 ×1.55]" if raw_pump_eff > 1.55 else "")
-	rows.append({"group": "水密", "index": 8, "name": "泵效乘区", "value": "×%.2f" % pump_eff,
-		"detail": _format_modifier_entries(shared_stack, &"pump_efficiency", 1.0, pump_eff, pump_clamp)})
+	var fac_summary: Dictionary = flood.get_effective_pump_facility_efficiency_summary() if flood != null else {"min_mult": 1.0, "max_mult": 1.0, "effective_pump_count": 0}
+	var fac_min: float = float(fac_summary.get("min_mult", 1.0))
+	var fac_max: float = float(fac_summary.get("max_mult", fac_min))
+	var fac_text: String = ("%s" % _format_pump_eff_pct(fac_min)) if absf(fac_max - fac_min) <= 0.0001 else ("%s–%s" % [_format_pump_eff_pct(fac_min), _format_pump_eff_pct(fac_max)])
+	var pump_clamp: String = "（已达设施增益上限 ×1.55）" if fac_max >= 1.55 - 0.0001 else ""
+	var div_mult: float = flood.get_pump_group_diversion_multiplier() if flood != null else 1.0
+	var final_min_pct := _format_pump_eff_pct(fac_min * div_mult)
+	var final_max_pct := _format_pump_eff_pct(fac_max * div_mult)
+	var final_text: String = final_min_pct if absf(fac_max - fac_min) <= 0.0001 else ("%s–%s" % [final_min_pct, final_max_pct])
+	var div_active: bool = flood.is_pump_group_diversion_active() if flood != null else false
+	var div_detail := ""
+	var is_night_now: bool = flood != null and flood.get_phase() == GameCycle.Phase.NIGHT
+	var diff_now: String = voyage.difficulty_id if voyage != null else "normal"
+	var day_now: int = cycle.day_index if cycle != null else 1
+	var diff_list_cfg: Array = physics.config.get("pump_group_load", {}).get("difficulty_ids", ["lunatic"]) if physics != null else ["lunatic"]
+	var is_calm_normal_night: bool = is_night_now and not diff_list_cfg.has(diff_now) and not (voyage != null and voyage.climax(day_now)) and (voyage == null or str(voyage.voyage_mode) != "endless")
+	if not div_active:
+		if is_calm_normal_night:
+			div_detail = "今夜海况平稳，水泵可全力运转（无高压夜船舷排水分流）"
+		elif not is_night_now:
+			div_detail = "白昼或非夜间阶段不触发船舷排水分流，水泵全力运转"
+		elif div_mult >= 0.9999:
+			div_detail = "当前水泵总功率未超过免分流额度，或处于豁免难度，船舷排水分流效率为 100%"
+		else:
+			div_detail = "当前未触发船舷排水分流，水泵全力运转"
+	elif div_mult >= 0.9999:
+		div_detail = "高压夜排水分流判定已激活，但水泵总功率未超过免分流线，分流效率仍为 100%"
+	else:
+		var free_draw_n: int = int(physics.config.get("pump_group_load", {}).get("free_power_draw", 4)) if physics != null else 4
+		div_detail = "风浪顶压船舷排水口，全船水泵总功率超过 %d 后会产生排水分流，每台泵效率按比例分摊；增设电源只解决供电不足，减少同时投入的水泵可提高单泵效率" % free_draw_n
+	rows.append({"group": "水密", "index": 8, "name": "抽水效率", "value": "设施增益 %s · 船舷排水分流效率 %.2f%% · 最终效率 %s" % [fac_text, div_mult * 100.0, final_text],
+		"detail": "%s；设施增益按各舱生效泵全局/楼层/分舱泵效汇总（上限 ×1.55）%s，最终效率为设施增益与船舷排水分流 G 的乘积" % [div_detail, pump_clamp]})
 
 	var dawn_drain: float = flood.dawn_drain_ratio() if flood != null else 0.6
 	rows.append({"group": "水密", "index": 9, "name": "黎明排水比 / 泡水伤", "value": "%.0f%% / 1 点" % (dawn_drain * 100.0),
@@ -492,9 +614,13 @@ func _collect_rows() -> Array[Dictionary]:
 
 	var tier_label: String = str(physics.tier.label) if physics != null else "常态"
 	var load_ratio: float = float(physics.load_ratio) if physics != null else 0.0
-	var flood_frac: float = float(physics.flood_fraction) if physics != null else 0.0
-	rows.append({"group": "水密", "index": 10, "name": "吃水档 / 载荷比", "value": "%s（%.0f%% / 进水 %.0f%%）" % [tier_label, load_ratio * 100.0, flood_frac * 100.0],
-		"detail": "换档改变底舱漏率乘区"})
+	var dry_draft_r: float = float(physics.dry_draft_ratio) if physics != null else 0.0
+	var stab_lbl: String = physics.get_stability_label() if physics != null else "重心平稳"
+	rows.append({"group": "水密", "index": 10, "name": "吃水档与重心", "value": "%s（吃水载荷 %.1f%%）· 干船吃水 %.1f%% · %s" % [tier_label, load_ratio * 100.0, dry_draft_r * 100.0, stab_lbl],
+		"detail": "船体干重 %.1f / 底层浮力 %.1f（余量 %.1f）；区别于第 5 行真实积水占比，换档改变底舱漏率 · %s" % [
+			physics.get_dry_weight() if physics != null else 0.0, physics.get_reserve_buoyancy() if physics != null else 0.0,
+			physics.get_buoyancy_margin() if physics != null else 0.0,
+			physics.get_stability_advice() if physics != null else "保持重物靠下放"]})
 
 	# ── 组 3：电力（4 行）──
 	var trip_pct: float = flood.get_effective_power_trip_threshold_pct() if flood != null else 65.0
@@ -510,10 +636,11 @@ func _collect_rows() -> Array[Dictionary]:
 	rows.append({"group": "电力", "index": 12, "name": "延时 / 自动合闸 / 浪涌率", "value": "%.1fs / %d 次 / %.0f%%" % [maxf(trip_delay, 0.0), roundi(maxf(auto_reset, 0.0)), surge_pct * 100.0],
 		"detail": _format_modifier_entries(shared_stack, &"power_trip_delay_seconds", 0.0, maxf(trip_delay, 0.0))})
 
-	var reset_sec: float = CrewTraits.reset_seconds(null, Vector2i(-1, -1), flood, 1.2)
+	var reset_base: float = flood.get_value("breaker_reset_hold_sec") if flood != null else 1.2
+	var reset_sec: float = CrewTraits.reset_seconds(null, Vector2i(-1, -1), flood, reset_base)
 	var reset_clamp: String = " [护栏生效：下限 0.5s]" if reset_sec <= 0.5 else ""
 	rows.append({"group": "电力", "index": 13, "name": "合闸用时", "value": "%.2f s" % reset_sec,
-		"detail": _format_modifier_entries(shared_stack, &"crew.reset_seconds", 1.2, reset_sec, reset_clamp)})
+		"detail": _format_modifier_entries(shared_stack, &"crew.reset_seconds", reset_base, reset_sec, reset_clamp)})
 
 	var src_count: int = flood.get_sources().size() if flood != null else 0
 	var load_count: int = flood.get_load_cells().size() if flood != null else 0
@@ -526,11 +653,14 @@ func _collect_rows() -> Array[Dictionary]:
 	var max_act: int = hazards.get_max_active() if hazards != null else 4
 	var h_stack: ModifierStack = hazards.get_stat_modifier_stack() if hazards != null else null
 	var spawn_rate_mult: float = h_stack.evaluate(1.0, &"spawn_rate_mult") if h_stack != null else 1.0
-	var detail_15: String = _format_modifier_entries(h_stack, &"spawn_rate_mult", 1.0, spawn_rate_mult)
-	if detail_15.begins_with("基础 "):
-		detail_15 = "速率 " + detail_15.substr(3)
-	elif detail_15.begins_with("基础值 "):
-		detail_15 = "速率 " + detail_15.substr(4)
+	var profile_rate: float = float(hazards.get_current_pressure_profile().get("rate_multiplier", spawn_rate_mult)) if hazards != null else spawn_rate_mult
+	var detail_15: String = "速率 ×%.4f" % profile_rate
+	if _host != null and _host.has_method("is_solo_opening_ramp_active") and bool(_host.call("is_solo_opening_ramp_active")):
+		var raw_diff_rate: float = Difficulty.mult(str((_host.get("voyage") as Object).get("difficulty_id")), "hazard_rate_mult") if _host.get("voyage") != null else 1.0
+		detail_15 += " · 单人起坡（难度原值 ×%.2f）" % raw_diff_rate
+	var src_detail_15: String = _format_modifier_entries(h_stack, &"spawn_rate_mult", 1.0, spawn_rate_mult)
+	if not src_detail_15.contains("无外部修正"):
+		detail_15 += " · " + src_detail_15
 	rows.append({"group": "危机", "index": 15, "name": "灾害间隔 / 并发上限", "value": "%.2f s / %d" % [spawn_iv, max_act],
 		"detail": detail_15})
 
@@ -540,24 +670,50 @@ func _collect_rows() -> Array[Dictionary]:
 		"detail": "超时固定 -1 船体"})
 
 	var shortfall: Array = physics.support_shortfall_floors if physics != null else []
+	var s_rules: Dictionary = physics.get_support_config() if physics != null else {}
+	var hw_text: String = "%.1f" % float(s_rules.get("undersupported_hole_weight", 2.0))
+	var leak_pct: int = roundi(float(s_rules.get("undersupported_leak_inflow_mult", 0.25)) * 100.0)
+	var row17_detail: String = "3 层起每列需正下层支撑；补建龙骨柱可保持结构稳固"
+	if not shortfall.is_empty():
+		var floor_names: PackedStringArray = PackedStringArray()
+		for sf: Variant in shortfall:
+			floor_names.append("%d 层" % (int(sf) + 1))
+		row17_detail = "欠支楼层：%s · 破洞权重 ×%s · 破洞进水 +%d%%（补建龙骨柱可解除）" % ["、".join(floor_names), hw_text, leak_pct]
+		if shared_stack != null and physics != null:
+			var f0: int = int(shortfall[0])
+			var fkey: StringName = FloodSystem.floor_stat_key(FloodSystem.STAT_LEAK_INFLOW_RATE, f0)
+			row17_detail += "；" + _format_modifier_entries(shared_stack, fkey, 1.0, shared_stack.evaluate(1.0, fkey))
 	rows.append({"group": "危机", "index": 17, "name": "结构欠支", "value": "无欠支" if shortfall.is_empty() else "%d 层欠支" % shortfall.size(),
-		"detail": "3 层起每列需正下层支撑"})
+		"detail": row17_detail})
 
 	var weather_status: String = "晴朗"
+	var rain_active_card: bool = false
 	if weather != null:
-		var active_weather: Dictionary = weather.get_active_card()
-		if not active_weather.is_empty():
-			var active_name: String = str(active_weather.get("name", "")).strip_edges()
-			if not active_name.is_empty():
-				weather_status = active_name
-		if weather_status == "晴朗":
-			var forecast_weather: Dictionary = weather.get_forecast_card()
-			if not forecast_weather.is_empty():
-				var forecast_name: String = str(forecast_weather.get("name", "")).strip_edges()
-				if not forecast_name.is_empty():
-					weather_status = forecast_name
-	rows.append({"group": "危机", "index": 18, "name": "天气状态", "value": weather_status,
-		"detail": "巨浪第 4 夜准入；雷暴降低跳闸阈值"})
+		var use_active_set := weather.is_active()
+		var ids: Array[StringName] = weather.get_active_card_ids() if use_active_set else weather.get_forecast_card_ids()
+		var cards_eff: Array[Dictionary] = weather.get_active_effective_cards() if use_active_set else weather.get_forecast_effective_cards()
+		var names_parts := PackedStringArray()
+		for card_eff: Dictionary in cards_eff:
+			var nm_eff := str(card_eff.get("name", "")).strip_edges()
+			if nm_eff != "":
+				names_parts.append(nm_eff)
+			for chip_var: Variant in (card_eff.get("chips", []) as Array):
+				if chip_var is Dictionary and str((chip_var as Dictionary).get("type", "")) == "exposed_roof_inflow":
+					rain_active_card = true
+		if not names_parts.is_empty():
+			weather_status = "+".join(names_parts)
+		elif not ids.is_empty():
+			var single_card: Dictionary = weather.get_active_card() if use_active_set else weather.get_forecast_card()
+			weather_status = str(single_card.get("name", weather_status))
+	var row18_value := weather_status
+	var row18_detail := "巨浪第 4 夜准入；雷暴降低跳闸阈值"
+	if rain_active_card and flood != null:
+		var exposed_total: int = flood.get_total_exposed_roof_columns()
+		var rain_g_sec: float = flood.get_exposed_roof_rain_vol_per_sec()
+		row18_value = "%s · %d 列露天 · 预计每秒渗入 %.2f 格" % [weather_status, exposed_total, rain_g_sec]
+		row18_detail = "按各舱独立露天顶列计雨，同一列贯通多层只按顶层计一次；每露天列约 0.02 格/秒，全遮挡不进雨"
+	rows.append({"group": "危机", "index": 18, "name": "天气状态", "value": row18_value,
+		"detail": row18_detail})
 
 	# ── 组 5：经济（3 行）──
 	var scrap: int = economy.get_scrap() if economy != null else 0
@@ -570,9 +726,19 @@ func _collect_rows() -> Array[Dictionary]:
 	var raw_daily: float = economy.shared_eval(0.0, &"scrap_daily_bonus") if economy != null else 0.0
 	var daily_bonus: int = roundi(clampf(raw_daily, 0.0, SCRAP_DAILY_BONUS_MAX)) if is_finite(raw_daily) else 0
 	var est_repair: int = economy.get_night_repair_cap() if economy != null else 25
-	var est_total: int = roundi(float(est_repair + 15 + daily_bonus) * gain_mult)
-	rows.append({"group": "经济", "index": 20, "name": "今晚预期收入", "value": "约 +%d 废料" % est_total,
-		"detail": "修补封顶 %d + 过夜 15 + 日结 +%d × 产出 %.2f" % [est_repair, daily_bonus, gain_mult]})
+	if _night_reward_cache.is_empty():
+		_night_reward_cache = ConfigLoader.load_dict("res://data/m2_config.json").get("night_reward", {})
+	var survive_base: int = int(_night_reward_cache.get("survive_night", 15))
+	# 与 ScrapEconomy 实际入账口径一致：抢修单笔先乘产出取整、逐笔累计至封顶；只要单笔取整后为正即可修满封顶。
+	var per_repair_base: int = maxi(0, int(_night_reward_cache.get("per_repair", 5)))
+	var per_repair_net: int = maxi(0, roundi(float(per_repair_base) * gain_mult))
+	var repair_after: int = est_repair if per_repair_net > 0 else 0
+	var survive_after: int = maxi(0, roundi(float(survive_base) * gain_mult))
+	var daily_after: int = maxi(0, roundi(float(daily_bonus) * gain_mult)) if daily_bonus > 0 else 0
+	var est_total: int = repair_after + survive_after + daily_after
+	rows.append({"group": "经济", "index": 20, "name": "今晚收入上限", "value": "收入上限 %d 废料" % est_total,
+		"detail": "维修单笔 %d 乘产出倍率 %.2f 取整为 %d，逐笔累计至 %d 封顶（计入 %d）+ 过夜奖励乘产出（%d）+ 日结额外乘产出（%d）；白昼派遣收益不并入夜间上限" % [
+			per_repair_base, gain_mult, per_repair_net, est_repair, repair_after, survive_after, daily_after]})
 
 	var raw_cost: float = economy.shared_eval(1.0, &"scrap_cost_mult") if economy != null else 1.0
 	var cost_mult: float = maxf(raw_cost, SCRAP_COST_MULT_MIN) if is_finite(raw_cost) else 1.0
@@ -617,8 +783,21 @@ func _collect_rows() -> Array[Dictionary]:
 			var active_mounts: Variant = artworks.call("get_active_mounts")
 			if active_mounts is Dictionary:
 				mounted_count = (active_mounts as Dictionary).size()
+	var wet_count: int = 0
+	if artworks != null and artworks.has_method("get_wet_count"):
+		wet_count = int(artworks.call("get_wet_count"))
+	var eff_count: int = maxi(0, mounted_count - wet_count)
+	var row25_detail: String = "专武每船限 1；画框上限 3；生效 %d 幅 / 进水暂停 %d 幅" % [eff_count, wet_count]
+	var active_res_names: PackedStringArray = PackedStringArray()
+	if artworks != null and artworks.has_method("get_active_deck_resonances"):
+		for r_info: Dictionary in artworks.call("get_active_deck_resonances") as Array:
+			var rname: String = str(r_info.get("name", "")).strip_edges()
+			if not rname.is_empty() and not active_res_names.has(rname):
+				active_res_names.append(rname)
+	if not active_res_names.is_empty():
+		row25_detail += " · 同层联展：" + "、".join(active_res_names)
 	rows.append({"group": "船员", "index": 25, "name": "专武 / 觉醒 / 名作", "value": "挂画 %d / 3 幅" % mounted_count,
-		"detail": "专武每船限 1；画框上限 3"})
+		"detail": row25_detail})
 
 	# ── 组 7：航程（3 行）──
 	var day_num: int = cycle.day_index if cycle != null else 1
@@ -638,6 +817,13 @@ func _collect_rows() -> Array[Dictionary]:
 		"detail": "夜间时长随难度系数缩放"})
 
 	return rows
+
+
+func _format_pump_eff_pct(mult: float) -> String:
+	var pct := mult * 100.0
+	if absf(pct - roundf(pct)) <= 0.05:
+		return "%d%%" % roundi(pct)
+	return "%.1f%%" % pct
 
 
 func refresh_now() -> void:

@@ -186,7 +186,7 @@ func _removal_reason_text(reason: StringName) -> String:
 		M2DeckOps.ERR_NOT_OUTERMOST:
 			return "只能拆最外侧甲板"
 		_:
-			return str(reason) if str(reason) != "" else "受保护"
+			return str(FurnitureSpace.MESSAGES.get(reason, "受保护"))
 
 
 func _find_hover_occupant(cell: Vector2i) -> GridModel.Occupant:

@@ -1,6 +1,6 @@
 extends Control
 ## 新档三层轻教学（非阻塞实机引导）：
-## 1) 开局三句话总纲卡（新档第 1 天首次进入显示一次，知道了 / 跳过教学关闭）；
+## 1) 开局三句话总览卡（新档第 1 天首次进入显示一次，知道了 / 跳过教学关闭）；
 ## 2) 第 1 天 3 步整备清单（小巧角落条，满足条件自动打勾变灰，全部完成或进入黑夜自动收起）；
 ## 3) 第 1 夜按事件首次触发的即时提示（破洞 / 破窗 / 跳闸-同格冲突各一条，绝不一股脑全弹）。
 ## 红线：所有面板本体 MOUSE_FILTER_IGNORE，仅按钮可点；仅新档生效（读档完全禁用）。
@@ -13,7 +13,7 @@ const NIGHT_LEAK_STEP: String = "first_leak"
 const NIGHT_WINDOW_STEP: String = "first_window"
 const NIGHT_POWER_STEP: String = "first_power"
 
-const OVERVIEW_TITLE: String = "航行总纲 · 三句话看懂核心循环"
+const OVERVIEW_TITLE: String = "航行总览 · 三句话看懂核心循环"
 const OVERVIEW_LINES: Array[String] = [
 	"1. 白昼：安全建造与布局（不限时），备齐电源、水泵与船舱结构，准备好后点右上角【进入黑夜】；",
 	"2. 黑夜：风浪会制造破洞、破窗与跳闸，考验你的船舱与电力布局；",
@@ -66,7 +66,7 @@ var _label: Label = null
 var _close_btn: Button = null
 var _night_skip_btn: Button = null
 
-## 开局三句话总纲卡。
+## 开局三句话总览卡。
 var _overview_holder: CenterContainer = null
 var _overview_panel: PanelContainer = null
 var _overview_label: Label = null
@@ -205,7 +205,7 @@ func _build_overview() -> void:
 	buttons.add_theme_constant_override("separation", 8)
 	box.add_child(buttons)
 	_overview_ok_btn = _make_small_button("知道了", "TutorialOverviewOk")
-	_overview_ok_btn.tooltip_text = "关闭总纲卡，继续第 1 天整备清单"
+	_overview_ok_btn.tooltip_text = "关闭总览卡，继续第 1 天整备清单"
 	_overview_ok_btn.pressed.connect(dismiss_overview)
 	buttons.add_child(_overview_ok_btn)
 	_overview_holder.visible = false
@@ -246,7 +246,7 @@ func _build_checklist() -> void:
 		label.custom_minimum_size = Vector2(446.0, 0.0)
 		label.add_theme_font_size_override("font_size", 13)
 		label.add_theme_color_override("font_color", Color("ffe7b0"))
-		label.text = "○ " + str(_step_texts[step])
+		label.text = "[未] " + str(_step_texts[step])
 		box.add_child(label)
 		_checklist_step_labels[step] = label
 	_checklist_panel.visible = false
@@ -433,7 +433,7 @@ func _refresh_checklist_state() -> void:
 		if label == null:
 			continue
 		var done: bool = bool(_step_done.get(step, false))
-		label.text = ("✓ " if done else "○ ") + str(_step_texts[step])
+		label.text = ("[已] " if done else "[未] ") + str(_step_texts[step])
 		label.add_theme_color_override("font_color", Color(0.60, 0.64, 0.70) if done else Color("ffe7b0"))
 
 
@@ -486,14 +486,14 @@ func _update_visibility() -> void:
 		_sync_energy_hint(false)
 		return
 	var is_day1_day: bool = _cycle.day_index == 1 and _cycle.phase == GameCycle.Phase.DAY
-	# —— 总纲卡（新档第 1 天首次进入显示一次）——
+	# —— 总览卡（新档第 1 天首次进入显示一次）——
 	if is_day1_day and not _overview_dismissed and _active_card == "":
 		_active_card = OVERVIEW_STEP
 		_current_step = OVERVIEW_STEP
 	elif _active_card == OVERVIEW_STEP and not is_day1_day:
 		_active_card = ""
 		_current_step = ""
-	# —— 第 1 天 3 步整备清单（时序解耦：先让玩家读完居中总纲卡，点【知道了】后再显示右上角清单）——
+	# —— 第 1 天 3 步整备清单（时序解耦：先让玩家读完居中总览卡，点【知道了】后再显示右上角清单）——
 	if is_day1_day and not _checklist_finished:
 		_refresh_checklist_state()
 		_show_checklist = _overview_dismissed and _active_card != OVERVIEW_STEP
@@ -581,7 +581,7 @@ func _sync_energy_hint(enabled: bool) -> void:
 	_hud.call("set_build_menu_energy_hint", want)
 
 
-## 总纲卡「知道了」：仅关闭总纲，保留整备清单。
+## 总览卡「知道了」：仅关闭总览，保留整备清单。
 func dismiss_overview() -> void:
 	_overview_dismissed = true
 	if _active_card == OVERVIEW_STEP:

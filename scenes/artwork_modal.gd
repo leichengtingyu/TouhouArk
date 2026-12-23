@@ -60,6 +60,7 @@ var _mode: Mode = Mode.CLOSED
 var _frame_id: int = GridModel.NO_OCCUPANT
 var _frame_message: String = ""
 var _frame_rows: Dictionary = {}
+var _candidate_id: StringName = &""
 var _preview_artwork_id: StringName = &""
 var _preview_from_frame: bool = false
 var _wonder_artwork_id: StringName = &""
@@ -392,6 +393,8 @@ func setup(registry: ArtworkCardRegistry, store: ArtGalleryStore, artworks: Artw
 		_gallery_view.setup(registry, store)
 	if _artworks != null and not _artworks.mounts_changed.is_connected(_on_mounts_changed):
 		_artworks.mounts_changed.connect(_on_mounts_changed)
+	if _artworks != null and not _artworks.spatial_state_changed.is_connected(_on_spatial_state_changed):
+		_artworks.spatial_state_changed.connect(_on_spatial_state_changed)
 	if not EventBus.grid_changed.is_connected(_on_grid_changed):
 		EventBus.grid_changed.connect(_on_grid_changed)
 
@@ -399,6 +402,8 @@ func setup(registry: ArtworkCardRegistry, store: ArtGalleryStore, artworks: Artw
 func _disconnect_signals() -> void:
 	if _artworks != null and is_instance_valid(_artworks) and _artworks.mounts_changed.is_connected(_on_mounts_changed):
 		_artworks.mounts_changed.disconnect(_on_mounts_changed)
+	if _artworks != null and is_instance_valid(_artworks) and _artworks.spatial_state_changed.is_connected(_on_spatial_state_changed):
+		_artworks.spatial_state_changed.disconnect(_on_spatial_state_changed)
 	if EventBus.grid_changed.is_connected(_on_grid_changed):
 		EventBus.grid_changed.disconnect(_on_grid_changed)
 
@@ -406,6 +411,16 @@ func _disconnect_signals() -> void:
 func _on_mounts_changed() -> void:
 	if _mode == Mode.FRAME:
 		_refresh_frame_panel()
+
+
+func _on_spatial_state_changed() -> void:
+	if _mode == Mode.FRAME:
+		_update_frame_gallery_status()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and _frame_panel != null:
+		_fit_frame_panel_to_viewport()
 
 
 func _on_grid_changed() -> void:
@@ -557,6 +572,7 @@ func _finish_close() -> void:
 	_frame_id = GridModel.NO_OCCUPANT
 	_frame_message = ""
 	_frame_rows.clear()
+	_candidate_id = &""
 	_preview_artwork_id = &""
 	_preview_from_frame = false
 	_wonder_artwork_id = &""
@@ -615,6 +631,9 @@ func open_frame(occupant_id: int) -> bool:
 	_mode = Mode.FRAME
 	_frame_id = occupant_id
 	_frame_message = ""
+	_candidate_id = &""
+	if _artworks.can_edit() and _artworks.get_mounted_artwork(occupant_id) == &"":
+		_candidate_id = _artworks.get_first_mountable_owned_id()
 	show()
 	_show_layer(_frame_layer)
 	_backdrop.color = BACKDROP_FRAME
@@ -798,6 +817,11 @@ func _refresh_frame_panel() -> void:
 	_frame_lock_label.visible = not can_edit
 	_frame_message_label.text = _frame_message
 	_frame_message_label.visible = _frame_message != ""
+	if not can_edit:
+		_candidate_id = &""
+	elif _candidate_id != &"" and (not _artworks.owns(_candidate_id) or _artworks.get_artwork_holder(_candidate_id) != GridModel.NO_OCCUPANT):
+		_candidate_id = &""
+	_update_frame_gallery_status()
 
 	for child: Node in _frame_list.get_children():
 		_frame_list.remove_child(child)
@@ -817,6 +841,7 @@ func _refresh_frame_panel() -> void:
 		return
 	for aid: StringName in owned:
 		_build_frame_row(aid, can_edit)
+	_fit_frame_panel_to_viewport()
 
 
 func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
@@ -828,6 +853,9 @@ func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
 
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.tooltip_text = "点击选择备选名作，预览挂入后展厅效果"
+	row.gui_input.connect(_on_frame_row_gui_input.bind(artwork_id))
 	_frame_list.add_child(row)
 
 	var thumb: TextureRect = TextureRect.new()
@@ -838,13 +866,36 @@ func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
 	thumb.texture = _thumb_for(str(card.get("image", "")))
 	row.add_child(thumb)
 
+	var text_col: VBoxContainer = VBoxContainer.new()
+	text_col.name = "RowTextColumn"
+	text_col.custom_minimum_size = Vector2.ZERO
+	text_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_col.add_theme_constant_override("separation", 1)
+	text_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(text_col)
+
 	var title: Label = Label.new()
 	title.text = str(card.get("title", ""))
 	title.theme_type_variation = &"SubheadingLabel"
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(title)
+	text_col.add_child(title)
+
+	var spatial_tags: String = _artworks.get_mount_short_tag_text(_frame_id, artwork_id) if not is_elsewhere else ""
+	var tag_label: Label = null
+	if spatial_tags != "":
+		tag_label = Label.new()
+		tag_label.name = "SpatialTagLabel"
+		tag_label.text = spatial_tags
+		tag_label.theme_type_variation = &"CaptionLabel"
+		tag_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		tag_label.custom_minimum_size = Vector2.ZERO
+		tag_label.add_theme_color_override("font_color", Color("9ad6a8"))
+		tag_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tag_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		text_col.add_child(tag_label)
 
 	var status_label: Label = Label.new()
 	status_label.text = status_text
@@ -871,10 +922,95 @@ func _build_frame_row(artwork_id: StringName, can_edit: bool) -> void:
 		"status": status_text,
 		"button": button,
 		"status_label": status_label,
+		"spatial_tags": spatial_tags,
+		"spatial_label": tag_label,
 		"holder": holder,
 		"is_current": is_here,
 		"is_elsewhere": is_elsewhere,
 	}
+
+
+func _on_frame_row_gui_input(event: InputEvent, artwork_id: StringName) -> void:
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			select_frame_candidate(artwork_id)
+			if get_viewport() != null:
+				get_viewport().set_input_as_handled()
+
+
+## 选中待挂备选名作（尚未点挂入）实时预览夜间展厅适配与同层联展；再次点选或清选不触发挂载。
+func select_frame_candidate(artwork_id: StringName) -> bool:
+	if _mode != Mode.FRAME or _artworks == null or _registry == null:
+		return false
+	if not _artworks.can_edit() or not _artworks.owns(artwork_id) or not _registry.has_card(artwork_id):
+		return false
+	_candidate_id = StringName(str(artwork_id))
+	_update_frame_gallery_status()
+	changed.emit()
+	return true
+
+
+func clear_frame_candidate() -> void:
+	_candidate_id = &""
+	if _mode == Mode.FRAME:
+		_refresh_frame_panel()
+	else:
+		_update_frame_gallery_status()
+
+
+func get_selected_candidate_id() -> StringName:
+	return _candidate_id
+
+
+func get_frame_gallery_status_text() -> String:
+	return _frame_detail.get_spatial_status_text() if _frame_detail != null else ""
+
+
+func get_frame_gallery_label() -> Label:
+	return _frame_detail.spatial_status_label if _frame_detail != null else null
+
+
+func get_frame_panel() -> PanelContainer:
+	return _frame_panel
+
+
+func _update_frame_gallery_status() -> void:
+	if _frame_detail == null or _artworks == null:
+		return
+	if _candidate_id != &"" and _artworks.can_edit() and _artworks.owns(_candidate_id):
+		var prev: Dictionary = _artworks.get_mount_preview(_frame_id, _candidate_id)
+		if bool(prev.get("ok", false)):
+			var cand_card: Dictionary = _registry.get_card(_candidate_id)
+			if str(_frame_detail.get_card().get("id", "")) != String(_candidate_id) or not _frame_detail.visible:
+				_frame_detail.set_image_visible(false)
+				_frame_detail.show_card(cand_card)
+			_frame_detail.visible = true
+			_frame_info_empty.visible = false
+			var lines: PackedStringArray = PackedStringArray(prev.get("lines", []))
+			var title: String = str(cand_card.get("title", ""))
+			lines.insert(0, "备选《%s》（未挂入预览）" % title)
+			_frame_detail.set_spatial_status("\n".join(lines))
+			_fit_frame_panel_to_viewport()
+			return
+	if _artworks.get_mounted_artwork(_frame_id) != &"":
+		_frame_detail.set_spatial_status(_artworks.get_frame_status_text(_frame_id))
+	else:
+		_frame_detail.set_spatial_status("")
+
+
+func _fit_frame_panel_to_viewport() -> void:
+	if _frame_panel == null:
+		return
+	var vp: Vector2 = get_viewport_rect().size
+	if vp.x <= 0.0 or vp.y <= 0.0:
+		vp = Vector2(1280.0, 720.0)
+	_frame_panel.custom_minimum_size.x = minf(1060.0, maxf(360.0, vp.x - 20.0))
+	_frame_panel.custom_minimum_size.y = 0.0
+	if _frame_detail != null:
+		_frame_detail.custom_minimum_size.y = clampf(vp.y - 480.0, 140.0, 214.0)
+	if _frame_scroll != null:
+		_frame_scroll.custom_minimum_size.y = clampf(vp.y - 560.0, 80.0, 160.0)
 
 
 func _on_frame_row_pressed(artwork_id: StringName) -> void:
@@ -895,6 +1031,8 @@ func _on_frame_row_pressed(artwork_id: StringName) -> void:
 			_frame_message = "已将《%s》挂入此框" % title
 		else:
 			_frame_message = _result_message(result)
+	if bool(result.get("ok", false)):
+		_candidate_id = &""
 	_refresh_frame_panel()
 
 
@@ -931,6 +1069,14 @@ func get_frame_row(artwork_id: StringName) -> Dictionary:
 
 func get_frame_row_status(artwork_id: StringName) -> String:
 	return str(get_frame_row(artwork_id).get("status", ""))
+
+
+func get_frame_row_spatial_tags(artwork_id: StringName) -> String:
+	return str(get_frame_row(artwork_id).get("spatial_tags", ""))
+
+
+func get_frame_row_spatial_label(artwork_id: StringName) -> Label:
+	return get_frame_row(artwork_id).get("spatial_label", null) as Label
 
 
 func get_frame_row_button(artwork_id: StringName) -> Button:

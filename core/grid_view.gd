@@ -1132,6 +1132,24 @@ func _build_preview() -> void:
 # —— M2 Step 2：水位渲染层、断电遮罩与塞钱箱警示 ——
 
 ## 接入水电核心：视图只读它的分舱与水位，自己不改任何数据。
+var _sea_command_overlay: Node2D = null
+
+
+## 懒加载纯矢量海况/应急指挥覆盖层（零贴图资产，复用本层虚线绘制方法）。
+func ensure_sea_command_overlay() -> Node2D:
+	if _sea_command_overlay != null and is_instance_valid(_sea_command_overlay):
+		return _sea_command_overlay
+	_sea_command_overlay = preload("res://scenes/sea_command_overlay.gd").new()
+	_sea_command_overlay.name = "SeaCommandOverlay"
+	_sea_command_overlay.z_index = Z_LAYER.FOCUS
+	add_child(_sea_command_overlay)
+	return _sea_command_overlay
+
+
+func get_sea_command_overlay() -> Node2D:
+	return ensure_sea_command_overlay()
+
+
 func bind_flood_system(flood: FloodSystem) -> void:
 	_flood = flood
 	refresh_water()
@@ -4103,8 +4121,8 @@ func _update_feedback_visuals() -> void:
 
 	if _bail_rate_badge != null and is_instance_valid(_bail_rate_badge):
 		if _bailing_active and player != null and _flood != null:
-			var rate_val: int = roundi(_flood.get_value("manual_bail_rate"))
-			_bail_rate_badge.text = "-%d%%/s 舀水" % rate_val
+			var rate_pct: float = _flood.get_active_manual_bail_pct_per_sec()
+			_bail_rate_badge.text = "-%.2f%%/秒 舀水" % rate_pct
 			_bail_rate_badge.size = Vector2.ZERO
 			_bail_rate_badge.size = _bail_rate_badge.get_minimum_size()
 			var body_size: Vector2 = Vector2(cell_size * Player.BODY_RATIO.x, cell_size * Player.BODY_RATIO.y)

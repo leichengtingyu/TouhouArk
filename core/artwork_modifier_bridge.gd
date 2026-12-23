@@ -7,10 +7,11 @@ var _flood: FloodSystem = null
 var _hazards: HazardManager = null
 var _crew: CrewSystem = null
 var _applied: Dictionary = {}
+var _spatial_sources: Dictionary = {}
 
 
 func setup(flood: FloodSystem, hazards: HazardManager, crew: CrewSystem) -> void:
-	if not _applied.is_empty():
+	if not _applied.is_empty() or not _spatial_sources.is_empty():
 		clear_all()
 	_flood = flood
 	_hazards = hazards
@@ -74,12 +75,61 @@ func clear_frame(occupant_id: int) -> void:
 	_applied.erase(occupant_id)
 
 
+func get_flood() -> FloodSystem:
+	return _flood
+
+
+func has_frame(occupant_id: int) -> bool:
+	return _applied.has(occupant_id)
+
+
+func space_source_for(comp_id: int, rule_id: String) -> StringName:
+	return StringName("art_space:%d:%s" % [comp_id, rule_id])
+
+
+func resonance_source_for(deck_index: int) -> StringName:
+	return StringName("art_resonance:%d" % deck_index)
+
+
+## 空间/共鸣局部修正：直接写入 FloodSystem 共享属性栈的真实局部消费键，不广播整船 flood_updated。
+func apply_spatial_modifier(source_id: StringName, target_stat_key: StringName, op: int, value: float) -> void:
+	if _flood == null or source_id == &"" or target_stat_key == &"" or not is_finite(value):
+		return
+	_flood.get_stat_modifier_stack().set_modifier(source_id, target_stat_key, op, value, -1.0, 0)
+	_spatial_sources[source_id] = target_stat_key
+
+
+func clear_spatial_source(source_id: StringName) -> void:
+	if source_id == &"":
+		return
+	if _flood != null:
+		_flood.get_stat_modifier_stack().remove_source(source_id)
+	_spatial_sources.erase(source_id)
+
+
+func clear_all_spatial() -> void:
+	var keys: Array = _spatial_sources.keys()
+	keys.sort_custom(func(a: Variant, b: Variant) -> bool: return String(a) < String(b))
+	for key: Variant in keys:
+		clear_spatial_source(key as StringName)
+	_spatial_sources.clear()
+
+
+func get_spatial_source_ids() -> Array[String]:
+	var out: Array[String] = []
+	for key: Variant in _spatial_sources.keys():
+		out.append(String(key))
+	out.sort()
+	return out
+
+
 func clear_all() -> void:
 	var keys: Array = _applied.keys()
 	keys.sort()
 	for key: Variant in keys:
 		clear_frame(int(key))
 	_applied.clear()
+	clear_all_spatial()
 
 
 func dispose() -> void:

@@ -224,13 +224,15 @@ func _test_three_layer_and_bypasses() -> void:
 		is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(upper_comp.id, low), base_leak))
 	flood.set_phase(GameCycle.Phase.NIGHT)
 	flood.add_leak(up)
-	var raw_inflows: Dictionary = flood._compute_compartment_inflow_raw_rates()
-	var expected_inflow: float = flood._scaled_inflow(upper_comp, base_leak + 2.0)
-	_check("净流量预测同步叠加楼层漏水修饰",
-		is_equal_approx(float(raw_inflows.get(upper_comp.id, 0.0)), expected_inflow))
+	# 独立实体积公式校验：Q_in_vol = VOL_PER_PCT * L_j（不经舱容折算的漏率乘区换算），N 格舱 %/s = 100*Q_in_vol/N。
+	var expected_q_vol: float = FloodSystem.VOL_PER_PCT * (base_leak + 2.0)
+	var expected_pct: float = 100.0 * expected_q_vol / float(upper_comp.cells.size())
+	_check("实体积进水公式含楼层漏水修饰（vol/s）",
+		is_equal_approx(FloodSystem.VOL_PER_PCT * flood.get_compartment_effective_leak_inflow_rate(upper_comp.id, up), expected_q_vol))
 	flood.trip_source(Vector2i(7, 8))
-	_check("净流量预测 get_compartment_net_rate 与楼层漏水一致",
-		is_equal_approx(flood.get_compartment_net_rate(upper_comp.id), expected_inflow / upper_comp.capacity_factor))
+	_check("净流量预测 get_compartment_net_rate 与实体积进水一致",
+		is_equal_approx(flood.get_compartment_net_rate(upper_comp.id), expected_pct)
+		and is_equal_approx(flood.get_compartment_net_vol_rate(upper_comp.id), expected_q_vol))
 
 	# 旁路 3：泵效率
 	_check("泵效率旁路：唯一生效泵所在楼层叠加修饰",

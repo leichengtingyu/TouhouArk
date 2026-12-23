@@ -40,6 +40,7 @@ func _run() -> void:
 	_ranges()
 	_sounds()
 	await _clock()
+	_baton21b_feedback_ext()
 	game.free()
 	print("RESULT: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(int(failed > 0))
@@ -244,3 +245,32 @@ func _clock() -> void:
 	check(game.feedback.bonus == bonus and game.feedback.banner.text.contains("无伤 · 奉纳玉 +%d" % bonus), "clean night jade")
 	game.feedback.banner.pressed.emit()
 	check(not game.feedback.banner.visible, "dismiss")
+
+func _baton21b_feedback_ext() -> void:
+	var gx: Node = preload("res://scenes/m2_sandbox.tscn").instantiate()
+	gx.launch_seed = 82121
+	gx.artwork_gallery_path = OS.get_temp_dir().path_join("b21b_ux2_gal_%d.json" % OS.get_process_id())
+	gx.set_auto_day_events_enabled(false)
+	add_child(gx)
+	gx._hud.refresh_command_bar()
+	check(gx._hud.get("_command_bar") != null and not (gx._hud.get("_command_bar") as Control).visible, "command bar hidden in day")
+	gx._cycle.force_next_phase()
+	gx.feedback.refresh_controls()
+	gx._hud.refresh_command_bar()
+	var bar: Control = gx._hud.get("_command_bar") as Control
+	var fbtn: Button = gx._hud.get("_command_focus_btn") as Button
+	var pbtn: Button = gx._hud.get("_command_power_btn") as Button
+	check(bar != null and bar.visible and fbtn != null and pbtn != null, "command bar visible in night with 2 buttons")
+	check(fbtn.text.contains("重点抢险") and pbtn.text.contains("应急保电"), "command button labels")
+	check(gx.feedback.pause_button.visible and gx.feedback.speed_button.visible, "pause speed remain visible")
+	var wlabel: Label = gx._hud.get("_weather_warning_label") as Label
+	check(wlabel.mouse_filter == Control.MOUSE_FILTER_IGNORE, "legacy warning banner ignores mouse")
+	EventBus.weather_warning.emit("测试旧提示", &"test_card", 3.0)
+	gx._hud._tick_weather_warning(1.5)
+	var still_vis: bool = gx._hud.is_weather_warning_visible()
+	gx._hud._tick_weather_warning(1.6)
+	check(still_vis and not gx._hud.is_weather_warning_visible(), "legacy warning timer interface intact")
+	gx.set_night_paused(true)
+	check(gx.get_effective_sim_dt(1.0) == 0.0 and gx._hud.get_space_warning_panel().mouse_filter == Control.MOUSE_FILTER_IGNORE, "pause freezes sim_dt and space banner passes mouse")
+	gx.set_night_paused(false)
+	gx.free()

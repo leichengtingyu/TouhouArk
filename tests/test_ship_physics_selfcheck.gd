@@ -82,7 +82,9 @@ func _run() -> void:
 	check(expected == _readings(g), "derived stats round trip")
 	DirAccess.remove_absolute(path)
 	_fill_upper(g)
+	_overload_and_wide(g)
 	_legacy(g)
+	_undersupport_leak_channel()
 	g.free()
 	print("RESULT: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(int(failed != 0))
@@ -166,6 +168,39 @@ func _fill_upper(g: Node) -> void:
 	check(not ops.apply_build_upper_deck(3, 31), "upper width blocked")
 
 
+func _overload_and_wide(g: Node) -> void:
+	var p: ShipPhysics = g._ops.physics
+	# 超宽报价：4–8 列 +0（底10/上12），9 列 +2（12/14），10 列 +4（14/16），11 列 +5（15/17），16 列 +10（20/22），30 列 +24（34/36）
+	var built8: Array[int] = [4, 5, 6, 7, 8, 9, 10, 11]
+	for case_var: Array in [[8, 0, 10, 12], [9, 2, 12, 14], [10, 4, 14, 16], [11, 5, 15, 17], [16, 10, 20, 22], [30, 24, 34, 36]]:
+		var target_span := int(case_var[0])
+		var extend_col := 4 + target_span - 1
+		var sc := p.surcharge(built8, extend_col)
+		check(sc == int(case_var[1]) and 10 + sc == int(case_var[2]) and 12 + sc == int(case_var[3]), "wide surcharge span %d -> bottom %d / upper %d" % [target_span, case_var[2], case_var[3]])
+	check(p.surcharge(built8, 4 + 30 - 1) == 24, "30-col surcharge direct")
+
+	# 超重曲线与高空重心临界分档（纯指标函数验证，不依赖夹具摆放）
+	var fm_flat := {1: 40.0, 2: 40.0, 3: 40.0, 4: 40.0} # W=160, B=56 -> J = 40*(1+2) = 120? lever f-2: f3->1, f4->2
+	var m_heavy := p.compute_dry_metrics(fm_flat, 160.0, 56.0)
+	check(absf(float(m_heavy["J"]) - 120.0) <= 0.0001 and str(m_heavy["label"]) == "高层过重", "high load moment & label")
+	var fm_calm := {1: 40.0, 2: 40.0} # 1~2 层力臂为 0
+	var m_calm := p.compute_dry_metrics(fm_calm, 80.0, 56.0)
+	check(is_zero_approx(float(m_calm["J"])) and str(m_calm["label"]) == "重心平稳" and is_zero_approx(float(m_calm["dh"])), "free floors zero moment")
+	# H = 0.75 临界：B=100, J=75 -> M_3=75（力臂 1）时 H=0.75 平稳，略超则偏高
+	var h_edge := p.compute_dry_metrics({3: 75.0}, 100.0, 100.0)
+	var h_over := p.compute_dry_metrics({3: 75.001}, 100.0, 100.0)
+	check(str(h_edge["label"]) == "重心平稳" and str(h_over["label"]) == "重心偏高", "H=0.75 threshold")
+	check(str(p.compute_dry_metrics({3: 125.0}, 125.0, 100.0)["label"]) == "重心偏高", "H=1.25 threshold")
+	check(str(p.compute_dry_metrics({3: 125.01}, 125.0, 100.0)["label"]) == "头重脚轻", "H>1.25 threshold")
+	check(str(p.compute_dry_metrics({3: 200.0}, 200.0, 100.0)["label"]) == "头重脚轻", "H=2.0 threshold")
+	check(str(p.compute_dry_metrics({3: 200.01}, 200.0, 100.0)["label"]) == "高层过重", "H>2.0 threshold")
+	# q=1 与 q>1 超载曲线 & 0.90 封顶
+	var q1_m := p.compute_dry_metrics({1: 100.0}, 100.0, 100.0)
+	var q2_m := p.compute_dry_metrics({1: 200.0}, 200.0, 100.0)
+	check(is_zero_approx(float(q1_m["dw"])) and is_equal_approx(float(q2_m["dw"]), 0.10), "dry overload linear extra")
+	check(is_equal_approx(float(p.compute_dry_metrics({4: 1000.0}, 1000.0, 10.0)["r_dry"]), 0.90), "max dry draft cap 0.90")
+
+
 func _legacy(g: Node) -> void:
 	var cfg := ConfigLoader.load_dict("res://data/m2_config.json")
 	var grid := GridModel.from_config(cfg)
@@ -184,3 +219,103 @@ func _legacy(g: Node) -> void:
 	check(g._ops.physics.height == 5 and g._flood.get_compartment_at(Vector2i(4, 0)) != null, "legacy fifth retained")
 	check(g._view._cell_positions.has(Vector2i(4, -1)), "legacy fifth upper row rendered")
 	check(not g._ops.apply_build_upper_deck(4, 5) and g._ops.get_deck_column_range().y == 30, "legacy upgrade")
+
+
+func _undersupport_leak_channel() -> void:
+	var g := preload("res://scenes/m2_sandbox.tscn").instantiate()
+	g.set_auto_day_events_enabled(false)
+	add_child(g)
+	g.set_process(false)
+	g.set_physics_process(false)
+	var ops: M2DeckOps = g._ops
+	var flood: FloodSystem = g._flood
+	var p: ShipPhysics = ops.physics
+	var stack: ModifierStack = flood.get_stat_modifier_stack()
+	var cols4: Array[int] = [4, 5, 6, 7]
+	for x: int in cols4:
+		ops.apply_build_upper_deck(1, x, false)
+		ops.apply_build_upper_deck(2, x, false)
+	EventBus.grid_changed.emit()
+	flood.rebuild_topology()
+	var fkey := StringName("leak_inflow_rate@deck:2")
+	var src := StringName("ship_physics:support_shortfall:2")
+	check(p.is_floor_undersupported(2) and p.get_structural_shortfall_floors().has(2), "欠支 3F（无龙骨柱）仍允许建造且进入欠支列表")
+	check(stack.has_modifier(src, fkey) and stack.get_modifier_count(fkey) >= 1 and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "欠支 3F 注册唯一来源 leak_inflow_rate@deck:2 修饰器 MULT +0.25")
+	var leak_cell := Vector2i(5, ops.get_decks()[2].floor_row)
+	var room3f: FloodSystem.Compartment = flood.get_compartment_at(leak_cell)
+	check(room3f != null and is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(room3f.id, leak_cell), stack.evaluate(flood.get_compartment_effective_leak_inflow_rate(room3f.id, Vector2i(-1, -1)), fkey)), "欠支 3F 分舱存在且 leak_cell 实际进水含 +25%")
+	for _i: int in range(3):
+		physics_republish(flood)
+	var dup_n: int = 0
+	for e: Dictionary in stack.entries_for(fkey):
+		if StringName(str(e.get("source_id", ""))) == src:
+			dup_n += 1
+	check(dup_n == 1 and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "重复拓扑重建与 update_water 修饰器幂等不叠加（仅 1 条）")
+	var rate_short: float = flood.get_compartment_effective_leak_inflow_rate(room3f.id, leak_cell)
+
+	# 补 1 根龙骨柱（支撑 3 < 4）仍欠支；补第 2 根（累计 6 >= 4）欠支立即解除且修饰器归零。
+	var d1: M2DeckOps.DeckInfo = ops.get_decks()[1]
+	var placed_p1: int = grid_place_pillar(g, Vector2i(4, d1.floor_row))
+	check(placed_p1 > 0 and p.is_floor_undersupported(2) and stack.has_modifier(src, fkey), "补首根龙骨柱后支撑 3 < 需求 4 仍欠支且 +25% 保留")
+	var placed_p2: int = grid_place_pillar(g, Vector2i(5, d1.floor_row))
+	check(placed_p2 > 0 and not p.is_floor_undersupported(2) and not stack.has_modifier(src, fkey) and is_equal_approx(stack.evaluate(1.0, fkey), 1.0), "补足第 2 根龙骨柱后欠支解除且 leak_inflow_rate@deck:2 立即归零（无残留来源）")
+	var rate_fixed: float = flood.get_compartment_effective_leak_inflow_rate(room3f.id, leak_cell)
+	check(rate_fixed > 0.0 and absf(rate_short - rate_fixed * 1.25) <= 0.0005, "欠支实际漏速相对补柱后精确为 1.25 倍（%.4f vs %.4f）" % [rate_short, rate_fixed])
+
+	# 移除龙骨柱恢复欠支 -> 读档往返保持 +25% 且不重复；再读入已补柱快照不残留欠支修饰器。
+	grid_remove_at(g, Vector2i(5, d1.floor_row))
+	grid_remove_at(g, Vector2i(4, d1.floor_row))
+	flood.rebuild_topology()
+	check(p.is_floor_undersupported(2) and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "拆柱后欠支 +25% 恢复")
+	var snap_short: Dictionary = g.export_state()
+	var snap_restored: bool = g.import_state(snap_short)
+	var dup_after_load: int = 0
+	for e2: Dictionary in stack.entries_for(fkey):
+		if StringName(str(e2.get("source_id", ""))) == src:
+			dup_after_load += 1
+	check(snap_restored and dup_after_load == 1 and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "欠支状态读档往返幂等：仅 1 条欠支修饰且 +25% 生效")
+	var g_fresh := preload("res://scenes/m2_sandbox.tscn").instantiate()
+	g_fresh.set_auto_day_events_enabled(false)
+	add_child(g_fresh)
+	g_fresh.set_process(false)
+	g_fresh.set_physics_process(false)
+	var fresh_ok: bool = g_fresh.import_state(snap_short)
+	var st_fresh: ModifierStack = g_fresh._flood.get_stat_modifier_stack()
+	check(fresh_ok and st_fresh.has_modifier(src, fkey) and is_equal_approx(st_fresh.evaluate(1.0, fkey), 1.25), "新实例读入欠支档同样精确 1 条 +25%（无跨实例残留）")
+	g_fresh.free()
+
+	g_fresh = preload("res://scenes/m2_sandbox.tscn").instantiate()
+	g_fresh.set_auto_day_events_enabled(false)
+	add_child(g_fresh)
+	g_fresh.set_process(false)
+	g_fresh.set_physics_process(false)
+	placed_p1 = grid_place_pillar(g, Vector2i(4, d1.floor_row))
+	placed_p2 = grid_place_pillar(g, Vector2i(5, d1.floor_row))
+	flood.rebuild_topology()
+	var snap_fixed: Dictionary = g.export_state()
+	var fixed_ok: bool = g_fresh.import_state(snap_fixed)
+	var st_fixed: ModifierStack = g_fresh._flood.get_stat_modifier_stack()
+	check(fixed_ok and not p.is_floor_undersupported(2) and not st_fixed.has_modifier(src, fkey) and is_equal_approx(st_fixed.evaluate(1.0, fkey), 1.0), "新实例读入已补柱档零欠支修饰器残留")
+	g_fresh.free()
+	g.free()
+
+
+func physics_republish(flood: FloodSystem) -> void:
+	flood.rebuild_topology()
+	var p: ShipPhysics = flood.get("_ops").physics
+	p.update_water(flood.get_compartments(), flood.get_stat_modifier_stack())
+
+
+func grid_place_pillar(g: Node, cell: Vector2i) -> int:
+	var card: BlockDefinition = g._controller.definition_for(&"keel_pillar_1x2")
+	if card == null:
+		return GridModel.NO_OCCUPANT
+	var oid: int = g._grid.place_occupant(cell, Vector2i(1, 2), false, 1.0, &"keel_pillar_1x2", GridModel.SLOT_FLOOR_SOLID, card.traits)
+	g._flood.rebuild_topology()
+	return oid
+
+
+func grid_remove_at(g: Node, cell: Vector2i) -> void:
+	var oid: int = g._grid.get_occupant_id_at(cell)
+	if oid != GridModel.NO_OCCUPANT:
+		g._grid.remove_occupant(oid)

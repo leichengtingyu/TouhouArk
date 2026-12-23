@@ -35,12 +35,19 @@ func _refresh(_level := 0.0, _power := false) -> void:
 	text = "%s吃水 %s %d%% · 深度 %d · %s" % [price, p.tier.label, roundi(p.load_ratio * 100), p.depth, span]
 	if p.has_structural_shortfall():
 		text += " · %s" % p.get_support_badge()
+	var stab_label := p.get_stability_label()
+	if stab_label != "重心平稳":
+		text += " · %s" % stab_label
 	var limits := PackedStringArray()
 	for level: Dictionary in p.config.buoyancy_draft.tiers:
 		if level.min_ratio > 0:
 			limits.append("%s ≥ %d%%" % [level.label, roundi(level.min_ratio * 100)])
-	tooltip_text = "干船吃水 %.0f%% · 全船进水 %.0f%%\n总重 %.1f / 总浮力 %.1f\n%s" % [
-		p.dry_draft_ratio * 100.0, p.flood_fraction * 100.0, p.total_weight, p.total_buoyancy, "  ·  ".join(limits)]
+	tooltip_text = "干船吃水 %.2f%% · 吃水载荷 %.1f%% · 实际积水占比 %.1f%%（真实总水量/总格容）\n船体干重 %.1f / 底层浮力 %.1f（总重 %.1f）\n%s" % [
+		p.dry_draft_ratio * 100.0, p.load_ratio * 100.0, p.real_water_fraction * 100.0,
+		p.get_dry_weight(), p.get_reserve_buoyancy(), p.total_weight, "  ·  ".join(limits)]
+	tooltip_text += "\n重心状态：%s（%s）" % [stab_label, p.get_stability_advice()]
+	if stab_label == "重心平稳":
+		tooltip_text += "；加宽底层或两侧安装浮筒可进一步降低吃水"
 	if p.has_structural_shortfall():
 		tooltip_text += "\n%s" % p.get_support_warning()
 	elif p.has_structural_requirement():

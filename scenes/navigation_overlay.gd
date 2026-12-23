@@ -73,7 +73,7 @@ func setup(host: Node) -> void:
 	_cover_gradient.hide()
 	_curtain.add_child(_cover_gradient)
 	_cover_version.name = "CoverVersionLabel"
-	_cover_version.text = "v0.1.0"
+	_cover_version.text = "v0.2.0"
 	_cover_version.theme_type_variation = &"CaptionLabel"
 	_cover_version.modulate = Color(0.91, 0.86, 0.75, 0.58)
 	_cover_version.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -760,6 +760,9 @@ func _on_display_mode_changed(_is_fullscreen: bool) -> void:
 
 
 func show_menu() -> void:
+	# 第 20 棒：打开导航菜单前自动收起白昼船员派遣条（若仍展开）。
+	if _host != null and _host.has_method("close_crew_dispatch_if_open"):
+		_host.call("close_crew_dispatch_if_open")
 	_open(Page.MENU, "航行菜单")
 	var daytime: bool = _host.session.can_manage_formal_save()
 	var slot: Dictionary = _host.session.formal_slot() if daytime else {"error": ERR_UNAVAILABLE}
@@ -935,6 +938,10 @@ func show_gallery() -> void:
 	_build_gallery_view()
 	if _gallery_view == null:
 		return
+	# 第 19 棒：从胜利结算卷轴进入图鉴时隐藏底层卷轴，关闭后由宿主 set_navigation_blocked(false) 恢复。
+	if _page == Page.CLOSED and _host.voyage != null and _host.voyage.run_state != "running" \
+			and _host.get("voyage_ui") != null and _host.voyage_ui.has_method("hide_scroll_for_overlay"):
+		_host.voyage_ui.hide_scroll_for_overlay()
 	_gallery_return_page = _page if _page in [Page.COVER, Page.TITLE, Page.MENU, Page.SETTINGS, Page.CLOSED] else Page.MENU
 	_page = Page.GALLERY
 	_curtain.hide()

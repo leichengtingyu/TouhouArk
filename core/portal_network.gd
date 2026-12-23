@@ -97,6 +97,33 @@ func preview_partner(group: StringName, candidate: Vector2i) -> Vector2i:
 	return partner
 
 
+## 第 19 棒：[M] 搬移预览专用配对查询 — 排除正在搬移的端点实例，其余组员恰好 1 个时给出配对格。
+## 不能直接复用 preview_partner()（它只认「组内恰好只剩 1 个成员」的新建单端场景）。
+func preview_partner_excluding(group: StringName, candidate: Vector2i, exclude_occupant_id: int) -> Vector2i:
+	if _grid == null:
+		return NO_CELL
+	var members: Array = _groups.get(group, [])
+	var others: Array = []
+	for member_var: Variant in members:
+		var member: GridModel.Occupant = member_var as GridModel.Occupant
+		if member == null:
+			continue
+		if exclude_occupant_id != GridModel.NO_OCCUPANT and member.id == exclude_occupant_id:
+			continue
+		others.append(member)
+	if others.size() != 1:
+		return NO_CELL
+	if not CrewNavigator.can_stand(_grid, _ops, candidate, {}, exclude_occupant_id):
+		return NO_CELL
+	var partner_occ: GridModel.Occupant = others[0] as GridModel.Occupant
+	if _grid.get_occupant(partner_occ.id) != partner_occ:
+		return NO_CELL
+	var partner: Vector2i = partner_occ.origin
+	if partner == candidate or not has_endpoint(partner) or not CrewNavigator.can_stand(_grid, _ops, partner):
+		return NO_CELL
+	return partner
+
+
 func navigation_edges() -> Dictionary:
 	return _edges
 

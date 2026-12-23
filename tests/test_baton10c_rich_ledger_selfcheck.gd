@@ -32,6 +32,7 @@ func _run() -> void:
 	_test_all_need_brackets_in_events()
 	await _test_event_body_untouched()
 	await _test_hud_ledger()
+	_test_baton21b_ledger_compound()
 	await _test_prep_page_synergies_match_system()
 	_test_synergy_tooltip_ladder()
 	print("RESULT: %d passed, %d failed" % [passed, failed])
@@ -180,6 +181,25 @@ func _test_hud_ledger() -> void:
 	check(row21_val.contains("×2.00") and row21_val.contains("×0.50") and row21_val.contains("+12"), "ledger reflects 9D guardrail clamps", row21_val)
 	check(row21_detail.contains("护栏生效"), "ledger marks guardrail active", row21_detail)
 
+	stack.set_modifier(&"test_add_cn", &"power_trip_threshold_pct", ModifierStack.Op.ADD, 12.0, -1.0, 0)
+	stack.set_modifier(&"test_mult_cn", &"power_trip_threshold_pct", ModifierStack.Op.MULT, 0.45, -1.0, 0)
+	stack.set_modifier(&"test_override_cn", &"power_trip_delay_seconds", ModifierStack.Op.OVERRIDE, 4.5, -1.0, 2)
+	ledger.refresh_now()
+	var localized_rows: Array[Dictionary] = ledger.get_cached_rows()
+	var all_ledger_text := ""
+	for r: Dictionary in localized_rows:
+		all_ledger_text += "%s | %s | %s\n" % [str(r.get("name", "")), str(r.get("value", "")), str(r.get("detail", ""))]
+	check(localized_rows.size() == 28, "HudLedger still has exact 28 rows with all op kinds")
+	check(not all_ledger_text.contains("MULT") and not all_ledger_text.contains("ADD") and not all_ledger_text.contains("OVERRIDE"),
+		"ledger 28 rows contain no MULT/ADD/OVERRIDE operator tokens", all_ledger_text)
+	check(not all_ledger_text.to_lower().contains("vol"), "ledger 28 rows keep zero vol token")
+	check(str(localized_rows[10]["detail"]).contains("+45%") and str(localized_rows[10]["detail"]).contains("+12.00")
+		and str(localized_rows[11]["detail"]).contains("固定为 4.50"),
+		"ledger renders MULT as %, ADD as signed number, OVERRIDE in Chinese", str(localized_rows[10]["detail"]) + " / " + str(localized_rows[11]["detail"]))
+	stack.remove_source(&"test_add_cn")
+	stack.remove_source(&"test_mult_cn")
+	stack.remove_source(&"test_override_cn")
+
 	var vp1280 := get_viewport().get_visible_rect()
 	ledger._layout_panel()
 	await get_tree().process_frame
@@ -325,3 +345,44 @@ func _test_synergy_tooltip_ladder() -> void:
 	sys.clear_effects()
 	remove_child(view)
 	view.free()
+
+func _test_baton21b_ledger_compound() -> void:
+	var g: Node = preload("res://scenes/m2_sandbox.tscn").instantiate()
+	g.launch_seed = 10_210
+	g.artwork_gallery_path = OS.get_temp_dir().path_join("b21b_led_gal_%d.json" % OS.get_process_id())
+	g.set_auto_day_events_enabled(false)
+	add_child(g)
+	g._cycle.day_index = 12
+	g.voyage.voyage_mode = "endless"
+	g.voyage.has_won_standard = true
+	g._sync_voyage()
+	g._weather.draw_forecast(12)
+	g._weather.override_forecast_pair(&"rogue_wave", &"thunderstorm")
+	var ledger = g.get("_ledger")
+	var day_rows: Array = ledger._collect_rows()
+	var day18 := ""
+	for r: Dictionary in day_rows:
+		if int(r.get("index", 0)) == 18:
+			day18 = str(r.get("value", ""))
+	g._cycle.force_next_phase()
+	ledger.refresh_now()
+	var rows: Array = ledger.get_cached_rows()
+	var groups := {}
+	var r1 := {}
+	var r18 := {}
+	var all_txt := ""
+	for r: Dictionary in rows:
+		groups[str(r.get("group", ""))] = true
+		if int(r.get("index", 0)) == 1:
+			r1 = r
+		elif int(r.get("index", 0)) == 18:
+			r18 = r
+		all_txt += "%s %s %s\n" % [str(r.get("name", "")), str(r.get("value", "")), str(r.get("detail", ""))]
+	var na: String = str(g._weather.get_registry().get_card(&"rogue_wave").name)
+	var nb: String = str(g._weather.get_registry().get_card(&"thunderstorm").name)
+	check(rows.size() == 28 and groups.size() == 7, "21b ledger keeps 7 groups and 28 rows")
+	check(not str(r1.get("detail", "")).contains("clamp("), "21b row 1 detail has no clamp residue")
+	check(day18.contains(na) and day18.contains(nb), "21b row 18 day forecast shows both compound card names")
+	check(str(r18.get("value", "")).contains(na) and str(r18.get("value", "")).contains(nb) and str(r18.get("value", "")).contains("列露天") and str(r18.get("value", "")).contains("%.2f" % g._flood.get_exposed_roof_rain_vol_per_sec()), "21b row 18 active thunder secondary rain matches API")
+	check(not all_txt.to_lower().contains("vol") and not all_txt.contains("inflow_factor") and not all_txt.contains("MULT") and not all_txt.contains("ADD") and not all_txt.contains("OVERRIDE") and not all_txt.contains("ERR_"), "21b ledger text zero forbidden tokens")
+	g.free()

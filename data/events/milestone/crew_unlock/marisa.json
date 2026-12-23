@@ -15,8 +15,8 @@
 			"conditions": [
 				{ "type": "crew_not_onboard", "params": { "card_id": "marisa" } },
 				{ "type": "flag_not_set", "params": { "flag": "declined_marisa" } },
-				{ "type": "min_day", "params": { "day": 4 } },
-				{ "type": "min_deck_cells", "params": { "cells": 16 } }
+				{ "type": "min_day", "params": { "day": 3 } },
+				{ "type": "min_deck_cells", "params": { "cells": 12 } }
 			],
 			"options": [
 				{
