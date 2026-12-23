@@ -1578,6 +1578,12 @@ const SURGE_FAULT := -2.0
 var _circuits: Dictionary = {}
 var _target := Vector2i(-1, -1)
 var _crew_target := Vector2i(-1, -1)
+var _crew_breaker_owner_id: int = 0
+var _crew_breaker_owner_key: String = ""
+var _crew_breaker_owner_cell: Vector2i = Vector2i(-1, -1)
+var _crew_step_id: int = 0
+var _crew_step_lock_key: String = ""
+var _crew_step_explicit: bool = false
 ## 第 19 棒：原位搬移的电路/跳闸状态迁移暂存（capture_move_migration → _refresh_breaker_cells 落位）。
 var _pending_move_migration: Dictionary = {}
 
@@ -1872,6 +1878,164 @@ func get_compartment_at(cell: Vector2i) -> Compartment:
 	if not _cell_index.has(cell):
 		return null
 	return get_compartment_by_id(int(_cell_index[cell]))
+
+
+## 公共只读分舱映射：室内格与舷窗格统一复用真实水务分舱解析（跨层贯通舱为同一对象）。
+func resolve_compartment_for_cell(cell: Vector2i) -> Compartment:
+	return _resolve_window_compartment(cell)
+
+
+func get_compartment_id_for_cell(cell: Vector2i) -> int:
+	var comp := resolve_compartment_for_cell(cell)
+	return comp.id if comp != null else -1
+
+
+## 按真实供电范围与容量规则预览负载供电归属（纯局部字典，不改运行态 _supply/_circuits）。
+func _preview_supply_map(source_circuit_override: Dictionary = {}) -> Dictionary:
+	var supply: Dictionary = {}
+	var covered: Dictionary = {}
+	for p: Vector2i in _breaker_cells:
+		var state := float(source_circuit_override.get(p, circuit_state(p)))
+		if state < 0.0:
+			continue
+		var card: BlockDefinition = _sources.get(p, null)
+		if card == null:
+			continue
+		var floor_id := _deck_index_at_row(p.y)
+		var bounds := power_bounds(p, card)
+		var candidates: Array[Vector2i] = []
+		for b: Vector2i in _loads:
+			if supply.has(b) or float(source_circuit_override.get(b, circuit_state(b))) < 0.0 or _redundant_pump_cells.has(b):
+				continue
+			if bounds.has_point(b) and _deck_index_at_row(b.y) >= 0:
+				candidates.append(b)
+				covered[b] = true
+		candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			var da := absi(_deck_index_at_row(a.y) - floor_id)
+			var db := absi(_deck_index_at_row(b.y) - floor_id)
+			if da != db:
+				return da < db
+			if absi(a.x - p.x) != absi(b.x - p.x):
+				return absi(a.x - p.x) < absi(b.x - p.x)
+			return a.y < b.y if a.y != b.y else a.x < b.x)
+		var capacity_bonus := local_stat(p, String(STAT_POWER_CAPACITY_BONUS), 0.0)
+		if not is_finite(capacity_bonus):
+			capacity_bonus = 0.0
+		var remaining: int = maxi(1, card.power_capacity + roundi(capacity_bonus))
+		for cell: Vector2i in candidates:
+			var load_card: BlockDefinition = _loads[cell]
+			if load_card.power_draw <= remaining:
+				supply[cell] = p
+				remaining -= load_card.power_draw
+	return supply
+
+
+## 真实供电故障影响查询：基于配电容量/覆盖模拟差分，绝不按距离猜测电源归属。
+## 真实供电故障影响查询：区分“已有备电仅切换供电来源”与“原本断电、恢复后真实新增有效泵排水”。
+func get_power_fault_impact(source_cell: Vector2i) -> Dictionary:
+	refresh_power_distribution_if_dirty()
+	var out := {
+		"source_cell": source_cell, "loads": [], "pumps": [], "has_affected_drain": false,
+		"newly_powered_pumps": [], "already_powered_switch_pumps": [], "drain_delta_pct_s": 0.0,
+		"compartment_ids": [], "level": 0.0, "passive_rate": 0.0,
+	}
+	if not _sources.has(source_cell):
+		return out
+	var cur_map := _supply.duplicate()
+	var affected: Array[Vector2i] = []
+	var delta_map: Dictionary = {}
+	var restoring := circuit_state(source_cell) < 0.0
+	if restoring:
+		delta_map = _preview_supply_map({source_cell: 0.0})
+		for l_var: Variant in delta_map.keys():
+			var l: Vector2i = l_var as Vector2i
+			if delta_map.get(l) != cur_map.get(l) and cur_map.get(l) != source_cell:
+				affected.append(l)
+	else:
+		delta_map = _preview_supply_map({source_cell: -1.0})
+		for l_var2: Variant in cur_map.keys():
+			var l2: Vector2i = l_var2 as Vector2i
+			if cur_map.get(l2) == source_cell and delta_map.get(l2) != source_cell:
+				affected.append(l2)
+	affected.sort()
+	var pump_cells: Array[Vector2i] = []
+	var switched_pumps: Array[Vector2i] = []
+	var comp_ids: Array[int] = []
+	var max_l := 0.0
+	var max_r := 0.0
+	var drain_delta := 0.0
+	for load_c: Vector2i in affected:
+		var card: BlockDefinition = _loads.get(load_c, null)
+		var is_pump: bool = card != null and card.traits.has(PUMP_TRAIT) and not _redundant_pump_cells.has(load_c)
+		if is_pump:
+			var powered_now: bool = cur_map.has(load_c) and float(_circuits.get(load_c, 0.0)) >= 0.0
+			var powered_after: bool = delta_map.has(load_c) and float(_circuits.get(load_c, 0.0)) >= 0.0
+			if restoring and powered_after and not powered_now:
+				pump_cells.append(load_c)
+				drain_delta += maxf(get_value("pump_drain_rate"), 0.0) * (card.pump_rate_mult if card != null else 1.0)
+			elif restoring and powered_after and powered_now and cur_map.get(load_c) != source_cell:
+				switched_pumps.append(load_c)
+			elif not restoring and powered_now and not powered_after:
+				pump_cells.append(load_c)
+				drain_delta -= maxf(get_value("pump_drain_rate"), 0.0) * (card.pump_rate_mult if card != null else 1.0)
+		var comp := get_compartment_at(load_c)
+		if comp != null and not comp_ids.has(comp.id):
+			comp_ids.append(comp.id)
+	if pump_cells.is_empty() and switched_pumps.is_empty() and affected.is_empty():
+		var src_comp := get_compartment_at(source_cell)
+		if src_comp != null and not comp_ids.has(src_comp.id):
+			comp_ids.append(src_comp.id)
+	var metric_comps: Array[int] = []
+	for pc: Vector2i in pump_cells:
+		var pc_room := get_compartment_at(pc)
+		if pc_room != null and not metric_comps.has(pc_room.id):
+			metric_comps.append(pc_room.id)
+	for mcid: int in metric_comps:
+		if not comp_ids.has(mcid):
+			comp_ids.append(mcid)
+	var rate_room_ids: Array = metric_comps if not metric_comps.is_empty() else comp_ids
+	for room_id: int in rate_room_ids:
+		var r_room := get_compartment_by_id(int(room_id))
+		if r_room != null:
+			max_l = maxf(max_l, r_room.level)
+			max_r = maxf(max_r, get_compartment_passive_net_rate(r_room.id))
+	comp_ids.sort()
+	pump_cells.sort()
+	switched_pumps.sort()
+	out["loads"] = affected
+	out["pumps"] = pump_cells
+	out["newly_powered_pumps"] = pump_cells if restoring else []
+	out["already_powered_switch_pumps"] = switched_pumps
+	out["drain_delta_pct_s"] = drain_delta
+	out["has_affected_drain"] = not pump_cells.is_empty() and absf(drain_delta) > 0.00001
+	out["compartment_ids"] = comp_ids
+	out["level"] = max_l
+	out["passive_rate"] = max_r
+	return out
+
+## 分舱原始进水与生效泵排水的未截断压力对照（用于满舱时被净速率截零掩盖的持续高压）。
+func get_compartment_raw_pressure_info(compartment_id: int) -> Dictionary:
+	var room := get_compartment_by_id(compartment_id)
+	if room == null:
+		return {"level": 0.0, "raw_inflow_vol_s": 0.0, "pump_drain_vol_s": 0.0, "full_pressure": false, "passive_net_pct_s": 0.0}
+	var pr := _passive_vol_rates(room)
+	var in_vol_s := float(pr.get("in_vol", 0.0))
+	var pump_vol_s := float(pr.get("pump_vol", 0.0))
+	return {
+		"level": room.level,
+		"raw_inflow_vol_s": in_vol_s,
+		"pump_drain_vol_s": pump_vol_s,
+		"full_pressure": room.level >= 99.9 and in_vol_s > pump_vol_s + 0.00001,
+		"passive_net_pct_s": get_compartment_passive_net_rate(compartment_id),
+	}
+func get_faults_affecting_compartment(compartment_id: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for f: Vector2i in get_fault_cells():
+		var impact := get_power_fault_impact(f)
+		if (impact.get("compartment_ids", []) as Array).has(compartment_id):
+			out.append(f)
+	out.sort()
+	return out
 
 
 ## 某一格所在分舱的水位百分比；不属于任何分舱返回 0.0。
@@ -2833,7 +2997,28 @@ func clear_leaks() -> void:
 
 
 ## 舷窗破窗瞬时灌水。返回 true 表示被紧邻的防撞箱抵消（并消耗防撞箱耐久）。
+var _last_window_surge_vol: float = 0.0
+var _window_surge_peak_vol: float = 0.0
+
+
+func get_last_window_surge_vol() -> float:
+	return _last_window_surge_vol
+
+
+func get_window_surge_peak_vol() -> float:
+	return _window_surge_peak_vol
+
+
+func reset_window_surge_peak_vol() -> void:
+	_window_surge_peak_vol = 0.0
+
+
+func clear_last_window_surge_vol() -> void:
+	_last_window_surge_vol = 0.0
+
+
 func inject_window_surge(window_cell: Vector2i) -> bool:
+	_last_window_surge_vol = 0.0
 	if _grid == null:
 		return false
 	var crate_cell: Vector2i = _find_buffer_crate(window_cell)
@@ -2854,7 +3039,8 @@ func inject_window_surge(window_cell: Vector2i) -> bool:
 			seed_cell = adjacent
 	var base := _stat_modifiers.evaluate(get_value("window_surge_amount"), &"ship.window_surge")
 	var surge := clampf(_stat_modifiers.evaluate(base, ShipPhysics.wave_key(compartment.id)), 5.0, 30.0)
-	_add_inflow(compartment, surge, seed_cell)
+	_last_window_surge_vol = _add_inflow(compartment, surge, seed_cell)
+	_window_surge_peak_vol = maxf(_window_surge_peak_vol, _last_window_surge_vol)
 	_publish_flood()
 	return false
 
@@ -3466,17 +3652,107 @@ func release_breaker_reset() -> void:
 
 
 ## 通用船员协同合闸：按角色卡 breaker_reset_sec 推进独立合闸进度，避免与主角未按 E 冲突。
-func advance_crew_breaker_reset(cell: Vector2i, delta: float, reset_duration_sec: float) -> bool:
+func is_power_device_cell(cell: Vector2i) -> bool:
+	return _sources.has(cell) or _interlocks.has(cell) or _breaker_cells.has(cell)
+
+
+func get_power_source_cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for c: Vector2i in _sources.keys():
+		out.append(c)
+	out.sort()
+	return out
+
+
+func get_crew_breaker_target() -> Vector2i:
+	return _crew_target
+
+
+func is_in_breaker_range(stand_cell: Vector2i, target_cell: Vector2i) -> bool:
+	if stand_cell.x < 0 or target_cell.x < 0 or _grid == null:
+		return false
+	if not CrewNavigator.can_stand(_grid, _ops, stand_cell):
+		return false
+	if _grid.deck_index(stand_cell.y) != _grid.deck_index(target_cell.y):
+		return false
+	return maxi(absi(stand_cell.x - target_cell.x), absi(stand_cell.y - target_cell.y)) <= REACH_RADIUS
+
+
+## 进入新的船员模拟步：清除上一帧的单步推进锁，但不清持久合闸进度与稳定所有者标识。
+func begin_crew_breaker_step(step_id: int = -1) -> void:
+	if step_id >= 0:
+		_crew_step_id = step_id
+	else:
+		_crew_step_id += 1
+	_crew_step_lock_key = ""
+
+
+func get_crew_breaker_owner_key() -> String:
+	return _crew_breaker_owner_key
+
+
+func get_crew_breaker_owner_cell() -> Vector2i:
+	return _crew_breaker_owner_cell
+
+
+## 校验原所有者是否仍有效：只用原所有者上次推进时记录的自身站位与状态，绝不用新调用者站位。
+func _crew_owner_state_valid(avoid_cell: Vector2i) -> bool:
+	if _crew_breaker_owner_key == "" or _crew_breaker_owner_cell.x < 0:
+		return false
+	return is_reset_target(_crew_target) and _crew_target != avoid_cell \
+		and not (_crew_target == _target and _breaker_held_since_advance) \
+		and is_in_breaker_range(_crew_breaker_owner_cell, _crew_target)
+
+
+func advance_crew_breaker_reset(
+	cell: Vector2i,
+	delta: float,
+	reset_duration_sec: float,
+	target_cell: Vector2i = Vector2i(-1, -1),
+	actor_id: int = 0,
+	avoid_cell: Vector2i = Vector2i(-1, -1),
+	owner_key: String = "",
+	step_id: int = -1
+) -> bool:
+	_crew_step_explicit = step_id >= 0
+	if step_id >= 0 and step_id != _crew_step_id:
+		_crew_step_id = step_id
+		_crew_step_lock_key = ""
+	var explicit_target := target_cell.x >= 0 and target_cell.y >= 0
+	var keyed := owner_key != "" or actor_id != 0
+	var ckey := owner_key if owner_key != "" else ("id:%d" % actor_id if actor_id != 0 else "")
+	if keyed and _crew_step_lock_key != "" and _crew_step_lock_key != ckey:
+		return false
+	if keyed and step_id >= 0 and _crew_step_lock_key == ckey:
+		return false
+	var owner_valid := _crew_owner_state_valid(avoid_cell)
+	if keyed and _crew_breaker_owner_key != "" and _crew_breaker_owner_key != ckey and owner_valid:
+		return false
+
 	if not _is_power_tripped or _phase == GameCycle.Phase.SUMMARY:
-		_crew_breaker_progress = 0.0
-		_crew_breaker_held_since_advance = false
+		if _crew_breaker_owner_key == "" or _crew_breaker_owner_key == ckey:
+			release_crew_breaker_reset()
 		return false
-	var target := get_reachable_breaker_cell(cell, get_cell_center(cell))
-	if target != _crew_target:
-		_crew_target = target
-		_crew_breaker_progress = 0.0
-	if target.x < 0:
+	var target: Vector2i = target_cell if explicit_target else get_reachable_breaker_cell(cell, get_cell_center(cell))
+	var valid_target: bool = target.x >= 0 and is_reset_target(target) and target != avoid_cell \
+		and not (target == _target and _breaker_held_since_advance) \
+		and is_in_breaker_range(cell, target)
+	if not valid_target:
+		if _crew_breaker_owner_key == "" or _crew_breaker_owner_key == ckey or not owner_valid:
+			release_crew_breaker_reset()
 		return false
+
+	if target != _crew_target and _crew_breaker_progress > 0.0:
+		_crew_breaker_progress = 0.0
+	_crew_target = target
+	_crew_breaker_owner_cell = cell
+	if keyed:
+		_crew_breaker_owner_key = ckey
+		_crew_breaker_owner_id = actor_id
+		_crew_step_lock_key = ckey
+	else:
+		_crew_breaker_owner_key = ""
+		_crew_breaker_owner_id = 0
 	_crew_breaker_held_since_advance = true
 	if delta <= 0.0:
 		return true
@@ -3486,13 +3762,19 @@ func advance_crew_breaker_reset(cell: Vector2i, delta: float, reset_duration_sec
 		_reset_breaker(_crew_target)
 	return true
 
-
 ## 通用船员中断合闸时清零独立合闸进度。
-func release_crew_breaker_reset() -> void:
+func _release_crew_owner_state(preserve_step_lock: bool = false) -> void:
 	_crew_breaker_progress = 0.0
 	_crew_breaker_held_since_advance = false
+	_crew_breaker_owner_id = 0
+	_crew_breaker_owner_key = ""
+	_crew_breaker_owner_cell = Vector2i(-1, -1)
+	if not preserve_step_lock:
+		_crew_step_lock_key = ""
 
 
+func release_crew_breaker_reset() -> void:
+	_release_crew_owner_state(false)
 func get_crew_breaker_reset_progress() -> float:
 	return _crew_breaker_progress
 
@@ -3501,7 +3783,7 @@ func _reset_breaker(cell: Vector2i, auto_reset: bool = false, extra_faults: Arra
 	if _target == cell:
 		release_breaker_reset()
 	if _crew_target == cell:
-		release_crew_breaker_reset()
+		_release_crew_owner_state(_crew_step_explicit)
 	# 联锁仅由盘或故障电源发起。只给本次复位（或自动复位整批）的设备加保护，整批只广播一次。
 	var panels := active_interlocks()
 	var linked := not panels.is_empty() and (panels.has(cell) or _sources.has(cell))
@@ -4007,6 +4289,9 @@ func export_snapshot() -> Dictionary:
 		"target": [_target.x, _target.y],
 		"crew_target": [_crew_target.x, _crew_target.y],
 		"crew_progress": _crew_breaker_progress,
+		"crew_breaker_owner": _crew_breaker_owner_id,
+		"crew_owner_key": _crew_breaker_owner_key,
+		"crew_owner_cell": [_crew_breaker_owner_cell.x, _crew_breaker_owner_cell.y],
 		"compartments": comp_list,
 		"pending_raw": _pending_raw,
 		"is_power_tripped": _is_power_tripped,
@@ -4097,6 +4382,14 @@ func restore_snapshot(data: Dictionary) -> void:
 		var crew_pos: Array = data.get("crew_target", [-1, -1])
 		_crew_target = Vector2i(crew_pos[0], crew_pos[1])
 		_crew_breaker_progress = float(data.get("crew_progress", 0.0))
+		_crew_breaker_owner_id = int(data.get("crew_breaker_owner", 0))
+		_crew_breaker_owner_key = str(data.get("crew_owner_key", ""))
+		var ocell_raw: Variant = data.get("crew_owner_cell", [-1, -1])
+		var ocell_arr: Array = ocell_raw as Array if ocell_raw is Array else [-1, -1]
+		if ocell_arr.size() >= 2:
+			_crew_breaker_owner_cell = Vector2i(int(ocell_arr[0]), int(ocell_arr[1]))
+		_crew_step_lock_key = ""
+		_crew_step_explicit = false
 	else:
 		for p: Vector2i in _breaker_cells:
 			_circuits[p] = old_state

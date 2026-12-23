@@ -52,6 +52,7 @@ func _ready() -> void:
 	_test_step4a_dynamic_difficulty_and_ux()
 	await _test_step4b_member_override_and_crew_strip()
 
+	_test_baton21b_breaker_dispatch_contract()
 	if EventBus.camera_mode_changed.is_connected(_on_camera_mode_changed):
 		EventBus.camera_mode_changed.disconnect(_on_camera_mode_changed)
 	if EventBus.camera_zoom_changed.is_connected(_on_camera_zoom_changed):
@@ -2754,3 +2755,60 @@ func _test_slot_thresholds() -> void:
 	crew.import_state(snapshot)
 	_check("旧存档从甲板和名单恢复", crew.get_unlocked_crew_slots() == 3 and crew.get_companion_count() == 3)
 	sandbox.free()
+
+
+func _test_baton21b_breaker_dispatch_contract() -> void:
+	print("[21b 合闸目标格校验与应急指挥预算扩展]")
+	var game: Node = _spawn_sandbox()
+	var flood: FloodSystem = game.get("_flood") as FloodSystem
+	var crew: CrewSystem = game.get("_crew") as CrewSystem
+	flood.set_phase(GameCycle.Phase.NIGHT)
+	var breakers: Array[Vector2i] = flood.get_breaker_cells()
+	_check("21b 合闸目标候选存在", not breakers.is_empty())
+	if breakers.is_empty():
+		game.free()
+		return
+	var target: Vector2i = breakers[0]
+	var stands: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(game._grid, game._ops, target, FloodSystem.REACH_RADIUS)
+	_check("21b 合闸目标存在合法交互站位", not stands.is_empty())
+	if stands.is_empty():
+		game.free()
+		return
+	flood._is_power_tripped = true
+	flood._circuits[target] = -1.0
+	flood._distribute()
+	flood.release_crew_breaker_reset()
+	var stand: Vector2i = stands[0]
+	var legacy_ok: bool = flood.advance_crew_breaker_reset(stand, 0.2, 5.0)
+	_check("21b 旧三参数合闸签名向后兼容", legacy_ok and is_equal_approx(flood.get_crew_breaker_reset_progress(), 0.04))
+	flood.release_crew_breaker_reset()
+	var explicit_ok: bool = flood.advance_crew_breaker_reset(stand, 0.25, 5.0, target, 777)
+	var prog_explicit: float = flood.get_crew_breaker_reset_progress()
+	var far_cell := Vector2i(target.x + 8, target.y)
+	if not flood.is_in_breaker_range(stand, far_cell):
+		var other_actor := flood.advance_crew_breaker_reset(stand, 0.2, 5.0, far_cell, 888)
+		_check("21b 非目标格显式推进被跳过且不清当前拥有者进度", not other_actor and is_equal_approx(flood.get_crew_breaker_reset_progress(), prog_explicit))
+	else:
+		_check("21b 测试远离格选择超出交互范围", false)
+	_check("21b 显式 target_cell 参数生效", explicit_ok and prog_explicit > 0.0 and flood.get_crew_breaker_target() == target)
+	flood.release_crew_breaker_reset()
+	game._cycle.force_next_phase()
+	if game._cycle.phase != GameCycle.Phase.NIGHT:
+		game._cycle.phase = GameCycle.Phase.NIGHT
+	crew.set_phase(GameCycle.Phase.NIGHT)
+	flood.set_phase(GameCycle.Phase.NIGHT)
+	crew.unlock_all_slots()
+	crew.recruit_companion(&"sakuya")
+	crew.recruit_companion(&"youmu")
+	var room: FloodSystem.Compartment = flood.get_compartments()[0]
+	flood.set_level_at(room.cells[0], 60.0)
+	var res: Dictionary = crew.submit_emergency_command("focus", room.cells[0])
+	crew.advance(0.2)
+	_check("21b 应急重点抢险人数预算不超过 2 人且任务可追踪", bool(res.get("ok", false)) and crew.get_emergency_command_members().size() <= 2 and int(crew.get_emergency_command_status().command_member_count) <= 2)
+	var marker_count := 0
+	for comp in crew.get_companions():
+		if comp.command_task_kind != &"":
+			marker_count += 1
+	_check("21b 指令成员标记数与预算一致", marker_count <= 2)
+	crew.clear_emergency_commands()
+	game.free()

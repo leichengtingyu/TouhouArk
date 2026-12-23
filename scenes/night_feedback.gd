@@ -85,6 +85,12 @@ func refresh_controls() -> void:
 	speed_button.text = "%dx [F]" % int(host.night_speed_mult)
 	if host.is_event_modal_open() or host._navigation_blocked or host._cycle.phase != GameCycle.Phase.DAY:
 		error.hide()
+	if hud_ok():
+		host._hud.refresh_command_bar()
+
+
+func hud_ok() -> bool:
+	return host != null and host.get("_hud") != null
 
 
 func toggle(key: Key) -> void:

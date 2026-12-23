@@ -32,6 +32,7 @@ func _run() -> void:
 	_test_all_need_brackets_in_events()
 	await _test_event_body_untouched()
 	await _test_hud_ledger()
+	_test_baton21b_ledger_compound()
 	await _test_prep_page_synergies_match_system()
 	_test_synergy_tooltip_ladder()
 	print("RESULT: %d passed, %d failed" % [passed, failed])
@@ -344,3 +345,44 @@ func _test_synergy_tooltip_ladder() -> void:
 	sys.clear_effects()
 	remove_child(view)
 	view.free()
+
+func _test_baton21b_ledger_compound() -> void:
+	var g: Node = preload("res://scenes/m2_sandbox.tscn").instantiate()
+	g.launch_seed = 10_210
+	g.artwork_gallery_path = OS.get_temp_dir().path_join("b21b_led_gal_%d.json" % OS.get_process_id())
+	g.set_auto_day_events_enabled(false)
+	add_child(g)
+	g._cycle.day_index = 12
+	g.voyage.voyage_mode = "endless"
+	g.voyage.has_won_standard = true
+	g._sync_voyage()
+	g._weather.draw_forecast(12)
+	g._weather.override_forecast_pair(&"rogue_wave", &"thunderstorm")
+	var ledger = g.get("_ledger")
+	var day_rows: Array = ledger._collect_rows()
+	var day18 := ""
+	for r: Dictionary in day_rows:
+		if int(r.get("index", 0)) == 18:
+			day18 = str(r.get("value", ""))
+	g._cycle.force_next_phase()
+	ledger.refresh_now()
+	var rows: Array = ledger.get_cached_rows()
+	var groups := {}
+	var r1 := {}
+	var r18 := {}
+	var all_txt := ""
+	for r: Dictionary in rows:
+		groups[str(r.get("group", ""))] = true
+		if int(r.get("index", 0)) == 1:
+			r1 = r
+		elif int(r.get("index", 0)) == 18:
+			r18 = r
+		all_txt += "%s %s %s\n" % [str(r.get("name", "")), str(r.get("value", "")), str(r.get("detail", ""))]
+	var na: String = str(g._weather.get_registry().get_card(&"rogue_wave").name)
+	var nb: String = str(g._weather.get_registry().get_card(&"thunderstorm").name)
+	check(rows.size() == 28 and groups.size() == 7, "21b ledger keeps 7 groups and 28 rows")
+	check(not str(r1.get("detail", "")).contains("clamp("), "21b row 1 detail has no clamp residue")
+	check(day18.contains(na) and day18.contains(nb), "21b row 18 day forecast shows both compound card names")
+	check(str(r18.get("value", "")).contains(na) and str(r18.get("value", "")).contains(nb) and str(r18.get("value", "")).contains("列露天") and str(r18.get("value", "")).contains("%.2f" % g._flood.get_exposed_roof_rain_vol_per_sec()), "21b row 18 active thunder secondary rain matches API")
+	check(not all_txt.to_lower().contains("vol") and not all_txt.contains("inflow_factor") and not all_txt.contains("MULT") and not all_txt.contains("ADD") and not all_txt.contains("OVERRIDE") and not all_txt.contains("ERR_"), "21b ledger text zero forbidden tokens")
+	g.free()

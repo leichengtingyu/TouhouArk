@@ -9,7 +9,10 @@
 			"min_day": 1,
 			"weight": 40,
 			"ui_color": "#5C8FB8",
-			"chips": []
+			"chips": [],
+			"compound": {
+				"enabled": false
+			}
 		},
 		{
 			"id": "rogue_wave",
@@ -31,7 +34,20 @@
 						"warning_text": "巨浪逼近！即将冲击舷窗"
 					}
 				}
-			]
+			],
+			"compound": {
+				"enabled": true,
+				"secondary_weight_mult": 1.0,
+				"exclusive_tags": [],
+				"conflict_tags": [],
+				"chip_param_overrides": {
+					"periodic_hazard_burst": {
+						"burst_count": 1,
+						"interval_sec": 18.0,
+						"strict_prefer_kind": true
+					}
+				}
+			}
 		},
 		{
 			"id": "thunderstorm",
@@ -71,7 +87,22 @@
 						"inflow_per_sec": 1.0
 					}
 				}
-			]
+			],
+			"compound": {
+				"enabled": true,
+				"secondary_weight_mult": 1.0,
+				"exclusive_tags": [],
+				"conflict_tags": [],
+				"chip_param_overrides": {
+					"periodic_power_surge": {
+						"target_count": 1,
+						"interval_sec": 22.0
+					}
+				},
+				"stat_param_overrides": {
+					"power_trip_threshold_pct": -20.0
+				}
+			}
 		},
 		{
 			"id": "reef_scrape",
@@ -98,7 +129,35 @@
 						"value": 0.25
 					}
 				}
-			]
+			],
+			"compound": {
+				"enabled": true,
+				"secondary_weight_mult": 1.0,
+				"exclusive_tags": [],
+				"conflict_tags": [],
+				"chip_param_overrides": {
+					"hazard_target_bias": {
+						"weight_multiplier": 2.0
+					}
+				},
+				"stat_param_overrides": {
+					"leak_inflow_rate": 0.15
+				}
+			}
 		}
-	]
+	],
+	"compound_policy": {
+		"max_cards": 2,
+		"peak_only": true,
+		"min_day": 10,
+		"cooldown_days": 2,
+		"repeat_pair_cooldown": 1,
+		"min_impact_gap_sec": 6.0,
+		"warning_lead_sec": 5.0,
+		"probability_curve": {
+			"12": 0.5,
+			"15": 0.75,
+			"18": 1.0
+		}
+	}
 }

@@ -197,6 +197,11 @@ func _compute_safe_toggle_top() -> float:
 		var wnr: Rect2 = warn_node.get_global_rect()
 		if wnr.size.y > 0.0:
 			base_top = maxf(base_top, wnr.end.y + 6.0)
+	var space_warn_node: Control = hud.get_node_or_null("SpaceWeatherWarningPanel") as Control
+	if space_warn_node != null and space_warn_node.is_visible_in_tree():
+		var swr: Rect2 = space_warn_node.get_global_rect()
+		if swr.size.y > 0.0:
+			base_top = maxf(base_top, swr.end.y + 6.0)
 	var weather_rect := Rect2()
 	if hud.has_method("is_weather_label_visible") and hud.has_method("get_weather_label_rect"):
 		if bool(hud.call("is_weather_label_visible")):
@@ -451,7 +456,7 @@ func _collect_rows() -> Array[Dictionary]:
 	var hull_cur: int = hazards.get_hull() if hazards != null else 0
 	var hull_max: int = hazards.get_hull_max() if hazards != null else 0
 	rows.append({"group": "船体", "index": 1, "name": "船体 HP / 上限", "value": "%d / %d" % [hull_cur, hull_max],
-		"detail": "上限 clamp(4 + floor((列-4)/4), 4, 12)；过夜 +1 回血"})
+		"detail": "随甲板总列数增长，最低 4 点、最高 12 点；过夜恢复 1 点"})
 
 	var dmg_taken: float = hazards.shared_eval(1.0, &"hull_damage_taken_mult") if hazards != null else 1.0
 	var dmg_clamp: String = " [护栏生效：下限 0]" if dmg_taken < 0.0 else ""
@@ -612,23 +617,24 @@ func _collect_rows() -> Array[Dictionary]:
 		"detail": "3 层起每列需正下层支撑"})
 
 	var weather_status: String = "晴朗"
-	if weather != null:
-		var active_weather: Dictionary = weather.get_active_card()
-		if not active_weather.is_empty():
-			var active_name: String = str(active_weather.get("name", "")).strip_edges()
-			if not active_name.is_empty():
-				weather_status = active_name
-		if weather_status == "晴朗":
-			var forecast_weather: Dictionary = weather.get_forecast_card()
-			if not forecast_weather.is_empty():
-				var forecast_name: String = str(forecast_weather.get("name", "")).strip_edges()
-				if not forecast_name.is_empty():
-					weather_status = forecast_name
 	var rain_active_card: bool = false
 	if weather != null:
-		for chip_var: Variant in weather.get_active_card().get("chips", []):
-			if chip_var is Dictionary and str((chip_var as Dictionary).get("type", "")) == "exposed_roof_inflow":
-				rain_active_card = true
+		var use_active_set := weather.is_active()
+		var ids: Array[StringName] = weather.get_active_card_ids() if use_active_set else weather.get_forecast_card_ids()
+		var cards_eff: Array[Dictionary] = weather.get_active_effective_cards() if use_active_set else weather.get_forecast_effective_cards()
+		var names_parts := PackedStringArray()
+		for card_eff: Dictionary in cards_eff:
+			var nm_eff := str(card_eff.get("name", "")).strip_edges()
+			if nm_eff != "":
+				names_parts.append(nm_eff)
+			for chip_var: Variant in (card_eff.get("chips", []) as Array):
+				if chip_var is Dictionary and str((chip_var as Dictionary).get("type", "")) == "exposed_roof_inflow":
+					rain_active_card = true
+		if not names_parts.is_empty():
+			weather_status = "+".join(names_parts)
+		elif not ids.is_empty():
+			var single_card: Dictionary = weather.get_active_card() if use_active_set else weather.get_forecast_card()
+			weather_status = str(single_card.get("name", weather_status))
 	var row18_value := weather_status
 	var row18_detail := "巨浪第 4 夜准入；雷暴降低跳闸阈值"
 	if rain_active_card and flood != null:

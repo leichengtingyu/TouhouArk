@@ -183,6 +183,7 @@ func _ready() -> void:
 	check("fresh voyage", v.run_state == "running" and not v.has_won_standard and v.end_reason == "" and v.capsize_timer == 0 and v.jade_earned == 0)
 	check("fresh ship", h.get_hull() == h.get_hull_max() and next._economy.get_spirit_jade() == 0 and next.water_ratio() == 0)
 	next.free()
+	_probe_baton21b_voyage_compound(gallery_path)
 	for suffix: String in ["", ".bak", ".tmp"]:
 		if FileAccess.file_exists(gallery_path + suffix):
 			DirAccess.remove_absolute(gallery_path + suffix)
@@ -264,3 +265,40 @@ func resolve_best(events: EventSystem, ledger: Array, day: int, current_hull: in
 	if best != 0 and best != -999:
 		ledger.append([day, card.id, best])
 	check("resolve " + String(card.id), events.resolve_option(choice))
+
+func _probe_baton21b_voyage_compound(gallery_base: String) -> void:
+	var reg := WeatherCardRegistry.new()
+	reg.load_from_file()
+	var pol: Dictionary = reg.get_compound_policy()
+	pol["probability_curve"] = {"12": 1.0}
+	pol["cooldown_days"] = 0
+	pol["repeat_pair_cooldown"] = 0
+	reg.set_compound_policy_for_test(pol)
+	var ws_std := WeatherSystem.new()
+	ws_std.setup(null, null, reg, 20261219)
+	ws_std.set_voyage_context("standard", 9, 3)
+	ws_std.draw_forecast(12)
+	check("21b standard voyage day 12 never draws secondary", ws_std.get_forecast_secondary_id() == &"")
+	var ws_end := WeatherSystem.new()
+	ws_end.setup(null, null, reg, 20261219)
+	ws_end.set_voyage_context("endless", 9, 3)
+	ws_end.draw_forecast(11)
+	check("21b endless day 11 draws no secondary", ws_end.get_forecast_secondary_id() == &"")
+	ws_end.draw_forecast(12)
+	check("21b endless climax day 12 draws deterministic compound pair", ws_end.get_forecast_card_ids().size() == 2 and ws_end.get_forecast_secondary_id() != &"")
+	ws_std.dispose()
+	ws_end.dispose()
+	var g: Node = load("res://scenes/m2_sandbox.tscn").instantiate()
+	g.launch_seed = 20261219
+	g.artwork_gallery_path = gallery_base + "_b21b"
+	g.set_auto_day_events_enabled(false)
+	add_child(g)
+	g.voyage.voyage_mode = "endless"
+	g.voyage.has_won_standard = true
+	g._cycle.day_index = 18
+	g._sync_voyage()
+	check("21b endless target/day climax qualification matches spec formula", g.voyage.target() == 9 and g.voyage.climax(12) and g.voyage.climax(18) and g.voyage.voyage_mode == "endless")
+	g.free()
+	for suffix: String in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(gallery_base + "_b21b" + suffix):
+			DirAccess.remove_absolute(gallery_base + "_b21b" + suffix)

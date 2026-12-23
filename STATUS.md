@@ -1,3 +1,9 @@
+## 第 21 棒 · 子任务 21b-fix 收口补修完成（待制作人验收，未 commit）
+1. 里程碑与纪律：分支 `v0.2-system-overhaul`（HEAD 保持 `6a8ae94`），未 commit/push/tag/合 master，未 `--import`，未改美术/字体资产或正式 user:// 存档（3 文件哈希核验一致）；`data/m2_config.json`、`data/weather_cards.json`、`data/ship_physics_config.json` 平衡数值在本轮字节级零改动。首轮 21b 结果与日志归档在 `E:/TouhouArk_v02_reports/baton21b_archive_pre_21bfix/`。
+2. 本轮 7 项生产补修（仅改限定生产文件）：合闸单步帧锁 + 原所有者自身站位判定 + `card_id` 稳定所有者快照重绑；应急计划改全局「成员×任务」统一择优；保护任务容量预填 + 临近决堤最终剩余处理者校验 + 船长须实际长按才计处理者；`persistent` 持续风险不空等赴位、保电周期预警补 `stand_candidates`、低收益舀水释放与满舱高压双人舀水；保电按真实新增排水增量计分；承诺键用稳定危机坐标类型键、`WeatherSystem.import_state` 清洗被拒副卡 `chip_runtimes`、脉冲统计补实际命中/跳闸、保电草案分舱高亮；武装选舱排除 HUD/GUI 命中不吞按钮点击。4 套 21b 自检补强至 40 / 37 / 43 / 28 全绿。
+3. 门禁真实重跑结果：Gate1 全量 **60/60** 绿（11070 passed / 0 failed，含 baton15=141 与 baton16=55 修正计入；7 并发、360s、597.762s、0 SCRIPT/Parse/运行时错误、0 新增残留进程）；ROSETTA `test_scenes=60 anomalies=0`，4 字库 `missing=[]`。Gate2 18 夜真实 `rc=0` 且 `pass=true`（对照同新口径纯 HEAD 基线：副卡活跃恒 0、主卡与 `hazard_rng_state` 18/18 一致、`D/F100/F80/A80/存活` 零退化；刷洞坐标精确一致 12/18，差异夜已导出候选池与权重对照）。Gate3 68 夜全部 `rc=0`、`tech_ok`、配对 SHA、水账 `<=0.0005`、`F100<=A80<=F80` 与废料+奉纳玉双闭合全过，防秒杀护栏全达标；封板梯度 **C1 宽船全项达成，C2 塔未达**（4 指标 `AFK>CO>=Active` 与 20%/25% 降幅均达成，仅 `6/9` 配对改善项为 `5/9`），已如实写入报告。
+4. 下一步：制作人审阅 `E:/TouhouArk_v02_reports/baton21b_acceptance_report.md`（原始汇总在 `baton21b_fix_run/`）后拍板；提交与合入均未执行。
+
 ## 临时小单：招募漏斗只读审计 + 左侧双抽屉常驻修复 + 账本去英文操作符（未 commit）
 1. 里程碑与纪律：分支 `v0.2-system-overhaul`（HEAD `b5a6089`），未 commit/push/tag、未合 master、未 `--import`；21 张招募 JSON、招募优先级/权重、21a 平衡与核心物理参数零改动（左侧第一入口源码现名为「能源与家具」）。
 2. 核心改动：`scenes/m2_sandbox.gd`（派遣打开改调 `set_build_tab("normal")` 收起列表，不再写 `drawer.visible=false` 或裸改 `drawer.expanded`）、`scenes/hud.gd`（白昼下 `set_build_tab`/`refresh_special_furniture_buttons`/`_on_build_mode_changed` 同步抽屉可见性）、`scenes/special_build_drawer.gd`（`_apply_tab_state` 保持双入口按钮可见）、`scenes/hud_ledger.gd`（`MULT` 转为百分比增减、`ADD` 转为带符号数值、`OVERRIDE` 转为「固定为 X（优先级 P）」）；`docs/ROSETTA_SNAPSHOT.md` 已重导出（`docs/EVENTS_INDEX.tsv` 无内容差异）。

@@ -2,6 +2,7 @@ class_name CrewSystem
 extends RefCounted
 
 const HullReach = preload("res://core/hull_reachability.gd")
+const EmergencyCommandSys = preload("res://core/emergency_command_system.gd")
 ## 完全数据驱动的角色招募、三档协同指令、词条芯片调度与黎明战报核心（零视图依赖、零角色硬编码）。
 ##
 ## 职责边界：
@@ -109,6 +110,9 @@ class CompanionState:
 	var same_cell_slot_index: int = 0
 	var same_cell_slot_count: int = 1
 	var patrol_wait: float = 0.0
+	var command_task_kind: StringName = &""
+	var command_preposition: bool = false
+	var command_commit_key: String = ""
 
 	func get_stat(key: String, fallback: float) -> float:
 		var stats: Dictionary = card.get("stats", {}) as Dictionary
@@ -189,6 +193,11 @@ var total_bail_vol_run: float = 0.0
 var _day_patrol_serial: int = 0
 var _assignment_paths: Dictionary = {}
 var _bail_candidates: Dictionary = {}
+var _command_sys = null
+var _command_retarget_pending: bool = false
+var _crew_breaker_actor_id: int = 0
+var _crew_breaker_step_serial: int = 0
+var _crew_in_advance_batch: bool = false
 
 
 ## 初始化船员协同核心。若不传 registry，默认从 res://data/crew/ 加载。
@@ -238,6 +247,8 @@ func setup(
 
 	synergies.load_cards()
 	refresh_synergies()
+	_command_sys = EmergencyCommandSys.new()
+	_command_sys.setup(self, _grid, _ops, _flood, _hazards, _player, slot_rules.get("_emergency_command_config", {}))
 	_connect_bus()
 	return true
 
@@ -346,6 +357,101 @@ func has_upper_deck() -> bool:
 
 func get_companions() -> Array[CompanionState]:
 	return _companions
+
+
+func get_phase() -> int:
+	return _phase
+
+
+func clear_member_command_state(comp: CompanionState) -> void:
+	if _command_sys != null:
+		_command_sys.clear_member_marker(comp)
+
+
+func bind_weather_system(weather) -> void:
+	if _command_sys != null:
+		_command_sys.bind_weather(weather)
+
+
+func configure_emergency_commands(cfg: Dictionary) -> void:
+	if _command_sys != null:
+		_command_sys.configure(cfg)
+
+
+func set_compound_command_mode(enabled: bool) -> void:
+	if _command_sys != null:
+		_command_sys.set_manual_compound(enabled)
+
+
+func set_command_external_warnings_provider(cb: Callable) -> void:
+	if _command_sys != null:
+		_command_sys.set_external_warnings_provider(cb)
+
+
+func submit_emergency_command(kind: String, target: Variant = null, stage_only: bool = false) -> Dictionary:
+	if _command_sys == null:
+		return {"ok": false, "message": "应急指挥系统未初始化"}
+	return _command_sys.submit(kind, target, stage_only)
+
+
+func request_emergency_command(kind: String, target: Variant = null, stage_only: bool = false) -> Dictionary:
+	return submit_emergency_command(kind, target, stage_only)
+
+
+func issue_emergency_command(kind: String, target: Variant = null) -> Dictionary:
+	return submit_emergency_command(kind, target, false)
+
+
+func stage_emergency_command(kind: String, target: Variant = null) -> Dictionary:
+	return submit_emergency_command(kind, target, true)
+
+
+func commit_emergency_command_draft() -> Dictionary:
+	if _command_sys == null:
+		return {"ok": false, "message": "应急指挥系统未初始化"}
+	return _command_sys.commit_draft()
+
+
+func cancel_emergency_command_draft() -> void:
+	if _command_sys != null:
+		_command_sys.cancel_draft()
+
+
+func get_emergency_command_status() -> Dictionary:
+	return _command_sys.get_status() if _command_sys != null else {}
+
+
+func get_command_status() -> Dictionary:
+	return get_emergency_command_status()
+
+
+func get_emergency_command_members() -> Array[String]:
+	return _command_sys.get_command_members() if _command_sys != null else []
+
+
+func preview_emergency_command(kind: String, target: Variant = null) -> Dictionary:
+	return _command_sys.preview(kind, target) if _command_sys != null else {"ok": false, "estimated_count": 0}
+
+
+func clear_emergency_commands() -> void:
+	if _command_sys != null:
+		_command_sys.clear_active(false)
+		_command_sys.cancel_draft()
+	_command_retarget_pending = true
+	_retarget_timer = 0.0
+
+
+func export_emergency_command_state() -> Dictionary:
+	return _command_sys.export_state() if _command_sys != null else {}
+
+
+func import_emergency_command_state(data: Dictionary) -> void:
+	if _command_sys != null:
+		_command_sys.import_state(data)
+
+
+func get_command_highlight_info() -> Dictionary:
+	return _command_sys.get_highlight_info() if _command_sys != null else {}
 
 
 func get_companion_count() -> int:
@@ -484,6 +590,12 @@ func get_member_effective_stance(card_id: String) -> String:
 ## 显式设置阶段（测试或外部驱动用）。
 func set_phase(new_phase: int) -> void:
 	_phase = new_phase
+	if _command_sys != null:
+		if new_phase == GameCycle.Phase.NIGHT:
+			_command_sys.start_night()
+		else:
+			_command_sys.reset_all()
+	_command_retarget_pending = false
 	if new_phase != GameCycle.Phase.NIGHT:
 		if _player != null:
 			CrewTraits.restore_streaks(_player.form_traits, [])
@@ -911,13 +1023,16 @@ func advance(delta: float) -> void:
 		return
 
 	_retarget_timer -= delta
+	var command_commit_expired := false
+	if _phase == GameCycle.Phase.NIGHT and _command_sys != null:
+		command_commit_expired = bool(_command_sys.tick(delta))
 	# 空闲成员在工作出现时立即参与；无新工作时避免每帧重派全员。
 	var bail_candidates: Dictionary = {}
 	if _flood != null:
 		for room: FloodSystem.Compartment in _flood.get_compartments():
 			if room.level >= 0.001:
 				bail_candidates[room.id] = room.level >= AUTO_BAIL_THRESHOLD
-	var need_retarget: bool = _retarget_timer <= 0.0 or bail_candidates != _bail_candidates
+	var need_retarget: bool = _command_retarget_pending or command_commit_expired or _retarget_timer <= 0.0 or bail_candidates != _bail_candidates
 	_bail_candidates = bail_candidates
 	var active_breaker_cell := _player_active_breaker_cell()
 	if active_breaker_cell != _last_player_breaker_cell:
@@ -925,23 +1040,37 @@ func advance(delta: float) -> void:
 		need_retarget = true
 	if not need_retarget:
 		for comp: CompanionState in _companions:
-			if not comp.is_slip_stunned() and _is_task_invalid(comp):
+			if not comp.is_slip_stunned() and _is_comp_task_invalid_runtime(comp):
 				need_retarget = true
 				break
 
 	if need_retarget:
+		_command_retarget_pending = false
 		_retarget_timer = RETARGET_INTERVAL_SEC
 		_assign_tasks(portal_routes_changed)
 
+	_crew_step_serial_inc()
+	_crew_in_advance_batch = true
+	_crew_breaker_actor_id = _select_crew_breaker_actor()
+	var exec_order: Array[CompanionState] = _companions.duplicate()
+	if _crew_breaker_actor_id != 0:
+		for ei: int in range(exec_order.size()):
+			if exec_order[ei].get_instance_id() == _crew_breaker_actor_id:
+				var pref: CompanionState = exec_order[ei]
+				exec_order.remove_at(ei)
+				exec_order.insert(0, pref)
+				break
 	var any_resetting_breaker: bool = false
-	for comp: CompanionState in _companions:
+	for comp: CompanionState in exec_order:
 		CrewTraits.tick_streak(comp.trait_runtime, delta)
 		var was_stunned := comp.is_slip_stunned()
 		if _execute_companion(comp, delta):
-			if comp.action == ACTION_BREAKER and not comp.is_slip_stunned():
+			if comp.action == ACTION_BREAKER and not comp.is_slip_stunned() and not comp.command_preposition:
 				any_resetting_breaker = true
 		if was_stunned and not comp.is_slip_stunned() and comp.task_kind == ACTION_IDLE:
 			_retarget_timer = 0.0
+	_crew_breaker_actor_id = 0
+	_crew_in_advance_batch = false
 
 	if not any_resetting_breaker and _flood != null:
 		_flood.release_crew_breaker_reset()
@@ -1062,7 +1191,101 @@ func _player_active_breaker_cell() -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+func _is_comp_task_invalid_runtime(comp: CompanionState) -> bool:
+	if _command_sys != null and _command_sys.is_active() and comp.command_task_kind != &"":
+		return _command_sys.is_member_task_invalid(comp)
+	return _is_task_invalid(comp)
+
+
+func _crew_step_serial_inc() -> void:
+	_crew_breaker_step_serial += 1
+	if _flood != null:
+		_flood.begin_crew_breaker_step(_crew_breaker_step_serial)
+
+
+func _select_crew_breaker_actor() -> int:
+	if _flood == null or not _flood.is_power_tripped():
+		return 0
+	var player_cell := _player_active_breaker_cell()
+	var eligible: Array[CompanionState] = []
+	for comp: CompanionState in _companions:
+		if comp.task_kind != ACTION_BREAKER or comp.is_slip_stunned() or comp.command_preposition or not comp.path.is_empty():
+			continue
+		if not _flood.is_reset_target(comp.target_cell) or comp.target_cell == player_cell:
+			continue
+		if _flood.is_in_breaker_range(comp.cell, comp.target_cell):
+			eligible.append(comp)
+	if eligible.is_empty():
+		return 0
+	var owner_key := _flood.get_crew_breaker_owner_key()
+	for c: CompanionState in eligible:
+		if String(c.card_id) == owner_key:
+			return c.get_instance_id()
+	var current_target := _flood.get_crew_breaker_target()
+	for c2: CompanionState in eligible:
+		if c2.target_cell == current_target:
+			return c2.get_instance_id()
+	return eligible[0].get_instance_id()
+func _assign_tasks_fallback(
+	portal_routes_changed: bool,
+	skip_ids: Dictionary,
+	claims: Dictionary
+) -> void:
+	var auto_bail_threshold: float = AUTO_BAIL_THRESHOLD
+	var player_hazard_cell: Vector2i = Vector2i(-1, -1)
+	if _player != null:
+		var intent: Dictionary = _player.resolve_interact_intent(_hazards)
+		if (intent.get("kind", &"none") as StringName) == &"hazard":
+			player_hazard_cell = intent.get("cell", Vector2i(-1, -1)) as Vector2i
+	var player_breaker_cell: Vector2i = _player_active_breaker_cell()
+	var claimed_hazards: Dictionary = claims.get("hazards", {})
+	var claimed_compartments: Dictionary = claims.get("compartments", {})
+	var claimed_standby: Dictionary = claims.get("standby", {})
+	var claimed_breakers: Dictionary = claims.get("breakers", {})
+
+	for comp: CompanionState in _companions:
+		if comp.is_slip_stunned() or skip_ids.has(String(comp.card_id)):
+			continue
+		clear_member_command_state(comp)
+		var assigned: bool = false
+		var effective_stance: String = get_member_effective_stance(String(comp.card_id))
+		var member_stance: int = _effective_to_crew_stance(effective_stance)
+		match member_stance:
+			CrewStance.AUTO:
+				assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
+				if not assigned:
+					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
+				if not assigned:
+					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true, true)
+				if not assigned:
+					assigned = _try_assign_bail(comp, auto_bail_threshold, claimed_compartments)
+			CrewStance.REPAIR:
+				assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
+				if not assigned:
+					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
+				if not assigned:
+					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true, true)
+				if not assigned:
+					assigned = _try_assign_bail(comp, 0.001, claimed_compartments)
+			CrewStance.BAIL:
+				assigned = _try_assign_bail(comp, 0.001, claimed_compartments)
+				if not assigned:
+					assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
+				if not assigned:
+					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
+				if not assigned:
+					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true, true)
+		if not assigned:
+			_assign_standby(comp, claimed_standby, portal_routes_changed)
+	_assignment_paths.clear()
+
+
 func _assign_tasks(portal_routes_changed := false) -> void:
+	_command_retarget_pending = false
+	if _phase == GameCycle.Phase.NIGHT and _command_sys != null and _command_sys.is_active():
+		_command_sys.assign_tasks(portal_routes_changed)
+		_assignment_paths.clear()
+		return
 	var auto_bail_threshold: float = 0.001 if _phase == GameCycle.Phase.DAY else AUTO_BAIL_THRESHOLD
 	var player_hazard_cell: Vector2i = Vector2i(-1, -1)
 	if _player != null:
@@ -1141,7 +1364,8 @@ func _try_assign_hazard(
 	comp: CompanionState,
 	avoid_player_cell: Vector2i,
 	claimed_hazards: Dictionary,
-	allow_coop: bool
+	allow_coop: bool,
+	strict_claims: bool = false
 ) -> bool:
 	if _hazards == null:
 		return false
@@ -1155,9 +1379,10 @@ func _try_assign_hazard(
 		if not is_instance_valid(hazard) or hazard.is_resolved():
 			continue
 		var h_cell: Vector2i = hazard.get_cell()
-		if not allow_coop:
-			if h_cell == avoid_player_cell or claimed_hazards.has(h_cell):
-				continue
+		if not allow_coop and h_cell == avoid_player_cell:
+			continue
+		if claimed_hazards.has(h_cell) and (not allow_coop or strict_claims):
+			continue
 		candidates.append(hazard)
 	candidates.sort_custom(func(a: Interactable, b: Interactable) -> bool:
 		var da := (a.get_cell() - comp.cell).abs()
@@ -1329,6 +1554,17 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 		_sync_companion_pump_aura(comp)
 		return true
 
+	# 提前赴位/守备：只沿正常速度路径移动，等待期间零作业进度、零贡献、不对未故障设备合闸。
+	if comp.command_preposition:
+		comp.action_progress = 0.0
+		if not comp.path.is_empty():
+			comp.action = ACTION_MOVING
+			_advance_companion_move(comp, avail_dt)
+		else:
+			comp.action = ACTION_IDLE
+		_sync_companion_pump_aura(comp)
+		return false
+
 	# 1. 尚在寻路途中：沿网格路径插值移动（应用移速倍率 + 地块减速 + 涉水减速/免疫 + 深水打滑芯片）。
 	if not comp.path.is_empty():
 		comp.action = ACTION_MOVING
@@ -1361,12 +1597,17 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 					comp.action_progress = 1.0 if now_resolved else target_h.get_progress()
 					return true
 		ACTION_BREAKER:
-			if _flood != null and _flood.is_power_tripped() and _flood.is_at_breaker(comp.cell):
-				comp.action = ACTION_BREAKER
+			if _flood != null and _flood.is_power_tripped() and _flood.is_reset_target(comp.target_cell) \
+					and _flood.is_in_breaker_range(comp.cell, comp.target_cell) and comp.target_cell != _player_active_breaker_cell():
 				var faults_before := _flood.get_fault_cells().size()
 				var duration := CrewTraits.reset_seconds(comp.trait_runtime, comp.cell, _flood, comp.get_breaker_reset_sec())
-				_flood.advance_crew_breaker_reset(comp.cell, avail_dt, duration)
+				var advanced := _flood.advance_crew_breaker_reset(comp.cell, avail_dt, duration, comp.target_cell, comp.get_instance_id(), _player_active_breaker_cell(), String(comp.card_id), (_crew_breaker_step_serial if _crew_in_advance_batch else -1))
 				var now_restored := _flood.get_fault_cells().size() < faults_before
+				if not advanced and not now_restored:
+					comp.action = ACTION_IDLE
+					comp.action_progress = _flood.get_crew_breaker_reset_progress() if _flood.get_crew_breaker_target() == comp.target_cell else 0.0
+					return false
+				comp.action = ACTION_BREAKER
 				if now_restored:
 					CrewTraits.complete_work(comp.trait_runtime)
 					_record_breaker_reset(comp.card_id, 1)
@@ -1600,6 +1841,7 @@ func export_state() -> Dictionary:
 		"roster": roster,
 		"contributions": get_all_night_contributions(), "retarget": _retarget_timer,
 		"bail_vol_run": total_bail_vol_run,
+		"emergency_command": _command_sys.export_state() if _command_sys != null else {},
 	}
 	# 仅供同会话内存/F1 快照往返的调试标记；unlocked_slots 始终为纯几何自然槽，SaveManager 写正式盘前会剔除本标记。
 	if _debug_unlock_all:
@@ -1665,6 +1907,40 @@ func import_state(data: Dictionary) -> void:
 			_night_contributions[comp.card_id] = stats.duplicate()
 	_sync_all_pump_auras()
 	refresh_same_cell_slots()
+	if _command_sys != null:
+		var ec_var: Variant = data.get("emergency_command", {})
+		_command_sys.import_state(ec_var as Dictionary if ec_var is Dictionary else {})
+	_rebind_breaker_owner_after_import()
+
+
+func _rebind_breaker_owner_after_import() -> void:
+	if _flood == null:
+		return
+	var owner_key := _flood.get_crew_breaker_owner_key()
+	var target := _flood.get_crew_breaker_target()
+	if owner_key == "" or not _flood.is_reset_target(target):
+		return
+	var comp := get_companion(StringName(owner_key))
+	if comp == null:
+		return
+	comp.task_kind = ACTION_BREAKER
+	comp.target_hazard = null
+	comp.target_cell = target
+	comp.target_compartment_id = -1
+	var stand := _flood.get_crew_breaker_owner_cell()
+	if stand.x >= 0 and CrewNavigator.can_stand(_grid, _ops, stand):
+		comp.target_stand_cell = stand
+	if stand.x >= 0 and comp.cell != stand:
+		var p := CrewNavigator.find_path(_grid, _ops, comp.cell, stand)
+		if not p.is_empty():
+			_set_companion_path(comp, p)
+		else:
+			comp.path.clear()
+	else:
+		comp.path.clear()
+		comp.action = ACTION_BREAKER
+		comp.action_progress = _flood.get_crew_breaker_reset_progress()
+	_retarget_timer = 0.0
 
 
 # —— EventBus 订阅 ——

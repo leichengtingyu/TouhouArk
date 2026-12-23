@@ -10,6 +10,16 @@ Godot 4.7.2 stable · Wave 2 内容合入与 Wave 2d 家具协议修正 · 开�
 - **模拟**　主场景 `_process()` 取 `get_effective_sim_dt(delta)`。正步长依次推进船员和积水，仅在 NIGHT 调用天气系统的 `tick()`。
 - **暂停**　事件弹窗打开时模拟步长归零。`_sync_modal_pause_state()` 同时控制周期、危机、玩家、建造输入和相机。新增独立处理帧的节点也要检查暂停与恢复。输入优先级为模态弹窗 → HUD 按钮 → 镜头 → 世界交互。
 
+## v0.2 第 21b 棒：区域应急指挥与海况空间协议
+
+- **指挥核心**：`core/emergency_command_system.gd` 由 `CrewSystem` 持有，全部参数在 `data/m2_config.json → emergency_command` 声明（普通夜 2 次、复合夜 +1、12s 持续 / 18s 共享冷却均从生效起算、`max_active_commands=1`、最短承诺 1.5s、切换迟滞 25pt、零资源消耗、零属性倍率加成）。`CrewSystem` 只保留薄封装、一次性 `_command_retarget_pending` 与三档职责/个人四态覆写回退；无生效指挥时严格走原 `_assign_tasks()`。
+- **任务与保护（21b-fix）**：重点抢险以 `FloodSystem.Compartment` 为唯一分舱单位，突破普通抢修前 3 曼哈顿截断；`_compute_plan` 先预填受保护成员占用的任务使用计数/容量池并排除其目标，再保留仍有效的 1.5s 承诺与 +25 迟滞，其余合法「成员 × 任务」组合按统一评分（含真实跨层 `path_cost`、职责偏置、连续性）全局排序择优，第一轮不同任务优先、第二轮按阈值允许协同。保护 ≥75% 抢修、推进中的合法合闸、打滑硬直，以及外部临近决堤（T≤6s）现有同伴处理者并经 `_validate_imminent_external_handlers` 做最终剩余处理者校验；船长仅 `_interact_held` 实际长按维修时才计入处理者与接管让位（`_player_hazard_intent_cell` / `_is_captain_actively_repairing`）。提前赴位仅对有倒计时的周期预警最多 1 人（`persistent` 持续风险区只提升真实任务优先级不空等）；低收益残水（L<20% 且被动净速率<0）不占舀水，满舱高压允许第 2 人舀水；应急计划内的抢修承诺键用稳定 `"repair:x,y:kind"` 跨快照延续。
+- **应急保电与合闸执行（21b-fix）**：`FloodSystem.get_power_fault_impact()` 区分真实新增通电排水泵与仅切换供电归属的泵，仅当恢复带来正排水增量时置 `has_affected_drain`（+35 分）。`advance_crew_breaker_reset(cell, delta, reset_duration_sec, target_cell, actor_id, avoid_cell, owner_key, step_id)` 扩展后 4 参默认值保持旧签名兼容；每个模拟步最多 1 次同伴成功推进（`begin_crew_breaker_step` 帧锁），原所有者失效只按原所有者自身站位 `_crew_breaker_owner_cell` 与状态判定，不抢船长锁格；跨快照所有者用稳定 `card_id`（`crew_owner_key`/`crew_owner_cell`）持久化并由 `_rebind_breaker_owner_after_import()` 重绑。
+- **暂停与交互（21b-fix）**：夜间暂停只保存草案（高亮与预计人数；保电草案同时存解析后的电源分舱 `compartment_id` 供 `sea_command_overlay` 高亮），恢复瞬间正式提交扣次；未暂停立即提交。武装选舱态通过 `_is_artwork_interaction_blocked()` 隔离装饰框，并在捕获左键前经 `is_screen_point_over_gui` 排除可见 HUD/GUI 命中（`_input` 亦直接放行 GUI 点击），保证点击指挥/暂停/倍速/账本按钮不被选舱吞掉；右键或 `cancel_active_tool()`（含 Esc）退出。夜间现场内存快照保存次数/冷却/生效/承诺/草案，正式存档仍只允许白昼。`SUMMARY` / `DAY` / 跳夜 / `game_over` 立即清场。
+- **结构化 5s 预警**：`WeatherSystem.get_structured_warnings()` 只读返回预警 ID、类型、`sim_dt` 剩余秒数、目标格、关联分舱、楼层/舷侧、确定程度与推荐指挥类型；周期冲击在 5s 前用克隆 RNG 状态预测（复用真实候选过滤与权重），不消耗 `weather` / `weather_night` / `hazards_night` 流、不占并发槽，候选失效动态重算或撤销。旧 3s `EventBus.weather_warning` 与 HUD `_tick_weather_warning(delta)` 原样保留；HUD 空间预警面板只由 `sim_dt` 推进，最多 2 项且全控件鼠标穿透。
+- **复合海况**：`data/weather_cards.json → compound_policy` 与各卡 `compound` 声明驱动，未声明 `compound` 的卡默认单卡。仅 `endless && day > target() && climax(day)`（及策略 `peak_only`/`min_day`/冷却）允许；白昼 `draw_forecast` 主副一次确定且同日幂等，副卡用独立 `weather_compound_*` 随机域。入夜生成有效副本，不改原卡：雷暴 `-20`（裸值 45%，上限 60%）、脉冲 ≤1 且间隔 ≥22s、雨源去重一份；巨浪每次 1 处、间隔 ≥18s、`strict_prefer_kind` 无窗不回退漏水；暗礁漏率 +15%（MULT 0.15）、底层权重 ×2；跨类冲击最小间隔 ≥6s，复合爆发严格按 `max(0, max_active - active)`。`override_forecast` 清副卡，主卡 ID API 保持兼容；快照保存副卡、复合历史、排程与字符串化副卡 RNG 状态，标准模式拒绝非法副卡导入。
+- **HUD 与纯矢量层**：`GridView.ensure_sea_command_overlay()` 懒加载 `scenes/sea_command_overlay.gd`，复用 GridView 虚线/线段方法画舷窗框+朝内箭头、电源闪电折线、底舱短划线与选舱/执行分舱边界标注（无贴图资产）。`SandboxHud` 双卡标题用 4 份不可变子集字库均覆盖的 `+` 连接（全角 U+FF0B 不在子集内，故不写入字体），账本第 1 行去公式残渣、第 18 行读完整活跃集合及雷暴主/副卡雨量。
+
 ## M4-3b 传送门卡带与船员寻路
 
 `data/blocks/general/` 的方块卡可声明 `portal_link`。缺省为禁用。启用的卡须有非空分组和可通行的方块定义。

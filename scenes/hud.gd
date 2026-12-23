@@ -224,6 +224,18 @@ var _active_weather_data: Dictionary = {}
 var _weather_active: bool = false
 var _weather_warning_label: Label = null
 var _weather_warning_timer: float = 0.0
+var _weather_system: WeatherSystem = null
+var _space_warning_panel: PanelContainer = null
+var _space_warning_lines: Array[Label] = []
+var _space_warning_items: Array[Dictionary] = []
+var _space_local_remaining: Dictionary = {}
+var _command_bar: HBoxContainer = null
+var _command_focus_btn: Button = null
+var _command_power_btn: Button = null
+var _command_uses_label: Label = null
+var _command_feedback_label: Label = null
+var _command_feedback_timer: float = 0.0
+var _command_host: Node = null
 ## M3 Step 2a 独立 P 社事件弹窗子节点。
 var _event_modal: EventModal = null
 var _event_system: EventSystem = null
@@ -1207,6 +1219,8 @@ func _process(delta: float) -> void:
 	if _crew_strip != null and _crew_strip.visible:
 		_crew_strip.refresh_status_dots()
 	_tick_weather_warning(delta)
+	refresh_command_bar()
+	_tick_command_feedback(delta)
 	_tick_artwork_toast(delta)
 	_tick_breach_notice(delta)
 	_sync_quotes_if_changed()
@@ -1546,6 +1560,12 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 		_dawn_jade_reward_text = ""
 		_dawn_details = ""
 	refresh_special_furniture_buttons()
+	if new_phase != GameCycle.Phase.NIGHT:
+		_space_warning_items.clear()
+		_space_local_remaining.clear()
+		if _space_warning_panel != null:
+			_space_warning_panel.visible = false
+		_layout_weather_badge()
 	if new_phase == GameCycle.Phase.DAY:
 		# 新的一天开始：清掉昨天的战报与提示。
 		_report_text = ""
@@ -2240,6 +2260,7 @@ func _build_alert_banner() -> void:
 	_weather_warning_label.add_theme_stylebox_override("normal", warn_sb)
 	_weather_warning_label.visible = false
 	add_child(_weather_warning_label)
+	_build_space_warning_ui()
 
 
 ## 黎明水电结算与同伴协作贡献展示（N2 + Step 3c）：
@@ -3438,6 +3459,7 @@ func _layout_weather_warning_banner() -> void:
 		base_top = _alert_label.get_rect().end.y + 6.0
 	_weather_warning_label.offset_top = base_top
 	_weather_warning_label.offset_bottom = base_top + ALERT_HEIGHT
+	_layout_space_warning_panel()
 	_layout_weather_badge()
 
 
@@ -3498,6 +3520,8 @@ func _layout_weather_badge() -> void:
 		base_top = maxf(base_top, _alert_label.get_rect().end.y + 12.0)
 	if _weather_warning_label != null and _weather_warning_label.visible:
 		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 12.0)
+	if _space_warning_panel != null and _space_warning_panel.visible:
+		base_top = maxf(base_top, _space_warning_panel.get_rect().end.y + 6.0)
 	_weather_label.position = Vector2(ROW_SIDE_MARGIN, base_top)
 	_weather_label.size = _weather_label.get_combined_minimum_size()
 	_layout_difficulty_badge()
@@ -3534,6 +3558,8 @@ func _layout_difficulty_badge() -> void:
 		base_top = maxf(base_top, _alert_label.get_rect().end.y + 12.0)
 	if _weather_warning_label != null and _weather_warning_label.visible:
 		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 12.0)
+	if _space_warning_panel != null and _space_warning_panel.visible:
+		base_top = maxf(base_top, _space_warning_panel.get_rect().end.y + 6.0)
 	_difficulty_label.size = _difficulty_label.get_combined_minimum_size()
 	var viewport_width: float = get_viewport().get_visible_rect().size.x if is_inside_tree() else 1280.0
 	_difficulty_label.position = Vector2(
@@ -3564,7 +3590,26 @@ func _refresh_weather_label() -> void:
 	if _phase == GameCycle.Phase.SUMMARY:
 		_weather_label.visible = false
 		_weather_label.text = ""
+		if _space_warning_panel != null:
+			_space_warning_panel.visible = false
 		return
+	if _weather_system != null:
+		var multi_ids := _weather_system.get_active_card_ids() if (_phase == GameCycle.Phase.NIGHT and _weather_system.is_active()) else _weather_system.get_forecast_card_ids()
+		if multi_ids.size() >= 2:
+			var cards := _weather_system.get_active_effective_cards() if (_phase == GameCycle.Phase.NIGHT and _weather_system.is_active()) else _weather_system.get_forecast_effective_cards()
+			var names := PackedStringArray()
+			for c: Dictionary in cards:
+				names.append(str(c.get("name", "")))
+			_weather_label.text = ("今晚海况：%s" % "+".join(names)) if _phase == GameCycle.Phase.DAY else ("复合海况：%s" % "+".join(names))
+			if voyage_title != "" and _phase == GameCycle.Phase.DAY:
+				_weather_label.text = voyage_title + " · " + "+".join(names)
+			elif peak_night:
+				_weather_label.text += "【高潮夜·保底奖玉】"
+			_weather_label.tooltip_text = _weather_system.get_compound_tooltip_text()
+			_weather_label.add_theme_color_override("font_color", Color(0.98, 0.80, 0.55, 1.0))
+			_weather_label.visible = true
+			_layout_weather_badge()
+			return
 	var data: Dictionary = _active_weather_data \
 		if (_phase == GameCycle.Phase.NIGHT and _weather_active and not _active_weather_data.is_empty()) \
 		else _forecast_card_data
@@ -3712,3 +3757,271 @@ func refresh_loaded_phase(report: Dictionary) -> void:
 	_dawn_recruit_notice_text = report.recruit
 	_dawn_summary_active = report.summary
 	_refresh_alert()
+
+
+# —— 第 21b 棒：5 秒结构化空间预警与应急指挥条 ——
+
+func _build_space_warning_ui() -> void:
+	if _space_warning_panel != null:
+		return
+	_space_warning_panel = PanelContainer.new()
+	_space_warning_panel.name = "SpaceWeatherWarningPanel"
+	_space_warning_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_space_warning_panel.z_index = 82
+	_space_warning_panel.visible = false
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.11, 0.06, 0.90)
+	sb.border_color = Color(0.95, 0.72, 0.28, 0.90)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 8
+	sb.content_margin_right = 8
+	sb.content_margin_top = 4
+	sb.content_margin_bottom = 4
+	_space_warning_panel.add_theme_stylebox_override("panel", sb)
+	add_child(_space_warning_panel)
+	var vb := VBoxContainer.new()
+	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb.add_theme_constant_override("separation", 2)
+	_space_warning_panel.add_child(vb)
+	for i: int in range(2):
+		var line := Label.new()
+		line.name = "SpaceWarningLine%d" % (i + 1)
+		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_theme_font_size_override("font_size", 12)
+		line.add_theme_color_override("font_color", Color(1.0, 0.93, 0.78, 1.0))
+		line.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.02, 0.95))
+		line.add_theme_constant_override("outline_size", 2)
+		vb.add_child(line)
+		_space_warning_lines.append(line)
+
+	_command_bar = HBoxContainer.new()
+	_command_bar.name = "CommandBar"
+	_command_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_command_bar.add_theme_constant_override("separation", 4)
+	_command_bar.z_index = 83
+	_command_bar.visible = false
+	add_child(_command_bar)
+	_command_focus_btn = _make_button("重点抢险")
+	_command_focus_btn.name = "CommandFocusButton"
+	_command_focus_btn.theme_type_variation = &"CaptionButton"
+	_command_focus_btn.custom_minimum_size = Vector2(72.0, 28.0)
+	_command_focus_btn.focus_mode = Control.FOCUS_NONE
+	_command_focus_btn.tooltip_text = "选择舱室集中抢险（快捷键 1）；夜间暂停时先暂存草案，恢复运行再提交"
+	_command_focus_btn.pressed.connect(func() -> void:
+		if _command_host != null and _command_host.has_method("on_command_focus_button_pressed"):
+			_command_host.call("on_command_focus_button_pressed"))
+	_command_bar.add_child(_command_focus_btn)
+	_command_power_btn = _make_button("应急保电")
+	_command_power_btn.name = "CommandPowerButton"
+	_command_power_btn.theme_type_variation = &"CaptionButton"
+	_command_power_btn.custom_minimum_size = Vector2(72.0, 28.0)
+	_command_power_btn.focus_mode = Control.FOCUS_NONE
+	_command_power_btn.tooltip_text = "优先处理预警电源或影响排水的故障电源（快捷键 2）"
+	_command_power_btn.pressed.connect(func() -> void:
+		if _command_host != null and _command_host.has_method("on_command_power_button_pressed"):
+			_command_host.call("on_command_power_button_pressed"))
+	_command_bar.add_child(_command_power_btn)
+	_command_uses_label = Label.new()
+	_command_uses_label.name = "CommandUsesLabel"
+	_command_uses_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_command_uses_label.text = "0/2"
+	_command_uses_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_command_uses_label.add_theme_font_size_override("font_size", 12)
+	_command_bar.add_child(_command_uses_label)
+
+	_command_feedback_label = Label.new()
+	_command_feedback_label.name = "CommandFeedbackLabel"
+	_command_feedback_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_command_feedback_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_command_feedback_label.add_theme_font_size_override("font_size", 12)
+	_command_feedback_label.add_theme_color_override("font_color", Color(1.0, 0.92, 0.70, 1.0))
+	_command_feedback_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.95))
+	_command_feedback_label.add_theme_constant_override("outline_size", 3)
+	_command_feedback_label.visible = false
+	_command_feedback_label.z_index = 84
+	add_child(_command_feedback_label)
+
+
+func bind_weather_system(weather: WeatherSystem) -> void:
+	_weather_system = weather
+	_refresh_weather_label()
+	advance_structured_warnings(0.0)
+
+
+func bind_command_host(host: Node) -> void:
+	_command_host = host
+
+
+func _layout_space_warning_panel() -> void:
+	if _space_warning_panel == null:
+		return
+	var base_top: float = get_total_height() + 2.0
+	if _alert_label != null and _alert_label.visible:
+		base_top = maxf(base_top, _alert_label.get_rect().end.y + 6.0)
+	if _weather_warning_label != null and _weather_warning_label.visible:
+		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 6.0)
+	var vp_w: float = get_viewport().get_visible_rect().size.x if is_inside_tree() else 1280.0
+	_space_warning_panel.position = Vector2(ROW_SIDE_MARGIN, base_top)
+	_space_warning_panel.size = Vector2(minf(460.0, maxf(240.0, vp_w - 230.0)), 0.0)
+	_space_warning_panel.reset_size()
+	_space_warning_panel.position = Vector2(ROW_SIDE_MARGIN, base_top)
+
+
+func advance_structured_warnings(sim_dt: float) -> void:
+	if _space_warning_panel == null:
+		return
+	if _phase != GameCycle.Phase.NIGHT:
+		_space_warning_panel.visible = false
+		_layout_weather_badge()
+		return
+	var source: Array[Dictionary] = []
+	if _weather_system != null:
+		source = _weather_system.get_structured_warnings()
+	else:
+		source = _space_warning_items.duplicate(true)
+	if sim_dt <= 0.0 and source.is_empty() and not _space_warning_items.is_empty():
+		source = _space_warning_items.duplicate(true)
+
+	var kept: Array[Dictionary] = []
+	var seen_local: Dictionary = {}
+	for item: Dictionary in source:
+		if kept.size() >= 2:
+			break
+		var wid := str(item.get("warning_id", ""))
+		if wid == "":
+			continue
+		var model_rem := maxf(float(item.get("remaining_sec", 0.0)), 0.0)
+		var persistent := bool(item.get("persistent", false))
+		var local_rem := model_rem
+		if _space_local_remaining.has(wid):
+			var prev := float(_space_local_remaining[wid])
+			local_rem = prev if sim_dt <= 0.0 else minf(maxf(prev - sim_dt, 0.0), model_rem)
+		if not persistent and local_rem <= 0.0 and sim_dt > 0.0:
+			continue
+		_space_local_remaining[wid] = local_rem
+		seen_local[wid] = true
+		var copy := item.duplicate(true)
+		copy["display_remaining_sec"] = local_rem
+		kept.append(copy)
+	for k: Variant in _space_local_remaining.keys():
+		if not seen_local.has(k):
+			_space_local_remaining.erase(k)
+	_space_warning_items = kept
+	for i: int in range(_space_warning_lines.size()):
+		var line: Label = _space_warning_lines[i]
+		if i < kept.size():
+			var it: Dictionary = kept[i]
+			var loc := str(it.get("location_label", "舱室"))
+			if bool(it.get("persistent", false)):
+				line.text = "%s · %s" % [loc, str(it.get("description", "持续风险"))]
+			else:
+				line.text = "%s · %.1f 秒后：%s" % [loc, float(it.get("display_remaining_sec", 0.0)), str(it.get("description", "海况冲击"))]
+			line.visible = true
+		else:
+			line.text = ""
+			line.visible = false
+	_space_warning_panel.visible = not kept.is_empty()
+	_layout_space_warning_panel()
+	_layout_weather_badge()
+
+
+func is_space_warning_visible() -> bool:
+	return _space_warning_panel != null and _space_warning_panel.visible
+
+
+func get_space_warning_text() -> String:
+	var parts := PackedStringArray()
+	for line: Label in _space_warning_lines:
+		if line != null and line.visible and line.text != "":
+			parts.append(line.text)
+	return " | ".join(parts)
+
+
+func get_space_warning_panel() -> PanelContainer:
+	return _space_warning_panel
+
+
+func get_space_warning_items() -> Array[Dictionary]:
+	return _space_warning_items.duplicate(true)
+
+
+func set_space_warnings_for_test(items: Array[Dictionary]) -> void:
+	_space_warning_items = items.duplicate(true)
+	_space_local_remaining.clear()
+	for it: Dictionary in _space_warning_items:
+		_space_local_remaining[str(it.get("warning_id", ""))] = float(it.get("remaining_sec", 0.0))
+	advance_structured_warnings(0.0)
+
+
+func refresh_command_bar() -> void:
+	if _command_bar == null:
+		return
+	var is_night_now := _phase == GameCycle.Phase.NIGHT and (_command_host == null or str(_command_host.get("voyage").run_state) == "running")
+	_command_bar.visible = is_night_now
+	if not is_night_now:
+		return
+	var uses_now := 0
+	var uses_max := 0
+	var cd := 0.0
+	var active_rem := 0.0
+	var armed := false
+	var draft_text := ""
+	if _command_host != null:
+		if _command_host.has_method("get_emergency_command_status"):
+			var st: Dictionary = _command_host.call("get_emergency_command_status")
+			uses_now = int(st.get("uses_remaining", 0))
+			uses_max = int(st.get("uses_max", 0))
+			cd = float(st.get("cooldown_remaining", 0.0))
+			active_rem = float(st.get("active_remaining", 0.0))
+		armed = str(_command_host.get("_command_arm_kind")) != ""
+		draft_text = str(_command_host.get("_command_draft_summary"))
+	_command_uses_label.text = "%d/%d" % [uses_now, uses_max]
+	_command_focus_btn.modulate = Color(1.0, 0.88, 0.45, 1.0) if armed else Color.WHITE
+	_command_focus_btn.tooltip_text = "选择舱室重点抢险（快捷键 1）。剩余 %d/%d；冷却 %.1f 秒" % [uses_now, uses_max, cd]
+	if active_rem > 0.0:
+		_command_power_btn.tooltip_text = "应急保电执行中（剩余 %.1f 秒）" % active_rem
+	elif cd > 0.0:
+		_command_power_btn.tooltip_text = "应急保电（冷却剩余 %.1f 秒）" % cd
+	else:
+		_command_power_btn.tooltip_text = "应急保电：锁定预警电源或影响排水的故障电源（快捷键 2）"
+	_layout_command_bar()
+
+
+func _layout_command_bar() -> void:
+	if _command_bar == null or not _command_bar.visible:
+		return
+	_command_bar.reset_size()
+	var vp_w: float = get_viewport().get_visible_rect().size.x if is_inside_tree() else 1280.0
+	var w: float = _command_bar.get_combined_minimum_size().x
+	var y := get_total_height() + 4.0
+	if _difficulty_label != null and _difficulty_label.visible:
+		y = maxf(y, _difficulty_label.get_rect().end.y + 6.0)
+	_command_bar.position = Vector2(maxf(ROW_SIDE_MARGIN, vp_w - w - ROW_SIDE_MARGIN), y)
+	_command_bar.size = Vector2(w, 28.0)
+	if _command_feedback_label != null and _command_feedback_label.visible:
+		_command_feedback_label.position = Vector2(maxf(ROW_SIDE_MARGIN, vp_w - 360.0 - ROW_SIDE_MARGIN), y + 30.0)
+		_command_feedback_label.size = Vector2(minf(360.0, vp_w - 2.0 * ROW_SIDE_MARGIN), 20.0)
+
+
+func show_command_feedback(message: String, positive: bool = true, duration_sec: float = 4.0) -> void:
+	if _command_feedback_label == null:
+		return
+	_command_feedback_label.text = message.strip_edges()
+	_command_feedback_label.add_theme_color_override("font_color", Color(0.82, 1.0, 0.86) if positive else Color(1.0, 0.78, 0.48))
+	_command_feedback_timer = maxf(duration_sec, 0.5)
+	_command_feedback_label.visible = true
+	_layout_command_bar()
+
+
+func get_command_feedback_text() -> String:
+	return _command_feedback_label.text if _command_feedback_label != null and _command_feedback_label.visible else ""
+
+
+func _tick_command_feedback(delta: float) -> void:
+	if _command_feedback_label == null or not _command_feedback_label.visible:
+		return
+	_command_feedback_timer = maxf(_command_feedback_timer - delta, 0.0)
+	if _command_feedback_timer <= 0.0:
+		_command_feedback_label.visible = false
+	_layout_command_bar()

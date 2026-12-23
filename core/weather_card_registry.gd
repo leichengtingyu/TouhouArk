@@ -32,6 +32,46 @@ const ALLOWED_SURGE_ZONES: Array[String] = ["any", "top_deck", "bottom_deck"]
 
 var _cards: Dictionary = {}
 var _order: Array[StringName] = []
+var _compound_policy: Dictionary = {}
+
+
+static func default_compound_policy() -> Dictionary:
+	return {
+		"max_cards": 2,
+		"peak_only": true,
+		"min_day": 10,
+		"cooldown_days": 2,
+		"repeat_pair_cooldown": 1,
+		"min_impact_gap_sec": 6.0,
+		"warning_lead_sec": 5.0,
+		"probability_curve": {"12": 0.5, "15": 0.75, "18": 1.0},
+	}
+
+
+static func normalize_compound_policy(raw: Variant) -> Dictionary:
+	var out: Dictionary = default_compound_policy()
+	if not (raw is Dictionary):
+		return out
+	var d: Dictionary = raw as Dictionary
+	for key: String in ["max_cards", "min_day", "cooldown_days", "repeat_pair_cooldown"]:
+		if d.has(key) and _is_finite_number(d[key]):
+			out[key] = maxi(int(d[key]), 0)
+	out["max_cards"] = clampi(int(out["max_cards"]), 1, 2)
+	out["min_day"] = maxi(int(out["min_day"]), 1)
+	if d.has("peak_only"):
+		out["peak_only"] = bool(d["peak_only"])
+	for key: String in ["min_impact_gap_sec", "warning_lead_sec"]:
+		if d.has(key) and _is_finite_number(d[key]):
+			out[key] = maxf(float(d[key]), 0.0)
+	if d.has("probability_curve") and d["probability_curve"] is Dictionary:
+		var curve: Dictionary = {}
+		for k_var: Variant in (d["probability_curve"] as Dictionary).keys():
+			var v: Variant = (d["probability_curve"] as Dictionary)[k_var]
+			var day_key := maxi(int(str(k_var).to_int()), 1)
+			if _is_finite_number(v):
+				curve[str(day_key)] = clampf(float(v), 0.0, 1.0)
+		out["probability_curve"] = curve
+	return out
 
 
 ## 从指定 JSON 文件加载天气卡带集合。返回是否至少成功加载 1 张合法卡带。
@@ -43,7 +83,9 @@ func load_from_file(path: String = DEFAULT_DATA_PATH) -> bool:
 	if not (raw_cards is Array):
 		push_error("WeatherCardRegistry: %s 缺少有效的 cards 数组" % path)
 		return false
-	return load_from_array(raw_cards as Array)
+	var ok := load_from_array(raw_cards as Array)
+	_compound_policy = normalize_compound_policy(data.get("compound_policy", {}))
+	return ok
 
 
 ## 清空当前读卡器并从内存数组加载（单测隔离用）。
@@ -63,6 +105,7 @@ func load_from_array(cards: Array) -> bool:
 func clear() -> void:
 	_cards.clear()
 	_order.clear()
+	_compound_policy = default_compound_policy()
 
 
 ## 注册或覆写单张天气卡带（通过 Schema 校验后入库）。
@@ -132,6 +175,9 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 			push_warning("WeatherCardRegistry: 天气卡 %s 的 weight_stat_key 非字符串，已忽略" % raw_id)
 
 	var chips: Array[Dictionary] = _normalize_chips(raw_id, raw.get("chips", []))
+	var trip_cap := 0.0
+	if raw.has("power_trip_threshold_cap_pct") and _is_finite_number(raw.get("power_trip_threshold_cap_pct")):
+		trip_cap = maxf(float(raw.get("power_trip_threshold_cap_pct", 0.0)), 0.0)
 
 	return {
 		"id": StringName(raw_id),
@@ -142,7 +188,48 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 		"weight": weight,
 		"weight_stat_key": weight_stat_key,
 		"ui_color": ui_color,
+		"power_trip_threshold_cap_pct": trip_cap,
+		"compound": _normalize_compound_meta(raw.get("compound", {})),
 		"chips": chips,
+	}
+
+
+static func _normalize_string_array(v: Variant) -> Array[String]:
+	var out: Array[String] = []
+	if v is Array:
+		for item: Variant in v as Array:
+			var s := str(item).strip_edges()
+			if s != "" and not out.has(s):
+				out.append(s)
+	return out
+
+
+static func _normalize_compound_meta(raw: Variant) -> Dictionary:
+	if not (raw is Dictionary) or (raw as Dictionary).is_empty():
+		return {}
+	var d: Dictionary = raw as Dictionary
+	var mult := 1.0
+	if d.has("secondary_weight_mult") and _is_finite_number(d["secondary_weight_mult"]):
+		mult = maxf(float(d["secondary_weight_mult"]), 0.0)
+	var chip_overrides: Dictionary = {}
+	if d.get("chip_param_overrides", null) is Dictionary:
+		for ctype_var: Variant in (d["chip_param_overrides"] as Dictionary).keys():
+			var pv: Variant = (d["chip_param_overrides"] as Dictionary)[ctype_var]
+			if is_allowed_chip_type(str(ctype_var)) and pv is Dictionary:
+				chip_overrides[str(ctype_var)] = (pv as Dictionary).duplicate(true)
+	var stat_overrides: Dictionary = {}
+	if d.get("stat_param_overrides", null) is Dictionary:
+		for skey_var: Variant in (d["stat_param_overrides"] as Dictionary).keys():
+			var sv: Variant = (d["stat_param_overrides"] as Dictionary)[skey_var]
+			if _is_finite_number(sv):
+				stat_overrides[str(skey_var)] = float(sv)
+	return {
+		"enabled": bool(d.get("enabled", false)),
+		"secondary_weight_mult": mult,
+		"exclusive_tags": _normalize_string_array(d.get("exclusive_tags", [])),
+		"conflict_tags": _normalize_string_array(d.get("conflict_tags", [])),
+		"chip_param_overrides": chip_overrides,
+		"stat_param_overrides": stat_overrides,
 	}
 
 
@@ -214,6 +301,7 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 				"prefer_kind": prefer_kind,
 				"warning_lead_sec": float(lead_v),
 				"warning_text": str(p.get("warning_text", "")).strip_edges(),
+				"strict_prefer_kind": bool(p.get("strict_prefer_kind", false)),
 			}
 		CHIP_PERIODIC_POWER_SURGE:
 			var first_delay_v: Variant = p.get("first_delay_sec", 14.0)
@@ -294,6 +382,40 @@ func get_all_cards() -> Array[Dictionary]:
 	for card_id: StringName in _order:
 		result.append((_cards[card_id] as Dictionary).duplicate(true))
 	return result
+
+
+func get_compound_policy() -> Dictionary:
+	return _compound_policy.duplicate(true)
+
+
+func set_compound_policy_for_test(policy: Dictionary) -> void:
+	_compound_policy = normalize_compound_policy(policy)
+
+
+func is_card_compound_enabled(id: StringName) -> bool:
+	if not _cards.has(id):
+		return false
+	return bool((_cards[id] as Dictionary).get("compound", {}).get("enabled", false))
+
+
+static func are_compound_pair_compatible(card_a: Dictionary, card_b: Dictionary) -> bool:
+	if card_a.is_empty() or card_b.is_empty():
+		return false
+	if not bool(card_a.get("compound", {}).get("enabled", false)) or not bool(card_b.get("compound", {}).get("enabled", false)):
+		return false
+	if card_a.get("id") == card_b.get("id"):
+		return false
+	var a_ex: Array = card_a.get("compound", {}).get("exclusive_tags", []) as Array
+	var a_cf: Array = card_a.get("compound", {}).get("conflict_tags", []) as Array
+	var b_ex: Array = card_b.get("compound", {}).get("exclusive_tags", []) as Array
+	var b_cf: Array = card_b.get("compound", {}).get("conflict_tags", []) as Array
+	for tag_var: Variant in a_ex:
+		if b_cf.has(tag_var) or b_ex.has(tag_var):
+			return false
+	for tag_var2: Variant in b_ex:
+		if a_cf.has(tag_var2):
+			return false
+	return true
 
 
 ## 只读查询：按确定性顺序返回所有满足 min_day <= day 的合法天气卡副本。
