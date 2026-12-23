@@ -416,6 +416,8 @@ func _ready() -> void:
 	if _hud.get_day_actions() != null:
 		_hud.get_day_actions().salvage_requested.connect(perform_day_salvage)
 		_hud.get_day_actions().prayer_requested.connect(perform_day_prayer)
+	if _hud.has_signal("visitor_reception_requested") and not _hud.is_connected("visitor_reception_requested", request_gallery_visit_reception):
+		_hud.connect("visitor_reception_requested", request_gallery_visit_reception)
 	_hud.set_difficulty(resolved_difficulty)
 
 	_refresh_highlight()
@@ -837,6 +839,24 @@ func _refresh_world_hover_block_state() -> void:
 		_world_hover_card.call("hide_card")
 	if _hud != null and _hud.has_method("set_hover_cards_suppressed"):
 		_hud.call("set_hover_cards_suppressed", is_aux_hover_blocked())
+	_sync_ledger_modal_exclusion()
+
+
+func is_ledger_modal_blocked() -> bool:
+	if voyage.run_state != "running" or restoring or _navigation_blocked:
+		return true
+	if session != null and session.has_method("is_navigation_open") and bool(session.call("is_navigation_open")):
+		return true
+	if is_event_modal_open() or (blueprints != null and blueprints.visible):
+		return true
+	if _is_guide_open() or _is_crew_dispatch_open():
+		return true
+	return false
+
+
+func _sync_ledger_modal_exclusion() -> void:
+	if _ledger != null and _ledger.has_method("set_host_suppressed"):
+		_ledger.call("set_host_suppressed", is_ledger_modal_blocked())
 
 
 ## 顶栏「? 玩法图解」是否打开（打开时冻结模拟并拦截底层点击/右键拆除）。
@@ -1352,6 +1372,10 @@ func _refresh_gallery_visit_indicators() -> void:
 		hint = "有客来访，可接待" if can_visit else ""
 	if _hud != null and _hud.has_method("set_artwork_visitor_highlight"):
 		_hud.call("set_artwork_visitor_highlight", can_visit, hint)
+	if _hud != null and _hud.has_method("set_day_visitor_reception_available"):
+		var day_entry_ok: bool = can_visit and not _is_crew_dispatch_open() \
+			and (_artwork_modal == null or not _artwork_modal.is_open())
+		_hud.call("set_day_visitor_reception_available", day_entry_ok)
 	if _ledger != null and _ledger.has_method("mark_dirty"):
 		_ledger.call("mark_dirty")
 	if _artwork_modal != null and _artwork_modal.has_method("refresh_gallery_visit_status"):

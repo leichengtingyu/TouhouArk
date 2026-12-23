@@ -257,8 +257,8 @@ func _test_evolution_cards() -> void:
 func _test_arrival_cards() -> void:
 	print("[7A.3 7 张新登船事件卡 / 7 张登船插图 / 事件注册表 235 卡（23a 访客合流后）]")
 	var registry := EventCardRegistry.new()
-	_check("event registry loads 205 packs / 235 cards with zero errors",
-		registry.load_from_file() and registry.get_loaded_files().size() == 205
+	_check("event registry loads 206 packs / 235 cards with zero errors",
+		registry.load_from_file() and registry.get_loaded_files().size() == 206
 		and registry.get_card_count() == 235 and registry.get_last_load_errors().is_empty())
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
 	var modal := EventModal.new()

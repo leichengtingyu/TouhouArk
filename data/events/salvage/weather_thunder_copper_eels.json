@@ -73,7 +73,7 @@
         {
           "id": "keep_them_aboard",
           "label": "把电鳗请进舱里当活体避雷针",
-          "effect_hint": "奉纳玉 -1 · 奉纳玉 +2 · 今夜修补耗时 -0.20s",
+          "effect_hint": "先付奉纳玉 1，收回 2，净得 1 · 今夜修补耗时 -0.20s",
           "conditions": [
             {
               "type": "min_spirit_jade",

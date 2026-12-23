@@ -83,6 +83,7 @@ var _tag_label: Label = null
 var _art_holder: Node2D = null
 var _art_sprite: Sprite2D = null
 var _effective_art_scale: float = 1.0
+var _pose_draw_comp: float = 1.0
 var _used_height_cache: Dictionary = {}
 ## 同伴立绘解析器（未绑定时保持白盒外观）。
 var _art_library: CrewArtLibrary = null
@@ -356,6 +357,10 @@ func _update_bubble_base() -> void:
 
 func get_effective_art_scale() -> float:
 	return _effective_art_scale
+
+
+func get_pose_draw_compensation() -> float:
+	return _pose_draw_comp
 
 
 func get_rendered_character_height() -> float:
@@ -704,11 +709,14 @@ func _apply_art_layout() -> void:
 	if _art_sprite == null or _art_sprite.texture == null:
 		return
 	var art_scale: Vector2 = Vector2.ONE
+	_pose_draw_comp = 1.0
 	if _art_library != null and _art_pose_key != "":
 		art_scale = _art_library.get_scale(_art_pose_key)
+		_pose_draw_comp = _art_library.get_pose_body_compensation(_art_pose_key, _art_key)
+	var draw_scale: Vector2 = art_scale * _pose_draw_comp
 	_art_sprite.centered = false
-	_art_sprite.scale = art_scale
-	var art_size: Vector2 = _art_sprite.texture.get_size() * art_scale
+	_art_sprite.scale = draw_scale
+	var art_size: Vector2 = _art_sprite.texture.get_size() * draw_scale
 	_art_sprite.position = Vector2(0.0, _body_size.y * 0.5) - Vector2(art_size.x * 0.5, art_size.y)
 	_effective_art_scale = _compute_effective_visual_scale(_art_sprite.texture, art_scale)
 	if _art_holder != null:

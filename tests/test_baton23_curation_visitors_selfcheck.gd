@@ -209,7 +209,8 @@ func _make_pure_events(reg: EventCardRegistry, seed_value: int, econ: ScrapEcono
 
 func _load_raw_event_cards() -> void:
 	for path: String in [
-		"res://data/events/gallery_visit/vip_visitors.json",
+		"res://data/events/gallery_visit/vip_visitors_a.json",
+		"res://data/events/gallery_visit/vip_visitors_b.json",
 		"res://data/events/gallery_visit/exhibition_visitors.json",
 	]:
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -911,7 +912,7 @@ func _run_e_group() -> void:
 	_run_case("E01", func() -> void:
 		var reg: EventCardRegistry = EventCardRegistry.new()
 		_expect(reg.load_from_file() and reg.get_last_load_errors().is_empty(), "全量事件加载 0 错误")
-		_expect(reg.get_card_count() == 235 and reg.get_loaded_files().size() == 205, "235 卡 / 205 包")
+		_expect(reg.get_card_count() == 235 and reg.get_loaded_files().size() == 206, "235 卡 / 206 包")
 		_expect(reg.get_cards_by_pool("gallery_visit").size() == 11, "第 4 池 gallery_visit 恰 11 张")
 		var orig_pools_sum: int = reg.get_cards_by_pool("day_start").size() + reg.get_cards_by_pool("salvage").size() + reg.get_cards_by_pool("milestone").size()
 		_expect(orig_pools_sum == 224 and reg.ALLOWED_POOLS.size() == 4, "原三池合计仍为 224，ALLOWED_POOLS 共 4 池")
@@ -2379,7 +2380,7 @@ func _run_a_group() -> void:
 			for acid: StringName in _registry.get_all_ids():
 				if jtxt.contains(String(acid)):
 					json_art_hits.append("%s:%s" % [jp, String(acid)])
-		_expect(ev_jsons.size() == 205 and json_art_hits.is_empty(), "205 个事件 JSON 零具体画作 ID：%s" % str(json_art_hits.slice(0, 3)))
+		_expect(ev_jsons.size() == 206 and json_art_hits.is_empty(), "206 个事件 JSON 零具体画作 ID：%s" % str(json_art_hits.slice(0, 3)))
 	)
 
 	_run_case("A02", func() -> void:
@@ -2422,14 +2423,14 @@ func _run_a_group() -> void:
 				sha_ok = false
 		_expect(sha_ok, "9 个未改冻结核心文件/配置 SHA256 不变（art_manifest 为 23b 授权修改）")
 
-		# 原 203 个事件包 JSON 文件数保持不变
+		# 原 203 个非访客事件包 JSON 文件数保持不变；VIP 拆为 a/b 后访客包 3 个、总计 206
 		var ev_files: Array[String] = []
 		_collect_files("res://data/events", ".json", ev_files)
 		var non_g_files: int = 0
 		for fpath: String in ev_files:
 			if not fpath.contains("/gallery_visit/"):
 				non_g_files += 1
-		_expect(ev_files.size() == 205 and non_g_files == 203, "事件包文件总数 205，其中原有 203 包目录结构未动")
+		_expect(ev_files.size() == 206 and non_g_files == 203, "事件包文件总数 206，其中原有 203 非访客包目录结构未动")
 	)
 
 	_run_case("A04", func() -> void:
@@ -2472,10 +2473,11 @@ func _run_a_group() -> void:
 		print("B23_FONT_SCAN chars=%d missing=%s" % [chars.size(), JSON.stringify(report)])
 		_expect(all_clean, "四套字体全仓 JSON 与生产字面量 missing=[]：%s" % JSON.stringify(report))
 
-		# 另对侧车 JSON 与 2 个访客包用 fontTools 等价（FontFile.has_char）全文件字符核验
+		# 另对侧车 JSON 与访客包用 fontTools 等价（FontFile.has_char）全文件字符核验
 		var extra_files: Array[String] = [
 			"res://data/artworks/artwork_curation_themes.json",
-			"res://data/events/gallery_visit/vip_visitors.json",
+			"res://data/events/gallery_visit/vip_visitors_a.json",
+			"res://data/events/gallery_visit/vip_visitors_b.json",
 			"res://data/events/gallery_visit/exhibition_visitors.json",
 		]
 		var extra_clean: bool = true
@@ -2488,7 +2490,7 @@ func _run_a_group() -> void:
 				for ff2: FontFile in fonts:
 					if not ff2.has_char(cc):
 						extra_clean = false
-		_expect(extra_clean, "3 个新增 JSON 全文件字符在 4 套字体中零缺字")
+		_expect(extra_clean, "4 个侧车与访客 JSON 全文件字符在 4 套字体中零缺字")
 	)
 
 

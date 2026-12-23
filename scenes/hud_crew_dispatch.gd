@@ -75,6 +75,7 @@ var _close_button: Button = null
 var _cards_scroll: ScrollContainer = null
 var _cards_row: HBoxContainer = null
 var _feedback_label: Label = null
+var _station_guide_label: Label = null
 var _uses_paper_style: bool = false
 
 
@@ -218,6 +219,16 @@ func _ensure_built() -> void:
 	_feedback_label.add_theme_font_size_override("font_size", 11)
 	_feedback_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
 	root_box.add_child(_feedback_label)
+
+	_station_guide_label = Label.new()
+	_station_guide_label.name = "StationGuideLabel"
+	_station_guide_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_station_guide_label.clip_text = true
+	_station_guide_label.text = "探查工位说明：探查可看同伴日常插图，确认见闻可得废料 +1"
+	_station_guide_label.tooltip_text = "探查可看同伴日常插图，确认见闻可得废料 +1"
+	_station_guide_label.add_theme_font_size_override("font_size", 11)
+	_station_guide_label.add_theme_color_override("font_color", COLOR_TEXT_CYAN)
+	root_box.add_child(_station_guide_label)
 
 	_set_feedback_raw("点选同伴卡底部工位即可派遣（不消耗 AP）；点后保持展开可连派，Esc 收起派遣条。", true)
 
@@ -400,6 +411,7 @@ func refresh(auto_advance: bool = false) -> void:
 		_roster_signature = sig
 	_update_header()
 	_update_card_visuals()
+	refresh_probe_hint()
 	_update_feedback_label()
 	_layout_panel()
 	# 卡片文本自动换行在首帧布局前按零宽度估算最小高度，等容器完成排序后再收紧/重算一次面板高度。
@@ -651,7 +663,55 @@ func _update_card_visuals() -> void:
 				int(preview.get("fit_score", 0)),
 				footer,
 			]
+			if sid == CrewDispatchSystem.STATION_INVESTIGATION:
+				var probe_tip: String = "探查可看同伴日常插图，确认见闻可得废料 +1"
+				if _has_probe_candidates(crew_id):
+					probe_tip += "\n今日有可探查的见闻"
+				btn.tooltip_text += "\n" + probe_tip
 		entry["fit_highlight"] = highlight_map
+
+
+func has_probe_candidates_for(crew_id: StringName) -> bool:
+	return _has_probe_candidates(crew_id)
+
+
+func _has_probe_candidates(crew_id: StringName) -> bool:
+	if _dispatch == null or _crew_system == null or crew_id == &"":
+		return false
+	var es: EventSystem = _dispatch.get("_event_system") as EventSystem
+	if es == null:
+		return false
+	var ctx: Dictionary = {}
+	if _dispatch.context_provider.is_valid():
+		var provided: Variant = _dispatch.context_provider.call()
+		if provided is Dictionary:
+			ctx = (provided as Dictionary).duplicate(true)
+	ctx["day"] = _dispatch.get_day()
+	ctx["crew_id"] = String(crew_id)
+	ctx["fit_tier"] = _dispatch.get_fit_tier(crew_id, CrewDispatchSystem.STATION_INVESTIGATION)
+	ctx["fit_score"] = _dispatch.get_fit_score(crew_id, CrewDispatchSystem.STATION_INVESTIGATION)
+	return not es.get_dispatch_candidates(crew_id, ctx).is_empty()
+
+
+func has_any_probe_candidates() -> bool:
+	if _crew_system == null:
+		return false
+	for comp: CrewSystem.CompanionState in _crew_system.get_companions():
+		if _has_probe_candidates(comp.card_id):
+			return true
+	return false
+
+
+func refresh_probe_hint() -> void:
+	if _station_guide_label == null:
+		return
+	_station_guide_label.text = "探查工位说明：探查可看同伴日常插图，确认见闻可得废料 +1"
+	if has_any_probe_candidates():
+		_station_guide_label.text += " · 今日有可探查的见闻"
+
+
+func get_station_guide_text() -> String:
+	return _station_guide_label.text if _station_guide_label != null else ""
 
 
 ## 纯格式化：pairs 为按工位顺序排列的 [short_name, full_name, fit_tier]；空数组返回「普通」。

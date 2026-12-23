@@ -129,6 +129,13 @@ static func make_tooltip_panel(for_text: String, variant: StringName = &"dark", 
 	return panel
 
 
+static func format_modifier_polarity_bbcode(label_text: String, delta_text: String, polarity_color: Color) -> String:
+	var col_hex: String = "#" + polarity_color.to_html(false)
+	var noun_esc: String = label_text.replace("[", "[lb]").replace("]", "[rb]")
+	var delta_esc: String = delta_text.replace("[", "[lb]").replace("]", "[rb]")
+	return "[color=%s]%s[/color] [b][color=%s]%s[/color][/b]" % [col_hex, noun_esc, col_hex, delta_esc]
+
+
 static func _get_palette(theme_variant: StringName) -> Dictionary:
 	return PALETTE_WASHI if theme_variant == &"washi" else PALETTE_DARK
 

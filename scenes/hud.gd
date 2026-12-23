@@ -94,6 +94,7 @@ signal repair_requested
 signal undo_requested
 ## HUD 顶栏「名作图鉴」按钮被点击（由场景决定打开条件，仅运行中且未被阻塞时打开）。
 signal artwork_gallery_requested
+signal visitor_reception_requested
 ## 顶部「? 图解」玩法图解弹窗开合状态（场景据此暂停模拟/拦截底层点击）。
 signal gameplay_guide_toggled(open: bool)
 ## 第 20 棒：白昼船员派遣条开合 / 派遣请求（HUD 只转发，由沙盒校验并结算）。
@@ -118,6 +119,15 @@ var _toolbar_row: HBoxContainer = null
 var _main_button: Button = null
 var _main_button_styles: Array[StyleBoxFlat] = []
 var _main_button_pulse_time: float = 0.0
+var _summary_bar: PanelContainer = null
+var _summary_bar_label: Label = null
+var _summary_bar_progress: ProgressBar = null
+var _summary_now_button: Button = null
+var _summary_advancing: bool = false
+var _summary_voyage_running: bool = true
+var _pause_stamp: PanelContainer = null
+var _pause_stamp_label: Label = null
+var _night_pause_stamp_on: bool = false
 var _main_cta_font: Font = null
 var _repair_button_styles: Array[StyleBoxFlat] = []
 var _repair_button_pulse_time: float = 0.0
@@ -408,6 +418,7 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_build_day_actions()
 	_build_crew_dispatch()
 	_build_event_modal()
+	_build_summary_and_pause_overlays()
 	_build_artwork_toast()
 	_build_breach_notice()
 
@@ -754,7 +765,7 @@ func enable_m2(config: Dictionary) -> void:
 	_add_quoted_tool_button("薄墙", "·%s" % key_labels[5], cost_partition, BuildController.BuildMode.BUILD_PARTITION, "tool_partition")
 	_tool_buttons[BuildController.BuildMode.BUILD_PARTITION].tooltip_text = "薄墙：隔出水密分舱，限制单侧积水蔓延；人可通行，水不通过（%d 废料）" % cost_partition
 	_add_quoted_tool_button("平台", "·%s" % key_labels[4], cost_platform, BuildController.BuildMode.BUILD_PLATFORM, "tool_platform")
-	_tool_buttons[BuildController.BuildMode.BUILD_PLATFORM].tooltip_text = "平台：在舱内架设高架平台，供角色站立与通行（%d 废料）" % cost_platform
+	_tool_buttons[BuildController.BuildMode.BUILD_PLATFORM].tooltip_text = "平台：在舱内架设高架平台，供角色站立与通行（%d 废料）；轻型 1×1 设施可放在平台上" % cost_platform
 	_add_quoted_tool_button("挑台", "·%s" % key_labels[7], cost_cantilever, BuildController.BuildMode.CANTILEVER, "tool_cantilever")
 	_tool_buttons[BuildController.BuildMode.CANTILEVER].tooltip_text = "挑台：从船体外缘向外挑出的悬空甲板，不占室内分舱（%d 废料）" % cost_cantilever
 	_undo_button = _make_button("撤销 [Ctrl+Z]", "hud_icon_undo", HUD_TOOLBAR_ICON_SIZE)
@@ -1216,6 +1227,8 @@ func is_repair_enabled() -> bool:
 
 
 func _process(delta: float) -> void:
+	refresh_summary_bar()
+	_refresh_pause_stamp_layout()
 	_refresh_timer_label()
 	if _crew_strip != null and _crew_strip.visible:
 		_crew_strip.refresh_status_dots()
@@ -2114,6 +2127,182 @@ func _update_main_button_text() -> void:
 		_main_button_pulse_time = 0.0
 		for box: StyleBoxFlat in _main_button_styles:
 			box.border_color = MAIN_CTA_BORDER
+	refresh_summary_bar()
+	_refresh_pause_stamp_layout()
+
+
+func _build_summary_and_pause_overlays() -> void:
+	if _summary_bar == null:
+		_summary_bar = PanelContainer.new()
+		_summary_bar.name = "DawnSummaryBar"
+		_summary_bar.z_index = 84
+		_summary_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+		_summary_bar.visible = false
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.13, 0.11, 0.08, 0.95)
+		sb.border_color = Color("f0cf78")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+		sb.content_margin_left = 12.0
+		sb.content_margin_right = 10.0
+		sb.content_margin_top = 6.0
+		sb.content_margin_bottom = 6.0
+		_summary_bar.add_theme_stylebox_override("panel", sb)
+		add_child(_summary_bar)
+		var hb := HBoxContainer.new()
+		hb.add_theme_constant_override("separation", 12)
+		hb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_summary_bar.add_child(hb)
+		var vb := VBoxContainer.new()
+		vb.add_theme_constant_override("separation", 4)
+		vb.custom_minimum_size = Vector2(190, 0)
+		vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hb.add_child(vb)
+		_summary_bar_label = Label.new()
+		_summary_bar_label.name = "SummaryCountdownLabel"
+		_summary_bar_label.text = "黎明结算 · 0 秒"
+		_summary_bar_label.theme_type_variation = &"BodyLabel"
+		_summary_bar_label.add_theme_color_override("font_color", Color("ffe3a0"))
+		_summary_bar_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(_summary_bar_label)
+		_summary_bar_progress = ProgressBar.new()
+		_summary_bar_progress.name = "SummaryCountdownBar"
+		_summary_bar_progress.custom_minimum_size = Vector2(190, 10)
+		_summary_bar_progress.show_percentage = false
+		_summary_bar_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		vb.add_child(_summary_bar_progress)
+		_summary_now_button = _make_button("立即天亮")
+		_summary_now_button.name = "SummaryNowButton"
+		_summary_now_button.focus_mode = Control.FOCUS_NONE
+		_summary_now_button.custom_minimum_size = Vector2(92, 34)
+		_summary_now_button.pressed.connect(_on_summary_now_pressed)
+		hb.add_child(_summary_now_button)
+
+	if _pause_stamp == null:
+		_pause_stamp = PanelContainer.new()
+		_pause_stamp.name = "NightPauseStamp"
+		_pause_stamp.z_index = 84
+		_pause_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pause_stamp.visible = false
+		var psb := StyleBoxFlat.new()
+		psb.bg_color = Color(0.76, 0.17, 0.13, 0.95)
+		psb.border_color = Color("f6e3b4")
+		psb.set_border_width_all(3)
+		psb.set_corner_radius_all(4)
+		psb.content_margin_left = 14.0
+		psb.content_margin_right = 14.0
+		psb.content_margin_top = 5.0
+		psb.content_margin_bottom = 5.0
+		_pause_stamp.add_theme_stylebox_override("panel", psb)
+		add_child(_pause_stamp)
+		_pause_stamp_label = Label.new()
+		_pause_stamp_label.name = "NightPauseStampLabel"
+		_pause_stamp_label.text = "已暂停 · 按 [Space] 继续"
+		_pause_stamp_label.theme_type_variation = &"SubheadingLabel"
+		_pause_stamp_label.add_theme_color_override("font_color", Color("fff4d6"))
+		_pause_stamp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_pause_stamp.add_child(_pause_stamp_label)
+
+
+func set_summary_voyage_running(running: bool) -> void:
+	_summary_voyage_running = running
+	refresh_summary_bar()
+
+
+func is_summary_bar_visible() -> bool:
+	return _summary_bar != null and _summary_bar.visible
+
+
+func get_summary_bar() -> PanelContainer:
+	return _summary_bar
+
+
+func get_summary_countdown_text() -> String:
+	return _summary_bar_label.text if _summary_bar_label != null else ""
+
+
+func get_summary_now_button() -> Button:
+	return _summary_now_button
+
+
+func refresh_summary_bar() -> void:
+	if _summary_bar == null:
+		return
+	var show_bar: bool = _cycle != null and _cycle.phase == GameCycle.Phase.SUMMARY \
+		and _summary_voyage_running and not voyage_frozen
+	if show_bar and ((_event_modal != null and _event_modal.is_modal_visible()) or is_gameplay_guide_open()):
+		show_bar = false
+	_summary_bar.visible = show_bar
+	if not show_bar or _cycle == null:
+		return
+	_summary_bar_label.text = "黎明结算 · %d 秒" % maxi(0, ceili(_cycle.time_left))
+	var dur: float = maxf(_cycle.get_phase_duration(), 0.01)
+	_summary_bar_progress.max_value = dur
+	_summary_bar_progress.value = clampf(_cycle.time_left, 0.0, dur)
+	_summary_now_button.disabled = _summary_advancing
+	_summary_bar.reset_size()
+	var vp_size := get_viewport().get_visible_rect().size
+	if vp_size.x <= 0.0 or vp_size.y <= 0.0:
+		vp_size = Vector2(1280, 720)
+	var w: float = _summary_bar.get_combined_minimum_size().x
+	var h: float = _summary_bar.get_combined_minimum_size().y
+	var x: float = clampf((vp_size.x - w) * 0.5, 4.0, maxf(4.0, vp_size.x - w - 4.0))
+	var y: float = maxf(vp_size.y - h - 96.0, get_total_height() + 236.0)
+	_summary_bar.position = Vector2(x, y)
+	_summary_bar.size = Vector2(w, h)
+
+
+func _on_summary_now_pressed() -> void:
+	if _summary_advancing or _cycle == null or _cycle.phase != GameCycle.Phase.SUMMARY or voyage_frozen:
+		return
+	if is_crew_dispatch_open():
+		close_crew_dispatch()
+		return
+	if (_event_modal != null and _event_modal.is_modal_visible()) or is_gameplay_guide_open():
+		return
+	_summary_advancing = true
+	_summary_now_button.disabled = true
+	_on_force_phase()
+	_summary_advancing = false
+	refresh_summary_bar()
+
+
+func set_night_pause_stamp(paused: bool) -> void:
+	_night_pause_stamp_on = paused
+	_refresh_pause_stamp_layout()
+
+
+func is_night_pause_stamp_visible() -> bool:
+	return _pause_stamp != null and _pause_stamp.visible
+
+
+func get_night_pause_stamp_text() -> String:
+	return _pause_stamp_label.text if _pause_stamp_label != null else ""
+
+
+func get_night_pause_stamp() -> PanelContainer:
+	return _pause_stamp
+
+
+func _refresh_pause_stamp_layout() -> void:
+	if _pause_stamp == null:
+		return
+	var show_stamp: bool = _night_pause_stamp_on and _cycle != null \
+		and _cycle.phase == GameCycle.Phase.NIGHT and not voyage_frozen
+	_pause_stamp.visible = show_stamp
+	if not show_stamp:
+		return
+	_pause_stamp.reset_size()
+	var vp_size := get_viewport().get_visible_rect().size
+	if vp_size.x <= 0.0:
+		vp_size = Vector2(1280, 720)
+	var w: float = _pause_stamp.get_combined_minimum_size().x
+	var x: float = clampf((vp_size.x - w) * 0.5, 4.0, maxf(4.0, vp_size.x - w - 4.0))
+	var y: float = get_total_height() + 6.0
+	_pause_stamp.position = Vector2(x, y)
+	_pause_stamp.size = Vector2(w, _pause_stamp.get_combined_minimum_size().y)
+	if _command_bar != null and _command_bar.visible and _pause_stamp.get_global_rect().intersects(_command_bar.get_global_rect()):
+		_pause_stamp.position.y = _command_bar.get_global_rect().end.y + 4.0
 
 
 func _on_force_phase() -> void:
@@ -2603,10 +2792,16 @@ func _build_day_actions() -> void:
 	_day_actions = HudDayActions.new()
 	add_child(_day_actions)
 	_day_actions.dispatch_requested.connect(_on_day_actions_dispatch_requested)
+	_day_actions.reception_requested.connect(func() -> void: visitor_reception_requested.emit())
 
 
 func get_day_actions() -> HudDayActions:
 	return _day_actions
+
+
+func set_day_visitor_reception_available(available: bool) -> void:
+	if _day_actions != null:
+		_day_actions.set_visitor_reception_available(available)
 
 
 func refresh_day_actions(
@@ -2741,6 +2936,8 @@ func close_crew_dispatch() -> void:
 
 ## 刷新派遣条（auto_advance=true 时成功派遣后自动跳到下一位可派同伴）。
 func refresh_crew_dispatch(auto_advance: bool = false) -> void:
+	if _crew_dispatch != null and _crew_dispatch.has_method("refresh_probe_hint"):
+		_crew_dispatch.refresh_probe_hint()
 	if _crew_dispatch != null and _crew_dispatch.is_open():
 		_sync_dispatch_whitebox()
 		_crew_dispatch.refresh(auto_advance)

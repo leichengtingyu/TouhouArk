@@ -135,8 +135,26 @@ static func describe_traits(card: Dictionary) -> PackedStringArray:
 	return lines
 
 
-## 专属进化的现役所需设施 ID（过滤隐藏旧卡：有 alternate 时优先现役替代卡）。
-static func evolution_active_block_ids(form_spec: Dictionary) -> Array[String]:
+## 专属进化的现役所需设施 ID：与 CrewForms.available 同口径（required + alternate 合并，过滤隐藏旧卡后非空才采用）。
+static func evolution_active_block_ids(form_spec: Dictionary, crew: Variant = null) -> Array[String]:
+	var all_ids: Array[String] = []
+	var raw_list: Array = [form_spec.get("required_block_id", "")]
+	var alt_v: Variant = form_spec.get("alternate_block_ids", [])
+	if alt_v is Array:
+		raw_list.append_array(alt_v as Array)
+	for item: Variant in raw_list:
+		var s: String = str(item).strip_edges()
+		if s != "" and not all_ids.has(s):
+			all_ids.append(s)
+	if crew != null and crew.has_method("is_legacy_block"):
+		var active: Array[String] = []
+		for bid: String in all_ids:
+			if not bool(crew.call("is_legacy_block", StringName(bid))):
+				active.append(bid)
+		if not active.is_empty():
+			return active
+		if not all_ids.is_empty():
+			return all_ids
 	var ids: Array[String] = []
 	var alternates: Variant = form_spec.get("alternate_block_ids", [])
 	if alternates is Array and not (alternates as Array).is_empty():
@@ -151,11 +169,33 @@ static func evolution_active_block_ids(form_spec: Dictionary) -> Array[String]:
 	return ids
 
 
+static func evolution_condition_text(form_spec: Dictionary, block_name_lookup: Callable = Callable(), crew: Variant = null) -> String:
+	if form_spec.is_empty():
+		return ""
+	var required_names := PackedStringArray()
+	for block_id: String in evolution_active_block_ids(form_spec, crew):
+		var shown: String = block_id
+		if block_name_lookup.is_valid():
+			var resolved: Variant = block_name_lookup.call(block_id)
+			if resolved is String and str(resolved).strip_edges() != "":
+				shown = str(resolved)
+		required_names.append(shown)
+	var parts := PackedStringArray()
+	if not required_names.is_empty():
+		parts.append("建成 " + " / ".join(required_names) + " 即自动觉醒进化")
+	for stat_key: String in (form_spec.get("min_stats", {}) as Dictionary).keys():
+		parts.append("%s ≥ %s" % [str(STAT_LABELS.get(str(stat_key), str(stat_key))), str((form_spec.get("min_stats", {}) as Dictionary)[stat_key])])
+	if str(form_spec.get("required_flag", "")) != "":
+		parts.append("完成关联事件")
+	return "进化条件：" + " · ".join(parts)
+
+
 static func build_character_tooltip(
 	card: Dictionary,
 	form_spec: Dictionary = {},
 	block_name_lookup: Callable = Callable(),
-	extra_header: String = ""
+	extra_header: String = "",
+	crew: Variant = null
 ) -> String:
 	var card_name: String = str(card.get("name", card.get("id", "")))
 	var lines := PackedStringArray()
@@ -169,13 +209,14 @@ static func build_character_tooltip(
 	lines.append(header)
 	if extra_header != "":
 		lines.append(extra_header)
-	lines.append("固有词条：")
-	lines.append_array(describe_traits(card))
 	if form_spec.is_empty():
 		lines.append("专属进化：无")
 	else:
+		var cond_line: String = evolution_condition_text(form_spec, block_name_lookup, crew)
+		if cond_line != "":
+			lines.append(cond_line)
 		var required_names := PackedStringArray()
-		for block_id: String in evolution_active_block_ids(form_spec):
+		for block_id: String in evolution_active_block_ids(form_spec, crew):
 			var shown: String = block_id
 			if block_name_lookup.is_valid():
 				var resolved: Variant = block_name_lookup.call(block_id)
@@ -194,6 +235,8 @@ static func build_character_tooltip(
 		var summary: String = str(form_spec.get("evolution_summary", "")).strip_edges()
 		if summary != "":
 			lines.append("进化后效果：" + summary)
+	lines.append("固有词条：")
+	lines.append_array(describe_traits(card))
 	return "\n".join(lines)
 
 

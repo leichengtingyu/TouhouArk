@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`5e7bbd4`
-- 完整哈希：`5e7bbd45171ee8389add6d427e3904e3379f2410`
-- 提交时间：`2026-12-23 18:37:53 +0800`
-- 提交说明：chore(art): import 20 baton23b VIP visitor illustrations and guest portraits
+- 当前 commit 短哈希：`222b737`
+- 完整哈希：`222b73717e66476aaf3764b95733679b8a6ea357`
+- 提交时间：`2026-12-23 19:18:42 +0800`
+- 提交说明：feat(baton23b): integrate 15 VIP 3-stage illustrations and 5 guest portraits
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.2.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.2.0`（creatordate=`2026-12-23 14:55:32 +0800`，tag 对象短哈希=`f1ecd2a`）
 - HEAD 指向的 tag：（无）
@@ -46,15 +46,15 @@
 | `entities/hazards/` | 危机/交互契约与危机管理 | 4 个 .gd |
 | `entities/player/` | 玩家控制与格子步进移动 | 1 个 .gd |
 | `scenes/` | 主场景、HUD、弹窗、建造控制与表现脚本 | 49 个 .gd；2 个 .tscn |
-| `data/` | 全部 JSON 数据卡与配置（角色、进化、羁绊、设施、事件、图鉴、航程、天气等） | 320 个 .json |
+| `data/` | 全部 JSON 数据卡与配置（角色、进化、羁绊、设施、事件、图鉴、航程、天气等） | 321 个 .json |
 | `data/crew/` | 角色卡（一角一卡） | 21 文件 |
 | `data/crew_evolutions/` | 专属设施进化卡 | 21 文件 |
 | `data/synergies/` | 羁绊卡（crew_pair / tag） | 27 文件 |
 | `data/blocks/` | 设施/结构卡带目录（general / signature / edges） | 31 个 .json（general 7 / signature 21 / edges 3） |
-| `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 205 个 .json |
+| `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 206 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 99 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 62 个 test_*.tscn；62 个 .tscn 总计 |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 63 个 test_*.tscn；63 个 .tscn 总计 |
 | `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 5 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
@@ -158,7 +158,7 @@
 | `emergency_capacitor_1x1` | 应急蓄电柜<br>短名: 蓄电柜 | 1×1 | 废料 18（卡带 cost）；奉纳玉 0 | 2 | 供电 +3（电源；范围：左右 2 格、上下 1 层；power_trip_threshold_bonus_pct=12.0） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1.0, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_flag="", build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 左右 2 格，上下 1 层，带 3 台，本机跳闸阈值 +12%（限 2 座）<br>备注(note): 紧凑型防水电源，跳闸时按住 E 合闸。<br>来源: blocks_data.json#milestone_blocks |
 | `palanquin_anchor_2x1` | 圣辇船镇流锚<br>短名: 镇流锚 | 2×1 | 废料 16（卡带 cost）；奉纳玉 2 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1.0, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="murasa", required_flag="", build_tab="special"<br>被动(passive_modifiers): leak_inflow_rate MULT -0.15{scope="ship", target="flood"}<br>说明(description): 全船破洞进水速率 -15%（需村纱在船，限 1 座）<br>备注(note): 沉甸甸的圣辇船镇流铁锚：稳住船身并降低全船破洞进水速率 -15%。<br>来源: blocks_data.json#milestone_blocks |
 | `art_frame_2x1` | 装饰画框<br>短名: 画框 | 2×1 | 废料 4（卡带 cost） | 3 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["indoor"], weight=1, allows_platform_pass=true<br>traits(标签): ["art_frame", "no_ladder_overlap", "no_floor_support_required", "no_furniture_overlap"]<br>规则: build_tab="special"<br>被动(passive_modifiers): []<br>说明(description): 室内 · 轻型可挂载收藏画作（挂载后生效词条，不阻挡通行）<br>来源: data/blocks/general/art_frame_2x1.json |
-| `gap_portal_1x1` | 隙间短距传送门<br>短名: 隙间传送门 | 1×1 | 废料 22（卡带 cost）；奉纳玉 0 | 2（max_count=2，max_per_ship 未声明） | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1.0（BlockDefinition 默认）, slot_layer=floor_solid（BlockDefinition 默认）, wall_mounted=true, weight=1, full_cell_art=true<br>traits(标签): []<br>规则: portal_link={"enabled": true, "group": "short_gap", "cooldown_sec": 1.2, "path_cost_cells": 1.0}, build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 墙挂 · 需成对建造 2 座以连通。可跨舱跨层，船长按 E 穿越，同伴自动择路。<br>来源: data/blocks/general/gap_portal_1x1.json |
+| `gap_portal_1x1` | 隙间短距传送门<br>短名: 隙间传送门 | 1×1 | 废料 22（卡带 cost）；奉纳玉 0 | 2（max_count=2，max_per_ship 未声明） | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1.0（BlockDefinition 默认）, slot_layer=floor_solid（BlockDefinition 默认）, wall_mounted=true, weight=1, full_cell_art=true<br>traits(标签): []<br>规则: portal_link={"enabled": true, "group": "short_gap", "cooldown_sec": 1.2, "path_cost_cells": 1.0}, build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 墙挂 · 需成对建造 2 座以连通。可跨舱跨层，船长按 G 穿越，同伴自动择路。<br>来源: data/blocks/general/gap_portal_1x1.json |
 | `kappa_twin_turbopump_2x1` | 河童双联涡轮泵<br>短名: 双联泵 | 2×1 | 废料 36（卡带 cost） | —（未声明 max_per_ship / max_count） | 耗电 -2（power_draw=2）；pump_rate_mult=2.0 | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, weight=9<br>traits(标签): ["powered_pump"]<br>规则: build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 平整双格 · 排水 ×2.0 · 用电 2<br>来源: data/blocks/general/kappa_twin_turbopump_2x1.json |
 | `keel_pillar_1x2` | 雕花龙骨柱<br>短名: 龙骨柱 | 1×2 | 废料 16（卡带 cost） | —（未声明 max_per_ship / max_count） | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, weight=3, structural_support=3, span_stress_reduction=0.12, occludes_porthole=true, structure_back=true<br>traits(标签): []<br>规则: build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 单层满高 · 外缘浪压 −0.12 · 结构支撑 +3<br>来源: data/blocks/general/keel_pillar_1x2.json |
 | `lightning_vane_mast_1x1` | 避雷风向桅<br>短名: 风向桅 | 1×1 | 废料 14（卡带 cost） | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["roof", "cantilever"], weight=2, open_sky_only=true<br>traits(标签): []<br>规则: build_tab="special"<br>被动(passive_modifiers): power_trip_threshold_pct ADD 12{scope="ship", target="flood"}<br>说明(description): 露天 · 全船跳闸阈值 +12 个百分点<br>来源: data/blocks/general/lightning_vane_mast_1x1.json |
@@ -235,7 +235,7 @@
 - `core/crew_card_registry.gd` — `CrewCardRegistry` — 角色数据卡读卡器（主板组件，零具体角色硬编码）。 职责边界： - 从 res://data/crew（经 CardLoader 一角一卡加载）或单文件加载并校验标准角色卡 Schema； - 自机与同伴共享同一套数据结构，为未来多自机选角与 Step 3c 行为芯片预留契约；… — 入口: load_from_file, load_from_array, clear, register_card_override, validate_and_normalize_card, get_loaded_files, get_last_load_errors, get_card（+6 个其余公开函数未列）
 - `core/crew_dispatch_system.gd` — `CrewDispatchSystem` — 第 20 棒：白昼船员派遣系统（独立领域模块）。 职责： - 读取 data/dispatch_config.json（槽位阶梯 / 三工位参数 / 契合规则配置）； - 按「当前在船实例 comp.card」实时计算契合度（实时响应进化 / 退化）；… — 入口: setup, set_run_seed, export_state, import_state, is_config_valid, get_run_seed, get_day, get_stations（+31 个其余公开函数未列）
 - `core/crew_forms.gd` — `CrewForms` — Rebuild from registry cards, never from a previously evolved card. — 入口: load_cards, compose, restore_choice, available, required_blocks
-- `core/crew_info_text.gd` — `无 class_name` — 角色/羁绊悬停文案统一生成器（纯静态、零节点依赖、零角色硬编码）。 供选人界面、局内队员栏、世界设备悬停卡与羁绊徽章共用，保证同一数据真源。 — 入口: build_character_tooltip, format_modifier, describe_trait, describe_traits, no_trait_description, evolution_active_block_ids, synergy_active_bonus_lines
+- `core/crew_info_text.gd` — `无 class_name` — 角色/羁绊悬停文案统一生成器（纯静态、零节点依赖、零角色硬编码）。 供选人界面、局内队员栏、世界设备悬停卡与羁绊徽章共用，保证同一数据真源。 — 入口: build_character_tooltip, format_modifier, describe_trait, describe_traits, no_trait_description, evolution_active_block_ids, evolution_condition_text, synergy_active_bonus_lines
 - `core/crew_navigator.gd` — `CrewNavigator` — 确定性网格寻路（常规 BFS，含快捷边时按等效步数求最短路径）。 相邻判定供玩家与船员共用。固定按左、右、上、下扩展。 船员的接缝规则与水路独立。 判断指定格是否允许角色站立。 ignore_occupant_id（第 19 棒）：搬移落点校验时忽略正在搬移的自身实例（默认 NO_OCCUPANT 不忽略）。 — 入口: find_path, find_path_to_any, find_nearest_standable_cell, can_stand, is_ladder_cell, is_walkable_support, is_well_cell, get_neighbors（+5 个其余公开函数未列）
 - `core/crew_system.gd` — `CrewSystem` — 完全数据驱动的角色招募、三档协同指令、词条芯片调度与黎明战报核心（零视图依赖、零角色硬编码）。 职责边界： - 读取 CrewCardRegistry 提供的标准角色卡（默认自机 + 可招募同伴池），严禁硬编码具体角色 ID； - 甲板只决定槽位，事件确认后显式招募。… — 入口: setup, set_captain_scale_mult_modifier, remove_captain_scale_mult_modifier, clear_member_command_state, configure_emergency_commands, set_compound_command_mode, set_command_external_warnings_provider, clear_emergency_commands（+72 个其余公开函数未列）
 - `core/crew_traits.gd` — `CrewTraits` — 通用参数化词条芯片执行引擎（零具体角色硬编码、零视图依赖、零随机数）。 职责边界： - 按数据卡 traits 数组中的 `type + 参数` 驱动差异化能力，任意角色卡与自机卡均可自由组合挂载； - 光环按舱迁移，打滑和连修按模拟秒推进，危急爆发与护电专精按实际作业求值。… — 入口: normalize_trait_entry, create_runtime, sync_pump_aura, clear_pump_aura, clear_transient_slip_state, consume_stun_time, step_stationary_time, step_moving_segment（+16 个其余公开函数未列）
@@ -274,29 +274,29 @@
 - `entities/blocks/block_definition.gd` — `BlockDefinition` — 单种测试方块的定义（来自 data/blocks_data.json）。 只存数据，不含任何节点或表现逻辑；渲染见 entities/blocks/block_visual.gd。 — 入口: build_tooltip_text, describe, power_wording, occupied_size, allows_zone
 - `entities/blocks/block_visual.gd` — `BlockVisual` — 单个方块的纯色占位表现：ColorRect 底色 + Label 文字（名称与尺寸）。 职责边界： - 只读 GridModel.Occupant 与 BlockDefinition，自己不改任何占格数据； - 换贴图 / 换美术只动这个文件，不影响 GridModel 的判定逻辑。 - 视觉实例由上层按 occupant_id 索引管理。… — 入口: setup, set_night_mix_active, set_night_mix_level, set_whitebox_mode, set_powered, get_night_mix_level, get_night_mix_base_level, get_art_contrast（+10 个其余公开函数未列）
 - `entities/blocks/furniture_ornament.gd` — `无 class_name` — 按卡片的图案名绘制。所有坐标以局部图案画布为准，跨舱图案拉到真实层距。 — 入口: setup, set_night_mix, get_art_contrast, get_night_mix, get_applied_contrast, bind_portal
-- `entities/crew/companion_actor.gd` — `CompanionActor` — 通用船员实体外壳（零角色硬编码，完全由角色卡 palette / short_tag / art_key 与词条运行态驱动）。 视觉与层级规范： - 本体位于 Z_LAYER.CREW，且场景树中置于 Player 之前（重叠时自机始终居前）； - 头顶状态气泡位于 Z_LAYER.BUBBLE。… — 入口: setup, set_hovered, set_selected, set_bubble_stack_level, set_whitebox_mode, set_art_texture, set_panic, set_same_cell_slot（+35 个其余公开函数未列）
-- `entities/crew/crew_art_library.gd` — `CrewArtLibrary` — 同伴立绘解析器（纯表现层，零角色硬编码、零运行态）。 职责边界： - 只读读取美术清单 sprites 段并缓存可用贴图，供 CompanionActor 按 `<角色卡 art_key>_<姿势后缀>` 约定取图； - 清单缺条目 / 贴图缺失或加载失败一律不缓存，由调用方自动回退白盒；… — 入口: load_from_manifest, load_domain_sprites, has_entry, get_texture, get_scale, get_anchor, get_z_index, is_domain_entry（+6 个其余公开函数未列）
+- `entities/crew/companion_actor.gd` — `CompanionActor` — 通用船员实体外壳（零角色硬编码，完全由角色卡 palette / short_tag / art_key 与词条运行态驱动）。 视觉与层级规范： - 本体位于 Z_LAYER.CREW，且场景树中置于 Player 之前（重叠时自机始终居前）； - 头顶状态气泡位于 Z_LAYER.BUBBLE。… — 入口: setup, set_hovered, set_selected, set_bubble_stack_level, set_whitebox_mode, set_art_texture, set_panic, set_same_cell_slot（+36 个其余公开函数未列）
+- `entities/crew/crew_art_library.gd` — `CrewArtLibrary` — 同伴立绘解析器（纯表现层，零角色硬编码、零运行态）。 职责边界： - 只读读取美术清单 sprites 段并缓存可用贴图，供 CompanionActor 按 `<角色卡 art_key>_<姿势后缀>` 约定取图； - 清单缺条目 / 贴图缺失或加载失败一律不缓存，由调用方自动回退白盒；… — 入口: load_from_manifest, load_domain_sprites, has_entry, get_texture, get_scale, get_anchor, get_z_index, is_domain_entry（+9 个其余公开函数未列）
 - `entities/hazards/hazard_leak.gd` — `HazardLeak` — 破洞漏水：刷在甲板地面格上，靠近长按修复。 深蓝警示色：与浅青舷窗明确区分。 — 入口: get_kind, get_display_name, get_color
 - `entities/hazards/hazard_manager.gd` — `HazardManager` — 危机系统：NIGHT 阶段按配置间隔生成危机，驱动修复进度、爆发判定与夜间战报。 职责边界： - 参数全部来自 m1_config.json 的 "crisis" 段。 - 生成位置必须合法：破洞漏水刷在可行走地面格（且玩家够得着）， 撞窗威胁刷在左右最外圈的舷窗格；场上数量有上限，不与已有危机重叠。… — 入口: setup, repair_hull, set_shared_modifier_stack, set_economy, apply_flood_damage, set_phase, advance, spawn_once（+65 个其余公开函数未列）
 - `entities/hazards/hazard_window.gd` — `HazardWindow` — 撞窗威胁：刷在左右最外圈的舷窗格上，靠近长按修复。 — 入口: get_kind, get_display_name, get_color
 - `entities/hazards/interactable.gd` — `Interactable` — 可交互对象契约：所有危机节点都实现它，玩家与危机系统只通过这一套接口打交道。 统一接口： - get_cell() / get_kind() / get_display_name() / get_color() - repair(delta) -> bool 推进修复进度，返回是否已修满 - get_progress() -> float - is_reso… — 入口: setup, repair, tick, get_cell, get_kind, get_display_name, get_color, get_progress（+2 个其余公开函数未列）
-- `entities/player/player.gd` — `Player` — 白盒玩家：格子步进 + 平滑插值移动，纯色矩形占位。 同伴与玩家共用 CrewNavigator 的站位和垂直邻接判定。 梯子覆盖下层头格，通向上层脚格。平台与梯子同高时可水平进出。 — 入口: apply_crew_card, set_visual_scale_modifier, remove_visual_scale_modifiers_by_source, sync_crew_auras, setup, setup_with_layout, set_interaction_blocked, set_interaction_consumed（+40 个其余公开函数未列）
+- `entities/player/player.gd` — `Player` — 白盒玩家：格子步进 + 平滑插值移动，纯色矩形占位。 同伴与玩家共用 CrewNavigator 的站位和垂直邻接判定。 梯子覆盖下层头格，通向上层脚格。平台与梯子同高时可水平进出。 — 入口: apply_crew_card, set_visual_scale_modifier, remove_visual_scale_modifiers_by_source, sync_crew_auras, setup, setup_with_layout, set_interaction_blocked, set_interaction_consumed（+43 个其余公开函数未列）
 
 ### 6.3 关键场景/协调入口
 
-- `scenes/m2_sandbox.gd` — `无 class_name` — 船舱、角色、灾害与白昼建造的场景入口。尺寸由基础配置与航程规则决定。 — 入口: apply_draft_offset, apply_difficulty, compute_solo_opening_spawn_mult, set_auto_day_events_enabled, build_event_context, export_day_actions_state, import_day_actions_state, set_night_paused（+66 个其余公开函数未列）
+- `scenes/m2_sandbox.gd` — `无 class_name` — 船舱、角色、灾害与白昼建造的场景入口。尺寸由基础配置与航程规则决定。 — 入口: apply_draft_offset, apply_difficulty, compute_solo_opening_spawn_mult, set_auto_day_events_enabled, build_event_context, export_day_actions_state, import_day_actions_state, set_night_paused（+67 个其余公开函数未列）
 - `scenes/sandbox_mvp.gd` — `无 class_name` — M1 白盒测试场景：两层船舱网格 + 白昼建造 + 黑夜危机救火 + 顶部 HUD。 运行：编辑器按 F5（project.godot 已把本场景设为 run/main_scene）。… — 入口: 无公开顶层函数（仅信号/常量/内部类）
 - `scenes/voyage_session.gd` — `无 class_name` — Coordinates the formal slot, launch flow and navigation for one sandbox. — 入口: setup, save_formal, load_formal, start_new_voyage, has_navigation, is_navigation_open, can_manage_formal_save, formal_slot（+8 个其余公开函数未列）
-- `scenes/event_modal.gd` — `EventModal` — P 社风格独立事件弹窗 UI（独立 Control 子节点，不堆进 hud.gd）。 职责边界： - 订阅 EventBus.event_modal_opened / event_modal_closed 自动显隐并渲染事件卡带； - 全屏半透明遮罩（MOUSE_FILTER_STOP）吞掉底层鼠标点击与滚轮，并在 _input 截断除 F3 外按键；… — 入口: setup, set_whitebox_mode, rebuild_illustration_index, is_whitebox_mode, has_paper_panel_style, is_modal_visible, get_title_text, is_dispatch_source_badge_visible（+20 个其余公开函数未列）
-- `scenes/build_controller.gd` — `BuildController` — 建造交互：M1 的家具放置/拆除 + M2 的动态扩建（横向扩建 / 架梯 / 楼板 / 薄墙 / 加盖上层 / 高架平台）与白昼无损拆除。 职责边界： - 只在 GameCycle.Phase.DAY 生效；黑夜禁止建造与拆除，也不扣废料。 - 放置前一律走合法性校验；非法时不改数据，只广播 placement_rejected。… — 入口: setup, register_block_meta, setup_m2, export_refunded_segment_ids, restore_refunded_segment_ids, refresh_preview_after_undo, set_phase, set_mode（+43 个其余公开函数未列）
-- `scenes/hud.gd` — `SandboxHud` — 顶部 HUD：天数 / 阶段 / 倒计时 / 当前选中方块 / 船体 / 状态栏 / 废料 / M2 建造工具栏。 只读展示 + 工具栏按钮，不直接改网格数据；阶段切换走 GameCycle.force_next_phase()。 状态栏优先级：结算阶段的夜间战报 > 建造提示。… — 入口: setup, refresh_now, refresh_build_quotes, set_artwork_visitor_highlight, set_selected_block, sync_build_mode, set_dawn_flood_summary, refresh_day_actions（+134 个其余公开函数未列）
-- `scenes/hud_day_actions.gd` — `HudDayActions` — 白昼硬封顶行动点（AP）外挂面板（M3 Step 2b）。 职责边界： - 仅在 GameCycle.Phase.DAY 显示，NIGHT / SUMMARY 自动隐藏； - 定位在右下角镜头胶囊正上方安全区，严格避开顶栏、工具栏、左下同伴头像条与右下镜头胶囊； - 原地刷新按钮文案与 disabled 状态，绝不销毁重建按钮节点；按钮内部无遮挡子节点。 — 入口: refresh_state, get_salvage_button, get_prayer_button, get_dispatch_button, is_dispatch_entry_visible, get_dispatch_entry_text, get_dispatch_entry_tooltip, get_ap_text（+1 个其余公开函数未列）
-- `scenes/hud_ledger.gd` — `无 class_name` — 第 10C 棒：HUD 透明「船况数值账本」（7 组 28 行）。 严格遵循 docs/overnight_audit_9c_10_balance.md §4.8，只“读”不“算”，不引入任何新结算。… — 入口: setup, toggle_expanded, set_expanded, refresh_now, is_expanded, get_toggle_button, get_panel, get_cached_rows（+1 个其余公开函数未列）
+- `scenes/event_modal.gd` — `EventModal` — P 社风格独立事件弹窗 UI（独立 Control 子节点，不堆进 hud.gd）。 职责边界： - 订阅 EventBus.event_modal_opened / event_modal_closed 自动显隐并渲染事件卡带； - 全屏半透明遮罩（MOUSE_FILTER_STOP）吞掉底层鼠标点击与滚轮，并在 _input 截断除 F3 外按键；… — 入口: setup, set_whitebox_mode, rebuild_illustration_index, is_whitebox_mode, has_paper_panel_style, is_modal_visible, get_title_text, is_dispatch_source_badge_visible（+23 个其余公开函数未列）
+- `scenes/build_controller.gd` — `BuildController` — 建造交互：M1 的家具放置/拆除 + M2 的动态扩建（横向扩建 / 架梯 / 楼板 / 薄墙 / 加盖上层 / 高架平台）与白昼无损拆除。 职责边界： - 只在 GameCycle.Phase.DAY 生效；黑夜禁止建造与拆除，也不扣废料。 - 放置前一律走合法性校验；非法时不改数据，只广播 placement_rejected。… — 入口: setup, register_block_meta, setup_m2, export_refunded_segment_ids, restore_refunded_segment_ids, refresh_preview_after_undo, set_phase, set_mode（+44 个其余公开函数未列）
+- `scenes/hud.gd` — `SandboxHud` — 顶部 HUD：天数 / 阶段 / 倒计时 / 当前选中方块 / 船体 / 状态栏 / 废料 / M2 建造工具栏。 只读展示 + 工具栏按钮，不直接改网格数据；阶段切换走 GameCycle.force_next_phase()。 状态栏优先级：结算阶段的夜间战报 > 建造提示。… — 入口: setup, refresh_now, refresh_build_quotes, set_artwork_visitor_highlight, set_selected_block, sync_build_mode, set_summary_voyage_running, refresh_summary_bar（+145 个其余公开函数未列）
+- `scenes/hud_day_actions.gd` — `HudDayActions` — 白昼硬封顶行动点（AP）外挂面板（M3 Step 2b）。 职责边界： - 仅在 GameCycle.Phase.DAY 显示，NIGHT / SUMMARY 自动隐藏； - 定位在右下角镜头胶囊正上方安全区，严格避开顶栏、工具栏、左下同伴头像条与右下镜头胶囊； - 原地刷新按钮文案与 disabled 状态，绝不销毁重建按钮节点；按钮内部无遮挡子节点。 — 入口: refresh_state, set_visitor_reception_available, is_visitor_reception_available, get_reception_button, is_reception_entry_visible, get_salvage_button, get_prayer_button, get_dispatch_button（+5 个其余公开函数未列）
+- `scenes/hud_ledger.gd` — `无 class_name` — 第 10C 棒：HUD 透明「船况数值账本」（7 组 28 行）。 严格遵循 docs/overnight_audit_9c_10_balance.md §4.8，只“读”不“算”，不引入任何新结算。… — 入口: setup, toggle_expanded, set_host_suppressed, set_expanded, refresh_now, is_expanded, get_toggle_button, get_panel（+3 个其余公开函数未列）
 - `scenes/audio_manager.gd` — `无 class_name` — 全局音效与用户偏好设置管理器（Autoload：AudioManager）。 统一持久化音效档位与无边框全屏显示模式至 user://settings.cfg（测试可注入隔离路径）。 — 入口: set_level, set_bgm_volume_percent, set_fullscreen, toggle_fullscreen, save_settings, load_settings, is_headless, get_bgm_volume_linear（+4 个其余公开函数未列）
 
 ## 7. 事件索引摘要（235 条）
 
-- 事件卡带文件数：205；合并后事件数：235；跨文件重复 id：0。
+- 事件卡带文件数：206；合并后事件数：235；跨文件重复 id：0。
 - 索引文件：`docs/EVENTS_INDEX.tsv`（UTF-8 TSV，含表头 1 行 + 数据 235 行；列：id、标题、阶段/类型、触发条件摘要、选项数量、主要效果摘要）。
 - 阶段/类型 = `pool/主题目录`（直接位于 pool 根目录记作 `<pool>/core`；`crew_daily`、`crew_encounters`、`crew_unlock` 保留子目录名）。
 - 触发条件摘要为事件级 `conditions` 的 `type(参数...)` 连接；空条件记为 `无（常驻可抽）`。主要效果摘要按选项顺序取源 JSON `effect_hint`（缺失时回退原子效果 `effects`），选项内条件门控写在对应 hint 中。
@@ -318,9 +318,9 @@
 | `milestone/crew_unlock` | 21 |
 | `gallery_visit/core` | 11 |
 
-## 8. 测试清单（`tests/test_*.tscn`，62 个）
+## 8. 测试清单（`tests/test_*.tscn`，63 个）
 
-脚本枚举：`tests/test_*.tscn` = 62 个；`tests/*.tscn` 总计 = 62 个；非 `test_` 前缀的诊断场景 = 无。
+脚本枚举：`tests/test_*.tscn` = 63 个；`tests/*.tscn` 总计 = 63 个；非 `test_` 前缀的诊断场景 = 无。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -342,6 +342,7 @@
 | `tests/test_baton21b_hud_save_selfcheck.tscn` | `tests/test_baton21b_hud_save_selfcheck.gd` | 存在 |
 | `tests/test_baton21b_weather_selfcheck.tscn` | `tests/test_baton21b_weather_selfcheck.gd` | 存在 |
 | `tests/test_baton22_artwork_spatial_selfcheck.tscn` | `tests/test_baton22_artwork_spatial_selfcheck.gd` | 存在 |
+| `tests/test_baton23_5_ux_polish_selfcheck.tscn` | `tests/test_baton23_5_ux_polish_selfcheck.gd` | 存在 |
 | `tests/test_baton23_curation_visitors_selfcheck.tscn` | `tests/test_baton23_curation_visitors_selfcheck.gd` | 存在 |
 | `tests/test_baton2_selfcheck.tscn` | `tests/test_baton2_selfcheck.gd` | 存在 |
 | `tests/test_baton3_selfcheck.tscn` | `tests/test_baton3_selfcheck.gd` | 存在 |
@@ -395,9 +396,9 @@
 | 角色进化 | 21 | 与 21 名角色一一对应 |
 | 羁绊 | 27 | 与 `data/synergies/*.json` 文件枚举一致（27 个文件） |
 | 设施 | 39 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, signature=21 |
-| 事件 | 235 | 205 个 JSON；重复 id 0 条 |
+| 事件 | 235 | 206 个 JSON；重复 id 0 条 |
 | 图鉴 | 99 | enabled 99；webp 99；manifest 99 |
-| 测试场景 | 62 | `tests/test_*.tscn` 枚举 |
+| 测试场景 | 63 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 

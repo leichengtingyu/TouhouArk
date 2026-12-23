@@ -6,7 +6,7 @@ const MESSAGES := {
 	&"move_furniture": "请先搬移或拆除楼板或平台上的家具",
 	&"crossing_floor": "有跨层家具穿过，无法补回楼板",
 	&"crossing_platform": "家具不能穿过层内平台",
-	&"platform_capacity": "平台承重不足",
+	&"platform_capacity": "平台仅支持轻型 1×1 设施",
 	&"permanent_exclusive_lock": "本局已建造同系列专武，已锁定",
 	&"no_seam": "请选上下船舱之间的楼板",
 	&"flat_support": "需 2 格平整支撑",

@@ -24,16 +24,49 @@ func _draw() -> void:
 		return
 	var hover := _view.screen_to_grid()
 	var cells := influence_cells(hover)
-	if not cells.is_empty():
-		var tint := Color("72e4ff")
-		for cell: Vector2i in cells:
-			var rect := Rect2(Vector2(cell) * _grid.cell_size, Vector2.ONE * _grid.cell_size)
-			draw_rect(rect, Color(tint, 0.14))
-			for side in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if not cells.has(cell + side):
-					var mid := rect.get_center() + Vector2(side) * rect.size * 0.5
-					var span := Vector2(side).orthogonal() * rect.size * 0.5
-					draw_line(mid - span, mid + span, tint, 2.0)
+	if cells.is_empty():
+		return
+	var tint := Color("72e4ff")
+	var power_rects: Array[Rect2] = []
+	var power_layer := get_parent()
+	if power_layer != null and power_layer.has_method("compute_drawn_power_rects"):
+		power_rects = power_layer.call("compute_drawn_power_rects") as Array[Rect2]
+	for cell: Vector2i in cells:
+		var rect := Rect2(Vector2(cell) * _grid.cell_size, Vector2.ONE * _grid.cell_size)
+		draw_rect(rect, Color(tint, 0.055))
+		for side in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if cells.has(cell + side):
+				continue
+			var mid := rect.get_center() + Vector2(side) * rect.size * 0.5
+			var span := Vector2(side).orthogonal() * (rect.size * 0.5 - Vector2(3, 3))
+			var p0 := mid - span
+			var p1 := mid + span
+			if _segment_on_any_power_border(p0, p1, power_rects):
+				continue
+			_draw_weak_dash(p0, p1, Color(tint, 0.42))
+
+
+func _draw_weak_dash(p0: Vector2, p1: Vector2, col: Color) -> void:
+	for k: int in range(3):
+		var t0: float = float(k) / 3.0 + 0.03
+		var t1: float = float(k + 1) / 3.0 - 0.06
+		draw_line(p0.lerp(p1, t0), p0.lerp(p1, t1), col, 1.0)
+
+
+func _segment_on_any_power_border(p0: Vector2, p1: Vector2, power_rects: Array[Rect2]) -> bool:
+	for pr: Rect2 in power_rects:
+		if not pr.has_area():
+			continue
+		var r: Rect2 = pr.grow(-1.0)
+		var on_h: bool = (absf(p0.y - r.position.y) <= 1.5 and absf(p1.y - r.position.y) <= 1.5) \
+			or (absf(p0.y - r.end.y) <= 1.5 and absf(p1.y - r.end.y) <= 1.5)
+		var on_v: bool = (absf(p0.x - r.position.x) <= 1.5 and absf(p1.x - r.position.x) <= 1.5) \
+			or (absf(p0.x - r.end.x) <= 1.5 and absf(p1.x - r.end.x) <= 1.5)
+		if on_h and p0.x >= r.position.x - 2.0 and p1.x <= r.end.x + 2.0:
+			return true
+		if on_v and p0.y >= r.position.y - 2.0 and p1.y <= r.end.y + 2.0:
+			return true
+	return false
 
 
 func influence_cells(hover: Vector2i) -> Dictionary:

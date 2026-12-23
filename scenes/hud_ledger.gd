@@ -33,6 +33,7 @@ var _last_viewport_size: Vector2 = Vector2.ZERO
 var _last_toggle_top: float = -1.0
 var _night_reward_cache: Dictionary = {}
 var _spatial_rules_cfg: RefCounted = null
+var _host_suppressed: bool = false
 
 
 func _init() -> void:
@@ -173,11 +174,47 @@ func get_cached_rows() -> Array[Dictionary]:
 
 
 func toggle_expanded() -> void:
+	if _host_suppressed or not visible:
+		return
 	set_expanded(not _expanded)
 
 
+func is_host_suppressed() -> bool:
+	return _host_suppressed
+
+
+func set_host_suppressed(suppressed: bool) -> void:
+	if _host_suppressed == suppressed and (not suppressed or (not visible and not _expanded)):
+		return
+	_host_suppressed = suppressed
+	if suppressed:
+		set_expanded(false)
+		visible = false
+		if _toggle_button != null:
+			_toggle_button.disabled = true
+			_toggle_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_toggle_button.release_focus()
+		if _panel != null:
+			_panel.visible = false
+		if get_viewport() != null:
+			get_viewport().gui_release_focus()
+	else:
+		visible = true
+		set_expanded(false)
+		if _toggle_button != null:
+			_toggle_button.visible = true
+			_toggle_button.disabled = false
+			_toggle_button.mouse_filter = Control.MOUSE_FILTER_STOP
+			_toggle_button.text = "账本"
+		_layout_panel()
+
+
 func set_expanded(expanded: bool) -> void:
+	if expanded and (_host_suppressed or not visible):
+		expanded = false
 	if _expanded == expanded:
+		if not expanded and _panel != null and _panel.visible:
+			_panel.visible = false
 		return
 	_expanded = expanded
 	_panel.visible = _expanded
@@ -250,7 +287,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _expanded or not visible:
+	if not _expanded or not visible or _host_suppressed:
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
 		set_expanded(false)

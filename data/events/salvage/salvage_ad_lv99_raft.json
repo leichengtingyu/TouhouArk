@@ -17,7 +17,7 @@
         {
           "id": "grab_the_propeller",
           "label": "冒险勾住螺旋桨和黄铜组件拆回船上",
-          "effect_hint": "废料 -5 · 废料 +14 · 今夜排水效率 +14%",
+          "effect_hint": "先付废料 5，基础回收 14 · 今夜排水效率 +14%",
           "conditions": [
             {
               "type": "min_scrap",
@@ -40,7 +40,7 @@
             },
             {
               "type": "emit_toast",
-              "params": { "message": "拆下螺旋桨：废料 -5，废料 +14，今夜排水提升" }
+              "params": { "message": "拆下螺旋桨：先付废料 5，基础回收 14，今夜排水效率 +14%" }
             }
           ]
         },

@@ -112,9 +112,9 @@ func _check(ok: bool, label: String) -> void:
 func _cards_and_art() -> void:
 	var loaded: bool = _registry.load_from_file()
 	var cards: Array = _registry.get_all_cards()
-	_check(loaded and _registry.get_loaded_files().size() == 205 and _registry.get_card_count() == 235
+	_check(loaded and _registry.get_loaded_files().size() == 206 and _registry.get_card_count() == 235
 		and _registry.get_last_load_errors().is_empty() and cards.size() == 235,
-		"全量事件卡：205 个主题包 / 235 张卡加载 0 报错")
+		"全量事件卡：206 个主题包 / 235 张卡加载 0 报错")
 	var ids: Dictionary = {}
 	var key_use: Dictionary = {}
 	for card: Dictionary in cards:

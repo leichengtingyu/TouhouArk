@@ -1,0 +1,257 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "gallery_visit_yuyuko_bonds",
+			"pool": "gallery_visit",
+			"priority": 30,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "未说完的别话",
+			"body": "西行寺幽幽子在画前站了很久，久到漂浮的灵蝶都停了。她回过头，笑意比平常浅了一点。\n“有些相遇写在画上，就不用怕散场了。”",
+			"illustration_key": "evt_visit_yuyuko2",
+			"speaker_card_id": "",
+			"speaker_name": "西行寺幽幽子",
+			"speaker_portrait_key": "guest_yuyuko",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "min_theme_count",
+					"params": {
+						"theme_id": "bonds",
+						"count": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "accept_guard",
+					"label": "请她赏一杯茶",
+					"effect_hint": "今夜黎明排水比 +15%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "dawn_drain_ratio",
+								"op": "ADD",
+								"value": 0.15,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "yuyuko",
+								"display_name": "西行寺幽幽子"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "今夜黎明排水比提高，明日清晨甲板会比往常更快干爽。"
+							}
+						}
+					]
+				},
+				{
+					"id": "take_clue",
+					"label": "听她讲聚散线索",
+					"effect_hint": "废料 +6 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "yuyuko",
+								"display_name": "西行寺幽幽子"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "相遇、同行与告别都属于聚散有情。挂在不同楼层的同主题画，也按全船一起计数。"
+							}
+						}
+					]
+				}
+			],
+			"variant_guest_key": "yuyuko",
+			"illustration_variants": [
+				"evt_visit_yuyuko2",
+				"evt_visit_yuyuko1",
+				"evt_visit_yuyuko3"
+			],
+			"stage_variants": [
+				{
+					"stage_label": "初访",
+					"title": "循着花香走错门",
+					"body": "船廊里忽然飘起一阵不合时节的樱花，西行寺幽幽子摇着折扇慢悠悠地晃了进来，身旁还跟着几团好奇张望的幽灵。“妖梦说你在海上建了座会飘的亭子，我找了一圈怎么没见着点心铺，倒是满墙的画。”她歪头盯着画框笑起来，“不过，画里的聚散离合看着挺下茶的，原谅你了。”",
+					"option_toasts": {
+						"accept_guard": "她拿折扇轻轻一扇，几朵落樱飘进甲板缝：“放心吧，天亮时多余的水会跟着露水一起散掉的。”",
+						"take_clue": "“相遇、告别，还有死活不肯放手的家伙，凑齐两幅聚散有情，我就爱来看。”"
+					}
+				},
+				{
+					"stage_label": "再访",
+					"title": "今天带了点心没有",
+					"body": "西行寺幽幽子熟门熟路地挑了把最软的椅子坐下，折扇挡住半张笑脸。“上次走得急，忘了问你船上管不管下午茶。”她望向墙上的画作，语气忽然轻了下来，“活着的人总爱把告别画得那么苦，其实只要还记得对方爱吃什么，早晚都会再碰面的。”",
+					"option_toasts": {
+						"accept_guard": "她慢悠悠地晃着折扇：“今夜就别太操心积水啦，等到黎明，我替你顺手收拾干净。”",
+						"take_clue": "“画挂在楼上还是楼下都不要紧。缘分这东西，隔着一层木板照样能连起来。”"
+					}
+				},
+				{
+					"stage_label": "结缘圆满",
+					"title": "画框里装不下的缘分",
+					"body": "幽幽子难得没先找椅子，而是静静站到画框跟前，侧着脸细细看了好一会儿，连身旁的幽灵都安静地凑了过去。“这三趟跑下来，倒觉得你们这艘船本身就挺像一幅画的。”她转过头笑眼弯弯，“人越聚越多，风浪再大也不散。等哪天白玉楼闲得发慌，我也搬来凑个热闹吧。”",
+					"option_toasts": {
+						"accept_guard": "落樱在船廊里打了个旋，湿冷的海风顿时变得柔和起来。",
+						"take_clue": "“三幅聚散有情才能开盛展。记住多备点茶点，下回来的可就不止我一个了。”"
+					}
+				}
+			]
+		},
+		{
+			"id": "gallery_visit_eirin_moment",
+			"pool": "gallery_visit",
+			"priority": 30,
+			"weight": 10,
+			"unique_per_run": true,
+			"cooldown_days": 2,
+			"title": "一瞬的分寸",
+			"body": "八意永琳只用目光量了一遍两幅画的间距，伸手替你把其中一幅摆正了半寸。\n“动手之前先看准，时机只给有准备的人留一瞬。”",
+			"illustration_key": "evt_visit_eirin2",
+			"speaker_card_id": "",
+			"speaker_name": "八意永琳",
+			"speaker_portrait_key": "guest_eirin",
+			"conditions": [
+				{
+					"type": "min_day",
+					"params": {
+						"day": 5
+					}
+				},
+				{
+					"type": "min_theme_count",
+					"params": {
+						"theme_id": "moment",
+						"count": 2
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "accept_guard",
+					"label": "请她指点手序",
+					"effect_hint": "今夜抢修耗时 -0.3 秒",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.3,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "eirin",
+								"display_name": "八意永琳"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "今夜抢修耗时缩短 0.3 秒，每个动作都快在危机扩大之前。"
+							}
+						}
+					]
+				},
+				{
+					"id": "take_clue",
+					"label": "请教瞬间线索",
+					"effect_hint": "废料 +6 · 策展线索",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 6
+							}
+						},
+						{
+							"type": "record_guest_visit",
+							"params": {
+								"guest_key": "eirin",
+								"display_name": "八意永琳"
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "跃起、回眸与交锋都属于惊鸿一瞬。换画前先看主题增减预览，免得原有成展散掉。"
+							}
+						}
+					]
+				}
+			],
+			"variant_guest_key": "eirin",
+			"illustration_variants": [
+				"evt_visit_eirin2",
+				"evt_visit_eirin1",
+				"evt_visit_eirin3"
+			],
+			"stage_variants": [
+				{
+					"stage_label": "初访",
+					"title": "顺道出诊的观客",
+					"body": "月光透过八角舷窗照进长廊时，提着药箱的八意永琳正站在一幅画前细看笔法。“听说永远亭的月兔偶尔会跑来这条船上帮忙，我顺道来看看船主是不是个靠谱的人。”她转过身，目光平静却像把人看了个通透，“船造得不够精细，不过挑画的眼光，倒比我想象中敏锐得多。”",
+					"option_toasts": {
+						"accept_guard": "她从药箱边抽出一张写满步骤的纸条递过来：“按这个顺序修补，能省下不少多余动作。”",
+						"take_clue": "“把最关键的一瞬间定格在画里，凑齐两幅惊鸿一瞬，才配叫个像样的展子。”"
+					}
+				},
+				{
+					"stage_label": "再访",
+					"title": "晨光里的观察笔记",
+					"body": "晨光刚亮，八意永琳便坐在窗前的椅子上，一手托着下巴端详墙上的画作。“昨天回去后，我把你船上的几幅画讲给公主听了，她难得连着问了好几个问题。”永琳嘴角扬起一点几乎看不出来的笑意，“能让那个最难讨好的人提起兴致，你这座海上画廊，确实有点门道。”",
+					"option_toasts": {
+						"accept_guard": "“抢修和配药一样，手忙脚乱只会添乱。照我刚才说的节奏来，今晚会轻松不少。”",
+						"take_clue": "“惊鸿一瞬讲究的是定格的力道。古画里的回眸也好，游戏里的绝境一击也好，都能凑成一对。”"
+					}
+				},
+				{
+					"stage_label": "结缘圆满",
+					"title": "比星象更难算的瞬间",
+					"body": "窗外海浪翻涌，八意永琳却在展台前微倾着身子，借着提灯和一旁的浑天仪，仔细核对着画作里的每一处细节。“星象的轨迹我可以提前算出一千年，但人画下那一瞬间的念头，却总是出人意料。”她直起身轻轻点点头，“三次观察完毕，结论是——这条船值得长期关注。有需要帮忙的时候，直接来永远亭找我便是。”",
+					"option_toasts": {
+						"accept_guard": "她合上笔记，留下一瓶气味清苦的提神香：“涂在工具柄上，今夜修起船来手会稳很多。”",
+						"take_clue": "“挂满三幅惊鸿一瞬便是盛展。换画前多看一眼预览，别一不留神把凑好的展拆散了。”"
+					}
+				}
+			]
+		}
+	]
+}

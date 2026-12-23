@@ -2048,7 +2048,7 @@ func _build_interact_prompt() -> void:
 	_interact_prompt_layer.add_child(_interact_prompt_label)
 
 
-## 实时刷新顶层 [E] 交互意图胶囊提示：白盒与美术模式均清晰可读，并做视口边界裁切。
+## 实时刷新顶层 [E]/[G] 交互意图胶囊提示：E 专注抢修/合闸/舀水，G 独立穿越隙间。
 func _update_interact_prompt() -> void:
 	if _interact_prompt_label == null or not is_instance_valid(_interact_prompt_label):
 		return
@@ -2058,11 +2058,15 @@ func _update_interact_prompt() -> void:
 		return
 	var intent: Dictionary = player.resolve_interact_intent(_resolve_hazard_manager())
 	var kind: StringName = intent.get("kind", &"none") as StringName
-	if kind == &"none":
+	var g_hint: String = player.get_portal_crossing_hint() if player.has_method("get_portal_crossing_hint") else ""
+	if kind == &"none" and g_hint == "":
 		_interact_prompt_label.visible = false
 		return
 	var target_cell: Vector2i = intent.get("cell", player.get_interaction_cell()) as Vector2i
-	_interact_prompt_label.text = str(intent.get("label", ""))
+	var label_text: String = str(intent.get("label", "")) if kind != &"none" else ""
+	if g_hint != "":
+		label_text = (label_text + "  " + g_hint).strip_edges() if label_text != "" else g_hint
+	_interact_prompt_label.text = label_text
 	var badge: StyleBoxFlat = _interact_prompt_label.get_theme_stylebox("normal") as StyleBoxFlat
 	if badge != null:
 		match kind:
@@ -2075,6 +2079,10 @@ func _update_interact_prompt() -> void:
 			&"bail":
 				badge.bg_color = Color(0.06, 0.13, 0.20, 0.92)
 				badge.border_color = Color(0.42, 0.88, 1.0, 0.95)
+			_:
+				if g_hint != "":
+					badge.bg_color = Color(0.12, 0.07, 0.20, 0.92)
+					badge.border_color = Color(0.82, 0.52, 1.0, 0.95)
 	_interact_prompt_label.size = Vector2.ZERO
 	_interact_prompt_label.size = _interact_prompt_label.get_minimum_size()
 

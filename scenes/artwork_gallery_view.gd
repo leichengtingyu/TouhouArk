@@ -347,10 +347,35 @@ func refresh_visitor_status() -> void:
 			_detail_view.set_theme_progress_text("")
 		return
 	var st: Dictionary = _compute_visitor_status()
-	_visitor_status_label.text = format_visitor_status_lines(st)
-	_receive_visitor_button.disabled = not bool(st.get("can_receive", false))
-	_receive_visitor_button.tooltip_text = str(st.get("reason_text", ""))
+	var can_receive: bool = bool(st.get("can_receive", false))
+	_visitor_status_label.text = format_visitor_status_lines(st) + "\n同主题两幅成展，三幅成盛展"
+	_receive_visitor_button.disabled = not can_receive
+	_receive_visitor_button.tooltip_text = str(st.get("reason_text", "")) + "\n同主题两幅成展，三幅成盛展"
+	ArtworkGalleryView.apply_receive_highlight(_receive_visitor_button, can_receive)
 	_sync_detail_theme_text()
+
+
+static func apply_receive_highlight(btn: Button, available: bool) -> void:
+	if btn == null:
+		return
+	if not available:
+		for st_name: String in ["normal", "hover", "pressed"]:
+			btn.remove_theme_stylebox_override(st_name)
+		for col_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+			btn.remove_theme_color_override(col_name)
+		return
+	for st_name: String in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.45, 0.14, 0.10, 0.98) if st_name == "normal" else (Color(0.62, 0.20, 0.13, 1.0) if st_name == "hover" else Color(0.34, 0.10, 0.07, 1.0))
+		sb.border_color = Color("ffd76a")
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(5)
+		sb.set_content_margin_all(6.0)
+		btn.add_theme_stylebox_override(st_name, sb)
+	btn.add_theme_color_override("font_color", Color("ffe9a8"))
+	btn.add_theme_color_override("font_hover_color", Color("ffffff"))
+	btn.add_theme_color_override("font_pressed_color", Color("ffe9a8"))
+	btn.add_theme_color_override("font_focus_color", Color("ffffff"))
 
 
 func _compute_visitor_status() -> Dictionary:

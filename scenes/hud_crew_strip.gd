@@ -666,7 +666,7 @@ func _refresh_card_visuals() -> void:
 					return str(host.call("get_block_display_name", block_id))
 				return block_id
 			var char_tip: String = CrewInfoText.build_character_tooltip(
-				comp.card, form_spec, lookup, "当前职责：%s" % ov_text
+				comp.card, form_spec, lookup, "当前职责：%s" % ov_text, _crew_system
 			)
 			if dispatched:
 				var assignment: Dictionary = _dispatch.get_assignment_for(comp.card_id)

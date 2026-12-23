@@ -15,11 +15,15 @@ const DOMAIN_SPRITE_DIRS: Array[String] = [
 const ALLOWED_IMAGE_EXTS: Array[String] = ["png", "webp", "jpg", "jpeg"]
 ## 角色立绘归一化基准身高（与 CompanionActor / Player 严格一致）。
 const REFERENCE_VISUAL_HEIGHT_RATIO: float = 50.0 / 64.0
+const BODY_CORE_RATIO_MIN: float = 0.90
+const BODY_COMP_DAMPING: float = 0.60
+const BODY_COMP_MAX: float = 1.32
 
 var _entries: Dictionary = {}
 var _domain_entries: Dictionary = {}
 var _duplicate_warnings: Array[String] = []
 var _used_height_cache: Dictionary = {}
+var _pose_metrics_cache: Dictionary = {}
 
 
 ## 读取美术清单并缓存可用贴图（返回清单条目数以保持 51 条基线兼容），同时递归索引域级贴图目录。
@@ -27,6 +31,8 @@ func load_from_manifest(path: String = ART_MANIFEST_PATH) -> int:
 	_entries.clear()
 	_domain_entries.clear()
 	_duplicate_warnings.clear()
+	_used_height_cache.clear()
+	_pose_metrics_cache.clear()
 	var manifest: Dictionary = ConfigLoader.load_dict(path)
 	var loaded: int = 0
 	if not manifest.is_empty():
@@ -252,7 +258,8 @@ func measure_used_height(texture: Texture2D) -> float:
 	return used_h
 
 
-## 角色立绘归一化缩放：与 CompanionActor 同口径（按 idle 基准图有效身高归一化到 50/64 格，再乘卡片 visual_scale 与通用倍率）。
+## 角色立绘归一化缩放：与 CompanionActor 同口径（按 idle 基准图有效身高归一化到 50/64 格，再乘卡片 visual_scale 与通用倍率），
+## 并对源图内人体核心柱高明显缩水的姿势附加受限视觉补偿（idle 补偿严格为 1.0）。
 func get_normalized_character_scale(
 	key: String,
 	cell_size: float,
@@ -272,7 +279,80 @@ func get_normalized_character_scale(
 	var ref_height: float = measure_used_height(ref_texture) * maxf(ref_scale_y, 0.0001)
 	var target_height: float = maxf(cell_size, 1.0) * REFERENCE_VISUAL_HEIGHT_RATIO
 	var norm: float = target_height / ref_height if ref_height > 0.0 else 1.0
-	return base_scale * norm * maxf(visual_scale, 0.01) * maxf(visual_scale_mult, 0.01)
+	var comp: float = get_pose_body_compensation(key, art_key)
+	return base_scale * (comp * norm * maxf(visual_scale, 0.01) * maxf(visual_scale_mult, 0.01))
+
+
+## 共享纯测量：非透明 used_rect、有效像素高、脚底留白与人体核心柱高（中央 30%~70% 列纵向跨度中位数）。
+func measure_pose_metrics(texture: Texture2D) -> Dictionary:
+	if texture == null:
+		return {"used_rect": Rect2i(), "used_h": 0.0, "core_h": 0.0, "bottom_pad": 0.0, "tex_size": Vector2.ZERO}
+	var cache_key: Variant = texture.resource_path if not texture.resource_path.is_empty() else texture.get_instance_id()
+	if _pose_metrics_cache.has(cache_key):
+		return (_pose_metrics_cache[cache_key] as Dictionary).duplicate(true)
+	var img: Image = texture.get_image()
+	var tex_size: Vector2 = texture.get_size()
+	var used: Rect2i = Rect2i(Vector2i.ZERO, Vector2i(int(tex_size.x), int(tex_size.y)))
+	var core_h: float = used.size.y
+	if img != null:
+		used = img.get_used_rect()
+		if used.size.x <= 0 or used.size.y <= 0:
+			used = Rect2i(Vector2i.ZERO, Vector2i(int(tex_size.x), int(tex_size.y)))
+		core_h = float(used.size.y)
+		var spans: Array[float] = []
+		var x_from: int = used.position.x + int(float(used.size.x) * 0.3)
+		var x_to: int = used.position.x + int(float(used.size.x) * 0.7)
+		for x: int in range(x_from, x_to + 1):
+			var first_y: int = -1
+			var last_y: int = -1
+			for y: int in range(used.position.y, used.end.y):
+				if img.get_pixel(x, y).a > 0.125:
+					if first_y < 0:
+						first_y = y
+					last_y = y
+			if first_y >= 0:
+				spans.append(float(last_y - first_y + 1))
+		if not spans.is_empty():
+			spans.sort()
+			core_h = spans[int(spans.size() / 2)]
+	var bottom_pad: float = maxf(0.0, float(int(tex_size.y) - used.end.y))
+	var out: Dictionary = {
+		"used_rect": used,
+		"used_h": float(used.size.y),
+		"core_h": core_h,
+		"bottom_pad": bottom_pad,
+		"tex_size": tex_size,
+	}
+	_pose_metrics_cache[cache_key] = out.duplicate(true)
+	return out
+
+
+## 受限主体缩小补偿倍率：比较当前帧与 idle 帧「核心柱高 × 清单 scale.y」，低于 0.90 才做阻尼补偿并封顶 1.32。
+func get_pose_body_compensation(key: String, art_key: String = "") -> float:
+	if key == "" or not has_entry(key):
+		return 1.0
+	var ref_key: String = key
+	if art_key != "" and has_entry(art_key + "_idle"):
+		ref_key = art_key + "_idle"
+	if key == ref_key or not has_entry(ref_key):
+		return 1.0
+	var tex: Texture2D = get_texture(key)
+	var ref_tex: Texture2D = get_texture(ref_key)
+	if tex == null or ref_tex == null:
+		return 1.0
+	var pose_core_scaled: float = float(measure_pose_metrics(tex).get("core_h", 0.0)) * absf(get_scale(key).y)
+	var ref_core_scaled: float = float(measure_pose_metrics(ref_tex).get("core_h", 0.0)) * absf(get_scale(ref_key).y)
+	if ref_core_scaled <= 0.0:
+		return 1.0
+	var ratio: float = pose_core_scaled / ref_core_scaled
+	if ratio >= BODY_CORE_RATIO_MIN:
+		return 1.0
+	return clampf(pow(1.0 / maxf(ratio, 0.1), BODY_COMP_DAMPING), 1.0, BODY_COMP_MAX)
+
+
+static func bottom_centered_sprite_position(tex_size: Vector2, scale_vec: Vector2, feet_center: Vector2) -> Vector2:
+	var size: Vector2 = tex_size * scale_vec
+	return feet_center - Vector2(size.x * 0.5, size.y)
 
 
 ## 当前域级递归索引条目数。

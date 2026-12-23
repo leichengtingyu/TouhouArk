@@ -46,12 +46,11 @@ func _draw() -> void:
 				for y in [deck.window_row, deck.floor_row]:
 					var rect := _grid.cell_to_world_rect(Vector2i(x,y))
 					draw_rect(rect, Color(1,0.95,0.76,0.12), false, 1)
-	var hover := _view.screen_to_grid()
-	var card := _controller.preview_card()
+	for rect: Rect2 in compute_drawn_power_rects():
+		_draw_range_rect(rect)
+
 	var sources := _flood.get_sources()
 	for cell: Vector2i in sources:
-		if is_range_overlay_active() and not sources.has(hover) and card != null and card.consumes_power:
-			_draw_range(cell, sources[cell])
 		_draw_status(cell)
 	for cell: Vector2i in _flood.get_load_cells():
 		_draw_status(cell)
@@ -74,14 +73,43 @@ func coverage_bounds(cell: Vector2i, card: BlockDefinition) -> Rect2i:
 	return _flood.power_bounds(cell, card)
 
 
-func _draw_range(cell: Vector2i, card: BlockDefinition) -> void:
+func compute_drawn_power_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if not is_range_overlay_active() or _grid == null:
+		return out
+	var hover := _view.screen_to_grid()
+	var card := _controller.preview_card()
+	var sources := _flood.get_sources()
+	if sources.has(hover):
+		var r_self: Rect2 = _bounds_to_rect(hover, sources[hover])
+		if r_self.has_area():
+			out.append(r_self)
+	elif card != null and card.consumes_power:
+		for cell: Vector2i in sources:
+			var r: Rect2 = _bounds_to_rect(cell, sources[cell])
+			if r.has_area():
+				out.append(r)
+	return out
+
+
+func _bounds_to_rect(cell: Vector2i, card: BlockDefinition) -> Rect2:
 	var bounds := coverage_bounds(cell, card)
 	if not bounds.has_area():
+		return Rect2()
+	return Rect2(Vector2(bounds.position) * _grid.cell_size, Vector2(bounds.size) * _grid.cell_size)
+
+
+func _draw_range(cell: Vector2i, card: BlockDefinition) -> void:
+	var rect := _bounds_to_rect(cell, card)
+	_draw_range_rect(rect)
+
+
+func _draw_range_rect(rect: Rect2) -> void:
+	if not rect.has_area():
 		return
-	var rect := Rect2(Vector2(bounds.position) * _grid.cell_size, Vector2(bounds.size) * _grid.cell_size)
-	var tint := Color("ff866d") if _flood.circuit_state(cell) < 0 else Color("48ffd9")
-	draw_rect(rect, Color(tint, 0.14))
-	draw_rect(rect.grow(-1), tint, false, 2.0)
+	var tint := Color("48ffd9")
+	draw_rect(rect, Color(tint, 0.12))
+	draw_rect(rect.grow(-1), Color(tint, 0.96), false, 2.0)
 
 
 func _draw_status(cell: Vector2i) -> void:

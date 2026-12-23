@@ -42,7 +42,7 @@
 				},
 				{
 					"id": "unlock_blueprint",
-					"label": "拆解滤芯留作镇船蓝图",
+					"label": "拆解滤芯加固水路，记下滤芯联动",
 					"effect_hint": "[需废料 >= 4] 废料 -4 · 2 天内跳闸阈值 +15% · 记下滤芯联动",
 					"conditions": [
 						{
@@ -366,7 +366,7 @@
 				{
 					"id": "shout_filter_back",
 					"label": "【联动彩蛋】朝雾里大喊：“回来吧！我捞到海水过滤器了！”",
-					"effect_hint": "[需已解锁海水过滤器] 废料 +12 · 奉纳玉 +1",
+					"effect_hint": "[需已记下滤芯联动] 废料 +12 · 奉纳玉 +1",
 					"conditions": [
 						{
 							"type": "flag_is",

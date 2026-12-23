@@ -83,6 +83,12 @@ func refresh_controls() -> void:
 	host._hud._timer_toggle_button.visible = not _night()
 	pause_button.text = "继续 [Space]" if host.night_paused else "暂停 [Space]"
 	speed_button.text = "%dx [F]" % int(host.night_speed_mult)
+	if host._hud.has_method("set_night_pause_stamp"):
+		host._hud.set_night_pause_stamp(host.night_paused)
+	if host._hud.has_method("set_summary_voyage_running"):
+		host._hud.set_summary_voyage_running(host.voyage.run_state == "running")
+	if host._hud.has_method("refresh_summary_bar"):
+		host._hud.refresh_summary_bar()
 	if host.is_event_modal_open() or host._navigation_blocked or host._cycle.phase != GameCycle.Phase.DAY:
 		error.hide()
 	if hud_ok():
@@ -185,7 +191,7 @@ func _phase(phase: int, previous: int) -> void:
 		AudioManager.play("dawn_bell")
 
 
-func _preview(state: int, _cell: Vector2i, reason: StringName, detail: StringName) -> void:
+func _preview(state: int, cell: Vector2i, reason: StringName, detail: StringName) -> void:
 	if error == null:
 		return
 	error.hide()
@@ -193,10 +199,39 @@ func _preview(state: int, _cell: Vector2i, reason: StringName, detail: StringNam
 		return
 	if state == BuildController.PreviewState.NO_SCRAP and reason != BuildController.REASON_NO_SPIRIT_JADE:
 		reason = BuildController.REASON_NO_SCRAP
-	error.text = host._hud._reason_text(reason, detail)
+	if reason == BuildController.REASON_NO_SCRAP and reason != BuildController.REASON_NO_SPIRIT_JADE:
+		error.text = build_scrap_shortfall_text(cell)
+	else:
+		error.text = host._hud._reason_text(reason, detail)
 	error.reset_size()
 	error.show()
 	_position_error()
+
+
+func build_scrap_shortfall_text(cell: Vector2i) -> String:
+	if host == null or host._controller == null or host._ops == null:
+		return "废料不足"
+	var ctl: BuildController = host._controller as BuildController
+	var quote: int = ctl.get_mode_cost_quote(cell)
+	var surcharge: int = _mode_width_surcharge_raw(cell)
+	if surcharge > 0:
+		return "废料不足（需 %d，含超宽加成）" % quote
+	return "废料不足（需 %d）" % quote
+
+
+func _mode_width_surcharge_raw(cell: Vector2i) -> int:
+	var ctl: BuildController = host._controller as BuildController
+	var ops: M2DeckOps = host._ops as M2DeckOps
+	if ctl == null or ops == null:
+		return 0
+	match ctl.get_mode():
+		BuildController.BuildMode.EXPAND_DECK:
+			return maxi(0, ops.get_cost_expand(cell.x) - ops.get_cost_expand(-1))
+		BuildController.BuildMode.BUILD_UPPER:
+			var deck: M2DeckOps.DeckInfo = ops.get_deck_at_row(cell.y)
+			var cur: int = ops.get_cost_upper(deck.index if deck != null else -1, cell.x)
+			return maxi(0, cur - ops.get_cost_upper(-1, -1))
+	return 0
 
 
 func _position_error() -> void:

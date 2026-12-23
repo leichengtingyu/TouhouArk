@@ -124,8 +124,8 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	print("[m3.2a.1 事件卡 Schema 校验与非法芯片容错]")
 	var reg: EventCardRegistry = EventCardRegistry.new()
 	_check("成功加载 res://data/events 目录卡包", reg.load_from_file())
-	_check("目录树共加载 205 个主题包且全量正式卡为 235 张",
-		reg.get_loaded_files().size() == 205 and reg.get_card_count() == 235 and reg.get_last_load_errors().is_empty())
+	_check("目录树共加载 206 个主题包且全量正式卡为 235 张",
+		reg.get_loaded_files().size() == 206 and reg.get_card_count() == 235 and reg.get_last_load_errors().is_empty())
 
 	var seen_pools: Dictionary = {}
 	var all_valid: bool = true

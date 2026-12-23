@@ -1306,6 +1306,10 @@ func _quote_build_cost(base_cost: int) -> int:
 	return 0 if base_cost <= 0 else base_cost
 
 
+func get_mode_cost_quote(cell: Vector2i) -> int:
+	return _mode_cost(cell)
+
+
 ## 当前模式的建造成本（拆除模式不花钱；所有报价统一走 quote_build_cost）。
 func _mode_cost(cell: Vector2i) -> int:
 	if _ops == null:

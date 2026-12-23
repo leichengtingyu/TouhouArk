@@ -294,8 +294,12 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 			if not _gallery_effects_allowed(gallery_options[idx].get("effects", []) as Array):
 				push_warning("EventCardRegistry: 访客卡 %s 效果超出访客白名单，严格拒绝" % raw_id)
 				return {}
+		var stage_variants: Variant = _normalize_stage_variants(raw, _option_ids_of(gallery_options), illustration_variants.size())
+		if not (stage_variants is Array):
+			push_warning("EventCardRegistry: 访客卡 %s 的 stage_variants 结构非法，严格拒绝" % raw_id)
+			return {}
 		var gallery_conditions: Array[Dictionary] = _normalize_conditions(raw_id, raw_conds)
-		return {
+		var gallery_out: Dictionary = {
 			"id": StringName(raw_id),
 			"pool": pool,
 			"priority": priority,
@@ -313,6 +317,9 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 			"conditions": gallery_conditions,
 			"options": gallery_options,
 		}
+		if not (stage_variants as Array).is_empty():
+			gallery_out["stage_variants"] = stage_variants
+		return gallery_out
 
 	var conditions: Array[Dictionary] = _normalize_conditions(raw_id, raw.get("conditions", []))
 	var options: Array[Dictionary] = _normalize_options(raw_id, raw.get("options", []))
@@ -321,8 +328,12 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 			raw_id, MIN_OPTIONS_PER_CARD, MAX_OPTIONS_PER_CARD, options.size()
 		])
 		return {}
+	var stage_variants_normal: Variant = _normalize_stage_variants(raw, _option_ids_of(options), illustration_variants.size())
+	if not (stage_variants_normal is Array):
+		push_warning("EventCardRegistry: 事件卡 %s 的 stage_variants 结构非法，严格拒绝" % raw_id)
+		return {}
 
-	return {
+	var normal_out: Dictionary = {
 		"id": StringName(raw_id),
 		"pool": pool,
 		"priority": priority,
@@ -340,6 +351,67 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 		"conditions": conditions,
 		"options": options,
 	}
+	if not (stage_variants_normal as Array).is_empty():
+		normal_out["stage_variants"] = stage_variants_normal
+	return normal_out
+
+
+static func _option_ids_of(options: Array) -> Array[String]:
+	var out: Array[String] = []
+	for opt_var: Variant in options:
+		if opt_var is Dictionary:
+			out.append(str((opt_var as Dictionary).get("id", "")))
+	return out
+
+
+static func _normalize_stage_variants(raw: Dictionary, option_ids: Array[String], ill_count: int) -> Variant:
+	if not raw.has("stage_variants"):
+		return []
+	var raw_sv: Variant = raw.get("stage_variants")
+	if not (raw_sv is Array):
+		return null
+	var sv_arr: Array = raw_sv as Array
+	if sv_arr.is_empty() or sv_arr.size() != ill_count:
+		return null
+	var expected_opts: Dictionary = {}
+	for oid: String in option_ids:
+		expected_opts[oid] = true
+	var out: Array = []
+	for item_v: Variant in sv_arr:
+		if not (item_v is Dictionary):
+			return null
+		var d: Dictionary = item_v as Dictionary
+		if d.size() != 4 or not d.has("stage_label") or not d.has("title") or not d.has("body") or not d.has("option_toasts"):
+			return null
+		if not (d["stage_label"] is String) or String(d["stage_label"]).strip_edges() == "":
+			return null
+		if not (d["title"] is String) or String(d["title"]).strip_edges() == "":
+			return null
+		if not (d["body"] is String) or String(d["body"]).strip_edges() == "":
+			return null
+		var toasts_v: Variant = d["option_toasts"]
+		if not (toasts_v is Dictionary):
+			return null
+		var toasts: Dictionary = toasts_v as Dictionary
+		if toasts.size() != expected_opts.size():
+			return null
+		var norm_toasts: Dictionary = {}
+		for k_var: Variant in toasts.keys():
+			if not (k_var is String or k_var is StringName):
+				return null
+			var ks: String = str(k_var)
+			if not expected_opts.has(ks) or norm_toasts.has(ks):
+				return null
+			if not (toasts[k_var] is String) or String(toasts[k_var]).strip_edges() == "":
+				return null
+			norm_toasts[ks] = String(toasts[k_var]).strip_edges()
+		out.append({
+			"stage_label": String(d["stage_label"]).strip_edges(),
+			"title": String(d["title"]).strip_edges(),
+			"body": String(d["body"]).strip_edges(),
+			"option_toasts": norm_toasts,
+		})
+	return out
 
 
 static func _raw_contains_gallery_condition(raw: Dictionary) -> bool:

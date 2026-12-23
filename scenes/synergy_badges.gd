@@ -12,9 +12,14 @@ const CrewInfoText = preload("res://core/crew_info_text.gd")
 
 var _last: Array = []
 var _tooltip_suppressed: bool = false
+var _instant_panel: PanelContainer = null
+var _hover_label: Label = null
+var _hover_full_tip: String = ""
 
 
 func set_tooltip_suppressed(suppressed: bool) -> void:
+	if suppressed:
+		clear_instant_tooltip()
 	if _tooltip_suppressed == suppressed:
 		return
 	_tooltip_suppressed = suppressed
@@ -27,6 +32,125 @@ func set_tooltip_suppressed(suppressed: bool) -> void:
 			label.tooltip_text = ""
 		elif label.has_meta("full_tooltip"):
 			label.tooltip_text = str(label.get_meta("full_tooltip"))
+
+
+func is_instant_tooltip_visible() -> bool:
+	return _instant_panel != null and is_instance_valid(_instant_panel) and _instant_panel.visible
+
+
+func get_instant_tooltip_panel() -> PanelContainer:
+	return _instant_panel
+
+
+func clear_instant_tooltip() -> void:
+	if _hover_label != null and is_instance_valid(_hover_label):
+		var restore: String = str(_hover_label.get_meta("instant_tip_text", _hover_full_tip))
+		_hover_label.remove_meta("instant_tip_text")
+		if _tooltip_suppressed:
+			_hover_label.set_meta("full_tooltip", restore)
+			_hover_label.tooltip_text = ""
+		else:
+			_hover_label.tooltip_text = restore
+	_hover_label = null
+	_hover_full_tip = ""
+	if _instant_panel != null and is_instance_valid(_instant_panel):
+		if _instant_panel.get_parent() != null:
+			_instant_panel.get_parent().remove_child(_instant_panel)
+		_instant_panel.free()
+	_instant_panel = null
+
+
+func _exit_tree() -> void:
+	clear_instant_tooltip()
+
+
+func _process(_delta: float) -> void:
+	if _instant_panel == null:
+		return
+	if _hover_label == null or not is_instance_valid(_hover_label) or not _hover_label.is_visible_in_tree():
+		clear_instant_tooltip()
+		return
+	if _tooltip_suppressed or _is_host_overlay_blocking_instant():
+		clear_instant_tooltip()
+		return
+	if get_viewport() != null:
+		var hovered: Control = get_viewport().gui_get_hovered_control()
+		if hovered != null and hovered != _hover_label:
+			clear_instant_tooltip()
+
+
+func _is_host_overlay_blocking_instant() -> bool:
+	var p: Node = get_parent()
+	while p != null:
+		if p is CanvasLayer:
+			var hud: Node = p
+			if hud.has_method("is_crew_dispatch_open") and bool(hud.call("is_crew_dispatch_open")):
+				return true
+			if hud.has_method("is_gameplay_guide_open") and bool(hud.call("is_gameplay_guide_open")):
+				return true
+			var drawer: Variant = hud.get("drawer")
+			if drawer is Control and (drawer as Control).visible and bool(drawer.get("expanded")):
+				return true
+			var ev_modal: Variant = hud.get("_event_modal")
+			if ev_modal is CanvasItem and (ev_modal as CanvasItem).visible:
+				return true
+			if hud.get_parent() != null and hud.get_parent().has_method("is_aux_hover_blocked") \
+					and bool(hud.get_parent().call("is_aux_hover_blocked")):
+				return true
+			return false
+		p = p.get_parent()
+	return false
+
+
+func _attach_badge_hover_signals(label: Label) -> void:
+	label.mouse_entered.connect(func() -> void: _show_instant_tooltip(label))
+	label.mouse_exited.connect(func() -> void:
+		if _hover_label == label:
+			clear_instant_tooltip()
+	)
+
+
+func _show_instant_tooltip(label: Label) -> void:
+	clear_instant_tooltip()
+	if _tooltip_suppressed or not is_inside_tree() or label == null:
+		return
+	var full_text: String = label.tooltip_text.strip_edges()
+	if full_text == "" and label.has_meta("full_tooltip"):
+		full_text = str(label.get_meta("full_tooltip")).strip_edges()
+	if full_text == "":
+		return
+	_hover_label = label
+	_hover_full_tip = label.tooltip_text
+	label.set_meta("instant_tip_text", _hover_full_tip)
+	label.tooltip_text = ""
+	var panel_obj: Object = label.call("_make_custom_tooltip", full_text)
+	if not (panel_obj is PanelContainer):
+		clear_instant_tooltip()
+		return
+	_instant_panel = panel_obj as PanelContainer
+	_instant_panel.name = "SynergyInstantTooltip"
+	_instant_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_instant_panel.z_index = 96
+	var host_layer: Node = get_parent()
+	while host_layer != null and not (host_layer is CanvasLayer):
+		host_layer = host_layer.get_parent()
+	if host_layer != null:
+		host_layer.add_child(_instant_panel)
+	else:
+		add_child(_instant_panel)
+	_instant_panel.reset_size()
+	var sz: Vector2 = _instant_panel.get_combined_minimum_size()
+	var vp: Vector2 = get_viewport_rect().size
+	if vp.x <= 0.0:
+		vp = Vector2(1280, 720)
+	var lr: Rect2 = label.get_global_rect()
+	var x: float = clampf(lr.position.x + lr.size.x * 0.5 - sz.x * 0.5, 4.0, maxf(4.0, vp.x - sz.x - 4.0))
+	var y: float = lr.position.y - sz.y - 6.0
+	if y < 4.0:
+		y = minf(lr.end.y + 6.0, maxf(4.0, vp.y - sz.y - 4.0))
+	_instant_panel.position = Vector2(x, y)
+	_instant_panel.size = sz
+	_instant_panel.visible = true
 
 
 func _ready() -> void:
@@ -49,6 +173,7 @@ func refresh(items: Array, bottom: float) -> void:
 		shown.append({"kind": "badge", "item": active_items[i]})
 	if active_items.size() > MAX_VISIBLE:
 		shown.append({"kind": "overflow", "folded": active_items.slice(MAX_VISIBLE)})
+	clear_instant_tooltip()
 	if shown != _last:
 		_last = shown.duplicate(true)
 		for old in get_children():
@@ -124,6 +249,7 @@ func _badge(item: Dictionary) -> Label:
 	box.content_margin_top = 1
 	box.content_margin_bottom = 1
 	label.add_theme_stylebox_override("normal", box)
+	_attach_badge_hover_signals(label)
 	return label
 
 
@@ -157,6 +283,7 @@ func _overflow_capsule(folded: Array) -> Label:
 	box.content_margin_top = 1
 	box.content_margin_bottom = 1
 	label.add_theme_stylebox_override("normal", box)
+	_attach_badge_hover_signals(label)
 	return label
 
 

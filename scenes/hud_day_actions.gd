@@ -9,6 +9,7 @@ extends PanelContainer
 
 signal salvage_requested
 signal prayer_requested
+signal reception_requested
 ## 第 20 棒：白昼船员派遣入口按钮（标题区紧凑入口；0 同伴完全隐藏；不消耗 AP）。
 signal dispatch_requested
 
@@ -19,6 +20,8 @@ var _ap_label: Label = null
 var _salvage_button: Button = null
 var _prayer_button: Button = null
 var _dispatch_button: Button = null
+var _reception_button: Button = null
+var _visitor_reception_available: bool = false
 
 var _ap_remaining: int = 1
 var _ap_max: int = 1
@@ -92,6 +95,31 @@ func _ready() -> void:
 	_prayer_button.pressed.connect(func() -> void: prayer_requested.emit())
 	btn_row.add_child(_prayer_button)
 
+	_reception_button = _make_action_button("有客来访 · 接待访客", "VisitorReceptionButton", Color(0.46, 0.14, 0.10, 1.0))
+	_reception_button.tooltip_text = "接待来访贵宾（不消耗 AP）\n同主题两幅成展，三幅成盛展"
+	_reception_button.custom_minimum_size = Vector2(168.0, 28.0)
+	for state_name: String in ["normal", "hover", "pressed"]:
+		var r_sb: StyleBoxFlat = StyleBoxFlat.new()
+		r_sb.bg_color = Color(0.46, 0.14, 0.10, 1.0) if state_name == "normal" else (Color(0.60, 0.20, 0.13, 1.0) if state_name == "hover" else Color(0.34, 0.10, 0.07, 1.0))
+		r_sb.border_color = Color("ffd76a")
+		r_sb.set_border_width_all(2)
+		r_sb.set_corner_radius_all(5)
+		r_sb.content_margin_left = 10.0
+		r_sb.content_margin_right = 10.0
+		r_sb.content_margin_top = 3.0
+		r_sb.content_margin_bottom = 3.0
+		_reception_button.add_theme_stylebox_override(state_name, r_sb)
+	_reception_button.add_theme_color_override("font_color", Color("ffe9a8"))
+	_reception_button.add_theme_color_override("font_hover_color", Color("ffffff"))
+	_reception_button.add_theme_color_override("font_pressed_color", Color("ffe9a8"))
+	_reception_button.pressed.connect(func() -> void:
+		if not _reception_button.disabled and _reception_button.visible:
+			reception_requested.emit()
+	)
+	vbox.add_child(_reception_button)
+	vbox.move_child(_reception_button, 0)
+	_reception_button.visible = false
+
 	_apply_state()
 
 
@@ -153,8 +181,9 @@ func refresh_state(
 	_apply_state()
 
 
-func _apply_state() -> void:
-	visible = (_phase == GameCycle.Phase.DAY)
+func _apply_state(update_root_visibility: bool = true) -> void:
+	if update_root_visibility:
+		visible = (_phase == GameCycle.Phase.DAY)
 	if _ap_label != null:
 		_ap_label.text = "白昼行动：%d/%d" % [_ap_remaining, _ap_max]
 	var can_act: bool = (_phase == GameCycle.Phase.DAY) and (not _modal_open) and (_ap_remaining > 0)
@@ -183,6 +212,10 @@ func _apply_state() -> void:
 		else:
 			_dispatch_button.tooltip_text = "今日派遣名额已用完：点击查看今日执勤记录（不消耗 AP）"
 		_ensure_children_ignore_mouse(_dispatch_button)
+	if _reception_button != null:
+		_reception_button.visible = _visitor_reception_available and _phase == GameCycle.Phase.DAY and not _modal_open
+		_reception_button.disabled = false
+		_ensure_children_ignore_mouse(_reception_button)
 	var min_sz: Vector2 = get_combined_minimum_size()
 	offset_right = -8.0
 	offset_bottom = -78.0
@@ -195,6 +228,23 @@ static func _ensure_children_ignore_mouse(btn: Button) -> void:
 	for child: Node in btn.get_children():
 		if child is Control:
 			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func set_visitor_reception_available(available: bool) -> void:
+	_visitor_reception_available = available
+	_apply_state(false)
+
+
+func is_visitor_reception_available() -> bool:
+	return _visitor_reception_available
+
+
+func get_reception_button() -> Button:
+	return _reception_button
+
+
+func is_reception_entry_visible() -> bool:
+	return _reception_button != null and _reception_button.visible
 
 
 func get_salvage_button() -> Button:

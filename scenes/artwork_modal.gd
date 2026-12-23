@@ -1189,9 +1189,11 @@ func _refresh_frame_visitor_bar() -> void:
 	if _frame_visitor_label == null or _frame_receive_button == null:
 		return
 	var st: Dictionary = _compute_frame_visitor_status()
-	_frame_visitor_label.text = ArtworkGalleryView.format_visitor_status_lines(st)
-	_frame_receive_button.disabled = not bool(st.get("can_receive", false))
-	_frame_receive_button.tooltip_text = str(st.get("reason_text", ""))
+	var can_receive: bool = bool(st.get("can_receive", false))
+	_frame_visitor_label.text = ArtworkGalleryView.format_visitor_status_lines(st) + "\n同主题两幅成展，三幅成盛展"
+	_frame_receive_button.disabled = not can_receive
+	_frame_receive_button.tooltip_text = str(st.get("reason_text", "")) + "\n同主题两幅成展，三幅成盛展"
+	ArtworkGalleryView.apply_receive_highlight(_frame_receive_button, can_receive)
 
 
 func refresh_gallery_visit_status() -> void:

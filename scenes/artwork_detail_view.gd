@@ -434,9 +434,14 @@ func _rebuild_modifiers(modifiers: Array) -> void:
 		_modifier_lines.append(line)
 		var rich_label := UkiyoRichLabel.new()
 		rich_label.set_text_variation(&"SubheadingLabel")
-		rich_label.set_semantic_text(str(line.get("text", "")), &"dark")
+		var line_color: Color = line.get("color", COLOR_NEUTRAL) as Color
+		if str(line.get("special_text", "")) != "":
+			rich_label.set_semantic_text(str(line.get("text", "")), &"dark")
+		else:
+			rich_label.text = UkiyoRichLabel.format_modifier_polarity_bbcode(
+				str(line.get("label", "")), str(line.get("delta_text", "")), line_color)
 		rich_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rich_label.add_theme_color_override("default_color", line.get("color", COLOR_NEUTRAL) as Color)
+		rich_label.add_theme_color_override("default_color", line_color)
 		modifier_box.add_child(rich_label)
 
 
@@ -480,10 +485,11 @@ static func describe_modifier(mod: Dictionary) -> Dictionary:
 			_:
 				delta_text = _format_number(value)
 		if op != "OVERRIDE":
+			var inverted: bool = INVERSE_POLARITY_KEYS.has(stat_key)
 			if signed_value > 0.0:
-				color = COLOR_POSITIVE
+				color = COLOR_NEGATIVE if inverted else COLOR_POSITIVE
 			elif signed_value < 0.0:
-				color = COLOR_NEGATIVE
+				color = COLOR_POSITIVE if inverted else COLOR_NEGATIVE
 	var text: String = special_text if special_text != "" else "%s %s" % [label, delta_text]
 	return {
 		"text": text,
@@ -493,7 +499,25 @@ static func describe_modifier(mod: Dictionary) -> Dictionary:
 		"label": label,
 		"delta_text": delta_text,
 		"op": op,
+		"special_text": special_text,
 	}
+
+
+## 逆极性词条（值越低越好）：负向增量为正面增益绿，正向增量为减益红。
+## 不含跳闸阈值/跳闸延时/泵效/修速/闪避/废料获取等正向指标。
+const INVERSE_POLARITY_KEYS: Dictionary = {
+	"flood.hull_damage_taken_mult": true,
+	"flood.leak_inflow_rate": true,
+	"flood.crew.reset_seconds": true,
+	"flood.power_surge_trip_chance": true,
+	"flood.scrap_cost_mult": true,
+	"hazard.spawn_rate_mult": true,
+	"hazard.spawn_rate_multiplier": true,
+	"hazard.max_concurrent_hazards": true,
+	"hazard.repair_seconds": true,
+	"hazard.breach_seconds": true,
+	"flood.hull_daily_first_damage_mult": true,
+}
 
 
 ## 兼容单条词条中文可读文本（无符号/不带颜色）。

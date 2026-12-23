@@ -41,6 +41,9 @@ var _captain_scroll := ScrollContainer.new()
 var _captain_options := GridContainer.new()
 var _difficulty_row := HBoxContainer.new()
 var _difficulty_picker := OptionButton.new()
+var _difficulty_card: PanelContainer = null
+var _difficulty_chip_row: HBoxContainer = null
+var _difficulty_chips: Array[Label] = []
 var _prep_preview := PanelContainer.new()
 var _preview_label: RichTextLabel = UkiyoRichLabel.new()
 var _display_mode_button: Button = null
@@ -110,9 +113,48 @@ func setup(host: Node) -> void:
 	_captain_options.add_theme_constant_override("v_separation", CAPTAIN_CARD_GAP)
 	_captain_scroll.add_child(_captain_options)
 	get_viewport().size_changed.connect(_layout_captain_choices)
-	_box.add_child(_difficulty_row)
+	_difficulty_card = PanelContainer.new()
+	_difficulty_card.name = "DifficultyCard"
+	var dcard_sb := StyleBoxFlat.new()
+	dcard_sb.bg_color = Color(0.14, 0.11, 0.07, 0.94)
+	dcard_sb.border_color = Color("e8c982")
+	dcard_sb.set_border_width_all(2)
+	dcard_sb.set_corner_radius_all(6)
+	dcard_sb.content_margin_left = 10.0
+	dcard_sb.content_margin_right = 10.0
+	dcard_sb.content_margin_top = 5.0
+	dcard_sb.content_margin_bottom = 5.0
+	_difficulty_card.add_theme_stylebox_override("panel", dcard_sb)
+	_box.add_child(_difficulty_card)
+	var dcard_vb := VBoxContainer.new()
+	dcard_vb.add_theme_constant_override("separation", 4)
+	dcard_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_difficulty_card.add_child(dcard_vb)
+	var dtitle_row := HBoxContainer.new()
+	dtitle_row.add_theme_constant_override("separation", 8)
+	dtitle_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dcard_vb.add_child(dtitle_row)
+	var dtitle_label := Label.new()
+	dtitle_label.name = "DifficultyCardTitle"
+	dtitle_label.text = "选择航程难度"
+	dtitle_label.theme_type_variation = &"SubheadingLabel"
+	dtitle_label.add_theme_color_override("font_color", Color("ffd98a"))
+	dtitle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dtitle_row.add_child(dtitle_label)
+	var dspacer := Control.new()
+	dspacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dspacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dtitle_row.add_child(dspacer)
+	_difficulty_chip_row = HBoxContainer.new()
+	_difficulty_chip_row.name = "DifficultyColorChips"
+	_difficulty_chip_row.add_theme_constant_override("separation", 5)
+	_difficulty_chip_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dtitle_row.add_child(_difficulty_chip_row)
+
+	dcard_vb.add_child(_difficulty_row)
+	_difficulty_row.add_theme_constant_override("separation", 8)
 	var difficulty_label := Label.new()
-	difficulty_label.text = "难度"
+	difficulty_label.text = "难度档位"
 	_difficulty_row.add_child(difficulty_label)
 	_difficulty_picker.name = "DifficultyPicker"
 	_difficulty_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -363,7 +405,7 @@ func _build_captain_choices() -> void:
 		var lookup := func(block_id: String) -> String:
 			return _block_display_name(block_id)
 		var char_tip: String = CrewInfoText.build_character_tooltip(
-			card, form_spec, lookup, "" if tooltip_tags.is_empty() else ("羁绊：" + tooltip_tags)
+			card, form_spec, lookup, "" if tooltip_tags.is_empty() else ("羁绊：" + tooltip_tags), _host._crew
 		)
 		choice.tooltip_text = char_tip
 		choice.mouse_entered.connect(_refresh_prep_preview.bind(card.id))
@@ -518,6 +560,41 @@ func _build_difficulty_choices() -> void:
 		_difficulty_picker.set_item_metadata(_difficulty_picker.item_count - 1, id)
 	_difficulty_picker.select(maxi(ids.find(_picked_difficulty), 0))
 	_difficulty_picker.tooltip_text = "难度只改变相对倍率；常世航程为 1.00× 工程基线。"
+	if _difficulty_chip_row != null:
+		for child: Node in _difficulty_chip_row.get_children():
+			_difficulty_chip_row.remove_child(child)
+			child.free()
+		_difficulty_chips.clear()
+		for i: int in range(ids.size()):
+			var chip := Label.new()
+			chip.name = "DifficultyChip_%d" % i
+			chip.set_meta("tier_id", ids[i])
+			chip.theme_type_variation = &"CaptionLabel"
+			chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_difficulty_chip_row.add_child(chip)
+			_difficulty_chips.append(chip)
+	_refresh_difficulty_card_state()
+
+
+func _refresh_difficulty_card_state() -> void:
+	var palette: Array[Color] = [Color("6fbf9b"), Color("e8cf86"), Color("e09a58"), Color("d9534f")]
+	for i: int in range(_difficulty_chips.size()):
+		var chip: Label = _difficulty_chips[i]
+		var tid: String = str(chip.get_meta("tier_id", ""))
+		var selected: bool = tid == _picked_difficulty
+		chip.text = ("> " if selected else "  ") + Difficulty.short_name(tid)
+		var base_col: Color = palette[i % palette.size()]
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(base_col.r, base_col.g, base_col.b, 0.28 if selected else 0.12)
+		sb.border_color = Color("ffd76a") if selected else Color(base_col.r, base_col.g, base_col.b, 0.55)
+		sb.set_border_width_all(2 if selected else 1)
+		sb.set_corner_radius_all(4)
+		sb.content_margin_left = 5.0
+		sb.content_margin_right = 5.0
+		sb.content_margin_top = 1.0
+		sb.content_margin_bottom = 1.0
+		chip.add_theme_stylebox_override("normal", sb)
+		chip.add_theme_color_override("font_color", Color("fff1c2") if selected else base_col.lightened(0.25))
 
 
 func _choose_difficulty_index(index: int) -> void:
@@ -525,6 +602,7 @@ func _choose_difficulty_index(index: int) -> void:
 		return
 	var picked: String = str(_difficulty_picker.get_item_metadata(index))
 	_picked_difficulty = Difficulty.normalize_id(picked)
+	_refresh_difficulty_card_state()
 	_refresh_prep_preview()
 
 
@@ -625,8 +703,12 @@ func _refresh_prep_preview(preview_id: StringName = &"") -> void:
 	var leak_mult := Difficulty.mult(diff_id, "leak_rate_mult")
 	var sink_mult := Difficulty.mult(diff_id, "sink_pressure_mult")
 	var start_scrap := maxi(roundi(float(DEFAULT_BASE_SCRAP) * res_mult), 0)
-	var summary_text := "%s · %s | 羁绊：%s | 专武：%s\n个人特性：%s\n难度：%s（资源 %.2f× · 灾害 %.2f× · 进水 %.2f× · 沉没 %.2f×） | 初始废料：%d" % [
-		header, traits_text, tags_text, sig_text, personal_text,
+	var evo_lookup := func(bid: String) -> String: return _block_display_name(bid)
+	var evo_cond_line: String = CrewInfoText.evolution_condition_text(form, evo_lookup, _host._crew)
+	if evo_cond_line == "":
+		evo_cond_line = "进化条件：建成对应专属设施即自动觉醒进化"
+	var summary_text := "%s · %s | 羁绊：%s | 专武：%s\n%s\n个人特性：%s\n难度：%s（资源 %.2f× · 灾害 %.2f× · 进水 %.2f× · 沉没 %.2f×） | 初始废料：%d" % [
+		header, traits_text, tags_text, sig_text, evo_cond_line, personal_text,
 		Difficulty.display_name(diff_id), res_mult, haz_mult, leak_mult, sink_mult, start_scrap,
 	]
 	_preview_label.set_semantic_text(summary_text, &"dark")
@@ -849,6 +931,8 @@ func _open(page: Page, heading: String) -> void:
 	var is_prep_page := page == Page.TITLE
 	_captain_picker.visible = is_prep_page
 	_difficulty_row.visible = is_prep_page
+	if _difficulty_card != null:
+		_difficulty_card.visible = is_prep_page
 	_prep_preview.visible = is_prep_page
 	_cover_gradient.visible = is_cover_page
 	_cover_version.visible = is_cover_page

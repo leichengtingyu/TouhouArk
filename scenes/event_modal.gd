@@ -37,6 +37,7 @@ var _guest_name_plate: PanelContainer = null
 var guest_name_label: Label = null
 ## 第 20 棒：轻量来源角标（仅 dispatch 快照显示「派遣异闻」），不改正文与选项结构。
 var _source_badge: Label = null
+var _stage_label: Label = null
 var _title_label: Label = null
 var _body_label: Label = null
 var _options_box: VBoxContainer = null
@@ -187,6 +188,18 @@ func get_speaker_badge_panel() -> PanelContainer:
 	return _speaker_badge
 
 
+func get_stage_label_text() -> String:
+	return _stage_label.text if _stage_label != null else ""
+
+
+func is_stage_label_visible() -> bool:
+	return _stage_label != null and _stage_label.visible
+
+
+func get_stage_label_node() -> Label:
+	return _stage_label
+
+
 func get_option_button(option_id: StringName) -> Button:
 	return _option_buttons.get(option_id, null) as Button
 
@@ -220,6 +233,9 @@ func hide_modal() -> void:
 	if _source_badge != null:
 		_source_badge.visible = false
 		_source_badge.text = ""
+	if _stage_label != null:
+		_stage_label.visible = false
+		_stage_label.text = ""
 	if _guest_name_plate != null:
 		_guest_name_plate.visible = false
 
@@ -411,12 +427,34 @@ func _build_ui() -> void:
 	_source_badge.visible = false
 	content.add_child(_source_badge)
 
+	var title_row := HBoxContainer.new()
+	title_row.name = "EventTitleRow"
+	title_row.add_theme_constant_override("separation", 10)
+	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(title_row)
+
 	_title_label = Label.new()
 	_title_label.name = "EventTitleLabel"
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_title_label.theme_type_variation = &"SubheadingLabel"
+	_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_child(_title_label)
+	title_row.add_child(_title_label)
+
+	_stage_label = Label.new()
+	_stage_label.name = "EventStageLabel"
+	_stage_label.theme_type_variation = &"CaptionLabel"
+	_stage_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_stage_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage_label.visible = false
+	var stage_sb := StyleBoxFlat.new()
+	stage_sb.bg_color = Color(0.24, 0.16, 0.08, 0.95)
+	stage_sb.border_color = Color("e8c982")
+	stage_sb.set_border_width_all(1)
+	stage_sb.set_corner_radius_all(4)
+	stage_sb.set_content_margin_all(4.0)
+	_stage_label.add_theme_stylebox_override("normal", stage_sb)
+	title_row.add_child(_stage_label)
 
 	_body_label = Label.new()
 	_body_label.name = "EventBodyLabel"
@@ -488,6 +526,11 @@ func _refresh_text_theme_colors() -> void:
 			"font_color",
 			Color(1.0, 0.78, 0.38, 1.0) if _whitebox_mode else Color(0.55, 0.32, 0.08, 1.0)
 		)
+	if _stage_label != null:
+		_stage_label.add_theme_color_override(
+			"font_color",
+			Color(1.0, 0.86, 0.52, 1.0) if _whitebox_mode else Color(0.99, 0.90, 0.68, 1.0)
+		)
 
 
 func _render_card(card_data: Dictionary) -> void:
@@ -495,6 +538,10 @@ func _render_card(card_data: Dictionary) -> void:
 		var is_dispatch_source: bool = str(card_data.get("source", "")) == "dispatch"
 		_source_badge.visible = is_dispatch_source
 		_source_badge.text = "派遣异闻" if is_dispatch_source else ""
+	if _stage_label != null:
+		var stage_text: String = str(card_data.get("stage_label", "")).strip_edges()
+		_stage_label.text = stage_text
+		_stage_label.visible = stage_text != ""
 	if _title_label != null:
 		_title_label.text = str(card_data.get("title", ""))
 	if _body_label != null:

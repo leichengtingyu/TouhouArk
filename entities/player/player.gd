@@ -320,9 +320,6 @@ func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
 			"cell": interact_cell,
 			"label": "[E] 舀水",
 		}
-	if _active and portals != null and not _is_moving and not _is_falling and portals.partner_at(_cell) != PortalNetwork.NO_CELL:
-		var label := "[E] 穿过隙间" if portal_cooldown <= 0.0 else "隙间冷却中"
-		return {"kind": &"portal", "cell": _cell, "label": label}
 	return {}
 
 
@@ -407,19 +404,41 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 					CrewTraits.complete_work(form_traits)
 				set_interaction_consumed(true)
 				return true
-		&"portal":
-			if _flood != null:
-				_flood.release_breaker_reset()
-			if not _interact_held and delta > 0.0 and not is_crew_slip_stunned() \
-					and (not simulation_clock.is_valid() or simulation_clock.call(1.0) > 0.0):
-				return _cross_portal()
 		_:
 			if _flood != null:
 				_flood.release_breaker_reset()
 	return false
 
 
+func get_portal_crossing_hint() -> String:
+	if not _active or _interaction_blocked or _is_moving or _is_falling or is_crew_slip_stunned():
+		return ""
+	if portals == null or portals.partner_at(_cell) == PortalNetwork.NO_CELL:
+		return ""
+	return "[G] 穿过隙间"
+
+
+func can_cross_portal_now() -> bool:
+	if get_portal_crossing_hint() == "" or portal_cooldown > 0.0:
+		return false
+	if not is_processing() or not can_process():
+		return false
+	if _flood != null and _flood.has_method("get_phase") and _flood.get_phase() != GameCycle.Phase.NIGHT:
+		return false
+	if simulation_clock.is_valid() and float(simulation_clock.call(1.0)) <= 0.0:
+		return false
+	return true
+
+
+func try_cross_portal() -> bool:
+	if not can_cross_portal_now():
+		return false
+	return _cross_portal()
+
+
 func _cross_portal() -> bool:
+	if portals == null:
+		return false
 	var entrance := _cell
 	var exit := portals.partner_at(entrance)
 	if portal_cooldown > 0.0 or exit == PortalNetwork.NO_CELL:
@@ -749,6 +768,10 @@ func _input(event: InputEvent) -> void:
 			cycle_interact_target()
 			if is_inside_tree() and get_viewport() != null:
 				get_viewport().set_input_as_handled()
+		return
+	if key_event.keycode == KEY_G:
+		if try_cross_portal() and is_inside_tree() and get_viewport() != null:
+			get_viewport().set_input_as_handled()
 		return
 	match key_event.keycode:
 		KEY_LEFT, KEY_A:

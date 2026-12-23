@@ -99,7 +99,7 @@
         {
           "id": "tie_on_a_bell",
           "label": "替隙间把木盒系上铜铃与注连绳再收下",
-          "effect_hint": "奉纳玉 -1 · 奉纳玉 +2 · 今夜排水效率 +14%",
+          "effect_hint": "先付奉纳玉 1，收回 2，净得 1 · 今夜排水效率 +14%",
           "conditions": [
             {
               "type": "min_spirit_jade",

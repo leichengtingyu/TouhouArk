@@ -1408,19 +1408,44 @@ func try_open_gallery_visit(ctx: Dictionary = {}) -> Dictionary:
 
 func _apply_gallery_visit_illustration_variant(card_snapshot: Dictionary) -> void:
 	var raw_variants: Variant = card_snapshot.get("illustration_variants", [])
-	if not (raw_variants is Array):
+	var raw_stages: Variant = card_snapshot.get("stage_variants", [])
+	var variants: Array = (raw_variants as Array) if raw_variants is Array else []
+	var stages: Array = (raw_stages as Array) if raw_stages is Array else []
+	if variants.is_empty() and stages.is_empty():
 		return
-	var variants: Array = raw_variants as Array
 	var guest_key: String = str(card_snapshot.get("variant_guest_key", "")).strip_edges()
-	if variants.is_empty() or guest_key == "":
-		return
 	var count: int = 0
-	if _guest_chronicle != null and is_instance_valid(_guest_chronicle) and _guest_chronicle.has_method("get_visit_count"):
+	if guest_key != "" and _guest_chronicle != null and is_instance_valid(_guest_chronicle) and _guest_chronicle.has_method("get_visit_count"):
 		count = maxi(0, int(_guest_chronicle.call("get_visit_count", guest_key)))
-	var idx: int = clampi(count, 0, variants.size() - 1)
-	var target_key: String = str(variants[idx]).strip_edges()
-	if target_key != "":
-		card_snapshot["illustration_key"] = target_key
+	var ref_size: int = variants.size() if not variants.is_empty() else stages.size()
+	var idx: int = clampi(count, 0, ref_size - 1)
+	if not variants.is_empty():
+		var target_key: String = str(variants[idx]).strip_edges()
+		if target_key != "":
+			card_snapshot["illustration_key"] = target_key
+	if idx < stages.size() and stages[idx] is Dictionary:
+		var stg: Dictionary = stages[idx] as Dictionary
+		card_snapshot["stage_label"] = str(stg.get("stage_label", ""))
+		card_snapshot["title"] = str(stg.get("title", ""))
+		card_snapshot["body"] = str(stg.get("body", ""))
+		var toasts_v: Variant = stg.get("option_toasts", {})
+		if toasts_v is Dictionary:
+			var toasts: Dictionary = toasts_v as Dictionary
+			for opt_var: Variant in (card_snapshot.get("options", []) as Array):
+				if not (opt_var is Dictionary):
+					continue
+				var opt: Dictionary = opt_var as Dictionary
+				var oid: String = str(opt.get("id", ""))
+				if not toasts.has(oid):
+					continue
+				for eff_var: Variant in (opt.get("effects", []) as Array):
+					if not (eff_var is Dictionary):
+						continue
+					var eff: Dictionary = eff_var as Dictionary
+					if str(eff.get("type", "")) != "emit_toast":
+						continue
+					if eff.get("params") is Dictionary:
+						(eff["params"] as Dictionary)["message"] = str(toasts[oid])
 
 
 func _get_eligible_gallery_candidates(day: int, eval_ctx: Dictionary) -> Array[Dictionary]:

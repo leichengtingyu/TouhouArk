@@ -96,6 +96,35 @@
 				"evt_visit_kanako1",
 				"evt_visit_kanako3",
 				"evt_visit_kanako2"
+			],
+			"stage_variants": [
+				{
+					"stage_label": "初访",
+					"title": "顺路看看船的成色",
+					"body": "八坂神奈子不知什么时候坐到了窗边，手里正翻着船上的画册。“听说有人把山川大海都装进了木船里，我来看看是不是吹牛。”她合上册子打量了四周一圈，满意地点点头，“成色不错。顺便一提，这船要是挂块守矢神社的牌子，香火分我三成，风浪我替你挡一半，考虑一下？”",
+					"option_toasts": {
+						"accept_guard": "她朝窗外随手一挥袖子：“先让你白看一回本事。今夜这风浪，算我请客。”",
+						"take_clue": "她敲了敲画册：“管它是山水古画还是海图，凑齐两幅山海远行，这展子才算开张。”"
+					}
+				},
+				{
+					"stage_label": "再访",
+					"title": "逆风才好试船",
+					"body": "窗外海浪翻得正凶，八坂神奈子却背着手在画廊里不紧不慢地转了一圈。“上次还以为你是闹着玩的，没想到真把这条船开进了这种海面。”她回头笑了一声，“山神本来不管海上这点闲事，不过看着顺眼，顺手把浪头按下去也不算越界。”",
+					"option_toasts": {
+						"accept_guard": "她冲窗外翻涌的海水扬了扬下巴：“行了，今夜的进水我替你压着，别把船开散架就行。”",
+						"take_clue": "“别光盯着一类画挂。古画、海盗还是游戏里的雪原，只要对得上山海远行，混着摆才够气派。”"
+					}
+				},
+				{
+					"stage_label": "结缘圆满",
+					"title": "海上立柱的大排场",
+					"body": "落日刚把海面染红，船舷外忽然立起三根发着金光的御柱，把浪头硬生生切开一道口子。八坂神奈子安稳地坐在窗边，一脸理所当然：“大惊小怪什么？连跑了三趟，总得留点像样的信物。这排场拿去拉香客——哦不，拉看客，够体面了吧？”",
+					"option_toasts": {
+						"accept_guard": "三根御柱在海面上稳稳立住，拍到船边的浪花顿时老实了不少。",
+						"take_clue": "“满三幅山海远行才算盛展。等哪天船再扩宽些，记得给守矢分社留个头等位置。”"
+					}
+				}
 			]
 		},
 		{
@@ -193,6 +222,35 @@
 				"evt_visit_byakuren3",
 				"evt_visit_byakuren1",
 				"evt_visit_byakuren2"
+			],
+			"stage_variants": [
+				{
+					"stage_label": "初访",
+					"title": "月门里的热闹画廊",
+					"body": "穿过月门时，圣白莲的脚步慢了下来，身旁的画卷泛着微光缓缓漂浮。“村纱总说海上有条奇怪的船，我原以为是妖怪们聚众吵闹的地方，没想到竟是座这么暖和的画廊。”她转过身微微笑道，“画里全是寻常人干活说笑的模样，看着倒比清修还让人安心。”",
+					"option_toasts": {
+						"accept_guard": "画卷轻轻一展，暖灯的光亮稳了许多：“今夜电路便由我护持一程，安心歇息吧。”",
+						"take_clue": "“不管是市井闹剧还是日常干活，挂出两幅人间百戏，船上的烟火气就聚起来了。”"
+					}
+				},
+				{
+					"stage_label": "再访",
+					"title": "画里也有世间百态",
+					"body": "圣白莲站在画框前合掌看了许久，连船身微微晃动都没在意。“上回回去后我一直在想，为什么连妖怪都爱看这些画里的日常小事。”她睁开眼，语气带着几分新奇，“大概是因为，比起高高在上的大道理，大家还是更爱看别人手忙脚乱的样子吧。”",
+					"option_toasts": {
+						"accept_guard": "她合掌低念一句，微光落进配电箱里：“灯火不灭，船上的人心便不会乱。”",
+						"take_clue": "“画不一定要全挤在同一层。只要全船凑够两幅人间百戏，看客自然会找上门来。”"
+					}
+				},
+				{
+					"stage_label": "结缘圆满",
+					"title": "月下偷闲的住持",
+					"body": "今夜月色正好，圣白莲干脆在船廊靠椅上坐了下来，托着微光画卷望向海面。“连来三趟，我倒像这里的常客了。命莲寺那群家伙要是知道住持半夜跑到海船上看画聊天，怕是要把山门吵翻天。”她轻笑一声，“不过，偶尔偷这点清闲，大概也不会被责怪吧。”",
+					"option_toasts": {
+						"accept_guard": "微光绕着舱廊转了一圈，今夜的配电箱显得格外安稳。",
+						"take_clue": "“凑满三幅人间百戏便是盛展。以后船上要是缺个镇场子的人，随时可以来喊我。”"
+					}
+				}
 			]
 		},
 		{
@@ -290,200 +348,35 @@
 				"evt_visit_yukari2",
 				"evt_visit_yukari1",
 				"evt_visit_yukari3"
-			]
-		},
-		{
-			"id": "gallery_visit_yuyuko_bonds",
-			"pool": "gallery_visit",
-			"priority": 30,
-			"weight": 10,
-			"unique_per_run": true,
-			"cooldown_days": 2,
-			"title": "未说完的别话",
-			"body": "西行寺幽幽子在画前站了很久，久到漂浮的灵蝶都停了。她回过头，笑意比平常浅了一点。\n“有些相遇写在画上，就不用怕散场了。”",
-			"illustration_key": "evt_visit_yuyuko2",
-			"speaker_card_id": "",
-			"speaker_name": "西行寺幽幽子",
-			"speaker_portrait_key": "guest_yuyuko",
-			"conditions": [
+			],
+			"stage_variants": [
 				{
-					"type": "min_day",
-					"params": {
-						"day": 5
+					"stage_label": "初访",
+					"title": "画框边多出一道缝",
+					"body": "画框旁边毫无征兆地裂开一道黑紫隙间，撑着洋伞的八云紫探出半个身子，伸手轻轻点着画布。“真是有趣的收藏。把外面的世界剪成一小块一小块钉在木板上，你这是想在海上自己造个幻想乡吗？”她眯起眼笑起来，“别紧张，我只是路过，顺便收点过路费——用画抵账就行。”",
+					"option_toasts": {
+						"accept_guard": "洋伞一转，甲板缝里裂开几道细小隙间，把积水悄无声息地吞了进去。",
+						"take_clue": "“真假难分、梦里梦外……多挂两幅镜里梦外，说不定下次隙间会开得更大些。”"
 					}
 				},
 				{
-					"type": "min_theme_count",
-					"params": {
-						"theme_id": "bonds",
-						"count": 2
-					}
-				}
-			],
-			"options": [
-				{
-					"id": "accept_guard",
-					"label": "请她赏一杯茶",
-					"effect_hint": "今夜黎明排水比 +15%",
-					"conditions": [],
-					"hide_if_locked": false,
-					"effects": [
-						{
-							"type": "add_temp_modifier",
-							"params": {
-								"target": "flood",
-								"stat_key": "dawn_drain_ratio",
-								"op": "ADD",
-								"value": 0.15,
-								"duration_days": 1
-							}
-						},
-						{
-							"type": "record_guest_visit",
-							"params": {
-								"guest_key": "yuyuko",
-								"display_name": "西行寺幽幽子"
-							}
-						},
-						{
-							"type": "emit_toast",
-							"params": {
-								"message": "今夜黎明排水比提高，明日清晨甲板会比往常更快干爽。"
-							}
-						}
-					]
-				},
-				{
-					"id": "take_clue",
-					"label": "听她讲聚散线索",
-					"effect_hint": "废料 +6 · 策展线索",
-					"conditions": [],
-					"hide_if_locked": false,
-					"effects": [
-						{
-							"type": "add_scrap",
-							"params": {
-								"amount": 6
-							}
-						},
-						{
-							"type": "record_guest_visit",
-							"params": {
-								"guest_key": "yuyuko",
-								"display_name": "西行寺幽幽子"
-							}
-						},
-						{
-							"type": "emit_toast",
-							"params": {
-								"message": "相遇、同行与告别都属于聚散有情。挂在不同楼层的同主题画，也按全船一起计数。"
-							}
-						}
-					]
-				}
-			],
-			"variant_guest_key": "yuyuko",
-			"illustration_variants": [
-				"evt_visit_yuyuko2",
-				"evt_visit_yuyuko1",
-				"evt_visit_yuyuko3"
-			]
-		},
-		{
-			"id": "gallery_visit_eirin_moment",
-			"pool": "gallery_visit",
-			"priority": 30,
-			"weight": 10,
-			"unique_per_run": true,
-			"cooldown_days": 2,
-			"title": "一瞬的分寸",
-			"body": "八意永琳只用目光量了一遍两幅画的间距，伸手替你把其中一幅摆正了半寸。\n“动手之前先看准，时机只给有准备的人留一瞬。”",
-			"illustration_key": "evt_visit_eirin2",
-			"speaker_card_id": "",
-			"speaker_name": "八意永琳",
-			"speaker_portrait_key": "guest_eirin",
-			"conditions": [
-				{
-					"type": "min_day",
-					"params": {
-						"day": 5
+					"stage_label": "再访",
+					"title": "难得清醒的午后",
+					"body": "阳光照进船舱时，八云紫已经大摇大摆地坐在了窗边桌旁，单手托着脸发呆。“别用那种眼神看我，大妖怪也是会失眠的。”她扫了一眼墙上的画框，懒洋洋地说，“外头的海风太吵，倒是你这间画廊光线不错，很适合小睡一会儿。反正你也赶不走我，对吧？”",
+					"option_toasts": {
+						"accept_guard": "她连坐姿都没换，只动了动手指：“帮个小忙，免得你的船半夜沉了，害我少个落脚处。”",
+						"take_clue": "“有些画挂着两个主题，摆一幅能顶两处用。这点小聪明，船长应该早就发现了吧？”"
 					}
 				},
 				{
-					"type": "min_theme_count",
-					"params": {
-						"theme_id": "moment",
-						"count": 2
+					"stage_label": "结缘圆满",
+					"title": "正式登门的稀客",
+					"body": "月光照进长廊时，一道几乎顶到天花板的隙间猛地张开，八云紫换了身端正得少见的礼服走了出来。“前两次都是探个头偷个懒，未免太失礼了。”她收起折扇，目光扫过满廊画作，“既然你把镜里梦外摆得这么像样，我也该给足面子。记住今晚的人情，将来可是要连本带利讨回来的。”",
+					"option_toasts": {
+						"accept_guard": "她轻轻一挥袖，整条走廊的水汽像是被境界切开一样退了个干净。",
+						"take_clue": "“凑齐三幅镜里梦外便是盛展。至于下一张画里会不会多出一位隙间的主人，就看你的本事了。”"
 					}
 				}
-			],
-			"options": [
-				{
-					"id": "accept_guard",
-					"label": "请她指点手序",
-					"effect_hint": "今夜抢修耗时 -0.3 秒",
-					"conditions": [],
-					"hide_if_locked": false,
-					"effects": [
-						{
-							"type": "add_temp_modifier",
-							"params": {
-								"target": "hazard",
-								"stat_key": "repair_seconds",
-								"op": "ADD",
-								"value": -0.3,
-								"duration_days": 1
-							}
-						},
-						{
-							"type": "record_guest_visit",
-							"params": {
-								"guest_key": "eirin",
-								"display_name": "八意永琳"
-							}
-						},
-						{
-							"type": "emit_toast",
-							"params": {
-								"message": "今夜抢修耗时缩短 0.3 秒，每个动作都快在危机扩大之前。"
-							}
-						}
-					]
-				},
-				{
-					"id": "take_clue",
-					"label": "请教瞬间线索",
-					"effect_hint": "废料 +6 · 策展线索",
-					"conditions": [],
-					"hide_if_locked": false,
-					"effects": [
-						{
-							"type": "add_scrap",
-							"params": {
-								"amount": 6
-							}
-						},
-						{
-							"type": "record_guest_visit",
-							"params": {
-								"guest_key": "eirin",
-								"display_name": "八意永琳"
-							}
-						},
-						{
-							"type": "emit_toast",
-							"params": {
-								"message": "跃起、回眸与交锋都属于惊鸿一瞬。换画前先看主题增减预览，免得原有成展散掉。"
-							}
-						}
-					]
-				}
-			],
-			"variant_guest_key": "eirin",
-			"illustration_variants": [
-				"evt_visit_eirin2",
-				"evt_visit_eirin1",
-				"evt_visit_eirin3"
 			]
 		}
 	]
