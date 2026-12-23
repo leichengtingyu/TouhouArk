@@ -879,7 +879,7 @@ def main():
     webp_files = sorted((ROOT / "assets" / "artworks").glob("*.webp"), key=lambda p: p.name.lower())
     dir_rows = [
         [B("project.godot"), f"Godot 工程入口配置；主场景 {B(unquote_cfg(app.get('run/main_scene', '')))}；Autoload：" + ", ".join(B(k) for k in autoload), "1 文件"],
-        [B("export_presets.cfg"), f"导出预设；{B('exclude_filter')} 排除 tests/*、docs/*、STATUS.md", "1 文件"],
+        [B("export_presets.cfg"), f"导出预设；{B('exclude_filter')} 排除 tests/*、docs/*、tools/*、STATUS.md、AGENT.md、AGENTS.md、ARCHITECTURE.md", "1 文件"],
         [B("core/"), "数据读取、网格/积水/供电/船员/事件/羁绊/存档/美术系统等主板模块", f"{core_count} 个 .gd"],
         [B("entities/blocks/"), "方块定义、目录装配、占位/装饰表现", f"{count_files(ROOT / 'entities' / 'blocks', '*.gd')} 个 .gd"],
         [B("entities/crew/"), "船员实体外壳与立绘解析", f"{count_files(ROOT / 'entities' / 'crew', '*.gd')} 个 .gd"],

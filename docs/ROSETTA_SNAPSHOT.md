@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`dd63dd5`
-- 完整哈希：`dd63dd5ee2991112c2d58b6c3c5f7520b0626562`
-- 提交时间：`2026-12-23 13:11:09 +0800`
-- 提交说明：feat(v0.2): baton22 gallery UX hints and lunatic 9-day balance tuning
+- 当前 commit 短哈希：`749ddb4`
+- 完整哈希：`749ddb4f45a60287b31ccbeadef3a750adfc7c29`
+- 提交时间：`2026-12-23 13:49:38 +0800`
+- 提交说明：fix(balance): solo D1-D2 spawn ramp, Marisa repair floor, and 1.2s captain breaker reset
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.1.2`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.1.2`（creatordate=`2026-12-21 19:24:46 +0800`，tag 对象短哈希=`27fda9d`）
 - HEAD 指向的 tag：（无）
@@ -22,7 +22,7 @@
 | 配置项 | 值 |
 | --- | --- |
 | `application/config/name` | TouhouArk |
-| `application/config/version` | 0.1.0 |
+| `application/config/version` | 0.2.0 |
 | `application/run/main_scene` | res://scenes/m2_sandbox.tscn |
 | `application/config/features` | PackedStringArray("4.7") |
 | Autoload `EventBus` | `*res://core/event_bus.gd` |
@@ -39,7 +39,7 @@
 | 路径 | 职责说明 | 当前规模/计数（脚本枚举） |
 | --- | --- | --- |
 | `project.godot` | Godot 工程入口配置；主场景 `res://scenes/m2_sandbox.tscn`；Autoload：`EventBus`, `AudioManager`, `BgmManager` | 1 文件 |
-| `export_presets.cfg` | 导出预设；`exclude_filter` 排除 tests/*、docs/*、STATUS.md | 1 文件 |
+| `export_presets.cfg` | 导出预设；`exclude_filter` 排除 tests/*、docs/*、tools/*、STATUS.md、AGENT.md、AGENTS.md、ARCHITECTURE.md | 1 文件 |
 | `core/` | 数据读取、网格/积水/供电/船员/事件/羁绊/存档/美术系统等主板模块 | 45 个 .gd |
 | `entities/blocks/` | 方块定义、目录装配、占位/装饰表现 | 4 个 .gd |
 | `entities/crew/` | 船员实体外壳与立绘解析 | 2 个 .gd |
@@ -54,7 +54,7 @@
 | `data/events/` | 事件卡带（day_start / salvage / milestone 分层） | 203 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 99 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 61 个 test_*.tscn；64 个 .tscn 总计 |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 61 个 test_*.tscn；61 个 .tscn 总计 |
 | `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 5 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
@@ -62,10 +62,10 @@
 
 | 预设 | 平台 | export_filter | include_filter | exclude_filter | export_path |
 | --- | --- | --- | --- | --- | --- |
-| `preset.0` / Windows Desktop | Windows Desktop | `all_resources` | `*.json,*.txt,*.md,*.cfg,*.png,*.webp,*.jpg,*.jpeg,*.ogg,*.mp3,*.wav` | `tests/*,docs/*,STATUS.md` | （空） |
+| `preset.0` / Windows Desktop | Windows Desktop | `all_resources` | `*.json,*.txt,*.md,*.cfg,*.png,*.webp,*.jpg,*.jpeg,*.ogg,*.mp3,*.wav` | `tests/*,docs/*,tools/*,STATUS.md,AGENT.md,AGENTS.md,ARCHITECTURE.md` | （空） |
 
-- `preset.0`：`exclude_filter` 解析列表 = `tests/*, docs/*, STATUS.md`；包含 `docs/*`：是；包含 `tests/*`：是；`encrypt_pck=false`；`script_export_mode=2`。
-- 原始行：`exclude_filter="tests/*,docs/*,STATUS.md"`
+- `preset.0`：`exclude_filter` 解析列表 = `tests/*, docs/*, tools/*, STATUS.md, AGENT.md, AGENTS.md, ARCHITECTURE.md`；包含 `docs/*`：是；包含 `tests/*`：是；`encrypt_pck=false`；`script_export_mode=2`。
+- 原始行：`exclude_filter="tests/*,docs/*,tools/*,STATUS.md,AGENT.md,AGENTS.md,ARCHITECTURE.md"`
 - 结论：所有预设均排除 docs/*，因此 docs/ 下两份输出不会进入导出的 .pck。
 
 ## 2. 角色总表（21 名）
@@ -316,7 +316,7 @@
 
 ## 8. 测试清单（`tests/test_*.tscn`，61 个）
 
-脚本枚举：`tests/test_*.tscn` = 61 个；`tests/*.tscn` 总计 = 64 个；非 `test_` 前缀的诊断场景 = `diag_balance_sandbox.tscn`、`diag_v02_baton21_baseline.tscn`、`v012_night_showcase.tscn`。
+脚本枚举：`tests/test_*.tscn` = 61 个；`tests/*.tscn` 总计 = 61 个；非 `test_` 前缀的诊断场景 = 无。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |

@@ -1,7 +1,7 @@
 extends Node
 ## 第 13 棒发布工程就绪无头自检（零全局 class_name）：
 ## 1. F1 测试面板 Release 门控（is_debug_panel_allowed 三分支纯函数校验）；
-## 2. 封面页 Page.COVER 存在纯 ASCII `v0.1.0` 版本号角标，在 1280x720 与 768x640 下不遮挡左侧按钮，切入 Page.TITLE 后自动隐藏；
+## 2. 封面页 Page.COVER 存在纯 ASCII `v0.2.0` 版本号角标，在 1280x720 与 768x640 下不遮挡左侧按钮，切入 Page.TITLE 后自动隐藏；
 ## 3. export_presets.cfg 存在且 include_filter 包含 *.json；
 ## 4. 全仓核心注册表完整度（21 船员 / 224 事件 / 27 羁绊 / 99 名作 / 97 基础图鉴）+ EventModal .pck .import/.remap 剥离 + 零运行时硬编码磁盘路径；
 ## 5. 0 SCRIPT ERROR / 0 ObjectDB or RID leaks。
@@ -149,8 +149,8 @@ func _test_cover_version_badge() -> void:
 
 	var nav: CanvasLayer = game.session._navigation
 	var ver_lbl := nav.find_child("CoverVersionLabel", true, false) as Label
-	_check(ver_lbl != null and ver_lbl.text == "v0.1.0" and ver_lbl.visible and nav.is_cover(),
-		"CoverVersionLabel displays v0.1.0 and is visible on Page.COVER")
+	_check(ver_lbl != null and ver_lbl.text == "v0.2.0" and ver_lbl.visible and nav.is_cover(),
+		"CoverVersionLabel displays v0.2.0 and is visible on Page.COVER")
 
 	if ver_lbl != null:
 		var ver_rect_1280: Rect2 = ver_lbl.get_global_rect()

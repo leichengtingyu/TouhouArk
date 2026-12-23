@@ -73,7 +73,7 @@ func setup(host: Node) -> void:
 	_cover_gradient.hide()
 	_curtain.add_child(_cover_gradient)
 	_cover_version.name = "CoverVersionLabel"
-	_cover_version.text = "v0.1.0"
+	_cover_version.text = "v0.2.0"
 	_cover_version.theme_type_variation = &"CaptionLabel"
 	_cover_version.modulate = Color(0.91, 0.86, 0.75, 0.58)
 	_cover_version.mouse_filter = Control.MOUSE_FILTER_IGNORE
