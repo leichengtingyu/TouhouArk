@@ -659,7 +659,7 @@ func _test_d_events_dispatch_story() -> void:
 		var opt: Dictionary = opts[0] as Dictionary
 		_check("D: confirm option id dispatch_confirm", str(opt.get("id", "")) == "dispatch_confirm")
 		_check("D: confirm label is light story reward",
-			str(opt.get("label", "")) == "记下这段见闻（废料 +1）")
+			str(opt.get("label", "")) == "记下这段见闻（废料 +7）")
 		_check("D: confirm option has no implementation hint",
 			str(opt.get("effect_hint", "")).strip_edges() == "")
 		_check("D: confirm option has no effects", (opt.get("effects", []) as Array).is_empty())
@@ -682,15 +682,15 @@ func _test_d_events_dispatch_story() -> void:
 	var confirm_btn: Button = modal.get_option_button(&"dispatch_confirm")
 	_check("D: modal confirm button exists", confirm_btn != null)
 	_check("D: modal confirm button uses natural copy", confirm_btn != null
-		and confirm_btn.text == "记下这段见闻（废料 +1）")
+		and confirm_btn.text == "记下这段见闻（废料 +7）")
 	_check("D: modal has one option button", modal.get_option_button_count() == 1)
 	var cb = confirm_btn
 	if cb != null:
 		cb.pressed.emit()
-	_check("D: confirm grants scrap +1", g._economy.get_scrap() == before_scrap + 1)
+	_check("D: confirm grants scrap +7", g._economy.get_scrap() == before_scrap + 7)
 	_check("D: modal closed after confirm", not events.is_modal_open() and not modal.is_modal_visible())
 	_check("D: double confirm does nothing",
-		not events.resolve_option(&"dispatch_confirm") and g._economy.get_scrap() == before_scrap + 1)
+		not events.resolve_option(&"dispatch_confirm") and g._economy.get_scrap() == before_scrap + 7)
 	_check("D: original card high rewards not executed", events.get_flags() == before_flags
 		and g._crew.get_companion_count() == before_crew_count)
 	_check("D: auto popups still untouched after confirm", int(events.get_auto_popups_today()) == before_auto)
@@ -733,8 +733,8 @@ func _test_d_events_dispatch_story() -> void:
 	_check("D: exhausted pool falls back ok", bool(fb_res.get("ok", false)) and bool(fb_res.get("fallback", false)))
 	_check("D: fallback does not open event", not bool(fb_res.get("opened_event", true)) and not ev_fb.is_modal_open())
 	_check("D: fallback message exact",
-		str(fb_res.get("message", "")) == "今日海面平静，同伴只带回了一些零散材料。废料 +1。")
-	_check("D: fallback grants scrap 1 immediately", g_fb._economy.get_scrap() == scrap_fb + 1)
+		str(fb_res.get("message", "")) == "今日海面平静，同伴只带回了一些零散材料。废料 +5 · 名作保底 +1。")
+	_check("D: fallback grants scrap 5 immediately", g_fb._economy.get_scrap() == scrap_fb + 5)
 	_check("D: fallback recorded assignment", d_fb.is_dispatched(ids_fb[0]))
 	await _free_game(g_fb)
 	await _free_game(g)
@@ -788,10 +788,10 @@ func _test_e_economy_and_determinism() -> void:
 	var ids: Array[StringName] = _recruit_until(g, 5)
 	var d: CrewDispatchSystem = g._dispatch
 	# 纯截断函数边界。
-	var c1: Dictionary = d._clamp_reward(10, 0)
-	_check("E: clamp pure scrap to 5", int(c1.get("scrap", 0)) == 5 and int(c1.get("spirit_jade", 0)) == 0)
-	var c2: Dictionary = d._clamp_reward(10, 1)
-	_check("E: clamp jade branch scrap 4 + jade 1", int(c2.get("scrap", 0)) == 4 and int(c2.get("spirit_jade", 0)) == 1)
+	var c1: Dictionary = d._clamp_reward(99, 0)
+	_check("E: clamp pure scrap to 24", int(c1.get("scrap", 0)) == 24 and int(c1.get("spirit_jade", 0)) == 0)
+	var c2: Dictionary = d._clamp_reward(99, 1)
+	_check("E: clamp jade branch scrap 16 + jade 1", int(c2.get("scrap", 0)) == 16 and int(c2.get("spirit_jade", 0)) == 1)
 	var c3: Dictionary = d._clamp_reward(0, 3)
 	_check("E: clamp jade cap 1", int(c3.get("spirit_jade", 0)) == 1 and int(c3.get("scrap", 0)) == 0)
 
@@ -815,10 +815,10 @@ func _test_e_economy_and_determinism() -> void:
 	_check("E: investigation ok", bool(res_i.get("ok", false)))
 	if bool(res_i.get("opened_event", false)):
 		g._event_system.resolve_option(&"dispatch_confirm")
-	_check("E: daily scrap <= 5", d.get_today_total_scrap() <= CrewDispatchSystem.DAILY_SCRAP_CAP)
+	_check("E: daily scrap <= 24", d.get_today_total_scrap() <= CrewDispatchSystem.DAILY_SCRAP_CAP)
 	_check("E: daily jade <= 1", d.get_today_total_jade() <= CrewDispatchSystem.DAILY_JADE_CAP)
 	if d.get_today_total_jade() >= 1:
-		_check("E: with jade, scrap <= 4", d.get_today_total_scrap() <= CrewDispatchSystem.DAILY_JADE_SCRAP_CAP)
+		_check("E: with jade, scrap <= 16", d.get_today_total_scrap() <= CrewDispatchSystem.DAILY_JADE_SCRAP_CAP)
 	_check("E: clamp never exceeds remaining budget", d.get_today_total_scrap() + int(d._clamp_reward(99, 0).get("scrap", 99)) <= CrewDispatchSystem.DAILY_SCRAP_CAP)
 	await _free_game(g)
 
@@ -1582,7 +1582,7 @@ func _test_h_one_resolution(res: Vector2i, narrow: bool) -> void:
 			and int(g._cycle.phase) == int(GameCycle.Phase.DAY))
 		var cb2: Button = modal.get_option_button(&"dispatch_confirm")
 		if cb2 != null:
-			_check("H %s: story confirm natural copy" % tag, cb2.text == "记下这段见闻（废料 +1）")
+			_check("H %s: story confirm natural copy" % tag, cb2.text == "记下这段见闻（废料 +5）")
 			cb2.pressed.emit()
 		await get_tree().process_frame
 		_check("H %s: modal closed after confirm" % tag, not g._event_system.is_modal_open()

@@ -76,7 +76,7 @@
         {
           "id": "grind_ice_nails",
           "label": "用黄铜齿轮磨出一批防滑冰钉",
-          "effect_hint": "先付废料 3，基础回收 5 · 今夜修补耗时 -0.25s",
+          "effect_hint": "先付废料 3，基础回收 12 · 今夜修补耗时 -0.25s",
           "conditions": [
             {
               "type": "min_scrap",
@@ -96,7 +96,7 @@
             {
               "type": "add_scrap",
               "params": {
-                "amount": 5
+                "amount": 12
               }
             },
             {
@@ -112,7 +112,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "磨制冰钉：先付废料 3，基础回收 5，今夜抢修提速"
+                "message": "磨制冰钉：先付废料 3，基础回收 12，今夜抢修提速"
               }
             }
           ]

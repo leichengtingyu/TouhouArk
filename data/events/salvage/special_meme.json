@@ -326,7 +326,7 @@
 				{
 					"id": "saw_tub_bucket",
 					"label": "把红澡盆锯开当超大舀水桶",
-					"effect_hint": "今夜泵效 +12% · 废料 +4",
+					"effect_hint": "今夜泵效 +12% · 废料 +10",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
@@ -343,7 +343,7 @@
 						{
 							"type": "add_scrap",
 							"params": {
-								"amount": 4
+								"amount": 10
 							}
 						}
 					]

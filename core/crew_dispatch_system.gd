@@ -7,7 +7,7 @@ extends RefCounted
 ## - 按「当前在船实例 comp.card」实时计算契合度（实时响应进化 / 退化）；
 ## - 执行海上打捞 / 神社奉纳 / 异闻探查三工位结算（每人每日 1 次、每工位每日 1 次、按同伴数解锁名额）；
 ## - 探索工位复用 EventSystem 的 day_start 轻量见闻（快照卡，不执行原卡效果）；
-## - 提供确定性 RNG 域（防 SL）、单日收益硬上限（+5 废料 或 +4 废料 + 1 玉）与存档导出 / 导入归一化。
+## - 提供确定性 RNG 域（防 SL）、单日收益硬上限（+24 废料 或 +16 废料 + 1 玉）与存档导出 / 导入归一化。
 ##
 ## 说明：本模块不直接持有 Node，不依赖 HUD；界面通过 HUD 转发请求并读取只读状态。
 
@@ -18,9 +18,9 @@ const STATION_INVESTIGATION: StringName = &"investigation"
 const RNG_DOMAIN_OFFERING: String = "dispatch_offering"
 const RNG_DOMAIN_INVESTIGATION: String = "dispatch_investigation"
 const REASON_DISPATCH: StringName = ScrapEconomy.REASON_DISPATCH
-## 单日直接收益硬上限：最多 +5 废料，或 +4 废料 + 1 玉（玉最多 1）。
-const DAILY_SCRAP_CAP: int = 5
-const DAILY_JADE_SCRAP_CAP: int = 4
+## 单日直接收益硬上限：最多 +24 废料，或 +16 废料 + 1 玉（玉最多 1）。
+const DAILY_SCRAP_CAP: int = 24
+const DAILY_JADE_SCRAP_CAP: int = 16
 const DAILY_JADE_CAP: int = 1
 ## 派遣探查只允许 day_start 池（当前唯一实装安全池）。
 const SAFE_SOURCE_POOLS := [&"day_start"]
@@ -33,6 +33,7 @@ var context_provider: Callable = Callable()
 var _crew: CrewSystem = null
 var _economy: ScrapEconomy = null
 var _event_system: EventSystem = null
+var _artworks: ArtworkSystem = null
 var _run_seed: int = 0
 
 var _day: int = 1
@@ -84,6 +85,19 @@ func get_run_seed() -> int:
 
 func set_run_seed(p_run_seed: int) -> void:
 	_run_seed = p_run_seed
+
+
+func bind_artwork_system(artworks: ArtworkSystem) -> void:
+	_artworks = artworks
+
+
+## 派遣废料天数阶梯缩放：D1–D4 保持 ×1.0，D5–D8 ×1.4，D9+ ×1.8。
+static func get_day_scrap_scale(day: int) -> float:
+	if day <= 4:
+		return 1.0
+	if day <= 8:
+		return 1.4
+	return 1.8
 
 
 ## 跨日 / 幂等初始化：仅当日期变化时清空当日记录；同一天重复调用不返还任何派遣次数。
@@ -184,8 +198,10 @@ func _parse_station(raw: Dictionary) -> Dictionary:
 			out["jade_amount"] = maxi(int(raw.get("jade_amount", 1)), 0)
 			out["miss_scrap"] = maxi(int(raw.get("miss_scrap", 1)), 0)
 		STATION_INVESTIGATION:
-			out["story_scrap"] = maxi(int(raw.get("story_scrap", 1)), 0)
-			out["fallback_scrap"] = maxi(int(raw.get("fallback_scrap", 1)), 0)
+			out["story_scrap"] = maxi(int(raw.get("story_scrap", 5)), 0)
+			out["fit_story_scrap"] = maxi(int(raw.get("fit_story_scrap", 7)), 0)
+			out["fallback_scrap"] = maxi(int(raw.get("fallback_scrap", 5)), 0)
+			out["fit_pity_boost"] = maxi(int(raw.get("fit_pity_boost", 1)), 0)
 			var pools: Array[StringName] = []
 			var raw_pools: Variant = raw.get("source_pools", ["day_start"])
 			if raw_pools is Array:
@@ -493,22 +509,32 @@ func get_station_preview(crew_id: StringName, station_id: StringName) -> Diction
 	out.fit_score = score
 	out.fit_tier = tier
 	out.fit_label = fit_tier_label(tier)
+	var day_scale: float = get_day_scrap_scale(_day)
 	match station_id:
 		STATION_SALVAGE:
-			var scrap_add: int = int(cfg.fit_scrap) if tier >= 2 else int(cfg.base_scrap)
+			var base_salvage: int = int(cfg.fit_scrap) if tier >= 2 else int(cfg.base_scrap)
+			var scrap_add: int = roundi(float(base_salvage) * day_scale)
 			out.reward_scrap = scrap_add
 			out.reward_text = "废料 +%d" % scrap_add
 		STATION_OFFERING:
 			var chance: float = float(cfg.fit_jade_chance) if tier >= 2 else float(cfg.jade_chance)
+			var miss_add: int = roundi(float(cfg.miss_scrap) * day_scale)
 			out.jade_chance = chance
 			out.reward_jade = int(cfg.jade_amount)
-			out.reward_scrap = int(cfg.miss_scrap)
+			out.reward_scrap = miss_add
 			out.reward_text = "%d%% 得 %d 玉 / 未得 +%d 废料" % [
-				roundi(chance * 100.0), int(cfg.jade_amount), int(cfg.miss_scrap)
+				roundi(chance * 100.0), int(cfg.jade_amount), miss_add
 			]
 		STATION_INVESTIGATION:
-			out.reward_scrap = int(cfg.story_scrap)
-			out.reward_text = "见闻 + 废料 +%d / 兜底 +%d" % [int(cfg.story_scrap), int(cfg.fallback_scrap)]
+			var base_story: int = int(cfg.get("fit_story_scrap", cfg.story_scrap)) if tier >= 2 else int(cfg.story_scrap)
+			var story_add: int = roundi(float(base_story) * day_scale)
+			var fallback_add: int = roundi(float(cfg.fallback_scrap) * day_scale)
+			var pity_add: int = int(cfg.get("fit_pity_boost", 0)) if tier >= 2 else 0
+			out.reward_scrap = story_add
+			if pity_add > 0:
+				out.reward_text = "见闻 + 废料 +%d · 名作保底 +%d / 兜底 +%d" % [story_add, pity_add, fallback_add]
+			else:
+				out.reward_text = "见闻 + 废料 +%d / 兜底 +%d" % [story_add, fallback_add]
 	var reason: StringName = get_dispatch_block_reason(crew_id, station_id)
 	out.block_reason = reason
 	out.block_text = describe_reject_reason(reason)
@@ -519,19 +545,23 @@ func get_station_preview(crew_id: StringName, station_id: StringName) -> Diction
 ## 卡片上的三工位单日收益简洁预览（使用当前实例契合加权后的真实数值）。
 func get_card_reward_lines(crew_id: StringName) -> PackedStringArray:
 	var lines: PackedStringArray = PackedStringArray()
+	var day_scale: float = get_day_scrap_scale(_day)
 	for st: Dictionary in _stations:
 		var sid: StringName = StringName(str(st.get("id", "")))
 		var short_name: String = str(st.get("short_name", ""))
 		var tier: int = get_fit_tier(crew_id, sid)
 		match sid:
 			STATION_SALVAGE:
-				var scrap_add: int = int(st.get("fit_scrap", 3)) if tier >= 2 else int(st.get("base_scrap", 2))
+				var base_salvage: int = int(st.get("fit_scrap", 8)) if tier >= 2 else int(st.get("base_scrap", 5))
+				var scrap_add: int = roundi(float(base_salvage) * day_scale)
 				lines.append("%s 废料+%d" % [short_name, scrap_add])
 			STATION_OFFERING:
-				var chance: float = float(st.get("fit_jade_chance", 0.25)) if tier >= 2 else float(st.get("jade_chance", 0.20))
+				var chance: float = float(st.get("fit_jade_chance", 0.35)) if tier >= 2 else float(st.get("jade_chance", 0.25))
 				lines.append("%s %d%%玉" % [short_name, roundi(chance * 100.0)])
 			STATION_INVESTIGATION:
-				lines.append("%s 见闻+%d" % [short_name, int(st.get("story_scrap", 1))])
+				var base_story: int = int(st.get("fit_story_scrap", 7)) if tier >= 2 else int(st.get("story_scrap", 5))
+				var story_add: int = roundi(float(base_story) * day_scale)
+				lines.append("%s 见闻+%d" % [short_name, story_add])
 	return lines
 
 
@@ -586,6 +616,7 @@ func _make_reject(crew_id: StringName, station_id: StringName, reason: StringNam
 		"station_id": station_id,
 		"scrap": 0,
 		"spirit_jade": 0,
+		"pity_boost": 0,
 		"fit_score": get_fit_score(crew_id, station_id) if _config_ok else 0,
 		"fit_tier": get_fit_tier(crew_id, station_id) if _config_ok else 0,
 		"event_id": "",
@@ -609,13 +640,16 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 	var fit_note: String = "（高度契合）" if tier >= 3 else ("（契合加成）" if tier == 2 else "")
 	var scrap_granted: int = 0
 	var jade_granted: int = 0
+	var pity_granted: int = 0
 	var event_id_str: String = ""
 	var opened_event: bool = false
 	var fallback: bool = false
 	var message: String = ""
+	var day_scale: float = get_day_scrap_scale(_day)
 	match station_id:
 		STATION_SALVAGE:
-			var intended: int = int(cfg.fit_scrap) if tier >= 2 else int(cfg.base_scrap)
+			var base_salvage: int = int(cfg.fit_scrap) if tier >= 2 else int(cfg.base_scrap)
+			var intended: int = roundi(float(base_salvage) * day_scale)
 			var granted: Dictionary = _clamp_reward(intended, 0)
 			scrap_granted = int(granted.scrap)
 			if scrap_granted > 0 and _economy != null:
@@ -632,14 +666,18 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 					_economy.add_spirit_jade(jade_granted, REASON_DISPATCH)
 				message = "神社奉纳完成 · %s 带回奉纳玉 +%d%s" % [display_name, jade_granted, fit_note if jade_granted > 0 else ""]
 			else:
-				var granted_miss: Dictionary = _clamp_reward(int(cfg.miss_scrap), 0)
+				var scaled_miss: int = roundi(float(cfg.miss_scrap) * day_scale)
+				var granted_miss: Dictionary = _clamp_reward(scaled_miss, 0)
 				scrap_granted = int(granted_miss.scrap)
 				if scrap_granted > 0 and _economy != null:
 					_economy.add_scrap(scrap_granted, REASON_DISPATCH)
 				message = "神社奉纳完成 · 未得奉纳玉，%s 带回废料 +%d" % [display_name, scrap_granted]
 		STATION_INVESTIGATION:
-			var story_scrap: int = int(_clamp_reward(int(cfg.get("story_scrap", 1)), 0).get("scrap", 0))
-			var fallback_scrap: int = int(_clamp_reward(int(cfg.get("fallback_scrap", 1)), 0).get("scrap", 0))
+			var base_story: int = int(cfg.get("fit_story_scrap", cfg.get("story_scrap", 5))) if tier >= 2 else int(cfg.get("story_scrap", 5))
+			var scaled_story: int = roundi(float(base_story) * day_scale)
+			var scaled_fallback: int = roundi(float(cfg.get("fallback_scrap", 5)) * day_scale)
+			var story_scrap: int = int(_clamp_reward(scaled_story, 0).get("scrap", 0))
+			var fallback_scrap: int = int(_clamp_reward(scaled_fallback, 0).get("scrap", 0))
 			var story_result: Dictionary = {}
 			if _event_system != null:
 				var ctx: Dictionary = {}
@@ -658,13 +696,25 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 				opened_event = true
 				event_id_str = str(story_result.get("event_id", ""))
 				scrap_granted = story_scrap
-				message = "异闻探查 · %s 带回一段今日见闻，确认可得废料 +%d" % [display_name, story_scrap]
+				if tier >= 2:
+					var pity_boost: int = int(cfg.get("fit_pity_boost", 0))
+					if pity_boost > 0 and _artworks != null and _artworks.has_method("add_salvage_pity"):
+						_artworks.add_salvage_pity(pity_boost)
+						pity_granted = pity_boost
+				var pity_note: String = " · 名作保底 +%d" % pity_granted if pity_granted > 0 else ""
+				message = "异闻探查 · %s 带回一段今日见闻，确认可得废料 +%d%s" % [display_name, story_scrap, pity_note]
 			elif status == "fallback":
 				fallback = true
 				scrap_granted = fallback_scrap
 				if scrap_granted > 0 and _economy != null:
 					_economy.add_scrap(scrap_granted, REASON_DISPATCH)
-				message = "今日海面平静，同伴只带回了一些零散材料。废料 +%d。" % scrap_granted
+				if tier >= 2:
+					var pity_boost_fb: int = int(cfg.get("fit_pity_boost", 0))
+					if pity_boost_fb > 0 and _artworks != null and _artworks.has_method("add_salvage_pity"):
+						_artworks.add_salvage_pity(pity_boost_fb)
+						pity_granted = pity_boost_fb
+				var pity_note_fb: String = " · 名作保底 +%d" % pity_granted if pity_granted > 0 else ""
+				message = "今日海面平静，同伴只带回了一些零散材料。废料 +%d%s。" % [scrap_granted, pity_note_fb]
 			else:
 				return _make_reject(crew_id, station_id, &"story_failed")
 		_:
@@ -675,6 +725,7 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 		"index": _assignments.size() + 1,
 		"scrap": scrap_granted,
 		"spirit_jade": jade_granted,
+		"pity_boost": pity_granted,
 		"event_id": event_id_str,
 	}
 	_assignments.append(assignment)
@@ -686,6 +737,7 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 		"station_id": station_id,
 		"scrap": scrap_granted,
 		"spirit_jade": jade_granted,
+		"pity_boost": pity_granted,
 		"fit_score": score,
 		"fit_tier": tier,
 		"event_id": event_id_str,

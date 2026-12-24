@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_baton24_6b_dispatch_event_rewards_selfcheck.gd" id="1_b246b"]
+
+[node name="TestBaton24_6bDispatchEventRewardsSelfcheck" type="Node"]
+script = ExtResource("1_b246b")

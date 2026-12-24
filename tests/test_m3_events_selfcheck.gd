@@ -1610,9 +1610,9 @@ func _test_step3a_ssr_fish_and_meme_synergy() -> void:
 	var scrap_pre_tub: int = econ.get_scrap()
 	var jade_pre_tub: int = econ.get_spirit_jade()
 	ev_sys.call("_open_event", tub_card, 8, ev_sys.call("_build_eval_context", 8, {}))
-	_check("Step3a: 解锁海水过滤器后红澡盆联动彩蛋解锁并正确发放废料+12/奉纳玉+1",
+	_check("Step3a: 解锁海水过滤器后红澡盆联动彩蛋解锁并正确发放废料+16（D8 阶梯 ×1.35）/奉纳玉+1",
 		ev_sys.resolve_option(&"shout_filter_back") \
-		and econ.get_scrap() == scrap_pre_tub + 12 \
+		and econ.get_scrap() == scrap_pre_tub + 16 \
 		and econ.get_spirit_jade() == jade_pre_tub + 1)
 
 	# 3) 文文新闻双刃剑：hazard.spawn_rate_multiplier +15% 写入 HazardManager 并跨天清零

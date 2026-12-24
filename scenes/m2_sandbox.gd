@@ -390,6 +390,8 @@ func _ready() -> void:
 	_art_bridge.setup(_flood, _hazards, _crew)
 	_artworks = ArtworkSystem.new()
 	_artworks.setup(_art_registry, _art_gallery, _grid, _cycle, _art_bridge, run_seed)
+	if _dispatch != null and _dispatch.has_method("bind_artwork_system"):
+		_dispatch.bind_artwork_system(_artworks)
 	_controller.bind_artwork_system(_artworks)
 	# Z=11 挂画渲染层：挂为 GridView 子节点（不改冻结的 core/grid_view.gd），严格低于船员 15 / 漏水 17 / 进水 18。
 	_artwork_overlay = ArtworkFrameOverlay.new()

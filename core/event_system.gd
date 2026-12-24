@@ -665,10 +665,40 @@ func _option_reduces_hull(opt: Dictionary) -> bool:
 	return false
 
 
+## 随机选项事件正废料奖励天数阶梯缩放（画廊参访与负向消耗不缩放）。
+static func get_scrap_day_scale(day: int, pool: String = "") -> float:
+	if pool == "gallery_visit":
+		return 1.0
+	if day <= 4:
+		return 1.0
+	if day <= 8:
+		return 1.35
+	if day <= 12:
+		return 1.75
+	return 2.15
+
+
+static func _option_has_positive_scrap(opt: Dictionary) -> bool:
+	var effects: Variant = opt.get("effects", [])
+	if not (effects is Array):
+		return false
+	for eff_var: Variant in (effects as Array):
+		if not (eff_var is Dictionary):
+			continue
+		var eff: Dictionary = eff_var as Dictionary
+		if str(eff.get("type", "")) != EventCardRegistry.EFF_ADD_SCRAP:
+			continue
+		var params: Dictionary = eff.get("params", {}) as Dictionary
+		if int(params.get("amount", 0)) > 0:
+			return true
+	return false
+
+
 func _open_event(card: Dictionary, day: int, eval_ctx: Dictionary) -> Dictionary:
 	if voyage_frozen:
 		return {}
 	var evaluated: Dictionary = card.duplicate(true)
+	var scrap_scale: float = get_scrap_day_scale(day, str(evaluated.get("pool", "")))
 	var raw_opts: Array = evaluated.get("options", []) as Array
 	var eval_opts: Array[Dictionary] = []
 	for opt_var: Variant in raw_opts:
@@ -688,6 +718,13 @@ func _open_event(card: Dictionary, day: int, eval_ctx: Dictionary) -> Dictionary
 		opt["unlocked"] = reasons.is_empty() and not internal
 		opt["visible"] = opt.unlocked or (not internal and not opt.get("hide_if_locked", false))
 		opt["lock_reason"] = " ".join(reasons)
+		if scrap_scale > 1.0 and _option_has_positive_scrap(opt):
+			var hint: String = str(opt.get("effect_hint", ""))
+			var scale_note: String = "（航程废料 ×%.2f）" % scrap_scale
+			if hint.is_empty():
+				opt["effect_hint"] = scale_note
+			elif not hint.contains("航程废料"):
+				opt["effect_hint"] = hint + scale_note
 		# 1 血防呆：船体仅剩 1 点时，任何会扣船体的选项自动追加醒目沉船警告（不锁死点击）。
 		if _hazards != null and _hazards.get_hull() <= 1 and _option_reduces_hull(opt):
 			opt["lethal_hull_warning"] = "【警告：选择此项将直接沉船】"
@@ -723,6 +760,8 @@ func _execute_effect(eff: Dictionary, event_id_str: String, opt_id_str: String, 
 			if _economy != null:
 				var amt: int = int(params.get("amount", 0))
 				if amt > 0:
+					var scale: float = get_scrap_day_scale(_current_day, str(_active_card_snapshot.get("pool", "")))
+					amt = roundi(float(amt) * scale)
 					_economy.add_scrap(amt, ScrapEconomy.REASON_EVENT)
 				elif amt < 0:
 					_economy.spend_scrap(mini(-amt, _economy.get_scrap()), ScrapEconomy.REASON_EVENT)

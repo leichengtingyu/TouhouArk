@@ -39,7 +39,7 @@
         {
           "id": "buy_the_lucky_trinket",
           "label": "用一点奉纳玉换她藏在帽檐最深处的幸运小物",
-          "effect_hint": "奉纳玉 -1 · 废料 +3 · 今夜排水效率 +14%",
+          "effect_hint": "奉纳玉 -1 · 废料 +12 · 今夜排水效率 +14%",
           "conditions": [
             {
               "type": "min_spirit_jade",
@@ -54,7 +54,7 @@
             },
             {
               "type": "add_scrap",
-              "params": { "amount": 3 }
+              "params": { "amount": 12 }
             },
             {
               "type": "add_temp_modifier",
@@ -62,7 +62,7 @@
             },
             {
               "type": "emit_toast",
-              "params": { "message": "换到幸运小物：奉纳玉 -1，废料 +3，今夜排水更利" }
+              "params": { "message": "换到幸运小物：奉纳玉 -1，废料 +12，今夜排水更利" }
             }
           ]
         },

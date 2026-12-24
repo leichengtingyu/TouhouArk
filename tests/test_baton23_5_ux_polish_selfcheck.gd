@@ -1181,7 +1181,7 @@ func _group_r() -> void:
 	_check(str(yo2.get("effect_hint", "")) == "先付奉纳玉 1，收回 2，净得 1 · 今夜排水效率 +14%", "R2 隙间木盒 effect_hint 修正")
 	var e3: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/events/salvage/weather_blizzard_ice_bridge.json"))
 	var bo3: Dictionary = _find_option_in_pack(e3, "grind_ice_nails")
-	_check(str(bo3.get("effect_hint", "")) == "先付废料 3，基础回收 5 · 今夜修补耗时 -0.25s" and _toast_message_of(bo3) == "磨制冰钉：先付废料 3，基础回收 5，今夜抢修提速", "R3 冰桥文案与吐司修正")
+	_check(str(bo3.get("effect_hint", "")) == "先付废料 3，基础回收 12 · 今夜修补耗时 -0.25s" and _toast_message_of(bo3) == "磨制冰钉：先付废料 3，基础回收 12，今夜抢修提速", "R3 冰桥文案与吐司修正")
 	var e4: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/events/salvage/weather_thunder_copper_eels.json"))
 	var to4: Dictionary = _find_option_in_pack(e4, "keep_them_aboard")
 	_check(str(to4.get("effect_hint", "")) == "先付奉纳玉 1，收回 2，净得 1 · 今夜修补耗时 -0.20s", "R4 电鳗文案修正")
@@ -1509,8 +1509,8 @@ func _group_c() -> void:
 	for st_var: Variant in dcfg.get("stations", []):
 		var st: Dictionary = st_var as Dictionary
 		if str(st.get("id", "")) == "investigation":
-			probe_cfg_ok = int(st.get("story_scrap", 0)) == 1 and int(st.get("fallback_scrap", 0)) == 1
-	_check(probe_cfg_ok and CrewDispatchSystem.DAILY_SCRAP_CAP == 5, "C 探查收益配置与每日经济硬顶零改动")
+			probe_cfg_ok = int(st.get("story_scrap", 0)) == 5 and int(st.get("fallback_scrap", 0)) == 5
+	_check(probe_cfg_ok and CrewDispatchSystem.DAILY_SCRAP_CAP == 24, "C 探查收益配置与每日经济硬顶同步")
 	g._hud.close_crew_dispatch()
 
 	# 5) 105 张动作 PNG 共享缩放与贴地一致性纯算法核验
