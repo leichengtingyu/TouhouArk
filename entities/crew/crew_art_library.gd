@@ -15,9 +15,9 @@ const DOMAIN_SPRITE_DIRS: Array[String] = [
 const ALLOWED_IMAGE_EXTS: Array[String] = ["png", "webp", "jpg", "jpeg"]
 ## 角色立绘归一化基准身高（与 CompanionActor / Player 严格一致）。
 const REFERENCE_VISUAL_HEIGHT_RATIO: float = 50.0 / 64.0
-const BODY_CORE_RATIO_MIN: float = 0.90
-const BODY_COMP_DAMPING: float = 0.60
-const BODY_COMP_MAX: float = 1.32
+const BODY_HEIGHT_RATIO_MIN: float = 0.88
+const BODY_COMP_TARGET_RATIO: float = 0.94
+const BODY_COMP_MAX: float = 1.20
 
 var _entries: Dictionary = {}
 var _domain_entries: Dictionary = {}
@@ -259,7 +259,7 @@ func measure_used_height(texture: Texture2D) -> float:
 
 
 ## 角色立绘归一化缩放：与 CompanionActor 同口径（按 idle 基准图有效身高归一化到 50/64 格，再乘卡片 visual_scale 与通用倍率），
-## 并对源图内人体核心柱高明显缩水的姿势附加受限视觉补偿（idle 补偿严格为 1.0）。
+## 并对有效非透明身高明显缩水的姿势附加受限视觉补偿（idle 补偿严格为 1.0）。
 func get_normalized_character_scale(
 	key: String,
 	cell_size: float,
@@ -327,7 +327,8 @@ func measure_pose_metrics(texture: Texture2D) -> Dictionary:
 	return out
 
 
-## 受限主体缩小补偿倍率：比较当前帧与 idle 帧「核心柱高 × 清单 scale.y」，低于 0.90 才做阻尼补偿并封顶 1.32。
+## 受限主体缩小补偿倍率：比较当前帧与 idle 帧「有效非透明高 × 清单 scale.y」，
+## h_ratio >= 0.88 不干预；低于 0.88 时以 0.94 为目标补偿并封顶 1.20，确保补偿帧绝不反超站立身高。
 func get_pose_body_compensation(key: String, art_key: String = "") -> float:
 	if key == "" or not has_entry(key):
 		return 1.0
@@ -340,14 +341,14 @@ func get_pose_body_compensation(key: String, art_key: String = "") -> float:
 	var ref_tex: Texture2D = get_texture(ref_key)
 	if tex == null or ref_tex == null:
 		return 1.0
-	var pose_core_scaled: float = float(measure_pose_metrics(tex).get("core_h", 0.0)) * absf(get_scale(key).y)
-	var ref_core_scaled: float = float(measure_pose_metrics(ref_tex).get("core_h", 0.0)) * absf(get_scale(ref_key).y)
-	if ref_core_scaled <= 0.0:
+	var pose_h_scaled: float = float(measure_pose_metrics(tex).get("used_h", 0.0)) * absf(get_scale(key).y)
+	var ref_h_scaled: float = float(measure_pose_metrics(ref_tex).get("used_h", 0.0)) * absf(get_scale(ref_key).y)
+	if ref_h_scaled <= 0.0:
 		return 1.0
-	var ratio: float = pose_core_scaled / ref_core_scaled
-	if ratio >= BODY_CORE_RATIO_MIN:
+	var h_ratio: float = pose_h_scaled / ref_h_scaled
+	if h_ratio >= BODY_HEIGHT_RATIO_MIN:
 		return 1.0
-	return clampf(pow(1.0 / maxf(ratio, 0.1), BODY_COMP_DAMPING), 1.0, BODY_COMP_MAX)
+	return clampf(BODY_COMP_TARGET_RATIO / maxf(h_ratio, 0.0001), 1.0, BODY_COMP_MAX)
 
 
 static func bottom_centered_sprite_position(tex_size: Vector2, scale_vec: Vector2, feet_center: Vector2) -> Vector2:

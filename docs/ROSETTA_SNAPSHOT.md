@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`222b737`
-- 完整哈希：`222b73717e66476aaf3764b95733679b8a6ea357`
-- 提交时间：`2026-12-23 19:18:42 +0800`
-- 提交说明：feat(baton23b): integrate 15 VIP 3-stage illustrations and 5 guest portraits
+- 当前 commit 短哈希：`60a82f9`
+- 完整哈希：`60a82f960273363c6ec840b7e0503da1759b919a`
+- 提交时间：`2026-12-23 22:33:04 +0800`
+- 提交说明：feat(baton23.5): polish playtest UX, add 3-stage VIP scripts, split portal to G, fix sprite scaling
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.2.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.2.0`（creatordate=`2026-12-23 14:55:32 +0800`，tag 对象短哈希=`f1ecd2a`）
 - HEAD 指向的 tag：（无）

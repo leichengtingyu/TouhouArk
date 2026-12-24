@@ -1524,8 +1524,16 @@ func _group_c() -> void:
 	var comp_ok_all: bool = true
 	var foot_ok_all: bool = true
 	var idle_exact: bool = true
+	var high_ratio_exact: bool = true
+	var compensated_no_overshoot: bool = true
 	var compensated_frames: int = 0
 	var focus_metrics: Dictionary = {}
+	var compensated_details: Array = []
+	var named_high_ratio_keys: Array[String] = ["reimu_hammer", "reimu_bail", "reimu_panic", "nitori_walk", "nitori_work", "nitori_bail"]
+	var named_high_ratio_seen: Dictionary = {}
+	var reimu_run_comp: float = 0.0
+	var reimu_run_after_h: float = 0.0
+	var reimu_run_idle_h: float = 0.0
 	for card_var: Variant in crew_entries:
 		var cc: Dictionary = card_var as Dictionary
 		var cid_s: String = str(cc.get("id", ""))
@@ -1536,6 +1544,7 @@ func _group_c() -> void:
 		_check(ref_tex != null, "C12 角色 %s 具备 idle 参考帧" % cid_s)
 		var ref_used_h: float = lib.measure_used_height(ref_tex)
 		var ref_scale_y: float = lib.get_scale(idle_key).y
+		var char_idle_h: float = 0.0
 		for pose: String in ["idle", "walk", "work", "panic", "bail"]:
 			var suffixes: Array[String] = [pose]
 			if pose == "walk":
@@ -1560,18 +1569,40 @@ func _group_c() -> void:
 			var core_h: float = float(m.get("core_h", 0.0))
 			if used_h <= 0.0 or core_h <= 0.0:
 				comp_ok_all = false
+			var base_scale: Vector2 = lib.get_scale(key)
+			var pose_h_scaled: float = used_h * absf(base_scale.y)
+			var ref_h_scaled: float = ref_used_h * absf(ref_scale_y)
+			var h_ratio: float = pose_h_scaled / ref_h_scaled if ref_h_scaled > 0.0 else 0.0
 			var comp: float = lib.get_pose_body_compensation(key, art_key)
 			if comp < 0.999 or comp > CrewArtLibrary.BODY_COMP_MAX + 0.0001:
 				comp_ok_all = false
-			if comp > 1.0001:
-				compensated_frames += 1
+			if h_ratio >= CrewArtLibrary.BODY_HEIGHT_RATIO_MIN and comp != 1.0:
+				high_ratio_exact = false
+			if named_high_ratio_keys.has(key):
+				named_high_ratio_seen[key] = true
+				if h_ratio < CrewArtLibrary.BODY_HEIGHT_RATIO_MIN or comp != 1.0:
+					high_ratio_exact = false
 			var sc: Vector2 = lib.get_normalized_character_scale(key, 64.0, art_key, vscale, 1.0)
-			var base_scale: Vector2 = lib.get_scale(key)
 			var norm_legacy: float = (64.0 * CrewArtLibrary.REFERENCE_VISUAL_HEIGHT_RATIO) / (ref_used_h * ref_scale_y)
 			var legacy_sc_y: float = base_scale.y * norm_legacy * vscale
 			if pose == "idle":
-				if not is_equal_approx(comp, 1.0) or not is_equal_approx(sc.y, legacy_sc_y):
+				if comp != 1.0 or not is_equal_approx(sc.y, legacy_sc_y):
 					idle_exact = false
+				char_idle_h = used_h * sc.y
+			var rendered_h: float = used_h * sc.y
+			if comp > 1.0001:
+				compensated_frames += 1
+				if rendered_h > char_idle_h + 0.0001:
+					compensated_no_overshoot = false
+				compensated_details.append({
+					"char": cid_s, "key": key, "h_ratio": snappedf(h_ratio, 0.0001),
+					"comp": snappedf(comp, 0.0001), "rendered_h": snappedf(rendered_h, 0.01),
+					"idle_h": snappedf(char_idle_h, 0.01),
+				})
+			if key == "reimu_run":
+				reimu_run_comp = comp
+				reimu_run_after_h = rendered_h
+				reimu_run_idle_h = char_idle_h
 			var pos: Vector2 = CrewArtLibrary.bottom_centered_sprite_position(tex.get_size(), sc, feet_ref)
 			if not is_equal_approx(pos.y + tex.get_size().y * sc.y, feet_ref.y):
 				foot_ok_all = false
@@ -1581,14 +1612,19 @@ func _group_c() -> void:
 				(focus_metrics[cid_s] as Dictionary)[pose] = {
 					"key": key, "used_h": used_h, "core_h": core_h,
 					"before_h": snappedf(used_h * legacy_sc_y, 0.01),
-					"after_h": snappedf(used_h * sc.y, 0.01),
+					"after_h": snappedf(rendered_h, 0.01),
 					"comp": snappedf(comp, 0.0001),
 				}
 	_check(cells_h == 105, "C12 21 角色 × 5 姿势共 105 个运行时解析动作帧全部命中")
-	_check(comp_ok_all, "C12 全部动作帧补偿倍率受限在 [1.0, 1.32] 且核心指标有效")
+	_check(comp_ok_all, "C12 全部动作帧补偿倍率受限在 [1.0, 1.20] 且核心指标有效")
 	_check(foot_ok_all and idle_exact, "C12 105 帧脚底中心贴地一致且 idle 缩放与旧基线逐值相等")
+	_check(high_ratio_exact and named_high_ratio_seen.size() == named_high_ratio_keys.size(), "C12 全部 h_ratio>=0.88 帧（含 reimu_hammer/bail/panic 与 nitori_walk/work/bail）补偿严格等于 1.0")
+	_check(compensated_no_overshoot, "C12 全部补偿帧渲染有效高严格不超过对应角色 idle 渲染身高（零反超膨胀）")
+	_check(reimu_run_comp > 1.10 and reimu_run_comp <= 1.20, "C12 reimu_run 补偿落在 (1.10, 1.20] 区间")
+	_check(reimu_run_after_h <= reimu_run_idle_h + 0.0001 and reimu_run_after_h <= 50.0 + 0.0001 and reimu_run_after_h > 40.1, "C12 reimu_run 修复原 40.1px 缩水且不超过 idle 50.0px 站立身高")
 	print("C12_SUMMARY compensated_frames=%d" % compensated_frames)
 	print("C12_METRICS_JSON: " + JSON.stringify(focus_metrics))
+	print("C12_COMPENSATED_JSON: " + JSON.stringify(compensated_details))
 
 	# 真实同伴实例绘制层契约：visual_scale_mult 缩放线性保持、脚底公式恒等
 	g._sync_companion_actors()
