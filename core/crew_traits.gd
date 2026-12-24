@@ -54,12 +54,27 @@ class RuntimeState:
 	var active_pump_aura_bonus: float = 0.0
 	var active_stat_aura_compartment_id: int = -1
 	var night_slip_count: int = 0
+	## 寒潮确定性湿滑独立计时器（与角色自身深水打滑互不破坏）。
+	var cold_slip_timer: float = 0.0
+	var cold_stun_remaining: float = 0.0
+	var cold_cooldown_remaining: float = 0.0
+	var cold_cooldown_sec: float = 4.0
+	var cold_slip_count: int = 0
 
 	func is_pump_aura_active() -> bool:
 		return active_pump_aura_compartment_id >= 0 and absf(active_pump_aura_bonus) > TIME_EPSILON
 
 	func is_slip_stunned() -> bool:
-		return get_slip_stun_remaining() > TIME_EPSILON
+		return get_slip_stun_remaining() > TIME_EPSILON or cold_stun_remaining > TIME_EPSILON
+
+	func is_cold_slip_stunned() -> bool:
+		return cold_stun_remaining > TIME_EPSILON
+
+	func get_weather_slip_timer() -> float:
+		return cold_slip_timer
+
+	func get_cold_slip_cooldown_remaining() -> float:
+		return cold_cooldown_remaining
 
 	func get_slip_stun_remaining() -> float:
 		var best: float = 0.0
@@ -393,13 +408,24 @@ static func clear_transient_slip_state(runtime: RuntimeState) -> void:
 ## 若角色当前处于打滑硬直中，先消耗硬直时长（硬直期间暂停移动与一切交互推进），
 ## 硬直归零瞬间自动转入 cooldown_sec 免疫冷却；返回本帧扣除硬直后剩余的可用时间（>= 0）。
 static func consume_stun_time(runtime: RuntimeState, dt: float) -> float:
-	if runtime == null or runtime.slip_chips.is_empty() or dt <= 0.0:
+	if runtime == null or dt <= 0.0:
 		return maxf(dt, 0.0)
+	var remaining: float = dt
+	if runtime.cold_stun_remaining > TIME_EPSILON:
+		var cold_used: float = minf(remaining, runtime.cold_stun_remaining)
+		runtime.cold_stun_remaining -= cold_used
+		remaining -= cold_used
+		if runtime.cold_stun_remaining <= TIME_EPSILON:
+			runtime.cold_stun_remaining = 0.0
+			runtime.cold_slip_timer = 0.0
+			runtime.cold_cooldown_remaining = runtime.cold_cooldown_sec
+	if remaining <= TIME_EPSILON or runtime.slip_chips.is_empty():
+		return maxf(remaining, 0.0)
 	var max_stun: float = runtime.get_slip_stun_remaining()
 	if max_stun <= TIME_EPSILON:
-		return dt
+		return remaining
 
-	var stun_used: float = minf(dt, max_stun)
+	var stun_used: float = minf(remaining, max_stun)
 	for chip: Dictionary in runtime.slip_chips:
 		var cur_stun: float = float(chip.get("stun_remaining", 0.0))
 		if cur_stun <= 0.0:
@@ -412,12 +438,12 @@ static func consume_stun_time(runtime: RuntimeState, dt: float) -> float:
 		else:
 			chip["stun_remaining"] = next_stun
 
-	return maxf(dt - stun_used, 0.0)
+	return maxf(remaining - stun_used, 0.0)
 
 
 ## 角色处于静止/作业态（待命、修补、舀水、合闸）时：深水奔跑计时器安全归零，免疫冷却照常流逝。
 static func step_stationary_time(runtime: RuntimeState, dt: float) -> void:
-	if runtime == null or runtime.slip_chips.is_empty():
+	if runtime == null:
 		return
 	for chip: Dictionary in runtime.slip_chips:
 		chip["wet_run_timer"] = 0.0
@@ -426,6 +452,10 @@ static func step_stationary_time(runtime: RuntimeState, dt: float) -> void:
 			if cur_cd > 0.0:
 				var next_cd: float = cur_cd - dt
 				chip["cooldown_remaining"] = 0.0 if next_cd <= TIME_EPSILON else next_cd
+	runtime.cold_slip_timer = 0.0
+	if dt > 0.0 and runtime.cold_cooldown_remaining > 0.0:
+		var next_cold_cd: float = runtime.cold_cooldown_remaining - dt
+		runtime.cold_cooldown_remaining = 0.0 if next_cold_cd <= TIME_EPSILON else next_cold_cd
 
 
 ## 角色跨格踏入新格瞬间：若新格具备防涉水免疫或水位低于阈值，立即清零深水奔跑计时器。
@@ -433,6 +463,8 @@ static func reset_wet_run_if_safe(runtime: RuntimeState, cell: Vector2i, flood: 
 	if runtime == null or runtime.slip_chips.is_empty() or flood == null:
 		return
 	var immune: bool = flood.is_flood_immune(cell)
+	if immune:
+		runtime.cold_slip_timer = 0.0
 	var water_pct: float = flood.get_level_at(cell)
 	for chip: Dictionary in runtime.slip_chips:
 		var min_water: float = float(chip.get("min_water_pct", DEFAULT_SLIP_MIN_WATER_PCT))
@@ -446,7 +478,125 @@ static func reset_wet_run_if_safe(runtime: RuntimeState, cell: Vector2i, flood: 
 ## - 若在免疫冷却期内，冷却正常递减且不暗中累加 wet_run_timer；
 ## - 若在本段移动中途达到 trigger_sec，精准切分出滑倒前的真实移动时长 move_dt 并立刻进入硬直，
 ##   剩余 leftover_dt 交由调用方计入硬直消耗。
+## 寒潮确定性湿滑（可选的 weather_slip_cfg 由 WeatherSystem.get_cold_deck_slip_config() 提供）：
+## - 免疫角色或踩防滑垫/高架平台/涉水免疫格：完全免疫且寒潮计时清零；
+## - 否则水位 >= min_water_pct 或（outer_edge_always_wet 且外缘舱格）时累计移动时长，达 trigger_sec 短滑步并进冷却；
+## - 与角色自身深水打滑互不破坏；缺省空参数时行为与原版逐位一致。
 static func step_moving_segment(
+	runtime: RuntimeState,
+	seg_dt: float,
+	cell: Vector2i,
+	flood: FloodSystem,
+	weather_slip_cfg: Dictionary = {}
+) -> Dictionary:
+	if runtime == null or flood == null or seg_dt <= 0.0:
+		return {
+			"move_dt": maxf(seg_dt, 0.0), "slipped": false, "slips_added": 0,
+			"leftover_dt": 0.0, "cold_slipped": false, "cold_slips_added": 0,
+		}
+	var cold_active: bool = bool(weather_slip_cfg.get("active", false)) and float(weather_slip_cfg.get("trigger_sec", 0.0)) > 0.0
+	if not cold_active:
+		return _step_own_slip(runtime, seg_dt, cell, flood)
+
+	var immune: bool = flood.is_flood_immune(cell)
+	var water_pct: float = flood.get_level_at(cell)
+	var min_water: float = float(weather_slip_cfg.get("min_water_pct", 20.0))
+	var outer_always: bool = bool(weather_slip_cfg.get("outer_edge_always_wet", false))
+	var cold_immune: bool = immune or runtime.has_wade_immunity
+	var cold_wet: bool = (not cold_immune) and (water_pct + TIME_EPSILON >= min_water or (outer_always and flood.is_outer_edge_cell(cell)))
+	if not cold_wet:
+		runtime.cold_slip_timer = 0.0
+	var cold_trigger_time: float = -1.0
+	if cold_wet and runtime.cold_stun_remaining <= TIME_EPSILON:
+		var trig: float = maxf(float(weather_slip_cfg.get("trigger_sec", 3.0)), TIME_EPSILON)
+		var cd: float = runtime.cold_cooldown_remaining
+		if cd > TIME_EPSILON:
+			var post_cd: float = maxf(seg_dt - cd, 0.0)
+			if post_cd + TIME_EPSILON >= trig:
+				cold_trigger_time = clampf(cd + trig, 0.0, seg_dt)
+		else:
+			var needed: float = maxf(trig - runtime.cold_slip_timer, 0.0)
+			if seg_dt + TIME_EPSILON >= needed:
+				cold_trigger_time = clampf(needed, 0.0, seg_dt)
+
+	var own_t: float = -1.0
+	if not runtime.slip_chips.is_empty():
+		own_t = _preview_own_slip_time(runtime, seg_dt, cell, flood)
+
+	if cold_trigger_time >= 0.0 and (own_t < 0.0 or cold_trigger_time < own_t - TIME_EPSILON):
+		var move_dt: float = cold_trigger_time
+		if not runtime.slip_chips.is_empty():
+			_step_own_slip(runtime, move_dt, cell, flood)
+		_advance_cold_timer(runtime, move_dt, cold_wet, weather_slip_cfg)
+		var stun: float = maxf(float(weather_slip_cfg.get("stun_sec", 0.5)), 0.0)
+		runtime.cold_stun_remaining = stun
+		runtime.cold_slip_timer = 0.0
+		runtime.cold_cooldown_sec = maxf(float(weather_slip_cfg.get("cooldown_sec", 4.0)), 0.0)
+		runtime.cold_slip_count += 1
+		if stun <= TIME_EPSILON:
+			runtime.cold_cooldown_remaining = runtime.cold_cooldown_sec
+		return {
+			"move_dt": move_dt, "slipped": true, "slips_added": 1,
+			"leftover_dt": maxf(seg_dt - move_dt, 0.0),
+			"cold_slipped": true, "cold_slips_added": 1,
+		}
+
+	var own_res: Dictionary = _step_own_slip(runtime, seg_dt, cell, flood)
+	var moved_dt: float = seg_dt
+	if bool(own_res.get("slipped", false)):
+		moved_dt = float(own_res.get("move_dt", seg_dt))
+	_advance_cold_timer(runtime, moved_dt, cold_wet, weather_slip_cfg)
+	own_res["cold_slipped"] = false
+	own_res["cold_slips_added"] = 0
+	return own_res
+
+
+static func _advance_cold_timer(runtime: RuntimeState, dt: float, cold_wet: bool, _cfg: Dictionary) -> void:
+	if runtime == null or dt <= 0.0:
+		return
+	var cd: float = runtime.cold_cooldown_remaining
+	if cd > TIME_EPSILON:
+		if dt < cd - TIME_EPSILON:
+			runtime.cold_cooldown_remaining = cd - dt
+			if not cold_wet:
+				runtime.cold_slip_timer = 0.0
+			return
+		var after_cd: float = maxf(dt - cd, 0.0)
+		runtime.cold_cooldown_remaining = 0.0
+		runtime.cold_slip_timer = after_cd if cold_wet else 0.0
+	else:
+		runtime.cold_cooldown_remaining = 0.0
+		if cold_wet:
+			runtime.cold_slip_timer += dt
+		else:
+			runtime.cold_slip_timer = 0.0
+
+
+static func _preview_own_slip_time(runtime: RuntimeState, seg_dt: float, cell: Vector2i, flood: FloodSystem) -> float:
+	if runtime == null or runtime.slip_chips.is_empty() or flood == null or seg_dt <= 0.0:
+		return -1.0
+	var immune: bool = flood.is_flood_immune(cell)
+	var water_pct: float = flood.get_level_at(cell)
+	var earliest: float = -1.0
+	for chip: Dictionary in runtime.slip_chips:
+		var min_water: float = float(chip.get("min_water_pct", DEFAULT_SLIP_MIN_WATER_PCT))
+		if immune or water_pct + TIME_EPSILON < min_water:
+			continue
+		var cd: float = float(chip.get("cooldown_remaining", 0.0))
+		if seg_dt <= cd + TIME_EPSILON and cd > TIME_EPSILON:
+			continue
+		var post_cd_dt: float = maxf(seg_dt - cd, 0.0)
+		var base_timer: float = float(chip.get("wet_run_timer", 0.0)) if cd <= TIME_EPSILON else 0.0
+		var trigger_sec: float = float(chip.get("trigger_sec", DEFAULT_SLIP_TRIGGER_SEC))
+		var needed: float = maxf(trigger_sec - base_timer, 0.0)
+		if post_cd_dt + TIME_EPSILON >= needed:
+			var t_slip: float = clampf(cd + needed, 0.0, seg_dt)
+			if earliest < 0.0 or t_slip < earliest:
+				earliest = t_slip
+	return earliest
+
+
+static func _step_own_slip(
 	runtime: RuntimeState,
 	seg_dt: float,
 	cell: Vector2i,

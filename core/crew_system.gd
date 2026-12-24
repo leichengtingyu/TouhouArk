@@ -65,6 +65,7 @@ const ACTION_MOVING: StringName = &"moving"
 const ACTION_REPAIR: StringName = &"repair"
 const ACTION_BAIL: StringName = &"bail"
 const ACTION_BREAKER: StringName = &"breaker"
+const ACTION_CLEAR_PUMP: StringName = &"pump_clear"
 
 ## 定时重评目标间隔（秒）。
 const RETARGET_INTERVAL_SEC: float = 0.75
@@ -388,6 +389,13 @@ func _get_vision_limit() -> Dictionary:
 	if int(limit.get("radius_cells", 0)) < 1:
 		return {}
 	return limit
+
+
+func _get_weather_slip_cfg() -> Dictionary:
+	if _weather == null or not _weather.has_method("get_cold_deck_slip_config"):
+		return {}
+	var cfg: Variant = _weather.call("get_cold_deck_slip_config")
+	return cfg as Dictionary if cfg is Dictionary else {}
 
 
 func _is_cell_visible_to(comp: CompanionState, target_cell: Vector2i, vision: Dictionary) -> bool:
@@ -1216,6 +1224,8 @@ func _is_task_invalid(comp: CompanionState) -> bool:
 		return comp.target_hazard == null or not is_instance_valid(comp.target_hazard) or comp.target_hazard.is_resolved()
 	if comp.task_kind == ACTION_BREAKER:
 		return _flood == null or not _flood.is_reset_target(comp.target_cell)
+	if comp.task_kind == ACTION_CLEAR_PUMP:
+		return _flood == null or not _flood.is_pump_impaired(comp.target_cell)
 	if comp.task_kind == ACTION_BAIL:
 		if _flood == null:
 			return true
@@ -1283,6 +1293,7 @@ func _assign_tasks_fallback(
 	var claimed_compartments: Dictionary = claims.get("compartments", {})
 	var claimed_standby: Dictionary = claims.get("standby", {})
 	var claimed_breakers: Dictionary = claims.get("breakers", {})
+	var claimed_pumps: Dictionary = claims.get("pumps", {})
 
 	for comp: CompanionState in _companions:
 		if comp.is_slip_stunned() or skip_ids.has(String(comp.card_id)):
@@ -1297,6 +1308,8 @@ func _assign_tasks_fallback(
 				if not assigned:
 					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
 				if not assigned:
+					assigned = _try_assign_pump_clear(comp, claimed_pumps)
+				if not assigned:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true, true)
 				if not assigned:
 					assigned = _try_assign_bail(comp, auto_bail_threshold, claimed_compartments)
@@ -1304,6 +1317,8 @@ func _assign_tasks_fallback(
 				assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
 				if not assigned:
 					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
+				if not assigned:
+					assigned = _try_assign_pump_clear(comp, claimed_pumps)
 				if not assigned:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true, true)
 				if not assigned:
@@ -1314,6 +1329,8 @@ func _assign_tasks_fallback(
 					assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
 				if not assigned:
 					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
+				if not assigned:
+					assigned = _try_assign_pump_clear(comp, claimed_pumps)
 				if not assigned:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true, true)
 		if not assigned:
@@ -1340,6 +1357,7 @@ func _assign_tasks(portal_routes_changed := false) -> void:
 	var claimed_compartments: Dictionary = {}
 	var claimed_standby: Dictionary = {}
 	var claimed_breakers: Dictionary = {}
+	var claimed_pumps: Dictionary = {}
 
 	# 硬直中的同伴保持原任务锁定，避免 0.6s 硬直期间目标抖动或半格路径重置。
 	for comp: CompanionState in _companions:
@@ -1349,6 +1367,8 @@ func _assign_tasks(portal_routes_changed := false) -> void:
 			claimed_hazards[comp.target_cell] = true
 		elif comp.task_kind == ACTION_BREAKER and comp.target_cell.x >= 0:
 			claimed_breakers[comp.target_cell] = true
+		elif comp.task_kind == ACTION_CLEAR_PUMP and comp.target_cell.x >= 0:
+			claimed_pumps[comp.target_cell] = true
 		elif comp.task_kind == ACTION_BAIL and comp.target_compartment_id >= 0:
 			claimed_compartments[comp.target_compartment_id] = true
 
@@ -1364,6 +1384,8 @@ func _assign_tasks(portal_routes_changed := false) -> void:
 				if not assigned:
 					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
 				if not assigned:
+					assigned = _try_assign_pump_clear(comp, claimed_pumps)
+				if not assigned:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
 				if not assigned:
 					assigned = _try_assign_bail(comp, auto_bail_threshold, claimed_compartments)
@@ -1371,6 +1393,8 @@ func _assign_tasks(portal_routes_changed := false) -> void:
 				assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
 				if not assigned:
 					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
+				if not assigned:
+					assigned = _try_assign_pump_clear(comp, claimed_pumps)
 				if not assigned:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
 				if not assigned:
@@ -1381,6 +1405,8 @@ func _assign_tasks(portal_routes_changed := false) -> void:
 					assigned = _try_assign_hazard(comp, player_hazard_cell, claimed_hazards, false)
 				if not assigned:
 					assigned = _try_assign_breaker(comp, claimed_breakers, player_breaker_cell)
+				if not assigned:
+					assigned = _try_assign_pump_clear(comp, claimed_pumps)
 				if not assigned:
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true)
 
@@ -1501,6 +1527,49 @@ func _try_assign_breaker(comp: CompanionState, claimed_breakers: Dictionary, avo
 	comp.target_stand_cell = best_path[best_path.size() - 1]
 	comp.target_compartment_id = -1
 	claimed_breakers[best_breaker] = true
+	_set_companion_path(comp, best_path)
+	return true
+
+
+## 自主清理受阻水泵：遵守 crew_vision_limit（浓雾复合夜受视野限制）。
+func _try_assign_pump_clear(comp: CompanionState, claimed_pumps: Dictionary) -> bool:
+	if _flood == null or not _flood.has_impaired_pump():
+		return false
+	var vision: Dictionary = _get_vision_limit()
+	var edges := _portal_edges(comp)
+	var best_cell := Vector2i(-1, -1)
+	var best_path: Array[Vector2i] = []
+	var best_cost := INF
+	for pump_cell: Vector2i in _flood.get_impaired_pump_cells():
+		if claimed_pumps.has(pump_cell):
+			continue
+		if not _is_cell_visible_to(comp, pump_cell, vision):
+			continue
+		var raw_stands: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(
+			_grid, _ops, pump_cell, FloodSystem.REACH_RADIUS
+		)
+		var stand_cells: Array[Vector2i] = []
+		for st: Vector2i in raw_stands:
+			if _flood.is_in_breaker_range(st, pump_cell):
+				stand_cells.append(st)
+		if stand_cells.is_empty():
+			continue
+		var path := _assignment_path(comp.cell, stand_cells, edges)
+		if path.is_empty():
+			continue
+		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges)
+		if cost < best_cost:
+			best_cost = cost
+			best_cell = pump_cell
+			best_path = path
+	if best_cell.x < 0:
+		return false
+	claimed_pumps[best_cell] = true
+	comp.task_kind = ACTION_CLEAR_PUMP
+	comp.target_hazard = null
+	comp.target_cell = best_cell
+	comp.target_stand_cell = best_path[best_path.size() - 1]
+	comp.target_compartment_id = -1
 	_set_companion_path(comp, best_path)
 	return true
 
@@ -1663,6 +1732,16 @@ func _execute_companion(comp: CompanionState, delta: float) -> bool:
 					_record_breaker_reset(comp.card_id, 1)
 				comp.action_progress = 1.0 if now_restored else _flood.get_crew_breaker_reset_progress()
 				return true
+		ACTION_CLEAR_PUMP:
+			if _flood != null and _flood.is_pump_impaired(comp.target_cell) \
+					and _flood.is_in_breaker_range(comp.cell, comp.target_cell):
+				comp.action = ACTION_CLEAR_PUMP
+				var clear_res: Dictionary = _flood.advance_crew_pump_clear(comp.get_instance_id(), comp.target_cell, avail_dt)
+				comp.action_progress = float(clear_res.get("progress", 0.0))
+				if bool(clear_res.get("cleared", false)):
+					CrewTraits.complete_work(comp.trait_runtime)
+					_retarget_timer = 0.0
+				return true
 		ACTION_BAIL:
 			if _flood != null and _flood.can_bail_at(comp.cell):
 				comp.action = ACTION_BAIL
@@ -1725,7 +1804,7 @@ func _advance_companion_move(comp: CompanionState, delta: float) -> void:
 		var time_to_reach: float = dist / maxf(speed, 1.0)
 		var seg_dt: float = minf(remaining, time_to_reach)
 		var slip_res: Dictionary = CrewTraits.step_moving_segment(
-			comp.trait_runtime, seg_dt, comp.cell, _flood
+			comp.trait_runtime, seg_dt, comp.cell, _flood, _get_weather_slip_cfg()
 		)
 		var move_dt: float = float(slip_res.get("move_dt", seg_dt))
 		var slipped: bool = bool(slip_res.get("slipped", false))

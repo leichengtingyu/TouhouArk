@@ -228,6 +228,13 @@ var _pending_water_transfers: Dictionary = {}
 var _phase: int = GameCycle.Phase.DAY
 ## 露天顶棚暴雨渗漏来源：source_id (StringName) -> inflow_per_sec (float)
 var _exposed_roof_inflow_sources: Dictionary = {}
+## 天气水泵软故障（结霜/缠藻）：cell -> {kind,label,action_label,efficiency_penalty,remaining_sec,clear_hold_sec,clear_progress,compartment_id,source_id}
+var _pump_impairments: Dictionary = {}
+var _pump_clear_cell: Vector2i = Vector2i(-1, -1)
+var _pump_clear_progress: float = 0.0
+var _crew_pump_clear: Dictionary = {}
+## 天气分区进水修饰来源（zone_inflow_modifier），离夜统一清理。
+var _zone_inflow_sources: Array[StringName] = []
 ## 已注册家具被动修饰器元数据（block_id -> Array[Dictionary]）与当前生效 source_id 跟踪。
 var _furniture_specs: Dictionary = {}
 var _furniture_stat_sources: Array[StringName] = []
@@ -502,6 +509,7 @@ func _build_compartments() -> void:
 				_redundant_pump_cells[pump_cells[pump_idx]] = true
 
 	_recalc_pump_design_load()
+	_reapply_pump_impairments_after_rebuild()
 	_refresh_furniture_passive_modifiers()
 
 
@@ -2891,6 +2899,348 @@ func get_compartment_effective_pump_drain_rate(compartment_id: int) -> float:
 	return get_value("pump_drain_rate") * rate * float(compartment.effective_pump_count) * eff_mult
 
 
+## 只读查询：全船当前生效泵格（按 y、x 升序，确定性）。
+func get_effective_pump_cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for key: Variant in _effective_pump_cells.keys():
+		out.append(key as Vector2i)
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x)
+	return out
+
+
+## 只读查询：船体物理只读引用（取得外缘舱与外部挂载区事实）。
+func get_ship_physics() -> ShipPhysics:
+	if _ops != null:
+		return _ops.physics
+	return null
+
+
+func is_outer_edge_compartment(compartment_id: int) -> bool:
+	var phys: ShipPhysics = get_ship_physics()
+	if phys == null:
+		return false
+	return phys.is_outer_edge_compartment(compartment_id)
+
+
+func is_outer_edge_cell(cell: Vector2i) -> bool:
+	var phys: ShipPhysics = get_ship_physics()
+	if phys == null:
+		return false
+	return phys.is_outer_edge_cell(cell)
+
+
+func _pump_impairment_source_id(cell: Vector2i) -> StringName:
+	return StringName("weather_pump_impairment:%d,%d" % [cell.x, cell.y])
+
+
+func _has_guard_trait_in_compartment(comp: Compartment, guard_traits: Array) -> bool:
+	if comp == null or guard_traits.is_empty() or _grid == null:
+		return false
+	for c: Vector2i in comp.cells:
+		for occ: GridModel.Occupant in _grid.get_occupants_at(c):
+			for trait_var: Variant in guard_traits:
+				var trait_name := str(trait_var)
+				if trait_name != "" and _has_device_trait(occ, trait_name):
+					return true
+	return false
+
+
+func _has_guard_zone_for_compartment(comp: Compartment, guard_zones: Array) -> bool:
+	if comp == null or guard_zones.is_empty():
+		return false
+	var phys: ShipPhysics = get_ship_physics()
+	if phys == null:
+		return false
+	var sides: Array = phys.get_compartment_outer_sides(comp.id)
+	for zone_var: Variant in guard_zones:
+		var zone := str(zone_var)
+		if zone == "":
+			continue
+		if sides.is_empty():
+			if phys.has_external_mount_with_zone(zone, ""):
+				return true
+		else:
+			for side_var: Variant in sides:
+				if phys.has_external_mount_with_zone(zone, str(side_var)):
+					return true
+	return false
+
+
+func _clear_pump_impairment_at(cell: Vector2i, reset_clear_state: bool = true) -> bool:
+	if not _pump_impairments.has(cell):
+		return false
+	var entry: Dictionary = _pump_impairments[cell] as Dictionary
+	var comp_id := int(entry.get("compartment_id", -1))
+	var src_id: StringName = entry.get("source_id", &"") as StringName
+	_pump_impairments.erase(cell)
+	if comp_id >= 0 and src_id != &"":
+		remove_compartment_pump_modifier(comp_id, src_id)
+	if reset_clear_state:
+		if _pump_clear_cell == cell:
+			_pump_clear_cell = Vector2i(-1, -1)
+			_pump_clear_progress = 0.0
+		for key_var: Variant in _crew_pump_clear.keys().duplicate():
+			var ce: Dictionary = _crew_pump_clear[key_var] as Dictionary
+			if ce.get("cell", Vector2i(-1, -1)) == cell:
+				_crew_pump_clear.erase(key_var)
+	return true
+
+
+func _reapply_pump_impairments_after_rebuild() -> void:
+	if _pump_impairments.is_empty():
+		return
+	for cell_var: Variant in _pump_impairments.keys().duplicate():
+		var cell: Vector2i = cell_var as Vector2i
+		var entry: Dictionary = _pump_impairments[cell] as Dictionary
+		if not _effective_pump_cells.has(cell):
+			_clear_pump_impairment_at(cell)
+			continue
+		var comp: Compartment = get_compartment_at(cell)
+		if comp == null:
+			_clear_pump_impairment_at(cell)
+			continue
+		entry["compartment_id"] = comp.id
+		var src_id: StringName = entry.get("source_id", _pump_impairment_source_id(cell)) as StringName
+		entry["source_id"] = src_id
+		set_compartment_pump_modifier(comp.id, src_id, -float(entry.get("efficiency_penalty", 0.0)), -1.0)
+
+
+## 触发一次水泵软故障（结霜/缠藻）。返回 {applied, blocked, cell, reason, label, action_label}。
+func apply_pump_impairment(
+	cell: Vector2i,
+	kind: String = "",
+	label: String = "",
+	action_label: String = "",
+	efficiency_penalty: float = 0.0,
+	duration_sec: float = 0.0,
+	clear_hold_sec: float = 1.5,
+	blocked_by_hull_guard: bool = false,
+	guard_traits: Array = [],
+	guard_zones: Array = []
+) -> Dictionary:
+	var out: Dictionary = {
+		"applied": false, "blocked": false, "cell": cell, "compartment_id": -1,
+		"reason": "", "label": label, "action_label": action_label,
+	}
+	if _grid == null or not _effective_pump_cells.has(cell):
+		out["reason"] = "not_effective_pump"
+		return out
+	var comp: Compartment = get_compartment_at(cell)
+	if comp == null:
+		out["reason"] = "no_compartment"
+		return out
+	out["compartment_id"] = comp.id
+	if blocked_by_hull_guard:
+		var guard_hit: bool = _has_guard_trait_in_compartment(comp, guard_traits) \
+				or _has_guard_zone_for_compartment(comp, guard_zones)
+		if guard_hit:
+			EventBus.event_toast.emit("防撞防护成功格挡！水泵无损运转", &"weather_pump_guard_block")
+			out["blocked"] = true
+			out["reason"] = "hull_guard"
+			return out
+	var penalty: float = clampf(efficiency_penalty, 0.0, 0.95)
+	var src_id: StringName = _pump_impairment_source_id(cell)
+	var entry: Dictionary = {}
+	if _pump_impairments.has(cell):
+		entry = _pump_impairments[cell] as Dictionary
+	else:
+		entry = {"clear_progress": 0.0, "source_id": src_id}
+	entry["kind"] = kind
+	entry["label"] = label
+	entry["action_label"] = action_label
+	entry["efficiency_penalty"] = penalty
+	entry["remaining_sec"] = maxf(duration_sec, 0.0)
+	entry["clear_hold_sec"] = maxf(clear_hold_sec, 0.05)
+	entry["compartment_id"] = comp.id
+	entry["source_id"] = src_id
+	if _pump_clear_cell != cell:
+		entry["clear_progress"] = 0.0
+	_pump_impairments[cell] = entry
+	if penalty > 0.0:
+		set_compartment_pump_modifier(comp.id, src_id, -penalty, -1.0)
+	out["applied"] = true
+	out["reason"] = "applied"
+	return out
+
+
+func has_impaired_pump() -> bool:
+	return not _pump_impairments.is_empty()
+
+
+func get_impaired_pump_cells() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	for key: Variant in _pump_impairments.keys():
+		out.append(key as Vector2i)
+	out.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x)
+	return out
+
+
+func is_pump_impaired(cell: Vector2i) -> bool:
+	return _pump_impairments.has(cell)
+
+
+func _get_pump_impairment_clear_progress(cell: Vector2i) -> float:
+	var best := 0.0
+	if not _pump_impairments.has(cell):
+		return 0.0
+	var hold := maxf(float((_pump_impairments[cell] as Dictionary).get("clear_hold_sec", 1.5)), 0.05)
+	if _pump_clear_cell == cell:
+		best = maxf(best, clampf(_pump_clear_progress / hold, 0.0, 1.0))
+	for key_var: Variant in _crew_pump_clear.keys():
+		var ce: Dictionary = _crew_pump_clear[key_var] as Dictionary
+		if ce.get("cell", Vector2i(-1, -1)) == cell:
+			best = maxf(best, clampf(float(ce.get("progress", 0.0)) / hold, 0.0, 1.0))
+	return clampf(best, 0.0, 1.0)
+
+
+func get_pump_impairment(cell: Vector2i) -> Dictionary:
+	if not _pump_impairments.has(cell):
+		return {}
+	var out: Dictionary = (_pump_impairments[cell] as Dictionary).duplicate(true)
+	out["cell"] = cell
+	out["clear_progress"] = _get_pump_impairment_clear_progress(cell)
+	return out
+
+
+## 船长长按清理最近可达受阻水泵（交互距离复用 REACH_RADIUS）。
+func hold_pump_clear_near(world_pos: Vector2, delta: float) -> Dictionary:
+	var out: Dictionary = {"held": false, "cleared": false, "progress": 0.0, "cell": Vector2i(-1, -1)}
+	if _grid == null or delta <= 0.0 or _pump_impairments.is_empty():
+		release_pump_clear()
+		return out
+	var probe: Vector2i = _grid.world_to_cell(world_pos)
+	var best_cell := Vector2i(-1, -1)
+	var best_dist := 1 << 30
+	for c: Vector2i in get_impaired_pump_cells():
+		var d: int = maxi(absi(c.x - probe.x), absi(c.y - probe.y))
+		if d > REACH_RADIUS:
+			continue
+		if d < best_dist:
+			best_dist = d
+			best_cell = c
+	if best_cell.x < 0:
+		release_pump_clear()
+		return out
+	if _pump_clear_cell != best_cell:
+		if _pump_clear_cell.x >= 0 and _pump_impairments.has(_pump_clear_cell):
+			(_pump_impairments[_pump_clear_cell] as Dictionary)["clear_progress"] = 0.0
+		_pump_clear_cell = best_cell
+		_pump_clear_progress = 0.0
+	var entry: Dictionary = _pump_impairments[best_cell] as Dictionary
+	var hold: float = maxf(float(entry.get("clear_hold_sec", 1.5)), 0.05)
+	_pump_clear_progress += delta
+	entry["clear_progress"] = clampf(_pump_clear_progress / hold, 0.0, 1.0)
+	out["held"] = true
+	out["cell"] = best_cell
+	out["label"] = str(entry.get("label", ""))
+	out["action_label"] = str(entry.get("action_label", ""))
+	out["progress"] = float(entry["clear_progress"])
+	if _pump_clear_progress + WATER_EPS >= hold:
+		var lbl: String = str(entry.get("label", ""))
+		_clear_pump_impairment_at(best_cell)
+		_pump_clear_cell = Vector2i(-1, -1)
+		_pump_clear_progress = 0.0
+		out["cleared"] = true
+		out["progress"] = 1.0
+		out["label"] = lbl
+	return out
+
+
+func release_pump_clear() -> void:
+	if _pump_clear_cell.x >= 0 and _pump_impairments.has(_pump_clear_cell):
+		(_pump_impairments[_pump_clear_cell] as Dictionary)["clear_progress"] = 0.0
+	_pump_clear_cell = Vector2i(-1, -1)
+	_pump_clear_progress = 0.0
+
+
+## 同伴清藻/敲冰推进：actor_id 站位于 cell（泵格或其相邻格）长按累计。
+func advance_crew_pump_clear(actor_id: int, cell: Vector2i, delta: float) -> Dictionary:
+	var out: Dictionary = {"cleared": false, "progress": 0.0, "cell": cell}
+	if delta <= 0.0 or not _pump_impairments.has(cell):
+		return out
+	var key := str(actor_id)
+	var ce: Dictionary = _crew_pump_clear.get(key, {}) as Dictionary
+	if ce.is_empty() or ce.get("cell", Vector2i(-1, -1)) != cell:
+		ce = {"cell": cell, "progress": 0.0}
+	var entry: Dictionary = _pump_impairments[cell] as Dictionary
+	var hold: float = maxf(float(entry.get("clear_hold_sec", 1.5)), 0.05)
+	ce["progress"] = float(ce.get("progress", 0.0)) + delta
+	_crew_pump_clear[key] = ce
+	out["progress"] = clampf(float(ce["progress"]) / hold, 0.0, 1.0)
+	if float(ce["progress"]) + WATER_EPS >= hold:
+		_clear_pump_impairment_at(cell)
+		out["cleared"] = true
+		out["progress"] = 1.0
+	return out
+
+
+func clear_all_pump_impairments() -> void:
+	var cells: Array[Vector2i] = get_impaired_pump_cells()
+	for cell: Vector2i in cells:
+		_clear_pump_impairment_at(cell, false)
+	_pump_impairments.clear()
+	_pump_clear_cell = Vector2i(-1, -1)
+	_pump_clear_progress = 0.0
+	_crew_pump_clear.clear()
+
+
+## 天气分区进水修饰：按楼层索引筛选分舱并施加 MULT +leak_inflow_mult_add。
+func apply_zone_inflow_modifier(source_id: StringName, deck_index: int, leak_inflow_mult_add: float) -> int:
+	if source_id == &"" or _compartments.is_empty():
+		return 0
+	var count := 0
+	for comp: Compartment in _compartments:
+		if comp.cells.is_empty():
+			continue
+		var deck_idx: int = _deck_index_at_row(comp.cells[0].y)
+		if deck_idx != deck_index:
+			continue
+		if set_compartment_stat_modifier(comp.id, source_id, STAT_LEAK_INFLOW_RATE, ModifierStack.Op.MULT, leak_inflow_mult_add, -1.0):
+			count += 1
+	if count > 0 and not _zone_inflow_sources.has(source_id):
+		_zone_inflow_sources.append(source_id)
+	return count
+
+
+func remove_zone_inflow_modifiers_by_source(source_id: StringName) -> int:
+	var removed: int = remove_compartment_stat_modifiers_by_source(source_id)
+	_zone_inflow_sources.erase(source_id)
+	return removed
+
+
+func clear_zone_inflow_modifiers() -> void:
+	for src: StringName in _zone_inflow_sources.duplicate():
+		remove_compartment_stat_modifiers_by_source(src)
+	_zone_inflow_sources.clear()
+
+
+func _advance_pump_impairments(delta: float) -> bool:
+	if _pump_impairments.is_empty():
+		return false
+	var changed := false
+	for cell_var: Variant in _pump_impairments.keys().duplicate():
+		var cell: Vector2i = cell_var as Vector2i
+		var entry: Dictionary = _pump_impairments.get(cell, {}) as Dictionary
+		if entry.is_empty():
+			continue
+		if not _effective_pump_cells.has(cell):
+			_clear_pump_impairment_at(cell)
+			changed = true
+			continue
+		var rem: float = float(entry.get("remaining_sec", 0.0)) - delta
+		entry["remaining_sec"] = rem
+		if rem <= WATER_EPS:
+			_clear_pump_impairment_at(cell)
+			changed = true
+	return changed
+
+
 func get_leak_cells() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	for key: Variant in _leak_cells.keys():
@@ -3980,6 +4330,8 @@ func advance(delta: float) -> void:
 	var pump_tick_changed: bool = _pump_modifiers.tick(delta) > 0
 	var stat_tick_changed: bool = _stat_modifiers.tick(delta) > 0
 	var changed: bool = pump_tick_changed or stat_tick_changed
+	if _advance_pump_impairments(delta):
+		changed = true
 	if stat_tick_changed:
 		mark_power_distribution_dirty()
 	flush_power_distribution_if_dirty()
@@ -4065,6 +4417,9 @@ func advance(delta: float) -> void:
 func set_phase(new_phase: int) -> void:
 	var entering_new_day: bool = new_phase == GameCycle.Phase.DAY and _phase != GameCycle.Phase.DAY
 	_phase = new_phase
+	if new_phase != GameCycle.Phase.NIGHT:
+		clear_all_pump_impairments()
+		clear_zone_inflow_modifiers()
 	_surged_windows.clear()
 	_leak_cells.clear()
 	clear_manual_bail()

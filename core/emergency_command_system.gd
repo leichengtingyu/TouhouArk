@@ -10,6 +10,7 @@ const TASK_REPAIR := "repair"
 const TASK_BREAKER := "breaker"
 const TASK_BAIL := "bail"
 const TASK_PREPOSITION := "preposition"
+const TASK_PUMP_CLEAR := "pump_clear"
 
 var _crew_ref: WeakRef = null
 var _crew:
@@ -601,6 +602,21 @@ func _focus_tasks(comp_room: FloodSystem.Compartment) -> Array[Dictionary]:
 		})
 		order_idx += 1
 
+	# 受阻水泵：排在危机修补、故障电源之后，舀水之前。
+	if _flood.has_impaired_pump():
+		for pc: Vector2i in _flood.get_impaired_pump_cells():
+			if not _flood.is_pump_cell_effective(pc):
+				continue
+			if _flood.get_compartment_id_for_cell(pc) != comp_id:
+				continue
+			var u_pump := float(_cfg.get("pump_clear_base_utility", 85.0)) + float(_cfg.get("pump_clear_level_weight", 0.3)) * level
+			tasks.append({
+				"kind_name": TASK_PUMP_CLEAR, "key": "pump_clear:%d,%d" % [pc.x, pc.y], "cell": pc,
+				"hazard": null, "comp_id": comp_id, "level": level, "passive": r_pass, "time_left": 999.0,
+				"U": u_pump, "urgency": level, "order": order_idx, "guard_only": false, "persistent_risk": persistent_risk,
+			})
+			order_idx += 1
+
 	# 低收益舀水：少量残水且被动净速率为负（正由泵排干）不占人；正常积水仍允许。
 	var low_value_drain := level < 20.0 and r_pass < 0.0
 	if level > 0.0 and not low_value_drain:
@@ -690,6 +706,19 @@ func _power_tasks(spec: Dictionary) -> Array[Dictionary]:
 			t["stand_candidates"] = st_list
 		out.append(t)
 		order_i += 1
+	# 应急保电同步收集当前供电保护范围内的受阻水泵（指挥路径完全穿透浓雾视野限制）。
+	if _flood != null and _flood.has_impaired_pump():
+		for pc: Vector2i in _flood.get_impaired_pump_cells():
+			if not _flood.is_pump_cell_effective(pc) or not _flood.is_cell_power_covered(pc):
+				continue
+			var p_level := _flood.get_level_at(pc)
+			out.append({
+				"kind_name": TASK_PUMP_CLEAR, "key": "power_pump_clear:%d,%d" % [pc.x, pc.y], "cell": pc,
+				"source_cell": pc, "hazard": null, "comp_id": _flood.get_compartment_id_for_cell(pc),
+				"guard_only": false, "order": order_i, "U": float(_cfg.get("pump_clear_base_utility", 85.0)) + float(_cfg.get("pump_clear_level_weight", 0.3)) * p_level,
+				"urgency": 50.0 + p_level, "level": p_level,
+			})
+			order_i += 1
 	return out
 func _stands_for_task(task: Dictionary) -> Array[Vector2i]:
 	var kind_name := str(task["kind_name"])
@@ -709,6 +738,13 @@ func _stands_for_task(task: Dictionary) -> Array[Vector2i]:
 		var room := _flood.get_compartment_by_id(int(task.get("comp_id", -1)))
 		if room != null:
 			return _crew._collect_compartment_stand_cells(room)
+	if kind_name == TASK_PUMP_CLEAR:
+		var raw_p := CrewNavigator.get_interaction_stand_cells(_grid, _ops, target, FloodSystem.REACH_RADIUS)
+		var out_p: Array[Vector2i] = []
+		for st_p: Vector2i in raw_p:
+			if _flood != null and _flood.is_in_breaker_range(st_p, target):
+				out_p.append(st_p)
+		return out_p
 	return []
 
 
@@ -731,11 +767,24 @@ func _options_for(comp, tasks: Array[Dictionary], is_power: bool) -> Array[Dicti
 				continue
 		elif kind_name == TASK_BAIL and not _flood.can_bail_at(stand_cell):
 			continue
+		elif kind_name == TASK_PUMP_CLEAR:
+			if _flood == null or not _flood.is_pump_impaired(task["cell"]) or not _flood.is_in_breaker_range(stand_cell, task["cell"]):
+				continue
 		elif (kind_name == TASK_BREAKER or bool(task.get("guard_only", false))) and not _flood.is_in_breaker_range(stand_cell, task["cell"]):
 			continue
 
 		var score := 0.0
 		var urg := float(task.get("urgency", 0.0))
+		if kind_name == TASK_PUMP_CLEAR:
+			var p_cont := float(_cfg.get("continuity_bonus", 20.0)) if _is_continuous(comp, task) else 0.0
+			score = float(task.get("U", 85.0)) + p_cont - float(_cfg.get("distance_penalty_per_cell", 3.0)) * cost
+			urg = 50.0 + float(task.get("level", 0.0))
+			opts.append({
+				"task": task, "path": path, "stand_cell": stand_cell, "cost": cost,
+				"score": score, "urgency": urg, "order": int(task.get("order", 0)), "key": str(task["key"]),
+				"risk_priority": 1 if bool(task.get("persistent_risk", false)) else 0,
+			})
+			continue
 		if is_power:
 			var metrics := _flood.get_power_fault_impact(task["cell"])
 			var i_warn := 1.0 if _power_warning_assoc(task["cell"]) else 0.0
@@ -789,6 +838,8 @@ func _is_continuous(comp, task: Dictionary) -> bool:
 			return not bool(task.get("guard_only", false)) and comp.task_kind == CrewSystem.ACTION_BREAKER and comp.target_cell == task["cell"]
 		TASK_BAIL:
 			return comp.task_kind == CrewSystem.ACTION_BAIL and comp.target_compartment_id == int(task["comp_id"])
+		TASK_PUMP_CLEAR:
+			return comp.task_kind == CrewSystem.ACTION_CLEAR_PUMP and comp.target_cell == task["cell"]
 		TASK_PREPOSITION:
 			return comp.command_preposition and comp.target_compartment_id == int(task["comp_id"])
 	return false
@@ -828,6 +879,9 @@ func _is_comp_task_valid_cheap(comp, task: Dictionary, is_power: bool) -> bool:
 			return false
 		var room := _flood.get_compartment_by_id(int(task["comp_id"]))
 		if room == null or room.level <= 0.0:
+			return false
+	elif kn == TASK_PUMP_CLEAR:
+		if _flood == null or not _flood.is_pump_impaired(task.get("cell", Vector2i(-1, -1))):
 			return false
 	elif kn == TASK_PREPOSITION:
 		if is_power:
@@ -1123,6 +1177,12 @@ func _apply_task_to_comp(comp, task: Dictionary, full_path: Array, stand_cell: V
 			comp.target_compartment_id = int(task["comp_id"])
 			comp.target_stand_cell = stand_cell
 			comp.target_cell = stand_cell
+		TASK_PUMP_CLEAR:
+			comp.task_kind = CrewSystem.ACTION_CLEAR_PUMP
+			comp.target_hazard = null
+			comp.target_cell = task["cell"]
+			comp.target_stand_cell = stand_cell
+			comp.target_compartment_id = -1
 		TASK_PREPOSITION:
 			comp.task_kind = CrewSystem.ACTION_IDLE
 			comp.target_hazard = null
@@ -1155,6 +1215,9 @@ func _claims_for_task(claims: Dictionary, task: Dictionary, comp) -> void:
 		(claims["breakers"] as Dictionary)[task["cell"]] = true
 	elif kn == TASK_BAIL:
 		(claims["compartments"] as Dictionary)[int(task["comp_id"])] = true
+	elif kn == TASK_PUMP_CLEAR:
+		if claims.has("pumps") and claims["pumps"] is Dictionary:
+			(claims["pumps"] as Dictionary)[task["cell"]] = true
 
 
 func _is_comp_task_still_valid_runtime(comp) -> bool:
@@ -1170,6 +1233,8 @@ func _is_comp_task_still_valid_runtime(comp) -> bool:
 	if kn == TASK_BAIL:
 		var room: FloodSystem.Compartment = _flood.get_compartment_by_id(comp.target_compartment_id) if _flood != null else null
 		return room != null and room.level > 0.0 and _flood.can_bail_at(comp.target_stand_cell)
+	if kn == TASK_PUMP_CLEAR:
+		return _flood != null and _flood.is_pump_impaired(comp.target_cell)
 	if comp.command_preposition:
 		if active_kind == KIND_POWER:
 			for pw: Dictionary in _power_warnings():
@@ -1201,7 +1266,7 @@ func assign_tasks(portal_routes_changed: bool) -> void:
 	var skip_ids: Dictionary = (prot["ids"] as Dictionary).duplicate(true)
 	for it2: Dictionary in items:
 		skip_ids[String(it2["comp"].card_id)] = true
-	var claims := {"hazards": (prot["hazards"] as Dictionary).duplicate(true), "compartments": (prot["compartments"] as Dictionary).duplicate(true), "breakers": (prot["breakers"] as Dictionary).duplicate(true), "standby": {}}
+	var claims := {"hazards": (prot["hazards"] as Dictionary).duplicate(true), "compartments": (prot["compartments"] as Dictionary).duplicate(true), "breakers": (prot["breakers"] as Dictionary).duplicate(true), "pumps": {}, "standby": {}}
 	for comp in _crew.get_companions():
 		if (prot["ids"] as Dictionary).has(String(comp.card_id)) and not _commit.has(String(comp.card_id)):
 			clear_member_marker(comp)

@@ -225,6 +225,8 @@ var _breaker_bar_fill: ColorRect = null
 var _breaker_buffer_label: Label = null
 var _interact_prompt_layer: Node2D = null
 var _interact_prompt_label: Label = null
+var _pump_impairment_layer: Node2D = null
+var _pump_impairment_badges: Dictionary = {}
 ## N2 昼夜/停电三态氛围光影、涉水/舀水/水泵即时反馈与活跃危机脉冲框。
 var _current_phase: int = GameCycle.Phase.DAY
 var _phase_synced: bool = false
@@ -1905,6 +1907,7 @@ func _process(delta: float) -> void:
 	_update_backdrop_fit()
 	# 轻量 [E] 意图浮动提示每帧同步。
 	_update_interact_prompt()
+	_refresh_pump_impairment_badges()
 	# 相机平移/缩放/窗口变化时重新计算角标锚点与整行布局；不再将过载缓冲钉到 breakers[0]。
 	_update_badge_anchor_for_view()
 	_update_water_danger_pulse()
@@ -2046,6 +2049,10 @@ func _build_interact_prompt() -> void:
 	_interact_prompt_label.add_theme_stylebox_override("normal", badge)
 	_interact_prompt_label.visible = false
 	_interact_prompt_layer.add_child(_interact_prompt_label)
+	if _pump_impairment_layer == null:
+		_pump_impairment_layer = Node2D.new()
+		_pump_impairment_layer.name = "PumpImpairmentLayer"
+		_interact_prompt_layer.add_child(_pump_impairment_layer)
 
 
 ## 实时刷新顶层 [E]/[G] 交互意图胶囊提示：E 专注抢修/合闸/舀水，G 独立穿越隙间。
@@ -2076,6 +2083,9 @@ func _update_interact_prompt() -> void:
 			&"hazard":
 				badge.bg_color = Color(0.14, 0.08, 0.06, 0.94)
 				badge.border_color = Color(1.0, 0.56, 0.24, 0.96)
+			&"pump_clear":
+				badge.bg_color = Color(0.06, 0.16, 0.22, 0.94)
+				badge.border_color = Color(0.55, 0.88, 1.0, 0.98)
 			&"bail":
 				badge.bg_color = Color(0.06, 0.13, 0.20, 0.92)
 				badge.border_color = Color(0.42, 0.88, 1.0, 0.95)
@@ -2098,6 +2108,112 @@ func _update_interact_prompt() -> void:
 	)
 	_interact_prompt_label.position = _clamp_local_label_to_viewport(_interact_prompt_label, local_pos)
 	_interact_prompt_label.visible = true
+
+
+## 受阻水泵状态徽标：冰蓝（结霜）/藻绿（缠藻）标签 + 实时清理进度条，零具体天气 ID。
+func _ensure_pump_impairment_badge(cell: Vector2i) -> Dictionary:
+	var root := Control.new()
+	root.name = "PumpImpairment_%d_%d" % [cell.x, cell.y]
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label := Label.new()
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0, 1.0))
+	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.92))
+	label.add_theme_constant_override("outline_size", 3)
+	root.add_child(label)
+	var bar_bg := ColorRect.new()
+	bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_bg.position = Vector2(0.0, 15.0)
+	bar_bg.size = Vector2(46.0, 5.0)
+	bar_bg.color = Color(0.05, 0.08, 0.12, 0.86)
+	root.add_child(bar_bg)
+	var bar_fill := ColorRect.new()
+	bar_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar_fill.position = Vector2(1.0, 1.0)
+	bar_fill.size = Vector2(0.0, 3.0)
+	bar_fill.color = Color(0.55, 0.82, 1.0, 0.96)
+	bar_bg.add_child(bar_fill)
+	var entry: Dictionary = {"root": root, "label": label, "bar_bg": bar_bg, "bar_fill": bar_fill}
+	_pump_impairment_badges[cell] = entry
+	if _pump_impairment_layer != null:
+		_pump_impairment_layer.add_child(root)
+	return entry
+
+
+func _refresh_pump_impairment_badges() -> void:
+	if _pump_impairment_layer == null or _grid == null:
+		return
+	var active_cells: Dictionary = {}
+	if _flood != null and _flood.has_method("get_impaired_pump_cells"):
+		for cell: Vector2i in _flood.get_impaired_pump_cells():
+			var imp: Dictionary = _flood.get_pump_impairment(cell)
+			if imp.is_empty():
+				continue
+			active_cells[cell] = true
+			var entry: Dictionary = _pump_impairment_badges.get(cell, {}) as Dictionary
+			if entry.is_empty():
+				entry = _ensure_pump_impairment_badge(cell)
+			var label: Label = entry["label"] as Label
+			var root: Control = entry["root"] as Control
+			label.text = str(imp.get("label", ""))
+			label.size = Vector2.ZERO
+			label.size = label.get_minimum_size()
+			var kind_s := str(imp.get("kind", ""))
+			var kind_color := Color(1.0, 0.82, 0.36, 0.96)
+			if kind_s == "frost":
+				kind_color = Color(0.56, 0.83, 1.0, 0.96)
+			elif kind_s == "algae":
+				kind_color = Color(0.46, 0.86, 0.54, 0.96)
+			label.add_theme_color_override("font_color", kind_color)
+			var bar_fill: ColorRect = entry["bar_fill"] as ColorRect
+			bar_fill.color = kind_color
+			var progress: float = clampf(float(imp.get("clear_progress", 0.0)), 0.0, 1.0)
+			bar_fill.size = Vector2(44.0 * progress, 3.0)
+			var cell_size: float = float(_grid.cell_size)
+			var w: float = maxf(label.size.x, 46.0)
+			root.size = Vector2(w, 20.0)
+			root.position = Vector2(
+				(float(cell.x) + 0.5) * cell_size - w * 0.5,
+				float(cell.y) * cell_size - 22.0
+			)
+			root.visible = true
+	for key_var: Variant in _pump_impairment_badges.keys().duplicate():
+		if active_cells.has(key_var):
+			continue
+		var stale: Dictionary = _pump_impairment_badges[key_var] as Dictionary
+		var stale_root: Control = stale.get("root", null) as Control
+		if stale_root != null and is_instance_valid(stale_root):
+			stale_root.queue_free()
+		_pump_impairment_badges.erase(key_var)
+
+
+func get_pump_impairment_badge_count() -> int:
+	var count: int = 0
+	for entry_var: Variant in _pump_impairment_badges.values():
+		var entry: Dictionary = entry_var as Dictionary
+		var root: Control = entry.get("root", null) as Control
+		if root != null and is_instance_valid(root) and root.visible:
+			count += 1
+	return count
+
+
+func get_pump_impairment_badge_text(cell: Vector2i) -> String:
+	if not _pump_impairment_badges.has(cell):
+		return ""
+	var entry: Dictionary = _pump_impairment_badges[cell] as Dictionary
+	var label: Label = entry.get("label", null) as Label
+	if label == null or not is_instance_valid(label):
+		return ""
+	return label.text
+
+
+func is_pump_impairment_badge_visible(cell: Vector2i) -> bool:
+	if not _pump_impairment_badges.has(cell):
+		return false
+	var entry: Dictionary = _pump_impairment_badges[cell] as Dictionary
+	var root: Control = entry.get("root", null) as Control
+	return root != null and is_instance_valid(root) and root.visible
 
 
 func _clamp_local_label_to_viewport(label: Label, local_pos: Vector2) -> Vector2:

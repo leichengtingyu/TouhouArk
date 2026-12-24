@@ -312,6 +312,8 @@ func _ready() -> void:
 	_weather.setup(_flood, _hazards, null, run_seed)
 	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval(), voyage.difficulty_id)
 	_crew.bind_weather_system(_weather)
+	if _player != null:
+		_player.bind_weather_system(_weather)
 	_hud.bind_weather_system(_weather)
 	_hud.bind_command_host(self)
 	_sea_command_overlay = _view.ensure_sea_command_overlay()

@@ -83,6 +83,8 @@ var _relocate_tween: Tween = null
 var _flood: FloodSystem = null
 ## 危机管理器（用于统一仲裁 E 键空间意图）。
 var _hazards: HazardManager = null
+## 天气系统只读引用（寒潮湿滑配置查询；未绑定则零寒潮效果）。
+var weather_system = null
 ## 本帧的长按 E 是否已被更高优先级的交互（修补危机 / 塞钱箱合闸）接管。
 var _interaction_blocked := false
 var _interaction_consumed: bool = false
@@ -214,6 +216,18 @@ func bind_hazard_manager(hazards: HazardManager) -> void:
 	_hazards = hazards
 
 
+func bind_weather_system(weather) -> void:
+	weather_system = weather
+
+
+func _get_weather_slip_cfg() -> Dictionary:
+	if weather_system != null and weather_system.has_method("get_cold_deck_slip_config"):
+		var cfg: Variant = weather_system.call("get_cold_deck_slip_config")
+		if cfg is Dictionary:
+			return cfg as Dictionary
+	return {}
+
+
 ## 由场景在长按 E 的回调里标记“这次长按已被更高优先级交互接管”。
 func set_interaction_blocked(value: bool) -> void:
 	_interaction_blocked = value
@@ -314,6 +328,18 @@ func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
 		return _make_breaker_intent(breaker_cell)
 	if best_hazard != null:
 		return _make_hazard_intent(best_hazard)
+	if _flood != null and not _is_mid_ladder_climb():
+		var pump_cell: Vector2i = _find_reachable_impaired_pump(interact_cell, body_center)
+		if pump_cell.x >= 0:
+			var imp: Dictionary = _flood.get_pump_impairment(pump_cell)
+			var act: String = str(imp.get("action_label", "清理"))
+			return {
+				"kind": &"pump_clear",
+				"cell": pump_cell,
+				"label": "[E] %s" % act,
+				"action": act,
+				"target_name": str(imp.get("label", "")),
+			}
 	if _flood != null and not _is_mid_ladder_climb() and _flood.can_bail_at(interact_cell):
 		return {
 			"kind": &"bail",
@@ -321,6 +347,31 @@ func resolve_interact_intent(hazards: HazardManager = null) -> Dictionary:
 			"label": "[E] 舀水",
 		}
 	return {}
+
+
+func _find_reachable_impaired_pump(interact_cell: Vector2i, body_center: Vector2) -> Vector2i:
+	if _flood == null:
+		return Vector2i(-1, -1)
+	var best: Vector2i = Vector2i(-1, -1)
+	var best_dx := INF
+	var best_cheb := 999
+	var best_dist2 := INF
+	for pump_cell: Vector2i in _flood.get_impaired_pump_cells():
+		var d_interact: int = maxi(absi(pump_cell.x - interact_cell.x), absi(pump_cell.y - interact_cell.y))
+		var d_cell: int = maxi(absi(pump_cell.x - _cell.x), absi(pump_cell.y - _cell.y))
+		var cheb: int = mini(d_interact, d_cell)
+		if cheb > FloodSystem.REACH_RADIUS:
+			continue
+		var pc: Vector2 = _cell_center(pump_cell)
+		var dx: float = absf(body_center.x - pc.x)
+		var dist2: float = body_center.distance_squared_to(pc)
+		if best.x < 0 or dx < best_dx - 0.01 \
+				or (absf(dx - best_dx) <= 0.01 and (cheb < best_cheb or (cheb == best_cheb and dist2 < best_dist2))):
+			best = pump_cell
+			best_dx = dx
+			best_cheb = cheb
+		best_dist2 = dist2
+	return best
 
 
 ## 船长当前是否正在实际执行合闸：按住交互键、未被打断且当前交互意图锁定为故障电源/联锁盘。
@@ -375,6 +426,8 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 	var active_hazards: HazardManager = hazards if hazards != null else _hazards
 	var intent: Dictionary = resolve_interact_intent(active_hazards)
 	var kind: StringName = intent.get("kind", &"none") as StringName
+	if kind != &"pump_clear" and _flood != null:
+		_flood.release_pump_clear()
 	match kind:
 		&"breaker":
 			if _flood == null:
@@ -391,6 +444,17 @@ func execute_prioritized_interact(delta: float, hazards: HazardManager = null) -
 				set_interaction_consumed(true)
 				return true
 			_flood.release_breaker_reset()
+		&"pump_clear":
+			if _flood == null:
+				return false
+			_flood.release_breaker_reset()
+			var res: Dictionary = _flood.hold_pump_clear_near(get_body_center(), delta)
+			if bool(res.get("held", false)):
+				if bool(res.get("cleared", false)):
+					CrewTraits.complete_work(form_traits)
+				set_interaction_consumed(true)
+				return true
+			return false
 		&"hazard":
 			if _flood != null:
 				_flood.release_breaker_reset()
@@ -591,6 +655,7 @@ func set_active(active: bool) -> void:
 		_interact_context_key = ""
 		if _flood != null:
 			_flood.release_breaker_reset()
+			_flood.release_pump_clear()
 			_flood.clear_manual_bail()
 		_update_bail_label()
 
@@ -859,7 +924,7 @@ func _advance_movement(delta: float) -> void:
 			_is_climbing_move = false
 			continue
 		var segment := minf(remaining, distance / maxf(_move_speed, 1.0))
-		var motion := CrewTraits.step_moving_segment(form_traits, segment, _cell, _flood)
+		var motion := CrewTraits.step_moving_segment(form_traits, segment, _cell, _flood, _get_weather_slip_cfg())
 		var used_time: float = motion.move_dt
 		if motion.slipped:
 			position = position.move_toward(target_position, _move_speed * used_time)

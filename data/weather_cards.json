@@ -204,6 +204,136 @@
 					}
 				}
 			}
+		},
+		{
+			"id": "cold_snap",
+			"name": "寒潮冻舱",
+			"short_tag": "湿滑结霜",
+			"description": "寒潮使湿舱与外缘舱结薄冰易滑步（防滑垫、高架平台或涉水免疫可防），并周期性冻结外缘水泵降效（靠近长按 E 敲冰恢复）。",
+			"min_day": 4,
+			"weight": 25,
+			"ui_color": "#69B7E6",
+			"chips": [
+				{
+					"type": "cold_deck_slip",
+					"params": {
+						"min_water_pct": 20.0,
+						"outer_edge_always_wet": true,
+						"trigger_sec": 3.0,
+						"stun_sec": 0.5,
+						"cooldown_sec": 4.0
+					}
+				},
+				{
+					"type": "periodic_pump_impairment",
+					"params": {
+						"kind": "frost",
+						"label": "结霜降效",
+						"action_label": "敲冰",
+						"first_delay_sec": 12.0,
+						"interval_sec": 20.0,
+						"target_count": 1,
+						"prefer_outer_edge": true,
+						"efficiency_penalty": 0.40,
+						"duration_sec": 12.0,
+						"clear_hold_sec": 1.5,
+						"blocked_by_hull_guard": false,
+						"guard_traits": [],
+						"guard_zones": [],
+						"warning_lead_sec": 5.0,
+						"warning_text": "寒潮冻浪逼近！外缘水泵即将结霜"
+					}
+				}
+			],
+			"compound": {
+				"enabled": true,
+				"exclusive_tags": ["pump_disruption"],
+				"chip_param_overrides": {
+					"periodic_pump_impairment": {
+						"interval_sec": 24.0,
+						"duration_sec": 9.0
+					},
+					"cold_deck_slip": {
+						"trigger_sec": 3.5
+					}
+				}
+			}
+		},
+		{
+			"id": "driftwood_algae",
+			"name": "浮木缠藻",
+			"short_tag": "残骸堵转",
+			"description": "浮木残骸涌入使外缘水泵缠藻堵转，防撞箱或同侧外挂浮筒可无损格挡；中招后靠近长按 E 清藻恢复。",
+			"min_day": 5,
+			"weight": 25,
+			"ui_color": "#4F8F6B",
+			"chips": [
+				{
+					"type": "periodic_pump_impairment",
+					"params": {
+						"kind": "algae",
+						"label": "缠藻堵转",
+						"action_label": "清藻",
+						"first_delay_sec": 11.0,
+						"interval_sec": 18.0,
+						"target_count": 1,
+						"prefer_outer_edge": true,
+						"efficiency_penalty": 0.70,
+						"duration_sec": 16.0,
+						"clear_hold_sec": 1.5,
+						"blocked_by_hull_guard": true,
+						"guard_traits": ["window_buffer"],
+						"guard_zones": ["external_mount"],
+						"warning_lead_sec": 5.0,
+						"warning_text": "残骸浮木涌来！外缘水泵面临缠藻"
+					}
+				}
+			],
+			"compound": {
+				"enabled": true,
+				"exclusive_tags": ["pump_disruption"],
+				"chip_param_overrides": {
+					"periodic_pump_impairment": {
+						"interval_sec": 22.0,
+						"efficiency_penalty": 0.55
+					}
+				}
+			}
+		},
+		{
+			"id": "ghost_tide",
+			"name": "鬼火灵潮",
+			"short_tag": "高潮压舱",
+			"description": "异常灵潮加重吃水压舱并放大底舱进水，二层及以上舱室不受灵潮直接压制。",
+			"min_day": 4,
+			"weight": 25,
+			"ui_color": "#52B8A8",
+			"chips": [
+				{
+					"type": "tide_draft_pressure",
+					"params": {
+						"sink_pressure_mult": 1.35
+					}
+				},
+				{
+					"type": "zone_inflow_modifier",
+					"params": {
+						"deck_index": 0,
+						"leak_inflow_mult_add": 0.25
+					}
+				}
+			],
+			"compound": {
+				"enabled": true,
+				"chip_param_overrides": {
+					"tide_draft_pressure": {
+						"sink_pressure_mult": 1.20
+					},
+					"zone_inflow_modifier": {
+						"leak_inflow_mult_add": 0.15
+					}
+				}
+			}
 		}
 	],
 	"compound_policy": {

@@ -33,6 +33,13 @@ var _dry_weight := 0.0
 ## 难度「吃水沉没压力」相对倍率。1.0 时与旧基线逐位一致；只放大/压低淹水吃水占比，
 ## 不改 draft_sink 的动态下沉像素封顶。
 var sink_pressure_mult := 1.0
+## 天气独立压舱乘数（鬼火灵潮等）：与难度乘数相乘，默认为 1.0，离夜/读档归位。
+var _weather_sink_pressure_mult := 1.0
+var _grid_ref: GridModel = null
+var _left_edge_col: int = 0
+var _right_edge_col: int = -1
+var _comp_outer_sides: Dictionary = {}
+var _outer_edge_cells: Dictionary = {}
 ## 1 起始楼层号 -> 该层干重 M_f（含甲板列重 2*n_f 与设施分摊重，跨层浮点均摊）。
 var floor_masses: Dictionary = {}
 var dry_overload_extra := 0.0
@@ -120,10 +127,23 @@ func rebuild(grid: GridModel, ops: M2DeckOps, rooms: Array, stack: ModifierStack
 	wave = maxf(1.0, wave - relief)
 	outer_edge_compartments.clear()
 	bottom.clear()
+	_grid_ref = grid
+	_left_edge_col = left
+	_right_edge_col = right
+	_comp_outer_sides.clear()
+	_outer_edge_cells.clear()
 	var floor_row := ops.get_decks()[0].floor_row
 	for room in rooms:
-		if room.column_spans.has(left) or room.column_spans.has(right):
+		var sides: Array[String] = []
+		if room.column_spans.has(left):
+			sides.append("left")
+		if room.column_spans.has(right):
+			sides.append("right")
+		if not sides.is_empty():
 			outer_edge_compartments.append(room.id)
+			_comp_outer_sides[room.id] = sides
+			for edge_cell: Vector2i in room.cells:
+				_outer_edge_cells[edge_cell] = true
 		for span: Vector2i in room.column_spans.values():
 			if span.y == floor_row:
 				bottom.append(room.id)
@@ -346,6 +366,47 @@ func get_sink_pressure_mult() -> float:
 	return sink_pressure_mult
 
 
+func set_weather_sink_pressure_mult(mult: float) -> void:
+	_weather_sink_pressure_mult = clampf(mult, 0.5, 2.5)
+
+
+func get_weather_sink_pressure_mult() -> float:
+	return _weather_sink_pressure_mult
+
+
+func is_outer_edge_compartment(comp_id: int) -> bool:
+	return outer_edge_compartments.has(comp_id)
+
+
+func is_outer_edge_cell(cell: Vector2i) -> bool:
+	return _outer_edge_cells.has(cell)
+
+
+func get_compartment_outer_sides(comp_id: int) -> Array[String]:
+	var out: Array[String] = []
+	if not _comp_outer_sides.has(comp_id):
+		return out
+	for s: String in (_comp_outer_sides[comp_id] as Array):
+		out.append(s)
+	return out
+
+
+## 数据驱动检查外部挂载区设施：矩形占格任一点具备 placement_zone 指定域即视为存在。
+func has_external_mount_with_zone(zone: String, side: String = "") -> bool:
+	if zone == "" or _grid_ref == null:
+		return false
+	for occ: GridModel.Occupant in _grid_ref.get_all_occupants():
+		var card: BlockDefinition = _grid_ref.block_rules.get(occ.block_type) as BlockDefinition
+		if card == null or not card.placement_zone.has(zone):
+			continue
+		if side == "left" and occ.origin.x > _left_edge_col:
+			continue
+		if side == "right" and occ.origin.x < _right_edge_col:
+			continue
+		return true
+	return false
+
+
 ## 仅聚合卡带字段：任何带 structural_support 的已建成方块都计入所在楼层，
 ## 第 3 层及以上（索引 >= exempt_floor_count）按列数要求正下方紧邻楼层的支撑总值。
 func _rebuild_structural_support(grid: GridModel, ops: M2DeckOps, catalog: Dictionary) -> void:
@@ -495,8 +556,9 @@ func update_water(rooms: Array, stack: ModifierStack) -> void:
 	total_weight = _dry_weight + water_weight
 	var raw_flood_fraction: float = water_weight / maxf(0.001, full_water_weight)
 	real_water_fraction = clampf(raw_flood_fraction, 0.0, 1.0)
-	if not is_equal_approx(sink_pressure_mult, 1.0):
-		raw_flood_fraction *= sink_pressure_mult
+	var combined_sink_mult: float = sink_pressure_mult * _weather_sink_pressure_mult
+	if not is_equal_approx(combined_sink_mult, 1.0):
+		raw_flood_fraction *= combined_sink_mult
 	flood_fraction = clampf(raw_flood_fraction, 0.0, 1.0)
 	load_ratio = lerpf(dry_draft_ratio, draft.full_flood_ratio, flood_fraction)
 	var selected: Dictionary = draft.tiers.front()

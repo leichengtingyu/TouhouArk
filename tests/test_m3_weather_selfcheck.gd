@@ -81,7 +81,7 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	print("[m3.1 天气卡带 Schema 校验与容错]")
 	var reg: WeatherCardRegistry = WeatherCardRegistry.new()
 	_check("成功加载 data/weather_cards.json", reg.load_from_file())
-	_check("首批正式天气卡数量严格为 6 张", reg.get_card_count() == 6)
+	_check("首批正式天气卡数量严格为 9 张", reg.get_card_count() == 9)
 	_check("9D 巨浪袭舷第 4 夜起进入自然天气池", int(reg.get_card(&"rogue_wave").get("min_day", 0)) == 4)
 
 	var all_cards: Array[Dictionary] = reg.get_all_cards()
@@ -99,7 +99,7 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 			var chip_dict: Dictionary = chip as Dictionary
 			if not WeatherCardRegistry.is_allowed_chip_type(str(chip_dict.get("type", ""))):
 				all_valid_fields = false
-	_check("6 张正式卡带字段与芯片白名单全部合法", all_valid_fields and day1_count >= 1)
+	_check("9 张正式卡带字段与芯片白名单全部合法", all_valid_fields and day1_count >= 1)
 
 	# 容错测试：非法权重、非法 min_day、非法芯片类型与坏参数自动过滤且不崩溃
 	var fault_reg: WeatherCardRegistry = WeatherCardRegistry.new()
@@ -1023,7 +1023,7 @@ func _test_debug_panel() -> void:
 func _test_baton21b_contract_extensions() -> void:
 	print("[21b 复合海况/空间预警/注册器兼容扩展]")
 	var reg := WeatherCardRegistry.new()
-	_check("21b 注册器加载 6 张正式卡与 compound_policy", reg.load_from_file() and reg.get_card_count() == 6 and int(reg.get_compound_policy().get("max_cards", 0)) == 2)
+	_check("21b 注册器加载 9 张正式卡与 compound_policy", reg.load_from_file() and reg.get_card_count() == 9 and int(reg.get_compound_policy().get("max_cards", 0)) == 2)
 	var th_card: Dictionary = reg.get_card(&"thunderstorm")
 	_check("21b 雷暴卡 power_trip_threshold_cap_pct=60 保留", is_equal_approx(float(th_card.get("power_trip_threshold_cap_pct", 0.0)), 60.0))
 	var cap_norm: Dictionary = WeatherCardRegistry.validate_and_normalize_card({"id": "test_cap_card", "name": "测试上限卡", "weight": 10, "power_trip_threshold_cap_pct": 66.0, "chips": []})

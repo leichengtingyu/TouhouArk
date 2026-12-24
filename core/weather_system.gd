@@ -26,6 +26,7 @@ var _applied_flood_sources: Array[StringName] = []
 var _applied_hazard_sources: Array[StringName] = []
 var _applied_bias_sources: Array[StringName] = []
 var _applied_roof_inflow_sources: Array[StringName] = []
+var _applied_zone_inflow_sources: Array[StringName] = []
 
 var _forecast_secondary_id: StringName = &""
 var _active_secondary_id: StringName = &""
@@ -70,6 +71,7 @@ func setup(
 	_applied_hazard_sources.clear()
 	_applied_bias_sources.clear()
 	_applied_roof_inflow_sources.clear()
+	_applied_zone_inflow_sources.clear()
 	_compound_history.clear()
 	_compound_serial = 0
 	_last_history_day = -1
@@ -240,6 +242,36 @@ func get_fog_visual_intensity() -> float:
 	if not bool(limit.get("active", false)):
 		return 0.0
 	return clampf(float(limit.get("fog_visual_intensity", 0.0)), 0.0, 1.0)
+
+
+## 通用只读查询：当前生效的寒潮确定性湿滑配置（由 cold_deck_slip 芯片驱动，零具体天气 ID）。
+func get_cold_deck_slip_config() -> Dictionary:
+	var out: Dictionary = {
+		"active": false, "min_water_pct": 0.0, "outer_edge_always_wet": false,
+		"trigger_sec": 0.0, "stun_sec": 0.0, "cooldown_sec": 0.0,
+	}
+	if not _is_active:
+		return out
+	for card: Dictionary in get_active_effective_cards():
+		for chip_var: Variant in (card.get("chips", []) as Array):
+			if not (chip_var is Dictionary):
+				continue
+			var chip: Dictionary = chip_var as Dictionary
+			if str(chip.get("type", "")) != WeatherCardRegistry.CHIP_COLD_DECK_SLIP:
+				continue
+			var p: Dictionary = chip.get("params", {}) as Dictionary
+			var trig := float(p.get("trigger_sec", 0.0))
+			if trig <= 0.0:
+				continue
+			return {
+				"active": true,
+				"min_water_pct": clampf(float(p.get("min_water_pct", 0.0)), 0.0, 100.0),
+				"outer_edge_always_wet": bool(p.get("outer_edge_always_wet", false)),
+				"trigger_sec": trig,
+				"stun_sec": maxf(float(p.get("stun_sec", 0.0)), 0.0),
+				"cooldown_sec": maxf(float(p.get("cooldown_sec", 0.0)), 0.0),
+			}
+	return out
 
 
 func get_forecast_card_ids() -> Array[StringName]:
@@ -732,18 +764,31 @@ func _activate_chip(
 				_hazards.set_target_bias(source_id, zone, mult)
 				if not _applied_bias_sources.has(source_id):
 					_applied_bias_sources.append(source_id)
-		WeatherCardRegistry.CHIP_CREW_VISION_LIMIT:
+		WeatherCardRegistry.CHIP_CREW_VISION_LIMIT, WeatherCardRegistry.CHIP_COLD_DECK_SLIP:
 			pass
+		WeatherCardRegistry.CHIP_TIDE_DRAFT_PRESSURE:
+			if _flood != null:
+				var phys: ShipPhysics = _flood.get_ship_physics()
+				if phys != null:
+					phys.set_weather_sink_pressure_mult(float(params.get("sink_pressure_mult", 1.0)))
+					phys.update_water(_flood.get_compartments(), _flood.get_stat_modifier_stack())
+		WeatherCardRegistry.CHIP_ZONE_INFLOW_MODIFIER:
+			if _flood != null:
+				var deck_idx := int(params.get("deck_index", 0))
+				var mult_add := float(params.get("leak_inflow_mult_add", 0.0))
+				_flood.apply_zone_inflow_modifier(source_id, deck_idx, mult_add)
+				if not _applied_zone_inflow_sources.has(source_id):
+					_applied_zone_inflow_sources.append(source_id)
 		WeatherCardRegistry.CHIP_EXPOSED_ROOF_INFLOW:
 			var inflow_per_sec: float = float(params.get("inflow_per_sec", 0.0))
 			if allow_roof and _flood != null and inflow_per_sec > 0.0:
 				_flood.set_exposed_roof_inflow(source_id, inflow_per_sec)
 				if not _applied_roof_inflow_sources.has(source_id):
 					_applied_roof_inflow_sources.append(source_id)
-		WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST, WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE:
+		WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST, WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE, WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT:
 			if register_periodic:
-				var first_default := 10.0 if chip_type == WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST else 14.0
-				var interval_default := 18.0 if chip_type == WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST else 22.0
+				var first_default := 10.0 if chip_type == WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST else (12.0 if chip_type == WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT else 14.0)
+				var interval_default := 18.0 if chip_type == WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST else (20.0 if chip_type == WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT else 22.0)
 				var interval := maxf(float(params.get("interval_sec", interval_default)), 0.1)
 				var first_d := maxf(float(params.get("first_delay_sec", first_default)), 0.1)
 				_chip_runtimes.append({
@@ -854,6 +899,34 @@ func _emit_chip_warning(params: Dictionary, lead_sec: float, role: String = "pri
 	EventBus.weather_warning.emit(warning_text, _active_card_id, banner_duration)
 
 
+func _select_pump_targets_for_params(params: Dictionary, rng: RandomNumberGenerator) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if _flood == null:
+		return out
+	var all_cells: Array[Vector2i] = _flood.get_effective_pump_cells()
+	if all_cells.is_empty():
+		return out
+	var pool: Array[Vector2i] = []
+	if bool(params.get("prefer_outer_edge", true)):
+		for c: Vector2i in all_cells:
+			var cid: int = _flood.get_compartment_id_for_cell(c)
+			if _flood.is_outer_edge_compartment(cid):
+				pool.append(c)
+		if pool.is_empty():
+			pool = all_cells.duplicate()
+	else:
+		pool = all_cells.duplicate()
+	pool.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		if a.y != b.y:
+			return a.y < b.y
+		return a.x < b.x)
+	_shuffle_with_rng(pool, rng)
+	var take: int = mini(maxi(int(params.get("target_count", 1)), 1), pool.size())
+	for i: int in range(take):
+		out.append(pool[i])
+	return out
+
+
 func _execute_periodic_chip(chip_type: String, params: Dictionary, role: String = "primary") -> int:
 	_last_exec_stats = {}
 	match chip_type:
@@ -877,6 +950,33 @@ func _execute_periodic_chip(chip_type: String, params: Dictionary, role: String 
 			var s_spawned := _hazards.spawn_directed_burst(burst_count, prefer_kind, rng)
 			_last_exec_stats = {"executed": s_spawned, "spawned": s_spawned}
 			return s_spawned
+		WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT:
+			if _flood == null:
+				return 0
+			var targets: Array[Vector2i] = _select_pump_targets_for_params(params, _role_rng(role))
+			var applied_n := 0
+			var blocked_n := 0
+			var target_arr: Array = []
+			for cell: Vector2i in targets:
+				var res: Dictionary = _flood.apply_pump_impairment(
+					cell,
+					str(params.get("kind", "")),
+					str(params.get("label", "")),
+					str(params.get("action_label", "")),
+					float(params.get("efficiency_penalty", 0.0)),
+					float(params.get("duration_sec", 0.0)),
+					float(params.get("clear_hold_sec", 1.5)),
+					bool(params.get("blocked_by_hull_guard", false)),
+					params.get("guard_traits", []) as Array,
+					params.get("guard_zones", []) as Array
+				)
+				if bool(res.get("applied", false)):
+					applied_n += 1
+					target_arr.append([cell.x, cell.y])
+				elif bool(res.get("blocked", false)):
+					blocked_n += 1
+			_last_exec_stats = {"executed": applied_n, "spawned": applied_n, "blocked": blocked_n, "targets": target_arr}
+			return applied_n
 		WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE:
 			var surge_count: int = maxi(int(params.get("target_count", 1)), 1)
 			var surge_zone: String = str(params.get("target_zone", "any"))
@@ -1006,6 +1106,9 @@ func _predict_runtime_cells(rt: Dictionary) -> Array[Vector2i]:
 			cap = _hazards.get_max_active()
 			count = mini(count, maxi(0, _hazards.get_max_active() - _hazards.get_active_count()))
 		out = _hazards.preview_directed_burst(count, str(params.get("prefer_kind", "any")), local_rng.state, strict_prefer, cap)
+	elif chip_type == WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT and _flood != null:
+		var local_rng_p := _clone_role_rng(role)
+		out = _select_pump_targets_for_params(params, local_rng_p)
 	elif chip_type == WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE and _flood != null:
 		var candidates: Array[Vector2i] = []
 		var min_level := maxf(float(params.get("min_water_pct", 0.0)), 0.0)
@@ -1031,8 +1134,16 @@ func _clear_applied_effects() -> void:
 			_flood.remove_stat_modifiers_by_source(src_id)
 		for src_id: StringName in _applied_roof_inflow_sources:
 			_flood.remove_exposed_roof_inflow_by_source(src_id)
+		for src_id: StringName in _applied_zone_inflow_sources:
+			_flood.remove_zone_inflow_modifiers_by_source(src_id)
+		_flood.clear_all_pump_impairments()
+		var phys: ShipPhysics = _flood.get_ship_physics()
+		if phys != null:
+			phys.set_weather_sink_pressure_mult(1.0)
+			phys.update_water(_flood.get_compartments(), _flood.get_stat_modifier_stack())
 	_applied_flood_sources.clear()
 	_applied_roof_inflow_sources.clear()
+	_applied_zone_inflow_sources.clear()
 
 	if _hazards != null:
 		for src_id: StringName in _applied_hazard_sources:
@@ -1151,7 +1262,7 @@ func _card_has_timed_or_bias_chip(card: Dictionary) -> bool:
 	for chip_var: Variant in (card.get("chips", []) as Array):
 		if chip_var is Dictionary:
 			var t := str((chip_var as Dictionary).get("type", ""))
-			if t in [WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST, WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE, WeatherCardRegistry.CHIP_HAZARD_TARGET_BIAS]:
+			if t in [WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST, WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE, WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT, WeatherCardRegistry.CHIP_HAZARD_TARGET_BIAS]:
 				return true
 	return false
 
@@ -1177,6 +1288,9 @@ func _warnings_for_runtime(rt: Dictionary, from_trigger: bool) -> Array[Dictiona
 		elif chip_type == WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE and _flood != null:
 			if _flood.get_surge_candidates().has(cell):
 				valid_cells.append(cell)
+		elif chip_type == WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT and _flood != null:
+			if _flood.is_pump_cell_effective(cell):
+				valid_cells.append(cell)
 		else:
 			valid_cells.append(cell)
 	# 候选失效时先尝试只读重算；仍无合法目标则撤销该项预警。
@@ -1188,6 +1302,9 @@ func _warnings_for_runtime(rt: Dictionary, from_trigger: bool) -> Array[Dictiona
 					valid_cells.append(rc)
 			elif chip_type == WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE and _flood != null:
 				if _flood.get_surge_candidates().has(rc):
+					valid_cells.append(rc)
+			elif chip_type == WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT and _flood != null:
+				if _flood.is_pump_cell_effective(rc):
 					valid_cells.append(rc)
 	if valid_cells.is_empty():
 		return out
@@ -1204,6 +1321,16 @@ func _warnings_for_runtime(rt: Dictionary, from_trigger: bool) -> Array[Dictiona
 			w["cells"] = [cell]
 			w["description"] = "预计海浪冲击舷窗，建议提前调派同伴到关联舱抢修"
 			out.append(w)
+		elif chip_type == WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT:
+			var wp := _make_warning_base("pump_impairment", cell, "focus")
+			wp["kind"] = "pump"
+			wp["visual"] = "pump"
+			wp["persistent"] = false
+			wp["remaining_sec"] = maxf(float(rt.get("remaining_sec", 0.0)), 0.0)
+			wp["certainty"] = "预计"
+			wp["cells"] = [cell]
+			wp["description"] = "预计水泵即将受阻，建议提前派人守备"
+			out.append(wp)
 		elif chip_type == WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE:
 			var ws := _make_warning_base("power_surge", cell, "power")
 			ws["kind"] = "surge"
@@ -1280,6 +1407,14 @@ func get_compound_tooltip_text() -> String:
 					lines.append("  同伴自主视野 %d 格%s" % [int(p.get("vision_radius_cells", 0)), "（同舱始终可见）" if bool(p.get("same_compartment_always_visible", true)) else ""])
 				WeatherCardRegistry.CHIP_EXPOSED_ROOF_INFLOW:
 					lines.append("  露天顶舱按露天列持续渗水（每露天列约 0.02 格/秒，雨源不叠加）")
+				WeatherCardRegistry.CHIP_COLD_DECK_SLIP:
+					lines.append("  寒潮湿滑：水位≥%d%%或外缘舱 · 移动 %.1f 秒滑步 %.1f 秒" % [int(p.get("min_water_pct", 0.0)), float(p.get("trigger_sec", 3.0)), float(p.get("stun_sec", 0.5))])
+				WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT:
+					lines.append("  周期水泵受阻 %d 处 · 间隔 %d 秒 · 首发 %.0f 秒" % [int(p.get("target_count", 1)), int(p.get("interval_sec", 20)), float(p.get("first_delay_sec", 12.0))])
+				WeatherCardRegistry.CHIP_TIDE_DRAFT_PRESSURE:
+					lines.append("  吃水压舱 ×%.2f" % float(p.get("sink_pressure_mult", 1.0)))
+				WeatherCardRegistry.CHIP_ZONE_INFLOW_MODIFIER:
+					lines.append("  第 %d 层破洞进水 %+d%%" % [int(p.get("deck_index", 0)) + 1, int(roundf(float(p.get("leak_inflow_mult_add", 0.0)) * 100.0))])
 	lines.append("跨类冲击最小间隔 %d 秒；活动危机严格不超过当前并发上限。" % int(roundf(float(_compound_policy().get("min_impact_gap_sec", 6.0)))))
 	return "\n".join(lines)
 
@@ -1339,7 +1474,7 @@ func _reconcile_runtimes_after_import() -> void:
 		for ci: int in range(chips.size()):
 			var ch: Dictionary = chips[ci]
 			var ctype := str(ch.get("type", ""))
-			if ctype in [WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST, WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE]:
+			if ctype in [WeatherCardRegistry.CHIP_PERIODIC_HAZARD_BURST, WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE, WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT]:
 				var k := "%s|%d|%s" % [cid, ci, ctype]
 				allowed_keys[k] = true
 				expected.append({"cid": StringName(cid), "ci": ci, "role": role, "chip": ch})

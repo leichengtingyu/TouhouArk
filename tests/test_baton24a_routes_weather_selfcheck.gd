@@ -5,7 +5,7 @@ const SANDBOX: PackedScene = preload("res://scenes/m2_sandbox.tscn")
 const HULL_REACH = preload("res://core/hull_reachability.gd")
 const SEA_ECOLOGY = preload("res://scenes/sea_ecology.gd")
 const RouteSystemScript = preload("res://core/route_system.gd")
-const WEATHER_IDS: Array[String] = ["calm_swell", "rogue_wave", "thunderstorm", "reef_scrape", "dense_fog", "vortex_surge"]
+const WEATHER_IDS: Array[String] = ["calm_swell", "rogue_wave", "thunderstorm", "reef_scrape", "dense_fog", "vortex_surge", "cold_snap", "driftwood_algae", "ghost_tide"]
 const ROUTE_IDS: Array[String] = ["route_salvage_current", "route_mist_gallery", "route_hull_tailwind", "route_double_tide"]
 const FONT_NAMES: Array[String] = ["touhouark_kai_medium.ttf", "touhouark_serif_regular.otf", "touhouark_serif_semibold.otf", "touhouark_serif_bold.otf"]
 
@@ -91,7 +91,7 @@ func _run() -> void:
 func _test_w_weather() -> void:
 	print("[W 天气与齐袭]")
 	var reg := _clean_registry()
-	check("W1 正式天气卡加载 6 张", reg.get_card_count() == 6)
+	check("W1 正式天气卡加载 9 张", reg.get_card_count() == 9)
 	var schema_ok := true
 	for card: Dictionary in reg.get_all_cards():
 		if str(card.get("id", "")) == "" or str(card.get("name", "")) == "" or int(card.get("min_day", 0)) < 1 or float(card.get("weight", 0.0)) <= 0.0:
@@ -99,7 +99,7 @@ func _test_w_weather() -> void:
 		for chip: Dictionary in card.get("chips", []):
 			if not WeatherCardRegistry.is_allowed_chip_type(str(chip.get("type", ""))):
 				schema_ok = false
-	check("W2 6 张卡 Schema 与芯片白名单全部合法", schema_ok)
+	check("W2 9 张卡 Schema 与芯片白名单全部合法", schema_ok)
 	var df: Dictionary = reg.get_card(&"dense_fog")
 	var vs: Dictionary = reg.get_card(&"vortex_surge")
 	var df_chip: Dictionary = (df.get("chips", []) as Array)[0] if (df.get("chips", []) as Array).size() > 0 else {}
@@ -1005,7 +1005,7 @@ func _test_a_assets() -> void:
 		"core/art_gallery_store.gd": "21a3284ea29ec2076487d42205a95703a898898414274cff83a7e01ff8192a2f",
 		"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
 		"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
-		"core/flood_system.gd": "394c3f3a9becd14c24d6a007c8029c038438e930a34b41f7e52e1a5c4207868e",
+		"core/flood_system.gd": "5b6a5d2e20adc6260812c9ed78609891db03d304b342e0e847c4be946fcdc944",
 		"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
 		"entities/hazards/hazard_manager.gd": "3df5ca71b266ded861626bc94009ceaf5fdb5c39ace9afe8546e618de3918730",
 		"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",

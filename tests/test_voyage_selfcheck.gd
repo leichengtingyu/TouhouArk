@@ -230,8 +230,9 @@ func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
 	check("climax income", g.voyage.jade_earned == (6 if perfect else 3))
 	# 第 15b 棒：移除青铜梵钟前后不一致的奉纳玉增减并将卖血换玉纠偏为 -1 船体 + 差异化 1 天 Debuff。
 	# 第 16 棒：新船体初始 4 / 上限曲线与修船 8 费改变受创路线事件可选集，无祈福路线收敛为 8+2/9+3（受创 8/9）；有祈福路线维持 14+2/15+3。
-	var expected_before := 14 if prayer else 8
-	var expected_after := 15 if prayer else 9
+	# 第 24b 棒（制作人授权同步）：新增寒潮冻舱/浮木缠藻/鬼火灵潮后默认种子预报改变天气绑定打捞事件收益，无祈福路线同步为 6+2/7+3（受创 6/7）；有祈福路线维持 14+2/15+3。
+	var expected_before := 14 if prayer else 6
+	var expected_after := 15 if prayer else 7
 	check("nine-day economy before and after finale", pre_final == expected_before + (2 if perfect else 0)
 		and econ.get_spirit_jade() == expected_after + (3 if perfect else 0))
 

@@ -16,6 +16,10 @@ const CHIP_PERIODIC_POWER_SURGE: String = "periodic_power_surge"
 const CHIP_HAZARD_TARGET_BIAS: String = "hazard_target_bias"
 const CHIP_EXPOSED_ROOF_INFLOW: String = "exposed_roof_inflow"
 const CHIP_CREW_VISION_LIMIT: String = "crew_vision_limit"
+const CHIP_COLD_DECK_SLIP: String = "cold_deck_slip"
+const CHIP_PERIODIC_PUMP_IMPAIRMENT: String = "periodic_pump_impairment"
+const CHIP_TIDE_DRAFT_PRESSURE: String = "tide_draft_pressure"
+const CHIP_ZONE_INFLOW_MODIFIER: String = "zone_inflow_modifier"
 
 const ALLOWED_CHIP_TYPES: Array[String] = [
 	CHIP_STAT_MODIFIER,
@@ -24,6 +28,10 @@ const ALLOWED_CHIP_TYPES: Array[String] = [
 	CHIP_HAZARD_TARGET_BIAS,
 	CHIP_EXPOSED_ROOF_INFLOW,
 	CHIP_CREW_VISION_LIMIT,
+	CHIP_COLD_DECK_SLIP,
+	CHIP_PERIODIC_PUMP_IMPAIRMENT,
+	CHIP_TIDE_DRAFT_PRESSURE,
+	CHIP_ZONE_INFLOW_MODIFIER,
 ]
 
 const ALLOWED_MODIFIER_TARGETS: Array[String] = ["flood", "hazard"]
@@ -243,20 +251,90 @@ static func _normalize_compound_meta(raw: Variant) -> Dictionary:
 
 
 ## 复合芯片参数覆写按芯片类型强校验：非法字段直接丢弃，避免绕过注册期校验。
+static func _is_string_array(v: Variant) -> bool:
+	if not (v is Array):
+		return false
+	for item: Variant in v as Array:
+		if not (item is String):
+			return false
+	return true
+
+
 static func _sanitize_chip_override_params(chip_type: String, raw: Dictionary) -> Dictionary:
-	if chip_type != CHIP_CREW_VISION_LIMIT:
-		return raw.duplicate(true)
 	var out: Dictionary = {}
-	if raw.has("vision_radius_cells"):
-		var radius_v: Variant = raw["vision_radius_cells"]
-		if _is_finite_number(radius_v) and float(radius_v) >= 1.0 and float(radius_v) == floorf(float(radius_v)):
-			out["vision_radius_cells"] = int(radius_v)
-	if raw.has("fog_visual_intensity"):
-		var fog_v: Variant = raw["fog_visual_intensity"]
-		if _is_finite_number(fog_v) and float(fog_v) >= 0.0 and float(fog_v) <= 1.0:
-			out["fog_visual_intensity"] = float(fog_v)
-	if raw.has("same_compartment_always_visible") and raw["same_compartment_always_visible"] is bool:
-		out["same_compartment_always_visible"] = bool(raw["same_compartment_always_visible"])
+	match chip_type:
+		CHIP_CREW_VISION_LIMIT:
+			if raw.has("vision_radius_cells"):
+				var radius_v: Variant = raw["vision_radius_cells"]
+				if _is_finite_number(radius_v) and float(radius_v) >= 1.0 and float(radius_v) == floorf(float(radius_v)):
+					out["vision_radius_cells"] = int(radius_v)
+			if raw.has("fog_visual_intensity"):
+				var fog_v: Variant = raw["fog_visual_intensity"]
+				if _is_finite_number(fog_v) and float(fog_v) >= 0.0 and float(fog_v) <= 1.0:
+					out["fog_visual_intensity"] = float(fog_v)
+			if raw.has("same_compartment_always_visible") and raw["same_compartment_always_visible"] is bool:
+				out["same_compartment_always_visible"] = bool(raw["same_compartment_always_visible"])
+		CHIP_COLD_DECK_SLIP:
+			if raw.has("min_water_pct") and _is_finite_number(raw["min_water_pct"]):
+				var mw := float(raw["min_water_pct"])
+				if mw >= 0.0 and mw <= 100.0:
+					out["min_water_pct"] = mw
+			if raw.has("outer_edge_always_wet") and raw["outer_edge_always_wet"] is bool:
+				out["outer_edge_always_wet"] = bool(raw["outer_edge_always_wet"])
+			if raw.has("trigger_sec") and _is_finite_number(raw["trigger_sec"]) and float(raw["trigger_sec"]) > 0.0:
+				out["trigger_sec"] = float(raw["trigger_sec"])
+			if raw.has("stun_sec") and _is_finite_number(raw["stun_sec"]) and float(raw["stun_sec"]) > 0.0:
+				out["stun_sec"] = float(raw["stun_sec"])
+			if raw.has("cooldown_sec") and _is_finite_number(raw["cooldown_sec"]) and float(raw["cooldown_sec"]) >= 0.0:
+				out["cooldown_sec"] = float(raw["cooldown_sec"])
+		CHIP_PERIODIC_PUMP_IMPAIRMENT:
+			for key_str: String in ["kind", "label", "action_label"]:
+				if raw.has(key_str) and raw[key_str] is String and str(raw[key_str]).strip_edges() != "":
+					out[key_str] = str(raw[key_str]).strip_edges()
+			if raw.has("first_delay_sec") and _is_finite_number(raw["first_delay_sec"]) and float(raw["first_delay_sec"]) > 0.0:
+				out["first_delay_sec"] = float(raw["first_delay_sec"])
+			if raw.has("interval_sec") and _is_finite_number(raw["interval_sec"]) and float(raw["interval_sec"]) > 0.0:
+				out["interval_sec"] = float(raw["interval_sec"])
+			if raw.has("target_count") and _is_finite_number(raw["target_count"]):
+				var tc := float(raw["target_count"])
+				if tc >= 1.0 and tc == floorf(tc):
+					out["target_count"] = int(tc)
+			if raw.has("prefer_outer_edge") and raw["prefer_outer_edge"] is bool:
+				out["prefer_outer_edge"] = bool(raw["prefer_outer_edge"])
+			if raw.has("efficiency_penalty") and _is_finite_number(raw["efficiency_penalty"]):
+				var ep := float(raw["efficiency_penalty"])
+				if ep > 0.0 and ep <= 0.95:
+					out["efficiency_penalty"] = ep
+			if raw.has("duration_sec") and _is_finite_number(raw["duration_sec"]) and float(raw["duration_sec"]) > 0.0:
+				out["duration_sec"] = float(raw["duration_sec"])
+			if raw.has("clear_hold_sec") and _is_finite_number(raw["clear_hold_sec"]) and float(raw["clear_hold_sec"]) > 0.0:
+				out["clear_hold_sec"] = float(raw["clear_hold_sec"])
+			if raw.has("blocked_by_hull_guard") and raw["blocked_by_hull_guard"] is bool:
+				out["blocked_by_hull_guard"] = bool(raw["blocked_by_hull_guard"])
+			if raw.has("guard_traits") and _is_string_array(raw["guard_traits"]):
+				out["guard_traits"] = _normalize_string_array(raw["guard_traits"])
+			if raw.has("guard_zones") and _is_string_array(raw["guard_zones"]):
+				out["guard_zones"] = _normalize_string_array(raw["guard_zones"])
+			if raw.has("warning_lead_sec") and _is_finite_number(raw["warning_lead_sec"]) and float(raw["warning_lead_sec"]) >= 0.0:
+				out["warning_lead_sec"] = float(raw["warning_lead_sec"])
+			if raw.has("warning_text") and raw["warning_text"] is String:
+				out["warning_text"] = str(raw["warning_text"]).strip_edges()
+		CHIP_TIDE_DRAFT_PRESSURE:
+			if raw.has("sink_pressure_mult") and _is_finite_number(raw["sink_pressure_mult"]):
+				var sp := float(raw["sink_pressure_mult"])
+				if sp > 0.5 and sp <= 2.5:
+					out["sink_pressure_mult"] = sp
+		CHIP_ZONE_INFLOW_MODIFIER:
+			if raw.has("deck_index") and _is_finite_number(raw["deck_index"]):
+				var di := float(raw["deck_index"])
+				if di >= 0.0 and di == floorf(di):
+					out["deck_index"] = int(di)
+			if raw.has("leak_inflow_mult_add") and _is_finite_number(raw["leak_inflow_mult_add"]):
+				var la := float(raw["leak_inflow_mult_add"])
+				if la >= -0.5 and la <= 2.0:
+					out["leak_inflow_mult_add"] = la
+		_:
+			return raw.duplicate(true)
 	return out
 
 
@@ -386,6 +464,91 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 				"vision_radius_cells": int(radius_v),
 				"same_compartment_always_visible": bool(same_v),
 				"fog_visual_intensity": float(fog_v),
+			}
+		CHIP_COLD_DECK_SLIP:
+			var mw_v: Variant = p.get("min_water_pct", null)
+			var oe_v: Variant = p.get("outer_edge_always_wet", null)
+			var tr_v: Variant = p.get("trigger_sec", null)
+			var st_v: Variant = p.get("stun_sec", null)
+			var cd_v: Variant = p.get("cooldown_sec", null)
+			if not _is_finite_number(mw_v) or float(mw_v) < 0.0 or float(mw_v) > 100.0 \
+					or not (oe_v is bool) \
+					or not _is_finite_number(tr_v) or float(tr_v) <= 0.0 \
+					or not _is_finite_number(st_v) or float(st_v) <= 0.0 \
+					or not _is_finite_number(cd_v) or float(cd_v) < 0.0:
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 cold_deck_slip 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"min_water_pct": float(mw_v),
+				"outer_edge_always_wet": bool(oe_v),
+				"trigger_sec": float(tr_v),
+				"stun_sec": float(st_v),
+				"cooldown_sec": float(cd_v),
+			}
+		CHIP_PERIODIC_PUMP_IMPAIRMENT:
+			var kind_s: String = str(p.get("kind", "")).strip_edges()
+			var label_s: String = str(p.get("label", "")).strip_edges()
+			var action_s: String = str(p.get("action_label", "")).strip_edges()
+			var first_d_v: Variant = p.get("first_delay_sec", null)
+			var interval_v2: Variant = p.get("interval_sec", null)
+			var count_v2: Variant = p.get("target_count", null)
+			var prefer_v: Variant = p.get("prefer_outer_edge", true)
+			var pen_v: Variant = p.get("efficiency_penalty", null)
+			var dur_v: Variant = p.get("duration_sec", null)
+			var clear_v: Variant = p.get("clear_hold_sec", null)
+			var blocked_v: Variant = p.get("blocked_by_hull_guard", false)
+			var gt_v: Variant = p.get("guard_traits", [])
+			var gz_v: Variant = p.get("guard_zones", [])
+			var lead_p_v: Variant = p.get("warning_lead_sec", 0.0)
+			var valid_count: bool = _is_finite_number(count_v2) and float(count_v2) >= 1.0 and float(count_v2) == floorf(float(count_v2))
+			var valid_pen: bool = _is_finite_number(pen_v) and float(pen_v) > 0.0 and float(pen_v) <= 0.95
+			if kind_s == "" or label_s == "" or action_s == "" \
+					or not _is_finite_number(first_d_v) or float(first_d_v) <= 0.0 \
+					or not _is_finite_number(interval_v2) or float(interval_v2) <= 0.0 \
+					or not valid_count or not (prefer_v is bool) \
+					or not valid_pen \
+					or not _is_finite_number(dur_v) or float(dur_v) <= 0.0 \
+					or not _is_finite_number(clear_v) or float(clear_v) <= 0.0 \
+					or not (blocked_v is bool) \
+					or not _is_string_array(gt_v) or not _is_string_array(gz_v) \
+					or not _is_finite_number(lead_p_v) or float(lead_p_v) < 0.0:
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 periodic_pump_impairment 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"kind": kind_s,
+				"label": label_s,
+				"action_label": action_s,
+				"first_delay_sec": float(first_d_v),
+				"interval_sec": float(interval_v2),
+				"target_count": int(count_v2),
+				"prefer_outer_edge": bool(prefer_v),
+				"efficiency_penalty": float(pen_v),
+				"duration_sec": float(dur_v),
+				"clear_hold_sec": float(clear_v),
+				"blocked_by_hull_guard": bool(blocked_v),
+				"guard_traits": _normalize_string_array(gt_v),
+				"guard_zones": _normalize_string_array(gz_v),
+				"warning_lead_sec": float(lead_p_v),
+				"warning_text": str(p.get("warning_text", "")).strip_edges(),
+			}
+		CHIP_TIDE_DRAFT_PRESSURE:
+			var sp_v: Variant = p.get("sink_pressure_mult", null)
+			if not _is_finite_number(sp_v) or float(sp_v) <= 0.5 or float(sp_v) > 2.5:
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 tide_draft_pressure 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"sink_pressure_mult": float(sp_v),
+			}
+		CHIP_ZONE_INFLOW_MODIFIER:
+			var deck_v: Variant = p.get("deck_index", null)
+			var add_v: Variant = p.get("leak_inflow_mult_add", null)
+			if not _is_finite_number(deck_v) or float(deck_v) < 0.0 or float(deck_v) != floorf(float(deck_v)) \
+					or not _is_finite_number(add_v) or float(add_v) < -0.5 or float(add_v) > 2.0:
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 zone_inflow_modifier 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"deck_index": int(deck_v),
+				"leak_inflow_mult_add": float(add_v),
 			}
 
 	return {
