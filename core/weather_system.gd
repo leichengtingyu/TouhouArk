@@ -215,10 +215,11 @@ func get_active_secondary_ids() -> Array[StringName]:
 ## 通用只读查询：当前生效的同伴自主视野限制（由 crew_vision_limit 芯片驱动，零具体天气 ID）。
 func get_crew_vision_limit() -> Dictionary:
 	if not _is_active:
-		return {"active": false, "radius_cells": 0, "same_compartment_always_visible": true}
+		return {"active": false, "radius_cells": 0, "same_compartment_always_visible": true, "hide_distant_indicators": false}
 	var found := false
 	var radius := 0
 	var same_always := false
+	var hide_ind := false
 	var fog := 0.0
 	for card: Dictionary in get_active_effective_cards():
 		for chip_var: Variant in (card.get("chips", []) as Array):
@@ -234,10 +235,17 @@ func get_crew_vision_limit() -> Dictionary:
 			found = true
 			radius = maxi(radius, r)
 			same_always = same_always or bool(p.get("same_compartment_always_visible", true))
+			hide_ind = hide_ind or bool(p.get("hide_distant_indicators", false))
 			fog = maxf(fog, clampf(float(p.get("fog_visual_intensity", 0.0)), 0.0, 1.0))
 	if not found:
-		return {"active": false, "radius_cells": 0, "same_compartment_always_visible": true}
-	return {"active": true, "radius_cells": radius, "same_compartment_always_visible": same_always, "fog_visual_intensity": fog}
+		return {"active": false, "radius_cells": 0, "same_compartment_always_visible": true, "hide_distant_indicators": false}
+	return {
+		"active": true,
+		"radius_cells": radius,
+		"same_compartment_always_visible": same_always,
+		"fog_visual_intensity": fog,
+		"hide_distant_indicators": hide_ind,
+	}
 
 
 ## 通用只读查询：当前生效的浓雾视觉强度（未激活或无雾芯片返回 0.0）。
@@ -280,6 +288,7 @@ func get_cold_deck_slip_config() -> Dictionary:
 	var out: Dictionary = {
 		"active": false, "min_water_pct": 0.0, "outer_edge_always_wet": false,
 		"trigger_sec": 0.0, "stun_sec": 0.0, "cooldown_sec": 0.0,
+		"chill_move_mult_add": 0.0, "chill_repair_sec_mult_add": 0.0,
 	}
 	if not _is_active:
 		return out
@@ -301,6 +310,8 @@ func get_cold_deck_slip_config() -> Dictionary:
 				"trigger_sec": trig,
 				"stun_sec": maxf(float(p.get("stun_sec", 0.0)), 0.0),
 				"cooldown_sec": maxf(float(p.get("cooldown_sec", 0.0)), 0.0),
+				"chill_move_mult_add": clampf(float(p.get("chill_move_mult_add", 0.0)), -0.60, 0.0),
+				"chill_repair_sec_mult_add": clampf(float(p.get("chill_repair_sec_mult_add", 0.0)), 0.0, 1.0),
 			}
 	return out
 
@@ -718,6 +729,11 @@ func activate_night(day: int = -1) -> bool:
 				_activate_chip(_active_secondary_id, sidx, sv as Dictionary, true, "secondary", false)
 		_refresh_all_predictions()
 
+	if _flood != null:
+		_flood.set_weather_deck_chill(get_cold_deck_slip_config())
+	if _hazards != null and _hazards.has_method("set_compound_spawn_rate_mult"):
+		_hazards.call("set_compound_spawn_rate_mult", 1.15 if is_compound_active() else 1.0)
+
 	EventBus.weather_state_changed.emit(true, _active_card_id, primary_eff.duplicate(true))
 	return true
 
@@ -753,6 +769,9 @@ func deactivate_night() -> void:
 	_clear_applied_effects()
 	if _flood != null:
 		_flood.set_weather_power_trip_cap_pct(0.0)
+		_flood.clear_weather_deck_chill()
+	if _hazards != null and _hazards.has_method("set_compound_spawn_rate_mult"):
+		_hazards.call("set_compound_spawn_rate_mult", 1.0)
 	_chip_runtimes.clear()
 	_is_active = false
 	_active_card_id = &""
@@ -1017,13 +1036,19 @@ func _execute_periodic_chip(chip_type: String, params: Dictionary, role: String 
 					float(params.get("clear_hold_sec", 1.5)),
 					bool(params.get("blocked_by_hull_guard", false)),
 					params.get("guard_traits", []) as Array,
-					params.get("guard_zones", []) as Array
+					params.get("guard_zones", []) as Array,
+					float(params.get("impact_surge_pct", 0.0)),
+					float(params.get("bail_rate_penalty", 0.0))
 				)
 				if bool(res.get("applied", false)):
 					applied_n += 1
 					target_arr.append([cell.x, cell.y])
 				elif bool(res.get("blocked", false)):
 					blocked_n += 1
+					var gname: String = str(res.get("guard_name", "")).strip_edges()
+					if gname == "":
+						gname = "防护设施"
+					EventBus.event_toast.emit("%s挡下袭来残骸" % gname, &"weather_pump_guard_block")
 			_last_exec_stats = {"executed": applied_n, "spawned": applied_n, "blocked": blocked_n, "targets": target_arr}
 			return applied_n
 		WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE:
@@ -1299,6 +1324,23 @@ func get_structured_warnings() -> Array[Dictionary]:
 			wl["description"] = "该舱当前水位偏高（%.0f%%），存在真实局部险情" % comp.level
 			out.append(wl)
 
+	# 复合灾夜且浓雾隐藏远距指标时：隐藏精确格坐标，仅报粗略方位。
+	var grid: GridModel = _flood.get_grid() if _flood != null else null
+	if compound_mode and bool(get_crew_vision_limit().get("hide_distant_indicators", false)) and grid != null:
+		var mid_x: float = float(grid.width) * 0.5
+		for w_idx: int in range(out.size()):
+			var wd: Dictionary = out[w_idx]
+			var tc: Vector2i = wd.get("target_cell", Vector2i(-1, -1))
+			var bearing := "左舷区域"
+			if tc.y >= 0 and grid.deck_index(tc.y) >= 2:
+				bearing = "高层甲板"
+			elif tc.x >= int(mid_x):
+				bearing = "右舷区域"
+			wd["location_label"] = bearing
+			wd["cells"] = []
+			wd["fog_masked_bearing"] = true
+			out[w_idx] = wd
+
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var ar := float(a.get("remaining_sec", 0.0))
 		var br := float(b.get("remaining_sec", 0.0))
@@ -1471,6 +1513,10 @@ func get_compound_tooltip_text() -> String:
 					lines.append("  吃水压舱 ×%.2f" % float(p.get("sink_pressure_mult", 1.0)))
 				WeatherCardRegistry.CHIP_ZONE_INFLOW_MODIFIER:
 					lines.append("  第 %d 层破洞进水 %+d%%" % [int(p.get("deck_index", 0)) + 1, int(roundf(float(p.get("leak_inflow_mult_add", 0.0)) * 100.0))])
+	if is_compound_active():
+		lines.append("复合激化：危机刷新频率 +15%")
+		if bool(get_crew_vision_limit().get("hide_distant_indicators", false)):
+			lines.append("盲潮暗袭：空间预警仅报大致方位")
 	lines.append("跨类冲击最小间隔 %d 秒；活动危机严格不超过当前并发上限。" % int(roundf(float(_compound_policy().get("min_impact_gap_sec", 6.0)))))
 	return "\n".join(lines)
 

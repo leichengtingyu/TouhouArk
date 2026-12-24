@@ -367,8 +367,8 @@ func _test_solo_opening_ramp_marisa_and_captain_reset() -> void:
 	var sanae_card: Dictionary = ConfigLoader.load_dict("res://data/crew/sanae.json")
 	_check(is_equal_approx(float(marisa_card.stats.get("repair_rate_mult", 0.0)), 0.78)
 		and is_equal_approx(float(marisa_card.stats.get("repair_rate_mult", 0.0)), float(cirno_card.stats.get("repair_rate_mult", -1.0)))
-		and is_equal_approx(float(sanae_card.stats.get("repair_rate_mult", 0.0)), 0.82),
-		"marisa repair_rate_mult == 0.78 (cirno parity), sanae stays 0.82")
+		and is_equal_approx(float(sanae_card.stats.get("repair_rate_mult", 0.0)), 0.96),
+		"marisa repair_rate_mult == 0.78 (cirno parity), sanae stays 0.96")
 	g1.free()
 
 	var cap_ids: Array[StringName] = [&"sanae", &"marisa", &"reisen"]
@@ -414,14 +414,15 @@ func _test_solo_opening_ramp_marisa_and_captain_reset() -> void:
 		if positioned:
 			var duration_expected: float = CrewTraits.reset_seconds(p.form_traits, p.get_grid_cell(), flood, float(flood.get_value("breaker_reset_hold_sec")))
 			var target_dur: float = 1.2 / 1.12 if cid == &"reisen" else 1.2
+			var card_reset_expected: float = 1.8 if cid == &"sanae" else 2.4
 			var prog_before: float = float(flood._breaker_progress)
 			var handled: bool = p.execute_prioritized_interact(0.12)
 			var prog_after: float = float(flood._breaker_progress)
 			_check(is_equal_approx(duration_expected, target_dur)
 				and absf((prog_after - prog_before) - 0.12 / target_dur) < 0.0005
-				and float(p._crew_stats.get("breaker_reset_sec", 0.0)) == 2.4
+				and is_equal_approx(float(p._crew_stats.get("breaker_reset_sec", 0.0)), card_reset_expected)
 				and (cid != &"marisa" or is_equal_approx(float(p._crew_stats.get("repair_rate_mult", 0.0)), 0.78)),
-				"captain %s manual reset uses 1.20s base (duration %.4fs) while card breaker_reset_sec stays 2.40" % [String(cid), duration_expected])
+				"captain %s manual reset uses 1.20s base (duration %.4fs) while card breaker_reset_sec stays %.2f" % [String(cid), duration_expected, card_reset_expected])
 			var faults_before: int = flood.get_fault_cells().size()
 			p.execute_prioritized_interact(duration_expected)
 			_check(flood.get_fault_cells().size() < faults_before, "captain %s completes manual reset" % String(cid))
@@ -439,11 +440,12 @@ func _test_solo_opening_ramp_marisa_and_captain_reset() -> void:
 			ai_bases_ok = false
 			continue
 		var comp: CrewSystem.CompanionState = gai._crew.get_companion(aid)
-		if comp == null or not is_equal_approx(comp.get_breaker_reset_sec(), 2.4):
+		var ai_reset_expected: float = 1.8 if aid == &"sanae" else 2.4
+		if comp == null or not is_equal_approx(comp.get_breaker_reset_sec(), ai_reset_expected):
 			ai_bases_ok = false
 		elif aid == &"reisen" and absf(CrewTraits.reset_seconds(comp.trait_runtime, comp.cell, gai._flood, comp.get_breaker_reset_sec()) - 2.4 / 1.12) > 0.0001:
 			ai_bases_ok = false
-	_check(ai_bases_ok, "same characters as AI companions keep card breaker_reset_sec = 2.40s base")
+	_check(ai_bases_ok, "same characters as AI companions keep card breaker_reset_sec base (sanae 1.80s / others 2.40s)")
 	gai.free()
 
 

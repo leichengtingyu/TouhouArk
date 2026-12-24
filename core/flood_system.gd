@@ -239,6 +239,8 @@ var _zone_inflow_sources: Array[StringName] = []
 var _zone_passive_seepage_sources: Dictionary = {}
 ## 天气分区水泵效率修饰来源（zone_pump_efficiency_modifier），离夜统一清理。
 var _zone_pump_eff_sources: Array[StringName] = []
+## 寒潮湿滑/冻僵局部属性修正（cold_deck_slip 驱动，离夜统一清理，零改 crew_traits.gd）。
+var _weather_deck_chill: Dictionary = {}
 ## 已注册家具被动修饰器元数据（block_id -> Array[Dictionary]）与当前生效 source_id 跟踪。
 var _furniture_specs: Dictionary = {}
 var _furniture_stat_sources: Array[StringName] = []
@@ -1873,6 +1875,11 @@ func trip_source(cell: Vector2i) -> bool:
 
 
 ## 按原格子比例把旧分舱的水量迁到新分舱：水量既不凭空消失也不翻倍。
+## 只读查询：网格模型引用（供天气等只读系统做方位判断，不暴露写接口）。
+func get_grid() -> GridModel:
+	return _grid
+
+
 func get_compartments() -> Array[Compartment]:
 	return _compartments
 
@@ -2368,6 +2375,28 @@ func refresh_owner_passives() -> void:
 	flush_power_distribution_if_dirty()
 
 
+## 寒潮湿滑/冻僵局部属性修正（cold_deck_slip 驱动，离夜统一清理，零改 crew_traits.gd）。
+func set_weather_deck_chill(cfg: Dictionary) -> void:
+	if cfg.is_empty() or not bool(cfg.get("active", false)):
+		clear_weather_deck_chill()
+		return
+	_weather_deck_chill = {
+		"active": true,
+		"min_water_pct": clampf(float(cfg.get("min_water_pct", 0.0)), 0.0, 100.0),
+		"outer_edge_always_wet": bool(cfg.get("outer_edge_always_wet", false)),
+		"chill_move_mult_add": clampf(float(cfg.get("chill_move_mult_add", 0.0)), -0.60, 0.0),
+		"chill_repair_sec_mult_add": clampf(float(cfg.get("chill_repair_sec_mult_add", 0.0)), 0.0, 1.0),
+	}
+
+
+func clear_weather_deck_chill() -> void:
+	_weather_deck_chill.clear()
+
+
+func get_weather_deck_chill() -> Dictionary:
+	return _weather_deck_chill.duplicate(true)
+
+
 ## 三层属性求值：全船 stat -> 楼层 stat@deck:<idx> -> 分舱 stat:<room_id>。
 ## 无有效楼层跳过楼层层；无分舱仍保留楼层层；WINDOW 分舱解析保持原逻辑；不同作用域不复制到同一 stat_key。
 func local_stat(cell: Vector2i, stat: String, base: float) -> float:
@@ -2379,9 +2408,17 @@ func local_stat(cell: Vector2i, stat: String, base: float) -> float:
 	var room := get_compartment_at(cell)
 	if room == null and _grid != null and _grid.get_cell_type(cell) == GridModel.CellType.WINDOW:
 		room = _resolve_window_compartment(cell)
-	if room == null:
-		return value
-	return _stat_modifiers.evaluate(value, StringName("%s:%d" % [stat, room.id]))
+	if room != null:
+		value = _stat_modifiers.evaluate(value, StringName("%s:%d" % [stat, room.id]))
+	if _phase == GameCycle.Phase.NIGHT and bool(_weather_deck_chill.get("active", false)) and not is_flood_immune(cell):
+		var outer_hit: bool = bool(_weather_deck_chill.get("outer_edge_always_wet", false)) and (is_outer_edge_cell(cell) or (room != null and is_outer_edge_compartment(room.id)))
+		var water_hit: bool = room != null and room.level >= float(_weather_deck_chill.get("min_water_pct", 0.0))
+		if outer_hit or water_hit:
+			if stat == "crew.move_speed":
+				value *= (1.0 + float(_weather_deck_chill.get("chill_move_mult_add", 0.0)))
+			elif stat == "hazard.repair_seconds":
+				value *= (1.0 + float(_weather_deck_chill.get("chill_repair_sec_mult_add", 0.0)))
+	return value
 
 
 ## 通用静态条件校验：仅支持 same_floor_trait_count_gte。
@@ -3014,7 +3051,60 @@ func _reapply_pump_impairments_after_rebuild() -> void:
 		set_compartment_pump_modifier(comp.id, src_id, -float(entry.get("efficiency_penalty", 0.0)), -1.0)
 
 
-## 触发一次水泵软故障（结霜/缠藻）。返回 {applied, blocked, cell, reason, label, action_label}。
+func _resolve_guard_trait_name(comp: Compartment, guard_traits: Array) -> String:
+	if comp == null or guard_traits.is_empty() or _grid == null:
+		return ""
+	for c: Vector2i in comp.cells:
+		for occ: GridModel.Occupant in _grid.get_occupants_at(c):
+			for trait_var: Variant in guard_traits:
+				var trait_name := str(trait_var)
+				if trait_name != "" and _has_device_trait(occ, trait_name):
+					var def: BlockDefinition = _grid.block_rules.get(occ.block_type) as BlockDefinition
+					if def != null:
+						var sn: String = str(def.short_name).strip_edges()
+						if sn != "":
+							return sn
+						var dn: String = str(def.display_name).strip_edges()
+						if dn != "":
+							return dn
+					return "防护设施"
+	return ""
+
+
+func _resolve_guard_zone_name(comp: Compartment, guard_zones: Array) -> String:
+	if comp == null or guard_zones.is_empty():
+		return ""
+	var phys: ShipPhysics = get_ship_physics()
+	if phys == null or _grid == null:
+		return ""
+	var sides: Array = phys.get_compartment_outer_sides(comp.id)
+	for zone_var: Variant in guard_zones:
+		var zone := str(zone_var)
+		if zone == "":
+			continue
+		var hit_zone: bool = false
+		if sides.is_empty():
+			hit_zone = phys.has_external_mount_with_zone(zone, "")
+		else:
+			for side_var: Variant in sides:
+				if phys.has_external_mount_with_zone(zone, str(side_var)):
+					hit_zone = true
+					break
+		if hit_zone:
+			for occ: GridModel.Occupant in _grid.get_all_occupants():
+				var def: BlockDefinition = _grid.block_rules.get(occ.block_type) as BlockDefinition
+				if def != null and str(def.placement_zone) == zone:
+					var sn: String = str(def.short_name).strip_edges()
+					if sn != "":
+						return sn
+					var dn: String = str(def.display_name).strip_edges()
+					if dn != "":
+						return dn
+			return "外挂防护"
+	return ""
+
+
+## 触发一次水泵软故障（结霜/缠藻）。返回 {applied, blocked, cell, guard_name, reason, label, action_label}。
 func apply_pump_impairment(
 	cell: Vector2i,
 	kind: String = "",
@@ -3025,11 +3115,13 @@ func apply_pump_impairment(
 	clear_hold_sec: float = 1.5,
 	blocked_by_hull_guard: bool = false,
 	guard_traits: Array = [],
-	guard_zones: Array = []
+	guard_zones: Array = [],
+	impact_surge_pct: float = 0.0,
+	bail_rate_penalty: float = 0.0
 ) -> Dictionary:
 	var out: Dictionary = {
 		"applied": false, "blocked": false, "cell": cell, "compartment_id": -1,
-		"reason": "", "label": label, "action_label": action_label,
+		"guard_name": "", "reason": "", "label": label, "action_label": action_label,
 	}
 	if _grid == null or not _effective_pump_cells.has(cell):
 		out["reason"] = "not_effective_pump"
@@ -3040,14 +3132,16 @@ func apply_pump_impairment(
 		return out
 	out["compartment_id"] = comp.id
 	if blocked_by_hull_guard:
-		var guard_hit: bool = _has_guard_trait_in_compartment(comp, guard_traits) \
-				or _has_guard_zone_for_compartment(comp, guard_zones)
-		if guard_hit:
-			EventBus.event_toast.emit("防撞防护成功格挡！水泵无损运转", &"weather_pump_guard_block")
+		var guard_name: String = _resolve_guard_trait_name(comp, guard_traits)
+		if guard_name == "":
+			guard_name = _resolve_guard_zone_name(comp, guard_zones)
+		if guard_name != "":
 			out["blocked"] = true
+			out["guard_name"] = guard_name
 			out["reason"] = "hull_guard"
 			return out
-	var penalty: float = clampf(efficiency_penalty, 0.0, 0.95)
+	var penalty: float = clampf(efficiency_penalty, 0.0, 1.0)
+	var bail_pen: float = clampf(bail_rate_penalty, 0.0, 0.80)
 	var src_id: StringName = _pump_impairment_source_id(cell)
 	var entry: Dictionary = {}
 	if _pump_impairments.has(cell):
@@ -3058,6 +3152,7 @@ func apply_pump_impairment(
 	entry["label"] = label
 	entry["action_label"] = action_label
 	entry["efficiency_penalty"] = penalty
+	entry["bail_rate_penalty"] = bail_pen
 	entry["remaining_sec"] = maxf(duration_sec, 0.0)
 	entry["clear_hold_sec"] = maxf(clear_hold_sec, 0.05)
 	entry["compartment_id"] = comp.id
@@ -3067,9 +3162,23 @@ func apply_pump_impairment(
 	_pump_impairments[cell] = entry
 	if penalty > 0.0:
 		set_compartment_pump_modifier(comp.id, src_id, -penalty, -1.0)
+	if impact_surge_pct > 0.0:
+		var surge_vol: float = VOL_PER_PCT * clampf(impact_surge_pct, 0.0, 30.0) * clampf(float(comp.total_columns) / 4.0, 0.5, 2.0)
+		_add_inflow(comp, surge_vol)
 	out["applied"] = true
 	out["reason"] = "applied"
 	return out
+
+
+func _get_compartment_bail_penalty_mult(compartment_id: int) -> float:
+	if _pump_impairments.is_empty():
+		return 1.0
+	var max_pen: float = 0.0
+	for entry_var: Variant in _pump_impairments.values():
+		var entry: Dictionary = entry_var as Dictionary
+		if int(entry.get("compartment_id", -1)) == compartment_id:
+			max_pen = maxf(max_pen, clampf(float(entry.get("bail_rate_penalty", 0.0)), 0.0, 0.80))
+	return clampf(1.0 - max_pen, 0.2, 1.0)
 
 
 func has_impaired_pump() -> bool:
@@ -3771,7 +3880,7 @@ func manual_bail(cell: Vector2i, delta: float, rate_mult: float = 1.0) -> bool:
 	if delta <= 0.0 or rate_mult <= 0.0 or not can_bail_at(cell):
 		return false
 	var compartment: Compartment = get_compartment_at(cell)
-	var mult := clampf(rate_mult, MIN_BAIL_MULT, MAX_BAIL_MULT)
+	var mult := clampf(rate_mult * _get_compartment_bail_penalty_mult(compartment.id), MIN_BAIL_MULT, MAX_BAIL_MULT)
 	var q_vol: float = VOL_PER_PCT * get_value("manual_bail_rate") * mult
 	_last_manual_bail_vol = _remove_settled_volume(compartment, q_vol * delta, cell)
 	_record_drain_ledger("captain_drained", compartment.id, _last_manual_bail_vol)
@@ -3798,7 +3907,7 @@ func crew_bail(cell: Vector2i, delta: float, rate_mult: float = 1.0) -> bool:
 	if delta <= 0.0 or rate_mult <= 0.0 or not can_bail_at(cell):
 		return false
 	var compartment: Compartment = get_compartment_at(cell)
-	var mult := clampf(rate_mult, MIN_BAIL_MULT, MAX_BAIL_MULT)
+	var mult := clampf(rate_mult * _get_compartment_bail_penalty_mult(compartment.id), MIN_BAIL_MULT, MAX_BAIL_MULT)
 	var q_vol: float = VOL_PER_PCT * get_value("manual_bail_rate") * mult
 	_last_crew_bail_vol = _remove_settled_volume(compartment, q_vol * delta, cell)
 	_record_drain_ledger("crew_drained", compartment.id, _last_crew_bail_vol)
@@ -4443,7 +4552,7 @@ func advance(delta: float) -> void:
 			for compartment: Compartment in _compartments:
 				var seep_rate: float = get_zone_passive_seepage_rate(compartment.id)
 				if seep_rate > 0.0:
-					_add_inflow(compartment, seep_rate * delta)
+					_add_inflow(compartment, seep_rate * (float(maxi(compartment.total_columns, 1)) / 4.0) * delta)
 					changed = true
 
 	if _check_breaker_trip():

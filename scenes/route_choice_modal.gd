@@ -211,7 +211,7 @@ func open_modal(view: Dictionary, locked: bool) -> void:
 	var w_role: String = str(view.get("route_subtitle", ""))
 	_risky_title.text = "险道捷径 · %s" % route_name if route_name != "" else "险道捷径"
 	var desc_lines: PackedStringArray = PackedStringArray()
-	desc_lines.append("目标灾害：%s%s" % [w_name, (" · " + w_tag) if w_tag != "" else ""])
+	desc_lines.append("目标灾害：%s" % w_name)
 	if w_desc != "":
 		desc_lines.append(w_desc)
 	if w_role != "":

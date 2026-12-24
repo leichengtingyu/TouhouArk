@@ -278,6 +278,8 @@ static func _sanitize_chip_override_params(chip_type: String, raw: Dictionary) -
 					out["fog_visual_intensity"] = float(fog_v)
 			if raw.has("same_compartment_always_visible") and raw["same_compartment_always_visible"] is bool:
 				out["same_compartment_always_visible"] = bool(raw["same_compartment_always_visible"])
+			if raw.has("hide_distant_indicators") and raw["hide_distant_indicators"] is bool:
+				out["hide_distant_indicators"] = bool(raw["hide_distant_indicators"])
 		CHIP_COLD_DECK_SLIP:
 			if raw.has("min_water_pct") and _is_finite_number(raw["min_water_pct"]):
 				var mw := float(raw["min_water_pct"])
@@ -291,6 +293,14 @@ static func _sanitize_chip_override_params(chip_type: String, raw: Dictionary) -
 				out["stun_sec"] = float(raw["stun_sec"])
 			if raw.has("cooldown_sec") and _is_finite_number(raw["cooldown_sec"]) and float(raw["cooldown_sec"]) >= 0.0:
 				out["cooldown_sec"] = float(raw["cooldown_sec"])
+			if raw.has("chill_move_mult_add") and _is_finite_number(raw["chill_move_mult_add"]):
+				var cm := float(raw["chill_move_mult_add"])
+				if cm >= -0.60 and cm <= 0.0:
+					out["chill_move_mult_add"] = cm
+			if raw.has("chill_repair_sec_mult_add") and _is_finite_number(raw["chill_repair_sec_mult_add"]):
+				var cr := float(raw["chill_repair_sec_mult_add"])
+				if cr >= 0.0 and cr <= 1.0:
+					out["chill_repair_sec_mult_add"] = cr
 		CHIP_PERIODIC_PUMP_IMPAIRMENT:
 			for key_str: String in ["kind", "label", "action_label"]:
 				if raw.has(key_str) and raw[key_str] is String and str(raw[key_str]).strip_edges() != "":
@@ -307,12 +317,20 @@ static func _sanitize_chip_override_params(chip_type: String, raw: Dictionary) -
 				out["prefer_outer_edge"] = bool(raw["prefer_outer_edge"])
 			if raw.has("efficiency_penalty") and _is_finite_number(raw["efficiency_penalty"]):
 				var ep := float(raw["efficiency_penalty"])
-				if ep > 0.0 and ep <= 0.95:
+				if ep > 0.0 and ep <= 1.0:
 					out["efficiency_penalty"] = ep
 			if raw.has("duration_sec") and _is_finite_number(raw["duration_sec"]) and float(raw["duration_sec"]) > 0.0:
 				out["duration_sec"] = float(raw["duration_sec"])
 			if raw.has("clear_hold_sec") and _is_finite_number(raw["clear_hold_sec"]) and float(raw["clear_hold_sec"]) > 0.0:
 				out["clear_hold_sec"] = float(raw["clear_hold_sec"])
+			if raw.has("impact_surge_pct") and _is_finite_number(raw["impact_surge_pct"]):
+				var isp := float(raw["impact_surge_pct"])
+				if isp >= 0.0 and isp <= 30.0:
+					out["impact_surge_pct"] = isp
+			if raw.has("bail_rate_penalty") and _is_finite_number(raw["bail_rate_penalty"]):
+				var brp := float(raw["bail_rate_penalty"])
+				if brp >= 0.0 and brp <= 0.80:
+					out["bail_rate_penalty"] = brp
 			if raw.has("blocked_by_hull_guard") and raw["blocked_by_hull_guard"] is bool:
 				out["blocked_by_hull_guard"] = bool(raw["blocked_by_hull_guard"])
 			if raw.has("guard_traits") and _is_string_array(raw["guard_traits"]):
@@ -477,16 +495,19 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 			var radius_v: Variant = p.get("vision_radius_cells", null)
 			var fog_v: Variant = p.get("fog_visual_intensity", null)
 			var same_v: Variant = p.get("same_compartment_always_visible", true)
+			var hide_ind_v: Variant = p.get("hide_distant_indicators", false)
 			if not _is_finite_number(radius_v) or float(radius_v) < 1.0 \
 					or float(radius_v) != floorf(float(radius_v)) \
 					or not _is_finite_number(fog_v) or float(fog_v) < 0.0 or float(fog_v) > 1.0 \
-					or not (same_v is bool):
+					or not (same_v is bool) \
+					or not (hide_ind_v is bool):
 				push_warning("WeatherCardRegistry: 天气卡 %s 的 crew_vision_limit 参数非法，已剔除" % card_id)
 				return {}
 			norm_params = {
 				"vision_radius_cells": int(radius_v),
 				"same_compartment_always_visible": bool(same_v),
 				"fog_visual_intensity": float(fog_v),
+				"hide_distant_indicators": bool(hide_ind_v),
 			}
 		CHIP_COLD_DECK_SLIP:
 			var mw_v: Variant = p.get("min_water_pct", null)
@@ -494,11 +515,15 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 			var tr_v: Variant = p.get("trigger_sec", null)
 			var st_v: Variant = p.get("stun_sec", null)
 			var cd_v: Variant = p.get("cooldown_sec", null)
+			var cm_v: Variant = p.get("chill_move_mult_add", 0.0)
+			var cr_v: Variant = p.get("chill_repair_sec_mult_add", 0.0)
 			if not _is_finite_number(mw_v) or float(mw_v) < 0.0 or float(mw_v) > 100.0 \
 					or not (oe_v is bool) \
 					or not _is_finite_number(tr_v) or float(tr_v) <= 0.0 \
 					or not _is_finite_number(st_v) or float(st_v) <= 0.0 \
-					or not _is_finite_number(cd_v) or float(cd_v) < 0.0:
+					or not _is_finite_number(cd_v) or float(cd_v) < 0.0 \
+					or not _is_finite_number(cm_v) or float(cm_v) < -0.60 or float(cm_v) > 0.0 \
+					or not _is_finite_number(cr_v) or float(cr_v) < 0.0 or float(cr_v) > 1.0:
 				push_warning("WeatherCardRegistry: 天气卡 %s 的 cold_deck_slip 参数非法，已剔除" % card_id)
 				return {}
 			norm_params = {
@@ -507,6 +532,8 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 				"trigger_sec": float(tr_v),
 				"stun_sec": float(st_v),
 				"cooldown_sec": float(cd_v),
+				"chill_move_mult_add": float(cm_v),
+				"chill_repair_sec_mult_add": float(cr_v),
 			}
 		CHIP_PERIODIC_PUMP_IMPAIRMENT:
 			var kind_s: String = str(p.get("kind", "")).strip_edges()
@@ -519,17 +546,21 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 			var pen_v: Variant = p.get("efficiency_penalty", null)
 			var dur_v: Variant = p.get("duration_sec", null)
 			var clear_v: Variant = p.get("clear_hold_sec", null)
+			var isp_v: Variant = p.get("impact_surge_pct", 0.0)
+			var brp_v: Variant = p.get("bail_rate_penalty", 0.0)
 			var blocked_v: Variant = p.get("blocked_by_hull_guard", false)
 			var gt_v: Variant = p.get("guard_traits", [])
 			var gz_v: Variant = p.get("guard_zones", [])
 			var lead_p_v: Variant = p.get("warning_lead_sec", 0.0)
 			var valid_count: bool = _is_finite_number(count_v2) and float(count_v2) >= 1.0 and float(count_v2) == floorf(float(count_v2))
-			var valid_pen: bool = _is_finite_number(pen_v) and float(pen_v) > 0.0 and float(pen_v) <= 0.95
+			var valid_pen: bool = _is_finite_number(pen_v) and float(pen_v) > 0.0 and float(pen_v) <= 1.0
+			var valid_isp: bool = _is_finite_number(isp_v) and float(isp_v) >= 0.0 and float(isp_v) <= 30.0
+			var valid_brp: bool = _is_finite_number(brp_v) and float(brp_v) >= 0.0 and float(brp_v) <= 0.80
 			if kind_s == "" or label_s == "" or action_s == "" \
 					or not _is_finite_number(first_d_v) or float(first_d_v) <= 0.0 \
 					or not _is_finite_number(interval_v2) or float(interval_v2) <= 0.0 \
 					or not valid_count or not (prefer_v is bool) \
-					or not valid_pen \
+					or not valid_pen or not valid_isp or not valid_brp \
 					or not _is_finite_number(dur_v) or float(dur_v) <= 0.0 \
 					or not _is_finite_number(clear_v) or float(clear_v) <= 0.0 \
 					or not (blocked_v is bool) \
@@ -549,6 +580,8 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 				"efficiency_penalty": float(pen_v),
 				"duration_sec": float(dur_v),
 				"clear_hold_sec": float(clear_v),
+				"impact_surge_pct": float(isp_v),
+				"bail_rate_penalty": float(brp_v),
 				"blocked_by_hull_guard": bool(blocked_v),
 				"guard_traits": _normalize_string_array(gt_v),
 				"guard_zones": _normalize_string_array(gz_v),

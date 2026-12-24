@@ -22,7 +22,7 @@ const FROZEN_SHA: Dictionary = {
 	"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
 	"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
 	"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-	"entities/hazards/hazard_manager.gd": "f5b63ed93ea2f70c7662486cb49f519dd9c0bacfb4a8aef38ff1f02f617aa6fd",
+	"entities/hazards/hazard_manager.gd": "ce07061e376688a4b32646aa701f21b13ac58ad0f73ad76477812e4b98e7329a",
 	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
 }
 
@@ -334,20 +334,24 @@ func _test_w_group() -> void:
 		and str(c0.get("type", "")) == "cold_deck_slip" and is_equal_approx(float(c0.params.min_water_pct), 20.0)
 		and bool(c0.params.outer_edge_always_wet) and is_equal_approx(float(c0.params.trigger_sec), 2.2)
 		and is_equal_approx(float(c0.params.stun_sec), 0.6) and is_equal_approx(float(c0.params.cooldown_sec), 3.0)
+		and is_equal_approx(float(c0.params.chill_move_mult_add), -0.25)
+		and is_equal_approx(float(c0.params.chill_repair_sec_mult_add), 0.35)
 		and str(c1.get("type", "")) == "periodic_pump_impairment" and str(c1.params.kind) == "frost"
-		and str(c1.params.label) == "结霜降效" and str(c1.params.action_label) == "敲冰"
+		and str(c1.params.label) == "结霜冻停" and str(c1.params.action_label) == "敲冰"
 		and is_equal_approx(float(c1.params.first_delay_sec), 9.0) and is_equal_approx(float(c1.params.interval_sec), 14.0)
 		and int(c1.params.target_count) == 1 and bool(c1.params.scale_target_with_pumps) and bool(c1.params.prefer_outer_edge)
-		and is_equal_approx(float(c1.params.efficiency_penalty), 0.50) and is_equal_approx(float(c1.params.duration_sec), 14.0)
+		and is_equal_approx(float(c1.params.efficiency_penalty), 1.0) and is_equal_approx(float(c1.params.duration_sec), 16.0)
 		and is_equal_approx(float(c1.params.clear_hold_sec), 1.5) and not bool(c1.params.blocked_by_hull_guard)
 		and (c1.params.guard_traits as Array).is_empty() and (c1.params.guard_zones as Array).is_empty()
-		and is_equal_approx(float(c1.params.warning_lead_sec), 5.0) and str(c1.params.warning_text) == "寒潮冻浪逼近！外缘水泵即将结霜")
+		and is_equal_approx(float(c1.params.warning_lead_sec), 5.0) and str(c1.params.warning_text) == "寒潮冻浪逼近！外缘水泵即将冻停")
 	check("W4 寒潮复合夜独享 pump_disruption 与参数覆写",
 		bool(cold.get("compound", {}).get("enabled", false))
 		and (cold.get("compound", {}).get("exclusive_tags", []) as Array).has("pump_disruption")
 		and is_equal_approx(float((cold_over.get("periodic_pump_impairment", {}) as Dictionary).get("interval_sec", 0.0)), 16.0)
-		and is_equal_approx(float((cold_over.get("periodic_pump_impairment", {}) as Dictionary).get("duration_sec", 0.0)), 12.0)
-		and is_equal_approx(float((cold_over.get("cold_deck_slip", {}) as Dictionary).get("trigger_sec", 0.0)), 2.5))
+		and is_equal_approx(float((cold_over.get("periodic_pump_impairment", {}) as Dictionary).get("duration_sec", 0.0)), 14.0)
+		and is_equal_approx(float((cold_over.get("cold_deck_slip", {}) as Dictionary).get("trigger_sec", 0.0)), 2.5)
+		and is_equal_approx(float((cold_over.get("cold_deck_slip", {}) as Dictionary).get("chill_move_mult_add", 0.0)), -0.20)
+		and is_equal_approx(float((cold_over.get("cold_deck_slip", {}) as Dictionary).get("chill_repair_sec_mult_add", 0.0)), 0.25))
 
 	var d0: Dictionary = (drift.get("chips", []) as Array)[0] as Dictionary
 	var drift_over: Dictionary = drift.get("compound", {}).get("chip_param_overrides", {}) as Dictionary
@@ -359,7 +363,8 @@ func _test_w_group() -> void:
 		and str(d0.params.label) == "缠藻堵转" and str(d0.params.action_label) == "清藻"
 		and is_equal_approx(float(d0.params.first_delay_sec), 9.0) and is_equal_approx(float(d0.params.interval_sec), 14.0)
 		and int(d0.params.target_count) == 1 and bool(d0.params.scale_target_with_pumps) and bool(d0.params.prefer_outer_edge)
-		and is_equal_approx(float(d0.params.efficiency_penalty), 0.75) and is_equal_approx(float(d0.params.duration_sec), 18.0)
+		and is_equal_approx(float(d0.params.efficiency_penalty), 0.90) and is_equal_approx(float(d0.params.duration_sec), 18.0)
+		and is_equal_approx(float(d0.params.impact_surge_pct), 12.0) and is_equal_approx(float(d0.params.bail_rate_penalty), 0.40)
 		and is_equal_approx(float(d0.params.clear_hold_sec), 1.5) and bool(d0.params.blocked_by_hull_guard)
 		and (d0.params.guard_traits as Array) == ["window_buffer"] and (d0.params.guard_zones as Array) == ["external_mount"]
 		and is_equal_approx(float(d0.params.warning_lead_sec), 5.0) and str(d0.params.warning_text) == "残骸浮木涌来！外缘水泵面临缠藻")
@@ -367,7 +372,9 @@ func _test_w_group() -> void:
 		bool(drift.get("compound", {}).get("enabled", false))
 		and (drift.get("compound", {}).get("exclusive_tags", []) as Array).has("pump_disruption")
 		and is_equal_approx(float((drift_over.get("periodic_pump_impairment", {}) as Dictionary).get("interval_sec", 0.0)), 16.0)
-		and is_equal_approx(float((drift_over.get("periodic_pump_impairment", {}) as Dictionary).get("efficiency_penalty", 0.0)), 0.65))
+		and is_equal_approx(float((drift_over.get("periodic_pump_impairment", {}) as Dictionary).get("efficiency_penalty", 0.0)), 0.80)
+		and is_equal_approx(float((drift_over.get("periodic_pump_impairment", {}) as Dictionary).get("impact_surge_pct", 0.0)), 8.0)
+		and is_equal_approx(float((drift_over.get("periodic_pump_impairment", {}) as Dictionary).get("bail_rate_penalty", 0.0)), 0.30))
 
 	var gh0: Dictionary = (ghost.get("chips", []) as Array)[0] as Dictionary
 	var gh1: Dictionary = (ghost.get("chips", []) as Array)[1] as Dictionary
@@ -564,7 +571,7 @@ func _test_c_group() -> void:
 		if str(item.get("visual", "")) == "pump":
 			pump_warn = item
 	check("C7 寒潮水泵周期故障 5 秒空间预警（预警横幅 + 结构化预警指向生效泵）",
-		_warns.has("寒潮冻浪逼近！外缘水泵即将结霜") and pump_warn.get("target_cell", Vector2i(-1, -1)) == pump_cell
+		_warns.has("寒潮冻浪逼近！外缘水泵即将冻停") and pump_warn.get("target_cell", Vector2i(-1, -1)) == pump_cell
 		and float(pump_warn.get("remaining_sec", 0.0)) <= 5.01 and float(pump_warn.get("remaining_sec", 0.0)) > 0.0)
 	for _t2: int in range(30):
 		w2.tick(0.1)
@@ -573,18 +580,18 @@ func _test_c_group() -> void:
 	var imp: Dictionary = fl2.get_pump_impairment(pump_cell)
 	var eff_after: float = fl2.get_compartment_pump_efficiency_multiplier(comp_id, pump_cell)
 	var drain_after: float = fl2.get_compartment_effective_pump_drain_rate(comp_id)
-	check("C8 外缘生效泵结霜后效率精确 -50%（14s 持续/1.5s 清理读条）",
-		str(imp.get("kind", "")) == "frost" and str(imp.get("label", "")) == "结霜降效"
-		and str(imp.get("action_label", "")) == "敲冰" and is_equal_approx(float(imp.get("efficiency_penalty", 0.0)), 0.50)
-		and is_equal_approx(float(imp.get("remaining_sec", 0.0)), 14.0) and is_equal_approx(float(imp.get("clear_hold_sec", 0.0)), 1.5)
-		and is_equal_approx(eff_after, eff_before * 0.50) and is_equal_approx(drain_after, drain_before * 0.50))
-	fl2.advance(13.0)
-	var still_13: bool = fl2.is_pump_impaired(pump_cell)
+	check("C8 外缘生效泵结霜后冻停（-100%，16s 持续/1.5s 清理读条）",
+		str(imp.get("kind", "")) == "frost" and str(imp.get("label", "")) == "结霜冻停"
+		and str(imp.get("action_label", "")) == "敲冰" and is_equal_approx(float(imp.get("efficiency_penalty", 0.0)), 1.0)
+		and is_equal_approx(float(imp.get("remaining_sec", 0.0)), 16.0) and is_equal_approx(float(imp.get("clear_hold_sec", 0.0)), 1.5)
+		and is_equal_approx(eff_after, 0.0) and is_equal_approx(drain_after, 0.0))
+	fl2.advance(15.0)
+	var still_15: bool = fl2.is_pump_impaired(pump_cell)
 	fl2.advance(1.0)
-	var cleared_14: bool = not fl2.is_pump_impaired(pump_cell)
+	var cleared_16: bool = not fl2.is_pump_impaired(pump_cell)
 	var eff_rec: float = fl2.get_compartment_pump_efficiency_multiplier(comp_id, pump_cell)
 	var drain_rec: float = fl2.get_compartment_effective_pump_drain_rate(comp_id)
-	check("C9 结霜 14s 自动恢复满效", still_13 and cleared_14 and is_equal_approx(eff_rec, eff_before) and is_equal_approx(drain_rec, drain_before))
+	check("C9 结霜 16s 自动恢复满效", still_15 and cleared_16 and is_equal_approx(eff_rec, eff_before) and is_equal_approx(drain_rec, drain_before))
 
 	fl2.apply_pump_impairment(pump_cell, "frost", "结霜降效", "敲冰", 0.40, 12.0, 1.5, false, [], [])
 	var stand_cell: Vector2i = _find_adjacent_stand(g2, pump_cell)

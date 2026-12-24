@@ -25,6 +25,7 @@ var _label: Label = null
 var _bar_bg: ColorRect = null
 var _bar_fill: ColorRect = null
 var _bar_width: float = 0.0
+var _fog_masked: bool = false
 
 
 ## 绑定所在格并搭建白盒视觉（闪烁色块 + 进度条占位）。
@@ -72,6 +73,22 @@ func mark_resolved() -> void:
 	_resolved = true
 	if _rect != null:
 		_rect.modulate.a = 1.0
+
+
+## 纯视觉浓雾遮蔽开关：仅控制图标/标签/进度条可见性，不影响任何危机逻辑。
+func set_fog_masked(masked: bool) -> void:
+	_fog_masked = masked
+	var vis: bool = not masked
+	if _rect != null:
+		_rect.visible = vis
+	if _label != null:
+		_label.visible = vis
+	if _bar_bg != null:
+		_bar_bg.visible = vis
+
+
+func is_fog_masked() -> bool:
+	return _fog_masked
 
 
 ## 由危机系统驱动的逐帧逻辑（闪烁）。

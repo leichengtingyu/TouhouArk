@@ -442,7 +442,57 @@ func get_effective_fog_vision_state() -> Dictionary:
 		"lookout_active": lookout_active,
 		"same_compartment_always_visible": bool(limit.get("same_compartment_always_visible", true)),
 		"fog_visual_intensity": float(limit.get("fog_visual_intensity", 0.0)),
+		"hide_distant_indicators": bool(limit.get("hide_distant_indicators", false)),
 	}
+
+
+## 玩家侧真实视野判定（仅用于浓雾遮蔽雾外精确危机与水位角标，不影响任何模拟逻辑）：
+## 曼哈顿距离 <= 3 + lookout_bonus（船长提灯）或 <= effective_vision_radius（任一存活同伴）。
+func is_cell_revealed_to_player(target_cell: Vector2i, captain_cell: Vector2i, state: Dictionary = {}) -> bool:
+	var vis: Dictionary = state if not state.is_empty() else get_effective_fog_vision_state()
+	if not bool(vis.get("active", false)) or not bool(vis.get("hide_distant_indicators", false)):
+		return true
+	var lookout_bonus: int = int(vis.get("lookout_bonus", 0))
+	var captain_radius: int = 3 + lookout_bonus
+	if absi(captain_cell.x - target_cell.x) + absi(captain_cell.y - target_cell.y) <= captain_radius:
+		return true
+	var comp_radius: int = int(vis.get("effective_radius_cells", 0))
+	for comp: CompanionState in _companions:
+		if comp == null or comp.cell.x < 0:
+			continue
+		if absi(comp.cell.x - target_cell.x) + absi(comp.cell.y - target_cell.y) <= comp_radius:
+			return true
+	return false
+
+
+func get_player_revealed_cells(candidate_cells: Array, captain_cell: Vector2i) -> Dictionary:
+	var vis: Dictionary = get_effective_fog_vision_state()
+	var out: Dictionary = {}
+	if not bool(vis.get("active", false)) or not bool(vis.get("hide_distant_indicators", false)):
+		for c_var: Variant in candidate_cells:
+			out[c_var] = true
+		return out
+	for c_var: Variant in candidate_cells:
+		if c_var is Vector2i and is_cell_revealed_to_player(c_var as Vector2i, captain_cell, vis):
+			out[c_var] = true
+	return out
+
+
+func get_player_revealed_compartments(captain_cell: Vector2i) -> Dictionary:
+	var vis: Dictionary = get_effective_fog_vision_state()
+	var out: Dictionary = {}
+	if _flood == null:
+		return out
+	if not bool(vis.get("active", false)) or not bool(vis.get("hide_distant_indicators", false)):
+		for comp_obj: FloodSystem.Compartment in _flood.get_compartments():
+			out[comp_obj.id] = true
+		return out
+	for comp_obj: FloodSystem.Compartment in _flood.get_compartments():
+		for cell: Vector2i in comp_obj.cells:
+			if is_cell_revealed_to_player(cell, captain_cell, vis):
+				out[comp_obj.id] = true
+				break
+	return out
 
 
 ## 高阁破雾瞭望判定（数据驱动，零设施 ID 硬编码）：

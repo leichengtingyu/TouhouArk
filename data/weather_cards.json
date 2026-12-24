@@ -149,7 +149,7 @@
 			"id": "dense_fog",
 			"name": "浓雾迷航",
 			"short_tag": "视野受限",
-			"description": "浓雾压低同伴自主索敌视野至近距（2格），船长提灯周围清晰可见；3F及以上建露天设施或有人驻守高阁可触发高阁瞭望（视野+2）。",
+			"description": "浓雾压低同伴自主索敌视野至近距（2格），并遮蔽雾外危机与精确水位角标；船长提灯周围清晰可见，3F及以上建露天设施或有人驻守高阁可触发高阁瞭望（视野+2）。",
 			"min_day": 3,
 			"weight": 25,
 			"ui_color": "#7E9AA8",
@@ -159,7 +159,8 @@
 					"params": {
 						"vision_radius_cells": 2,
 						"same_compartment_always_visible": false,
-						"fog_visual_intensity": 0.85
+						"fog_visual_intensity": 0.85,
+						"hide_distant_indicators": true
 					}
 				}
 			],
@@ -169,7 +170,8 @@
 					"crew_vision_limit": {
 						"vision_radius_cells": 3,
 						"same_compartment_always_visible": false,
-						"fog_visual_intensity": 0.78
+						"fog_visual_intensity": 0.78,
+						"hide_distant_indicators": true
 					}
 				}
 			}
@@ -212,7 +214,7 @@
 			"id": "cold_snap",
 			"name": "寒潮冻舱",
 			"short_tag": "湿滑结霜",
-			"description": "寒潮使湿舱与外缘舱结薄冰易滑步（防滑垫、高架平台或涉水免疫可防），并周期性冻结外缘水泵降效（大船3泵以上双泵受阻；靠近长按 E 敲冰恢复）。",
+			"description": "寒潮使湿舱与外缘舱结薄冰易滑步，并降低移速 25%、延长抢修耗时 35%（防滑垫、高架平台或涉水免疫可防）；同时周期性冻结外缘水泵至停转（大船3泵以上双泵受阻；靠近长按 E 敲冰恢复）。",
 			"min_day": 4,
 			"weight": 25,
 			"ui_color": "#69B7E6",
@@ -224,28 +226,30 @@
 						"outer_edge_always_wet": true,
 						"trigger_sec": 2.2,
 						"stun_sec": 0.6,
-						"cooldown_sec": 3.0
+						"cooldown_sec": 3.0,
+						"chill_move_mult_add": -0.25,
+						"chill_repair_sec_mult_add": 0.35
 					}
 				},
 				{
 					"type": "periodic_pump_impairment",
 					"params": {
 						"kind": "frost",
-						"label": "结霜降效",
+						"label": "结霜冻停",
 						"action_label": "敲冰",
 						"first_delay_sec": 9.0,
 						"interval_sec": 14.0,
 						"target_count": 1,
 						"scale_target_with_pumps": true,
 						"prefer_outer_edge": true,
-						"efficiency_penalty": 0.50,
-						"duration_sec": 14.0,
+						"efficiency_penalty": 1.0,
+						"duration_sec": 16.0,
 						"clear_hold_sec": 1.5,
 						"blocked_by_hull_guard": false,
 						"guard_traits": [],
 						"guard_zones": [],
 						"warning_lead_sec": 5.0,
-						"warning_text": "寒潮冻浪逼近！外缘水泵即将结霜"
+						"warning_text": "寒潮冻浪逼近！外缘水泵即将冻停"
 					}
 				}
 			],
@@ -255,10 +259,12 @@
 				"chip_param_overrides": {
 					"periodic_pump_impairment": {
 						"interval_sec": 16.0,
-						"duration_sec": 12.0
+						"duration_sec": 14.0
 					},
 					"cold_deck_slip": {
-						"trigger_sec": 2.5
+						"trigger_sec": 2.5,
+						"chill_move_mult_add": -0.20,
+						"chill_repair_sec_mult_add": 0.25
 					}
 				}
 			}
@@ -267,7 +273,7 @@
 			"id": "driftwood_algae",
 			"name": "浮木缠藻",
 			"short_tag": "残骸堵转",
-			"description": "浮木残骸涌入使外缘水泵缠藻堵转（大船3泵以上双泵受阻），防撞箱或同侧外挂浮筒可无损格挡；中招后靠近长按 E 清藻恢复。",
+			"description": "浮木残骸涌入使外缘水泵缠藻堵转、砸水并降低手舀效率（大船3泵以上双泵受阻），防撞箱或同侧外挂浮筒可无损格挡；中招后靠近长按 E 清藻恢复。",
 			"min_day": 5,
 			"weight": 25,
 			"ui_color": "#4F8F6B",
@@ -283,9 +289,11 @@
 						"target_count": 1,
 						"scale_target_with_pumps": true,
 						"prefer_outer_edge": true,
-						"efficiency_penalty": 0.75,
+						"efficiency_penalty": 0.90,
 						"duration_sec": 18.0,
 						"clear_hold_sec": 1.5,
+						"impact_surge_pct": 12.0,
+						"bail_rate_penalty": 0.40,
 						"blocked_by_hull_guard": true,
 						"guard_traits": ["window_buffer"],
 						"guard_zones": ["external_mount"],
@@ -300,7 +308,9 @@
 				"chip_param_overrides": {
 					"periodic_pump_impairment": {
 						"interval_sec": 16.0,
-						"efficiency_penalty": 0.65
+						"efficiency_penalty": 0.80,
+						"impact_surge_pct": 8.0,
+						"bail_rate_penalty": 0.30
 					}
 				}
 			}

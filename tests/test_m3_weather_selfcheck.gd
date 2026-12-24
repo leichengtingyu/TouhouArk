@@ -496,7 +496,7 @@ func _test_hud_weather_and_summary_denoise() -> void:
 
 	_check("DAY 阶段显示今晚海况预告标签与 Tooltip",
 		hud.is_weather_label_visible() \
-		and hud.get_weather_label_text().contains("今晚海况：测试酸雾（酸蚀脉冲）") \
+		and hud.get_weather_label_text().contains("今晚海况：测试酸雾") \
 		and hud.get_weather_tooltip_text().contains("酸雾测试说明文案"))
 	_check("DAY 阶段顶栏宽度仍在视口安全区内", hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
 	_check("DAY 阶段选中标签可见", hud.is_selection_label_visible())
@@ -841,7 +841,7 @@ func _test_night_preview_cleanup_and_weather_badge_unclipped() -> void:
 	var safe_top: float = float(rig._config.get("safe_margin_top", 80.0)) if rig != null else 80.0
 	_check("白昼天气预告徽章完整显示且未发生宽度截断",
 		hud.is_weather_label_visible() \
-		and hud.get_weather_label_text().contains("今晚海况：雷暴狂涛预警（高层直击+暴雨）") \
+		and hud.get_weather_label_text().contains("今晚海况：雷暴狂涛预警") \
 		and not hud.is_weather_label_clipped() \
 		and hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0 \
 		and badge_rect.end.y <= safe_top)

@@ -85,7 +85,8 @@ func _cards() -> void:
 	var original := {
 		"reimu": [],
 		"marisa": [{"type":"wading_slip_timer","min_water_pct":30,"trigger_sec":3,"stun_sec":0.6,"cooldown_sec":4}],
-		"sanae": [{"type":"compartment_stat_aura","target":"flood","stat_key":"power_trip_threshold_pct","op":"ADD","value":18}],
+		# 24.6a 授权：早苗基础卡追加 compartment_pump_aura(+0.10)，夹具与 data/crew/sanae.json 同步。
+		"sanae": [{"type":"compartment_stat_aura","target":"flood","stat_key":"power_trip_threshold_pct","op":"ADD","value":18},{"type":"compartment_pump_aura","pump_efficiency_bonus":0.1}],
 		"nitori": [{"type":"compartment_pump_aura","pump_efficiency_bonus":0.25}],
 		"murasa": [{"type":"flood_wade_immunity"},{"type":"compartment_stat_aura","target":"flood","stat_key":"power_trip_threshold_pct","op":"ADD","value":-8}],
 		"cirno": [{"type":"compartment_stat_aura","target":"flood","stat_key":"leak_inflow_rate","op":"MULT","value":-0.35},{"type":"compartment_stat_aura","target":"flood","stat_key":"pump_efficiency","op":"MULT","value":-0.25}],

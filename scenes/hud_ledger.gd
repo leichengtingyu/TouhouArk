@@ -244,11 +244,6 @@ func _compute_safe_toggle_top() -> float:
 		var wnr: Rect2 = warn_node.get_global_rect()
 		if wnr.size.y > 0.0:
 			base_top = maxf(base_top, wnr.end.y + 6.0)
-	var space_warn_node: Control = hud.get_node_or_null("SpaceWeatherWarningPanel") as Control
-	if space_warn_node != null and space_warn_node.is_visible_in_tree():
-		var swr: Rect2 = space_warn_node.get_global_rect()
-		if swr.size.y > 0.0:
-			base_top = maxf(base_top, swr.end.y + 6.0)
 	var weather_rect := Rect2()
 	if hud.has_method("is_weather_label_visible") and hud.has_method("get_weather_label_rect"):
 		if bool(hud.call("is_weather_label_visible")):
@@ -262,11 +257,27 @@ func _compute_safe_toggle_top() -> float:
 	return base_top
 
 
+func sync_toggle_layout() -> void:
+	if _toggle_button == null:
+		return
+	_layout_panel()
+
+
+func _notify_toggle_layout_changed() -> void:
+	var hud: Node = get_parent()
+	if hud != null and hud.has_method("on_ledger_toggle_layout_changed"):
+		hud.call("on_ledger_toggle_layout_changed")
+
+
 func _sync_toggle_position() -> float:
 	var target_top: float = _compute_safe_toggle_top()
+	var moved := false
 	if _toggle_button != null and (absf(target_top - _last_toggle_top) > 0.5 or absf(_toggle_button.position.y - target_top) > 0.5):
 		_last_toggle_top = target_top
 		_toggle_button.position = Vector2(8.0, target_top)
+		moved = true
+	if moved:
+		_notify_toggle_layout_changed()
 	return target_top
 
 

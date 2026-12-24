@@ -238,6 +238,9 @@ var _weather_warning_label: Label = null
 var _weather_warning_timer: float = 0.0
 var _weather_system: WeatherSystem = null
 var _space_warning_panel: PanelContainer = null
+## 真实账本节点与入口按钮引用（按钮是 HudLedger 子节点，禁止写死为 HUD 直接子节点）。
+var _ledger: Control = null
+var _ledger_toggle_button: Control = null
 var _space_warning_lines: Array[Label] = []
 var _space_warning_items: Array[Dictionary] = []
 var _space_local_remaining: Dictionary = {}
@@ -2362,7 +2365,11 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 		M2DeckOps.ERR_NOT_ADJACENT:
 			return "不与已有甲板相邻"
 		M2DeckOps.ERR_WRONG_ROW:
-			return "这里不能这样建"
+			return "该结构需建在对应楼层或甲板位"
+		M2DeckOps.ERR_NO_LADDER_OVERLAP:
+			return "该家具不可与竖梯重叠"
+		M2DeckOps.ERR_NO_PLATFORM_OVERLAP:
+			return "该家具不可与高架平台重叠"
 		M2DeckOps.ERR_CORE_PLATFORM:
 			return "核心破板不可拆"
 		M2DeckOps.ERR_CREW_CAPACITY:
@@ -3682,7 +3689,6 @@ func _layout_weather_warning_banner() -> void:
 		base_top = _alert_label.get_rect().end.y + 6.0
 	_weather_warning_label.offset_top = base_top
 	_weather_warning_label.offset_bottom = base_top + ALERT_HEIGHT
-	_layout_space_warning_panel()
 	_layout_weather_badge()
 
 
@@ -3743,11 +3749,10 @@ func _layout_weather_badge() -> void:
 		base_top = maxf(base_top, _alert_label.get_rect().end.y + 12.0)
 	if _weather_warning_label != null and _weather_warning_label.visible:
 		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 12.0)
-	if _space_warning_panel != null and _space_warning_panel.visible:
-		base_top = maxf(base_top, _space_warning_panel.get_rect().end.y + 6.0)
 	_weather_label.position = Vector2(ROW_SIDE_MARGIN, base_top)
 	_weather_label.size = _weather_label.get_combined_minimum_size()
-	_layout_difficulty_badge()
+	_sync_ledger_toggle_layout()
+	_reflow_upper_layout()
 
 
 func _build_difficulty_badge() -> void:
@@ -3870,9 +3875,9 @@ func _refresh_weather_label() -> void:
 		_weather_label.text = ""
 		return
 	if _phase == GameCycle.Phase.DAY:
-		_weather_label.text = ("今晚海况：%s（%s）" % [w_name, w_tag]) if w_tag != "" else ("今晚海况：%s" % w_name)
+		_weather_label.text = "今晚海况：%s" % w_name
 	else:
-		_weather_label.text = ("海况：%s（%s）" % [w_name, w_tag]) if w_tag != "" else ("海况：%s" % w_name)
+		_weather_label.text = "海况：%s" % w_name
 	if voyage_title != "":
 		_weather_label.text = voyage_title + " · " + w_name
 	elif peak_night:
@@ -4101,6 +4106,59 @@ func bind_command_host(host: Node) -> void:
 	_command_host = host
 
 
+func bind_ledger(ledger: Node) -> void:
+	_ledger = ledger as Control
+	_ledger_toggle_button = null
+	_refresh_ledger_toggle_ref()
+	_layout_weather_badge()
+
+
+func _refresh_ledger_toggle_ref() -> Control:
+	if _ledger_toggle_button != null and is_instance_valid(_ledger_toggle_button):
+		return _ledger_toggle_button
+	if _ledger == null or not is_instance_valid(_ledger):
+		_ledger = get_node_or_null("HudLedger") as Control
+	if _ledger != null:
+		if _ledger.has_method("get_toggle_button"):
+			_ledger_toggle_button = _ledger.call("get_toggle_button") as Control
+		if _ledger_toggle_button == null:
+			_ledger_toggle_button = _ledger.find_child("LedgerToggleButton", true, false) as Control
+	return _ledger_toggle_button
+
+
+## 将 HudLedger 内按钮的底边换算到 HUD（CanvasLayer）坐标系，供预警面板避让。
+func _ledger_toggle_bottom_in_hud_space() -> float:
+	var btn: Control = _refresh_ledger_toggle_ref()
+	if btn == null or not is_instance_valid(btn) or not btn.is_visible_in_tree():
+		return -1.0
+	var ledger: Control = _ledger
+	if ledger == null or not is_instance_valid(ledger):
+		return -1.0
+	if btn.size.y <= 0.0 and btn.get_combined_minimum_size().y <= 0.0:
+		return -1.0
+	var layer_inv: Transform2D = get_final_transform().affine_inverse()
+	var ledger_origin_hud: Vector2 = layer_inv * ledger.get_global_transform().origin
+	var effective_h: float = maxf(btn.size.y, btn.get_combined_minimum_size().y)
+	return ledger_origin_hud.y + btn.position.y + effective_h
+
+
+func _sync_ledger_toggle_layout() -> void:
+	if _ledger == null or not is_instance_valid(_ledger):
+		_ledger = get_node_or_null("HudLedger") as Control
+	if _ledger != null and _ledger.has_method("sync_toggle_layout"):
+		_ledger.call("sync_toggle_layout")
+
+
+func _reflow_upper_layout() -> void:
+	_layout_space_warning_panel()
+	_layout_difficulty_badge()
+	_layout_command_bar()
+
+
+func on_ledger_toggle_layout_changed() -> void:
+	_reflow_upper_layout()
+
+
 func _layout_space_warning_panel() -> void:
 	if _space_warning_panel == null:
 		return
@@ -4109,11 +4167,17 @@ func _layout_space_warning_panel() -> void:
 		base_top = maxf(base_top, _alert_label.get_rect().end.y + 6.0)
 	if _weather_warning_label != null and _weather_warning_label.visible:
 		base_top = maxf(base_top, _weather_warning_label.get_rect().end.y + 6.0)
+	if _weather_label != null and _weather_label.visible:
+		base_top = maxf(base_top, _weather_label.get_rect().end.y + 6.0)
+	var ledger_bottom_hud: float = _ledger_toggle_bottom_in_hud_space()
+	if ledger_bottom_hud >= 0.0:
+		base_top = maxf(base_top, ledger_bottom_hud + 6.0)
 	var vp_w: float = get_viewport().get_visible_rect().size.x if is_inside_tree() else 1280.0
+	var target_w: float = minf(460.0, maxf(240.0, vp_w - 230.0))
+	var min_h: float = _space_warning_panel.get_combined_minimum_size().y
+	var stable_h: float = maxf(min_h, _space_warning_panel.size.y)
 	_space_warning_panel.position = Vector2(ROW_SIDE_MARGIN, base_top)
-	_space_warning_panel.size = Vector2(minf(460.0, maxf(240.0, vp_w - 230.0)), 0.0)
-	_space_warning_panel.reset_size()
-	_space_warning_panel.position = Vector2(ROW_SIDE_MARGIN, base_top)
+	_space_warning_panel.size = Vector2(target_w, stable_h)
 
 
 func advance_structured_warnings(sim_dt: float) -> void:
@@ -4170,7 +4234,6 @@ func advance_structured_warnings(sim_dt: float) -> void:
 			line.text = ""
 			line.visible = false
 	_space_warning_panel.visible = not kept.is_empty()
-	_layout_space_warning_panel()
 	_layout_weather_badge()
 
 

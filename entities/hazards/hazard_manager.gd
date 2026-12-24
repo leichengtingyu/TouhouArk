@@ -56,6 +56,7 @@ var _hull_max: int = 3
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _stat_modifiers: ModifierStack = ModifierStack.new()
 var _target_biases: Array[Dictionary] = []
+var _compound_spawn_rate_mult: float = 1.0
 ## —— 第 6B 棒：跨系统共享修饰器栈 / 船体受击管线状态 ——
 ## 与 FloodSystem.get_stat_modifier_stack() 共享的同一引用（羁绊/家具通用修饰器），
 ## 与上方危机专用 _stat_modifiers 职责分离。
@@ -439,7 +440,7 @@ func advance(delta: float) -> void:
 	if voyage_frozen:
 		return
 
-	_spawn_timer -= delta
+	_spawn_timer -= delta * _compound_spawn_rate_mult
 	if _spawn_timer <= 0.0:
 		_spawn_timer = _spawn_interval
 		spawn_once()
@@ -1262,6 +1263,27 @@ func set_finale_or_endless_cap_active(active: bool) -> void:
 
 func is_finale_or_endless_cap_active() -> bool:
 	return _finale_or_endless_cap_active
+
+
+## 复合灾夜常规危机刷新倍率（默认 1.0，钳制 [0.5, 2.0]；不影响并发上限与 6 秒错峰）。
+func set_compound_spawn_rate_mult(mult: float) -> void:
+	_compound_spawn_rate_mult = clampf(mult, 0.5, 2.0)
+
+
+func get_compound_spawn_rate_mult() -> float:
+	return _compound_spawn_rate_mult
+
+
+## 浓雾纯视觉遮蔽：隐藏雾外精确危机图标/标签/进度条，绝不影响逻辑计数与计时。
+func apply_fog_visibility(revealed_cells: Dictionary, active: bool) -> void:
+	for item in _active:
+		var hazard: Interactable = item
+		if hazard == null or not is_instance_valid(hazard):
+			continue
+		if not active:
+			hazard.set_fog_masked(false)
+		else:
+			hazard.set_fog_masked(not revealed_cells.has(hazard.get_cell()))
 
 
 func set_dawn_auto_heal_hull(amount: int) -> void:

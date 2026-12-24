@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`33add83`
-- 完整哈希：`33add8385818a782d66ea825455e36f72261aa72`
-- 提交时间：`2026-12-24 14:54:56 +0800`
-- 提交说明：feat(baton24b): add cold_snap, driftwood_algae and ghost_tide weather with pump maintenance and compound exclusion
+- 当前 commit 短哈希：`501bdbd`
+- 完整哈希：`501bdbdfeec60bd76769929e2627a9e560edb9a8`
+- 提交时间：`2026-12-24 18:13:38 +0800`
+- 提交说明：feat(baton24.5): fix 3F open-floor ladder, add high-deck perks, foreground fog lantern and boosted weather pressure
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.2.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.2.0`（creatordate=`2026-12-23 14:55:32 +0800`，tag 对象短哈希=`f1ecd2a`）
 - HEAD 指向的 tag：（无）
@@ -54,7 +54,7 @@
 | `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 206 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 99 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 66 个 test_*.tscn；66 个 .tscn 总计 |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 67 个 test_*.tscn；67 个 .tscn 总计 |
 | `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 5 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
@@ -90,7 +90,7 @@
 | `reisen` | 铃仙·优昙华院·因幡 | right | compartment_stat_aura(target="flood", stat_key="leak_inflow_rate", op="MULT", value=-0.12)<br>wading_slip_timer(min_water_pct=30, trigger_sec=3, stun_sec=0.6, cooldown_sec=4)<br>power_guardian(local_trip_threshold_bonus=10, reset_speed_mult=1.12) | {"move_speed_mult": 1.12, "repair_rate_mult": 1.06, "bail_rate_mult": 0.95, "breaker_reset_sec": 2.4} | 月兔调律 | 永远亭药香柜（reisen_medicine_cabinet_1x1） | 药香柜让铃仙的波长镇定更进一步：深水打滑的短板被彻底抹平，所在分舱进水速率与跳闸阈值同时转正，干燥舱抢修再 +30%。<br>新增/替换词条: compartment_stat_aura(target="flood", stat_key="leak_inflow_rate", op="MULT", value=-0.18)；power_guardian(local_trip_threshold_bonus=16.0, reset_speed_mult=1.12)；dry_work_bonus(max_water_pct=25.0, repair_speed_bonus=0.3)<br>移除词条类型(remove_trait_types): ["wading_slip_timer"] |
 | `remilia` | 蕾米莉亚·斯卡雷特 | left | dry_work_bonus(max_water_pct=20.0, repair_speed_bonus=0.20)<br>water_phobia_slow(min_water_pct=25.0, speed_mult=0.55, force_panic_pose=true) | {"move_speed_mult": 1.20, "repair_rate_mult": 1.30, "bail_rate_mult": 0.55, "breaker_reset_sec": 2.4} | 绯伞庇荫 | 红魔防潮阳伞座（remilia_parasol_stand_1x1） | 阳伞座让蕾米莉亚不再怕水：涉水惩罚被削弱，干燥舱抢修效率显著提升。<br>新增/替换词条: flood_wade_immunity；dry_work_bonus(max_water_pct=25.0, repair_speed_bonus=0.35)<br>移除词条类型(remove_trait_types): ["water_phobia_slow"] |
 | `sakuya` | 十六夜咲夜 | right | repair_streak_haste(bonus_per_stack=0.06, max_stacks=3, decay_sec=16)<br>compartment_stat_aura(target="flood", stat_key="pump_efficiency", op="MULT", value=-0.1) | {"move_speed_mult": 1.2, "repair_rate_mult": 1.24, "bail_rate_mult": 0.82, "breaker_reset_sec": 2.4} | 永动银时仪 | 银时停摆钟柜（sakuya_chrono_clock_1x2） | 银时停摆钟柜把时间停在了最需要的一刻：连续抢修叠层更快更久（每层 +8% / 最多 4 层），所在分舱泵效率由 -10% 转为 +12%，合闸复位提速 35% 且局部停机阈值抬高 8 个百分点；钟柜还让所在楼层泵效 +12%、跳闸延时缓冲 +4 秒，全船复电耗时 -30% 且每日可自动复位 1 次。<br>新增/替换词条: repair_streak_haste(bonus_per_stack=0.08, max_stacks=4, decay_sec=20)；compartment_stat_aura(target="flood", stat_key="pump_efficiency", op="MULT", value=0.12)；power_guardian(reset_speed_mult=1.35, local_trip_threshold_bonus=8)<br>移除词条类型(remove_trait_types): [] |
-| `sanae` | 东风谷早苗 | right | compartment_stat_aura(target="flood", stat_key="power_trip_threshold_pct", op="ADD", value=18.0) | {"move_speed_mult": 0.95, "repair_rate_mult": 0.82, "bail_rate_mult": 1.15, "breaker_reset_sec": 2.4} | 神风佑航 | 守矢风祝祈雨龛（sanae_moriya_shrine_1x1） | 祈雨龛让风祝加护升级：所在分舱跳闸阈值 +18% → +24%，同舱生效泵效率 +15%，干燥舱抢修 +25% 补齐木工短板。<br>新增/替换词条: compartment_stat_aura(target="flood", stat_key="power_trip_threshold_pct", op="ADD", value=24.0)；compartment_pump_aura(pump_efficiency_bonus=0.15)；dry_work_bonus(max_water_pct=20.0, repair_speed_bonus=0.25)<br>移除词条类型(remove_trait_types): [] |
+| `sanae` | 东风谷早苗 | right | compartment_stat_aura(target="flood", stat_key="power_trip_threshold_pct", op="ADD", value=18.0)<br>compartment_pump_aura(pump_efficiency_bonus=0.10) | {"move_speed_mult": 1.00, "repair_rate_mult": 0.96, "bail_rate_mult": 1.15, "breaker_reset_sec": 1.8} | 神风佑航 | 守矢风祝祈雨龛（sanae_moriya_shrine_1x1） | 祈雨龛让风祝加护升级：所在分舱跳闸阈值 +18% → +24%，同舱生效泵效率 +10% → +22%，水位 45% 以下抢修 +25% 补齐木工短板。<br>新增/替换词条: compartment_stat_aura(target="flood", stat_key="power_trip_threshold_pct", op="ADD", value=24.0)；compartment_pump_aura(pump_efficiency_bonus=0.22)；dry_work_bonus(max_water_pct=45.0, repair_speed_bonus=0.25)<br>移除词条类型(remove_trait_types): [] |
 | `satori` | 古明地觉 | right | compartment_stat_aura(target="flood", stat_key="power_trip_threshold_pct", op="ADD", value=10.0)<br>wading_slip_timer(min_water_pct=25.0, trigger_sec=2.5, stun_sec=0.8, cooldown_sec=4.0) | {"move_speed_mult": 0.85, "repair_rate_mult": 1.25, "bail_rate_mult": 0.80, "breaker_reset_sec": 2.4} | 明察秋毫 | 地灵殿读心观象仪（satori_third_eye_desk_1x1） | 观象仪替她看穿了水下的暗流：涉水不再打滑，干燥舱里的抢修也更加精准。<br>新增/替换词条: flood_wade_immunity；dry_work_bonus(max_water_pct=25.0, repair_speed_bonus=0.20)<br>移除词条类型(remove_trait_types): ["wading_slip_timer"] |
 | `seija` | 鬼人正邪 | right | compartment_stat_aura(target="flood", stat_key="leak_inflow_rate", op="MULT", value=-0.18)<br>compartment_stat_aura(target="flood", stat_key="power_trip_threshold_pct", op="ADD", value=-10)<br>crisis_surge(flood_ratio_threshold=0.65, trigger_on_capsize_crisis=true, repair_speed_mult=1.12, bail_speed_mult=1.08) | {"move_speed_mult": 1.16, "repair_rate_mult": 1.22, "bail_rate_mult": 0.95, "breaker_reset_sec": 2.4} | 逆袭天邪鬼 | 天邪鬼反则道具柜（seija_cheat_chest_1x1） | 反则道具柜让正邪把逆反用在正处：电路跳闸负修正被直接抹平，所在分舱进水再降一截，干燥舱抢修 +30%。<br>新增/替换词条: compartment_stat_aura(target="flood", stat_key="power_trip_threshold_pct", op="ADD", value=10.0)；compartment_stat_aura(target="flood", stat_key="leak_inflow_rate", op="MULT", value=-0.22)；dry_work_bonus(max_water_pct=25.0, repair_speed_bonus=0.3)<br>移除词条类型(remove_trait_types): [] |
 | `tewi` | 因幡帝 | right | crisis_surge(repair_speed_mult=1.15, bail_speed_mult=1.25, flood_ratio_threshold=0.55, trigger_on_capsize_crisis=true) | {"move_speed_mult": 1.14, "repair_rate_mult": 1.04, "bail_rate_mult": 1.12, "breaker_reset_sec": 2.4} | 素兔反制机关 | 强运胡萝卜招福匣（tewi_lucky_chest_1x1） | 强运胡萝卜招福匣把因幡帝的运气拧成了机关：危急时刻抢修 +30% / 舀水 +40%，所在分舱进水再降 6%；招福匣还让全船废料获取 +15%，船体受损有 20% 概率闪避并回收 6 废料——想坑她的人，往往先被自己的坑绊倒。<br>新增/替换词条: crisis_surge(repair_speed_mult=1.3, bail_speed_mult=1.4, flood_ratio_threshold=0.5, trigger_on_capsize_crisis=true)；compartment_stat_aura(target="flood", stat_key="leak_inflow_rate", op="MULT", value=-0.06)<br>移除词条类型(remove_trait_types): [] |
@@ -237,7 +237,7 @@
 - `core/crew_forms.gd` — `CrewForms` — Rebuild from registry cards, never from a previously evolved card. — 入口: load_cards, compose, restore_choice, available, required_blocks
 - `core/crew_info_text.gd` — `无 class_name` — 角色/羁绊悬停文案统一生成器（纯静态、零节点依赖、零角色硬编码）。 供选人界面、局内队员栏、世界设备悬停卡与羁绊徽章共用，保证同一数据真源。 — 入口: build_character_tooltip, format_modifier, describe_trait, describe_traits, no_trait_description, evolution_active_block_ids, evolution_condition_text, synergy_active_bonus_lines
 - `core/crew_navigator.gd` — `CrewNavigator` — 确定性网格寻路（常规 BFS，含快捷边时按等效步数求最短路径）。 相邻判定供玩家与船员共用。固定按左、右、上、下扩展。 船员的接缝规则与水路独立。 判断指定格是否允许角色站立。 ignore_occupant_id（第 19 棒）：搬移落点校验时忽略正在搬移的自身实例（默认 NO_OCCUPANT 不忽略）。 — 入口: find_path, find_path_to_any, find_nearest_standable_cell, can_stand, is_ladder_cell, is_open_ladder_foot, is_walkable_support, is_well_cell（+6 个其余公开函数未列）
-- `core/crew_system.gd` — `CrewSystem` — 完全数据驱动的角色招募、三档协同指令、词条芯片调度与黎明战报核心（零视图依赖、零角色硬编码）。 职责边界： - 读取 CrewCardRegistry 提供的标准角色卡（默认自机 + 可招募同伴池），严禁硬编码具体角色 ID； - 甲板只决定槽位，事件确认后显式招募。… — 入口: setup, set_captain_scale_mult_modifier, remove_captain_scale_mult_modifier, clear_member_command_state, configure_emergency_commands, set_compound_command_mode, set_command_external_warnings_provider, clear_emergency_commands（+73 个其余公开函数未列）
+- `core/crew_system.gd` — `CrewSystem` — 完全数据驱动的角色招募、三档协同指令、词条芯片调度与黎明战报核心（零视图依赖、零角色硬编码）。 职责边界： - 读取 CrewCardRegistry 提供的标准角色卡（默认自机 + 可招募同伴池），严禁硬编码具体角色 ID； - 甲板只决定槽位，事件确认后显式招募。… — 入口: setup, set_captain_scale_mult_modifier, remove_captain_scale_mult_modifier, clear_member_command_state, configure_emergency_commands, set_compound_command_mode, set_command_external_warnings_provider, clear_emergency_commands（+76 个其余公开函数未列）
 - `core/crew_traits.gd` — `CrewTraits` — 通用参数化词条芯片执行引擎（零具体角色硬编码、零视图依赖、零随机数）。 职责边界： - 按数据卡 traits 数组中的 `type + 参数` 驱动差异化能力，任意角色卡与自机卡均可自由组合挂载； - 光环按舱迁移，打滑和连修按模拟秒推进，危急爆发与护电专精按实际作业求值。… — 入口: normalize_trait_entry, create_runtime, sync_pump_aura, clear_pump_aura, clear_transient_slip_state, consume_stun_time, step_stationary_time, step_moving_segment（+18 个其余公开函数未列）
 - `core/deck_layout.gd` — `DeckLayout` — M1 静态布局和扩建船共用自底向上的 Row 与梯子覆盖层。 — 入口: build, get_upper_deck_row, get_lower_deck_row, get_ground_rows, get_ladder_column, get_ladder_row, get_window_cells
 - `core/deck_registry.gd` — `DeckRegistry` — 甲板段登记簿：记录每一段甲板（初始核心破板 / 横向扩建 / 上层加盖）的来源、成本与格子。 为什么需要它：GridModel 只知道“这一格是不是地板”， 但拆除时必须知道“这段甲板是怎么来的、值多少钱、能不能拆”， 核心破板还要额外禁止拆除 —— 这些属于建造元数据，不进空间真源。 一段甲板。 — 入口: add_segment, find_segment_at, remove_segment, add_built_column, remove_built_column, serialize, deserialize, get_segments（+4 个其余公开函数未列）
@@ -246,12 +246,12 @@
 - `core/event_bus.gd` — `无 class_name` — 全局信号总线（Autoload 单例名：EventBus）。 约定： - 模块之间只通过这里的信号通信，不跨层直接改别人的内部状态。 - 本文件只声明信号，不放业务逻辑，也不缓存任何状态。 - phase 取值见 GameCycle.Phase；reason 取值见 GridModel.REASON_* 常量。… — 入口: 无公开顶层函数（仅信号/常量/内部类）
 - `core/event_card_registry.gd` — `EventCardRegistry` — 事件卡带读卡器（主板组件，零具体事件/天气/角色 ID 硬编码）。 职责边界： - 从 res://data/events（经 CardLoader 多文件分层加载）或单文件加载并校验标准事件卡 Schema；… — 入口: load_from_file, load_from_array, clear, register_card, register_card_for_test, validate_and_normalize_card, get_loaded_files, get_last_load_errors（+9 个其余公开函数未列）
 - `core/event_system.gd` — `EventSystem` — 通用声明式事件引擎主板（Trigger -> Condition -> Effect）。 职责边界： - 零具体事件 ID、天气 ID 或角色 ID 硬编码； - 严禁裸调全局随机函数，所有抽选使用基于 (run_seed, day, domain) 的分域 RandomNumberGenerator；… — 入口: setup, create_domain_rng, set_run_seed, set_guest_chronicle_store, set_gallery_source, resolve_option, evaluate_conditions, evaluate_condition（+32 个其余公开函数未列）
-- `core/flood_system.gd` — `FloodSystem` — 分舱内以格为体积单位。保留水电、泵和 UI 使用的满舱百分比接口。 — 入口: setup, refresh_power_distribution_if_dirty, rebuild_topology, configure_pump_group_context, consume_water_transfers, clear_water_transfers, consume_overflow_spills, clear_overflow_spills（+196 个其余公开函数未列）
+- `core/flood_system.gd` — `FloodSystem` — 分舱内以格为体积单位。保留水电、泵和 UI 使用的满舱百分比接口。 — 入口: setup, refresh_power_distribution_if_dirty, rebuild_topology, configure_pump_group_context, consume_water_transfers, clear_water_transfers, consume_overflow_spills, clear_overflow_spills（+200 个其余公开函数未列）
 - `core/flush_hull_layout.gd` — `FlushHullLayout` — Upper portholes dress structural cells without changing their furniture slots. — 入口: inset_windows
 - `core/furniture_space.gd` — `FurnitureSpace` — （无文件级 ## 说明） — 入口: placement_origin, check, wrong_zone_text, bounds, visual_bounds
 - `core/game_cycle.gd` — `GameCycle` — 昼夜循环状态机：DAY -> NIGHT -> SUMMARY -> DAY（day_index + 1）-> ... 职责： - 按配置时长倒计时，推进阶段并通过 EventBus 广播； - 不生成危机、不做结算内容，只回答“现在是什么阶段、还剩多久”。… — 入口: setup, set_day_timer_enabled, start, stop, advance, force_next_phase, serialize, deserialize（+4 个其余公开函数未列）
 - `core/grid_model.gd` — `GridModel` — 二维离散网格 —— 全项目唯一的空间真源。 坐标约定：原点在左上角，x 向右、y 向下（与 Godot 2D 一致），单位是“格”。 格子类型语义： - VOID ：船体之外 / 未铺设，不可进入、不可占格。 - FLOOR ：地板，可站立、可占格。 - LADDER ：梯子，可攀爬、可占格。… — 入口: from_config, set_top_extent, set_cell_type, set_platform, set_platform_paid_scrap, set_cantilever, set_cantilever_paid_scrap, set_ladder_paid_scrap（+51 个其余公开函数未列）
-- `core/grid_view.gd` — `GridView` — 网格的可视化层：把 GridModel 的格子类型、平台覆盖与占格数据画成色块与贴图。 职责边界： - 只读 GridModel，绝不修改格子数据；一切修改由建造交互层发起。… — 入口: setup, refresh_cells, add_block_visual, remove_block_visual, set_preview, sync_block_visual_positions, set_edge_preview, set_highlight_cells（+117 个其余公开函数未列）
+- `core/grid_view.gd` — `GridView` — 网格的可视化层：把 GridModel 的格子类型、平台覆盖与占格数据画成色块与贴图。 职责边界： - 只读 GridModel，绝不修改格子数据；一切修改由建造交互层发起。… — 入口: setup, refresh_cells, add_block_visual, remove_block_visual, set_preview, sync_block_visual_positions, set_edge_preview, set_highlight_cells（+118 个其余公开函数未列）
 - `core/guest_chronicle_store.gd` — `GuestChronicleStore` — 跨局永久结缘记录：默认 user://guest_chronicle.json，支持注入隔离路径。 写盘顺序：.tmp 写入并回读校验 → 有效旧档备份 .bak → 原子替换正式文件。 读取降级顺序：正式文件 → .bak → 完整 .tmp → 空记录。 — 入口: load_store, save_store, get_path, has_visited, get_visit_count, get_visited_keys, get_record, is_dirty（+2 个其余公开函数未列）
 - `core/hull_reachability.gd` — `HullReachability` — 统一的船体可达性 / 修复站位判定。 规则： - 修复站位只取与目标格同层（deck_index 相同）的有效可站立格，并显式排除屋顶格，禁止隔屋顶维修； - 目标格自身若可站立（例如可通行家具脚下）也纳入站位； - 路径一律走 CrewNavigator（尊重梯子、平台、楼板开口、隔板/接缝状态），不做四邻近似；… — 入口: is_valid_repair_stand, get_repair_stand_cells, get_reachable_stand_cells, is_repair_cell_reachable, get_blocking_access_preview, get_blocking_access_warning, default_access_anchor
 - `core/legacy_cabin_layout.gd` — `无 class_name` — 旧版每三行有一行过渡格。只在读档时解码，避免把旧格型带入运行时。 — 入口: migrate_ship, migrate_actors, convert_y
@@ -278,9 +278,9 @@
 - `entities/crew/companion_actor.gd` — `CompanionActor` — 通用船员实体外壳（零角色硬编码，完全由角色卡 palette / short_tag / art_key 与词条运行态驱动）。 视觉与层级规范： - 本体位于 Z_LAYER.CREW，且场景树中置于 Player 之前（重叠时自机始终居前）； - 头顶状态气泡位于 Z_LAYER.BUBBLE。… — 入口: setup, set_hovered, set_selected, set_bubble_stack_level, set_whitebox_mode, set_art_texture, set_panic, set_same_cell_slot（+36 个其余公开函数未列）
 - `entities/crew/crew_art_library.gd` — `CrewArtLibrary` — 同伴立绘解析器（纯表现层，零角色硬编码、零运行态）。 职责边界： - 只读读取美术清单 sprites 段并缓存可用贴图，供 CompanionActor 按 `<角色卡 art_key>_<姿势后缀>` 约定取图； - 清单缺条目 / 贴图缺失或加载失败一律不缓存，由调用方自动回退白盒；… — 入口: load_from_manifest, load_domain_sprites, has_entry, get_texture, get_scale, get_anchor, get_z_index, is_domain_entry（+9 个其余公开函数未列）
 - `entities/hazards/hazard_leak.gd` — `HazardLeak` — 破洞漏水：刷在甲板地面格上，靠近长按修复。 深蓝警示色：与浅青舷窗明确区分。 — 入口: get_kind, get_display_name, get_color
-- `entities/hazards/hazard_manager.gd` — `HazardManager` — 危机系统：NIGHT 阶段按配置间隔生成危机，驱动修复进度、爆发判定与夜间战报。 职责边界： - 参数全部来自 m1_config.json 的 "crisis" 段。 - 生成位置必须合法：破洞漏水刷在可行走地面格（且玩家够得着）， 撞窗威胁刷在左右最外圈的舷窗格；场上数量有上限，不与已有危机重叠。… — 入口: setup, repair_hull, set_shared_modifier_stack, set_economy, apply_flood_damage, set_phase, advance, spawn_once（+65 个其余公开函数未列）
+- `entities/hazards/hazard_manager.gd` — `HazardManager` — 危机系统：NIGHT 阶段按配置间隔生成危机，驱动修复进度、爆发判定与夜间战报。 职责边界： - 参数全部来自 m1_config.json 的 "crisis" 段。 - 生成位置必须合法：破洞漏水刷在可行走地面格（且玩家够得着）， 撞窗威胁刷在左右最外圈的舷窗格；场上数量有上限，不与已有危机重叠。… — 入口: setup, repair_hull, set_shared_modifier_stack, set_economy, apply_flood_damage, set_phase, advance, spawn_once（+68 个其余公开函数未列）
 - `entities/hazards/hazard_window.gd` — `HazardWindow` — 撞窗威胁：刷在左右最外圈的舷窗格上，靠近长按修复。 — 入口: get_kind, get_display_name, get_color
-- `entities/hazards/interactable.gd` — `Interactable` — 可交互对象契约：所有危机节点都实现它，玩家与危机系统只通过这一套接口打交道。 统一接口： - get_cell() / get_kind() / get_display_name() / get_color() - repair(delta) -> bool 推进修复进度，返回是否已修满 - get_progress() -> float - is_reso… — 入口: setup, repair, tick, get_cell, get_kind, get_display_name, get_color, get_progress（+2 个其余公开函数未列）
+- `entities/hazards/interactable.gd` — `Interactable` — 可交互对象契约：所有危机节点都实现它，玩家与危机系统只通过这一套接口打交道。 统一接口： - get_cell() / get_kind() / get_display_name() / get_color() - repair(delta) -> bool 推进修复进度，返回是否已修满 - get_progress() -> float - is_reso… — 入口: setup, repair, set_fog_masked, tick, get_cell, get_kind, get_display_name, get_color（+4 个其余公开函数未列）
 - `entities/player/player.gd` — `Player` — 白盒玩家：格子步进 + 平滑插值移动，纯色矩形占位。 同伴与玩家共用 CrewNavigator 的站位和垂直邻接判定。 梯子覆盖下层头格，通向上层脚格。平台与梯子同高时可水平进出。 — 入口: apply_crew_card, set_visual_scale_modifier, remove_visual_scale_modifiers_by_source, sync_crew_auras, setup, setup_with_layout, set_interaction_blocked, set_interaction_consumed（+44 个其余公开函数未列）
 
 ### 6.3 关键场景/协调入口
@@ -319,9 +319,9 @@
 | `milestone/crew_unlock` | 21 |
 | `gallery_visit/core` | 11 |
 
-## 8. 测试清单（`tests/test_*.tscn`，66 个）
+## 8. 测试清单（`tests/test_*.tscn`，67 个）
 
-脚本枚举：`tests/test_*.tscn` = 66 个；`tests/*.tscn` 总计 = 66 个；非 `test_` 前缀的诊断场景 = 无。
+脚本枚举：`tests/test_*.tscn` = 67 个；`tests/*.tscn` 总计 = 67 个；非 `test_` 前缀的诊断场景 = 无。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -346,6 +346,7 @@
 | `tests/test_baton23_5_ux_polish_selfcheck.tscn` | `tests/test_baton23_5_ux_polish_selfcheck.gd` | 存在 |
 | `tests/test_baton23_curation_visitors_selfcheck.tscn` | `tests/test_baton23_curation_visitors_selfcheck.gd` | 存在 |
 | `tests/test_baton24_5_vertical_pressure_selfcheck.tscn` | `tests/test_baton24_5_vertical_pressure_selfcheck.gd` | 存在 |
+| `tests/test_baton24_6a_sanae_hazards_ui_selfcheck.tscn` | `tests/test_baton24_6a_sanae_hazards_ui_selfcheck.gd` | 存在 |
 | `tests/test_baton24a_routes_weather_selfcheck.tscn` | `tests/test_baton24a_routes_weather_selfcheck.gd` | 存在 |
 | `tests/test_baton24b_weather_pack_selfcheck.tscn` | `tests/test_baton24b_weather_pack_selfcheck.gd` | 存在 |
 | `tests/test_baton2_selfcheck.tscn` | `tests/test_baton2_selfcheck.gd` | 存在 |
@@ -402,7 +403,7 @@
 | 设施 | 39 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, signature=21 |
 | 事件 | 235 | 206 个 JSON；重复 id 0 条 |
 | 图鉴 | 99 | enabled 99；webp 99；manifest 99 |
-| 测试场景 | 66 | `tests/test_*.tscn` 枚举 |
+| 测试场景 | 67 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 

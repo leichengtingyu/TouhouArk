@@ -299,6 +299,7 @@ func _ready() -> void:
 	_ledger.name = "HudLedger"
 	_hud.add_child(_ledger)
 	_ledger.setup(self)
+	_hud.bind_ledger(_ledger)
 	if _hud.drawer != null:
 		_hud.drawer.expanded_changed.connect(_on_hover_overlay_changed)
 	_ledger.expanded_changed.connect(_on_hover_overlay_changed)
@@ -675,15 +676,42 @@ func _sync_sea_fog_visual() -> void:
 	if _weather_atmosphere_overlay != null:
 		if is_night_running and _weather != null and _weather.has_method("get_atmosphere_intensities"):
 			var atmo: Dictionary = _weather.call("get_atmosphere_intensities") as Dictionary
+			var lookout_bonus: int = 0
+			if _crew != null and _crew.has_method("get_effective_fog_vision_state"):
+				var vis_state: Dictionary = _crew.call("get_effective_fog_vision_state") as Dictionary
+				lookout_bonus = int(vis_state.get("lookout_bonus", 0))
 			_weather_atmosphere_overlay.set_weather_state(
 				true,
 				float(atmo.get("fog", fog_val)),
 				float(atmo.get("tide", 0.0)),
 				float(atmo.get("cold", 0.0)),
-				float(atmo.get("algae", 0.0))
+				float(atmo.get("algae", 0.0)),
+				lookout_bonus
 			)
 		else:
 			_weather_atmosphere_overlay.clear_all()
+	_sync_fog_visibility(is_night_running)
+
+
+func _sync_fog_visibility(is_night_running: bool) -> void:
+	var fog_hide_active: bool = false
+	var captain_cell: Vector2i = _player.get_grid_cell() if (_player != null and is_instance_valid(_player)) else Vector2i(-1, -1)
+	if is_night_running and _crew != null and _crew.has_method("get_effective_fog_vision_state"):
+		var vis_state: Dictionary = _crew.call("get_effective_fog_vision_state") as Dictionary
+		fog_hide_active = bool(vis_state.get("active", false)) and bool(vis_state.get("hide_distant_indicators", false))
+	if _hazards != null and _hazards.has_method("apply_fog_visibility"):
+		if fog_hide_active and _crew != null and _crew.has_method("get_player_revealed_cells"):
+			var cells: Array = _hazards.get_active_cells() if _hazards.has_method("get_active_cells") else []
+			var revealed_cells: Dictionary = _crew.call("get_player_revealed_cells", cells, captain_cell) as Dictionary
+			_hazards.call("apply_fog_visibility", revealed_cells, true)
+		else:
+			_hazards.call("apply_fog_visibility", {}, false)
+	if _view != null and _view.has_method("set_fog_revealed_compartments"):
+		if fog_hide_active and _crew != null and _crew.has_method("get_player_revealed_compartments"):
+			var revealed_comps: Dictionary = _crew.call("get_player_revealed_compartments", captain_cell) as Dictionary
+			_view.call("set_fog_revealed_compartments", revealed_comps, true)
+		else:
+			_view.call("set_fog_revealed_compartments", {}, false)
 
 
 func _on_phase_changed(new_phase: int, previous_phase: int) -> void:

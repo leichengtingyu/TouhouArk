@@ -1250,6 +1250,26 @@ func _update_compartment_water(compartment: FloodSystem.Compartment) -> void:
 ## 每轮刷新统一核销：递增 generation，按 FloodSystem 只读 WaterDisplayGroup 复用或创建唯一主标签，
 ## 统一布局 [百分比] → [过载缓冲]（6px 净距固定横排），清除未命中的旧行并重建兼容查询索引。
 ## 结构欠支徽章由 StructuralSupportOverlay 按真实欠支楼层独立绘制在船体外侧，绝不进入本角标行。
+var _fog_mask_active: bool = false
+var _fog_revealed_compartments: Dictionary = {}
+
+
+func set_fog_revealed_compartments(revealed_comp_ids: Dictionary, active: bool) -> void:
+	var changed: bool = (_fog_mask_active != active)
+	if not changed and active:
+		if _fog_revealed_compartments.size() != revealed_comp_ids.size():
+			changed = true
+		else:
+			for k: Variant in revealed_comp_ids.keys():
+				if not _fog_revealed_compartments.has(k):
+					changed = true
+					break
+	_fog_mask_active = active
+	_fog_revealed_compartments = revealed_comp_ids.duplicate() if active else {}
+	if changed:
+		_refresh_cabin_badge_rows()
+
+
 func _refresh_cabin_badge_rows() -> void:
 	if _water_label_layer == null:
 		_invalidate_all_badge_rows()
@@ -1315,10 +1335,45 @@ func _refresh_cabin_badge_rows() -> void:
 
 		var is_wet: bool = not group.wet_cells.is_empty()
 		var display_level: float = group.level if is_wet else 0.0
+		var fog_hidden_comp: bool = _fog_mask_active and not _fog_revealed_compartments.has(group.compartment_id)
 		var tier: int = get_water_warning_tier(display_level)
 		main_label.set_meta("compartment_id", group.compartment_id)
 		main_label.set_meta("display_group_key", group.key)
 		main_label.set_meta("water_tier", tier)
+		main_label.set_meta("fog_masked", fog_hidden_comp)
+
+		if fog_hidden_comp:
+			if trend_label != null and is_instance_valid(trend_label):
+				trend_label.text = ""
+				trend_label.visible = false
+			if buffer_label != null and is_instance_valid(buffer_label):
+				buffer_label.visible = false
+			if display_level < 50.0:
+				main_label.visible = false
+				row["main_rect"] = Rect2()
+				row["buffer_rect"] = Rect2()
+				continue
+			# 高水模糊暗红警示：不暴露精确百分比
+			main_label.text = "高水!"
+			main_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.72))
+			var pulse_box := main_label.get_theme_stylebox("normal") as StyleBoxFlat
+			if pulse_box != null:
+				pulse_box.bg_color = Color(0.55, 0.10, 0.12, 0.88)
+				pulse_box.border_color = Color(0.95, 0.30, 0.28, 0.92)
+				pulse_box.content_margin_right = 5.0
+			var pulse_a: float = 0.65 + 0.35 * sin(float(Time.get_ticks_msec()) * 0.008)
+			main_label.modulate = Color(1.0, 1.0, 1.0, pulse_a)
+			main_label.size = Vector2.ZERO
+			main_label.size = main_label.get_minimum_size()
+			main_label.position = Vector2(
+				float(anchor.x) * cell_size + 6.0,
+				float(anchor.y) * cell_size + 6.0
+			)
+			main_label.visible = true
+			_layout_cabin_badge_row(row)
+			continue
+
+		main_label.modulate = Color.WHITE
 		_apply_water_label_tier_style(main_label, tier)
 
 		var trend: int = _flood.get_compartment_trend(group.compartment_id)
@@ -2633,8 +2688,8 @@ func _has_ladder_landing_below(cell: Vector2i) -> bool:
 	return false
 
 
-## 扫描每列的连续梯子段：从可攀爬 LADDER 格自动向下投影穿过下层挑高格与底格，
-## 直至触及下方实心落脚地板（或遇下一段梯子自然衔接），并分配 bottom/mid/top 与空天平顶收口。
+## 扫描每列的连续梯子段：每个 LADDER 头格最多向下投影 1 格脚段 (x, head_y + 1)；
+## 绝不穿过 open_floors/VOID 向无实建梯子的下层投影；仅当 head_y + 2 也建有梯子时才自然合并。
 func _compute_ladder_visual_layout() -> Dictionary:
 	var layout: Dictionary = {}
 	_art_ladder_runs.clear()
@@ -2644,47 +2699,55 @@ func _compute_ladder_visual_layout() -> Dictionary:
 		var runs: Array = []
 		var current_run: Array[Vector2i] = []
 		var in_run: bool = false
+		var last_ladder_y: int = -999999
 		for y: int in range(-_grid.top_extent, _grid.height):
 			var pos: Vector2i = Vector2i(x, y)
-			var cell_type: int = _grid.get_cell_type(pos)
-			if _grid.ladders.has(pos):
-				cell_type = GridModel.CellType.LADDER
+			var is_ladder: bool = _is_ladder_cell(pos)
 			if not in_run:
-				if cell_type == GridModel.CellType.LADDER:
+				if is_ladder:
 					in_run = true
 					current_run = [pos]
+					last_ladder_y = y
 				else:
 					continue
 			else:
-				if cell_type == GridModel.CellType.LADDER:
+				if is_ladder:
 					current_run.append(pos)
-				elif cell_type == GridModel.CellType.FLOOR:
-					current_run.append(pos)
-				elif cell_type == GridModel.CellType.VOID and _has_ladder_landing_below(pos):
-					current_run.append(pos)
+					last_ladder_y = y
+				elif y == last_ladder_y + 1:
+					var cell_type: int = _grid.get_cell_type(pos)
+					var is_valid_foot: bool = (cell_type == GridModel.CellType.FLOOR or _grid.open_floors.has(pos))
+					if is_valid_foot:
+						current_run.append(pos)
+					else:
+						runs.append(current_run)
+						current_run = []
+						in_run = false
+						continue
 				else:
 					runs.append(current_run)
 					current_run = []
 					in_run = false
 					continue
 
-			# 判定 current_run 在当前格 pos 之后是否应终止（遇到下方无续接梯子的实心落脚地板）。
+			# 仅在以下两种情况继续合并：下一格本身是梯子，或当前刚到 1 格脚段且再下一格建有梯子。
 			var below: Vector2i = Vector2i(x, y + 1)
 			var below_is_ladder: bool = _is_ladder_cell(below)
-			if not below_is_ladder and _is_ladder_landing_floor(pos):
-				runs.append(current_run)
-				current_run = []
-				in_run = false
-			elif cell_type == GridModel.CellType.LADDER and not below_is_ladder:
+			if not is_ladder:
+				# 当前已是 1 格脚段：仅当 head_y + 2 也建有梯子时继续合并。
+				if not below_is_ladder:
+					runs.append(current_run)
+					current_run = []
+					in_run = false
+			elif not below_is_ladder:
 				if not _grid.is_in_bounds(below):
 					runs.append(current_run)
 					current_run = []
 					in_run = false
 				else:
 					var below_type: int = _grid.get_cell_type(below)
-					var can_project: bool = below_type == GridModel.CellType.FLOOR \
-						or (below_type == GridModel.CellType.VOID and _has_ladder_landing_below(below))
-					if not can_project:
+					var can_project_one_foot: bool = (below_type == GridModel.CellType.FLOOR or _grid.open_floors.has(below))
+					if not can_project_one_foot:
 						runs.append(current_run)
 						current_run = []
 						in_run = false

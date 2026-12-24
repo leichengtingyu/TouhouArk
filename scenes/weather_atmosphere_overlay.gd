@@ -19,6 +19,7 @@ var _fog_intensity: float = 0.0
 var _tide_intensity: float = 0.0
 var _cold_intensity: float = 0.0
 var _algae_intensity: float = 0.0
+var _lookout_bonus: int = 0
 
 var _lantern_shader_mat: ShaderMaterial = null
 var _fog_rect: ColorRect = null
@@ -51,13 +52,13 @@ void fragment() {
 	float inner_r = lantern_radius_px * 0.42;
 	float outer_r = lantern_radius_px;
 	float clear_mask = smoothstep(inner_r, outer_r, dist);
-	float wave = 0.07 * sin(UV.y * 18.0 + anim_time * 0.55 + sin(UV.x * 9.0 - anim_time * 0.35));
+	float wave = 0.06 * sin(UV.y * 18.0 + anim_time * 0.55 + sin(UV.x * 9.0 - anim_time * 0.35));
 	float drift = 0.05 * cos(UV.x * 14.0 - anim_time * 0.42 + UV.y * 6.0);
-	float fog_alpha = clamp((0.52 + wave + drift) * intensity * clear_mask, 0.0, 0.78);
-	vec3 fog_color = mix(vec3(0.60, 0.69, 0.73), vec3(0.76, 0.84, 0.86), 0.5 + 0.5 * sin(UV.y * 10.0 + anim_time * 0.3));
-	float lantern_glow = (1.0 - smoothstep(0.0, outer_r * 0.95, dist)) * 0.14 * intensity;
-	vec3 out_rgb = mix(fog_color, vec3(1.0, 0.90, 0.68), lantern_glow * 2.0);
-	COLOR = vec4(out_rgb, max(fog_alpha, lantern_glow * 0.65));
+	float fog_alpha = clamp((0.68 + wave + drift) * intensity * clear_mask, 0.0, 0.86);
+	vec3 fog_color = mix(vec3(0.06, 0.11, 0.15), vec3(0.10, 0.17, 0.22), 0.5 + 0.5 * sin(UV.y * 10.0 + anim_time * 0.3));
+	float lantern_glow = (1.0 - smoothstep(0.0, outer_r * 0.98, dist)) * 0.20 * intensity;
+	vec3 out_rgb = mix(fog_color, vec3(1.0, 0.88, 0.62), lantern_glow * 2.2);
+	COLOR = vec4(out_rgb, max(fog_alpha, lantern_glow * 0.55));
 }
 """
 	_lantern_shader_mat = ShaderMaterial.new()
@@ -77,6 +78,7 @@ func clear_all() -> void:
 	_tide_intensity = 0.0
 	_cold_intensity = 0.0
 	_algae_intensity = 0.0
+	_lookout_bonus = 0
 	if _fog_rect != null:
 		_fog_rect.visible = false
 	queue_redraw()
@@ -87,7 +89,8 @@ func set_weather_state(
 	fog_intensity: float,
 	tide_intensity: float = 0.0,
 	cold_intensity: float = 0.0,
-	algae_intensity: float = 0.0
+	algae_intensity: float = 0.0,
+	lookout_bonus: int = 0
 ) -> void:
 	_is_night = is_night
 	if not _is_night:
@@ -97,8 +100,14 @@ func set_weather_state(
 	_tide_intensity = clampf(tide_intensity, 0.0, 1.0)
 	_cold_intensity = clampf(cold_intensity, 0.0, 1.0)
 	_algae_intensity = clampf(algae_intensity, 0.0, 1.0)
+	_lookout_bonus = maxi(lookout_bonus, 0)
 	_sync_fog_rect()
 	queue_redraw()
+
+
+func set_lookout_bonus(bonus: int) -> void:
+	_lookout_bonus = maxi(bonus, 0)
+	_sync_fog_rect()
 
 
 func get_fog_intensity() -> float:
@@ -123,7 +132,7 @@ func is_fog_visible() -> bool:
 
 func get_lantern_radius_px() -> float:
 	var cs: float = float(_grid.cell_size) if _grid != null else 64.0
-	return cs * LANTERN_RADIUS_CELLS
+	return cs * (LANTERN_RADIUS_CELLS + float(_lookout_bonus) * 0.9)
 
 
 func _process(delta: float) -> void:
