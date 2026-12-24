@@ -376,19 +376,95 @@ func bind_weather_system(weather) -> void:
 		_command_sys.bind_weather(weather)
 
 
+const HIGH_DECK_LOOKOUT_MIN_INDEX: int = 2
+const HIGH_DECK_LOOKOUT_VISION_BONUS: int = 2
+
+
 ## 当前生效的同伴自主视野限制；未绑定天气系统或非受限天气返回空字典（原版行为）。
+## 若满足 3F+ 高阁瞭望条件，自主索敌半径自动额外 +2 格。
 func _get_vision_limit() -> Dictionary:
-	if _weather == null or not _weather.has_method("get_crew_vision_limit"):
+	var state: Dictionary = get_effective_fog_vision_state()
+	if not bool(state.get("active", false)):
 		return {}
+	return {
+		"active": true,
+		"radius_cells": int(state.get("effective_radius_cells", 0)),
+		"base_radius_cells": int(state.get("base_radius_cells", 0)),
+		"lookout_bonus": int(state.get("lookout_bonus", 0)),
+		"lookout_active": bool(state.get("lookout_active", false)),
+		"same_compartment_always_visible": bool(state.get("same_compartment_always_visible", true)),
+		"fog_visual_intensity": float(state.get("fog_visual_intensity", 0.0)),
+	}
+
+
+## 只读查询：当前浓雾视野状态（基础半径、高阁瞭望加成、最终半径、是否触发瞭望）。
+func get_effective_fog_vision_state() -> Dictionary:
+	if _weather == null or not _weather.has_method("get_crew_vision_limit"):
+		return {
+			"active": false,
+			"base_radius_cells": 0,
+			"lookout_bonus": 0,
+			"effective_radius_cells": 0,
+			"lookout_active": false,
+			"same_compartment_always_visible": true,
+			"fog_visual_intensity": 0.0,
+		}
 	var raw: Variant = _weather.call("get_crew_vision_limit")
 	if not (raw is Dictionary):
-		return {}
+		return {
+			"active": false,
+			"base_radius_cells": 0,
+			"lookout_bonus": 0,
+			"effective_radius_cells": 0,
+			"lookout_active": false,
+			"same_compartment_always_visible": true,
+			"fog_visual_intensity": 0.0,
+		}
 	var limit: Dictionary = raw as Dictionary
-	if not bool(limit.get("active", false)):
-		return {}
-	if int(limit.get("radius_cells", 0)) < 1:
-		return {}
-	return limit
+	var base_radius: int = int(limit.get("radius_cells", 0))
+	if not bool(limit.get("active", false)) or base_radius < 1:
+		return {
+			"active": false,
+			"base_radius_cells": 0,
+			"lookout_bonus": 0,
+			"effective_radius_cells": 0,
+			"lookout_active": false,
+			"same_compartment_always_visible": bool(limit.get("same_compartment_always_visible", true)),
+			"fog_visual_intensity": float(limit.get("fog_visual_intensity", 0.0)),
+		}
+	var lookout_active: bool = _is_high_deck_lookout_active()
+	var bonus: int = HIGH_DECK_LOOKOUT_VISION_BONUS if lookout_active else 0
+	return {
+		"active": true,
+		"base_radius_cells": base_radius,
+		"lookout_bonus": bonus,
+		"effective_radius_cells": base_radius + bonus,
+		"lookout_active": lookout_active,
+		"same_compartment_always_visible": bool(limit.get("same_compartment_always_visible", true)),
+		"fog_visual_intensity": float(limit.get("fog_visual_intensity", 0.0)),
+	}
+
+
+## 高阁破雾瞭望判定（数据驱动，零设施 ID 硬编码）：
+## 1. 全船存在位于 deck_index >= 2（含 3F 屋顶/挑台）且卡片 open_sky_only == true 的已建设施；或
+## 2. 船长或任一存活同伴当前位于 deck_index >= 2。
+func _is_high_deck_lookout_active() -> bool:
+	if _grid == null:
+		return false
+	if _player != null and _grid.deck_index(_player.get_grid_cell().y) >= HIGH_DECK_LOOKOUT_MIN_INDEX:
+		return true
+	for comp: CompanionState in _companions:
+		if comp != null and _grid.deck_index(comp.cell.y) >= HIGH_DECK_LOOKOUT_MIN_INDEX:
+			return true
+	for occ: GridModel.Occupant in _grid.get_all_occupants():
+		if occ == null:
+			continue
+		var card: BlockDefinition = _grid.block_rules.get(occ.block_type) as BlockDefinition
+		if card == null or not card.open_sky_only:
+			continue
+		if _grid.deck_index(occ.origin.y) >= HIGH_DECK_LOOKOUT_MIN_INDEX:
+			return true
+	return false
 
 
 func _get_weather_slip_cfg() -> Dictionary:
@@ -413,7 +489,7 @@ func _is_cell_visible_to(comp: CompanionState, target_cell: Vector2i, vision: Di
 func _is_compartment_visible_to(comp: CompanionState, compartment: FloodSystem.Compartment, vision: Dictionary) -> bool:
 	if vision.is_empty():
 		return true
-	if _flood != null and _flood.get_compartment_id_for_cell(comp.cell) == compartment.id:
+	if _flood != null and bool(vision.get("same_compartment_always_visible", true)) and _flood.get_compartment_id_for_cell(comp.cell) == compartment.id:
 		return true
 	var radius: int = int(vision.get("radius_cells", 0))
 	for c: Vector2i in compartment.cells:

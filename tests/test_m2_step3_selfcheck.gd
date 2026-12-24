@@ -1876,6 +1876,10 @@ func _test_step3c_wading_slip_and_immunity() -> void:
 		plat_ok = controller._try_build_platform(Vector2i(x, 7)) and plat_ok
 	_check("在 y=7 (x=2..14) 架设连续高架 PLATFORM 栈道", plat_ok and grid.is_platform(Vector2i(8, 7)))
 
+	# 24.5 授权夹具隔离：本防滑/站位用例显式覆写 calm_swell，避免新浓雾随机抽中干扰寻路。
+	var fixture_weather: WeatherSystem = sandbox.get("_weather") as WeatherSystem
+	if fixture_weather != null:
+		fixture_weather.override_forecast(&"calm_swell")
 	cycle.force_next_phase() # NIGHT (自动清零打滑计数)
 	flood.set_level_at(Vector2i(8, 8), 50.0)
 	crew.place_companion_at(&"nitori", Vector2i(1, 5))

@@ -235,6 +235,10 @@ var _pump_clear_progress: float = 0.0
 var _crew_pump_clear: Dictionary = {}
 ## 天气分区进水修饰来源（zone_inflow_modifier），离夜统一清理。
 var _zone_inflow_sources: Array[StringName] = []
+## 天气分区持续渗水来源（zone_passive_seepage）：source_id -> {deck_index, inflow_per_sec}
+var _zone_passive_seepage_sources: Dictionary = {}
+## 天气分区水泵效率修饰来源（zone_pump_efficiency_modifier），离夜统一清理。
+var _zone_pump_eff_sources: Array[StringName] = []
 ## 已注册家具被动修饰器元数据（block_id -> Array[Dictionary]）与当前生效 source_id 跟踪。
 var _furniture_specs: Dictionary = {}
 var _furniture_stat_sources: Array[StringName] = []
@@ -303,6 +307,8 @@ func setup(grid: GridModel, ops: M2DeckOps, overrides: Dictionary = {}) -> bool:
 	_catalog = BlockCatalog.load_all(BlockCatalog.DEFAULT_PATH, cfg.get("blocks", {}), extras)
 
 	_exposed_roof_inflow_sources.clear()
+	_zone_passive_seepage_sources.clear()
+	_zone_pump_eff_sources.clear()
 	_power_distribution_dirty = false
 	_trip_delay_timers.clear()
 	_trip_delay_decrement_step.clear()
@@ -3220,6 +3226,86 @@ func clear_zone_inflow_modifiers() -> void:
 	_zone_inflow_sources.clear()
 
 
+## 天气分区持续被动渗水（如鬼火灵潮底舱渗水）：仅在 NIGHT 期间向指定 deck_index 分舱注入 inflow_per_sec * delta。
+func set_zone_passive_seepage(source_id: StringName, deck_index: int, inflow_per_sec: float) -> void:
+	if source_id == &"":
+		return
+	if deck_index < 0 or inflow_per_sec <= 0.0:
+		remove_zone_passive_seepage_by_source(source_id)
+		return
+	_zone_passive_seepage_sources[source_id] = {
+		"deck_index": deck_index,
+		"inflow_per_sec": inflow_per_sec,
+	}
+	if _grid != null:
+		_publish_flood()
+
+
+func remove_zone_passive_seepage_by_source(source_id: StringName) -> bool:
+	if source_id == &"" or not _zone_passive_seepage_sources.has(source_id):
+		return false
+	_zone_passive_seepage_sources.erase(source_id)
+	if _grid != null:
+		_publish_flood()
+	return true
+
+
+func clear_zone_passive_seepage() -> void:
+	if _zone_passive_seepage_sources.is_empty():
+		return
+	_zone_passive_seepage_sources.clear()
+	if _grid != null:
+		_publish_flood()
+
+
+func get_zone_passive_seepage_rate(compartment_id: int) -> float:
+	if _phase != GameCycle.Phase.NIGHT or _zone_passive_seepage_sources.is_empty():
+		return 0.0
+	var comp: Compartment = get_compartment_by_id(compartment_id)
+	if comp == null or comp.cells.is_empty():
+		return 0.0
+	var deck_idx: int = _deck_index_at_row(comp.cells[0].y)
+	var total: float = 0.0
+	for entry_var: Variant in _zone_passive_seepage_sources.values():
+		var entry: Dictionary = entry_var as Dictionary
+		if int(entry.get("deck_index", -1)) == deck_idx:
+			total += maxf(float(entry.get("inflow_per_sec", 0.0)), 0.0)
+	return total
+
+
+## 天气分区水泵效率修正（如鬼火灵潮底舱水压顶托）：仅作用于指定 deck_index 分舱生效水泵。
+func apply_zone_pump_efficiency_modifier(source_id: StringName, deck_index: int, mult_add: float) -> int:
+	if source_id == &"" or _compartments.is_empty():
+		return 0
+	remove_zone_pump_efficiency_modifier_by_source(source_id)
+	var count := 0
+	for comp: Compartment in _compartments:
+		if comp.cells.is_empty():
+			continue
+		if _deck_index_at_row(comp.cells[0].y) != deck_index:
+			continue
+		set_compartment_pump_modifier(comp.id, source_id, mult_add, -1.0)
+		count += 1
+	if count > 0 and not _zone_pump_eff_sources.has(source_id):
+		_zone_pump_eff_sources.append(source_id)
+	return count
+
+
+func remove_zone_pump_efficiency_modifier_by_source(source_id: StringName) -> int:
+	if source_id == &"":
+		return 0
+	var had: bool = _zone_pump_eff_sources.has(source_id)
+	remove_pump_modifiers_by_source(source_id)
+	_zone_pump_eff_sources.erase(source_id)
+	return 1 if had else 0
+
+
+func clear_zone_pump_efficiency_modifiers() -> void:
+	for src: StringName in _zone_pump_eff_sources.duplicate():
+		remove_pump_modifiers_by_source(src)
+	_zone_pump_eff_sources.clear()
+
+
 func _advance_pump_impairments(delta: float) -> bool:
 	if _pump_impairments.is_empty():
 		return false
@@ -3389,6 +3475,8 @@ func inject_window_surge(window_cell: Vector2i) -> bool:
 		if adjacent.x >= 0 and int(_cell_index.get(adjacent, -1)) == compartment.id:
 			seed_cell = adjacent
 	var base := _stat_modifiers.evaluate(get_value("window_surge_amount"), &"ship.window_surge")
+	if _deck_index_at_row(window_cell.y) >= 2:
+		base *= 0.5
 	var surge := clampf(_stat_modifiers.evaluate(base, ShipPhysics.wave_key(compartment.id)), 5.0, 30.0)
 	_last_window_surge_vol = _add_inflow(compartment, surge, seed_cell)
 	_window_surge_peak_vol = maxf(_window_surge_peak_vol, _last_window_surge_vol)
@@ -4350,6 +4438,12 @@ func advance(delta: float) -> void:
 				var roof_rate: float = get_exposed_roof_inflow_rate(compartment.id)
 				if roof_rate > 0.0:
 					_add_inflow(compartment, roof_rate * delta)
+					changed = true
+		if not _zone_passive_seepage_sources.is_empty():
+			for compartment: Compartment in _compartments:
+				var seep_rate: float = get_zone_passive_seepage_rate(compartment.id)
+				if seep_rate > 0.0:
+					_add_inflow(compartment, seep_rate * delta)
 					changed = true
 
 	if _check_breaker_trip():

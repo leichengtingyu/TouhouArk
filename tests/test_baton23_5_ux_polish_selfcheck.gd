@@ -1214,10 +1214,10 @@ func _group_r() -> void:
 		"core/art_gallery_store.gd": "21a3284ea29ec2076487d42205a95703a898898414274cff83a7e01ff8192a2f",
 		"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
 		"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
-		"core/flood_system.gd": "5b6a5d2e20adc6260812c9ed78609891db03d304b342e0e847c4be946fcdc944",
+		"core/flood_system.gd": "c13bbde75511a057f2c2e70952158e4457f05d9bc52f32285d2f3a284a79a962",
 		"core/crew_traits.gd": "4a0b3884a6a38a2557e70b4db25cda2888ccb769c18e18531d053422e064b7a9",
 		"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-		"entities/hazards/hazard_manager.gd": "3df5ca71b266ded861626bc94009ceaf5fdb5c39ace9afe8546e618de3918730",
+		"entities/hazards/hazard_manager.gd": "f5b63ed93ea2f70c7662486cb49f519dd9c0bacfb4a8aef38ff1f02f617aa6fd",
 		"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
 	}
 	var sha_ok: bool = true

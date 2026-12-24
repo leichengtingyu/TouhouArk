@@ -573,7 +573,8 @@ func spawn_directed_burst(
 	prefer_kind: String = "any",
 	rng: RandomNumberGenerator = null,
 	strict_prefer_kind: bool = false,
-	active_cap: int = -1
+	active_cap: int = -1,
+	spread_targets: bool = false
 ) -> int:
 	_spawn_attempts += 1
 	if _grid == null or burst_count <= 0:
@@ -590,6 +591,7 @@ func spawn_directed_burst(
 		return 0
 
 	var spawned: int = 0
+	var selected: Array[Vector2i] = []
 	for i: int in range(burst_count):
 		if _active.size() >= effective_limit:
 			break
@@ -602,12 +604,12 @@ func spawn_directed_burst(
 			want_window = (use_rng.randi_range(0, 1) == 0)
 
 		var chosen_kind: StringName = &"window_threat" if want_window else &"leak"
-		var cell: Vector2i = _pick_window_cell(use_rng) if want_window else _pick_leak_cell(use_rng)
+		var cell: Vector2i = _pick_directed_cell(want_window, use_rng, selected, spread_targets)
 		if cell.x < 0:
 			if strict_prefer_kind:
 				break
 			chosen_kind = &"leak" if want_window else &"window_threat"
-			cell = _pick_leak_cell(use_rng) if want_window else _pick_window_cell(use_rng)
+			cell = _pick_directed_cell(not want_window, use_rng, selected, spread_targets)
 		if cell.x < 0:
 			_record_no_slot_skip(chosen_kind, "directed_pool_empty", {
 				"prefer_kind": prefer_kind,
@@ -617,6 +619,7 @@ func spawn_directed_burst(
 			break
 		if _spawn_at_with_cap(chosen_kind, cell, effective_limit, prefer_kind == "window_breach"):
 			spawned += 1
+			selected.append(cell)
 			_spawn_success_count += 1
 		elif strict_prefer_kind:
 			break
@@ -629,7 +632,8 @@ func preview_directed_burst(
 	prefer_kind: String = "any",
 	rng_state: int = 0,
 	strict_prefer_kind: bool = false,
-	active_cap: int = -1
+	active_cap: int = -1,
+	spread_targets: bool = false
 ) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	if _grid == null or burst_count <= 0:
@@ -649,9 +653,9 @@ func preview_directed_burst(
 			want_window = false
 		else:
 			want_window = local_rng.randi_range(0, 1) == 0
-		var cell := _preview_pick_cell(want_window, local_rng, out)
+		var cell := _preview_pick_cell(want_window, local_rng, out, spread_targets)
 		if cell.x < 0 and not strict_prefer_kind:
-			cell = _preview_pick_cell(not want_window, local_rng, out)
+			cell = _preview_pick_cell(not want_window, local_rng, out, spread_targets)
 		if cell.x < 0:
 			break
 		out.append(cell)
@@ -660,19 +664,51 @@ func preview_directed_burst(
 	return out
 
 
-func _preview_pick_cell(want_window: bool, rng: RandomNumberGenerator, excluded: Array[Vector2i]) -> Vector2i:
+func _pick_directed_cell(want_window: bool, rng: RandomNumberGenerator, excluded: Array[Vector2i], spread_targets: bool) -> Vector2i:
+	if not spread_targets or excluded.is_empty():
+		return _pick_window_cell(rng) if want_window else _pick_leak_cell(rng)
+	return _preview_pick_cell(want_window, rng, excluded, true)
+
+
+func _preview_pick_cell(want_window: bool, rng: RandomNumberGenerator, excluded: Array[Vector2i], spread_targets: bool = false) -> Vector2i:
 	if want_window:
 		var wins: Array[Vector2i] = []
 		for w: Vector2i in _gather_window_candidates():
 			if not excluded.has(w):
 				wins.append(w)
-		return _pick_weighted_cell(wins, &"window_threat", rng) if not wins.is_empty() else Vector2i(-1, -1)
+		if wins.is_empty():
+			return Vector2i(-1, -1)
+		if spread_targets and not excluded.is_empty():
+			return _pick_spread_cell(wins, &"window_threat", rng, excluded)
+		return _pick_weighted_cell(wins, &"window_threat", rng)
 	var pool: Dictionary = _gather_leak_pool()
 	var cells: Array[Vector2i] = []
 	for c: Vector2i in (pool["cells"] as Array[Vector2i]):
 		if not excluded.has(c):
 			cells.append(c)
-	return _pick_weighted_cell(cells, &"leak", rng) if not cells.is_empty() else Vector2i(-1, -1)
+	if cells.is_empty():
+		return Vector2i(-1, -1)
+	if spread_targets and not excluded.is_empty():
+		return _pick_spread_cell(cells, &"leak", rng, excluded)
+	return _pick_weighted_cell(cells, &"leak", rng)
+
+
+## 跨端分散选取：优先选择与已选集合最小曼哈顿距离最大化的候选格，平局用传入 RNG 确定性裁决。
+func _pick_spread_cell(candidates: Array[Vector2i], kind: StringName, rng: RandomNumberGenerator, selected: Array[Vector2i]) -> Vector2i:
+	var best_dist: int = -1
+	var best_pool: Array[Vector2i] = []
+	for cand: Vector2i in candidates:
+		var min_d: int = 999999
+		for s: Vector2i in selected:
+			var d: int = absi(cand.x - s.x) + absi(cand.y - s.y)
+			if d < min_d:
+				min_d = d
+		if min_d > best_dist:
+			best_dist = min_d
+			best_pool = [cand]
+		elif min_d == best_dist:
+			best_pool.append(cand)
+	return _pick_weighted_cell(best_pool, kind, rng)
 
 
 func has_hazard_at_cell_public(cell: Vector2i) -> bool:
@@ -1064,6 +1100,10 @@ func get_target_biases() -> Array[Dictionary]:
 	return _target_biases.duplicate(true)
 
 
+const HIGH_DECK_WINDOW_MIN_INDEX: int = 2
+const HIGH_DECK_WINDOW_WEIGHT_MULT: float = 0.35
+
+
 ## 计算指定候选格与危机类型在当前区域偏置下的生效权重。
 func get_cell_bias_weight(cell: Vector2i, kind: StringName) -> float:
 	var weight: float = 1.0
@@ -1073,7 +1113,19 @@ func get_cell_bias_weight(cell: Vector2i, kind: StringName) -> float:
 			weight *= float(bias.get("weight_multiplier", 1.0))
 	if kind == &"leak":
 		weight *= _structural_leak_multiplier(cell)
+	elif kind == &"window_threat" or kind == &"window_breach":
+		weight *= _window_high_deck_multiplier(cell)
 	return maxf(weight, 0.0)
+
+
+## 3F+ 高阁避浪：高层舷窗仍可刷出撞窗危机，但抽选权重降低至 0.35×。
+func _window_high_deck_multiplier(cell: Vector2i) -> float:
+	if _ops == null:
+		return 1.0
+	var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(cell.y)
+	if deck != null and deck.index >= HIGH_DECK_WINDOW_MIN_INDEX:
+		return HIGH_DECK_WINDOW_WEIGHT_MULT
+	return 1.0
 
 
 ## 高层结构承重对破洞抽取的倍率：仅读卡带聚合结果，不判断具体方块 ID。
@@ -1562,10 +1614,15 @@ func _pick_weighted_cell(candidates: Array[Vector2i], kind: StringName, rng: Ran
 	return candidates[candidates.size() - 1]
 
 
-## 没有任何区域/结构倍率时维持旧的均匀抽选（不改变既有随机序列）。
+## 没有任何区域/结构/高阁避浪倍率时维持旧的均匀抽选（不改变既有随机序列）。
 func _uses_weighted_pick(candidates: Array[Vector2i], kind: StringName) -> bool:
 	if not _target_biases.is_empty():
 		return true
+	if kind == &"window_threat" or kind == &"window_breach":
+		for cell: Vector2i in candidates:
+			if not is_equal_approx(_window_high_deck_multiplier(cell), 1.0):
+				return true
+		return false
 	if kind != &"leak":
 		return false
 	for cell: Vector2i in candidates:

@@ -23,6 +23,7 @@ var _camera: CameraRig = null
 var _undo_stack: BuildUndoStack = null
 var _portals := PortalNetwork.new()
 var _portal_overlay := preload("res://scenes/portal_overlay.gd").new()
+var _weather_atmosphere_overlay := preload("res://scenes/weather_atmosphere_overlay.gd").new()
 ## M2 Step 2 水电核心（纯逻辑，不进场景树）。
 var _flood: FloodSystem = null
 ## M2 Step 3b 数据驱动船员协同核心与渲染层（CrewLayer 位于 Player 之前，重叠时自机居前）。
@@ -344,6 +345,8 @@ func _ready() -> void:
 	overlay.setup(_grid, _ops, _flood, _controller, _view)
 	overlay.add_child(_portal_overlay)
 	_portal_overlay.setup(_grid, _view, _controller, _portals)
+	add_child(_weather_atmosphere_overlay)
+	_weather_atmosphere_overlay.setup(_grid, _ops, _player)
 	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
 	# 第 20 棒：白昼船员派遣系统（配置驱动；不消耗 AP，独立于行动点逻辑）。
@@ -660,14 +663,27 @@ func _sync_night_pressure_context() -> void:
 
 
 func _sync_sea_fog_visual() -> void:
+	var is_night_running: bool = _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT and voyage.run_state == "running"
 	var fog_val: float = 0.0
-	if _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT and voyage.run_state == "running" and _weather != null and _weather.has_method("get_fog_visual_intensity"):
+	if is_night_running and _weather != null and _weather.has_method("get_fog_visual_intensity"):
 		fog_val = clampf(float(_weather.call("get_fog_visual_intensity")), 0.0, 1.0)
 	if sea != null:
 		if sea.scenery != null:
 			sea.scenery.set_fog_intensity(fog_val)
 		if sea.depths != null:
 			sea.depths.set_fog_intensity(0.0)
+	if _weather_atmosphere_overlay != null:
+		if is_night_running and _weather != null and _weather.has_method("get_atmosphere_intensities"):
+			var atmo: Dictionary = _weather.call("get_atmosphere_intensities") as Dictionary
+			_weather_atmosphere_overlay.set_weather_state(
+				true,
+				float(atmo.get("fog", fog_val)),
+				float(atmo.get("tide", 0.0)),
+				float(atmo.get("cold", 0.0)),
+				float(atmo.get("algae", 0.0))
+			)
+		else:
+			_weather_atmosphere_overlay.clear_all()
 
 
 func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
@@ -685,6 +701,8 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 		_command_draft_summary = ""
 		set_night_paused(false)
 		_portal_overlay.clear_flashes()
+		if _weather_atmosphere_overlay != null:
+			_weather_atmosphere_overlay.clear_all()
 	if new_phase == GameCycle.Phase.NIGHT:
 		next_weather = &""
 	if new_phase == GameCycle.Phase.DAY:

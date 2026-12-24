@@ -247,6 +247,8 @@ func is_bailing() -> bool:
 func _is_mid_ladder_climb() -> bool:
 	if _is_climbing_move or _is_falling:
 		return true
+	if CrewNavigator.is_open_ladder_foot(_grid, _cell):
+		return true
 	if _grid != null and _is_ladder_column(_cell.x) and absf(_current_row_float() - float(_cell.y)) > 0.01:
 		return true
 	return false
@@ -1006,7 +1008,7 @@ func _is_climb_step(from: Vector2i, to: Vector2i) -> bool:
 		return false
 	if _grid.is_platform(from) and not _is_ladder_cell(from) and not _is_well_cell(from) and not _is_ladder_cell(to) and not _is_well_cell(to):
 		return false
-	return _is_ladder_cell(from) or _is_well_cell(from) or _is_ladder_cell(to) or _is_well_cell(to)
+	return _is_ladder_cell(from) or _is_well_cell(from) or _is_ladder_cell(to) or _is_well_cell(to) or CrewNavigator.is_open_ladder_foot(_grid, from) or CrewNavigator.is_open_ladder_foot(_grid, to)
 
 
 ## 若持续按住上下方向键且下一步仍是有效爬梯步，自动衔接到下一格。
@@ -1116,7 +1118,7 @@ func get_feet_center() -> Vector2:
 func _is_on_ladder_context() -> bool:
 	if _is_climbing_move:
 		return true
-	if _is_ladder_cell(_cell) or _is_well_cell(_cell):
+	if _is_ladder_cell(_cell) or _is_well_cell(_cell) or CrewNavigator.is_open_ladder_foot(_grid, _cell):
 		return true
 	if _is_ladder_column(_cell.x) and absf(_current_row_float() - float(_cell.y)) > 0.01:
 		return true

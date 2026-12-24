@@ -27,6 +27,8 @@ var _applied_hazard_sources: Array[StringName] = []
 var _applied_bias_sources: Array[StringName] = []
 var _applied_roof_inflow_sources: Array[StringName] = []
 var _applied_zone_inflow_sources: Array[StringName] = []
+var _applied_zone_seepage_sources: Array[StringName] = []
+var _applied_zone_pump_eff_sources: Array[StringName] = []
 
 var _forecast_secondary_id: StringName = &""
 var _active_secondary_id: StringName = &""
@@ -72,6 +74,8 @@ func setup(
 	_applied_bias_sources.clear()
 	_applied_roof_inflow_sources.clear()
 	_applied_zone_inflow_sources.clear()
+	_applied_zone_seepage_sources.clear()
+	_applied_zone_pump_eff_sources.clear()
 	_compound_history.clear()
 	_compound_serial = 0
 	_last_history_day = -1
@@ -242,6 +246,33 @@ func get_fog_visual_intensity() -> float:
 	if not bool(limit.get("active", false)):
 		return 0.0
 	return clampf(float(limit.get("fog_visual_intensity", 0.0)), 0.0, 1.0)
+
+
+## 通用只读查询：前景天气氛围强度（纯按激活芯片类型推导，零天气 ID 硬编码）。
+func get_atmosphere_intensities() -> Dictionary:
+	var out: Dictionary = {
+		"fog": 0.0,
+		"tide": 0.0,
+		"cold": 0.0,
+		"algae": 0.0,
+	}
+	if not _is_active:
+		return out
+	out["fog"] = get_fog_visual_intensity()
+	for card: Dictionary in get_active_effective_cards():
+		for chip_var: Variant in (card.get("chips", []) as Array):
+			if not (chip_var is Dictionary):
+				continue
+			var chip: Dictionary = chip_var as Dictionary
+			var ctype: String = str(chip.get("type", ""))
+			var p: Dictionary = chip.get("params", {}) as Dictionary
+			if ctype == WeatherCardRegistry.CHIP_ZONE_PASSIVE_SEEPAGE or ctype == WeatherCardRegistry.CHIP_TIDE_DRAFT_PRESSURE:
+				out["tide"] = maxf(float(out["tide"]), 0.85)
+			elif ctype == WeatherCardRegistry.CHIP_COLD_DECK_SLIP:
+				out["cold"] = maxf(float(out["cold"]), 0.75)
+			elif ctype == WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT and bool(p.get("blocked_by_hull_guard", false)):
+				out["algae"] = maxf(float(out["algae"]), 0.7)
+	return out
 
 
 ## 通用只读查询：当前生效的寒潮确定性湿滑配置（由 cold_deck_slip 芯片驱动，零具体天气 ID）。
@@ -779,6 +810,20 @@ func _activate_chip(
 				_flood.apply_zone_inflow_modifier(source_id, deck_idx, mult_add)
 				if not _applied_zone_inflow_sources.has(source_id):
 					_applied_zone_inflow_sources.append(source_id)
+		WeatherCardRegistry.CHIP_ZONE_PASSIVE_SEEPAGE:
+			if _flood != null:
+				var deck_idx_s := int(params.get("deck_index", 0))
+				var inflow_s := float(params.get("inflow_per_sec", 0.0))
+				_flood.set_zone_passive_seepage(source_id, deck_idx_s, inflow_s)
+				if not _applied_zone_seepage_sources.has(source_id):
+					_applied_zone_seepage_sources.append(source_id)
+		WeatherCardRegistry.CHIP_ZONE_PUMP_EFFICIENCY_MODIFIER:
+			if _flood != null:
+				var deck_idx_p := int(params.get("deck_index", 0))
+				var mult_add_p := float(params.get("pump_eff_mult_add", 0.0))
+				_flood.apply_zone_pump_efficiency_modifier(source_id, deck_idx_p, mult_add_p)
+				if not _applied_zone_pump_eff_sources.has(source_id):
+					_applied_zone_pump_eff_sources.append(source_id)
 		WeatherCardRegistry.CHIP_EXPOSED_ROOF_INFLOW:
 			var inflow_per_sec: float = float(params.get("inflow_per_sec", 0.0))
 			if allow_roof and _flood != null and inflow_per_sec > 0.0:
@@ -921,7 +966,10 @@ func _select_pump_targets_for_params(params: Dictionary, rng: RandomNumberGenera
 			return a.y < b.y
 		return a.x < b.x)
 	_shuffle_with_rng(pool, rng)
-	var take: int = mini(maxi(int(params.get("target_count", 1)), 1), pool.size())
+	var base_take: int = maxi(int(params.get("target_count", 1)), 1)
+	if bool(params.get("scale_target_with_pumps", false)) and all_cells.size() >= 3:
+		base_take = maxi(base_take, 2)
+	var take: int = mini(base_take, pool.size())
 	for i: int in range(take):
 		out.append(pool[i])
 	return out
@@ -935,6 +983,7 @@ func _execute_periodic_chip(chip_type: String, params: Dictionary, role: String 
 				return 0
 			var burst_count: int = maxi(int(params.get("burst_count", 1)), 1)
 			var prefer_kind: String = str(params.get("prefer_kind", "any"))
+			var spread_targets: bool = bool(params.get("spread_targets", false))
 			var rng := _role_rng(role)
 			if is_compound_active():
 				var budget := maxi(0, _hazards.get_max_active() - _hazards.get_active_count())
@@ -944,10 +993,10 @@ func _execute_periodic_chip(chip_type: String, params: Dictionary, role: String 
 					return 0
 				var b_spawned := _hazards.spawn_directed_burst(
 					burst_count, prefer_kind, rng,
-					bool(params.get("strict_prefer_kind", false)), _hazards.get_max_active())
+					bool(params.get("strict_prefer_kind", false)), _hazards.get_max_active(), spread_targets)
 				_last_exec_stats = {"executed": b_spawned, "spawned": b_spawned}
 				return b_spawned
-			var s_spawned := _hazards.spawn_directed_burst(burst_count, prefer_kind, rng)
+			var s_spawned := _hazards.spawn_directed_burst(burst_count, prefer_kind, rng, false, -1, spread_targets)
 			_last_exec_stats = {"executed": s_spawned, "spawned": s_spawned}
 			return s_spawned
 		WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT:
@@ -1105,7 +1154,8 @@ func _predict_runtime_cells(rt: Dictionary) -> Array[Vector2i]:
 		if is_compound_active() or bool(rt.get("compound", false)):
 			cap = _hazards.get_max_active()
 			count = mini(count, maxi(0, _hazards.get_max_active() - _hazards.get_active_count()))
-		out = _hazards.preview_directed_burst(count, str(params.get("prefer_kind", "any")), local_rng.state, strict_prefer, cap)
+		var spread_targets := bool(params.get("spread_targets", false))
+		out = _hazards.preview_directed_burst(count, str(params.get("prefer_kind", "any")), local_rng.state, strict_prefer, cap, spread_targets)
 	elif chip_type == WeatherCardRegistry.CHIP_PERIODIC_PUMP_IMPAIRMENT and _flood != null:
 		var local_rng_p := _clone_role_rng(role)
 		out = _select_pump_targets_for_params(params, local_rng_p)
@@ -1136,6 +1186,10 @@ func _clear_applied_effects() -> void:
 			_flood.remove_exposed_roof_inflow_by_source(src_id)
 		for src_id: StringName in _applied_zone_inflow_sources:
 			_flood.remove_zone_inflow_modifiers_by_source(src_id)
+		for src_id: StringName in _applied_zone_seepage_sources:
+			_flood.remove_zone_passive_seepage_by_source(src_id)
+		for src_id: StringName in _applied_zone_pump_eff_sources:
+			_flood.remove_zone_pump_efficiency_modifier_by_source(src_id)
 		_flood.clear_all_pump_impairments()
 		var phys: ShipPhysics = _flood.get_ship_physics()
 		if phys != null:
@@ -1144,6 +1198,8 @@ func _clear_applied_effects() -> void:
 	_applied_flood_sources.clear()
 	_applied_roof_inflow_sources.clear()
 	_applied_zone_inflow_sources.clear()
+	_applied_zone_seepage_sources.clear()
+	_applied_zone_pump_eff_sources.clear()
 
 	if _hazards != null:
 		for src_id: StringName in _applied_hazard_sources:

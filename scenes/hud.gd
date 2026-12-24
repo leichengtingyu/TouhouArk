@@ -225,6 +225,7 @@ var _hud_icons: Dictionary = {}
 var _alert_icon: TextureRect = null
 ## M3 Step 1 天气预告标签与预警横幅。
 var _weather_label: Label = null
+var _weather_lookout_hint_active: bool = false
 var _difficulty_label: Label = null
 var _difficulty_id: String = "normal"
 var voyage_frozen := false
@@ -1233,6 +1234,7 @@ func _process(delta: float) -> void:
 	if _crew_strip != null and _crew_strip.visible:
 		_crew_strip.refresh_status_dots()
 	_tick_weather_warning(delta)
+	_sync_weather_lookout_hint()
 	refresh_command_bar()
 	_tick_command_feedback(delta)
 	_tick_artwork_toast(delta)
@@ -3805,9 +3807,28 @@ func get_difficulty_id() -> String:
 	return _difficulty_id
 
 
+func _current_lookout_hint_text() -> String:
+	if _crew_system == null:
+		return ""
+	var state: Dictionary = _crew_system.get_effective_fog_vision_state()
+	if bool(state.get("active", false)) and bool(state.get("lookout_active", false)):
+		return "高阁瞭望 · 雾中视野 +2"
+	return ""
+
+
+func _sync_weather_lookout_hint() -> void:
+	if _weather_label == null or _crew_system == null or _weather_system == null:
+		return
+	var now_active: bool = _current_lookout_hint_text() != ""
+	if now_active != _weather_lookout_hint_active:
+		_refresh_weather_label()
+
+
 func _refresh_weather_label() -> void:
 	if _weather_label == null:
 		return
+	var lookout_hint: String = _current_lookout_hint_text()
+	_weather_lookout_hint_active = lookout_hint != ""
 	if _phase == GameCycle.Phase.SUMMARY:
 		_weather_label.visible = false
 		_weather_label.text = ""
@@ -3826,7 +3847,10 @@ func _refresh_weather_label() -> void:
 				_weather_label.text = voyage_title + " · " + "+".join(names)
 			elif peak_night:
 				_weather_label.text += "【高潮夜·保底奖玉】"
-			_weather_label.tooltip_text = _weather_system.get_compound_tooltip_text()
+			var compound_tip: String = _weather_system.get_compound_tooltip_text()
+			if lookout_hint != "":
+				compound_tip = (compound_tip + "\n" + lookout_hint) if compound_tip != "" else lookout_hint
+			_weather_label.tooltip_text = compound_tip
 			_weather_label.add_theme_color_override("font_color", Color(0.98, 0.80, 0.55, 1.0))
 			_weather_label.visible = true
 			_layout_weather_badge()
@@ -3853,7 +3877,10 @@ func _refresh_weather_label() -> void:
 		_weather_label.text = voyage_title + " · " + w_name
 	elif peak_night:
 		_weather_label.text += "【高潮夜·保底奖玉】"
-	_weather_label.tooltip_text = ("%s：%s" % [w_name, w_desc]) if w_desc != "" else w_name
+	var weather_tip: String = ("%s：%s" % [w_name, w_desc]) if w_desc != "" else w_name
+	if lookout_hint != "":
+		weather_tip = (weather_tip + "\n" + lookout_hint) if weather_tip != "" else lookout_hint
+	_weather_label.tooltip_text = weather_tip
 	var color_str: String = str(data.get("ui_color", "")).strip_edges()
 	var tint: Color = Color.html(color_str).lightened(0.35) if (color_str != "" and Color.html_is_valid(color_str)) else COLOR_NORMAL
 	_weather_label.add_theme_color_override("font_color", tint)

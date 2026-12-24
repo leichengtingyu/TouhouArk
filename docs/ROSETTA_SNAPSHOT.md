@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`b042a17`
-- 完整哈希：`b042a1788df50814e04fa869476409b6f55cd26e`
-- 提交时间：`2026-12-24 13:28:51 +0800`
-- 提交说明：feat(baton24a): add daytime route choices, dense_fog and vortex_surge weather, cap speed at 1.85x
+- 当前 commit 短哈希：`33add83`
+- 完整哈希：`33add8385818a782d66ea825455e36f72261aa72`
+- 提交时间：`2026-12-24 14:54:56 +0800`
+- 提交说明：feat(baton24b): add cold_snap, driftwood_algae and ghost_tide weather with pump maintenance and compound exclusion
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.2.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.2.0`（creatordate=`2026-12-23 14:55:32 +0800`，tag 对象短哈希=`f1ecd2a`）
 - HEAD 指向的 tag：（无）
@@ -45,7 +45,7 @@
 | `entities/crew/` | 船员实体外壳与立绘解析 | 2 个 .gd |
 | `entities/hazards/` | 危机/交互契约与危机管理 | 4 个 .gd |
 | `entities/player/` | 玩家控制与格子步进移动 | 1 个 .gd |
-| `scenes/` | 主场景、HUD、弹窗、建造控制与表现脚本 | 50 个 .gd；2 个 .tscn |
+| `scenes/` | 主场景、HUD、弹窗、建造控制与表现脚本 | 51 个 .gd；2 个 .tscn |
 | `data/` | 全部 JSON 数据卡与配置（角色、进化、羁绊、设施、事件、图鉴、航程、天气等） | 322 个 .json |
 | `data/crew/` | 角色卡（一角一卡） | 21 文件 |
 | `data/crew_evolutions/` | 专属设施进化卡 | 21 文件 |
@@ -54,7 +54,7 @@
 | `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 206 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 99 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 65 个 test_*.tscn；65 个 .tscn 总计 |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 66 个 test_*.tscn；66 个 .tscn 总计 |
 | `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 5 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
@@ -236,8 +236,8 @@
 - `core/crew_dispatch_system.gd` — `CrewDispatchSystem` — 第 20 棒：白昼船员派遣系统（独立领域模块）。 职责： - 读取 data/dispatch_config.json（槽位阶梯 / 三工位参数 / 契合规则配置）； - 按「当前在船实例 comp.card」实时计算契合度（实时响应进化 / 退化）；… — 入口: setup, set_run_seed, export_state, import_state, is_config_valid, get_run_seed, get_day, get_stations（+31 个其余公开函数未列）
 - `core/crew_forms.gd` — `CrewForms` — Rebuild from registry cards, never from a previously evolved card. — 入口: load_cards, compose, restore_choice, available, required_blocks
 - `core/crew_info_text.gd` — `无 class_name` — 角色/羁绊悬停文案统一生成器（纯静态、零节点依赖、零角色硬编码）。 供选人界面、局内队员栏、世界设备悬停卡与羁绊徽章共用，保证同一数据真源。 — 入口: build_character_tooltip, format_modifier, describe_trait, describe_traits, no_trait_description, evolution_active_block_ids, evolution_condition_text, synergy_active_bonus_lines
-- `core/crew_navigator.gd` — `CrewNavigator` — 确定性网格寻路（常规 BFS，含快捷边时按等效步数求最短路径）。 相邻判定供玩家与船员共用。固定按左、右、上、下扩展。 船员的接缝规则与水路独立。 判断指定格是否允许角色站立。 ignore_occupant_id（第 19 棒）：搬移落点校验时忽略正在搬移的自身实例（默认 NO_OCCUPANT 不忽略）。 — 入口: find_path, find_path_to_any, find_nearest_standable_cell, can_stand, is_ladder_cell, is_walkable_support, is_well_cell, get_neighbors（+5 个其余公开函数未列）
-- `core/crew_system.gd` — `CrewSystem` — 完全数据驱动的角色招募、三档协同指令、词条芯片调度与黎明战报核心（零视图依赖、零角色硬编码）。 职责边界： - 读取 CrewCardRegistry 提供的标准角色卡（默认自机 + 可招募同伴池），严禁硬编码具体角色 ID； - 甲板只决定槽位，事件确认后显式招募。… — 入口: setup, set_captain_scale_mult_modifier, remove_captain_scale_mult_modifier, clear_member_command_state, configure_emergency_commands, set_compound_command_mode, set_command_external_warnings_provider, clear_emergency_commands（+72 个其余公开函数未列）
+- `core/crew_navigator.gd` — `CrewNavigator` — 确定性网格寻路（常规 BFS，含快捷边时按等效步数求最短路径）。 相邻判定供玩家与船员共用。固定按左、右、上、下扩展。 船员的接缝规则与水路独立。 判断指定格是否允许角色站立。 ignore_occupant_id（第 19 棒）：搬移落点校验时忽略正在搬移的自身实例（默认 NO_OCCUPANT 不忽略）。 — 入口: find_path, find_path_to_any, find_nearest_standable_cell, can_stand, is_ladder_cell, is_open_ladder_foot, is_walkable_support, is_well_cell（+6 个其余公开函数未列）
+- `core/crew_system.gd` — `CrewSystem` — 完全数据驱动的角色招募、三档协同指令、词条芯片调度与黎明战报核心（零视图依赖、零角色硬编码）。 职责边界： - 读取 CrewCardRegistry 提供的标准角色卡（默认自机 + 可招募同伴池），严禁硬编码具体角色 ID； - 甲板只决定槽位，事件确认后显式招募。… — 入口: setup, set_captain_scale_mult_modifier, remove_captain_scale_mult_modifier, clear_member_command_state, configure_emergency_commands, set_compound_command_mode, set_command_external_warnings_provider, clear_emergency_commands（+73 个其余公开函数未列）
 - `core/crew_traits.gd` — `CrewTraits` — 通用参数化词条芯片执行引擎（零具体角色硬编码、零视图依赖、零随机数）。 职责边界： - 按数据卡 traits 数组中的 `type + 参数` 驱动差异化能力，任意角色卡与自机卡均可自由组合挂载； - 光环按舱迁移，打滑和连修按模拟秒推进，危急爆发与护电专精按实际作业求值。… — 入口: normalize_trait_entry, create_runtime, sync_pump_aura, clear_pump_aura, clear_transient_slip_state, consume_stun_time, step_stationary_time, step_moving_segment（+18 个其余公开函数未列）
 - `core/deck_layout.gd` — `DeckLayout` — M1 静态布局和扩建船共用自底向上的 Row 与梯子覆盖层。 — 入口: build, get_upper_deck_row, get_lower_deck_row, get_ground_rows, get_ladder_column, get_ladder_row, get_window_cells
 - `core/deck_registry.gd` — `DeckRegistry` — 甲板段登记簿：记录每一段甲板（初始核心破板 / 横向扩建 / 上层加盖）的来源、成本与格子。 为什么需要它：GridModel 只知道“这一格是不是地板”， 但拆除时必须知道“这段甲板是怎么来的、值多少钱、能不能拆”， 核心破板还要额外禁止拆除 —— 这些属于建造元数据，不进空间真源。 一段甲板。 — 入口: add_segment, find_segment_at, remove_segment, add_built_column, remove_built_column, serialize, deserialize, get_segments（+4 个其余公开函数未列）
@@ -246,7 +246,7 @@
 - `core/event_bus.gd` — `无 class_name` — 全局信号总线（Autoload 单例名：EventBus）。 约定： - 模块之间只通过这里的信号通信，不跨层直接改别人的内部状态。 - 本文件只声明信号，不放业务逻辑，也不缓存任何状态。 - phase 取值见 GameCycle.Phase；reason 取值见 GridModel.REASON_* 常量。… — 入口: 无公开顶层函数（仅信号/常量/内部类）
 - `core/event_card_registry.gd` — `EventCardRegistry` — 事件卡带读卡器（主板组件，零具体事件/天气/角色 ID 硬编码）。 职责边界： - 从 res://data/events（经 CardLoader 多文件分层加载）或单文件加载并校验标准事件卡 Schema；… — 入口: load_from_file, load_from_array, clear, register_card, register_card_for_test, validate_and_normalize_card, get_loaded_files, get_last_load_errors（+9 个其余公开函数未列）
 - `core/event_system.gd` — `EventSystem` — 通用声明式事件引擎主板（Trigger -> Condition -> Effect）。 职责边界： - 零具体事件 ID、天气 ID 或角色 ID 硬编码； - 严禁裸调全局随机函数，所有抽选使用基于 (run_seed, day, domain) 的分域 RandomNumberGenerator；… — 入口: setup, create_domain_rng, set_run_seed, set_guest_chronicle_store, set_gallery_source, resolve_option, evaluate_conditions, evaluate_condition（+32 个其余公开函数未列）
-- `core/flood_system.gd` — `FloodSystem` — 分舱内以格为体积单位。保留水电、泵和 UI 使用的满舱百分比接口。 — 入口: setup, refresh_power_distribution_if_dirty, rebuild_topology, configure_pump_group_context, consume_water_transfers, clear_water_transfers, consume_overflow_spills, clear_overflow_spills（+189 个其余公开函数未列）
+- `core/flood_system.gd` — `FloodSystem` — 分舱内以格为体积单位。保留水电、泵和 UI 使用的满舱百分比接口。 — 入口: setup, refresh_power_distribution_if_dirty, rebuild_topology, configure_pump_group_context, consume_water_transfers, clear_water_transfers, consume_overflow_spills, clear_overflow_spills（+196 个其余公开函数未列）
 - `core/flush_hull_layout.gd` — `FlushHullLayout` — Upper portholes dress structural cells without changing their furniture slots. — 入口: inset_windows
 - `core/furniture_space.gd` — `FurnitureSpace` — （无文件级 ## 说明） — 入口: placement_origin, check, wrong_zone_text, bounds, visual_bounds
 - `core/game_cycle.gd` — `GameCycle` — 昼夜循环状态机：DAY -> NIGHT -> SUMMARY -> DAY（day_index + 1）-> ... 职责： - 按配置时长倒计时，推进阶段并通过 EventBus 广播； - 不生成危机、不做结算内容，只回答“现在是什么阶段、还剩多久”。… — 入口: setup, set_day_timer_enabled, start, stop, advance, force_next_phase, serialize, deserialize（+4 个其余公开函数未列）
@@ -266,7 +266,7 @@
 - `core/synergy_system.gd` — `SynergySystem` — 只保存卡表和派生状态。名单、阶段和分舱拓扑变化后按来源重建。 — 入口: load_cards, clear_effects, rebuild, tag_text, synergy_names_for_card, all_synergy_text
 - `core/voyage.gd` — `无 class_name` — （无文件级 ## 说明） — 入口: set_difficulty, tick, export_state, import_state, target, interval, finale, climax（+4 个其余公开函数未列）
 - `core/weather_card_registry.gd` — `WeatherCardRegistry` — 夜间灾害天气卡带读卡器（主板组件，零具体天气/角色硬编码）。 职责边界： - 从 data/weather_cards.json 加载并校验标准天气卡 Schema； - 对 chips 行为芯片执行严格白名单与参数类型校验，自动剔除非法芯片与非法权重卡片；… — 入口: normalize_compound_policy, load_from_file, load_from_array, clear, register_card, register_card_for_test, validate_and_normalize_card, set_compound_policy_for_test（+10 个其余公开函数未列）
-- `core/weather_system.gd` — `WeatherSystem` — 夜间灾害天气卡带主板（零具体天气/角色硬编码、零视觉节点依赖、零裸随机数）。 支持单卡兼容模式与数据驱动无尽复合模式，结构化空间预警只走只读克隆预测。 — 入口: setup, create_domain_rng, set_run_seed, configure_jade_reward, set_voyage_context, set_difficulty_id, tick, export_state（+43 个其余公开函数未列）
+- `core/weather_system.gd` — `WeatherSystem` — 夜间灾害天气卡带主板（零具体天气/角色硬编码、零视觉节点依赖、零裸随机数）。 支持单卡兼容模式与数据驱动无尽复合模式，结构化空间预警只走只读克隆预测。 — 入口: setup, create_domain_rng, set_run_seed, configure_jade_reward, set_voyage_context, set_difficulty_id, tick, export_state（+44 个其余公开函数未列）
 - `core/z_layer.gd` — `Z_LAYER` — （无文件级 ## 说明） — 入口: 无公开顶层函数（仅信号/常量/内部类）
 
 ### 6.2 `entities/`
@@ -319,9 +319,9 @@
 | `milestone/crew_unlock` | 21 |
 | `gallery_visit/core` | 11 |
 
-## 8. 测试清单（`tests/test_*.tscn`，65 个）
+## 8. 测试清单（`tests/test_*.tscn`，66 个）
 
-脚本枚举：`tests/test_*.tscn` = 65 个；`tests/*.tscn` 总计 = 65 个；非 `test_` 前缀的诊断场景 = 无。
+脚本枚举：`tests/test_*.tscn` = 66 个；`tests/*.tscn` 总计 = 66 个；非 `test_` 前缀的诊断场景 = 无。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -345,6 +345,7 @@
 | `tests/test_baton22_artwork_spatial_selfcheck.tscn` | `tests/test_baton22_artwork_spatial_selfcheck.gd` | 存在 |
 | `tests/test_baton23_5_ux_polish_selfcheck.tscn` | `tests/test_baton23_5_ux_polish_selfcheck.gd` | 存在 |
 | `tests/test_baton23_curation_visitors_selfcheck.tscn` | `tests/test_baton23_curation_visitors_selfcheck.gd` | 存在 |
+| `tests/test_baton24_5_vertical_pressure_selfcheck.tscn` | `tests/test_baton24_5_vertical_pressure_selfcheck.gd` | 存在 |
 | `tests/test_baton24a_routes_weather_selfcheck.tscn` | `tests/test_baton24a_routes_weather_selfcheck.gd` | 存在 |
 | `tests/test_baton24b_weather_pack_selfcheck.tscn` | `tests/test_baton24b_weather_pack_selfcheck.gd` | 存在 |
 | `tests/test_baton2_selfcheck.tscn` | `tests/test_baton2_selfcheck.gd` | 存在 |
@@ -401,7 +402,7 @@
 | 设施 | 39 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, signature=21 |
 | 事件 | 235 | 206 个 JSON；重复 id 0 条 |
 | 图鉴 | 99 | enabled 99；webp 99；manifest 99 |
-| 测试场景 | 65 | `tests/test_*.tscn` 枚举 |
+| 测试场景 | 66 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 

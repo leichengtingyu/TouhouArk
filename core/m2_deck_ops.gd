@@ -1621,9 +1621,12 @@ func restore_snapshot(data: Dictionary) -> bool:
 		_grid.width = int(physics.config.canvas.max_width) + 2 * _reserved_edge_columns
 		var limit := int(physics.config.canvas.max_height)
 		_decks.resize(limit)
-		_ladder_rows.resize(limit - 1)
 		if not get_built_columns(limit).is_empty():
 			_add_deck()
+		_ladder_rows.clear()
+		for deck: DeckInfo in _decks:
+			if deck != null and deck.index > 0:
+				_ladder_rows.append(deck.floor_row + 1)
 	_refresh_windows()
 	_grid.prune_edges()
 	return true

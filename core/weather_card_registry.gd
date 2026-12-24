@@ -20,6 +20,8 @@ const CHIP_COLD_DECK_SLIP: String = "cold_deck_slip"
 const CHIP_PERIODIC_PUMP_IMPAIRMENT: String = "periodic_pump_impairment"
 const CHIP_TIDE_DRAFT_PRESSURE: String = "tide_draft_pressure"
 const CHIP_ZONE_INFLOW_MODIFIER: String = "zone_inflow_modifier"
+const CHIP_ZONE_PASSIVE_SEEPAGE: String = "zone_passive_seepage"
+const CHIP_ZONE_PUMP_EFFICIENCY_MODIFIER: String = "zone_pump_efficiency_modifier"
 
 const ALLOWED_CHIP_TYPES: Array[String] = [
 	CHIP_STAT_MODIFIER,
@@ -32,6 +34,8 @@ const ALLOWED_CHIP_TYPES: Array[String] = [
 	CHIP_PERIODIC_PUMP_IMPAIRMENT,
 	CHIP_TIDE_DRAFT_PRESSURE,
 	CHIP_ZONE_INFLOW_MODIFIER,
+	CHIP_ZONE_PASSIVE_SEEPAGE,
+	CHIP_ZONE_PUMP_EFFICIENCY_MODIFIER,
 ]
 
 const ALLOWED_MODIFIER_TARGETS: Array[String] = ["flood", "hazard"]
@@ -333,6 +337,24 @@ static func _sanitize_chip_override_params(chip_type: String, raw: Dictionary) -
 				var la := float(raw["leak_inflow_mult_add"])
 				if la >= -0.5 and la <= 2.0:
 					out["leak_inflow_mult_add"] = la
+		CHIP_ZONE_PASSIVE_SEEPAGE:
+			if raw.has("deck_index") and _is_finite_number(raw["deck_index"]):
+				var di_s := float(raw["deck_index"])
+				if di_s >= 0.0 and di_s == floorf(di_s):
+					out["deck_index"] = int(di_s)
+			if raw.has("inflow_per_sec") and _is_finite_number(raw["inflow_per_sec"]):
+				var ips := float(raw["inflow_per_sec"])
+				if ips > 0.0 and ips <= 5.0:
+					out["inflow_per_sec"] = ips
+		CHIP_ZONE_PUMP_EFFICIENCY_MODIFIER:
+			if raw.has("deck_index") and _is_finite_number(raw["deck_index"]):
+				var di_p := float(raw["deck_index"])
+				if di_p >= 0.0 and di_p == floorf(di_p):
+					out["deck_index"] = int(di_p)
+			if raw.has("pump_eff_mult_add") and _is_finite_number(raw["pump_eff_mult_add"]):
+				var pa := float(raw["pump_eff_mult_add"])
+				if pa >= -0.80 and pa <= 0.50:
+					out["pump_eff_mult_add"] = pa
 		_:
 			return raw.duplicate(true)
 	return out
@@ -407,6 +429,7 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 				"warning_lead_sec": float(lead_v),
 				"warning_text": str(p.get("warning_text", "")).strip_edges(),
 				"strict_prefer_kind": bool(p.get("strict_prefer_kind", false)),
+				"spread_targets": bool(p.get("spread_targets", false)),
 			}
 		CHIP_PERIODIC_POWER_SURGE:
 			var first_delay_v: Variant = p.get("first_delay_sec", 14.0)
@@ -521,6 +544,7 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 				"first_delay_sec": float(first_d_v),
 				"interval_sec": float(interval_v2),
 				"target_count": int(count_v2),
+				"scale_target_with_pumps": bool(p.get("scale_target_with_pumps", false)),
 				"prefer_outer_edge": bool(prefer_v),
 				"efficiency_penalty": float(pen_v),
 				"duration_sec": float(dur_v),
@@ -549,6 +573,28 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 			norm_params = {
 				"deck_index": int(deck_v),
 				"leak_inflow_mult_add": float(add_v),
+			}
+		CHIP_ZONE_PASSIVE_SEEPAGE:
+			var deck_s_v: Variant = p.get("deck_index", null)
+			var ips_v: Variant = p.get("inflow_per_sec", null)
+			if not _is_finite_number(deck_s_v) or float(deck_s_v) < 0.0 or float(deck_s_v) != floorf(float(deck_s_v)) \
+					or not _is_finite_number(ips_v) or float(ips_v) <= 0.0 or float(ips_v) > 5.0:
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 zone_passive_seepage 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"deck_index": int(deck_s_v),
+				"inflow_per_sec": float(ips_v),
+			}
+		CHIP_ZONE_PUMP_EFFICIENCY_MODIFIER:
+			var deck_p_v: Variant = p.get("deck_index", null)
+			var pa_v: Variant = p.get("pump_eff_mult_add", null)
+			if not _is_finite_number(deck_p_v) or float(deck_p_v) < 0.0 or float(deck_p_v) != floorf(float(deck_p_v)) \
+					or not _is_finite_number(pa_v) or float(pa_v) < -0.80 or float(pa_v) > 0.50:
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 zone_pump_efficiency_modifier 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"deck_index": int(deck_p_v),
+				"pump_eff_mult_add": float(pa_v),
 			}
 
 	return {

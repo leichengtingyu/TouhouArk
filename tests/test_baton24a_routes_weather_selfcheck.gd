@@ -105,13 +105,13 @@ func _test_w_weather() -> void:
 	var df_chip: Dictionary = (df.get("chips", []) as Array)[0] if (df.get("chips", []) as Array).size() > 0 else {}
 	var df_params: Dictionary = df_chip.get("params", {}) as Dictionary
 	var df_over: Dictionary = ((df.get("compound", {}).get("chip_param_overrides", {}) as Dictionary).get("crew_vision_limit", {}) as Dictionary)
-	check("W3 浓雾迷航数据卡字段与视野芯片参数精确", str(df.get("name", "")) == "浓雾迷航" and str(df.get("short_tag", "")) == "视野受限" and int(df.get("min_day", 0)) == 3 and is_equal_approx(float(df.get("weight", 0.0)), 25.0) and str(df.get("ui_color", "")) == "#7E9AA8" and str(df_chip.get("type", "")) == "crew_vision_limit" and int(df_params.get("vision_radius_cells", 0)) == 4 and bool(df_params.get("same_compartment_always_visible", false)) and is_equal_approx(float(df_params.get("fog_visual_intensity", 0.0)), 0.65))
-	check("W4 浓雾复合夜视野放宽与雾效覆写", bool(df.get("compound", {}).get("enabled", false)) and int(df_over.get("vision_radius_cells", 0)) == 5 and is_equal_approx(float(df_over.get("fog_visual_intensity", 0.0)), 0.55))
+	check("W3 浓雾迷航数据卡字段与视野芯片参数精确", str(df.get("name", "")) == "浓雾迷航" and str(df.get("short_tag", "")) == "视野受限" and int(df.get("min_day", 0)) == 3 and is_equal_approx(float(df.get("weight", 0.0)), 25.0) and str(df.get("ui_color", "")) == "#7E9AA8" and str(df_chip.get("type", "")) == "crew_vision_limit" and int(df_params.get("vision_radius_cells", 0)) == 2 and not bool(df_params.get("same_compartment_always_visible", true)) and is_equal_approx(float(df_params.get("fog_visual_intensity", 0.0)), 0.85))
+	check("W4 浓雾复合夜视野放宽与雾效覆写", bool(df.get("compound", {}).get("enabled", false)) and int(df_over.get("vision_radius_cells", 0)) == 3 and not bool(df_over.get("same_compartment_always_visible", true)) and is_equal_approx(float(df_over.get("fog_visual_intensity", 0.0)), 0.78))
 	var vs_chip: Dictionary = (vs.get("chips", []) as Array)[0] if (vs.get("chips", []) as Array).size() > 0 else {}
 	var vs_params: Dictionary = vs_chip.get("params", {}) as Dictionary
 	var vs_over: Dictionary = ((vs.get("compound", {}).get("chip_param_overrides", {}) as Dictionary).get("periodic_hazard_burst", {}) as Dictionary)
-	check("W5 涡流齐袭数据卡与周期齐袭芯片参数精确", str(vs.get("name", "")) == "涡流齐袭" and str(vs.get("short_tag", "")) == "多点并发" and int(vs.get("min_day", 0)) == 5 and is_equal_approx(float(vs.get("weight", 0.0)), 25.0) and str(vs.get("ui_color", "")) == "#2D9C9C" and str(vs_chip.get("type", "")) == "periodic_hazard_burst" and is_equal_approx(float(vs_params.get("first_delay_sec", 0.0)), 12.0) and is_equal_approx(float(vs_params.get("interval_sec", 0.0)), 20.0) and int(vs_params.get("burst_count", 0)) == 3 and str(vs_params.get("prefer_kind", "")) == "any" and not bool(vs_params.get("strict_prefer_kind", true)) and is_equal_approx(float(vs_params.get("warning_lead_sec", 0.0)), 5.0) and str(vs_params.get("warning_text", "")) == "暗流旋涡蓄力！即将多点齐袭")
-	check("W6 涡流复合夜并发与间隔覆写", bool(vs.get("compound", {}).get("enabled", false)) and int(vs_over.get("burst_count", 0)) == 2 and is_equal_approx(float(vs_over.get("interval_sec", 0.0)), 22.0))
+	check("W5 涡流齐袭数据卡与周期齐袭芯片参数精确", str(vs.get("name", "")) == "涡流齐袭" and str(vs.get("short_tag", "")) == "多点并发" and int(vs.get("min_day", 0)) == 5 and is_equal_approx(float(vs.get("weight", 0.0)), 25.0) and str(vs.get("ui_color", "")) == "#2D9C9C" and str(vs_chip.get("type", "")) == "periodic_hazard_burst" and is_equal_approx(float(vs_params.get("first_delay_sec", 0.0)), 9.0) and is_equal_approx(float(vs_params.get("interval_sec", 0.0)), 15.0) and int(vs_params.get("burst_count", 0)) == 3 and str(vs_params.get("prefer_kind", "")) == "any" and not bool(vs_params.get("strict_prefer_kind", true)) and bool(vs_params.get("spread_targets", false)) and is_equal_approx(float(vs_params.get("warning_lead_sec", 0.0)), 5.0) and str(vs_params.get("warning_text", "")) == "暗流旋涡蓄力！即将多点齐袭")
+	check("W6 涡流复合夜并发与间隔覆写", bool(vs.get("compound", {}).get("enabled", false)) and int(vs_over.get("burst_count", 0)) == 3 and is_equal_approx(float(vs_over.get("interval_sec", 0.0)), 17.0) and bool(vs_over.get("spread_targets", false)))
 	var bad1 := WeatherCardRegistry.validate_and_normalize_card({"id": "bad_fog_a", "name": "坏雾甲", "weight": 10, "chips": [{"type": "crew_vision_limit", "params": {"vision_radius_cells": 0, "fog_visual_intensity": 0.5}}]})
 	var bad2 := WeatherCardRegistry.validate_and_normalize_card({"id": "bad_fog_b", "name": "坏雾乙", "weight": 10, "chips": [{"type": "crew_vision_limit", "params": {"vision_radius_cells": 3, "fog_visual_intensity": 1.2}}]})
 	var bad3 := WeatherCardRegistry.validate_and_normalize_card({"id": "bad_fog_c", "name": "坏雾丙", "weight": 10, "chips": [{"type": "crew_vision_limit", "params": {"vision_radius_cells": 2, "fog_visual_intensity": 0.4, "same_compartment_always_visible": "yes"}}]})
@@ -159,14 +159,14 @@ func _test_w_weather() -> void:
 	_warn_texts.clear()
 	w.override_forecast(&"vortex_surge")
 	w.activate_night(1)
-	for _i: int in range(51):
+	for _i: int in range(39):
 		w.tick(0.1)
 	var early_wave := 0
 	for sw0: Dictionary in w.get_structured_warnings():
 		if str(sw0.get("visual", "")) == "wave":
 			early_wave += 1
 	check("W9 涡流齐袭 5 秒前不提前给出结构化预警", early_wave == 0)
-	for _i2: int in range(20):
+	for _i2: int in range(2):
 		w.tick(0.1)
 	var wave_warns: Array[Dictionary] = []
 	for sw: Dictionary in w.get_structured_warnings():
@@ -210,14 +210,14 @@ func _test_w_weather() -> void:
 			var ch: Dictionary = (card.get("chips", []) as Array)[0] as Dictionary
 			eff_burst = int(ch.params.burst_count)
 			eff_interval = float(ch.params.interval_sec)
-	check("W13 复合夜涡流生效参数覆写为 2 点并发/22 秒", pair_ok and w.is_compound_active() and eff_burst == 2 and is_equal_approx(eff_interval, 22.0))
+	check("W13 复合夜涡流生效参数覆写为 3 点并发/17 秒", pair_ok and w.is_compound_active() and eff_burst == 3 and is_equal_approx(eff_interval, 17.0))
 	for _i4: int in range(122):
 		w.tick(0.1)
 	var comp_exec := -1
 	for imp2: Dictionary in w.get_compound_impact_log():
 		if str(imp2.get("chip_type", "")) == "periodic_hazard_burst" and str(imp2.get("card_id", "")) == "vortex_surge":
 			comp_exec = int(imp2.get("executed", 0))
-	check("W14 涡流齐袭复合夜单次爆发 2 点并发", comp_exec == 2)
+	check("W14 涡流齐袭复合夜单次爆发 3 点并发", comp_exec == 3)
 	w.deactivate_night()
 	g.free()
 
@@ -287,33 +287,29 @@ func _test_f_fog_vision() -> void:
 	w.override_forecast(&"dense_fog")
 	w.activate_night(1)
 	var lim: Dictionary = w.get_crew_vision_limit()
-	check("F2 浓雾夜视野限制激活：4 格、同舱始终可见、雾效 0.65", bool(lim.get("active", false)) and int(lim.get("radius_cells", 0)) == 4 and bool(lim.get("same_compartment_always_visible", false)) and is_equal_approx(w.get_fog_visual_intensity(), 0.65))
+	check("F2 浓雾夜视野限制激活：2 格、关闭同舱常显、雾效 0.85", bool(lim.get("active", false)) and int(lim.get("radius_cells", 0)) == 2 and not bool(lim.get("same_compartment_always_visible", true)) and is_equal_approx(w.get_fog_visual_intensity(), 0.85))
 	var comp := CrewSystem.CompanionState.new()
 	var same_pair: Dictionary = _same_comp_far_pair(fl)
 	comp.cell = same_pair["a"] as Vector2i
-	check("F3 浓雾下同舱目标必可见", crew._is_cell_visible_to(comp, same_pair["b"] as Vector2i, lim) and crew._is_cell_visible_to(comp, same_pair["a"] as Vector2i, lim))
+	check("F3 浓雾下同舱超视野目标不可见、自身格可见", not crew._is_cell_visible_to(comp, same_pair["b"] as Vector2i, lim) and crew._is_cell_visible_to(comp, same_pair["a"] as Vector2i, lim))
 	var pairs: Dictionary = _cross_comp_pairs(fl)
 	var min_pair: Dictionary = pairs["min"]
 	var max_pair: Dictionary = pairs["max"]
 	print("B24A_GEOM same_far=%s min_cross=%s max_cross=%s exact4=%s exact5=%s exact6=%s" % [str(same_pair.get("dist", -1)), str(min_pair.get("dist", -1)), str(max_pair.get("dist", -1)), str(not (pairs["exact4"] as Dictionary).is_empty()), str(not (pairs["exact5"] as Dictionary).is_empty()), str(not (pairs["exact6"] as Dictionary).is_empty())])
-	var cross_le4_ok := true
-	var cross_ge5_ok := true
+	var cross_le2_ok := true
+	var cross_ge3_ok := true
 	if not (pairs["exact4"] as Dictionary).is_empty():
 		var p4: Dictionary = pairs["exact4"]
 		comp.cell = p4["a"] as Vector2i
-		cross_le4_ok = crew._is_cell_visible_to(comp, p4["b"] as Vector2i, lim)
-	if int(min_pair.get("dist", 999)) <= 4:
+		cross_ge3_ok = not crew._is_cell_visible_to(comp, p4["b"] as Vector2i, lim)
+	if int(min_pair.get("dist", 999)) <= 2:
 		comp.cell = min_pair["a"] as Vector2i
-		cross_le4_ok = cross_le4_ok and crew._is_cell_visible_to(comp, min_pair["b"] as Vector2i, lim)
-	if int(max_pair.get("dist", 0)) >= 5:
+		cross_le2_ok = cross_le2_ok and crew._is_cell_visible_to(comp, min_pair["b"] as Vector2i, lim)
+	if int(max_pair.get("dist", 0)) >= 3:
 		comp.cell = max_pair["a"] as Vector2i
-		cross_ge5_ok = not crew._is_cell_visible_to(comp, max_pair["b"] as Vector2i, lim)
-	var exact5: Dictionary = pairs["exact5"]
-	if not exact5.is_empty():
-		comp.cell = exact5["a"] as Vector2i
-		cross_ge5_ok = cross_ge5_ok and not crew._is_cell_visible_to(comp, exact5["b"] as Vector2i, lim)
-	print("B24A_F4 le4=%s ge5=%s mind=%d maxd=%d" % [str(cross_le4_ok), str(cross_ge5_ok), int(min_pair.get("dist", 999)), int(max_pair.get("dist", 0))])
-	check("F4 跨舱曼哈顿距离 <=4 可见、>=5 自主 AI 忽略", cross_le4_ok and cross_ge5_ok and int(min_pair.get("dist", 999)) <= 4 and int(max_pair.get("dist", 0)) >= 5)
+		cross_ge3_ok = cross_ge3_ok and not crew._is_cell_visible_to(comp, max_pair["b"] as Vector2i, lim)
+	print("B24A_F4 le2=%s ge3=%s mind=%d maxd=%d" % [str(cross_le2_ok), str(cross_ge3_ok), int(min_pair.get("dist", 999)), int(max_pair.get("dist", 0))])
+	check("F4 跨舱曼哈顿距离 <=2 可见、>=3 自主 AI 忽略", cross_le2_ok and cross_ge3_ok and int(min_pair.get("dist", 999)) <= 2 and int(max_pair.get("dist", 0)) >= 3)
 
 	# 自主 AI 实际过滤：跨舱远目标不可见
 	var comps: Array = fl.get_compartments()
@@ -330,15 +326,15 @@ func _test_f_fog_vision() -> void:
 	w.override_forecast_pair(&"dense_fog", &"thunderstorm")
 	w.activate_night(12)
 	var lim_c: Dictionary = w.get_crew_vision_limit()
-	var comp_fog5_ok := bool(lim_c.get("active", false)) and int(lim_c.get("radius_cells", 0)) == 5 and is_equal_approx(w.get_fog_visual_intensity(), 0.55)
-	if not exact5.is_empty():
-		comp.cell = exact5["a"] as Vector2i
-		comp_fog5_ok = comp_fog5_ok and crew._is_cell_visible_to(comp, exact5["b"] as Vector2i, lim_c)
-	var exact6: Dictionary = pairs["exact6"]
-	if not exact6.is_empty():
-		comp.cell = exact6["a"] as Vector2i
-		comp_fog5_ok = comp_fog5_ok and not crew._is_cell_visible_to(comp, exact6["b"] as Vector2i, lim_c)
-	check("F6 复合夜浓雾视野放宽至 5 格、雾效降至 0.55", comp_fog5_ok and int(max_pair.get("dist", 0)) >= 5)
+	var comp_fog3_ok := bool(lim_c.get("active", false)) and int(lim_c.get("radius_cells", 0)) == 3 and not bool(lim_c.get("same_compartment_always_visible", true)) and is_equal_approx(w.get_fog_visual_intensity(), 0.78)
+	if int(min_pair.get("dist", 999)) <= 3:
+		comp.cell = min_pair["a"] as Vector2i
+		comp_fog3_ok = comp_fog3_ok and crew._is_cell_visible_to(comp, min_pair["b"] as Vector2i, lim_c)
+	if not (pairs["exact4"] as Dictionary).is_empty():
+		var p4c: Dictionary = pairs["exact4"]
+		comp.cell = p4c["a"] as Vector2i
+		comp_fog3_ok = comp_fog3_ok and not crew._is_cell_visible_to(comp, p4c["b"] as Vector2i, lim_c)
+	check("F6 复合夜浓雾视野为 3 格、关闭同舱常显、雾效 0.78", comp_fog3_ok and int(max_pair.get("dist", 0)) >= 4)
 	w.deactivate_night()
 
 	# sea_ecology 雾效开关与旧 update_sea 兼容 + 沙盒联动
@@ -362,7 +358,7 @@ func _test_f_fog_vision() -> void:
 	w.deactivate_night()
 	g._sync_sea_fog_visual()
 	var scene_fog_off: float = float(g.sea.scenery.call("get_fog_intensity"))
-	check("F8 沙盒浓雾夜海面雾效接入并在停用/非夜归零", is_equal_approx(scene_fog_on, 0.65) and is_zero_approx(scene_fog_off))
+	check("F8 沙盒浓雾夜海面雾效接入并在停用/非夜归零", is_equal_approx(scene_fog_on, 0.85) and is_zero_approx(scene_fog_off))
 	g.free()
 
 	# 21b 应急指挥完全穿透浓雾定向调度
@@ -1005,9 +1001,9 @@ func _test_a_assets() -> void:
 		"core/art_gallery_store.gd": "21a3284ea29ec2076487d42205a95703a898898414274cff83a7e01ff8192a2f",
 		"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
 		"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
-		"core/flood_system.gd": "5b6a5d2e20adc6260812c9ed78609891db03d304b342e0e847c4be946fcdc944",
+		"core/flood_system.gd": "c13bbde75511a057f2c2e70952158e4457f05d9bc52f32285d2f3a284a79a962",
 		"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-		"entities/hazards/hazard_manager.gd": "3df5ca71b266ded861626bc94009ceaf5fdb5c39ace9afe8546e618de3918730",
+		"entities/hazards/hazard_manager.gd": "f5b63ed93ea2f70c7662486cb49f519dd9c0bacfb4a8aef38ff1f02f617aa6fd",
 		"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
 	}
 	var sha_ok: bool = true

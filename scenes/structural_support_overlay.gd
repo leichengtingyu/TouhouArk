@@ -66,8 +66,9 @@ func get_support_detail_text() -> String:
 	if rules.is_empty():
 		return ""
 	var hw: float = float(rules.get("undersupported_hole_weight", 2.0))
+	var ok_hw: float = float(rules.get("supported_hole_weight", 0.85))
 	var lm_pct: int = roundi(physics.get_undersupported_leak_inflow_mult() * 100.0)
-	return "结构欠支：破洞权重 ×%.1f · 破洞进水 +%d%%（补建龙骨柱可解除）" % [hw, lm_pct]
+	return "结构欠支：破洞权重 ×%.1f · 破洞进水 +%d%%；下层补建龙骨柱可解除，稳固后高层破洞权重降至 ×%.2f" % [hw, lm_pct, ok_hw]
 
 
 func get_preview_warning() -> String:
