@@ -8,6 +8,7 @@ var time: float
 var world: Rect2
 var keel: float
 var sea: Node
+var fog_intensity: float = 0.0
 
 
 func setup(config: Dictionary, deep: bool) -> void:
@@ -24,6 +25,19 @@ func update_sea(rect: Rect2, line: float, seconds: float, rain: bool, backdrop: 
 	storm = rain
 	sea = backdrop
 	queue_redraw()
+
+
+## 第 24a 棒：浓雾视觉强度（0.0 关闭；独立接入，保持 update_sea 旧签名向后兼容）。
+func set_fog_intensity(v: float) -> void:
+	var clamped: float = clampf(v, 0.0, 1.0) if is_finite(v) else 0.0
+	if is_equal_approx(clamped, fog_intensity):
+		return
+	fog_intensity = clamped
+	queue_redraw()
+
+
+func get_fog_intensity() -> float:
+	return fog_intensity
 
 
 # 与 ukiyoe_sea.gdshader 的 breaker 同相，略去浪尖细齿。
@@ -47,6 +61,8 @@ func _draw() -> void:
 		if storm:
 			_weather()
 		_group(rules.landmarks)
+		if fog_intensity > 0.0:
+			_draw_fog()
 
 
 func _group(group: Dictionary) -> void:
@@ -168,3 +184,32 @@ func _weather() -> void:
 		var pos: Vector2 = Vector2(i*391.0, i*173.0) + direction*time*r.speed
 		pos = pos.posmodv(world.size)
 		draw_line(pos, pos+direction*r.length, colors.rain, r.width, true)
+
+
+## 浮世绘淡青灰雾气条带：多层缓慢飘动，仅绘制在海面与舱周，不创建任何鼠标拦截节点。
+func _draw_fog() -> void:
+	if world.size.x <= 0.0 or world.size.y <= 0.0 or fog_intensity <= 0.0:
+		return
+	var w: float = world.size.x
+	var h: float = world.size.y
+	var steps: int = 16
+	for layer_i: int in range(4):
+		var drift: float = time * (10.0 + float(layer_i) * 4.0) * (1.0 if layer_i % 2 == 0 else -1.0)
+		var top_raw: float = keel - 170.0 + float(layer_i) * 58.0
+		var top_y: float = clampf(top_raw, 0.0, maxf(h - 40.0, 0.0))
+		var thickness: float = 34.0 + float(layer_i) * 9.0
+		var pulse: float = 0.72 + 0.28 * sin(time * 0.65 + float(layer_i) * 1.25)
+		var alpha: float = clampf(fog_intensity * (0.24 - float(layer_i) * 0.03) * pulse, 0.0, 0.55)
+		if alpha <= 0.01:
+			continue
+		var band := Color(0.62, 0.73, 0.77, alpha)
+		var pts := PackedVector2Array()
+		for s: int in range(steps + 1):
+			var x: float = -60.0 + (w + 120.0) * float(s) / float(steps)
+			var wobble: float = sin((x + drift) * 0.012 + float(layer_i) * 0.9) * 8.0
+			pts.append(Vector2(x, top_y + wobble))
+		for s2: int in range(steps, -1, -1):
+			var x2: float = -60.0 + (w + 120.0) * float(s2) / float(steps)
+			var wobble2: float = sin((x2 + drift * 1.15) * 0.016 + float(layer_i) * 1.45 + 1.2) * 10.0
+			pts.append(Vector2(x2, top_y + thickness + wobble2))
+		draw_colored_polygon(pts, band)

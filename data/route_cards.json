@@ -1,0 +1,37 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "route_salvage_current",
+			"name": "暗流打捞道",
+			"subtitle": "沿暗流富集带打捞，今晚航路更险，明晨回报丰厚。",
+			"reward_text": "黎明存活：固定 +8 废料（不受产出倍率影响）",
+			"reward": {"type": "add_scrap", "amount": 8},
+			"weight": 25
+		},
+		{
+			"id": "route_mist_gallery",
+			"name": "雾海名作道",
+			"subtitle": "借雾色掩护航路，险中求宝。",
+			"reward_text": "黎明存活：明日海上打捞名作保底进度 +2",
+			"reward": {"type": "artwork_pity_boost", "amount": 2},
+			"weight": 25
+		},
+		{
+			"id": "route_hull_tailwind",
+			"name": "顺风抢修道",
+			"subtitle": "乘顺风抢修船体，稳中求进。",
+			"reward_text": "黎明存活：额外恢复 +1 船体耐久",
+			"reward": {"type": "repair_hull", "amount": 1},
+			"weight": 25
+		},
+		{
+			"id": "route_double_tide",
+			"name": "风潮双工道",
+			"subtitle": "趁风潮双线并行，为明日争取先机。",
+			"reward_text": "黎明存活：次日白昼行动点 +1（仅 1 天）",
+			"reward": {"type": "next_day_bonus_ap", "amount": 1},
+			"weight": 25
+		}
+	]
+}

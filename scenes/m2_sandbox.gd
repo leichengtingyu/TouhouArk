@@ -4,6 +4,8 @@ extends Node2D
 
 const M2_CONFIG_PATH: String = "res://data/m2_config.json"
 const M1_CONFIG_PATH: String = ConfigLoader.M1_CONFIG_PATH
+const RouteSystemScript = preload("res://core/route_system.gd")
+const RouteChoiceModalScript = preload("res://scenes/route_choice_modal.gd")
 
 var _grid: GridModel = null
 var _ops: M2DeckOps = null
@@ -32,6 +34,9 @@ var _crew_art: CrewArtLibrary = null
 var _form_view: Node = null
 ## M3 Step 1 夜间灾害天气卡带主板（纯逻辑，不进场景树）。
 var _weather: WeatherSystem = null
+## 第 24a 棒：白昼航线抉择核心与和纸面板。
+var _route = null
+var _route_modal = null
 ## M3 Step 2a 通用声明式事件引擎主板（纯逻辑，不进场景树）。
 var _event_system: EventSystem = null
 ## 实机默认开启「结算 -> 白昼」自动事件弹窗（2a-hotfix：此前默认 false 导致实机 Day 2/3 弹窗完全不触发）。
@@ -311,6 +316,14 @@ func _ready() -> void:
 	_hud.bind_command_host(self)
 	_sea_command_overlay = _view.ensure_sea_command_overlay()
 	_sea_command_overlay.setup(_view, _grid, self)
+	_route = RouteSystemScript.new()
+	_route.load_from_file()
+	_route.begin_day(run_seed, _cycle.day_index if _cycle != null else 1, _weather, voyage.voyage_mode, voyage.target())
+	_route_modal = RouteChoiceModalScript.new()
+	_hud.add_child(_route_modal)
+	_route_modal.safe_selected.connect(_on_route_safe_selected)
+	_route_modal.risky_selected.connect(_on_route_risky_selected)
+	_route_modal.closed.connect(_on_route_modal_closed)
 
 	_event_system = EventSystem.new()
 	_event_system.block_catalog = catalog
@@ -416,6 +429,7 @@ func _ready() -> void:
 	if _hud.get_day_actions() != null:
 		_hud.get_day_actions().salvage_requested.connect(perform_day_salvage)
 		_hud.get_day_actions().prayer_requested.connect(perform_day_prayer)
+		_hud.get_day_actions().route_choice_requested.connect(_on_route_choice_requested)
 	if _hud.has_signal("visitor_reception_requested") and not _hud.is_connected("visitor_reception_requested", request_gallery_visit_reception):
 		_hud.connect("visitor_reception_requested", request_gallery_visit_reception)
 	_hud.set_difficulty(resolved_difficulty)
@@ -643,12 +657,25 @@ func _sync_night_pressure_context() -> void:
 	_hazards.configure_night_context(day, deck_cells, companion_count)
 
 
+func _sync_sea_fog_visual() -> void:
+	var fog_val: float = 0.0
+	if _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT and voyage.run_state == "running" and _weather != null and _weather.has_method("get_fog_visual_intensity"):
+		fog_val = clampf(float(_weather.call("get_fog_visual_intensity")), 0.0, 1.0)
+	if sea != null:
+		if sea.scenery != null:
+			sea.scenery.set_fog_intensity(fog_val)
+		if sea.depths != null:
+			sea.depths.set_fog_intensity(0.0)
+
+
 func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if _player == null or voyage.run_state != "running":
 		return
 	# 第 20 棒：离开白昼/入夜前先收起派遣条，避免跨阶段残留模态。
 	if new_phase != GameCycle.Phase.DAY and _is_crew_dispatch_open():
 		_hud.close_crew_dispatch()
+	if new_phase != GameCycle.Phase.DAY and _is_route_modal_open():
+		_route_modal.close_modal()
 	if new_phase != GameCycle.Phase.NIGHT:
 		night_speed_mult = 1.0
 		_artwork_pause_snapshot = {}
@@ -697,6 +724,7 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 				_flood.get_last_dawn_drained_vol()
 			)
 		if previous_phase == GameCycle.Phase.NIGHT:
+			_apply_route_dawn_reward()
 			_evaluate_hazard_night_jade_reward()
 			feedback.report()
 		_refresh_day_actions_ui()
@@ -718,12 +746,15 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 			_weather.draw_forecast(cur_day)
 			if next_weather != &"":
 				_weather.override_forecast(next_weather)
+		if _route != null:
+			_route.begin_day(run_seed, cur_day, _weather, voyage.voyage_mode, voyage.target())
 		if _event_system != null and _auto_day_events_enabled and previous_phase == GameCycle.Phase.SUMMARY:
 			_event_system.try_trigger_day_start(build_event_context())
 			_sync_modal_pause_state()
 		_reset_day_actions_for_new_day()
 		if _hud != null:
 			_hud.refresh_crew_strip()
+	_sync_sea_fog_visual()
 	_refresh_highlight()
 
 
@@ -748,9 +779,18 @@ func get_dawn_flood_actual_damage() -> int:
 	return _dawn_flood_damage_actual
 
 
+func _is_route_modal_open() -> bool:
+	return _route_modal != null and is_instance_valid(_route_modal) and _route_modal.is_open()
+
+
+func is_route_choice_modal_open() -> bool:
+	return _is_route_modal_open()
+
+
 func is_event_modal_open() -> bool:
 	return blueprints.visible or (_event_system != null and _event_system.is_modal_open()) \
-		or (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition or _guest_handoff_lock
+		or (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition or _guest_handoff_lock \
+		or _is_route_modal_open()
 
 
 ## 第 20 棒：白昼船员派遣条是否展开（独立模态，不计入事件模态，避免自我阻塞派遣提交）。
@@ -1247,7 +1287,8 @@ func _compute_day_ap_max() -> int:
 
 func _reset_day_actions_for_new_day() -> void:
 	_clear_prayer_buffs()
-	_day_ap_max = _compute_day_ap_max()
+	var route_bonus_ap: int = _route.consume_pending_next_day_ap() if _route != null else 0
+	_day_ap_max = _compute_day_ap_max() + route_bonus_ap
 	_day_ap_remaining = _day_ap_max
 	_prayed_today = false
 	_refresh_day_actions_ui()
@@ -1256,7 +1297,9 @@ func _reset_day_actions_for_new_day() -> void:
 func _refresh_day_actions_ui() -> void:
 	if _hud != null:
 		var dispatch_available: bool = _crew != null and _crew.get_companion_count() > 0
-		_hud.refresh_day_actions(_day_ap_remaining, _day_ap_max, _prayed_today, is_event_modal_open(), dispatch_available)
+		var route_open: bool = _route != null and _route.is_offer_open()
+		var route_locked: bool = _route != null and _route.is_locked()
+		_hud.refresh_day_actions(_day_ap_remaining, _day_ap_max, _prayed_today, is_event_modal_open(), dispatch_available, route_open, route_locked, _build_route_button_tooltip())
 	_refresh_gallery_visit_indicators()
 
 
@@ -1508,7 +1551,7 @@ func import_day_actions_state(data: Dictionary) -> void:
 		_prayed_today = false
 		_refresh_day_actions_ui()
 		return
-	_day_ap_max = clampi(int(data.get("day_ap_max", _compute_day_ap_max())), 1, _day_action_max_cap)
+	_day_ap_max = clampi(int(data.get("day_ap_max", _compute_day_ap_max())), 1, _day_action_max_cap + 1)
 	_day_ap_remaining = clampi(int(data.get("day_ap_remaining", _day_ap_max)), 0, _day_ap_max)
 	_prayed_today = bool(data.get("prayed_today", false))
 	if _prayed_today:
@@ -1877,6 +1920,154 @@ func refresh_roster() -> void:
 	_sync_night_pressure_context()
 
 
+# —— 第 24a 棒：白昼航线抉择 ——
+
+func get_route_system():
+	return _route
+
+
+func get_route_modal():
+	return _route_modal
+
+
+func _build_route_button_tooltip() -> String:
+	if _route == null:
+		return ""
+	if _route.is_locked():
+		var rcard_l: Dictionary = _route.get_offer_route_card()
+		var wcard_l: Dictionary = _route.get_offer_weather_card(_weather)
+		return "锁定航线：%s → %s\n黎明赏格：%s" % [str(rcard_l.get("name", "")), str(wcard_l.get("name", "")), str(rcard_l.get("reward_text", ""))]
+	if _route.is_offer_open():
+		return "查看今日航线抉择：可保持稳妥航道，或改走险道捷径换取黎明赏格。"
+	return "今日没有可选的航线"
+
+
+func build_route_modal_view() -> Dictionary:
+	var view: Dictionary = {}
+	if _weather != null:
+		var cur_cards: Array[Dictionary] = _weather.get_forecast_effective_cards()
+		if not cur_cards.is_empty():
+			view["current_weather_name"] = str(cur_cards[0].get("name", ""))
+			view["current_weather_description"] = str(cur_cards[0].get("description", ""))
+	if _route != null:
+		var rcard: Dictionary = _route.get_offer_route_card()
+		var wcard: Dictionary = _route.get_offer_weather_card(_weather)
+		view["route_name"] = str(rcard.get("name", ""))
+		view["route_subtitle"] = str(rcard.get("subtitle", ""))
+		view["reward_text"] = str(rcard.get("reward_text", ""))
+		view["weather_name"] = str(wcard.get("name", ""))
+		view["weather_short_tag"] = str(wcard.get("short_tag", ""))
+		view["weather_description"] = str(wcard.get("description", ""))
+	return view
+
+
+func _on_route_choice_requested() -> void:
+	if voyage.run_state != "running" or _cycle == null or _cycle.phase != GameCycle.Phase.DAY:
+		return
+	if _route == null or _route_modal == null:
+		return
+	if is_event_modal_open() and not _is_route_modal_open():
+		return
+	if _is_crew_dispatch_open():
+		_hud.close_crew_dispatch()
+	if not _route.is_offer_open():
+		if _hud != null:
+			_hud.show_day_action_feedback("今日没有可选的航线", false)
+		return
+	_route_modal.open_modal(build_route_modal_view(), _route.is_locked())
+	_sync_modal_pause_state()
+	_refresh_world_hover_block_state()
+	_refresh_day_actions_ui()
+
+
+func _on_route_safe_selected() -> void:
+	if _route != null:
+		_route.choose_safe()
+	_sync_modal_pause_state()
+	_refresh_world_hover_block_state()
+	_refresh_day_actions_ui()
+
+
+func _on_route_risky_selected() -> void:
+	confirm_route_risky()
+
+
+func _on_route_modal_closed() -> void:
+	_sync_modal_pause_state()
+	_refresh_world_hover_block_state()
+	_refresh_day_actions_ui()
+
+
+## 玩家确认险道捷径：立刻改写今晚海况并锁定当日航线，不可撤回或重随。
+func confirm_route_risky() -> bool:
+	if voyage.run_state != "running" or _cycle == null or _cycle.phase != GameCycle.Phase.DAY:
+		return false
+	if _route == null or _weather == null or not _route.can_lock_risky():
+		return false
+	var offer: Dictionary = _route.get_offer()
+	var target_id: StringName = StringName(str(offer.get("target_weather_id", "")))
+	var registry: WeatherCardRegistry = _weather.get_registry()
+	if registry == null or not registry.has_card(target_id):
+		return false
+	_weather.override_forecast(target_id)
+	if _weather.get_forecast_card_id() != target_id:
+		return false
+	if not _route.lock_risky():
+		return false
+	var rcard: Dictionary = _route.get_offer_route_card()
+	var wcard: Dictionary = _route.get_offer_weather_card(_weather)
+	if _route_modal != null:
+		_route_modal.close_modal()
+	if _hud != null:
+		_hud.show_day_action_feedback("已选择险道捷径：%s · 今晚海况改写为「%s」" % [str(rcard.get("name", "")), str(wcard.get("name", ""))], true)
+	if _ledger != null and _ledger.has_method("mark_dirty"):
+		_ledger.call("mark_dirty")
+	_sync_modal_pause_state()
+	_refresh_world_hover_block_state()
+	_refresh_day_actions_ui()
+	return true
+
+
+## 黎明存活兑现：仅在 NIGHT -> SUMMARY 且航程仍处于存活运行态（未沉船、未放弃、非跳夜）时发放一次。
+func _apply_route_dawn_reward() -> void:
+	if _route == null or _cycle == null or voyage == null:
+		return
+	var alive: bool = voyage.run_state == "running" and not _cycle.was_night_skipped
+	var reward: Dictionary = _route.claim_dawn_reward(alive, _cycle.was_night_skipped)
+	if reward.is_empty():
+		return
+	var reward_type: String = str(reward.get("type", ""))
+	var amount: int = maxi(int(reward.get("amount", 0)), 0)
+	if amount <= 0:
+		return
+	var toast: String = ""
+	var applied: bool = false
+	match reward_type:
+		"add_scrap":
+			if _economy != null:
+				_economy.add_scrap(amount, &"route")
+				applied = true
+				toast = "险道赏格发放：固定 +%d 废料" % amount
+		"artwork_pity_boost":
+			if _artworks != null and _artworks.has_method("add_salvage_pity"):
+				_artworks.add_salvage_pity(amount)
+				applied = true
+				toast = "险道赏格发放：明日名作保底进度 +%d" % amount
+		"repair_hull":
+			if _hazards != null:
+				_hazards.modify_hull(amount, &"route")
+				applied = true
+				toast = "险道赏格发放：船体耐久 +%d" % amount
+		"next_day_bonus_ap":
+			_route.add_pending_next_day_ap(amount)
+			applied = true
+			toast = "险道赏格发放：次日白昼行动点 +%d" % amount
+	if applied and _hud != null and toast != "":
+		_hud.show_day_action_feedback(toast, true)
+	if _ledger != null and _ledger.has_method("mark_dirty"):
+		_ledger.call("mark_dirty")
+
+
 func export_state() -> Dictionary:
 	var weather := _weather.export_state()
 	var events := _event_system.export_state()
@@ -1893,12 +2084,15 @@ func export_state() -> Dictionary:
 		"paused": night_paused, "next_weather": String(next_weather),
 		"day_dispatch": _dispatch.export_state() if _dispatch != null else {},
 		"emergency_command": _crew.export_emergency_command_state() if _crew != null else {},
+		"route": _route.export_state() if _route != null else {},
 		"artworks": _artworks.export_state() if _artworks != null else {}}
 
 
 func import_state(data: Dictionary) -> bool:
 	if _is_crew_dispatch_open():
 		_hud.close_crew_dispatch()
+	if _is_route_modal_open():
+		_route_modal.close_modal()
 	if is_event_modal_open() or data.get("version") != 1:
 		return false
 	for key: String in ["ship", "cycle", "crew", "weather", "events", "actions", "hazards", "player"]:
@@ -1993,6 +2187,16 @@ func import_state(data: Dictionary) -> bool:
 	_hud.refresh_loaded_phase(data.report)
 	_weather.set_voyage_context(voyage.voyage_mode, voyage.target(), voyage.interval(), voyage.difficulty_id)
 	_weather.import_state(data.weather)
+	if _route == null:
+		_route = RouteSystemScript.new()
+		_route.load_from_file()
+	var route_saved: Variant = data.get("route", null)
+	if route_saved is Dictionary and not (route_saved as Dictionary).is_empty():
+		_route.import_state(route_saved as Dictionary, run_seed)
+	else:
+		_route.reset_state()
+		if _cycle.phase == GameCycle.Phase.DAY:
+			_route.begin_day(run_seed, _cycle.day_index, _weather, voyage.voyage_mode, voyage.target())
 	_night_start_hull = int(data.start_hull)
 	next_weather = StringName(data.next_weather)
 	import_day_actions_state(data.actions)
@@ -2076,6 +2280,7 @@ func _finish(state: String, reason: String) -> void:
 		_crew.clear_emergency_commands()
 	voyage.run_state = state
 	voyage.end_reason = reason
+	_sync_sea_fog_visual()
 	_set_frozen(true)
 
 

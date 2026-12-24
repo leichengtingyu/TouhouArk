@@ -78,7 +78,7 @@ func _run() -> void:
 
 func _test_official_unchanged_and_eligibility() -> void:
 	var reg := _clean_registry()
-	check("正式天气卡仍严格 4 张", reg.get_card_count() == 4)
+	check("正式天气卡仍严格 6 张", reg.get_card_count() == 6)
 	var calm: Dictionary = reg.get_card(StringName(IDS[0]))
 	var wave: Dictionary = reg.get_card(StringName(IDS[1]))
 	var thunder: Dictionary = reg.get_card(StringName(IDS[2]))

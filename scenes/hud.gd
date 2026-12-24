@@ -2809,7 +2809,10 @@ func refresh_day_actions(
 	ap_max: int,
 	prayed_today: bool,
 	modal_open: bool = false,
-	dispatch_available: bool = true
+	dispatch_available: bool = true,
+	route_available: bool = false,
+	route_locked: bool = false,
+	route_tooltip: String = ""
 ) -> void:
 	if _day_actions != null:
 		var dispatch_open: bool = is_crew_dispatch_open()
@@ -2822,7 +2825,8 @@ func refresh_day_actions(
 			narrow = get_viewport().get_visible_rect().size.x < 1000.0
 		_day_actions.refresh_state(
 			ap_remaining, ap_max, prayed_today, _live_phase(), modal_open or dispatch_open,
-			dispatch_available_now, dispatch_remaining, dispatch_limit, narrow
+			dispatch_available_now, dispatch_remaining, dispatch_limit, narrow,
+			route_available, route_locked, route_tooltip
 		)
 		if dispatch_open:
 			_day_actions.visible = false

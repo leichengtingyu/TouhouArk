@@ -183,6 +183,17 @@ func resolve_salvage(day_index: int) -> Dictionary:
 	return result
 
 
+## 第 24a 棒：航线赏格等外部途径增加次日海上打捞名作保底进度（累加到连败保底计数，随存档导出导入）。
+func add_salvage_pity(amount: int) -> void:
+	if amount <= 0:
+		return
+	_miss_streak += amount
+
+
+func get_salvage_pity() -> int:
+	return _miss_streak
+
+
 func get_owned_ids() -> Array[StringName]:
 	var keys: Array[String] = []
 	for key: Variant in _owned.keys():

@@ -194,6 +194,7 @@ var _day_patrol_serial: int = 0
 var _assignment_paths: Dictionary = {}
 var _bail_candidates: Dictionary = {}
 var _command_sys = null
+var _weather = null
 var _command_retarget_pending: bool = false
 var _crew_breaker_actor_id: int = 0
 var _crew_breaker_step_serial: int = 0
@@ -369,8 +370,48 @@ func clear_member_command_state(comp: CompanionState) -> void:
 
 
 func bind_weather_system(weather) -> void:
+	_weather = weather
 	if _command_sys != null:
 		_command_sys.bind_weather(weather)
+
+
+## 当前生效的同伴自主视野限制；未绑定天气系统或非受限天气返回空字典（原版行为）。
+func _get_vision_limit() -> Dictionary:
+	if _weather == null or not _weather.has_method("get_crew_vision_limit"):
+		return {}
+	var raw: Variant = _weather.call("get_crew_vision_limit")
+	if not (raw is Dictionary):
+		return {}
+	var limit: Dictionary = raw as Dictionary
+	if not bool(limit.get("active", false)):
+		return {}
+	if int(limit.get("radius_cells", 0)) < 1:
+		return {}
+	return limit
+
+
+func _is_cell_visible_to(comp: CompanionState, target_cell: Vector2i, vision: Dictionary) -> bool:
+	if vision.is_empty():
+		return true
+	if _flood != null and bool(vision.get("same_compartment_always_visible", true)):
+		var a_id: int = _flood.get_compartment_id_for_cell(comp.cell)
+		var b_id: int = _flood.get_compartment_id_for_cell(target_cell)
+		if a_id >= 0 and a_id == b_id:
+			return true
+	var dist: int = absi(comp.cell.x - target_cell.x) + absi(comp.cell.y - target_cell.y)
+	return dist <= int(vision.get("radius_cells", 0))
+
+
+func _is_compartment_visible_to(comp: CompanionState, compartment: FloodSystem.Compartment, vision: Dictionary) -> bool:
+	if vision.is_empty():
+		return true
+	if _flood != null and _flood.get_compartment_id_for_cell(comp.cell) == compartment.id:
+		return true
+	var radius: int = int(vision.get("radius_cells", 0))
+	for c: Vector2i in compartment.cells:
+		if absi(comp.cell.x - c.x) + absi(comp.cell.y - c.y) <= radius:
+			return true
+	return false
 
 
 func configure_emergency_commands(cfg: Dictionary) -> void:
@@ -1374,11 +1415,14 @@ func _try_assign_hazard(
 	var best_cost := INF
 	var edges := _portal_edges(comp)
 
+	var vision: Dictionary = _get_vision_limit()
 	var candidates: Array[Interactable] = []
 	for hazard: Interactable in _hazards.get_active_hazards():
 		if not is_instance_valid(hazard) or hazard.is_resolved():
 			continue
 		var h_cell: Vector2i = hazard.get_cell()
+		if not _is_cell_visible_to(comp, h_cell, vision):
+			continue
 		if not allow_coop and h_cell == avoid_player_cell:
 			continue
 		if claimed_hazards.has(h_cell) and (not allow_coop or strict_claims):
@@ -1432,8 +1476,11 @@ func _try_assign_breaker(comp: CompanionState, claimed_breakers: Dictionary, avo
 	var best_path: Array[Vector2i] = []
 	var best_cost := INF
 	var edges := _portal_edges(comp)
+	var vision: Dictionary = _get_vision_limit()
 	for breaker_cell: Vector2i in breakers:
 		if breaker_cell == avoid_breaker_cell or claimed_breakers.has(breaker_cell):
+			continue
+		if not _is_cell_visible_to(comp, breaker_cell, vision):
 			continue
 		var stand_cells: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(
 			_grid, _ops, breaker_cell, FloodSystem.REACH_RADIUS
@@ -1472,9 +1519,12 @@ func _try_assign_bail(
 	var best_net_rate: float = -INF
 	var best_cost := INF
 	var edges := _portal_edges(comp)
+	var vision: Dictionary = _get_vision_limit()
 
 	for compartment: FloodSystem.Compartment in _flood.get_compartments():
 		if compartment.level < min_level or compartment.level <= 0.0:
+			continue
+		if not _is_compartment_visible_to(comp, compartment, vision):
 			continue
 		var stand_cells: Array[Vector2i] = _collect_compartment_stand_cells(compartment)
 		if stand_cells.is_empty():

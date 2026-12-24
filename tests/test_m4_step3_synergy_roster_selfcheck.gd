@@ -327,11 +327,11 @@ func _traits() -> void:
 	crew.import_state({"captain_id":surge.type})
 	crew.set_phase(GameCycle.Phase.NIGHT)
 	flood.set_level_at(START, 90)
-	check(CrewTraits.work_rate(player.form_traits, START, flood, &"repair", 1) == 1.5 and CrewTraits.work_rate(player.form_traits, START, flood, &"bail", 1) == 2, "local inclusive")
+	check(CrewTraits.work_rate(player.form_traits, START, flood, &"repair", 1) == 1.5 and is_equal_approx(CrewTraits.work_rate(player.form_traits, START, flood, &"bail", 1), 1.85), "local inclusive")
 	flood.set_level_at(START, 80)
 	check(CrewTraits.work_rate(player.form_traits, START, flood, &"repair", 1) == 1, "below and summary")
 	game._cycle.phase = GameCycle.Phase.NIGHT
-	check(game.is_capsize_crisis() and CrewTraits.work_rate(player.form_traits, START, flood, &"bail", 1) == 2, "capsize only")
+	check(game.is_capsize_crisis() and is_equal_approx(CrewTraits.work_rate(player.form_traits, START, flood, &"bail", 1), 1.85), "capsize only")
 	flood.drain_all()
 	check(CrewTraits.work_rate(player.form_traits, START, flood, &"bail", 1) == 1, "crisis ended")
 	flood.set_phase(GameCycle.Phase.NIGHT)

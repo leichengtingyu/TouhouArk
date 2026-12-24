@@ -12,6 +12,8 @@ signal prayer_requested
 signal reception_requested
 ## 第 20 棒：白昼船员派遣入口按钮（标题区紧凑入口；0 同伴完全隐藏；不消耗 AP）。
 signal dispatch_requested
+## 第 24a 棒：白昼航线抉择入口按钮。
+signal route_choice_requested
 
 const COLOR_NORMAL: Color = Color(0.95, 0.92, 0.85, 1.0)
 const COLOR_MUTED: Color = Color(0.75, 0.72, 0.66, 0.92)
@@ -21,7 +23,11 @@ var _salvage_button: Button = null
 var _prayer_button: Button = null
 var _dispatch_button: Button = null
 var _reception_button: Button = null
+var _route_button: Button = null
 var _visitor_reception_available: bool = false
+var _route_available: bool = false
+var _route_locked: bool = false
+var _route_tooltip: String = ""
 
 var _ap_remaining: int = 1
 var _ap_max: int = 1
@@ -95,6 +101,16 @@ func _ready() -> void:
 	_prayer_button.pressed.connect(func() -> void: prayer_requested.emit())
 	btn_row.add_child(_prayer_button)
 
+	_route_button = _make_action_button("航线抉择", "RouteChoiceButton", Color(0.20, 0.28, 0.42, 1.0))
+	_route_button.custom_minimum_size = Vector2(84.0, 24.0)
+	_route_button.tooltip_text = "查看今日航线抉择"
+	_route_button.visible = false
+	_route_button.pressed.connect(func() -> void:
+		if not _route_button.disabled and _route_button.visible:
+			route_choice_requested.emit()
+	)
+	btn_row.add_child(_route_button)
+
 	_reception_button = _make_action_button("有客来访 · 接待访客", "VisitorReceptionButton", Color(0.46, 0.14, 0.10, 1.0))
 	_reception_button.tooltip_text = "接待来访贵宾（不消耗 AP）\n同主题两幅成展，三幅成盛展"
 	_reception_button.custom_minimum_size = Vector2(168.0, 28.0)
@@ -167,8 +183,14 @@ func refresh_state(
 	dispatch_has_companions: bool = false,
 	dispatch_remaining: int = 0,
 	dispatch_limit: int = 1,
-	narrow: bool = false
+	narrow: bool = false,
+	route_available: bool = false,
+	route_locked: bool = false,
+	route_tooltip: String = ""
 ) -> void:
+	_route_available = route_available
+	_route_locked = route_locked
+	_route_tooltip = route_tooltip
 	_ap_remaining = maxi(ap_remaining, 0)
 	_ap_max = maxi(ap_max, 0)
 	_prayed_today = prayed_today
@@ -216,6 +238,12 @@ func _apply_state(update_root_visibility: bool = true) -> void:
 		_reception_button.visible = _visitor_reception_available and _phase == GameCycle.Phase.DAY and not _modal_open
 		_reception_button.disabled = false
 		_ensure_children_ignore_mouse(_reception_button)
+	if _route_button != null:
+		_route_button.visible = _route_available and _phase == GameCycle.Phase.DAY and not _modal_open
+		_route_button.text = "已选险道" if _route_locked else "航线抉择"
+		_route_button.tooltip_text = _route_tooltip if _route_tooltip != "" else ("今日已锁定险道捷径" if _route_locked else "查看今日航线抉择")
+		_route_button.disabled = false
+		_ensure_children_ignore_mouse(_route_button)
 	var min_sz: Vector2 = get_combined_minimum_size()
 	offset_right = -8.0
 	offset_bottom = -78.0
@@ -241,6 +269,21 @@ func is_visitor_reception_available() -> bool:
 
 func get_reception_button() -> Button:
 	return _reception_button
+
+
+func get_route_button() -> Button:
+	return _route_button
+
+
+func is_route_entry_visible() -> bool:
+	return _route_button != null and _route_button.visible
+
+
+func set_route_state(available: bool, locked: bool, tooltip: String = "") -> void:
+	_route_available = available
+	_route_locked = locked
+	_route_tooltip = tooltip
+	_apply_state(false)
 
 
 func is_reception_entry_visible() -> bool:

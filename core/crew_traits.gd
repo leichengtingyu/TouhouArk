@@ -28,6 +28,12 @@ const DEFAULT_SLIP_COOLDOWN_SEC: float = 4.0
 
 const TIME_EPSILON: float = 0.00001
 
+## 第 24a 棒：工作与移速乘区封顶护栏（修/舀/移统一口径）。
+const WORK_RATE_MIN: float = 0.25
+const WORK_RATE_MAX: float = 1.85
+const MOVE_SPEED_MIN: float = 0.25
+const MOVE_SPEED_MAX: float = 1.85
+
 
 ## 单个角色实体的词条芯片纯数据运行态。
 class RuntimeState:
@@ -671,12 +677,28 @@ static func work_rate(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem,
 				runtime.work.remove_source(chip.source)
 		base = runtime.work.evaluate(base, action)
 	var rate := flood.local_stat(cell, "crew.%s_speed" % action, base) if flood != null else base
-	return clampf(rate, 0.25, 3.0)
+	return clamp_work_rate(rate)
 
 
 static func move_speed(cell: Vector2i, flood: FloodSystem, speed: float, base_speed: float) -> float:
 	var raw := flood.local_stat(cell, "crew.move_speed", speed) if flood != null else speed
-	return clampf(raw / base_speed, 0.25, 3.0) * base_speed
+	if base_speed <= TIME_EPSILON:
+		return 0.0
+	return clamp_move_speed_mult(raw / base_speed) * base_speed
+
+
+## 纯只读辅助：将任意工作倍率钳制到 [0.25, 1.85]（账本与运行共用口径）。
+static func clamp_work_rate(v: float) -> float:
+	if not is_finite(v):
+		return 1.0
+	return clampf(v, WORK_RATE_MIN, WORK_RATE_MAX)
+
+
+## 纯只读辅助：将任意移速倍率钳制到 [0.25, 1.85]。
+static func clamp_move_speed_mult(v: float) -> float:
+	if not is_finite(v):
+		return 1.0
+	return clampf(v, MOVE_SPEED_MIN, MOVE_SPEED_MAX)
 
 
 static func reset_seconds(runtime: RuntimeState, cell: Vector2i, flood: FloodSystem, base: float) -> float:

@@ -1187,6 +1187,9 @@ func is_member_task_invalid(comp) -> bool:
 	return not _is_comp_task_still_valid_runtime(comp)
 
 
+## 玩家下达的重点抢险 / 应急保电指派必须完全穿透 crew_vision_limit 等自主视野限制：
+## 本函数 _compute_plan / _apply_plan_items 路径不读取任何视野限制；
+## 仅未被指挥占用的其余同伴回落到 CrewSystem._assign_tasks_fallback 时仍遵守视野限制。
 func assign_tasks(portal_routes_changed: bool) -> void:
 	if not is_active():
 		return

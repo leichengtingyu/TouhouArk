@@ -2412,7 +2412,7 @@ func _run_a_group() -> void:
 			"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
 			"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
 			"core/flood_system.gd": "394c3f3a9becd14c24d6a007c8029c038438e930a34b41f7e52e1a5c4207868e",
-			"core/crew_traits.gd": "6f19edbff0a587bf52617f8bd4b60a9048598ae36d7fca603f1b33ece9abb94e",
+			"core/crew_traits.gd": "75d9aa211f5b117c8a036ecae953ba10026adb8f5fddee71e081f72e7a47a97b",
 			"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
 			"entities/hazards/hazard_manager.gd": "3df5ca71b266ded861626bc94009ceaf5fdb5c39ace9afe8546e618de3918730",
 		}

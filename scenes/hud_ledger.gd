@@ -798,11 +798,19 @@ func _collect_rows() -> Array[Dictionary]:
 	rows.append({"group": "船员", "index": 22, "name": "槽位进度", "value": "%d 槽 · 甲板 %d 列（%d 格）" % [slots, cur_col, cur_cells],
 		"detail": ("下一槽：%d 列（%d 格）" % [next_col, next_col * 2]) if next_col > 0 else "已满槽"})
 
-	var rep_spd: float = flood.get_stat(&"crew.repair_speed", 1.0) if flood != null else 1.0
-	var bail_spd: float = flood.get_stat(&"crew.bail_speed", 1.0) if flood != null else 1.0
-	var mv_spd: float = flood.get_stat(&"crew.move_speed", 1.0) if flood != null else 1.0
+	var raw_rep_spd: float = flood.get_stat(&"crew.repair_speed", 1.0) if flood != null else 1.0
+	var raw_bail_spd: float = flood.get_stat(&"crew.bail_speed", 1.0) if flood != null else 1.0
+	var raw_mv_spd: float = flood.get_stat(&"crew.move_speed", 1.0) if flood != null else 1.0
+	# 第 24a 棒：账本与运行统一走 CrewTraits [0.25, 1.85] 封顶口径；超限透明标注上限。
+	var rep_spd: float = CrewTraits.clamp_work_rate(raw_rep_spd)
+	var bail_spd: float = CrewTraits.clamp_work_rate(raw_bail_spd)
+	var mv_spd: float = CrewTraits.clamp_move_speed_mult(raw_mv_spd)
+	var work_capped: bool = raw_rep_spd > CrewTraits.WORK_RATE_MAX + 0.0001 or raw_bail_spd > CrewTraits.WORK_RATE_MAX + 0.0001 or raw_mv_spd > CrewTraits.MOVE_SPEED_MAX + 0.0001
+	var row23_detail: String = _format_modifier_entries(shared_stack, &"crew.repair_speed", 1.0, rep_spd)
+	if work_capped:
+		row23_detail += " | 上限 ×1.85（已封顶）"
 	rows.append({"group": "船员", "index": 23, "name": "工作乘区（修/舀/移）", "value": "×%.2f / ×%.2f / ×%.2f" % [rep_spd, bail_spd, mv_spd],
-		"detail": _format_modifier_entries(shared_stack, &"crew.repair_speed", 1.0, rep_spd)})
+		"detail": row23_detail})
 
 	var syn_badges: Array = crew.synergies.badges if crew != null and crew.synergies != null else []
 	var syn_active: int = 0

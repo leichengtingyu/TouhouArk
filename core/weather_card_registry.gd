@@ -15,6 +15,7 @@ const CHIP_PERIODIC_HAZARD_BURST: String = "periodic_hazard_burst"
 const CHIP_PERIODIC_POWER_SURGE: String = "periodic_power_surge"
 const CHIP_HAZARD_TARGET_BIAS: String = "hazard_target_bias"
 const CHIP_EXPOSED_ROOF_INFLOW: String = "exposed_roof_inflow"
+const CHIP_CREW_VISION_LIMIT: String = "crew_vision_limit"
 
 const ALLOWED_CHIP_TYPES: Array[String] = [
 	CHIP_STAT_MODIFIER,
@@ -22,6 +23,7 @@ const ALLOWED_CHIP_TYPES: Array[String] = [
 	CHIP_PERIODIC_POWER_SURGE,
 	CHIP_HAZARD_TARGET_BIAS,
 	CHIP_EXPOSED_ROOF_INFLOW,
+	CHIP_CREW_VISION_LIMIT,
 ]
 
 const ALLOWED_MODIFIER_TARGETS: Array[String] = ["flood", "hazard"]
@@ -221,7 +223,9 @@ static func _normalize_compound_meta(raw: Variant) -> Dictionary:
 		for ctype_var: Variant in (d["chip_param_overrides"] as Dictionary).keys():
 			var pv: Variant = (d["chip_param_overrides"] as Dictionary)[ctype_var]
 			if is_allowed_chip_type(str(ctype_var)) and pv is Dictionary:
-				chip_overrides[str(ctype_var)] = (pv as Dictionary).duplicate(true)
+				var override_clean: Dictionary = _sanitize_chip_override_params(str(ctype_var), pv as Dictionary)
+				if not override_clean.is_empty():
+					chip_overrides[str(ctype_var)] = override_clean
 	var stat_overrides: Dictionary = {}
 	if d.get("stat_param_overrides", null) is Dictionary:
 		for skey_var: Variant in (d["stat_param_overrides"] as Dictionary).keys():
@@ -236,6 +240,24 @@ static func _normalize_compound_meta(raw: Variant) -> Dictionary:
 		"chip_param_overrides": chip_overrides,
 		"stat_param_overrides": stat_overrides,
 	}
+
+
+## 复合芯片参数覆写按芯片类型强校验：非法字段直接丢弃，避免绕过注册期校验。
+static func _sanitize_chip_override_params(chip_type: String, raw: Dictionary) -> Dictionary:
+	if chip_type != CHIP_CREW_VISION_LIMIT:
+		return raw.duplicate(true)
+	var out: Dictionary = {}
+	if raw.has("vision_radius_cells"):
+		var radius_v: Variant = raw["vision_radius_cells"]
+		if _is_finite_number(radius_v) and float(radius_v) >= 1.0 and float(radius_v) == floorf(float(radius_v)):
+			out["vision_radius_cells"] = int(radius_v)
+	if raw.has("fog_visual_intensity"):
+		var fog_v: Variant = raw["fog_visual_intensity"]
+		if _is_finite_number(fog_v) and float(fog_v) >= 0.0 and float(fog_v) <= 1.0:
+			out["fog_visual_intensity"] = float(fog_v)
+	if raw.has("same_compartment_always_visible") and raw["same_compartment_always_visible"] is bool:
+		out["same_compartment_always_visible"] = bool(raw["same_compartment_always_visible"])
+	return out
 
 
 static func _normalize_chips(card_id: String, raw_chips: Variant) -> Array[Dictionary]:
@@ -349,6 +371,21 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 				return {}
 			norm_params = {
 				"inflow_per_sec": float(inflow_v),
+			}
+		CHIP_CREW_VISION_LIMIT:
+			var radius_v: Variant = p.get("vision_radius_cells", null)
+			var fog_v: Variant = p.get("fog_visual_intensity", null)
+			var same_v: Variant = p.get("same_compartment_always_visible", true)
+			if not _is_finite_number(radius_v) or float(radius_v) < 1.0 \
+					or float(radius_v) != floorf(float(radius_v)) \
+					or not _is_finite_number(fog_v) or float(fog_v) < 0.0 or float(fog_v) > 1.0 \
+					or not (same_v is bool):
+				push_warning("WeatherCardRegistry: 天气卡 %s 的 crew_vision_limit 参数非法，已剔除" % card_id)
+				return {}
+			norm_params = {
+				"vision_radius_cells": int(radius_v),
+				"same_compartment_always_visible": bool(same_v),
+				"fog_visual_intensity": float(fog_v),
 			}
 
 	return {

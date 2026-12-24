@@ -279,14 +279,15 @@ func _test_baton9d_flood_and_crew_limits() -> void:
 			flood.get_compartment_effective_power_trip_threshold_pct(room.id, source) == (FloodSystem.MAX_POWER_TRIP_THRESHOLD_PCT if upper else 20.0)
 			and flood._power_trip_delay_seconds_at(source) == (8.0 if upper else 0.0)
 			and flood._get_auto_reset_quota() == (2 if upper else 0))
-		var rate := 3.0 if upper else 0.25
+		var rate := 1.85 if upper else 0.25
 		_check("9D repair, bail and movement limits %s" % upper,
 			CrewTraits.work_rate(rt, pump, flood, &"repair", 1.0) == rate
 			and CrewTraits.work_rate(rt, pump, flood, &"bail", 1.0) == rate
 			and CrewTraits.move_speed(pump, flood, 220, 220) == 220 * rate)
 		rt.work.set_modifier(&"probe", &"reset", ModifierStack.Op.OVERRIDE, extreme)
+		var reset_limit := 3.0 if upper else 0.25
 		_check("9D breaker reset speed limit %s" % upper,
-			is_equal_approx(CrewTraits.reset_seconds(rt, pump, flood, 3.0), 3.0 / rate))
+			is_equal_approx(CrewTraits.reset_seconds(rt, pump, flood, 3.0), 3.0 / reset_limit))
 		flood.set_stat_modifier(&"probe", &"ship.window_surge", ModifierStack.Op.OVERRIDE, extreme)
 		flood.drain_all()
 		flood.inject_window_surge(Vector2i(3, 7))

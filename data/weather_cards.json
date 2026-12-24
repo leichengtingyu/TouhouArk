@@ -144,6 +144,66 @@
 					"leak_inflow_rate": 0.15
 				}
 			}
+		},
+		{
+			"id": "dense_fog",
+			"name": "浓雾迷航",
+			"short_tag": "视野受限",
+			"description": "浓雾压低同伴自主索敌视野，仅同舱与近距可见；区域应急指挥可穿透浓雾定向调度。",
+			"min_day": 3,
+			"weight": 25,
+			"ui_color": "#7E9AA8",
+			"chips": [
+				{
+					"type": "crew_vision_limit",
+					"params": {
+						"vision_radius_cells": 4,
+						"same_compartment_always_visible": true,
+						"fog_visual_intensity": 0.65
+					}
+				}
+			],
+			"compound": {
+				"enabled": true,
+				"chip_param_overrides": {
+					"crew_vision_limit": {
+						"vision_radius_cells": 5,
+						"fog_visual_intensity": 0.55
+					}
+				}
+			}
+		},
+		{
+			"id": "vortex_surge",
+			"name": "涡流齐袭",
+			"short_tag": "多点并发",
+			"description": "暗流旋涡蓄力后多点同步齐袭，考验分兵与水密止损。",
+			"min_day": 5,
+			"weight": 25,
+			"ui_color": "#2D9C9C",
+			"chips": [
+				{
+					"type": "periodic_hazard_burst",
+					"params": {
+						"first_delay_sec": 12.0,
+						"interval_sec": 20.0,
+						"burst_count": 3,
+						"prefer_kind": "any",
+						"strict_prefer_kind": false,
+						"warning_lead_sec": 5.0,
+						"warning_text": "暗流旋涡蓄力！即将多点齐袭"
+					}
+				}
+			],
+			"compound": {
+				"enabled": true,
+				"chip_param_overrides": {
+					"periodic_hazard_burst": {
+						"burst_count": 2,
+						"interval_sec": 22.0
+					}
+				}
+			}
 		}
 	],
 	"compound_policy": {

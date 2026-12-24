@@ -206,6 +206,42 @@ func get_active_secondary_ids() -> Array[StringName]:
 	return [_active_secondary_id]
 
 
+## 通用只读查询：当前生效的同伴自主视野限制（由 crew_vision_limit 芯片驱动，零具体天气 ID）。
+func get_crew_vision_limit() -> Dictionary:
+	if not _is_active:
+		return {"active": false, "radius_cells": 0, "same_compartment_always_visible": true}
+	var found := false
+	var radius := 0
+	var same_always := false
+	var fog := 0.0
+	for card: Dictionary in get_active_effective_cards():
+		for chip_var: Variant in (card.get("chips", []) as Array):
+			if not (chip_var is Dictionary):
+				continue
+			var chip: Dictionary = chip_var as Dictionary
+			if str(chip.get("type", "")) != WeatherCardRegistry.CHIP_CREW_VISION_LIMIT:
+				continue
+			var p: Dictionary = chip.get("params", {}) as Dictionary
+			var r := int(p.get("vision_radius_cells", 0))
+			if r < 1:
+				continue
+			found = true
+			radius = maxi(radius, r)
+			same_always = same_always or bool(p.get("same_compartment_always_visible", true))
+			fog = maxf(fog, clampf(float(p.get("fog_visual_intensity", 0.0)), 0.0, 1.0))
+	if not found:
+		return {"active": false, "radius_cells": 0, "same_compartment_always_visible": true}
+	return {"active": true, "radius_cells": radius, "same_compartment_always_visible": same_always, "fog_visual_intensity": fog}
+
+
+## 通用只读查询：当前生效的浓雾视觉强度（未激活或无雾芯片返回 0.0）。
+func get_fog_visual_intensity() -> float:
+	var limit: Dictionary = get_crew_vision_limit()
+	if not bool(limit.get("active", false)):
+		return 0.0
+	return clampf(float(limit.get("fog_visual_intensity", 0.0)), 0.0, 1.0)
+
+
 func get_forecast_card_ids() -> Array[StringName]:
 	var out: Array[StringName] = []
 	if _forecast_card_id != &"":
@@ -696,6 +732,8 @@ func _activate_chip(
 				_hazards.set_target_bias(source_id, zone, mult)
 				if not _applied_bias_sources.has(source_id):
 					_applied_bias_sources.append(source_id)
+		WeatherCardRegistry.CHIP_CREW_VISION_LIMIT:
+			pass
 		WeatherCardRegistry.CHIP_EXPOSED_ROOF_INFLOW:
 			var inflow_per_sec: float = float(params.get("inflow_per_sec", 0.0))
 			if allow_roof and _flood != null and inflow_per_sec > 0.0:
@@ -1238,6 +1276,8 @@ func get_compound_tooltip_text() -> String:
 					lines.append("  电磁脉冲最多 %d 处 · 间隔 %d 秒 · 首发 %.0f 秒" % [int(p.get("target_count", 1)), int(p.get("interval_sec", 22)), float(p.get("first_delay_sec", 14.0))])
 				WeatherCardRegistry.CHIP_HAZARD_TARGET_BIAS:
 					lines.append("  底层候选权重倍率 ×%.1f" % float(p.get("weight_multiplier", 1.0)))
+				WeatherCardRegistry.CHIP_CREW_VISION_LIMIT:
+					lines.append("  同伴自主视野 %d 格%s" % [int(p.get("vision_radius_cells", 0)), "（同舱始终可见）" if bool(p.get("same_compartment_always_visible", true)) else ""])
 				WeatherCardRegistry.CHIP_EXPOSED_ROOF_INFLOW:
 					lines.append("  露天顶舱按露天列持续渗水（每露天列约 0.02 格/秒，雨源不叠加）")
 	lines.append("跨类冲击最小间隔 %d 秒；活动危机严格不超过当前并发上限。" % int(roundf(float(_compound_policy().get("min_impact_gap_sec", 6.0)))))

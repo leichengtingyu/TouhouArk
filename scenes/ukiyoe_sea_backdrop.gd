@@ -277,6 +277,11 @@ func _update_canvas() -> void:
 		for chip: Dictionary in _game._weather.get_active_card().get("chips", []):
 			if chip.type in rules.ecology.storm.chips:
 				storm = true
+	var fog_intensity: float = 0.0
+	if cycle.phase == GameCycle.Phase.NIGHT and _game._weather != null and _game._weather.has_method("get_fog_visual_intensity"):
+		fog_intensity = clampf(float(_game._weather.call("get_fog_visual_intensity")), 0.0, 1.0)
+	scenery.set_fog_intensity(fog_intensity)
+	depths.set_fog_intensity(0.0)
 	var hull: Rect2 = _game._camera.compute_hull_world_bounds()
 	var margin: float = _game.hull.REACH * model.cell_size / 64.0
 	for layer in [scenery, depths]:
