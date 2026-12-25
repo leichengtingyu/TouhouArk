@@ -4,7 +4,7 @@ extends RefCounted
 
 const DEFAULT_PATH: String = "res://data/artworks/artwork_curation_themes.json"
 const EXPECTED_THEME_COUNT: int = 5
-const EXPECTED_GROUP_COUNT: int = 97
+const EXPECTED_GROUP_COUNT: int = 130
 const FIXED_THEME_IDS: Array[String] = ["journey", "human_stage", "dream", "moment", "bonds"]
 const FIXED_THEME_NAMES: Dictionary = {
 	"journey": "山海远行",

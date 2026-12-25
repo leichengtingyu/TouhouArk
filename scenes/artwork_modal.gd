@@ -15,6 +15,7 @@ signal receive_visitor_requested
 enum Mode { CLOSED, WONDER, FRAME, PREVIEW, GALLERY }
 
 const WONDER_HEADING_TEXT: String = "名作重现"
+const COMPLETION_HEADING_TEXT: String = "全收集典藏 · 纪念致敬"
 const WONDER_HINT_TEXT: String = "点击继续 · Esc"
 const FRAME_HEADING_TEXT: String = "舱内装饰框"
 const FRAME_EMPTY_TEXT: String = "此装饰框尚未挂画"
@@ -644,6 +645,8 @@ func open_wonder(artwork_id: StringName) -> bool:
 	_reset_views_before_open()
 	_mode = Mode.WONDER
 	_wonder_artwork_id = artwork_id
+	if _wonder_title != null:
+		_wonder_title.text = COMPLETION_HEADING_TEXT if _registry.is_hidden_completion_reward(artwork_id) else WONDER_HEADING_TEXT
 	_wonder_serial += 1
 	_wonder_sfx_played = false
 	_wonder_sfx_play_result = false

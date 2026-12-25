@@ -451,8 +451,8 @@ func _run_s_group() -> void:
 		var mod_count: int = 0
 		for cid: StringName in _registry.get_all_ids():
 			mod_count += (_registry.get_card(cid).get("modifiers", []) as Array).size()
-		_expect(_registry.get_card_count() == 99 and _registry.get_base_cards().size() == 97, "99 卡 / 97 基础组")
-		_expect(_registry.get_all_ids().size() - _registry.get_base_cards().size() == 2 and mod_count == 206, "2 隐藏差分 / 206 原始词条")
+		_expect(_registry.get_card_count() == 133 and _registry.get_base_cards().size() == 130, "133 卡 / 130 基础组")
+		_expect(_registry.get_all_ids().size() - _registry.get_base_cards().size() == 3 and mod_count == 244, "2 隐藏差分 + 1 典藏彩蛋 / 244 原始词条")
 		_expect(_rules.is_enabled() and (_rules.get_validation_errors() as PackedStringArray).is_empty(), "侧车加载成功且无校验错误")
 	)
 
@@ -464,7 +464,7 @@ func _run_s_group() -> void:
 		var side_set: Dictionary = {}
 		for b: Variant in side_ids:
 			side_set[str(b)] = true
-		_expect(side_ids.size() == 97 and side_set.size() == 97, "侧车恰 97 个互不重复 base_id")
+		_expect(side_ids.size() == 130 and side_set.size() == 130, "侧车恰 130 个互不重复 base_id")
 		_expect(side_set == base_set, "侧车 base_id 集合与 get_base_cards() 100% 相等")
 	)
 
@@ -912,7 +912,7 @@ func _run_e_group() -> void:
 	_run_case("E01", func() -> void:
 		var reg: EventCardRegistry = EventCardRegistry.new()
 		_expect(reg.load_from_file() and reg.get_last_load_errors().is_empty(), "全量事件加载 0 错误")
-		_expect(reg.get_card_count() == 235 and reg.get_loaded_files().size() == 206, "235 卡 / 206 包")
+		_expect(reg.get_card_count() == 239 and reg.get_loaded_files().size() == 207, "239 卡 / 207 包")
 		_expect(reg.get_cards_by_pool("gallery_visit").size() == 11, "第 4 池 gallery_visit 恰 11 张")
 		var orig_pools_sum: int = reg.get_cards_by_pool("day_start").size() + reg.get_cards_by_pool("salvage").size() + reg.get_cards_by_pool("milestone").size()
 		_expect(orig_pools_sum == 224 and reg.ALLOWED_POOLS.size() == 4, "原三池合计仍为 224，ALLOWED_POOLS 共 4 池")
@@ -1407,7 +1407,7 @@ func _run_r_group() -> void:
 		reg_base.load_from_array(non_g)
 		var reg_full: EventCardRegistry = EventCardRegistry.new()
 		reg_full.load_from_file()
-		_expect(reg_base.get_card_count() == 224 and reg_full.get_card_count() == 235, "基线 224 与实验 235 注册表就绪")
+		_expect(reg_base.get_card_count() == 228 and reg_full.get_card_count() == 239, "基线 228 与实验 239 注册表就绪")
 
 		var diff_cards: int = 0
 		var diff_unlocked: int = 0
@@ -2011,7 +2011,7 @@ func _run_u_group() -> void:
 		nav.show_gallery()
 		var gv: ArtworkGalleryView = nav.get_gallery_view() as ArtworkGalleryView
 		_expect(not gv.is_run_curation_bound() and gv.get_visitor_status_bar() != null and not gv.get_visitor_status_bar().visible, "标题页图鉴不绑定局内策展上下文且不显示访客状态条/接待按钮")
-		_expect(gv.get_total_count() == 97 and gv.get_progress_text().contains("/ 97") and gv.get_grid_item_count() == 97, "标题页图鉴分母 97 不变、只渲染 97 基础格（未解锁隐藏差分零剧透）")
+		_expect(gv.get_total_count() == 130 and gv.get_progress_text().contains("/ 130") and gv.get_grid_item_count() == 130, "标题页图鉴分母 130 不变、只渲染 130 基础格（未解锁隐藏差分/典藏零剧透）")
 
 		var some_base: StringName = (_registry.get_base_cards() as Array)[0] as StringName
 		var store: ArtGalleryStore = g.get_artwork_gallery()
@@ -2162,7 +2162,7 @@ func _run_u_layout_resolution(cid: String, res_size: Vector2i) -> void:
 		for i3: int in range(2):
 			await get_tree().process_frame
 		_expect(gv.is_run_curation_bound() and gv.get_visitor_status_bar().visible and gv.get_visitor_status_text().contains("本局已接待："), "局内图鉴页提供统一访客状态条与已接待名单")
-		_expect(gv.get_total_count() == 97 and gv.get_progress_text().contains("/ 97"), "局内图鉴分母仍为 97")
+		_expect(gv.get_total_count() == 130 and gv.get_progress_text().contains("/ 130"), "局内图鉴分母仍为 130")
 		(g.get_artwork_gallery() as ArtGalleryStore).unlock(String(aid))
 		gv.refresh()
 		gv.show_detail(aid)
@@ -2381,7 +2381,7 @@ func _run_a_group() -> void:
 			for acid: StringName in _registry.get_all_ids():
 				if jtxt.contains(String(acid)):
 					json_art_hits.append("%s:%s" % [jp, String(acid)])
-		_expect(ev_jsons.size() == 206 and json_art_hits.is_empty(), "206 个事件 JSON 零具体画作 ID：%s" % str(json_art_hits.slice(0, 3)))
+		_expect(ev_jsons.size() == 207 and json_art_hits.is_empty(), "207 个事件 JSON 零具体画作 ID：%s" % str(json_art_hits.slice(0, 3)))
 	)
 
 	_run_case("A02", func() -> void:
@@ -2407,9 +2407,9 @@ func _run_a_group() -> void:
 	_run_case("A03", func() -> void:
 		# 冻结文件 SHA256 字节级不变核验
 		var expected_sha: Dictionary = {
-			"data/artworks/artwork_cards.json": "067bd6469a50f52c501169bc09f03f6790d408135b16219183302de58e391a1c",
+			"data/artworks/artwork_cards.json": "69eb2802f0f816151e6e7339788a0c8a4563addfd7fc366af32eaf8919300477",
 			"data/artworks/artwork_spatial_rules.json": "b660109e48821b8d3d65ec5d51b7b640edd776040876af0a22848bf1e08ccc0b",
-			"core/art_gallery_store.gd": "21a3284ea29ec2076487d42205a95703a898898414274cff83a7e01ff8192a2f",
+			"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
 			"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
 			"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
 			"core/flood_system.gd": "84c58bbd45739798ce8caa44fec7f97d5b008cff0c378aeedc528d143e3dde65",
@@ -2431,7 +2431,7 @@ func _run_a_group() -> void:
 		for fpath: String in ev_files:
 			if not fpath.contains("/gallery_visit/"):
 				non_g_files += 1
-		_expect(ev_files.size() == 206 and non_g_files == 203, "事件包文件总数 206，其中原有 203 非访客包目录结构未动")
+		_expect(ev_files.size() == 207 and non_g_files == 204, "事件包文件总数 207，其中原有 204 非访客包目录结构未动")
 	)
 
 	_run_case("A04", func() -> void:

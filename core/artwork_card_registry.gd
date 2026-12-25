@@ -51,6 +51,7 @@ var _last_parse_error: String = ""
 ## 差分索引：base_id -> Array[StringName]（升序），variant_id -> base_id。
 var _variants_by_base: Dictionary = {}
 var _base_of_variant: Dictionary = {}
+var _hidden_completion_rewards: Dictionary = {}
 
 
 func load_from_file(path: String = DEFAULT_PATH) -> bool:
@@ -162,11 +163,25 @@ func is_variant(card_id: StringName) -> bool:
 	return _base_of_variant.has(StringName(str(card_id)))
 
 
-## 全部基础名作卡 ID（非差分）。
+## 该卡是否为全收集隐藏典藏奖励（不进入常规打捞池、不计入常规分母）。
+func is_hidden_completion_reward(card_id: StringName) -> bool:
+	return _hidden_completion_rewards.has(StringName(str(card_id)))
+
+
+## 全部已启用的全收集隐藏典藏奖励卡 ID（升序）。
+func get_hidden_completion_reward_ids() -> Array[StringName]:
+	var result: Array[StringName] = []
+	for cid: StringName in _sorted_ids:
+		if _hidden_completion_rewards.has(cid) and is_enabled(cid):
+			result.append(cid)
+	return result
+
+
+## 全部基础名作卡 ID（非差分、非全收集隐藏典藏）。
 func get_base_cards() -> Array:
 	var result: Array = []
 	for cid: StringName in _sorted_ids:
-		if not _base_of_variant.has(cid):
+		if not _base_of_variant.has(cid) and not _hidden_completion_rewards.has(cid):
 			result.append(cid)
 	return result
 
@@ -200,6 +215,7 @@ func _clear() -> void:
 	_last_parse_error = ""
 	_variants_by_base.clear()
 	_base_of_variant.clear()
+	_hidden_completion_rewards.clear()
 
 
 ## 差分链路二次校验：目标基础卡必须存在、不得自指或链式嵌套，概率须在 (0,1] 且同组和 <= 1。
@@ -247,8 +263,12 @@ func _validate_variant_links() -> void:
 
 func _rebuild_sorted_ids() -> void:
 	_sorted_ids.clear()
+	_hidden_completion_rewards.clear()
 	for key: Variant in _cards.keys():
-		_sorted_ids.append(key as StringName)
+		var cid: StringName = key as StringName
+		_sorted_ids.append(cid)
+		if bool((_cards[cid] as Dictionary).get("is_hidden_completion_reward", false)):
+			_hidden_completion_rewards[cid] = true
 	_sorted_ids.sort_custom(func(a: StringName, b: StringName) -> bool:
 		return String(a) < String(b))
 
@@ -365,6 +385,7 @@ func _parse_card(raw: Variant, seen_ids: Dictionary) -> Dictionary:
 		"origin_country": origin_country,
 		"variant_of": variant_of,
 		"variant_chance": variant_chance,
+		"is_hidden_completion_reward": bool(src.get("is_hidden_completion_reward", false)),
 		"enabled": bool(enabled_raw),
 		"modifiers": mods,
 	}

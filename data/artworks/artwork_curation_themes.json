@@ -682,6 +682,237 @@
 				"journey",
 				"dream"
 			]
+		},
+		{
+			"base_id": "art_hello_mr_tree",
+			"theme_ids": [
+				"dream",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_doraemon",
+			"theme_ids": [
+				"dream",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_the_400_blows",
+			"theme_ids": [
+				"journey",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_saint_seiya_twelve_temples",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_merry_christmas_mr_lawrence",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_castle_in_the_sky",
+			"theme_ids": [
+				"journey",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_the_truman_show",
+			"theme_ids": [
+				"dream",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_my_own_swordsman",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_the_legend_of_ji_gong",
+			"theme_ids": [
+				"human_stage",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_slam_dunk",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_phoenix_tezuka",
+			"theme_ids": [
+				"dream",
+				"journey"
+			]
+		},
+		{
+			"base_id": "art_despicable_me",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_five_centimeters_per_second",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_breathless",
+			"theme_ids": [
+				"moment",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_the_shawshank_redemption",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_kikujiro",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_the_intouchables",
+			"theme_ids": [
+				"bonds",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_blade_runner",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_scent_of_a_woman",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_arzach",
+			"theme_ids": [
+				"journey",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_asterix",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_waterloo_bridge",
+			"theme_ids": [
+				"moment",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_dragon_ball",
+			"theme_ids": [
+				"journey",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_angry_birds",
+			"theme_ids": [
+				"moment",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_mount_and_blade_warband",
+			"theme_ids": [
+				"journey",
+				"bonds"
+			]
+		},
+		{
+			"base_id": "art_nude_descending_a_staircase",
+			"theme_ids": [
+				"moment",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_the_seasons_summer_mucha",
+			"theme_ids": [
+				"human_stage",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_the_gleaners",
+			"theme_ids": [
+				"human_stage",
+				"journey"
+			]
+		},
+		{
+			"base_id": "art_the_dream_rousseau",
+			"theme_ids": [
+				"dream",
+				"journey"
+			]
+		},
+		{
+			"base_id": "art_immortal_in_splashed_ink",
+			"theme_ids": [
+				"dream",
+				"moment"
+			]
+		},
+		{
+			"base_id": "art_broadway_boogie_woogie",
+			"theme_ids": [
+				"moment",
+				"human_stage"
+			]
+		},
+		{
+			"base_id": "art_number_31_pollock",
+			"theme_ids": [
+				"moment",
+				"dream"
+			]
+		},
+		{
+			"base_id": "art_bacchus_caravaggio",
+			"theme_ids": [
+				"human_stage",
+				"bonds"
+			]
 		}
 	]
 }

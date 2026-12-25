@@ -57,6 +57,8 @@ var _visitor_panel: PanelContainer = null
 var _visitor_bar: HBoxContainer = null
 var _visitor_status_label: Label = null
 var _receive_visitor_button: Button = null
+var _completion_banner: PanelContainer = null
+var _completion_banner_box: VBoxContainer = null
 
 var _bg: ColorRect
 var _content: MarginContainer
@@ -204,6 +206,24 @@ func _build_ui() -> void:
 	UkiyoThemePack.apply_dark_label(hint_label, UkiyoThemePack.MUTED_SAND, false)
 	_list_layer.add_child(hint_label)
 
+	_completion_banner = PanelContainer.new()
+	_completion_banner.name = "CompletionRewardBanner"
+	_completion_banner.visible = false
+	var cb_sb := StyleBoxFlat.new()
+	cb_sb.bg_color = Color(0.20, 0.14, 0.08, 0.96)
+	cb_sb.border_color = Color("F0C86B")
+	cb_sb.set_border_width_all(2)
+	cb_sb.set_corner_radius_all(8)
+	cb_sb.content_margin_left = 14.0
+	cb_sb.content_margin_right = 14.0
+	cb_sb.content_margin_top = 10.0
+	cb_sb.content_margin_bottom = 10.0
+	_completion_banner.add_theme_stylebox_override("panel", cb_sb)
+	_completion_banner_box = VBoxContainer.new()
+	_completion_banner_box.add_theme_constant_override("separation", 8)
+	_completion_banner.add_child(_completion_banner_box)
+	_list_layer.add_child(_completion_banner)
+
 	_grid_scroll = ScrollContainer.new()
 	_grid_scroll.name = "GalleryScroll"
 	_grid_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -311,6 +331,8 @@ func setup(registry: ArtworkCardRegistry, store: ArtGalleryStore) -> void:
 	_disconnect_signals()
 	_registry = registry
 	_store = store
+	if _store != null and _registry != null:
+		_store.evaluate_completion_reward(_registry)
 	if _store != null and not _store.changed.is_connected(_on_store_changed):
 		_store.changed.connect(_on_store_changed)
 	_categories = _default_categories()
@@ -520,6 +542,7 @@ func refresh() -> void:
 			_stage = Stage.LIST
 			_detail_artwork_id = &""
 	_update_progress()
+	_rebuild_completion_banner()
 	_rebuild_grid()
 	_sync_layers()
 	refresh_visitor_status()
@@ -633,6 +656,7 @@ func select_category(category: String) -> void:
 	_category = category
 	_update_tab_states()
 	_update_progress()
+	_rebuild_completion_banner()
 	_rebuild_grid()
 	changed.emit()
 
@@ -665,6 +689,90 @@ func _thumb_for(image_path: String) -> Texture2D:
 			tex = res as Texture2D
 	_thumb_cache[image_path] = tex
 	return tex
+
+
+func is_completion_banner_visible() -> bool:
+	return _completion_banner != null and _completion_banner.visible
+
+
+func get_completion_banner_node() -> PanelContainer:
+	return _completion_banner
+
+
+func _rebuild_completion_banner() -> void:
+	if _completion_banner == null or _completion_banner_box == null:
+		return
+	for child: Node in _completion_banner_box.get_children():
+		_completion_banner_box.remove_child(child)
+		child.queue_free()
+	if _registry == null or _store == null or _category != CATEGORY_ALL:
+		_completion_banner.visible = false
+		return
+	var unlocked_rewards: Array[StringName] = []
+	for rid: StringName in _registry.get_hidden_completion_reward_ids():
+		if _is_unlocked_viewable(rid):
+			unlocked_rewards.append(rid)
+	if unlocked_rewards.is_empty():
+		_completion_banner.visible = false
+		return
+	_completion_banner.visible = true
+	for rid: StringName in unlocked_rewards:
+		var card: Dictionary = _registry.get_card(rid)
+		var btn := Button.new()
+		btn.name = "CompletionRewardButton_" + String(rid)
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.custom_minimum_size = Vector2(0, 86)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var b_sb := StyleBoxFlat.new()
+		b_sb.bg_color = Color(0.16, 0.11, 0.06, 0.92)
+		b_sb.border_color = Color("D8A94E")
+		b_sb.set_border_width_all(1)
+		b_sb.set_corner_radius_all(6)
+		btn.add_theme_stylebox_override("normal", b_sb)
+		var bh_sb := b_sb.duplicate() as StyleBoxFlat
+		bh_sb.bg_color = Color(0.24, 0.17, 0.09, 0.98)
+		bh_sb.border_color = UkiyoThemePack.GOLD_TEXT
+		btn.add_theme_stylebox_override("hover", bh_sb)
+		btn.add_theme_stylebox_override("pressed", b_sb)
+		btn.pressed.connect(show_detail.bind(rid))
+		var row := HBoxContainer.new()
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.add_theme_constant_override("separation", 14)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var margin := MarginContainer.new()
+		margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for side: String in ["left", "right", "top", "bottom"]:
+			margin.add_theme_constant_override("margin_" + side, 8)
+		margin.add_child(row)
+		btn.add_child(margin)
+		var thumb := TextureRect.new()
+		thumb.custom_minimum_size = Vector2(124, 70)
+		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		thumb.texture = _thumb_for(str(card.get("image", "")))
+		row.add_child(thumb)
+		var info := VBoxContainer.new()
+		info.alignment = BoxContainer.ALIGNMENT_CENTER
+		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info.add_theme_constant_override("separation", 4)
+		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var head_lbl := Label.new()
+		head_lbl.text = "全收集典藏 · " + str(card.get("title", ""))
+		head_lbl.theme_type_variation = &"SubheadingLabel"
+		UkiyoThemePack.apply_dark_label(head_lbl, UkiyoThemePack.GOLD_TEXT, true)
+		head_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info.add_child(head_lbl)
+		var sub_lbl := Label.new()
+		sub_lbl.text = str(card.get("origin_creator", "")) + "  ·  点击全屏鉴赏"
+		sub_lbl.theme_type_variation = &"CaptionLabel"
+		sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		UkiyoThemePack.apply_dark_label(sub_lbl, UkiyoThemePack.PAPER_TEXT, false)
+		sub_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info.add_child(sub_lbl)
+		row.add_child(info)
+		_completion_banner_box.add_child(btn)
 
 
 func _rebuild_grid() -> void:

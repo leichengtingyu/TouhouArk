@@ -16,20 +16,20 @@ const FONT_NAMES: Array[String] = [
 	"touhouark_serif_semibold.otf",
 ]
 const FONT_SHA: Dictionary = {
-	"touhouark_kai_medium.ttf": "4cfde807d1388e5968df94c4fd9ebe4d9b9230647b9cede28e41a6c3f8f2fadd",
-	"touhouark_serif_bold.otf": "16ea1338898b2ac2480867c27dcc1c75c40456a0a586fa9a58da2637d2bac541",
-	"touhouark_serif_regular.otf": "845c96bac29ca15f0d38c0113a904a378970eaa6b2da1f5d70bc52bcd9d65570",
-	"touhouark_serif_semibold.otf": "7a1c01de47862abd860279bb41c57337876b919e3379e88e0b8785713814df1f",
+	"touhouark_kai_medium.ttf": "eee1dda7d1a8a2c947943c5615fbb94d6ec0756cc169a3806d11039795b46f59",
+	"touhouark_serif_bold.otf": "feec784387176b690e6a80d164326b55a040c3cb6b613eeb730254e348f739b3",
+	"touhouark_serif_regular.otf": "da24f5353b86200c68a3a2364f08345019aca31d1505496f0b84c07a80021cd8",
+	"touhouark_serif_semibold.otf": "1b8a7751dc95869cd1abc1e5f9ddac3e01b833a591b4c6e049be75ba0752666c",
 }
 const FROZEN_SHA: Dictionary = {
 	"core/flood_system.gd": "84c58bbd45739798ce8caa44fec7f97d5b008cff0c378aeedc528d143e3dde65",
 	"core/crew_traits.gd": "4a0b3884a6a38a2557e70b4db25cda2888ccb769c18e18531d053422e064b7a9",
 	"entities/hazards/hazard_manager.gd": "e3dfb313746afa5e313e13eec0e1af926b9b67d2c18f839e99ace81d23906c00",
 	"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-	"core/art_gallery_store.gd": "21a3284ea29ec2076487d42205a95703a898898414274cff83a7e01ff8192a2f",
+	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
 	"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
 	"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
-	"data/artworks/artwork_cards.json": "067bd6469a50f52c501169bc09f03f6790d408135b16219183302de58e391a1c",
+	"data/artworks/artwork_cards.json": "69eb2802f0f816151e6e7339788a0c8a4563addfd7fc366af32eaf8919300477",
 	"data/artworks/artwork_spatial_rules.json": "b660109e48821b8d3d65ec5d51b7b640edd776040876af0a22848bf1e08ccc0b",
 	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
 }

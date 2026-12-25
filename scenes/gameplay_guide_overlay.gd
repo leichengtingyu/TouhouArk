@@ -35,17 +35,44 @@ const ROGUE_WAVE_ICON_PATH: String = "res://assets/sprites/batch3/hud_icon_windo
 const CALM_ICON_PATH: String = "res://assets/sprites/batch3/hud_icon_water.png"
 const CREW_ICON_PATH: String = "res://assets/sprites/batch3/hud_icon_crew_stance.png"
 
-const WEATHER_GUIDE_ITEMS: Array[Dictionary] = [
-	{"icon": WEATHER_ICON_DIR + "ui_weather_calm.png", "name": "常规暗涌", "desc": "海况平稳，无额外灾害异常"},
-	{"icon": WEATHER_ICON_DIR + "ui_weather_rogue_wave.png", "name": "巨浪袭舷", "desc": "提前预警后齐射爆发破窗"},
-	{"icon": WEATHER_ICON_DIR + "ui_weather_thunderstorm.png", "name": "雷暴过载", "desc": "低压脉冲、露天顶舱持续渗雨"},
-	{"icon": WEATHER_ICON_DIR + "ui_weather_reef.png", "name": "暗礁刮底", "desc": "底舱重创、破口涌水加剧"},
-	{"icon": WEATHER_ICON_DIR + "ui_weather_dense_fog.png", "name": "浓雾迷航", "desc": "视野受限、暗雾笼罩舱室"},
-	{"icon": WEATHER_ICON_DIR + "ui_weather_whirlpool.png", "name": "涡流齐袭", "desc": "多点并发、危机密集来袭"},
-	{"icon": WEATHER_ICON_DIR + "ui_weather_cold_snap.png", "name": "寒潮冻舱", "desc": "湿滑结霜、移动与作业受阻"},
-	{"icon": WEATHER_ICON_DIR + "ui_weather_driftwood_algae.png", "name": "浮木缠藻", "desc": "残骸堵转、抽水效率下降"},
-	{"icon": WEATHER_ICON_DIR + "ui_weather_ghost_tide.png", "name": "鬼火灵潮", "desc": "高潮压舱、灵异潮汐涌动"},
-]
+const WEATHER_ICON_PREFIX: String = "ui_weather_"
+
+
+static func _resolve_weather_icon_path(card_id: String) -> String:
+	var exact: String = WEATHER_ICON_DIR + WEATHER_ICON_PREFIX + card_id + ".png"
+	if ResourceLoader.exists(exact):
+		return exact
+	var first_tok: String = card_id.get_slice("_", 0)
+	var by_prefix: String = WEATHER_ICON_DIR + WEATHER_ICON_PREFIX + first_tok + ".png"
+	if first_tok != "" and ResourceLoader.exists(by_prefix):
+		return by_prefix
+	var dir := DirAccess.open(WEATHER_ICON_DIR)
+	if dir != null:
+		dir.list_dir_begin()
+		var fname: String = dir.get_next()
+		while fname != "":
+			if not dir.current_is_dir() and fname.ends_with(".png") and fname.begins_with(WEATHER_ICON_PREFIX):
+				if fname.contains(first_tok) or (first_tok == "vortex" and fname.contains("whirlpool")):
+					dir.list_dir_end()
+					return WEATHER_ICON_DIR + fname
+			fname = dir.get_next()
+		dir.list_dir_end()
+	return WEATHER_ICON_DIR + WEATHER_ICON_PREFIX + "whirlpool.png"
+
+
+static func _build_weather_guide_items() -> Array[Dictionary]:
+	var items: Array[Dictionary] = []
+	var w_reg := WeatherCardRegistry.new()
+	if not w_reg.load_from_file():
+		return items
+	for card: Dictionary in w_reg.get_all_cards():
+		var cid: String = str(card.get("id", ""))
+		items.append({
+			"icon": _resolve_weather_icon_path(cid),
+			"name": str(card.get("name", cid)),
+			"desc": str(card.get("short_tag", "")),
+		})
+	return items
 
 var _backdrop: ColorRect = null
 var _panel: PanelContainer = null
@@ -474,7 +501,7 @@ func _make_weather_section() -> PanelContainer:
 	wgrid.add_theme_constant_override("v_separation", 8)
 	box.add_child(wgrid)
 
-	for item: Dictionary in WEATHER_GUIDE_ITEMS:
+	for item: Dictionary in _build_weather_guide_items():
 		var cell := PanelContainer.new()
 		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE

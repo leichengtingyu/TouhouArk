@@ -11,6 +11,7 @@ const STORE_VERSION: int = 1
 
 var _path: String = DEFAULT_PATH
 var _unlocked: Dictionary = {}
+var _pending_completion_rewards: Array[StringName] = []
 var _dirty: bool = false
 var _last_error: Error = OK
 
@@ -147,6 +148,58 @@ func is_dirty() -> bool:
 
 func get_last_error() -> Error:
 	return _last_error
+
+
+## 常规可收集基础名作总数（不含隐藏差分与全收集隐藏典藏）。
+func get_collectible_total(registry: ArtworkCardRegistry) -> int:
+	if registry == null:
+		return 0
+	var count: int = 0
+	for cid_var: Variant in registry.get_base_cards():
+		if registry.is_enabled(cid_var as StringName):
+			count += 1
+	return count
+
+
+## 当前已解锁的常规可收集基础名作数量（不含隐藏差分与全收集隐藏典藏）。
+func get_collectible_unlocked_count(registry: ArtworkCardRegistry) -> int:
+	if registry == null:
+		return 0
+	var count: int = 0
+	for cid_var: Variant in registry.get_base_cards():
+		var cid: StringName = cid_var as StringName
+		if registry.is_enabled(cid) and is_unlocked(String(cid)):
+			count += 1
+	return count
+
+
+## 幂等检测全收集隐藏典藏：全部常规基础名作已集齐时自动解锁并持久化，返回本次新解锁的典藏 ID 列表。
+func evaluate_completion_reward(registry: ArtworkCardRegistry) -> Array[StringName]:
+	var newly_unlocked: Array[StringName] = []
+	if registry == null:
+		return newly_unlocked
+	var total: int = get_collectible_total(registry)
+	if total <= 0 or get_collectible_unlocked_count(registry) < total:
+		return newly_unlocked
+	var reward_ids: Array[StringName] = registry.get_hidden_completion_reward_ids()
+	for rid: StringName in reward_ids:
+		if unlock(String(rid)):
+			newly_unlocked.append(rid)
+			if not _pending_completion_rewards.has(rid):
+				_pending_completion_rewards.append(rid)
+	if not newly_unlocked.is_empty():
+		save_store()
+	return newly_unlocked
+
+
+func has_pending_completion_rewards() -> bool:
+	return not _pending_completion_rewards.is_empty()
+
+
+func consume_pending_completion_rewards() -> Array[StringName]:
+	var out: Array[StringName] = _pending_completion_rewards.duplicate()
+	_pending_completion_rewards.clear()
+	return out
 
 
 func _read_store_ids(path: String) -> Variant:

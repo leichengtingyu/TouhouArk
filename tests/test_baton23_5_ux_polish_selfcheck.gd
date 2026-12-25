@@ -282,11 +282,11 @@ func _prepare_day5_journey(g: Node) -> Array[int]:
 func _group_v() -> void:
 	var reg := EventCardRegistry.new()
 	_check(reg.load_from_file() and reg.get_last_load_errors().is_empty(), "V1 全量事件注册 0 错误")
-	_check(reg.get_loaded_files().size() == 206 and reg.get_card_count() == 235, "V1 事件包 206 / 235 卡")
+	_check(reg.get_loaded_files().size() == 207 and reg.get_card_count() == 239, "V1 事件包 207 / 239 卡")
 	_check(reg.get_cards_by_pool("gallery_visit").size() == 11, "V1 访客池仍 11 卡")
 	var non_g_files: Array[String] = []
 	_collect_files("res://data/events", ".json", non_g_files)
-	_check(non_g_files.size() == 206, "V1 磁盘事件 JSON 共 206 个")
+	_check(non_g_files.size() == 207, "V1 磁盘事件 JSON 共 207 个")
 	var max_lines: int = 0
 	for p: String in non_g_files:
 		var lns: int = FileAccess.get_file_as_string(p).split("\n").size()
@@ -1160,7 +1160,7 @@ func _group_r() -> void:
 			var r2: RichTextLabel = view.modifier_box.get_child(0) as RichTextLabel
 			if (l.get("color") as Color) == ArtworkDetailView.COLOR_POSITIVE and (r2 == null or r2.text.contains(red_hex)):
 				all_card_render_clean = false
-	_check(count_cards == 99 and all_card_render_clean, "R 全 99 张画作词条逐条实渲正向词条零朱红残留（含《嘿，你醒了》类）")
+	_check(count_cards == 133 and all_card_render_clean, "R 全 133 张画作词条逐条实渲正向词条零朱红残留（含《嘿，你醒了》类）")
 	remove_child(view)
 	view.free()
 
@@ -1209,9 +1209,9 @@ func _group_r() -> void:
 	_check(total_need_tags == 34, "R6 全库 [需...] 提示严格维持 34 条（实测 %d）" % total_need_tags)
 
 	var expected_sha: Dictionary = {
-		"data/artworks/artwork_cards.json": "067bd6469a50f52c501169bc09f03f6790d408135b16219183302de58e391a1c",
+		"data/artworks/artwork_cards.json": "69eb2802f0f816151e6e7339788a0c8a4563addfd7fc366af32eaf8919300477",
 		"data/artworks/artwork_spatial_rules.json": "b660109e48821b8d3d65ec5d51b7b640edd776040876af0a22848bf1e08ccc0b",
-		"core/art_gallery_store.gd": "21a3284ea29ec2076487d42205a95703a898898414274cff83a7e01ff8192a2f",
+		"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
 		"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
 		"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
 		"core/flood_system.gd": "84c58bbd45739798ce8caa44fec7f97d5b008cff0c378aeedc528d143e3dde65",

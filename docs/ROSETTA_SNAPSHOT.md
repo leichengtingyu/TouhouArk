@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`8470b0d`
-- 完整哈希：`8470b0da6cf0bdc282e69167777eca0a21ac2aa3`
-- 提交时间：`2026-12-25 20:04:11 +0800`
-- 提交说明：feat(baton24.8): ukiyoe UI theme pack, build/weather icons, tooltip & prep overhaul, dynamic investigation rewards
+- 当前 commit 短哈希：`958175e`
+- 完整哈希：`958175e31958101b470f2b3f8bf27b78b254d6b4`
+- 提交时间：`2026-12-25 20:32:10 +0800`
+- 提交说明：feat(baton25a): add 3 core CGs, 4 new weather salvage events, distant wonders & storm crimson moon sky
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.2.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.2.0`（creatordate=`2026-12-23 14:55:32 +0800`，tag 对象短哈希=`f1ecd2a`）
 - HEAD 指向的 tag：（无）
@@ -53,8 +53,8 @@
 | `data/blocks/` | 设施/结构卡带目录（general / signature / edges） | 31 个 .json（general 7 / signature 21 / edges 3） |
 | `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 207 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
-| `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 99 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 71 个 test_*.tscn；71 个 .tscn 总计 |
+| `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 133 个 .webp |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 72 个 test_*.tscn；72 个 .tscn 总计 |
 | `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 5 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
@@ -192,26 +192,26 @@
 
 | 指标 | 数值 |
 | --- | --- |
-| 图鉴卡带总数（cards） | 99 |
-| 启用中（enabled=true） | 99 |
+| 图鉴卡带总数（cards） | 133 |
+| 启用中（enabled=true） | 133 |
 | 已停用（enabled=false） | 0 |
-| 基础名作（无 variant_of） | 97 |
+| 基础名作（无 variant_of） | 131 |
 | 隐藏彩蛋差分（有 variant_of） | 2 |
-| `assets/artworks/*.webp` 文件数 | 99 |
-| `assets/artworks/artworks_manifest.json` 条目数 | 99 |
+| `assets/artworks/*.webp` 文件数 | 133 |
+| `assets/artworks/artworks_manifest.json` 条目数 | 133 |
 | 卡带引用图像存在性 | 全部存在 |
 | 卡带 image 集合 vs 资产清单 target_res_path | 一致 |
 
 | category | 卡带数量 | enabled 数量 | artworks_manifest 数量 |
 | --- | --- | --- | --- |
-| `classical_art` | 43 | 43 | 43 |
-| `film_tv` | 25 | 25 | 25 |
-| `video_game` | 31 | 31 | 31 |
+| `classical_art` | 52 | 52 | 52 |
+| `film_tv` | 48 | 48 | 48 |
+| `video_game` | 33 | 33 | 33 |
 
 | 差分 id | 标题 | 基础卡 id | variant_chance | category | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | `art_the_son_of_man_alt` | 人之子 | `art_the_son_of_man` | 0.01 | `classical_art` | 启用 |
-| `art_the_shining_axe` | 闪芙 | `art_the_shining_laevateinn` | 0.10 | `film_tv` | 启用 |
+| `art_the_shining_axe` | 闪芙 | `art_the_shining_laevateinn` | 0.1 | `film_tv` | 启用 |
 
 ## 6. 核心模块职责速查
 
@@ -220,8 +220,8 @@
 
 ### 6.1 `core/`
 
-- `core/art_gallery_store.gd` — `ArtGalleryStore` — 跨存档永久收藏图鉴：user://art_gallery.json，测试可注入隔离路径。 写盘顺序：.tmp 写入并回读校验 → 有效旧档转存 .bak → 替换正式文件。 读取降级顺序：正式文件 → .bak → 完整 .tmp → 空集合。 — 入口: load_store, save_store, get_path, is_unlocked, get_unlocked_ids, is_dirty, get_last_error, unlock
-- `core/artwork_card_registry.gd` — `ArtworkCardRegistry` — 收藏画作数据卡带注册表：只做数据校验与查询，不加载高清纹理、不写死任何画作 ID。 — 入口: load_from_file, load_from_data, get_card_count, has_card, get_card, is_enabled, is_category, get_all_ids（+8 个其余公开函数未列）
+- `core/art_gallery_store.gd` — `ArtGalleryStore` — 跨存档永久收藏图鉴：user://art_gallery.json，测试可注入隔离路径。 写盘顺序：.tmp 写入并回读校验 → 有效旧档转存 .bak → 替换正式文件。 读取降级顺序：正式文件 → .bak → 完整 .tmp → 空集合。 — 入口: load_store, save_store, evaluate_completion_reward, consume_pending_completion_rewards, get_path, is_unlocked, get_unlocked_ids, is_dirty（+5 个其余公开函数未列）
+- `core/artwork_card_registry.gd` — `ArtworkCardRegistry` — 收藏画作数据卡带注册表：只做数据校验与查询，不加载高清纹理、不写死任何画作 ID。 — 入口: load_from_file, load_from_data, get_card_count, has_card, get_card, is_enabled, is_category, get_all_ids（+10 个其余公开函数未列）
 - `core/artwork_curation_rules.gd` — `ArtworkCurationRules` — 名作策展主题纯静态/纯数据规则模块：全表校验后一次性发布，零场景依赖、零数值修饰器。 — 入口: load_from_file, load_from_data, compute_theme_counts, validate_schema, is_loaded_valid, is_enabled, get_validation_errors, get_themes（+12 个其余公开函数未列）
 - `core/artwork_modifier_bridge.gd` — `ArtworkModifierBridge` — 画作动态词条桥：按 source_id 把收藏画作词条接入积水/灾害/船长缩放四个通道。 只清理本桥施加的 source_id，不干预难度/祈愿/航程/事件等其他来源词条。 — 入口: setup, apply_frame, clear_frame, apply_spatial_modifier, clear_spatial_source, clear_all_spatial, clear_all, get_flood（+6 个其余公开函数未列）
 - `core/artwork_spatial_rules.gd` — `无 class_name` — 名作 × 船舱空间联动纯逻辑规则模块（无场景依赖，显式 preload 引用）。 配置真源：res://data/artworks/artwork_spatial_rules.json；Schema 非法时安全降级关闭空间/湿态规则。 — 入口: load_from_file, load_from_data, validate_schema, is_enabled, get_validation_errors, get_environment_rules, get_resonance_rules, get_environment_rule_by_id（+13 个其余公开函数未列）
@@ -319,9 +319,9 @@
 | `milestone/crew_unlock` | 21 |
 | `gallery_visit/core` | 11 |
 
-## 8. 测试清单（`tests/test_*.tscn`，71 个）
+## 8. 测试清单（`tests/test_*.tscn`，72 个）
 
-脚本枚举：`tests/test_*.tscn` = 71 个；`tests/*.tscn` 总计 = 71 个；非 `test_` 前缀的诊断场景 = 无。
+脚本枚举：`tests/test_*.tscn` = 72 个；`tests/*.tscn` 总计 = 72 个；非 `test_` 前缀的诊断场景 = 无。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -353,6 +353,7 @@
 | `tests/test_baton24a_routes_weather_selfcheck.tscn` | `tests/test_baton24a_routes_weather_selfcheck.gd` | 存在 |
 | `tests/test_baton24b_weather_pack_selfcheck.tscn` | `tests/test_baton24b_weather_pack_selfcheck.gd` | 存在 |
 | `tests/test_baton25a_cg_weather_events_selfcheck.tscn` | `tests/test_baton25a_cg_weather_events_selfcheck.gd` | 存在 |
+| `tests/test_baton25b_artworks_easter_egg_selfcheck.tscn` | `tests/test_baton25b_artworks_easter_egg_selfcheck.gd` | 存在 |
 | `tests/test_baton2_selfcheck.tscn` | `tests/test_baton2_selfcheck.gd` | 存在 |
 | `tests/test_baton3_selfcheck.tscn` | `tests/test_baton3_selfcheck.gd` | 存在 |
 | `tests/test_baton4_selfcheck.tscn` | `tests/test_baton4_selfcheck.gd` | 存在 |
@@ -406,8 +407,8 @@
 | 羁绊 | 27 | 与 `data/synergies/*.json` 文件枚举一致（27 个文件） |
 | 设施 | 39 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, signature=21 |
 | 事件 | 239 | 207 个 JSON；重复 id 0 条 |
-| 图鉴 | 99 | enabled 99；webp 99；manifest 99 |
-| 测试场景 | 71 | `tests/test_*.tscn` 枚举 |
+| 图鉴 | 133 | enabled 133；webp 133；manifest 133 |
+| 测试场景 | 72 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 

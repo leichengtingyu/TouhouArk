@@ -168,6 +168,7 @@ func resolve_salvage(day_index: int) -> Dictionary:
 	var first_global: bool = true
 	if _gallery != null:
 		first_global = _gallery.unlock(String(artwork_id))
+		_gallery.evaluate_completion_reward(_registry)
 		if _gallery.is_dirty():
 			_gallery.save_store()
 	var card: Dictionary = _registry.get_card(artwork_id)

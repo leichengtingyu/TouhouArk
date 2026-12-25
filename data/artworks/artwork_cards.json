@@ -1,2732 +1,3471 @@
 {
-	"version": 1,
-	"reveal_sfx": "artwork_reveal",
-	"cards": [
-		{
-			"id": "art_one_and_three_chairs",
-			"title": "一只和三个露娜·切露德",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_one_and_three_chairs.webp",
-			"epigraph": "椅、影与词条并列成证，正如水位与刻度互为表里。",
-			"origin_title": "《一把和三把椅子》",
-			"origin_creator": "约瑟夫·科苏斯",
-			"origin_year": "1965年",
-			"origin_country": "美国",
-			"origin_note": "观念艺术代表作，并置实体木椅、等大照片与词典释义，叩问“事物与概念”的边界。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_five_oxen",
-			"title": "五毛玉图",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_five_oxen.webp",
-			"epigraph": "五牛缓行于纸，舱中舀水与修补的手也应从容不迫。",
-			"origin_title": "《五牛图》",
-			"origin_creator": "韩滉",
-			"origin_year": "唐代（约8世纪）",
-			"origin_country": "中国",
-			"origin_note": "现存最古老的纸本中国画之一，以精炼笔墨勾勒五头神态各异的耕牛。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_son_of_man",
-			"title": "人之子",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_son_of_man.webp",
-			"epigraph": "青苹果遮住面庞，却遮不住船底掠过暗礁时的一线机敏。",
-			"origin_title": "《人子》",
-			"origin_creator": "勒内·马格里特",
-			"origin_year": "1964年",
-			"origin_country": "比利时",
-			"origin_note": "超现实主义名作，悬浮青苹果遮挡礼帽男子面庞，探讨可见与隐匿的张力。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_scrap_bonus",
-					"op": "ADD",
-					"value": 3
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_son_of_man_alt",
-			"title": "人之子",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_son_of_man_alt.webp",
-			"epigraph": "青苹果遮住面庞，却遮不住船底掠过暗礁时的一线机敏。",
-			"origin_title": "《人子》",
-			"origin_creator": "勒内·马格里特",
-			"origin_year": "1964年",
-			"origin_country": "比利时",
-			"origin_note": "超现实主义名作，悬浮青苹果遮挡礼帽男子面庞，探讨可见与隐匿的张力。",
-			"variant_of": "art_the_son_of_man",
-			"variant_chance": 0.01,
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_scrap_bonus",
-					"op": "ADD",
-					"value": 3
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_milkmaid",
-			"title": "倒牛奶的桑尼·米尔克",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_milkmaid.webp",
-			"epigraph": "细流注入陶罐，正如水泵安静而专注地把舱底积水送归海面。",
-			"origin_title": "《倒牛奶的女仆》",
-			"origin_creator": "约翰内斯·维米尔",
-			"origin_year": "约1658年",
-			"origin_country": "荷兰",
-			"origin_note": "荷兰黄金时代风俗画杰作，以静谧侧光与群青明黄礼赞专注的日常劳作。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "dawn_drain_ratio",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_thousand_li_rivers_mountains",
-			"title": "青绿万顷",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_thousand_li_rivers_mountains.webp",
-			"epigraph": "青绿铺展千里，愿舱壁如长卷般严密，只留烟波在画里。",
-			"origin_title": "《千里江山图》",
-			"origin_creator": "王希孟",
-			"origin_year": "北宋（1113年）",
-			"origin_country": "中国",
-			"origin_note": "青绿山水巅峰长卷，以石青石绿绘出绵延万里的烟波山川与江岸渔舟。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": -0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "dawn_drain_ratio",
-					"op": "MULT",
-					"value": 0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_kiss",
-			"title": "命定此时",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_kiss.webp",
-			"epigraph": "金箔裹住相拥的瞬间，也让舱壁多一层温柔的护持。",
-			"origin_title": "《吻》",
-			"origin_creator": "古斯塔夫·克里姆特",
-			"origin_year": "1907–1908年",
-			"origin_country": "奥地利",
-			"origin_note": "维也纳分离派“黄金时期”巅峰，将华丽金箔几何纹样与柔情相拥融为一体。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": 6
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_scream",
-			"title": "呐喊",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_scream.webp",
-			"epigraph": "血红天空之下，奔跑与舀水的节奏都不由自主地加快。",
-			"origin_title": "《呐喊》",
-			"origin_creator": "爱德华·蒙克",
-			"origin_year": "1893年",
-			"origin_country": "挪威",
-			"origin_note": "表现主义先驱名作，以翻涌的血红天空与扭曲线条具象化惊惶与焦虑。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.16
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": -5
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_night_watch",
-			"title": "夜巡",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_night_watch.webp",
-			"epigraph": "明暗交错的队列整装待发，夜色中总有人替全船重新点亮灯火。",
-			"origin_title": "《夜巡》",
-			"origin_creator": "伦勃朗·范·莱因",
-			"origin_year": "1642年",
-			"origin_country": "荷兰",
-			"origin_note": "巴洛克戏剧光影巅峰，将传统静态群像化作灯火明暗间整装出发的瞬间。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "power_auto_reset_per_day",
-					"op": "ADD",
-					"value": 1
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.reset_seconds",
-					"op": "MULT",
-					"value": -0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_girl_with_a_pearl_earring",
-			"title": "戴珍珠耳环的无意识地底少女",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_girl_with_a_pearl_earring.webp",
-			"epigraph": "蓦然回眸的刹那，礁石与风浪都被轻轻避过。",
-			"origin_title": "《戴珍珠耳环的少女》",
-			"origin_creator": "约翰内斯·维米尔",
-			"origin_year": "约1665年",
-			"origin_country": "荷兰",
-			"origin_note": "暗背景衬托少女蓦然回眸的瞬间与耳畔珠光，被誉为“北方的蒙娜丽莎”。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_starry_night",
-			"title": "星月恋",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_starry_night.webp",
-			"epigraph": "夜空翻涌如潮，而灯火之下，脚步轻快。",
-			"origin_title": "《星月夜》",
-			"origin_creator": "文森特·梵高",
-			"origin_year": "1889年",
-			"origin_country": "荷兰",
-			"origin_note": "后印象派名作，以炽烈旋涡笔触将圣雷米窗外的星月夜空化作翻涌洪流。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_luoshen_meeting",
-			"title": "芷若相逢",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_luoshen_meeting.webp",
-			"epigraph": "洛水初逢，惊鸿一瞥；舱中舀水亦带几分相逢的轻快。",
-			"origin_title": "《洛神赋图·洛水初逢》",
-			"origin_creator": "顾恺之（宋摹本）",
-			"origin_year": "东晋（约4世纪）",
-			"origin_country": "中国",
-			"origin_note": "取材曹植《洛神赋》，绘出洛水之畔初见翩若惊鸿之姿的古典浪漫长卷。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.15
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 2
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_luoshen_farewell",
-			"title": "烟水辞舟",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_luoshen_farewell.webp",
-			"epigraph": "洛水汤汤，一别千年；舟行不息，水自归渠。",
-			"origin_title": "《洛神赋图·洛水辞别》",
-			"origin_creator": "顾恺之（宋摹本）",
-			"origin_year": "东晋（约4世纪）",
-			"origin_country": "中国",
-			"origin_note": "长卷尾声，绘洛神凌波远去、人神隔水相望与扁舟行波之景。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": 0.15
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_spring_excursion",
-			"title": "游春图",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_spring_excursion.webp",
-			"epigraph": "春山可游，步履轻健；沿途拾得的每一分碎料都是航程的盘缠。",
-			"origin_title": "《游春图》",
-			"origin_creator": "展子虔",
-			"origin_year": "隋代（约6世纪末）",
-			"origin_country": "中国",
-			"origin_note": "现存最早的卷轴山水画之一，开创青绿勾勒、远近层次分明的山水新局。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_swing",
-			"title": "秋千",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_swing.webp",
-			"epigraph": "秋千荡起轻盈的弧线，躲得开飞溅的水花，却难免分心于修缮。",
-			"origin_title": "《秋千》",
-			"origin_creator": "让-奥诺雷·弗拉戈纳尔",
-			"origin_year": "约1767年",
-			"origin_country": "法国",
-			"origin_note": "洛可可艺术代表作，葱郁林荫与飞扬裙摆交织出轻盈华丽的宫廷谐趣。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.08
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": -0.06
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_court_ladies_with_flowers",
-			"title": "簪花",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_court_ladies_with_flowers.webp",
-			"epigraph": "簪花漫步的盛唐气度，让每日清点与重整都从容几分。",
-			"origin_title": "《簪花仕女图》",
-			"origin_creator": "周昉（传）",
-			"origin_year": "唐代（约8世纪）",
-			"origin_country": "中国",
-			"origin_note": "描绘盛唐贵族仕女簪花漫步、赏花戏犬的雍容气度与轻纱质感。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 4
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.reset_seconds",
-					"op": "MULT",
-					"value": -0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_birth_of_venus",
-			"title": "虚幻之人的诞生",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_birth_of_venus.webp",
-			"epigraph": "自海浪与贝壳间诞生，连雷暴也愿为这份柔美退让三分。",
-			"origin_title": "《维纳斯的诞生》",
-			"origin_creator": "桑德罗·波提切利",
-			"origin_year": "约1485年",
-			"origin_country": "意大利",
-			"origin_note": "佛罗伦萨文艺复兴瑰宝，描绘爱与美之神乘贝壳自海浪飘临岸边的柔美瞬间。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": -0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "weather_thunderstorm_weight_mult",
-					"op": "MULT",
-					"value": -0.25
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_three_graces",
-			"title": "美惠日月星",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_three_graces.webp",
-			"epigraph": "三女神执手成环，船员们的脚步、舀水与修补也彼此合拍。",
-			"origin_title": "《美惠三女神》",
-			"origin_creator": "拉斐尔·圣齐奥",
-			"origin_year": "约1504年",
-			"origin_country": "意大利",
-			"origin_note": "文艺复兴盛期典范，以古典均衡的构图与典雅仪态礼赞丰饶与和谐。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.08
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.08
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_dance",
-			"title": "光之舞",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_the_dance.webp",
-			"epigraph": "三色块手拉手旋转，脚步与水泵一同踏起奔放的节拍。",
-			"origin_title": "《舞蹈》",
-			"origin_creator": "亨利·马蒂斯",
-			"origin_year": "1910年",
-			"origin_country": "法国",
-			"origin_note": "野兽派里程碑，仅凭炽红、深蓝与翠绿三色块迸发出奔放的生命律动。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.15
-				},
-				{
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_oath_of_the_horatii",
-			"title": "大冒险归来，take it easy！",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_oath_of_the_horatii.webp",
-			"epigraph": "举剑立誓的瞬间，船体也仿佛披上了冷峻不屈的甲胄。",
-			"origin_title": "《荷拉斯兄弟之誓》",
-			"origin_creator": "雅克-路易·大卫",
-			"origin_year": "1784年",
-			"origin_country": "法国",
-			"origin_note": "新古典主义名作，以冷峻拱廊与凌厉举剑定格决绝的誓言与担当。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.15
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_mona_lisa",
-			"title": "古明地觉",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_mona_lisa.webp",
-			"epigraph": "那抹捉摸不定的微笑，让江面雷暴也学会了收敛脾气。",
-			"origin_title": "《蒙娜丽莎》",
-			"origin_creator": "列奥纳多·达·芬奇",
-			"origin_year": "约1503–1519年",
-			"origin_country": "意大利",
-			"origin_note": "以独创“渐隐法”晕涂出捉摸不定的神秘微笑，西方肖像画不朽象征。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": 12
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_surge_trip_chance",
-					"op": "ADD",
-					"value": -0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_persistence_of_memory",
-			"title": "记忆、时间、笼中鸟与四重奏",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_persistence_of_memory.webp",
-			"epigraph": "软化的怀表滴答缓慢，跳闸前的缓冲也因此被拉长了几秒。",
-			"origin_title": "《记忆的永恒》",
-			"origin_creator": "萨尔瓦多·达利",
-			"origin_year": "1931年",
-			"origin_country": "西班牙",
-			"origin_note": "超现实主义杰作，荒凉海滨上软化流淌的怀表颠覆了对时间坚硬度的想象。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "power_trip_delay_seconds",
-					"op": "ADD",
-					"value": 3.0
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_surge_trip_chance",
-					"op": "ADD",
-					"value": -0.15
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_reclining_girl_boucher",
-			"title": "躺着的斯塔·萨菲雅",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_reclining_girl_boucher.webp",
-			"epigraph": "丝绒与暖光慵懒铺开，黎明退水与日结清点都多了一分余裕。",
-			"origin_title": "《躺着的少女》",
-			"origin_creator": "弗朗索瓦·布歇",
-			"origin_year": "1752年",
-			"origin_country": "法国",
-			"origin_note": "洛可可油画代表作，以柔滑丝绒与明媚暖光勾勒出慵懒优雅的装饰美感。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "dawn_drain_ratio",
-					"op": "MULT",
-					"value": 0.20
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 3
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_girl_before_a_mirror",
-			"title": "镜前少女",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_girl_before_a_mirror.webp",
-			"epigraph": "镜里镜外皆是少女，精明与丰盈在碎料的进出之间互为倒影。",
-			"origin_title": "《镜前少女》",
-			"origin_creator": "巴勃罗·毕加索",
-			"origin_year": "1932年",
-			"origin_country": "西班牙",
-			"origin_note": "立体主义与浓烈色彩交织，借镜面内外反差映照青春明光与内心深影。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.08
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_pirates_of_the_caribbean",
-			"title": "黑帆自由海",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_pirates_of_the_caribbean.webp",
-			"epigraph": "罗盘指向心之所向，黑帆所至，废料与风浪一并而来。",
-			"origin_title": "《加勒比海盗》",
-			"origin_creator": "戈尔·维宾斯基 / 迪士尼",
-			"origin_year": "2003年",
-			"origin_country": "美国",
-			"origin_note": "浪漫与荒诞齐飞的航海奇幻史诗，风帆、指向心之所向的罗盘与自由之海。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.18
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.08
-				},
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": 0.06
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_yes_minister",
-			"title": "是，贤者",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_yes_minister.webp",
-			"epigraph": "滴水不漏的话术，把每一笔建造预算都谈得便宜了几分。",
-			"origin_title": "《是，大臣》",
-			"origin_creator": "安东尼·杰伊、乔纳森·林恩 / BBC",
-			"origin_year": "1980–1984年",
-			"origin_country": "英国",
-			"origin_note": "英式政治讽刺喜剧巅峰，以滴水不漏的官僚话术与冷幽默闻名于世。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 3
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_titanic",
-			"title": "“对于游戏目标来说这不是个好姿势”",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_titanic.webp",
-			"epigraph": "明知水寒，仍要舀干每一寸甲板。",
-			"origin_title": "《泰坦尼克号》",
-			"origin_creator": "詹姆斯·卡梅隆",
-			"origin_year": "1997年",
-			"origin_country": "美国",
-			"origin_note": "巨轮冰海航行的史诗爱情与灾难巨制，迎风张臂的船首剪影成为影史经典。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.25
-				},
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_spongebob_squarepants",
-			"title": "露米娅宝宝",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_spongebob_squarepants.webp",
-			"epigraph": "海底的乐观热情，让舱里舀水的笑声与黎明退水一样利落。",
-			"origin_title": "《海绵宝宝》",
-			"origin_creator": "史蒂芬·海伦伯格",
-			"origin_year": "1999年",
-			"origin_country": "美国",
-			"origin_note": "比奇堡海底无厘头动画名作，以永不熄灭的乐观热情与荒诞笑料风靡全球。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.18
-				},
-				{
-					"target": "flood",
-					"stat_key": "dawn_drain_ratio",
-					"op": "MULT",
-					"value": 0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_tom_and_jerry",
-			"title": "胡闹协奏曲",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_tom_and_jerry.webp",
-			"epigraph": "追逐与反转踩着古典配乐的拍子，跌倒了也能立刻爬起再来。",
-			"origin_title": "《猫和老鼠》",
-			"origin_creator": "汉纳-巴伯拉 / 米高梅",
-			"origin_year": "1940年",
-			"origin_country": "美国",
-			"origin_note": "闹剧动画永恒标杆，几乎无需台词便以精准动作节奏与古典配乐逗乐几代人。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.15
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.reset_seconds",
-					"op": "MULT",
-					"value": -0.18
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_shining_laevateinn",
-			"title": "闪芙",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_the_shining_laevateinn.webp",
-			"epigraph": "雪山孤馆的压迫感，逼得船员把每一道裂缝都修补得格外卖力。",
-			"origin_title": "《闪灵》",
-			"origin_creator": "斯坦利·库布里克",
-			"origin_year": "1980年",
-			"origin_country": "美国/英国",
-			"origin_note": "心理恐怖片影史丰碑，雪山孤馆的压迫感与劈开木门的经典画面深入人心。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.22
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_shining_axe",
-			"title": "闪芙",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_the_shining_axe.webp",
-			"epigraph": "雪山孤馆的压迫感，逼得船员把每一道裂缝都修补得格外卖力。",
-			"origin_title": "《闪灵》",
-			"origin_creator": "斯坦利·库布里克",
-			"origin_year": "1980年",
-			"origin_country": "美国/英国",
-			"origin_note": "心理恐怖片影史丰碑，雪山孤馆的压迫感与劈开木门的经典画面深入人心。",
-			"variant_of": "art_the_shining_laevateinn",
-			"variant_chance": 0.10,
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.22
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_sharknado",
-			"title": "鲸卷风",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_sharknado.webp",
-			"epigraph": "离谱的龙卷风卷来灾难，也卷来了意想不到的满地废料。",
-			"origin_title": "《鲨卷风》",
-			"origin_creator": "安东尼·C·费兰特",
-			"origin_year": "2013年",
-			"origin_country": "美国",
-			"origin_note": "B 级邪典灾难片奇观，卷起漫天鲨鱼的离谱龙卷风成为风靡全球的梗文化名产。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.25
-				},
-				{
-					"target": "flood",
-					"stat_key": "weather_thunderstorm_weight_mult",
-					"op": "MULT",
-					"value": 0.25
-				},
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_good_bad_ugly",
-			"title": "船上三镖客",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_the_good_bad_ugly.webp",
-			"epigraph": "口哨声起，三人对峙；躲得快、修得稳，才能在甲板上笑到最后。",
-			"origin_title": "《黄金三镖客》",
-			"origin_creator": "塞尔焦·莱昂内",
-			"origin_year": "1966年",
-			"origin_country": "意大利",
-			"origin_note": "通心粉西部片巅峰，墓地三角对峙与苍凉口哨配乐铸就影史传奇张力。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.reset_seconds",
-					"op": "MULT",
-					"value": -0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_matrix",
-			"title": "西装暴徒",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_the_matrix.webp",
-			"epigraph": "看清缝隙里的代码，再决定如何穿过它。",
-			"origin_title": "《黑客帝国》",
-			"origin_creator": "沃卓斯基姐妹",
-			"origin_year": "1999年",
-			"origin_country": "美国",
-			"origin_note": "赛博朋克科幻动作里程碑，绿色字符雨与“子弹时间”重塑世纪之交的银幕想象。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.20
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": -0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_expedition_33",
-			"title": "铁塔之下远征队",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_expedition_33.webp",
-			"epigraph": "远征队踏上打破宿命数字的悲歌，每一次弹反都是为了护住船体。",
-			"origin_title": "《光与影：33号远征队》",
-			"origin_creator": "Sandfall Interactive",
-			"origin_year": "2025年",
-			"origin_country": "法国",
-			"origin_note": "融合法式艺术美学与即时弹反的回合制 RPG，远征队踏上打破宿命数字的悲歌之旅。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_grand_theft_auto_v",
-			"title": "GTFⅢ",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_grand_theft_auto_v.webp",
-			"epigraph": "洛圣都的街头狂想，把每一趟冒险都变成鼓鼓囊囊的进账。",
-			"origin_title": "《侠盗猎车手V》",
-			"origin_creator": "Rockstar North",
-			"origin_year": "2013年",
-			"origin_country": "英国/美国",
-			"origin_note": "开放世界动作犯罪标杆，三位主角交织的洛圣都群像与辛辣都市狂想。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.20
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 4
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_sonic_the_hedgehog",
-			"title": "老鼠魔理沙",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_sonic_the_hedgehog.webp",
-			"epigraph": "蓝色疾风掠过金环，船员跑得飞快，舀水的动作却略显马虎。",
-			"origin_title": "《刺猬索尼克》",
-			"origin_creator": "Sonic Team / 世嘉",
-			"origin_year": "1991年",
-			"origin_country": "日本",
-			"origin_note": "高速卷轴平台动作开山之作，蓝色疾风与金色圆环定义了一代人的速度美学。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.22
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.reset_seconds",
-					"op": "MULT",
-					"value": -0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": -0.06
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_sekiro_shadows_die_twice",
-			"title": "只梦·人灵两半",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_sekiro_shadows_die_twice.webp",
-			"epigraph": "刀光弹反之间，犹豫就会败北；闪身避过重击，顺势捡回几枚碎铁。",
-			"origin_title": "《只狼：影逝二度》",
-			"origin_creator": "FromSoftware",
-			"origin_year": "2019年",
-			"origin_country": "日本",
-			"origin_note": "战国忍者动作巨制，以凌厉的刀剑弹反节奏与“犹豫就会败北”闻名玩家界。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_scrap_bonus",
-					"op": "ADD",
-					"value": 4
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_persona_5",
-			"title": "竹林异闻录",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_persona_5.webp",
-			"epigraph": "白昼与夜色交织的怪盗日常，让废料的来路与去处都精明起来。",
-			"origin_title": "《女神异闻录5》",
-			"origin_creator": "Atlus",
-			"origin_year": "2016年",
-			"origin_country": "日本",
-			"origin_note": "红黑撞色美术与爵士乐拉满的都市怪盗 RPG，白昼日常与夜间潜行交织成经典。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.15
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_yakuza_0",
-			"title": "如凤0·宗教的场所",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_yakuza_0.webp",
-			"epigraph": "泡沫时代的义气与荒诞，让每日清点废料都带着几分江湖豪情。",
-			"origin_title": "《如龙0》",
-			"origin_creator": "如龙工作室 / 世嘉",
-			"origin_year": "2015年",
-			"origin_country": "日本",
-			"origin_note": "泡沫经济时代的热血群像剧，硬派主线义气与荒诞爆笑支线无缝切换。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 6
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_phantom_blade_zero",
-			"title": "魂之刃·灵",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_phantom_blade_zero.webp",
-			"epigraph": "武侠写意与机关暗器交锋，身形与修船的手一样迅捷。",
-			"origin_title": "《影之刃零》",
-			"origin_creator": "灵游坊 (S-GAME)",
-			"origin_year": "2026年",
-			"origin_country": "中国",
-			"origin_note": "融合中式武侠写意与暗黑机关美学的“功夫朋克”高速动作游戏。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.16
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_monster_hunter",
-			"title": "作者让你选择大剑",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_monster_hunter.webp",
-			"epigraph": "扛起厚重的大剑便难再轻快，但修补船体时手起锤落格外扎实。",
-			"origin_title": "《怪物猎人》",
-			"origin_creator": "卡普空 (Capcom)",
-			"origin_year": "2004年",
-			"origin_country": "日本",
-			"origin_note": "共斗狩猎动作开创者，凭借厚重武器手感、奇幻生态与烤肉猫饭文化风靡全球。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.26
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": -0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_battlefield_1",
-			"title": "機械巨獸",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_battlefield_1.webp",
-			"epigraph": "飞艇巨兽压过战壕，第一击总能被厚重的钢铁挡下一半。",
-			"origin_title": "《战地风云1》",
-			"origin_creator": "DICE / EA",
-			"origin_year": "2016年",
-			"origin_country": "瑞典",
-			"origin_note": "一战题材大规模多人射击史诗，泥泞战壕、飞艇巨兽与悲壮叙事极具沉浸感。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_daily_first_damage_mult",
-					"op": "OVERRIDE",
-					"value": 0.5,
-					"priority": 100
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": -0.06
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_fireboy_and_watergirl",
-			"title": "竹林冰火人",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_fireboy_and_watergirl.webp",
-			"epigraph": "冰与火各司其职，一个镇住水泵，一个守住配电的底线。",
-			"origin_title": "《森林冰火人》",
-			"origin_creator": "Oslo Albet",
-			"origin_year": "2009年",
-			"origin_country": "挪威",
-			"origin_note": "风靡全球的双人合作网页解谜经典，冰与火各司其职、互助过关的共同记忆。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": 10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_plants_vs_zombies",
-			"title": "Yoshika on your Lawn",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_plants_vs_zombies.webp",
-			"epigraph": "向日葵与豌豆射手守住院子，也让漏水与跳闸都慢了半拍。",
-			"origin_title": "《植物大战僵尸》",
-			"origin_creator": "PopCap Games",
-			"origin_year": "2009年",
-			"origin_country": "美国",
-			"origin_note": "轻松幽默的塔防巅峰，向日葵、豌豆射手与戴铁锅的邻居守住了无数人的后院。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": -0.15
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_trip_delay_seconds",
-					"op": "ADD",
-					"value": 2.0
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_hollow_knight",
-			"title": "空灵骑士",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_hollow_knight.webp",
-			"epigraph": "在寂静的深巢中等待，重启只需更短的片刻。",
-			"origin_title": "《空洞骑士》",
-			"origin_creator": "Team Cherry",
-			"origin_year": "2017年",
-			"origin_country": "澳大利亚",
-			"origin_note": "手绘虫国银河恶魔城神作，在静谧忧郁的地下圣巢中勾勒出史诗般的孤独与勇气。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.reset_seconds",
-					"op": "MULT",
-					"value": -0.20
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_sonic_adventure_2",
-			"title": "音速巫女大冒险2",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_sonic_adventure_2.webp",
-			"epigraph": "双线宿敌在都市间疾驰俯冲，甲板上的脚步与舀水也跟着提速。",
-			"origin_title": "《索尼克大冒险2》",
-			"origin_creator": "Sonic Team / 世嘉",
-			"origin_year": "2001年",
-			"origin_country": "日本",
-			"origin_note": "3D 高速动作经典，双线宿敌对决与滑板俯冲城市逃亡的激昂配乐令人难忘。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.18
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_super_mario",
-			"title": "1-1",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_super_mario.webp",
-			"epigraph": "踩过水管与砖块，船长自然要高大一分。",
-			"origin_title": "《超级马力欧》",
-			"origin_creator": "任天堂",
-			"origin_year": "1985年",
-			"origin_country": "日本",
-			"origin_note": "横版平台跳跃奠基之作，顶砖块吃蘑菇变大的剪影定义了电子游戏的欢乐原点。",
-			"modifiers": [
-				{
-					"target": "captain",
-					"stat_key": "captain_scale_mult",
-					"op": "MULT",
-					"value": 0.50
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.15
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": -0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_three_musicians_egypt",
-			"title": "尼罗河畔日月星",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_three_musicians_egypt.webp",
-			"epigraph": "琴声与拍掌穿透三千年流沙，舱中脚步与舀水也合上了轻快的节拍。",
-			"origin_title": "《三个女乐师》",
-			"origin_creator": "古埃及底比斯墓室画师",
-			"origin_year": "约公元前1400年",
-			"origin_country": "古埃及",
-			"origin_note": "新王国时期内巴蒙墓壁画杰作，罕见地以正面与侧面交错绘出宴席奏乐与起舞的乐女。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_court_of_gayumars",
-			"title": "顺流而下？逆流而上？",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_court_of_gayumars.webp",
-			"epigraph": "金粉与青金石绘出山巅众生，顺流逆流之间，配电与日结皆有章法。",
-			"origin_title": "《凯尤马尔斯的宫廷》",
-			"origin_creator": "苏丹·穆罕默德",
-			"origin_year": "约1525–1535年",
-			"origin_country": "波斯（伊朗）",
-			"origin_note": "萨非王朝《塔赫马斯普王书》细密画巅峰，以青金石与金粉绘出传说初王与群臣山林共处的奇景。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 4
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": 6
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_fine_wind_clear_morning",
-			"title": "凯风快晴",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_fine_wind_clear_morning.webp",
-			"epigraph": "南风拂过赤红山巅，雷云退散，黎明退水也随之格外爽利。",
-			"origin_title": "《凯风快晴》",
-			"origin_creator": "葛饰北斋",
-			"origin_year": "约1831年",
-			"origin_country": "日本",
-			"origin_note": "《富岳三十六景》代表作，俗称“赤富士”，以极简构图定格初秋晨光染红富士山的雄浑瞬间。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "weather_thunderstorm_weight_mult",
-					"op": "MULT",
-					"value": -0.30
-				},
-				{
-					"target": "flood",
-					"stat_key": "dawn_drain_ratio",
-					"op": "MULT",
-					"value": 0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_madonna_and_donors_ethiopia",
-			"title": "朝圣",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_madonna_and_donors_ethiopia.webp",
-			"epigraph": "红金圣像静静守望，护住船体，也替跳闸的电路留下一盏复明之灯。",
-			"origin_title": "《圣母子与供养人》",
-			"origin_creator": "埃塞俄比亚古典圣像画师",
-			"origin_year": "约17–18世纪",
-			"origin_country": "埃塞俄比亚",
-			"origin_note": "贡德尔时期圣像画典范，以浓烈红金设色与明澈大眼表现虔诚祈愿与庇护之意。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_auto_reset_per_day",
-					"op": "ADD",
-					"value": 1
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_nighthawks",
-			"title": "夜雀",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_nighthawks.webp",
-			"epigraph": "长夜街角的夜雀暖灯永不熄灭，跳闸缓冲与合闸都多了几分沉着。",
-			"origin_title": "《夜鹰》",
-			"origin_creator": "爱德华·霍普",
-			"origin_year": "1942年",
-			"origin_country": "美国",
-			"origin_note": "20世纪美国现实主义名作，透过街角餐馆无门的玻璃窗，勾勒出都市深夜孤寂而温暖的灯火。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "power_trip_delay_seconds",
-					"op": "ADD",
-					"value": 2.5
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.reset_seconds",
-					"op": "MULT",
-					"value": -0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_ophelia",
-			"title": "流雏",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_ophelia.webp",
-			"epigraph": "溪水载着厄运与流雏静谧流淌，躁动的涌水也在画框前放缓了脚步。",
-			"origin_title": "《奥菲利亚》",
-			"origin_creator": "约翰·埃弗里特·米莱",
-			"origin_year": "1851–1852年",
-			"origin_country": "英国",
-			"origin_note": "拉斐尔前派巅峰之作，取材莎士比亚《哈姆雷特》，以极致植物写实衬托溪流间静谧凄美的悲歌。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": -0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "dawn_drain_ratio",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_las_meninas",
-			"title": "恶魔之馆的掌上明珠",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_las_meninas.webp",
-			"epigraph": "镜里画外皆有章法，省下建造用度，也总能看穿暗浪的来向。",
-			"origin_title": "《宫娥》",
-			"origin_creator": "迭戈·委拉斯开兹",
-			"origin_year": "1656年",
-			"origin_country": "西班牙",
-			"origin_note": "巴洛克光影与视角叙事的里程碑，借画布、镜面与门廊交错的目光，模糊了画中与观者的界线。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_angler_on_a_wintry_lake",
-			"title": "三途川渔夫",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_angler_on_a_wintry_lake.webp",
-			"epigraph": "三途川上留白只余一舟淡波，水泵静转，漏隙也随之收敛。",
-			"origin_title": "《寒江独钓图》",
-			"origin_creator": "马远",
-			"origin_year": "南宋（约12世纪末）",
-			"origin_country": "中国",
-			"origin_note": "“马一角”留白美学的至高典范，一叶扁舟与数笔淡波便撑起满纸寒江浩渺的空灵意境。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": -0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_they_did_not_expect_him",
-			"title": "是你？是你！",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_they_did_not_expect_him.webp",
-			"epigraph": "久别重逢推开木门，修补甲板的劲头与日结收获都更添一分热望。",
-			"origin_title": "《意外归来》",
-			"origin_creator": "伊利亚·列宾",
-			"origin_year": "1884–1888年",
-			"origin_country": "俄罗斯",
-			"origin_note": "巡回展览画派现实主义巨作，以克制而充满张力的神态与光线，定格流放者突返家门的震撼瞬间。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 3
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_woman_with_a_parasol",
-			"title": "撑阳伞的兔子",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_woman_with_a_parasol.webp",
-			"epigraph": "草坡微风托起裙摆与阳伞，脚步轻盈，雷暴也少了几分来意。",
-			"origin_title": "《打阳伞的女人》",
-			"origin_creator": "克劳德·莫奈",
-			"origin_year": "1875年",
-			"origin_country": "法国",
-			"origin_note": "印象派外光写生名作，以灵动笔触捕捉草坡微风、云影流转与逆光白裙的明快生机。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "weather_thunderstorm_weight_mult",
-					"op": "MULT",
-					"value": -0.20
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_portrait_of_an_unknown_woman",
-			"title": "龙宫女郎",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_portrait_of_an_unknown_woman.webp",
-			"epigraph": "骄傲的一瞥掠过风雪街角，侧身避开礁石，顺手带回几份余料。",
-			"origin_title": "《无名女郎》",
-			"origin_creator": "伊万·克拉姆斯柯依",
-			"origin_year": "1883年",
-			"origin_country": "俄罗斯",
-			"origin_note": "彼得堡冬日街头敞篷马车上的神秘女郎，以骄傲深邃的凝视闻名于世。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_emperor_justinian_mosaic",
-			"title": "圣白莲及其随从",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_emperor_justinian_mosaic.webp",
-			"epigraph": "金底镶嵌的严密法度，让船体更耐风浪，造船开销也更有节制。",
-			"origin_title": "《查士丁尼及其随从》",
-			"origin_creator": "拜占庭拉文纳镶嵌画师",
-			"origin_year": "约547年",
-			"origin_country": "拜占庭帝国（意大利拉文纳）",
-			"origin_note": "圣维塔莱教堂金底玻璃镶嵌画，以庄严正面的队列与紫袍金辉展现东罗马盛世威仪。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_empress_theodora_mosaic",
-			"title": "丰聪耳神子及其随从",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_empress_theodora_mosaic.webp",
-			"epigraph": "珠辉映照庭前喷泉，水泵涌流井然，每日库藏亦多添盈余。",
-			"origin_title": "《狄奥多拉及其随从》",
-			"origin_creator": "拜占庭拉文纳镶嵌画师",
-			"origin_year": "约547年",
-			"origin_country": "拜占庭帝国（意大利拉文纳）",
-			"origin_note": "与查士丁尼像隔殿相对的镶嵌画瑰宝，珠冠华服与喷泉庭院交织出璀璨夺目的宫廷气度。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 3
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_hyakki_yagyo_emaki",
-			"title": "付丧神夜行",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_hyakki_yagyo_emaki.webp",
-			"epigraph": "付丧神列队喧嚣夜行，奔跑与舀水都添了三分妖气，只是电路难免躁动。",
-			"origin_title": "《百鬼夜行绘卷》（真珠庵本）",
-			"origin_creator": "土佐光信（传）",
-			"origin_year": "室町时代（约16世纪）",
-			"origin_country": "日本",
-			"origin_note": "日本妖怪绘卷经典，器物化形的付丧神列队喧嚣夜行，直至黎明旭日升起方才散去。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": -4
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_codex_zouche_nuttall",
-			"title": "渡",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_codex_zouche_nuttall.webp",
-			"epigraph": "古卷记下独木舟渡海的壮举，黎明排水与人工舀水皆得远古水神相助。",
-			"origin_title": "《祖切-纳托尔手抄本》第75页",
-			"origin_creator": "米斯特克抄本画师",
-			"origin_year": "约14–15世纪",
-			"origin_country": "墨西哥（米斯特克文明）",
-			"origin_note": "前哥伦布时期折页鹿皮手抄本，以明艳矿彩绘出八鹿王乘独木舟渡海征途的史诗画卷。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "dawn_drain_ratio",
-					"op": "MULT",
-					"value": 0.16
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_jahangir_embracing_shah_abbas",
-			"title": "牢不可破的同盟",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_jahangir_embracing_shah_abbas.webp",
-			"epigraph": "日月同辉之下，商路与电网皆得稳固安宁。",
-			"origin_title": "《贾汉吉尔拥抱沙阿阿巴斯》",
-			"origin_creator": "阿布·哈桑",
-			"origin_year": "约1618年",
-			"origin_country": "莫卧儿帝国（印度）",
-			"origin_note": "莫卧儿宫廷寓意细密画杰作，金色日月光轮之下，两位君王立于狮羊并卧的地球仪上相拥。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": 8
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_lovers_under_umbrella_snow",
-			"title": "茄伞",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_lovers_under_umbrella_snow.webp",
-			"epigraph": "一柄纸伞挡住风雪，也为底舱遮去几分急涌与浪涌跳闸。",
-			"origin_title": "《雪中相合伞》",
-			"origin_creator": "铃木春信",
-			"origin_year": "约1767年",
-			"origin_country": "日本",
-			"origin_note": "江户锦绘开创者铃木春信代表作，黑白和服在漫天飞雪与一柄纸伞下构成诗意反差。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": -0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_surge_trip_chance",
-					"op": "ADD",
-					"value": -0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_wanderer_above_the_sea_of_fog",
-			"title": "玄云海之上",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_wanderer_above_the_sea_of_fog.webp",
-			"epigraph": "立于峰巅俯瞰茫茫玄云海，多出片刻从容去预判风浪与跳闸。",
-			"origin_title": "《雾海上的旅人》",
-			"origin_creator": "卡斯帕·大卫·弗里德里希",
-			"origin_year": "约1818年",
-			"origin_country": "德国",
-			"origin_note": "德国浪漫主义精神图腾，背身独立峰顶的旅人凝望茫茫雾海，将崇高与孤独凝固为永恒。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "power_trip_delay_seconds",
-					"op": "ADD",
-					"value": 2.0
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_malat_courtly_romance",
-			"title": "感情丰富的面具",
-			"category": "classical_art",
-			"image": "res://assets/artworks/art_malat_courtly_romance.webp",
-			"epigraph": "面具流转喜怒哀乐，修缮手艺与造船料单都跟着精巧起来。",
-			"origin_title": "《马拉特：宫廷爱情故事》",
-			"origin_creator": "尼奥曼·多戈尔",
-			"origin_year": "约1930年代",
-			"origin_country": "印度尼西亚（巴厘岛）",
-			"origin_note": "巴厘岛乌布画派叙事画佳作，以繁复细腻的线描与热带林泉演绎古老的班吉宫廷传奇。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_dances_with_wolves",
-			"title": "双袜与四足",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_dances_with_wolves.webp",
-			"epigraph": "旷野奔跑的默契延续到甲板，赶路与补洞皆如风行草偃。",
-			"origin_title": "《与狼共舞》",
-			"origin_creator": "凯文·科斯特纳",
-			"origin_year": "1990年",
-			"origin_country": "美国",
-			"origin_note": "史诗西部剧情片，以辽阔草原与跨越隔阂的羁绊礼赞自然与互信。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_ice_age",
-			"title": "Cirno Times",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_ice_age.webp",
-			"epigraph": "严寒把漏隙冻缓了几分，每日还能顺道捡回几颗意外的松果。",
-			"origin_title": "《冰河时代》",
-			"origin_creator": "克里斯·韦奇 / 蓝天工作室",
-			"origin_year": "2002年",
-			"origin_country": "美国",
-			"origin_note": "史前冰川冒险动画经典，猛犸象、树懒与剑齿虎的欢喜同行与追逐橡果的松鼠深入人心。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": -0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 3
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_kung_fu_hustle",
-			"title": "博丽的女房东",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_kung_fu_hustle.webp",
-			"epigraph": "天下武功唯快不破，锤落补洞与推闸复电都在电光火石之间。",
-			"origin_title": "《功夫》",
-			"origin_creator": "周星驰",
-			"origin_year": "2004年",
-			"origin_country": "中国香港",
-			"origin_note": "无厘头喜剧与武侠美学浑然天成的动作经典，市井奇侠各显神通，天下武功唯快不破。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.18
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.reset_seconds",
-					"op": "MULT",
-					"value": -0.14
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_city_hunter",
-			"title": "赏金猎人",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_city_hunter.webp",
-			"epigraph": "写下暗号便有人接手危局，闪身避险与紧急合闸同样干脆利落。",
-			"origin_title": "《城市猎人》",
-			"origin_creator": "北条司",
-			"origin_year": "1985年",
-			"origin_country": "日本",
-			"origin_note": "新宿街头硬派与搞笑并存的侦探动作漫画，留言板上的“XYZ”是绝境中最后的委托暗号。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.reset_seconds",
-					"op": "MULT",
-					"value": -0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_modern_times",
-			"title": "流水线",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_modern_times.webp",
-			"epigraph": "连齿轮都被拧顺了脾气，水泵高效运转，建造料单也更省心。",
-			"origin_title": "《摩登时代》",
-			"origin_creator": "查理·卓别林",
-			"origin_year": "1936年",
-			"origin_country": "美国",
-			"origin_note": "默片时代尾声的幽默讽刺巨制，流浪汉卷入巨型齿轮的画面成为工业时代的永恒隐喻。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": 0.16
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_godfather",
-			"title": "话事人",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_the_godfather.webp",
-			"epigraph": "开出一份海浪与木料商都无法拒绝的条件，船体稳固，开销大减。",
-			"origin_title": "《教父》",
-			"origin_creator": "弗朗西斯·福特·科波拉",
-			"origin_year": "1972年",
-			"origin_country": "美国",
-			"origin_note": "黑帮史诗影史丰碑，以深沉明暗摄影与古典歌剧气度刻画家族秩序与权力代价。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.15
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_ghosts_before_breakfast",
-			"title": "瞧！她先出去了",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_ghosts_before_breakfast.webp",
-			"epigraph": "杯盘与礼帽齐飞，连暗礁都扑了个空，还留下几块浮木。",
-			"origin_title": "《早餐前的幽灵》",
-			"origin_creator": "汉斯·里希特",
-			"origin_year": "1928年",
-			"origin_country": "德国",
-			"origin_note": "达达主义先锋实验短片，礼帽、茶杯与领结摆脱重力起舞，以戏谑剪辑颠覆日常秩序。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_scrap_bonus",
-					"op": "ADD",
-					"value": 3
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_bleach",
-			"title": "死神与境界",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_bleach.webp",
-			"epigraph": "灵压凝于刀锋，挥锤修补与瞬步避险都带着凌厉的破风声。",
-			"origin_title": "《死神》（BLEACH）",
-			"origin_creator": "久保带人",
-			"origin_year": "2001年",
-			"origin_country": "日本",
-			"origin_note": "以凌厉黑白分镜与诗意卷首语著称的热血少年漫画，描绘守护现世与尸魂界的死神之战。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.16
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_one_piece",
-			"title": "永恒的友谊",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_one_piece.webp",
-			"epigraph": "向着未知之海全速扬帆，满载而归的废料与清晨退水同样痛快。",
-			"origin_title": "《航海王》（ONE PIECE）",
-			"origin_creator": "尾田荣一郎",
-			"origin_year": "1997年",
-			"origin_country": "日本",
-			"origin_note": "海洋冒险漫画里程碑，少年与伙伴扬帆驶向伟大航路，在风浪间书写自由与梦想的史诗。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "dawn_drain_ratio",
-					"op": "MULT",
-					"value": 0.14
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_naruto",
-			"title": "贤者岩",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_naruto.webp",
-			"epigraph": "仿佛多出几道影分身穿梭舱室，跑动与舀水都快得看不清残影。",
-			"origin_title": "《火影忍者》",
-			"origin_creator": "岸本齐史",
-			"origin_year": "1999年",
-			"origin_country": "日本",
-			"origin_note": "风靡世界的忍者题材少年漫画，以结印忍术与“绝不放弃的忍道”诠释羁绊与成长。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_getting_home",
-			"title": "蜡炬成灰",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_getting_home.webp",
-			"epigraph": "再远的路也要把船带回岸边，硬扛风浪，天亮便见水落石出。",
-			"origin_title": "《落叶归根》",
-			"origin_creator": "张杨",
-			"origin_year": "2007年",
-			"origin_country": "中国",
-			"origin_note": "温情公路黑色喜剧，老赵千里背负故友遗体返乡，在荒诞世相中守住朴素的承诺。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "dawn_drain_ratio",
-					"op": "MULT",
-					"value": 0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_dark_knight",
-			"title": "bat and joker",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_the_dark_knight.webp",
-			"epigraph": "暗夜守望不惧雷霆，配电防线在暴雨夜里依然屹立不倒。",
-			"origin_title": "《蝙蝠侠：黑暗骑士》",
-			"origin_creator": "克里斯托弗·诺兰",
-			"origin_year": "2008年",
-			"origin_country": "美国/英国",
-			"origin_note": "超级英雄犯罪史诗，以秩序与混沌的尖锐拷问重塑现代类型片深度。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": 10
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_surge_trip_chance",
-					"op": "ADD",
-					"value": -0.15
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_batman_the_killing_joke",
-			"title": "不致命玩笑",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_batman_the_killing_joke.webp",
-			"epigraph": "疯癫的笑声催生滚滚废料与狂热抢修，代价是电路更容易失控。",
-			"origin_title": "《蝙蝠侠：致命玩笑》",
-			"origin_creator": "阿兰·摩尔、布莱恩·伯兰德、约翰·希金斯",
-			"origin_year": "1988年",
-			"origin_country": "美国/英国",
-			"origin_note": "图像小说里程碑，以“糟糕的一天”剖析宿敌间的镜像宿命与理智边界。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.22
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": -6
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_usual_suspects",
-			"title": "异变的嫌疑犯们",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_the_usual_suspects.webp",
-			"epigraph": "最精妙的戏法在于让风浪扑空，同时悄悄省下一笔修造账。",
-			"origin_title": "《非常嫌疑犯》",
-			"origin_creator": "布莱恩·辛格",
-			"origin_year": "1995年",
-			"origin_country": "美国",
-			"origin_note": "悬疑反转影史典范，码头失火后的口供层层嵌套，终局一瞬令全局叙事尽数翻转。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_painted_veil",
-			"title": "慈悲",
-			"category": "film_tv",
-			"image": "res://assets/artworks/art_the_painted_veil.webp",
-			"epigraph": "江雾散尽后的澄明，让底舱渗水渐缓，舀水亦多了一分柔韧。",
-			"origin_title": "《面纱》",
-			"origin_creator": "约翰·卡兰",
-			"origin_year": "2006年",
-			"origin_country": "美国/中国",
-			"origin_note": "改编自毛姆同名小说，在桂林山水与疫区岁月间，两颗疏离的心逐步卸下傲慢走向宽恕。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": -0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.14
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_minecraft",
-			"title": "第一夜",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_minecraft.webp",
-			"epigraph": "第一夜最要紧的是先撸树搭棚，搭舱造板省料又顺手。",
-			"origin_title": "《我的世界》（Minecraft）",
-			"origin_creator": "马库斯·佩尔松 / Mojang",
-			"origin_year": "2011年",
-			"origin_country": "瑞典",
-			"origin_note": "体素沙盒建造传奇，从第一块木头与工作台起，以无限方块搭建出属于每个人的世界。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_skyrim",
-			"title": "嘿，你醒了",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_skyrim.webp",
-			"epigraph": "马车颠簸间睁开眼，踏遍雪原捡满行囊，连船体也像披上了龙骨甲。",
-			"origin_title": "《上古卷轴V：天际》",
-			"origin_creator": "Bethesda Game Studios",
-			"origin_year": "2011年",
-			"origin_country": "美国",
-			"origin_note": "开放世界奇幻 RPG 丰碑，雪峰极光、龙语咆哮与无数岔路上的冒险铸就了天际省的自由传说。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_assassins_creed",
-			"title": "即使没有伊述血统…",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_assassins_creed.webp",
-			"epigraph": "纵然没有伊述血统，自桅顶跃下后的甲板奔行与临危闪避仍浑然一体。",
-			"origin_title": "《刺客信条》",
-			"origin_creator": "育碧蒙特利尔 (Ubisoft Montreal)",
-			"origin_year": "2007年",
-			"origin_country": "加拿大",
-			"origin_note": "历史跑酷潜行动作名作，白袍兜帽、袖剑与俯瞰全城后的信仰之跃成为一代玩家共同记忆。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.16
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_dragon_quest",
-			"title": "The first war",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_dragon_quest.webp",
-			"epigraph": "初征的旅途每天都能捡到几枚金币，王道勇者的船体也从不轻易折损。",
-			"origin_title": "《勇者斗恶龙》",
-			"origin_creator": "堀井雄二 / Chunsoft / 艾尼克斯",
-			"origin_year": "1986年",
-			"origin_country": "日本",
-			"origin_note": "日式角色扮演游戏奠基之作，指令回合战斗与王道勇者史诗开启了 JRPG 的黄金时代。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 5
-				},
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.08
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_counter_strike_16",
-			"title": "中门对狙！",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_counter_strike_16.webp",
-			"epigraph": "中门架枪般精准，合闸复电与封堵破口都在读秒前完成。",
-			"origin_title": "《反恐精英1.6》（Counter-Strike 1.6）",
-			"origin_creator": "Valve / Minh Le、Jess Cliffe",
-			"origin_year": "2003年",
-			"origin_country": "美国",
-			"origin_note": "战术第一人称射击常青树，经济局运营、点射控枪与精准拆弹配合定义了团队竞技美学。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.reset_seconds",
-					"op": "MULT",
-					"value": -0.22
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_pac_man",
-			"title": "朋友？好吃！",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_pac_man.webp",
-			"epigraph": "沿着舱廊一路疾走扫货，每一粒浮木废料都不落空。",
-			"origin_title": "《吃豆人》（Pac-Man）",
-			"origin_creator": "岩谷彻 / 南梦宫 (Namco)",
-			"origin_year": "1980年",
-			"origin_country": "日本",
-			"origin_note": "街机黄金时代全球文化符号，缺角黄圆在幽灵追逐间吞食能量豆反客为主的规则历久弥新。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_zelda_ocarina_of_time",
-			"title": "奏响3“笛”时代",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_zelda_ocarina_of_time.webp",
-			"epigraph": "吹响时之旋律，为电路争得宝贵缓冲，也让黎明退潮更加彻底。",
-			"origin_title": "《塞尔达传说：时之笛》",
-			"origin_creator": "任天堂 EAD",
-			"origin_year": "1998年",
-			"origin_country": "日本",
-			"origin_note": "3D 动作冒险游戏里程碑，Z 锁定、跨越七年的时空旋律与海拉鲁平原谱写出不朽传奇。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "power_trip_delay_seconds",
-					"op": "ADD",
-					"value": 2.5
-				},
-				{
-					"target": "flood",
-					"stat_key": "dawn_drain_ratio",
-					"op": "MULT",
-					"value": 0.14
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_the_legend_of_zelda",
-			"title": "It's dangerous to go alone! Take this.",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_the_legend_of_zelda.webp",
-			"epigraph": "接过洞中老人的赠礼，避险与抽水都多了几分冒险家的底气。",
-			"origin_title": "《塞尔达传说》",
-			"origin_creator": "宫本茂、手冢卓志 / 任天堂",
-			"origin_year": "1986年",
-			"origin_country": "日本",
-			"origin_note": "非线性开放探索动作冒险鼻祖，金色卡带与山洞老人递出的木剑承载着冒险精神的起点。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_ori_and_the_blind_forest",
-			"title": "精灵与萤火意志",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_ori_and_the_blind_forest.webp",
-			"epigraph": "银之树洪流中练就的轻灵，让抽水效率与奔跑速度双双跃升。",
-			"origin_title": "《奥日与黑暗森林》",
-			"origin_creator": "Moon Studios",
-			"origin_year": "2015年",
-			"origin_country": "奥地利",
-			"origin_note": "手绘光影与管弦配乐交融的平台动作佳作，在银之树洪流逃亡间奏响守护与重生的诗篇。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_silent_hill_2",
-			"title": "您还没死？",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_silent_hill_2.webp",
-			"epigraph": "浓雾压低了浪声与电流杂音，舱内进水与浪涌跳闸随之平息。",
-			"origin_title": "《寂静岭2》",
-			"origin_creator": "Team Silent / 科乐美",
-			"origin_year": "2001年",
-			"origin_country": "日本",
-			"origin_note": "心理恐怖叙事巅峰，浓雾笼罩的托卢卡湖畔与收音机静电声直击人心最隐秘的愧疚与记忆。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "leak_inflow_rate",
-					"op": "MULT",
-					"value": -0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_surge_trip_chance",
-					"op": "ADD",
-					"value": -0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_king_of_fighters_98",
-			"title": "这把父子局",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_king_of_fighters_98.webp",
-			"epigraph": "三人接力连段不歇，修船与舀水的手速都打出满槽气势。",
-			"origin_title": "《拳皇98》（The King of Fighters '98）",
-			"origin_creator": "SNK",
-			"origin_year": "1998年",
-			"origin_country": "日本",
-			"origin_note": "街机格斗黄金时代集大成之作，三对三轮换对战与精妙攻防立回至今仍是玩家心中的常青经典。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.bail_speed",
-					"op": "MULT",
-					"value": 0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_civilization",
-			"title": "野蛮与“核”平（仅限游戏）",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_civilization.webp",
-			"epigraph": "精打细算每一回合的产能与盈余，不知不觉天又亮了。",
-			"origin_title": "《席德·梅尔的文明》",
-			"origin_creator": "席德·梅尔 / MicroProse",
-			"origin_year": "1991年",
-			"origin_country": "美国",
-			"origin_note": "4X 回合制策略游戏开山之作，从远古篝火到星际远航，“再来一回合”的魔力风靡三十余载。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_cost_mult",
-					"op": "MULT",
-					"value": -0.10
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 4
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_shadow_of_the_colossus",
-			"title": "小碗与巨鞋",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_shadow_of_the_colossus.webp",
-			"epigraph": "巨像般的厚重躯壳替船体挡下重创，代价是脚步沉稳却略显迟缓。",
-			"origin_title": "《旺达与巨像》",
-			"origin_creator": "Team Ico / 索尼电脑娱乐",
-			"origin_year": "2005年",
-			"origin_country": "日本",
-			"origin_note": "极简悲壮的艺术动作史诗，在空旷的禁忌之地攀登十六尊宛如移动山峦的远古巨像。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_taken_mult",
-					"op": "MULT",
-					"value": -0.16
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": -0.06
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_dead_space",
-			"title": "第一工程师",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_dead_space.webp",
-			"epigraph": "老练工程师端起焊枪，补舱快如闪电，配电系统也更加皮实。",
-			"origin_title": "《死亡空间》",
-			"origin_creator": "EA Redwood Shores (Visceral Games)",
-			"origin_year": "2008年",
-			"origin_country": "美国",
-			"origin_note": "科幻生存恐怖经典，工程师手持等离子切割机在寂静失事的采矿星舰中绝境求生。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.repair_speed",
-					"op": "MULT",
-					"value": 0.20
-				},
-				{
-					"target": "flood",
-					"stat_key": "power_trip_threshold_pct",
-					"op": "ADD",
-					"value": 8
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_terraria",
-			"title": "寻宝",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_terraria.webp",
-			"epigraph": "挖矿寻宝与造泵两不误，废料进账与抽水效率同步攀升。",
-			"origin_title": "《泰拉瑞亚》（Terraria）",
-			"origin_creator": "Re-Logic",
-			"origin_year": "2011年",
-			"origin_country": "美国",
-			"origin_note": "2D 像素沙盒冒险杰作，结合挖掘建造、百变装备与克苏鲁巨眼等激燃 Boss 战。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "scrap_gain_mult",
-					"op": "MULT",
-					"value": 0.12
-				},
-				{
-					"target": "flood",
-					"stat_key": "pump_efficiency",
-					"op": "MULT",
-					"value": 0.12
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_bayonetta",
-			"title": "现在是魔女时间",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_bayonetta.webp",
-			"epigraph": "千钧一发侧身擦过巨浪，整片甲板仿佛落入缓慢的魔女时间。",
-			"origin_title": "《猎天使魔女》（Bayonetta）",
-			"origin_creator": "神谷英树 / 白金工作室",
-			"origin_year": "2009年",
-			"origin_country": "日本",
-			"origin_note": "华丽高速动作游戏标杆，极限闪避触发的“魔女时间”将刀尖起舞的爽快感推向极致。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "hull_damage_evade_chance",
-					"op": "ADD",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.10
-				}
-			],
-			"enabled": true
-		},
-		{
-			"id": "art_super_mario_odyssey",
-			"title": "传承至今的祭典",
-			"category": "video_game",
-			"image": "res://assets/artworks/art_super_mario_odyssey.webp",
-			"epigraph": "乘飞艇赴一场盛大祭典，脚步轻快，每日还能顺手多收集几枚碎料。",
-			"origin_title": "《超级马力欧 奥德赛》",
-			"origin_creator": "任天堂企划制作本部",
-			"origin_year": "2017年",
-			"origin_country": "日本",
-			"origin_note": "3D 箱庭探索动作巅峰，搭乘奥德赛号飞艇环游万国，抛帽附身把整个世界变成游乐场。",
-			"modifiers": [
-				{
-					"target": "flood",
-					"stat_key": "crew.move_speed",
-					"op": "MULT",
-					"value": 0.14
-				},
-				{
-					"target": "flood",
-					"stat_key": "scrap_daily_bonus",
-					"op": "ADD",
-					"value": 4
-				}
-			],
-			"enabled": true
-		}
-	]
+  "version": 1,
+  "reveal_sfx": "artwork_reveal",
+  "cards": [
+    {
+      "id": "art_one_and_three_chairs",
+      "title": "一只和三个露娜·切露德",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_one_and_three_chairs.webp",
+      "epigraph": "椅、影与词条并列成证，正如水位与刻度互为表里。",
+      "origin_title": "《一把和三把椅子》",
+      "origin_creator": "约瑟夫·科苏斯",
+      "origin_year": "1965年",
+      "origin_country": "美国",
+      "origin_note": "观念艺术代表作，并置实体木椅、等大照片与词典释义，叩问“事物与概念”的边界。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_five_oxen",
+      "title": "五毛玉图",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_five_oxen.webp",
+      "epigraph": "五牛缓行于纸，舱中舀水与修补的手也应从容不迫。",
+      "origin_title": "《五牛图》",
+      "origin_creator": "韩滉",
+      "origin_year": "唐代（约8世纪）",
+      "origin_country": "中国",
+      "origin_note": "现存最古老的纸本中国画之一，以精炼笔墨勾勒五头神态各异的耕牛。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_son_of_man",
+      "title": "人之子",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_son_of_man.webp",
+      "epigraph": "青苹果遮住面庞，却遮不住船底掠过暗礁时的一线机敏。",
+      "origin_title": "《人子》",
+      "origin_creator": "勒内·马格里特",
+      "origin_year": "1964年",
+      "origin_country": "比利时",
+      "origin_note": "超现实主义名作，悬浮青苹果遮挡礼帽男子面庞，探讨可见与隐匿的张力。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_scrap_bonus",
+          "op": "ADD",
+          "value": 3
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_son_of_man_alt",
+      "title": "人之子",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_son_of_man_alt.webp",
+      "epigraph": "青苹果遮住面庞，却遮不住船底掠过暗礁时的一线机敏。",
+      "origin_title": "《人子》",
+      "origin_creator": "勒内·马格里特",
+      "origin_year": "1964年",
+      "origin_country": "比利时",
+      "origin_note": "超现实主义名作，悬浮青苹果遮挡礼帽男子面庞，探讨可见与隐匿的张力。",
+      "variant_of": "art_the_son_of_man",
+      "variant_chance": 0.01,
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_scrap_bonus",
+          "op": "ADD",
+          "value": 3
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_milkmaid",
+      "title": "倒牛奶的桑尼·米尔克",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_milkmaid.webp",
+      "epigraph": "细流注入陶罐，正如水泵安静而专注地把舱底积水送归海面。",
+      "origin_title": "《倒牛奶的女仆》",
+      "origin_creator": "约翰内斯·维米尔",
+      "origin_year": "约1658年",
+      "origin_country": "荷兰",
+      "origin_note": "荷兰黄金时代风俗画杰作，以静谧侧光与群青明黄礼赞专注的日常劳作。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_thousand_li_rivers_mountains",
+      "title": "青绿万顷",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_thousand_li_rivers_mountains.webp",
+      "epigraph": "青绿铺展千里，愿舱壁如长卷般严密，只留烟波在画里。",
+      "origin_title": "《千里江山图》",
+      "origin_creator": "王希孟",
+      "origin_year": "北宋（1113年）",
+      "origin_country": "中国",
+      "origin_note": "青绿山水巅峰长卷，以石青石绿绘出绵延万里的烟波山川与江岸渔舟。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_kiss",
+      "title": "命定此时",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_kiss.webp",
+      "epigraph": "金箔裹住相拥的瞬间，也让舱壁多一层温柔的护持。",
+      "origin_title": "《吻》",
+      "origin_creator": "古斯塔夫·克里姆特",
+      "origin_year": "1907–1908年",
+      "origin_country": "奥地利",
+      "origin_note": "维也纳分离派“黄金时期”巅峰，将华丽金箔几何纹样与柔情相拥融为一体。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 6
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_scream",
+      "title": "呐喊",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_scream.webp",
+      "epigraph": "血红天空之下，奔跑与舀水的节奏都不由自主地加快。",
+      "origin_title": "《呐喊》",
+      "origin_creator": "爱德华·蒙克",
+      "origin_year": "1893年",
+      "origin_country": "挪威",
+      "origin_note": "表现主义先驱名作，以翻涌的血红天空与扭曲线条具象化惊惶与焦虑。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.16
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": -5
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_night_watch",
+      "title": "夜巡",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_night_watch.webp",
+      "epigraph": "明暗交错的队列整装待发，夜色中总有人替全船重新点亮灯火。",
+      "origin_title": "《夜巡》",
+      "origin_creator": "伦勃朗·范·莱因",
+      "origin_year": "1642年",
+      "origin_country": "荷兰",
+      "origin_note": "巴洛克戏剧光影巅峰，将传统静态群像化作灯火明暗间整装出发的瞬间。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_auto_reset_per_day",
+          "op": "ADD",
+          "value": 1
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_girl_with_a_pearl_earring",
+      "title": "戴珍珠耳环的无意识地底少女",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_girl_with_a_pearl_earring.webp",
+      "epigraph": "蓦然回眸的刹那，礁石与风浪都被轻轻避过。",
+      "origin_title": "《戴珍珠耳环的少女》",
+      "origin_creator": "约翰内斯·维米尔",
+      "origin_year": "约1665年",
+      "origin_country": "荷兰",
+      "origin_note": "暗背景衬托少女蓦然回眸的瞬间与耳畔珠光，被誉为“北方的蒙娜丽莎”。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_starry_night",
+      "title": "星月恋",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_starry_night.webp",
+      "epigraph": "夜空翻涌如潮，而灯火之下，脚步轻快。",
+      "origin_title": "《星月夜》",
+      "origin_creator": "文森特·梵高",
+      "origin_year": "1889年",
+      "origin_country": "荷兰",
+      "origin_note": "后印象派名作，以炽烈旋涡笔触将圣雷米窗外的星月夜空化作翻涌洪流。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_luoshen_meeting",
+      "title": "芷若相逢",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_luoshen_meeting.webp",
+      "epigraph": "洛水初逢，惊鸿一瞥；舱中舀水亦带几分相逢的轻快。",
+      "origin_title": "《洛神赋图·洛水初逢》",
+      "origin_creator": "顾恺之（宋摹本）",
+      "origin_year": "东晋（约4世纪）",
+      "origin_country": "中国",
+      "origin_note": "取材曹植《洛神赋》，绘出洛水之畔初见翩若惊鸿之姿的古典浪漫长卷。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.15
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 2
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_luoshen_farewell",
+      "title": "烟水辞舟",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_luoshen_farewell.webp",
+      "epigraph": "洛水汤汤，一别千年；舟行不息，水自归渠。",
+      "origin_title": "《洛神赋图·洛水辞别》",
+      "origin_creator": "顾恺之（宋摹本）",
+      "origin_year": "东晋（约4世纪）",
+      "origin_country": "中国",
+      "origin_note": "长卷尾声，绘洛神凌波远去、人神隔水相望与扁舟行波之景。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.15
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_spring_excursion",
+      "title": "游春图",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_spring_excursion.webp",
+      "epigraph": "春山可游，步履轻健；沿途拾得的每一分碎料都是航程的盘缠。",
+      "origin_title": "《游春图》",
+      "origin_creator": "展子虔",
+      "origin_year": "隋代（约6世纪末）",
+      "origin_country": "中国",
+      "origin_note": "现存最早的卷轴山水画之一，开创青绿勾勒、远近层次分明的山水新局。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_swing",
+      "title": "秋千",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_swing.webp",
+      "epigraph": "秋千荡起轻盈的弧线，躲得开飞溅的水花，却难免分心于修缮。",
+      "origin_title": "《秋千》",
+      "origin_creator": "让-奥诺雷·弗拉戈纳尔",
+      "origin_year": "约1767年",
+      "origin_country": "法国",
+      "origin_note": "洛可可艺术代表作，葱郁林荫与飞扬裙摆交织出轻盈华丽的宫廷谐趣。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.08
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": -0.06
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_court_ladies_with_flowers",
+      "title": "簪花",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_court_ladies_with_flowers.webp",
+      "epigraph": "簪花漫步的盛唐气度，让每日清点与重整都从容几分。",
+      "origin_title": "《簪花仕女图》",
+      "origin_creator": "周昉（传）",
+      "origin_year": "唐代（约8世纪）",
+      "origin_country": "中国",
+      "origin_note": "描绘盛唐贵族仕女簪花漫步、赏花戏犬的雍容气度与轻纱质感。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 4
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_birth_of_venus",
+      "title": "虚幻之人的诞生",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_birth_of_venus.webp",
+      "epigraph": "自海浪与贝壳间诞生，连雷暴也愿为这份柔美退让三分。",
+      "origin_title": "《维纳斯的诞生》",
+      "origin_creator": "桑德罗·波提切利",
+      "origin_year": "约1485年",
+      "origin_country": "意大利",
+      "origin_note": "佛罗伦萨文艺复兴瑰宝，描绘爱与美之神乘贝壳自海浪飘临岸边的柔美瞬间。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "weather_thunderstorm_weight_mult",
+          "op": "MULT",
+          "value": -0.25
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_three_graces",
+      "title": "美惠日月星",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_three_graces.webp",
+      "epigraph": "三女神执手成环，船员们的脚步、舀水与修补也彼此合拍。",
+      "origin_title": "《美惠三女神》",
+      "origin_creator": "拉斐尔·圣齐奥",
+      "origin_year": "约1504年",
+      "origin_country": "意大利",
+      "origin_note": "文艺复兴盛期典范，以古典均衡的构图与典雅仪态礼赞丰饶与和谐。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.08
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.08
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_dance",
+      "title": "光之舞",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_dance.webp",
+      "epigraph": "三色块手拉手旋转，脚步与水泵一同踏起奔放的节拍。",
+      "origin_title": "《舞蹈》",
+      "origin_creator": "亨利·马蒂斯",
+      "origin_year": "1910年",
+      "origin_country": "法国",
+      "origin_note": "野兽派里程碑，仅凭炽红、深蓝与翠绿三色块迸发出奔放的生命律动。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.15
+        },
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_oath_of_the_horatii",
+      "title": "大冒险归来，take it easy！",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_oath_of_the_horatii.webp",
+      "epigraph": "举剑立誓的瞬间，船体也仿佛披上了冷峻不屈的甲胄。",
+      "origin_title": "《荷拉斯兄弟之誓》",
+      "origin_creator": "雅克-路易·大卫",
+      "origin_year": "1784年",
+      "origin_country": "法国",
+      "origin_note": "新古典主义名作，以冷峻拱廊与凌厉举剑定格决绝的誓言与担当。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.15
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_mona_lisa",
+      "title": "古明地觉",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_mona_lisa.webp",
+      "epigraph": "那抹捉摸不定的微笑，让江面雷暴也学会了收敛脾气。",
+      "origin_title": "《蒙娜丽莎》",
+      "origin_creator": "列奥纳多·达·芬奇",
+      "origin_year": "约1503–1519年",
+      "origin_country": "意大利",
+      "origin_note": "以独创“渐隐法”晕涂出捉摸不定的神秘微笑，西方肖像画不朽象征。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 12
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_surge_trip_chance",
+          "op": "ADD",
+          "value": -0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_persistence_of_memory",
+      "title": "记忆、时间、笼中鸟与四重奏",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_persistence_of_memory.webp",
+      "epigraph": "软化的怀表滴答缓慢，跳闸前的缓冲也因此被拉长了几秒。",
+      "origin_title": "《记忆的永恒》",
+      "origin_creator": "萨尔瓦多·达利",
+      "origin_year": "1931年",
+      "origin_country": "西班牙",
+      "origin_note": "超现实主义杰作，荒凉海滨上软化流淌的怀表颠覆了对时间坚硬度的想象。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_trip_delay_seconds",
+          "op": "ADD",
+          "value": 3.0
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_surge_trip_chance",
+          "op": "ADD",
+          "value": -0.15
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_reclining_girl_boucher",
+      "title": "躺着的斯塔·萨菲雅",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_reclining_girl_boucher.webp",
+      "epigraph": "丝绒与暖光慵懒铺开，黎明退水与日结清点都多了一分余裕。",
+      "origin_title": "《躺着的少女》",
+      "origin_creator": "弗朗索瓦·布歇",
+      "origin_year": "1752年",
+      "origin_country": "法国",
+      "origin_note": "洛可可油画代表作，以柔滑丝绒与明媚暖光勾勒出慵懒优雅的装饰美感。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.2
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 3
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_girl_before_a_mirror",
+      "title": "镜前少女",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_girl_before_a_mirror.webp",
+      "epigraph": "镜里镜外皆是少女，精明与丰盈在碎料的进出之间互为倒影。",
+      "origin_title": "《镜前少女》",
+      "origin_creator": "巴勃罗·毕加索",
+      "origin_year": "1932年",
+      "origin_country": "西班牙",
+      "origin_note": "立体主义与浓烈色彩交织，借镜面内外反差映照青春明光与内心深影。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.08
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_pirates_of_the_caribbean",
+      "title": "黑帆自由海",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_pirates_of_the_caribbean.webp",
+      "epigraph": "罗盘指向心之所向，黑帆所至，废料与风浪一并而来。",
+      "origin_title": "《加勒比海盗》",
+      "origin_creator": "戈尔·维宾斯基 / 迪士尼",
+      "origin_year": "2003年",
+      "origin_country": "美国",
+      "origin_note": "浪漫与荒诞齐飞的航海奇幻史诗，风帆、指向心之所向的罗盘与自由之海。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.18
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.08
+        },
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": 0.06
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_yes_minister",
+      "title": "是，贤者",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_yes_minister.webp",
+      "epigraph": "滴水不漏的话术，把每一笔建造预算都谈得便宜了几分。",
+      "origin_title": "《是，大臣》",
+      "origin_creator": "安东尼·杰伊、乔纳森·林恩 / BBC",
+      "origin_year": "1980–1984年",
+      "origin_country": "英国",
+      "origin_note": "英式政治讽刺喜剧巅峰，以滴水不漏的官僚话术与冷幽默闻名于世。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 3
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_titanic",
+      "title": "“对于游戏目标来说这不是个好姿势”",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_titanic.webp",
+      "epigraph": "明知水寒，仍要舀干每一寸甲板。",
+      "origin_title": "《泰坦尼克号》",
+      "origin_creator": "詹姆斯·卡梅隆",
+      "origin_year": "1997年",
+      "origin_country": "美国",
+      "origin_note": "巨轮冰海航行的史诗爱情与灾难巨制，迎风张臂的船首剪影成为影史经典。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.25
+        },
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_spongebob_squarepants",
+      "title": "露米娅宝宝",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_spongebob_squarepants.webp",
+      "epigraph": "海底的乐观热情，让舱里舀水的笑声与黎明退水一样利落。",
+      "origin_title": "《海绵宝宝》",
+      "origin_creator": "史蒂芬·海伦伯格",
+      "origin_year": "1999年",
+      "origin_country": "美国",
+      "origin_note": "比奇堡海底无厘头动画名作，以永不熄灭的乐观热情与荒诞笑料风靡全球。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.18
+        },
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_tom_and_jerry",
+      "title": "胡闹协奏曲",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_tom_and_jerry.webp",
+      "epigraph": "追逐与反转踩着古典配乐的拍子，跌倒了也能立刻爬起再来。",
+      "origin_title": "《猫和老鼠》",
+      "origin_creator": "汉纳-巴伯拉 / 米高梅",
+      "origin_year": "1940年",
+      "origin_country": "美国",
+      "origin_note": "闹剧动画永恒标杆，几乎无需台词便以精准动作节奏与古典配乐逗乐几代人。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.15
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.18
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_shining_laevateinn",
+      "title": "闪芙",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_shining_laevateinn.webp",
+      "epigraph": "雪山孤馆的压迫感，逼得船员把每一道裂缝都修补得格外卖力。",
+      "origin_title": "《闪灵》",
+      "origin_creator": "斯坦利·库布里克",
+      "origin_year": "1980年",
+      "origin_country": "美国/英国",
+      "origin_note": "心理恐怖片影史丰碑，雪山孤馆的压迫感与劈开木门的经典画面深入人心。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.22
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_shining_axe",
+      "title": "闪芙",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_shining_axe.webp",
+      "epigraph": "雪山孤馆的压迫感，逼得船员把每一道裂缝都修补得格外卖力。",
+      "origin_title": "《闪灵》",
+      "origin_creator": "斯坦利·库布里克",
+      "origin_year": "1980年",
+      "origin_country": "美国/英国",
+      "origin_note": "心理恐怖片影史丰碑，雪山孤馆的压迫感与劈开木门的经典画面深入人心。",
+      "variant_of": "art_the_shining_laevateinn",
+      "variant_chance": 0.1,
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.22
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_sharknado",
+      "title": "鲸卷风",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_sharknado.webp",
+      "epigraph": "离谱的龙卷风卷来灾难，也卷来了意想不到的满地废料。",
+      "origin_title": "《鲨卷风》",
+      "origin_creator": "安东尼·C·费兰特",
+      "origin_year": "2013年",
+      "origin_country": "美国",
+      "origin_note": "B 级邪典灾难片奇观，卷起漫天鲨鱼的离谱龙卷风成为风靡全球的梗文化名产。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.25
+        },
+        {
+          "target": "flood",
+          "stat_key": "weather_thunderstorm_weight_mult",
+          "op": "MULT",
+          "value": 0.25
+        },
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_good_bad_ugly",
+      "title": "船上三镖客",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_good_bad_ugly.webp",
+      "epigraph": "口哨声起，三人对峙；躲得快、修得稳，才能在甲板上笑到最后。",
+      "origin_title": "《黄金三镖客》",
+      "origin_creator": "塞尔焦·莱昂内",
+      "origin_year": "1966年",
+      "origin_country": "意大利",
+      "origin_note": "通心粉西部片巅峰，墓地三角对峙与苍凉口哨配乐铸就影史传奇张力。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_matrix",
+      "title": "西装暴徒",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_matrix.webp",
+      "epigraph": "看清缝隙里的代码，再决定如何穿过它。",
+      "origin_title": "《黑客帝国》",
+      "origin_creator": "沃卓斯基姐妹",
+      "origin_year": "1999年",
+      "origin_country": "美国",
+      "origin_note": "赛博朋克科幻动作里程碑，绿色字符雨与“子弹时间”重塑世纪之交的银幕想象。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.2
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_expedition_33",
+      "title": "铁塔之下远征队",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_expedition_33.webp",
+      "epigraph": "远征队踏上打破宿命数字的悲歌，每一次弹反都是为了护住船体。",
+      "origin_title": "《光与影：33号远征队》",
+      "origin_creator": "Sandfall Interactive",
+      "origin_year": "2025年",
+      "origin_country": "法国",
+      "origin_note": "融合法式艺术美学与即时弹反的回合制 RPG，远征队踏上打破宿命数字的悲歌之旅。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_grand_theft_auto_v",
+      "title": "GTFⅢ",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_grand_theft_auto_v.webp",
+      "epigraph": "洛圣都的街头狂想，把每一趟冒险都变成鼓鼓囊囊的进账。",
+      "origin_title": "《侠盗猎车手V》",
+      "origin_creator": "Rockstar North",
+      "origin_year": "2013年",
+      "origin_country": "英国/美国",
+      "origin_note": "开放世界动作犯罪标杆，三位主角交织的洛圣都群像与辛辣都市狂想。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.2
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 4
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_sonic_the_hedgehog",
+      "title": "老鼠魔理沙",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_sonic_the_hedgehog.webp",
+      "epigraph": "蓝色疾风掠过金环，船员跑得飞快，舀水的动作却略显马虎。",
+      "origin_title": "《刺猬索尼克》",
+      "origin_creator": "Sonic Team / 世嘉",
+      "origin_year": "1991年",
+      "origin_country": "日本",
+      "origin_note": "高速卷轴平台动作开山之作，蓝色疾风与金色圆环定义了一代人的速度美学。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.22
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": -0.06
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_sekiro_shadows_die_twice",
+      "title": "只梦·人灵两半",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_sekiro_shadows_die_twice.webp",
+      "epigraph": "刀光弹反之间，犹豫就会败北；闪身避过重击，顺势捡回几枚碎铁。",
+      "origin_title": "《只狼：影逝二度》",
+      "origin_creator": "FromSoftware",
+      "origin_year": "2019年",
+      "origin_country": "日本",
+      "origin_note": "战国忍者动作巨制，以凌厉的刀剑弹反节奏与“犹豫就会败北”闻名玩家界。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_scrap_bonus",
+          "op": "ADD",
+          "value": 4
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_persona_5",
+      "title": "竹林异闻录",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_persona_5.webp",
+      "epigraph": "白昼与夜色交织的怪盗日常，让废料的来路与去处都精明起来。",
+      "origin_title": "《女神异闻录5》",
+      "origin_creator": "Atlus",
+      "origin_year": "2016年",
+      "origin_country": "日本",
+      "origin_note": "红黑撞色美术与爵士乐拉满的都市怪盗 RPG，白昼日常与夜间潜行交织成经典。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.15
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_yakuza_0",
+      "title": "如凤0·宗教的场所",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_yakuza_0.webp",
+      "epigraph": "泡沫时代的义气与荒诞，让每日清点废料都带着几分江湖豪情。",
+      "origin_title": "《如龙0》",
+      "origin_creator": "如龙工作室 / 世嘉",
+      "origin_year": "2015年",
+      "origin_country": "日本",
+      "origin_note": "泡沫经济时代的热血群像剧，硬派主线义气与荒诞爆笑支线无缝切换。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 6
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_phantom_blade_zero",
+      "title": "魂之刃·灵",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_phantom_blade_zero.webp",
+      "epigraph": "武侠写意与机关暗器交锋，身形与修船的手一样迅捷。",
+      "origin_title": "《影之刃零》",
+      "origin_creator": "灵游坊 (S-GAME)",
+      "origin_year": "2026年",
+      "origin_country": "中国",
+      "origin_note": "融合中式武侠写意与暗黑机关美学的“功夫朋克”高速动作游戏。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.16
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_monster_hunter",
+      "title": "作者让你选择大剑",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_monster_hunter.webp",
+      "epigraph": "扛起厚重的大剑便难再轻快，但修补船体时手起锤落格外扎实。",
+      "origin_title": "《怪物猎人》",
+      "origin_creator": "卡普空 (Capcom)",
+      "origin_year": "2004年",
+      "origin_country": "日本",
+      "origin_note": "共斗狩猎动作开创者，凭借厚重武器手感、奇幻生态与烤肉猫饭文化风靡全球。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.26
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": -0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_battlefield_1",
+      "title": "機械巨獸",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_battlefield_1.webp",
+      "epigraph": "飞艇巨兽压过战壕，第一击总能被厚重的钢铁挡下一半。",
+      "origin_title": "《战地风云1》",
+      "origin_creator": "DICE / EA",
+      "origin_year": "2016年",
+      "origin_country": "瑞典",
+      "origin_note": "一战题材大规模多人射击史诗，泥泞战壕、飞艇巨兽与悲壮叙事极具沉浸感。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_daily_first_damage_mult",
+          "op": "OVERRIDE",
+          "value": 0.5,
+          "priority": 100
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": -0.06
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_fireboy_and_watergirl",
+      "title": "竹林冰火人",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_fireboy_and_watergirl.webp",
+      "epigraph": "冰与火各司其职，一个镇住水泵，一个守住配电的底线。",
+      "origin_title": "《森林冰火人》",
+      "origin_creator": "Oslo Albet",
+      "origin_year": "2009年",
+      "origin_country": "挪威",
+      "origin_note": "风靡全球的双人合作网页解谜经典，冰与火各司其职、互助过关的共同记忆。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 10
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_plants_vs_zombies",
+      "title": "Yoshika on your Lawn",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_plants_vs_zombies.webp",
+      "epigraph": "向日葵与豌豆射手守住院子，也让漏水与跳闸都慢了半拍。",
+      "origin_title": "《植物大战僵尸》",
+      "origin_creator": "PopCap Games",
+      "origin_year": "2009年",
+      "origin_country": "美国",
+      "origin_note": "轻松幽默的塔防巅峰，向日葵、豌豆射手与戴铁锅的邻居守住了无数人的后院。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.15
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_trip_delay_seconds",
+          "op": "ADD",
+          "value": 2.0
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_hollow_knight",
+      "title": "空灵骑士",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_hollow_knight.webp",
+      "epigraph": "在寂静的深巢中等待，重启只需更短的片刻。",
+      "origin_title": "《空洞骑士》",
+      "origin_creator": "Team Cherry",
+      "origin_year": "2017年",
+      "origin_country": "澳大利亚",
+      "origin_note": "手绘虫国银河恶魔城神作，在静谧忧郁的地下圣巢中勾勒出史诗般的孤独与勇气。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.2
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_sonic_adventure_2",
+      "title": "音速巫女大冒险2",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_sonic_adventure_2.webp",
+      "epigraph": "双线宿敌在都市间疾驰俯冲，甲板上的脚步与舀水也跟着提速。",
+      "origin_title": "《索尼克大冒险2》",
+      "origin_creator": "Sonic Team / 世嘉",
+      "origin_year": "2001年",
+      "origin_country": "日本",
+      "origin_note": "3D 高速动作经典，双线宿敌对决与滑板俯冲城市逃亡的激昂配乐令人难忘。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.18
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_super_mario",
+      "title": "1-1",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_super_mario.webp",
+      "epigraph": "踩过水管与砖块，船长自然要高大一分。",
+      "origin_title": "《超级马力欧》",
+      "origin_creator": "任天堂",
+      "origin_year": "1985年",
+      "origin_country": "日本",
+      "origin_note": "横版平台跳跃奠基之作，顶砖块吃蘑菇变大的剪影定义了电子游戏的欢乐原点。",
+      "modifiers": [
+        {
+          "target": "captain",
+          "stat_key": "captain_scale_mult",
+          "op": "MULT",
+          "value": 0.5
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.15
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": -0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_three_musicians_egypt",
+      "title": "尼罗河畔日月星",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_three_musicians_egypt.webp",
+      "epigraph": "琴声与拍掌穿透三千年流沙，舱中脚步与舀水也合上了轻快的节拍。",
+      "origin_title": "《三个女乐师》",
+      "origin_creator": "古埃及底比斯墓室画师",
+      "origin_year": "约公元前1400年",
+      "origin_country": "古埃及",
+      "origin_note": "新王国时期内巴蒙墓壁画杰作，罕见地以正面与侧面交错绘出宴席奏乐与起舞的乐女。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_court_of_gayumars",
+      "title": "顺流而下？逆流而上？",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_court_of_gayumars.webp",
+      "epigraph": "金粉与青金石绘出山巅众生，顺流逆流之间，配电与日结皆有章法。",
+      "origin_title": "《凯尤马尔斯的宫廷》",
+      "origin_creator": "苏丹·穆罕默德",
+      "origin_year": "约1525–1535年",
+      "origin_country": "波斯（伊朗）",
+      "origin_note": "萨非王朝《塔赫马斯普王书》细密画巅峰，以青金石与金粉绘出传说初王与群臣山林共处的奇景。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 4
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 6
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_fine_wind_clear_morning",
+      "title": "凯风快晴",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_fine_wind_clear_morning.webp",
+      "epigraph": "南风拂过赤红山巅，雷云退散，黎明退水也随之格外爽利。",
+      "origin_title": "《凯风快晴》",
+      "origin_creator": "葛饰北斋",
+      "origin_year": "约1831年",
+      "origin_country": "日本",
+      "origin_note": "《富岳三十六景》代表作，俗称“赤富士”，以极简构图定格初秋晨光染红富士山的雄浑瞬间。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "weather_thunderstorm_weight_mult",
+          "op": "MULT",
+          "value": -0.3
+        },
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_madonna_and_donors_ethiopia",
+      "title": "朝圣",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_madonna_and_donors_ethiopia.webp",
+      "epigraph": "红金圣像静静守望，护住船体，也替跳闸的电路留下一盏复明之灯。",
+      "origin_title": "《圣母子与供养人》",
+      "origin_creator": "埃塞俄比亚古典圣像画师",
+      "origin_year": "约17–18世纪",
+      "origin_country": "埃塞俄比亚",
+      "origin_note": "贡德尔时期圣像画典范，以浓烈红金设色与明澈大眼表现虔诚祈愿与庇护之意。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_auto_reset_per_day",
+          "op": "ADD",
+          "value": 1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_nighthawks",
+      "title": "夜雀",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_nighthawks.webp",
+      "epigraph": "长夜街角的夜雀暖灯永不熄灭，跳闸缓冲与合闸都多了几分沉着。",
+      "origin_title": "《夜鹰》",
+      "origin_creator": "爱德华·霍普",
+      "origin_year": "1942年",
+      "origin_country": "美国",
+      "origin_note": "20世纪美国现实主义名作，透过街角餐馆无门的玻璃窗，勾勒出都市深夜孤寂而温暖的灯火。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_trip_delay_seconds",
+          "op": "ADD",
+          "value": 2.5
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_ophelia",
+      "title": "流雏",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_ophelia.webp",
+      "epigraph": "溪水载着厄运与流雏静谧流淌，躁动的涌水也在画框前放缓了脚步。",
+      "origin_title": "《奥菲利亚》",
+      "origin_creator": "约翰·埃弗里特·米莱",
+      "origin_year": "1851–1852年",
+      "origin_country": "英国",
+      "origin_note": "拉斐尔前派巅峰之作，取材莎士比亚《哈姆雷特》，以极致植物写实衬托溪流间静谧凄美的悲歌。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_las_meninas",
+      "title": "恶魔之馆的掌上明珠",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_las_meninas.webp",
+      "epigraph": "镜里画外皆有章法，省下建造用度，也总能看穿暗浪的来向。",
+      "origin_title": "《宫娥》",
+      "origin_creator": "迭戈·委拉斯开兹",
+      "origin_year": "1656年",
+      "origin_country": "西班牙",
+      "origin_note": "巴洛克光影与视角叙事的里程碑，借画布、镜面与门廊交错的目光，模糊了画中与观者的界线。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_angler_on_a_wintry_lake",
+      "title": "三途川渔夫",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_angler_on_a_wintry_lake.webp",
+      "epigraph": "三途川上留白只余一舟淡波，水泵静转，漏隙也随之收敛。",
+      "origin_title": "《寒江独钓图》",
+      "origin_creator": "马远",
+      "origin_year": "南宋（约12世纪末）",
+      "origin_country": "中国",
+      "origin_note": "“马一角”留白美学的至高典范，一叶扁舟与数笔淡波便撑起满纸寒江浩渺的空灵意境。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_they_did_not_expect_him",
+      "title": "是你？是你！",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_they_did_not_expect_him.webp",
+      "epigraph": "久别重逢推开木门，修补甲板的劲头与日结收获都更添一分热望。",
+      "origin_title": "《意外归来》",
+      "origin_creator": "伊利亚·列宾",
+      "origin_year": "1884–1888年",
+      "origin_country": "俄罗斯",
+      "origin_note": "巡回展览画派现实主义巨作，以克制而充满张力的神态与光线，定格流放者突返家门的震撼瞬间。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 3
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_woman_with_a_parasol",
+      "title": "撑阳伞的兔子",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_woman_with_a_parasol.webp",
+      "epigraph": "草坡微风托起裙摆与阳伞，脚步轻盈，雷暴也少了几分来意。",
+      "origin_title": "《打阳伞的女人》",
+      "origin_creator": "克劳德·莫奈",
+      "origin_year": "1875年",
+      "origin_country": "法国",
+      "origin_note": "印象派外光写生名作，以灵动笔触捕捉草坡微风、云影流转与逆光白裙的明快生机。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "weather_thunderstorm_weight_mult",
+          "op": "MULT",
+          "value": -0.2
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_portrait_of_an_unknown_woman",
+      "title": "龙宫女郎",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_portrait_of_an_unknown_woman.webp",
+      "epigraph": "骄傲的一瞥掠过风雪街角，侧身避开礁石，顺手带回几份余料。",
+      "origin_title": "《无名女郎》",
+      "origin_creator": "伊万·克拉姆斯柯依",
+      "origin_year": "1883年",
+      "origin_country": "俄罗斯",
+      "origin_note": "彼得堡冬日街头敞篷马车上的神秘女郎，以骄傲深邃的凝视闻名于世。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_emperor_justinian_mosaic",
+      "title": "圣白莲及其随从",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_emperor_justinian_mosaic.webp",
+      "epigraph": "金底镶嵌的严密法度，让船体更耐风浪，造船开销也更有节制。",
+      "origin_title": "《查士丁尼及其随从》",
+      "origin_creator": "拜占庭拉文纳镶嵌画师",
+      "origin_year": "约547年",
+      "origin_country": "拜占庭帝国（意大利拉文纳）",
+      "origin_note": "圣维塔莱教堂金底玻璃镶嵌画，以庄严正面的队列与紫袍金辉展现东罗马盛世威仪。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_empress_theodora_mosaic",
+      "title": "丰聪耳神子及其随从",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_empress_theodora_mosaic.webp",
+      "epigraph": "珠辉映照庭前喷泉，水泵涌流井然，每日库藏亦多添盈余。",
+      "origin_title": "《狄奥多拉及其随从》",
+      "origin_creator": "拜占庭拉文纳镶嵌画师",
+      "origin_year": "约547年",
+      "origin_country": "拜占庭帝国（意大利拉文纳）",
+      "origin_note": "与查士丁尼像隔殿相对的镶嵌画瑰宝，珠冠华服与喷泉庭院交织出璀璨夺目的宫廷气度。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 3
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_hyakki_yagyo_emaki",
+      "title": "付丧神夜行",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_hyakki_yagyo_emaki.webp",
+      "epigraph": "付丧神列队喧嚣夜行，奔跑与舀水都添了三分妖气，只是电路难免躁动。",
+      "origin_title": "《百鬼夜行绘卷》（真珠庵本）",
+      "origin_creator": "土佐光信（传）",
+      "origin_year": "室町时代（约16世纪）",
+      "origin_country": "日本",
+      "origin_note": "日本妖怪绘卷经典，器物化形的付丧神列队喧嚣夜行，直至黎明旭日升起方才散去。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": -4
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_codex_zouche_nuttall",
+      "title": "渡",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_codex_zouche_nuttall.webp",
+      "epigraph": "古卷记下独木舟渡海的壮举，黎明排水与人工舀水皆得远古水神相助。",
+      "origin_title": "《祖切-纳托尔手抄本》第75页",
+      "origin_creator": "米斯特克抄本画师",
+      "origin_year": "约14–15世纪",
+      "origin_country": "墨西哥（米斯特克文明）",
+      "origin_note": "前哥伦布时期折页鹿皮手抄本，以明艳矿彩绘出八鹿王乘独木舟渡海征途的史诗画卷。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.16
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_jahangir_embracing_shah_abbas",
+      "title": "牢不可破的同盟",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_jahangir_embracing_shah_abbas.webp",
+      "epigraph": "日月同辉之下，商路与电网皆得稳固安宁。",
+      "origin_title": "《贾汉吉尔拥抱沙阿阿巴斯》",
+      "origin_creator": "阿布·哈桑",
+      "origin_year": "约1618年",
+      "origin_country": "莫卧儿帝国（印度）",
+      "origin_note": "莫卧儿宫廷寓意细密画杰作，金色日月光轮之下，两位君王立于狮羊并卧的地球仪上相拥。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 8
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_lovers_under_umbrella_snow",
+      "title": "茄伞",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_lovers_under_umbrella_snow.webp",
+      "epigraph": "一柄纸伞挡住风雪，也为底舱遮去几分急涌与浪涌跳闸。",
+      "origin_title": "《雪中相合伞》",
+      "origin_creator": "铃木春信",
+      "origin_year": "约1767年",
+      "origin_country": "日本",
+      "origin_note": "江户锦绘开创者铃木春信代表作，黑白和服在漫天飞雪与一柄纸伞下构成诗意反差。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_surge_trip_chance",
+          "op": "ADD",
+          "value": -0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_wanderer_above_the_sea_of_fog",
+      "title": "玄云海之上",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_wanderer_above_the_sea_of_fog.webp",
+      "epigraph": "立于峰巅俯瞰茫茫玄云海，多出片刻从容去预判风浪与跳闸。",
+      "origin_title": "《雾海上的旅人》",
+      "origin_creator": "卡斯帕·大卫·弗里德里希",
+      "origin_year": "约1818年",
+      "origin_country": "德国",
+      "origin_note": "德国浪漫主义精神图腾，背身独立峰顶的旅人凝望茫茫雾海，将崇高与孤独凝固为永恒。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_trip_delay_seconds",
+          "op": "ADD",
+          "value": 2.0
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_malat_courtly_romance",
+      "title": "感情丰富的面具",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_malat_courtly_romance.webp",
+      "epigraph": "面具流转喜怒哀乐，修缮手艺与造船料单都跟着精巧起来。",
+      "origin_title": "《马拉特：宫廷爱情故事》",
+      "origin_creator": "尼奥曼·多戈尔",
+      "origin_year": "约1930年代",
+      "origin_country": "印度尼西亚（巴厘岛）",
+      "origin_note": "巴厘岛乌布画派叙事画佳作，以繁复细腻的线描与热带林泉演绎古老的班吉宫廷传奇。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_dances_with_wolves",
+      "title": "双袜与四足",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_dances_with_wolves.webp",
+      "epigraph": "旷野奔跑的默契延续到甲板，赶路与补洞皆如风行草偃。",
+      "origin_title": "《与狼共舞》",
+      "origin_creator": "凯文·科斯特纳",
+      "origin_year": "1990年",
+      "origin_country": "美国",
+      "origin_note": "史诗西部剧情片，以辽阔草原与跨越隔阂的羁绊礼赞自然与互信。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_ice_age",
+      "title": "Cirno Times",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_ice_age.webp",
+      "epigraph": "严寒把漏隙冻缓了几分，每日还能顺道捡回几颗意外的松果。",
+      "origin_title": "《冰河时代》",
+      "origin_creator": "克里斯·韦奇 / 蓝天工作室",
+      "origin_year": "2002年",
+      "origin_country": "美国",
+      "origin_note": "史前冰川冒险动画经典，猛犸象、树懒与剑齿虎的欢喜同行与追逐橡果的松鼠深入人心。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 3
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_kung_fu_hustle",
+      "title": "博丽的女房东",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_kung_fu_hustle.webp",
+      "epigraph": "天下武功唯快不破，锤落补洞与推闸复电都在电光火石之间。",
+      "origin_title": "《功夫》",
+      "origin_creator": "周星驰",
+      "origin_year": "2004年",
+      "origin_country": "中国香港",
+      "origin_note": "无厘头喜剧与武侠美学浑然天成的动作经典，市井奇侠各显神通，天下武功唯快不破。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.18
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.14
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_city_hunter",
+      "title": "赏金猎人",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_city_hunter.webp",
+      "epigraph": "写下暗号便有人接手危局，闪身避险与紧急合闸同样干脆利落。",
+      "origin_title": "《城市猎人》",
+      "origin_creator": "北条司",
+      "origin_year": "1985年",
+      "origin_country": "日本",
+      "origin_note": "新宿街头硬派与搞笑并存的侦探动作漫画，留言板上的“XYZ”是绝境中最后的委托暗号。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_modern_times",
+      "title": "流水线",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_modern_times.webp",
+      "epigraph": "连齿轮都被拧顺了脾气，水泵高效运转，建造料单也更省心。",
+      "origin_title": "《摩登时代》",
+      "origin_creator": "查理·卓别林",
+      "origin_year": "1936年",
+      "origin_country": "美国",
+      "origin_note": "默片时代尾声的幽默讽刺巨制，流浪汉卷入巨型齿轮的画面成为工业时代的永恒隐喻。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.16
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_godfather",
+      "title": "话事人",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_godfather.webp",
+      "epigraph": "开出一份海浪与木料商都无法拒绝的条件，船体稳固，开销大减。",
+      "origin_title": "《教父》",
+      "origin_creator": "弗朗西斯·福特·科波拉",
+      "origin_year": "1972年",
+      "origin_country": "美国",
+      "origin_note": "黑帮史诗影史丰碑，以深沉明暗摄影与古典歌剧气度刻画家族秩序与权力代价。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.15
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_ghosts_before_breakfast",
+      "title": "瞧！她先出去了",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_ghosts_before_breakfast.webp",
+      "epigraph": "杯盘与礼帽齐飞，连暗礁都扑了个空，还留下几块浮木。",
+      "origin_title": "《早餐前的幽灵》",
+      "origin_creator": "汉斯·里希特",
+      "origin_year": "1928年",
+      "origin_country": "德国",
+      "origin_note": "达达主义先锋实验短片，礼帽、茶杯与领结摆脱重力起舞，以戏谑剪辑颠覆日常秩序。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_scrap_bonus",
+          "op": "ADD",
+          "value": 3
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_bleach",
+      "title": "死神与境界",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_bleach.webp",
+      "epigraph": "灵压凝于刀锋，挥锤修补与瞬步避险都带着凌厉的破风声。",
+      "origin_title": "《死神》（BLEACH）",
+      "origin_creator": "久保带人",
+      "origin_year": "2001年",
+      "origin_country": "日本",
+      "origin_note": "以凌厉黑白分镜与诗意卷首语著称的热血少年漫画，描绘守护现世与尸魂界的死神之战。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.16
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_one_piece",
+      "title": "永恒的友谊",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_one_piece.webp",
+      "epigraph": "向着未知之海全速扬帆，满载而归的废料与清晨退水同样痛快。",
+      "origin_title": "《航海王》（ONE PIECE）",
+      "origin_creator": "尾田荣一郎",
+      "origin_year": "1997年",
+      "origin_country": "日本",
+      "origin_note": "海洋冒险漫画里程碑，少年与伙伴扬帆驶向伟大航路，在风浪间书写自由与梦想的史诗。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.14
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_naruto",
+      "title": "贤者岩",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_naruto.webp",
+      "epigraph": "仿佛多出几道影分身穿梭舱室，跑动与舀水都快得看不清残影。",
+      "origin_title": "《火影忍者》",
+      "origin_creator": "岸本齐史",
+      "origin_year": "1999年",
+      "origin_country": "日本",
+      "origin_note": "风靡世界的忍者题材少年漫画，以结印忍术与“绝不放弃的忍道”诠释羁绊与成长。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_getting_home",
+      "title": "蜡炬成灰",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_getting_home.webp",
+      "epigraph": "再远的路也要把船带回岸边，硬扛风浪，天亮便见水落石出。",
+      "origin_title": "《落叶归根》",
+      "origin_creator": "张杨",
+      "origin_year": "2007年",
+      "origin_country": "中国",
+      "origin_note": "温情公路黑色喜剧，老赵千里背负故友遗体返乡，在荒诞世相中守住朴素的承诺。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_dark_knight",
+      "title": "bat and joker",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_dark_knight.webp",
+      "epigraph": "暗夜守望不惧雷霆，配电防线在暴雨夜里依然屹立不倒。",
+      "origin_title": "《蝙蝠侠：黑暗骑士》",
+      "origin_creator": "克里斯托弗·诺兰",
+      "origin_year": "2008年",
+      "origin_country": "美国/英国",
+      "origin_note": "超级英雄犯罪史诗，以秩序与混沌的尖锐拷问重塑现代类型片深度。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 10
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_surge_trip_chance",
+          "op": "ADD",
+          "value": -0.15
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_batman_the_killing_joke",
+      "title": "不致命玩笑",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_batman_the_killing_joke.webp",
+      "epigraph": "疯癫的笑声催生滚滚废料与狂热抢修，代价是电路更容易失控。",
+      "origin_title": "《蝙蝠侠：致命玩笑》",
+      "origin_creator": "阿兰·摩尔、布莱恩·伯兰德、约翰·希金斯",
+      "origin_year": "1988年",
+      "origin_country": "美国/英国",
+      "origin_note": "图像小说里程碑，以“糟糕的一天”剖析宿敌间的镜像宿命与理智边界。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.22
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": -6
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_usual_suspects",
+      "title": "异变的嫌疑犯们",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_usual_suspects.webp",
+      "epigraph": "最精妙的戏法在于让风浪扑空，同时悄悄省下一笔修造账。",
+      "origin_title": "《非常嫌疑犯》",
+      "origin_creator": "布莱恩·辛格",
+      "origin_year": "1995年",
+      "origin_country": "美国",
+      "origin_note": "悬疑反转影史典范，码头失火后的口供层层嵌套，终局一瞬令全局叙事尽数翻转。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_painted_veil",
+      "title": "慈悲",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_painted_veil.webp",
+      "epigraph": "江雾散尽后的澄明，让底舱渗水渐缓，舀水亦多了一分柔韧。",
+      "origin_title": "《面纱》",
+      "origin_creator": "约翰·卡兰",
+      "origin_year": "2006年",
+      "origin_country": "美国/中国",
+      "origin_note": "改编自毛姆同名小说，在桂林山水与疫区岁月间，两颗疏离的心逐步卸下傲慢走向宽恕。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.14
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_minecraft",
+      "title": "第一夜",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_minecraft.webp",
+      "epigraph": "第一夜最要紧的是先撸树搭棚，搭舱造板省料又顺手。",
+      "origin_title": "《我的世界》（Minecraft）",
+      "origin_creator": "马库斯·佩尔松 / Mojang",
+      "origin_year": "2011年",
+      "origin_country": "瑞典",
+      "origin_note": "体素沙盒建造传奇，从第一块木头与工作台起，以无限方块搭建出属于每个人的世界。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_skyrim",
+      "title": "嘿，你醒了",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_skyrim.webp",
+      "epigraph": "马车颠簸间睁开眼，踏遍雪原捡满行囊，连船体也像披上了龙骨甲。",
+      "origin_title": "《上古卷轴V：天际》",
+      "origin_creator": "Bethesda Game Studios",
+      "origin_year": "2011年",
+      "origin_country": "美国",
+      "origin_note": "开放世界奇幻 RPG 丰碑，雪峰极光、龙语咆哮与无数岔路上的冒险铸就了天际省的自由传说。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_assassins_creed",
+      "title": "即使没有伊述血统…",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_assassins_creed.webp",
+      "epigraph": "纵然没有伊述血统，自桅顶跃下后的甲板奔行与临危闪避仍浑然一体。",
+      "origin_title": "《刺客信条》",
+      "origin_creator": "育碧蒙特利尔 (Ubisoft Montreal)",
+      "origin_year": "2007年",
+      "origin_country": "加拿大",
+      "origin_note": "历史跑酷潜行动作名作，白袍兜帽、袖剑与俯瞰全城后的信仰之跃成为一代玩家共同记忆。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.16
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_dragon_quest",
+      "title": "The first war",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_dragon_quest.webp",
+      "epigraph": "初征的旅途每天都能捡到几枚金币，王道勇者的船体也从不轻易折损。",
+      "origin_title": "《勇者斗恶龙》",
+      "origin_creator": "堀井雄二 / Chunsoft / 艾尼克斯",
+      "origin_year": "1986年",
+      "origin_country": "日本",
+      "origin_note": "日式角色扮演游戏奠基之作，指令回合战斗与王道勇者史诗开启了 JRPG 的黄金时代。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 5
+        },
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_counter_strike_16",
+      "title": "中门对狙！",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_counter_strike_16.webp",
+      "epigraph": "中门架枪般精准，合闸复电与封堵破口都在读秒前完成。",
+      "origin_title": "《反恐精英1.6》（Counter-Strike 1.6）",
+      "origin_creator": "Valve / Minh Le、Jess Cliffe",
+      "origin_year": "2003年",
+      "origin_country": "美国",
+      "origin_note": "战术第一人称射击常青树，经济局运营、点射控枪与精准拆弹配合定义了团队竞技美学。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.22
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_pac_man",
+      "title": "朋友？好吃！",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_pac_man.webp",
+      "epigraph": "沿着舱廊一路疾走扫货，每一粒浮木废料都不落空。",
+      "origin_title": "《吃豆人》（Pac-Man）",
+      "origin_creator": "岩谷彻 / 南梦宫 (Namco)",
+      "origin_year": "1980年",
+      "origin_country": "日本",
+      "origin_note": "街机黄金时代全球文化符号，缺角黄圆在幽灵追逐间吞食能量豆反客为主的规则历久弥新。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_zelda_ocarina_of_time",
+      "title": "奏响3“笛”时代",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_zelda_ocarina_of_time.webp",
+      "epigraph": "吹响时之旋律，为电路争得宝贵缓冲，也让黎明退潮更加彻底。",
+      "origin_title": "《塞尔达传说：时之笛》",
+      "origin_creator": "任天堂 EAD",
+      "origin_year": "1998年",
+      "origin_country": "日本",
+      "origin_note": "3D 动作冒险游戏里程碑，Z 锁定、跨越七年的时空旋律与海拉鲁平原谱写出不朽传奇。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_trip_delay_seconds",
+          "op": "ADD",
+          "value": 2.5
+        },
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "MULT",
+          "value": 0.14
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_legend_of_zelda",
+      "title": "It's dangerous to go alone! Take this.",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_the_legend_of_zelda.webp",
+      "epigraph": "接过洞中老人的赠礼，避险与抽水都多了几分冒险家的底气。",
+      "origin_title": "《塞尔达传说》",
+      "origin_creator": "宫本茂、手冢卓志 / 任天堂",
+      "origin_year": "1986年",
+      "origin_country": "日本",
+      "origin_note": "非线性开放探索动作冒险鼻祖，金色卡带与山洞老人递出的木剑承载着冒险精神的起点。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_ori_and_the_blind_forest",
+      "title": "精灵与萤火意志",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_ori_and_the_blind_forest.webp",
+      "epigraph": "银之树洪流中练就的轻灵，让抽水效率与奔跑速度双双跃升。",
+      "origin_title": "《奥日与黑暗森林》",
+      "origin_creator": "Moon Studios",
+      "origin_year": "2015年",
+      "origin_country": "奥地利",
+      "origin_note": "手绘光影与管弦配乐交融的平台动作佳作，在银之树洪流逃亡间奏响守护与重生的诗篇。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_silent_hill_2",
+      "title": "您还没死？",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_silent_hill_2.webp",
+      "epigraph": "浓雾压低了浪声与电流杂音，舱内进水与浪涌跳闸随之平息。",
+      "origin_title": "《寂静岭2》",
+      "origin_creator": "Team Silent / 科乐美",
+      "origin_year": "2001年",
+      "origin_country": "日本",
+      "origin_note": "心理恐怖叙事巅峰，浓雾笼罩的托卢卡湖畔与收音机静电声直击人心最隐秘的愧疚与记忆。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_surge_trip_chance",
+          "op": "ADD",
+          "value": -0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_king_of_fighters_98",
+      "title": "这把父子局",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_king_of_fighters_98.webp",
+      "epigraph": "三人接力连段不歇，修船与舀水的手速都打出满槽气势。",
+      "origin_title": "《拳皇98》（The King of Fighters '98）",
+      "origin_creator": "SNK",
+      "origin_year": "1998年",
+      "origin_country": "日本",
+      "origin_note": "街机格斗黄金时代集大成之作，三对三轮换对战与精妙攻防立回至今仍是玩家心中的常青经典。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_civilization",
+      "title": "野蛮与“核”平（仅限游戏）",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_civilization.webp",
+      "epigraph": "精打细算每一回合的产能与盈余，不知不觉天又亮了。",
+      "origin_title": "《席德·梅尔的文明》",
+      "origin_creator": "席德·梅尔 / MicroProse",
+      "origin_year": "1991年",
+      "origin_country": "美国",
+      "origin_note": "4X 回合制策略游戏开山之作，从远古篝火到星际远航，“再来一回合”的魔力风靡三十余载。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.1
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 4
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_shadow_of_the_colossus",
+      "title": "小碗与巨鞋",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_shadow_of_the_colossus.webp",
+      "epigraph": "巨像般的厚重躯壳替船体挡下重创，代价是脚步沉稳却略显迟缓。",
+      "origin_title": "《旺达与巨像》",
+      "origin_creator": "Team Ico / 索尼电脑娱乐",
+      "origin_year": "2005年",
+      "origin_country": "日本",
+      "origin_note": "极简悲壮的艺术动作史诗，在空旷的禁忌之地攀登十六尊宛如移动山峦的远古巨像。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.16
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": -0.06
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_dead_space",
+      "title": "第一工程师",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_dead_space.webp",
+      "epigraph": "老练工程师端起焊枪，补舱快如闪电，配电系统也更加皮实。",
+      "origin_title": "《死亡空间》",
+      "origin_creator": "EA Redwood Shores (Visceral Games)",
+      "origin_year": "2008年",
+      "origin_country": "美国",
+      "origin_note": "科幻生存恐怖经典，工程师手持等离子切割机在寂静失事的采矿星舰中绝境求生。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.2
+        },
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 8
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_terraria",
+      "title": "寻宝",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_terraria.webp",
+      "epigraph": "挖矿寻宝与造泵两不误，废料进账与抽水效率同步攀升。",
+      "origin_title": "《泰拉瑞亚》（Terraria）",
+      "origin_creator": "Re-Logic",
+      "origin_year": "2011年",
+      "origin_country": "美国",
+      "origin_note": "2D 像素沙盒冒险杰作，结合挖掘建造、百变装备与克苏鲁巨眼等激燃 Boss 战。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.12
+        },
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_bayonetta",
+      "title": "现在是魔女时间",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_bayonetta.webp",
+      "epigraph": "千钧一发侧身擦过巨浪，整片甲板仿佛落入缓慢的魔女时间。",
+      "origin_title": "《猎天使魔女》（Bayonetta）",
+      "origin_creator": "神谷英树 / 白金工作室",
+      "origin_year": "2009年",
+      "origin_country": "日本",
+      "origin_note": "华丽高速动作游戏标杆，极限闪避触发的“魔女时间”将刀尖起舞的爽快感推向极致。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_super_mario_odyssey",
+      "title": "传承至今的祭典",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_super_mario_odyssey.webp",
+      "epigraph": "乘飞艇赴一场盛大祭典，脚步轻快，每日还能顺手多收集几枚碎料。",
+      "origin_title": "《超级马力欧 奥德赛》",
+      "origin_creator": "任天堂企划制作本部",
+      "origin_year": "2017年",
+      "origin_country": "日本",
+      "origin_note": "3D 箱庭探索动作巅峰，搭乘奥德赛号飞艇环游万国，抛帽附身把整个世界变成游乐场。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.14
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 4
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_hello_mr_tree",
+      "title": "树先生的雾中小院",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_hello_mr_tree.webp",
+      "epigraph": "一树烟火垂在雾里，恍惚间连漏水的响动也变得遥远而安静。",
+      "origin_title": "《Hello，树先生》",
+      "origin_creator": "韩杰",
+      "origin_year": "2011年",
+      "origin_country": "中国",
+      "origin_note": "以半梦半醒的荒诞笔触描摹乡村青年树先生的精神漂泊与幻景。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_doraemon",
+      "title": "百宝袋里的蓝晴天",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_doraemon.webp",
+      "epigraph": "掀开四次元口袋的瞬间，再棘手的破洞也总能掏出恰好合用的道具。",
+      "origin_title": "《哆啦A梦》",
+      "origin_creator": "藤子·F·不二雄",
+      "origin_year": "1969年",
+      "origin_country": "日本",
+      "origin_note": "国民级科幻喜剧漫画，未来道具与日常友情陪伴数代读者成长。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 2
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_400_blows",
+      "title": "奔向大海的少年",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_400_blows.webp",
+      "epigraph": "一路逃离喧嚣与束缚，直到咸风迎面扑来，才终于看见辽阔的海岸线。",
+      "origin_title": "《四百击》",
+      "origin_creator": "弗朗索瓦·特吕弗",
+      "origin_year": "1959年",
+      "origin_country": "法国",
+      "origin_note": "法国新浪潮奠基之作，结尾少年奔向大海的定格成为影史经典。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_saint_seiya_twelve_temples",
+      "title": "十二宫的黄金星焰",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_saint_seiya_twelve_temples.webp",
+      "epigraph": "纵使夜浪压顶，只要小宇宙尚未熄灭，便能护住整座船舱的光明。",
+      "origin_title": "《圣斗士星矢·黄金十二宫》",
+      "origin_creator": "车田正美",
+      "origin_year": "1986年",
+      "origin_country": "日本",
+      "origin_note": "热血少年漫画经典篇章，圣斗士们闯过黄道十二宫守护雅典娜。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 8
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_merry_christmas_mr_lawrence",
+      "title": "霜夜里的旧礼帽",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_merry_christmas_mr_lawrence.webp",
+      "epigraph": "风雪把立场切得锋利，唯有那一句轻声问候，短暂融化了整片冰冷。",
+      "origin_title": "《圣诞快乐，劳伦斯先生》",
+      "origin_creator": "大岛渚",
+      "origin_year": "1983年",
+      "origin_country": "日本 / 英国",
+      "origin_note": "借战俘营中的文化冲突与人性微光，配以坂本龙一传世配乐。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.06
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_castle_in_the_sky",
+      "title": "云海彼端的浮空石",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_castle_in_the_sky.webp",
+      "epigraph": "飞行石微微发亮，风浪再猛，方舟也仿佛记起了云层之上的方向。",
+      "origin_title": "《天空之城》",
+      "origin_creator": "宫崎骏",
+      "origin_year": "1986年",
+      "origin_country": "日本",
+      "origin_note": "吉卜力经典奇幻冒险，讲述少年少女追寻天空之城拉普达的旅程。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "ADD",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_truman_show",
+      "title": "海幕尽头的阶梯",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_truman_show.webp",
+      "epigraph": "撞破蓝天布景的那一刻，潮声重新变得真实而宽广。",
+      "origin_title": "《楚门的世界》",
+      "origin_creator": "彼得·威尔",
+      "origin_year": "1998年",
+      "origin_country": "美国",
+      "origin_note": "以一座巨大摄影棚寓言现代媒介社会与个体追求真实的勇气。",
+      "modifiers": [
+        {
+          "target": "hazard",
+          "stat_key": "spawn_rate_mult",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_my_own_swordsman",
+      "title": "同福客栈的灯笼账",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_my_own_swordsman.webp",
+      "epigraph": "江湖再大，也比不上掌柜灯下算清的那一笔柴米油盐与笑语欢声。",
+      "origin_title": "《武林外传》",
+      "origin_creator": "尚敬 / 宁财神",
+      "origin_year": "2006年",
+      "origin_country": "中国",
+      "origin_note": "章回体古装情景喜剧，借同福客栈日常演尽市井温情与侠义幽默。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_legend_of_ji_gong",
+      "title": "破扇轻摇散愁浪",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_legend_of_ji_gong.webp",
+      "epigraph": "破蒲扇随手一挥，漏水的麻烦与阴沉的海雾仿佛都轻了几分。",
+      "origin_title": "《活佛济公》",
+      "origin_creator": "游本昌 / 民间传说",
+      "origin_year": "1985年",
+      "origin_country": "中国",
+      "origin_note": "取材南宋高僧传说，以诙谐自在的济世形象广为流传。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_slam_dunk",
+      "title": "逆光篮筐下的汗水",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_slam_dunk.webp",
+      "epigraph": "不到最后一声哨响，谁也不肯松开握紧缆绳与护板的手。",
+      "origin_title": "《灌篮高手》",
+      "origin_creator": "井上雄彦",
+      "origin_year": "1990年",
+      "origin_country": "日本",
+      "origin_note": "青春体育漫画巅峰之作，湘北五虎的热血比赛燃动几代观众。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_phoenix_tezuka",
+      "title": "跨越潮汐的火之翼",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_phoenix_tezuka.webp",
+      "epigraph": "羽翼掠过漆黑夜海，每一次坠落与修复都成为重生的序曲。",
+      "origin_title": "《火之鸟》",
+      "origin_creator": "手冢治虫",
+      "origin_year": "1954年",
+      "origin_country": "日本",
+      "origin_note": "横跨古今未来的宏大漫画史诗，借不死火之鸟叩问生命与时间。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_despicable_me",
+      "title": "小小工兵的黄铜扳手",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_despicable_me.webp",
+      "epigraph": "热闹得有点吵，可这一屋子黄澄澄的小帮手修起船来倒毫不含糊。",
+      "origin_title": "《神偷奶爸》",
+      "origin_creator": "皮埃尔·柯芬 / 克里斯·雷纳德",
+      "origin_year": "2010年",
+      "origin_country": "美国",
+      "origin_note": "喜剧动画佳作，俏皮小黄人与奶爸反派组成温馨又闹腾的家庭。",
+      "modifiers": [
+        {
+          "target": "hazard",
+          "stat_key": "repair_seconds",
+          "op": "ADD",
+          "value": -0.15
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_five_centimeters_per_second",
+      "title": "樱雪飘落的速度",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_five_centimeters_per_second.webp",
+      "epigraph": "时间像船外飘散的雪沫，静静拉长了距离，也留下了清透的回忆。",
+      "origin_title": "《秒速五厘米》",
+      "origin_creator": "新海诚",
+      "origin_year": "2007年",
+      "origin_country": "日本",
+      "origin_note": "以极致细腻的光影与铁道意象，抒写青春聚散与错失的惆怅。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_breathless",
+      "title": "海风中的跳切镜头",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_breathless.webp",
+      "epigraph": "节奏忽快忽慢，偏偏在最紧绷的拐角抢出了那一秒喘息。",
+      "origin_title": "《精疲力尽》",
+      "origin_creator": "让-吕克·戈达尔",
+      "origin_year": "1960年",
+      "origin_country": "法国",
+      "origin_note": "法国新浪潮代表作，以大胆的跳切与手持镜头改写电影语法。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.reset_seconds",
+          "op": "MULT",
+          "value": -0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_shawshank_redemption",
+      "title": "雨夜重生的石锤声",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_shawshank_redemption.webp",
+      "epigraph": "只要工具还在手里，再漫长的暴雨夜也终究会被凿出天光。",
+      "origin_title": "《肖申克的救赎》",
+      "origin_creator": "弗兰克·德拉邦特",
+      "origin_year": "1994年",
+      "origin_country": "美国",
+      "origin_note": "影史经典剧情片，以二十年坚持诠释希望与自由的力量。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_daily_first_damage_mult",
+          "op": "MULT",
+          "value": -0.25
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_kikujiro",
+      "title": "盛夏堤岸的铃铛声",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_kikujiro.webp",
+      "epigraph": "路边晃动的风铃声一响，再狼狈的远行也多了几分晴朗笑意。",
+      "origin_title": "《菊次郎的夏天》",
+      "origin_creator": "北野武",
+      "origin_year": "1999年",
+      "origin_country": "日本",
+      "origin_note": "配乐悠扬的温情公路片，讲述大叔陪少年寻母的夏日旅程。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_intouchables",
+      "title": "并肩滑过暗礁的风",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_the_intouchables.webp",
+      "epigraph": "性格迥异的两个人搭档掌舵，反倒把沉闷的雨夜过出了轻快节奏。",
+      "origin_title": "《触不可及》",
+      "origin_creator": "奥利维埃·纳卡什 / 埃里克·托莱达诺",
+      "origin_year": "2011年",
+      "origin_country": "法国",
+      "origin_note": "改编自真实经历，以幽默而真诚的友谊融化阶层与命运的藩篱。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.06
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.06
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_blade_runner",
+      "title": "霓虹雨帘中的霓光",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_blade_runner.webp",
+      "epigraph": "雨点落在冷青的玻璃上，跳闸的警告灯在雾里忽明忽暗。",
+      "origin_title": "《银翼杀手》",
+      "origin_creator": "雷德利·斯科特",
+      "origin_year": "1982年",
+      "origin_country": "美国",
+      "origin_note": "赛博朋克视觉美学丰碑，在阴雨都市中追问记忆与人性的定义。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_trip_delay_seconds",
+          "op": "ADD",
+          "value": 0.6
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_scent_of_a_woman",
+      "title": "灯火摇曳的探戈步",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_scent_of_a_woman.webp",
+      "epigraph": "就算眼前雾气浓重，踩稳节拍就能在颠簸的甲板上优雅转身。",
+      "origin_title": "《闻香识女人》",
+      "origin_creator": "马丁·布莱斯特",
+      "origin_year": "1992年",
+      "origin_country": "美国",
+      "origin_note": "阿尔·帕西诺奥斯卡封帝之作，失明上校与青年学生彼此救赎。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_arzach",
+      "title": "无声白翼掠过沙海",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_arzach.webp",
+      "epigraph": "不必多言，只凭翼尖切开风浪的方向，便知道前方自有归处。",
+      "origin_title": "《阿扎克》",
+      "origin_creator": "莫比乌斯",
+      "origin_year": "1975年",
+      "origin_country": "法国",
+      "origin_note": "无对白幻想漫画杰作，以极简线条与奇崛地貌开创欧洲科幻美学。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_asterix",
+      "title": "高卢人的神奇药锅",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_asterix.webp",
+      "epigraph": "小小营寨偏偏顶住了重重浪墙，大概全靠锅里咕嘟作响的那点劲儿。",
+      "origin_title": "《阿斯泰利克斯历险记》",
+      "origin_creator": "勒内·戈西尼 / 阿尔贝·乌德佐",
+      "origin_year": "1959年",
+      "origin_country": "法国",
+      "origin_note": "享誉欧洲的幽默冒险漫画，高卢小村借奇趣智慧对抗罗马大军。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.08
+        },
+        {
+          "target": "flood",
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_waterloo_bridge",
+      "title": "薄雾桥畔的旧护身符",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_waterloo_bridge.webp",
+      "epigraph": "灯火晕开在湿润的河雾里，一纸旧符安静地压住了夜半惊雷。",
+      "origin_title": "《魂断蓝桥》",
+      "origin_creator": "茂文·勒鲁瓦",
+      "origin_year": "1940年",
+      "origin_country": "美国",
+      "origin_note": "经典黑白爱情名片，以战时雾中邂逅与离别成为影史凄美绝唱。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_surge_trip_chance",
+          "op": "ADD",
+          "value": -0.08
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_dragon_ball",
+      "title": "聚齐七颗星光的航程",
+      "category": "film_tv",
+      "image": "res://assets/artworks/art_dragon_ball.webp",
+      "epigraph": "海图上的标记逐一亮起，攒下的每一块废料都在等那一声愿望达成。",
+      "origin_title": "《龙珠》",
+      "origin_creator": "鸟山明",
+      "origin_year": "1984年",
+      "origin_country": "日本",
+      "origin_note": "影响全球的冒险格斗漫画，从寻宝少年成长为守护世界的传奇。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_angry_birds",
+      "title": "木构防线的弹弓节奏",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_angry_birds.webp",
+      "epigraph": "算准落点与木梁受力，就能在巨浪拍下前稳稳挡住第一波撞击。",
+      "origin_title": "《愤怒的小鸟》",
+      "origin_creator": "Rovio",
+      "origin_year": "2009年",
+      "origin_country": "芬兰",
+      "origin_note": "风靡全球的物理弹射休闲游戏，以简洁力学与鲜明角色深入人心。",
+      "modifiers": [
+        {
+          "target": "hazard",
+          "stat_key": "breach_seconds",
+          "op": "ADD",
+          "value": 0.4
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_mount_and_blade_warband",
+      "title": "战团甲板上的集结号",
+      "category": "video_game",
+      "image": "res://assets/artworks/art_mount_and_blade_warband.webp",
+      "epigraph": "号角一响，船上的每位同伴都各就各位，护板与水泵齐声运转。",
+      "origin_title": "《骑马与砍杀·战团》",
+      "origin_creator": "TaleWorlds",
+      "origin_year": "2010年",
+      "origin_country": "土耳其",
+      "origin_note": "高自由度中世纪沙盒动作策略经典，以骑战与军团指挥闻名。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "ADD",
+          "value": 0.08
+        },
+        {
+          "target": "flood",
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.06
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_nude_descending_a_staircase",
+      "title": "层叠残影的步履韵律",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_nude_descending_a_staircase.webp",
+      "epigraph": "每一级楼梯都拆成连贯的几何剪影，赶路的脚步快得像拉出残影。",
+      "origin_title": "《下楼梯的裸女》",
+      "origin_creator": "马塞尔·杜尚",
+      "origin_year": "1912年",
+      "origin_country": "法国",
+      "origin_note": "融合立体主义与未来主义动势，将连续动作分解为时间序列。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.09
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_seasons_summer_mucha",
+      "title": "金穗缠绕的盛夏弧光",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_seasons_summer_mucha.webp",
+      "epigraph": "烫金的卷草与日光铺满画框，连潮湿的船舱也多了一分晴暖气息。",
+      "origin_title": "《四季·夏》",
+      "origin_creator": "阿尔丰斯·穆夏",
+      "origin_year": "1896年",
+      "origin_country": "捷克",
+      "origin_note": "新艺术运动标志性装饰画，以流畅曲线与金暖配色礼赞四季。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.09
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_gleaners",
+      "title": "低头拾穗的微光",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_gleaners.webp",
+      "epigraph": "哪怕是海浪边散落的碎木与旧钉，拾掇齐整也能垒起安稳的舱壁。",
+      "origin_title": "《拾穗者》",
+      "origin_creator": "让-弗朗索瓦·米勒",
+      "origin_year": "1857年",
+      "origin_country": "法国",
+      "origin_note": "巴比松画派写实代表作，以庄重构图赞颂田野间勤劳的身影。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_the_dream_rousseau",
+      "title": "月下丛林的静谧梦境",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_the_dream_rousseau.webp",
+      "epigraph": "奇花异叶在暗夜中轻摇，仿佛替躁动的深海铺上一层安稳梦纱。",
+      "origin_title": "《梦》",
+      "origin_creator": "亨利·卢梭",
+      "origin_year": "1910年",
+      "origin_country": "法国",
+      "origin_note": "素朴派代表杰作，将神秘热带丛林与红绒沙发并置于月色之中。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.09
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_immortal_in_splashed_ink",
+      "title": "泼墨云水间的笑意",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_immortal_in_splashed_ink.webp",
+      "epigraph": "寥寥几笔泼墨，便把船外千层风浪化作微醺时的一抹云烟。",
+      "origin_title": "《泼墨仙人图》",
+      "origin_creator": "梁楷",
+      "origin_year": "南宋",
+      "origin_country": "中国",
+      "origin_note": "中国写意人物画巅峰，以大笔泼墨传神写就逍遥自在之态。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 7
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_broadway_boogie_woogie",
+      "title": "红黄蓝格的跳动律动",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_broadway_boogie_woogie.webp",
+      "epigraph": "明快的方格如同甲板上井然有序的电路，每一道电流都踩准拍点。",
+      "origin_title": "《百老汇爵士乐》",
+      "origin_creator": "皮特·蒙德里安",
+      "origin_year": "1943年",
+      "origin_country": "荷兰",
+      "origin_note": "几何抽象晚期杰作，用跳跃的色块呼应纽约街区与爵士节奏。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "power_auto_reset_per_day",
+          "op": "ADD",
+          "value": 1
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_number_31_pollock",
+      "title": "飞溅星轨的狂澜节奏",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_number_31_pollock.webp",
+      "epigraph": "看似纵横交错的墨线，细看却稳稳托住了整张画布的张力与均衡。",
+      "origin_title": "《第31号》",
+      "origin_creator": "杰克逊·波洛克",
+      "origin_year": "1950年",
+      "origin_country": "美国",
+      "origin_note": "抽象表现主义滴画代表作，以全身动作能量编织密集视觉韵律。",
+      "modifiers": [
+        {
+          "target": "hazard",
+          "stat_key": "spawn_rate_mult",
+          "op": "MULT",
+          "value": -0.06
+        },
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "ADD",
+          "value": 0.06
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_bacchus_caravaggio",
+      "title": "暗室烛光里的琥珀杯",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_bacchus_caravaggio.webp",
+      "epigraph": "明暗交界的暖光斜照船舷，举杯之间，白昼积攒的物资又多了几分余量。",
+      "origin_title": "《酒神》",
+      "origin_creator": "米开朗基罗·梅里西·达·卡拉瓦乔",
+      "origin_year": "约1596年",
+      "origin_country": "意大利",
+      "origin_note": "巴洛克明暗对照法名作，以写实静物与鲜活神态赋予古典题材生命。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.09
+        }
+      ],
+      "enabled": true
+    },
+    {
+      "id": "art_after_closing",
+      "title": "闭馆之后",
+      "category": "classical_art",
+      "image": "res://assets/artworks/art_after_closing.webp",
+      "epigraph": "灯火暗去，潮声渐远；感谢你陪这艘方舟把每一幅画都平安送回岸边。",
+      "origin_title": "No.100 闭馆以后",
+      "origin_creator": "策制与美术指导：leichengtingyu · AI 绘制：豆龙 (ChatGPT)",
+      "origin_year": "2026年",
+      "origin_country": "幻想乡方舟特展",
+      "origin_note": "全收集典藏致敬：献给每一位在风浪与夜色间守住灯光、点亮图鉴的船长与制作协作者。闭馆之后，展厅里留下的最后一盏暖灯永远为你亮着。",
+      "modifiers": [
+        {
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "ADD",
+          "value": 0.05
+        }
+      ],
+      "is_hidden_completion_reward": true,
+      "enabled": true
+    }
+  ]
 }
