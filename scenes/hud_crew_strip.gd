@@ -18,6 +18,7 @@ const PAPER_MARGIN_PX: float = 12.0
 const TOOLTIP_FONT_SIZE: int = 13
 const UkiyoTooltipButton = preload("res://scenes/ukiyo_tooltip_button.gd")
 const CrewInfoText = preload("res://core/crew_info_text.gd")
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 
 const COLOR_DOT_WORKING: Color = Color(0.32, 0.94, 0.46, 1.0)
 const COLOR_DOT_IDLE: Color = Color(0.60, 0.65, 0.72, 0.96)
@@ -73,18 +74,12 @@ func _ready() -> void:
 		_row.add_theme_constant_override("separation", CARD_SEPARATION)
 		add_child(_row)
 
-	# 头像条空编隐藏时，编制提示仍独立可见。
+	# 头像条空编隐藏时，编制提示仍独立可见（改用浮世绘暗杉木暖框条）。
 	_slots.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_slots.add_theme_font_size_override("font_size", 14)
-	_slots.add_theme_constant_override("outline_size", 1)
-	var capsule := StyleBoxFlat.new()
-	capsule.bg_color = Color(0.03, 0.08, 0.14, 0.82)
-	capsule.set_corner_radius_all(13)
-	capsule.content_margin_left = 10
-	capsule.content_margin_right = 10
-	capsule.content_margin_top = 3
-	capsule.content_margin_bottom = 3
-	_slots.add_theme_stylebox_override("normal", capsule)
+	_slots.add_theme_font_size_override("font_size", 13)
+	UkiyoThemePack.apply_dark_label(_slots, UkiyoThemePack.PAPER_TEXT, false)
+	var slots_sb: StyleBoxTexture = UkiyoThemePack.make_cedar_bar_style(Vector4(16.0, 4.0, 16.0, 4.0), Color(0.92, 0.88, 0.82, 0.96))
+	_slots.add_theme_stylebox_override("normal", slots_sb)
 	get_parent().add_child(_slots)
 	get_parent().add_child(badges)
 	# 席位胶囊保持纯标签+MOUSE_FILTER_IGNORE（不拦截世界交互）；用同矩形的透明悬停承接层提供说明。

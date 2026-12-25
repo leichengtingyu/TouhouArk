@@ -1,6 +1,8 @@
 class_name ShipReadout
 extends Label
 
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
+
 var _physics: ShipPhysics
 var _controller: BuildController
 
@@ -15,8 +17,7 @@ func _init(physics: ShipPhysics, controller: BuildController) -> void:
 	offset_top = SandboxHud.HUD_HEIGHT
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	theme_type_variation = &"BodyLabel"
-	add_theme_constant_override("outline_size", 5)
-	add_theme_color_override("font_outline_color", Color("101d2a"))
+	UkiyoThemePack.apply_dark_label(self, UkiyoThemePack.GOOD_SAGE, false)
 	EventBus.flood_updated.connect(_refresh)
 	EventBus.build_preview_changed.connect(_preview)
 	_refresh()
@@ -52,4 +53,16 @@ func _refresh(_level := 0.0, _power := false) -> void:
 		tooltip_text += "\n%s" % p.get_support_warning()
 	elif p.has_structural_requirement():
 		tooltip_text += "\n%s" % p.get_support_stable_text()
-	modulate = Color(p.tier.color)
+	if p.tier.label == "正常":
+		modulate = Color.WHITE
+		add_theme_color_override("font_color", UkiyoThemePack.GOOD_SAGE)
+	elif p.tier.label == "警戒" or p.tier.label == "吃紧":
+		modulate = Color.WHITE
+		add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT)
+	elif p.tier.label == "沉重" or p.tier.label == "危险" or p.tier.label == "危急":
+		modulate = Color.WHITE
+		add_theme_color_override("font_color", UkiyoThemePack.WARN_CLAY)
+	else:
+		modulate = Color.WHITE
+		var raw_col: Color = Color(p.tier.color)
+		add_theme_color_override("font_color", raw_col.lerp(UkiyoThemePack.PAPER_TEXT, 0.35))

@@ -5,6 +5,7 @@ extends Control
 ## 3) 第 1 夜按事件首次触发的即时提示（破洞 / 破窗 / 跳闸-同格冲突各一条，绝不一股脑全弹）。
 ## 红线：所有面板本体 MOUSE_FILTER_IGNORE，仅按钮可点；仅新档生效（读档完全禁用）。
 
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 const OVERVIEW_STEP: String = "overview"
 const STEP_POWER: String = "day1_power"
 const STEP_DRAIN: String = "day1_drain"
@@ -147,10 +148,9 @@ func _make_small_button(text: String, node_name: String) -> Button:
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	button.custom_minimum_size = Vector2(0.0, 26.0)
+	button.custom_minimum_size = Vector2(0.0, 28.0)
 	button.add_theme_font_size_override("font_size", 13)
-	button.add_theme_color_override("font_color", Color("ffe7b0"))
-	button.add_theme_color_override("font_hover_color", Color("ffffff"))
+	UkiyoThemePack.apply_wood_button(button, 14.0, 3.0)
 	return button
 
 
@@ -168,11 +168,11 @@ func _build_overview() -> void:
 	_overview_panel.name = "TutorialOverviewPanel"
 	_overview_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overview_panel.custom_minimum_size = Vector2(840.0, 0.0)
-	_overview_panel.add_theme_stylebox_override("panel", _make_panel_style(0.96, Color(0.82, 0.70, 0.44, 0.95), 7, 18.0, 14.0))
+	UkiyoThemePack.apply_washi_panel(_overview_panel, Vector4(24.0, 18.0, 24.0, 18.0), UkiyoThemePack.WASHI_SAFE_MARGIN)
 	_overview_holder.add_child(_overview_panel)
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 10)
 	_overview_panel.add_child(box)
 	var title_row := HBoxContainer.new()
 	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -183,8 +183,8 @@ func _build_overview() -> void:
 	title.text = OVERVIEW_TITLE
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_font_size_override("font_size", 18)
-	title.add_theme_color_override("font_color", Color("e6cf96"))
+	title.add_theme_font_size_override("font_size", 20)
+	UkiyoThemePack.apply_washi_label(title, UkiyoThemePack.INK_DARK, true)
 	title_row.add_child(title)
 	_overview_skip_btn = _make_small_button("跳过教学", "TutorialSkipAllOverview")
 	_overview_skip_btn.tooltip_text = "跳过全部新手引导与第 1 夜即时提示"
@@ -196,8 +196,8 @@ func _build_overview() -> void:
 	_overview_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_overview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_overview_label.custom_minimum_size = Vector2(800.0, 0.0)
-	_overview_label.add_theme_font_size_override("font_size", 14)
-	_overview_label.add_theme_color_override("font_color", Color("e8dcc0"))
+	_overview_label.add_theme_font_size_override("font_size", 15)
+	UkiyoThemePack.apply_washi_label(_overview_label, UkiyoThemePack.INK_MID, false)
 	box.add_child(_overview_label)
 	var buttons := HBoxContainer.new()
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -205,6 +205,7 @@ func _build_overview() -> void:
 	buttons.add_theme_constant_override("separation", 8)
 	box.add_child(buttons)
 	_overview_ok_btn = _make_small_button("知道了", "TutorialOverviewOk")
+	UkiyoThemePack.apply_cinnabar_button(_overview_ok_btn, 18.0, 4.0)
 	_overview_ok_btn.tooltip_text = "关闭总览卡，继续第 1 天整备清单"
 	_overview_ok_btn.pressed.connect(dismiss_overview)
 	buttons.add_child(_overview_ok_btn)
@@ -216,11 +217,11 @@ func _build_checklist() -> void:
 	_checklist_panel.name = "TutorialChecklistPanel"
 	_checklist_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_checklist_panel.custom_minimum_size = Vector2(468.0, 0.0)
-	_checklist_panel.add_theme_stylebox_override("panel", _make_panel_style(0.88, Color(0.70, 0.59, 0.38, 0.78), 5, 10.0, 6.0))
+	UkiyoThemePack.apply_cedar_bar(_checklist_panel, Vector4(14.0, 10.0, 14.0, 10.0))
 	add_child(_checklist_panel)
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 3)
+	box.add_theme_constant_override("separation", 4)
 	_checklist_panel.add_child(box)
 	var header := HBoxContainer.new()
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -232,7 +233,7 @@ func _build_checklist() -> void:
 	_checklist_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_checklist_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_checklist_title.add_theme_font_size_override("font_size", 14)
-	_checklist_title.add_theme_color_override("font_color", Color("e6cf96"))
+	UkiyoThemePack.apply_dark_label(_checklist_title, UkiyoThemePack.GOLD_TEXT, true)
 	header.add_child(_checklist_title)
 	_checklist_skip_btn = _make_small_button("跳过教学", "TutorialSkipAllChecklist")
 	_checklist_skip_btn.tooltip_text = "跳过全部新手引导与第 1 夜即时提示"
@@ -245,7 +246,7 @@ func _build_checklist() -> void:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(446.0, 0.0)
 		label.add_theme_font_size_override("font_size", 13)
-		label.add_theme_color_override("font_color", Color("ffe7b0"))
+		UkiyoThemePack.apply_dark_label(label, UkiyoThemePack.PAPER_TEXT, false)
 		label.text = "[未] " + str(_step_texts[step])
 		box.add_child(label)
 		_checklist_step_labels[step] = label
@@ -257,11 +258,11 @@ func _build_night_panel() -> void:
 	_panel.name = "OnboardingPanel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.custom_minimum_size = Vector2(580.0, 0.0)
-	_panel.add_theme_stylebox_override("panel", _make_panel_style(0.9, Color(0.78, 0.66, 0.42, 0.85), 5, 10.0, 5.0))
+	UkiyoThemePack.apply_cedar_bar(_panel, Vector4(12.0, 8.0, 12.0, 8.0))
 	add_child(_panel)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 4)
+	row.add_theme_constant_override("separation", 6)
 	_panel.add_child(row)
 	_label = Label.new()
 	_label.name = "OnboardingLabel"
@@ -271,7 +272,7 @@ func _build_night_panel() -> void:
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.custom_minimum_size = Vector2(470.0, 0.0)
 	_label.add_theme_font_size_override("font_size", 13)
-	_label.add_theme_color_override("font_color", Color("ffe7b0"))
+	UkiyoThemePack.apply_dark_label(_label, UkiyoThemePack.GOLD_TEXT, false)
 	row.add_child(_label)
 	_night_skip_btn = _make_small_button("跳过教学", "OnboardingSkipAll")
 	_night_skip_btn.tooltip_text = "跳过全部剩余新手提示"
@@ -434,7 +435,7 @@ func _refresh_checklist_state() -> void:
 			continue
 		var done: bool = bool(_step_done.get(step, false))
 		label.text = ("[已] " if done else "[未] ") + str(_step_texts[step])
-		label.add_theme_color_override("font_color", Color(0.60, 0.64, 0.70) if done else Color("ffe7b0"))
+		label.add_theme_color_override("font_color", UkiyoThemePack.GOOD_SAGE if done else UkiyoThemePack.PAPER_TEXT)
 
 
 func _all_steps_done() -> bool:

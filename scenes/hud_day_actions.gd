@@ -1,5 +1,7 @@
 class_name HudDayActions
 extends PanelContainer
+
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 ## 白昼硬封顶行动点（AP）外挂面板（M3 Step 2b）。
 ##
 ## 职责边界：
@@ -19,6 +21,7 @@ const COLOR_NORMAL: Color = Color(0.95, 0.92, 0.85, 1.0)
 const COLOR_MUTED: Color = Color(0.75, 0.72, 0.66, 0.92)
 
 var _ap_label: Label = null
+var _ap_icon_rect: TextureRect = null
 var _salvage_button: Button = null
 var _prayer_button: Button = null
 var _dispatch_button: Button = null
@@ -50,27 +53,18 @@ func _ready() -> void:
 	offset_bottom = -78.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	var panel_sb: StyleBoxFlat = StyleBoxFlat.new()
-	panel_sb.bg_color = Color(0.11, 0.10, 0.09, 0.90)
-	panel_sb.border_color = Color(0.56, 0.47, 0.34, 0.85)
-	panel_sb.set_border_width_all(1)
-	panel_sb.set_corner_radius_all(6)
-	panel_sb.content_margin_left = 8.0
-	panel_sb.content_margin_right = 8.0
-	panel_sb.content_margin_top = 6.0
-	panel_sb.content_margin_bottom = 6.0
-	add_theme_stylebox_override("panel", panel_sb)
+	UkiyoThemePack.apply_cedar_bar(self, Vector4(14.0, 10.0, 14.0, 10.0), Color(0.92, 0.88, 0.82, 0.97), 3)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.name = "DayActionsBox"
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_theme_constant_override("separation", 4)
+	vbox.add_theme_constant_override("separation", 6)
 	add_child(vbox)
 
 	var header: HBoxContainer = HBoxContainer.new()
 	header.name = "DayActionsHeader"
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	header.add_theme_constant_override("separation", 6)
+	header.add_theme_constant_override("separation", 8)
 	vbox.add_child(header)
 
 	_ap_label = Label.new()
@@ -80,6 +74,10 @@ func _ready() -> void:
 	_ap_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ap_label.theme_type_variation = &"BodyLabel"
+	UkiyoThemePack.apply_dark_label(_ap_label, UkiyoThemePack.PAPER_TEXT, true)
+	_ap_icon_rect = UkiyoThemePack.make_icon_rect("day_ap", 18)
+	_ap_icon_rect.name = "DayApIcon"
+	header.add_child(_ap_icon_rect)
 	header.add_child(_ap_label)
 
 	_dispatch_button = _make_action_button("同伴派遣 0/1", "CrewDispatchButton", Color(0.17, 0.30, 0.34, 1.0))
@@ -113,21 +111,8 @@ func _ready() -> void:
 
 	_reception_button = _make_action_button("有客来访 · 接待访客", "VisitorReceptionButton", Color(0.46, 0.14, 0.10, 1.0))
 	_reception_button.tooltip_text = "接待来访贵宾（不消耗 AP）\n同主题两幅成展，三幅成盛展"
-	_reception_button.custom_minimum_size = Vector2(168.0, 28.0)
-	for state_name: String in ["normal", "hover", "pressed"]:
-		var r_sb: StyleBoxFlat = StyleBoxFlat.new()
-		r_sb.bg_color = Color(0.46, 0.14, 0.10, 1.0) if state_name == "normal" else (Color(0.60, 0.20, 0.13, 1.0) if state_name == "hover" else Color(0.34, 0.10, 0.07, 1.0))
-		r_sb.border_color = Color("ffd76a")
-		r_sb.set_border_width_all(2)
-		r_sb.set_corner_radius_all(5)
-		r_sb.content_margin_left = 10.0
-		r_sb.content_margin_right = 10.0
-		r_sb.content_margin_top = 3.0
-		r_sb.content_margin_bottom = 3.0
-		_reception_button.add_theme_stylebox_override(state_name, r_sb)
-	_reception_button.add_theme_color_override("font_color", Color("ffe9a8"))
-	_reception_button.add_theme_color_override("font_hover_color", Color("ffffff"))
-	_reception_button.add_theme_color_override("font_pressed_color", Color("ffe9a8"))
+	_reception_button.custom_minimum_size = Vector2(180.0, 32.0)
+	UkiyoThemePack.apply_cinnabar_button(_reception_button, 16.0, 4.0)
 	_reception_button.pressed.connect(func() -> void:
 		if not _reception_button.disabled and _reception_button.visible:
 			reception_requested.emit()
@@ -139,32 +124,15 @@ func _ready() -> void:
 	_apply_state()
 
 
-func _make_action_button(text: String, node_name: String, bg: Color) -> Button:
+func _make_action_button(text: String, node_name: String, _bg: Color) -> Button:
 	var btn: Button = Button.new()
 	btn.name = node_name
 	btn.text = text
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
-	btn.custom_minimum_size = Vector2(96.0, 24.0)
+	btn.custom_minimum_size = Vector2(104.0, 28.0)
 	btn.theme_type_variation = &"HudToolbarButton"
-	var states: Dictionary = {
-		"normal": bg,
-		"hover": bg.lightened(0.14),
-		"pressed": bg.darkened(0.15),
-		"disabled": Color(0.18, 0.18, 0.18, 0.72),
-		"focus": bg,
-	}
-	for state_name: String in states:
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.bg_color = states[state_name]
-		sb.border_color = Color(0.62, 0.54, 0.40, 0.80) if state_name != "disabled" else Color(0.35, 0.35, 0.35, 0.55)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(4)
-		sb.content_margin_left = 7.0
-		sb.content_margin_right = 7.0
-		sb.content_margin_top = 3.0
-		sb.content_margin_bottom = 3.0
-		btn.add_theme_stylebox_override(state_name, sb)
+	UkiyoThemePack.apply_wood_button(btn, 14.0, 4.0)
 	return btn
 
 
@@ -312,6 +280,10 @@ func get_dispatch_entry_text() -> String:
 
 func get_dispatch_entry_tooltip() -> String:
 	return _dispatch_button.tooltip_text if _dispatch_button != null else ""
+
+
+func get_ap_icon_rect() -> TextureRect:
+	return _ap_icon_rect
 
 
 func get_ap_text() -> String:

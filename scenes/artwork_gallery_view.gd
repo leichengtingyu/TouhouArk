@@ -1,5 +1,7 @@
 class_name ArtworkGalleryView
 extends Control
+
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 ## 5.1B 永久图鉴界面（局内模态与导航覆盖层共用）。
 ## 首轮为纯前端展示：数据仅依赖 ArtworkCardRegistry 与 ArtGalleryStore。
 ## 列表：三分类页签 + 进度「已解锁 X / 总启用数」；未解锁仅显示统一暗色问号占位，
@@ -120,8 +122,10 @@ func _build_ui() -> void:
 	top_bar.add_child(_progress_label)
 	_close_button = Button.new()
 	_close_button.name = "GalleryCloseButton"
-	_close_button.text = "返回 [Esc]"
+	_close_button.text = "返回"
 	_close_button.focus_mode = Control.FOCUS_NONE
+	UkiyoThemePack.apply_wood_button(_close_button, 14.0, 3.0)
+	UkiyoThemePack.attach_keycap(_close_button, "Esc", "right", 6.0)
 	_close_button.pressed.connect(func() -> void: close_requested.emit())
 	top_bar.add_child(_close_button)
 
@@ -188,6 +192,7 @@ func _build_ui() -> void:
 	_back_button.name = "GalleryBackButton"
 	_back_button.text = "← 返回图鉴 [Esc]"
 	_back_button.focus_mode = Control.FOCUS_NONE
+	UkiyoThemePack.apply_wood_button(_back_button, 8.0, 3.0)
 	_back_button.pressed.connect(_on_back_pressed)
 	detail_bar.add_child(_back_button)
 	var detail_spacer: Control = Control.new()
@@ -198,6 +203,7 @@ func _build_ui() -> void:
 	_preview_button.name = "GalleryPreviewButton"
 	_preview_button.text = "全屏鉴赏"
 	_preview_button.focus_mode = Control.FOCUS_NONE
+	UkiyoThemePack.apply_cinnabar_button(_preview_button, 8.0, 3.0)
 	_preview_button.pressed.connect(_on_preview_pressed)
 	detail_bar.add_child(_preview_button)
 

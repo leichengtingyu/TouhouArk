@@ -1,9 +1,11 @@
 extends CanvasLayer
+
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 ## Two-act live ark cover, sortie prep, system menu, settings and new-run confirmation.
 
 enum Page { CLOSED, COVER, TITLE, MENU, CONFIRM, GALLERY, SETTINGS }
 
-const SOLID_CURTAIN_COLOR := Color("07121cf5")
+const SOLID_CURTAIN_COLOR := Color(0.06, 0.045, 0.035, 0.94)
 const COVER_GRADIENT_LEFT := Color(0.03, 0.07, 0.11, 0.85)
 const COVER_GRADIENT_MID := Color(0.03, 0.07, 0.11, 0.58)
 const COVER_GRADIENT_RIGHT := Color(0.03, 0.07, 0.11, 0.26)
@@ -31,6 +33,7 @@ var _curtain := ColorRect.new()
 var _cover_gradient := TextureRect.new()
 var _cover_version := Label.new()
 var _content_host := MarginContainer.new()
+var _modal_frame := PanelContainer.new()
 var _box := VBoxContainer.new()
 var _heading := Label.new()
 var _details := Label.new()
@@ -58,7 +61,9 @@ var _launching := false
 
 func setup(host: Node) -> void:
 	_host = host
-	var menu: Button = host._hud._make_button("系统 [Esc]")
+	var menu: Button = host._hud._make_button("系统")
+	UkiyoThemePack.apply_wood_button(menu, 12.0, 2.0)
+	UkiyoThemePack.attach_keycap(menu, "Esc", "right", 6.0)
 	host._hud._row.add_child(menu)
 	menu.pressed.connect(show_menu)
 	layer = 110
@@ -92,17 +97,23 @@ func setup(host: Node) -> void:
 	_curtain.add_child(_cover_version)
 	_content_host.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_curtain.add_child(_content_host)
-	_content_host.add_child(_box)
+	_modal_frame.name = "NavModalFrame"
+	_modal_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_content_host.add_child(_modal_frame)
+	_modal_frame.add_child(_box)
 	_box.custom_minimum_size.x = 340
 	_box.add_theme_constant_override("separation", 12)
 	for label: Label in [_heading, _details, _status]:
 		_box.add_child(label)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_heading.theme_type_variation = &"HeadingLabel"
-	_status.modulate = Color("ffd39b")
+	UkiyoThemePack.apply_dark_label(_heading, UkiyoThemePack.GOLD_TEXT, true)
+	UkiyoThemePack.apply_dark_label(_details, UkiyoThemePack.PAPER_TEXT, false)
+	UkiyoThemePack.apply_dark_label(_status, UkiyoThemePack.GOLD_TEXT, false)
 	_box.add_child(_captain_picker)
 	var picker_label := Label.new()
 	picker_label.text = "选择船长"
+	UkiyoThemePack.apply_dark_label(picker_label, UkiyoThemePack.GOLD_TEXT, true)
 	_captain_picker.add_child(picker_label)
 	_captain_scroll.name = "CaptainScroll"
 	_captain_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -115,16 +126,7 @@ func setup(host: Node) -> void:
 	get_viewport().size_changed.connect(_layout_captain_choices)
 	_difficulty_card = PanelContainer.new()
 	_difficulty_card.name = "DifficultyCard"
-	var dcard_sb := StyleBoxFlat.new()
-	dcard_sb.bg_color = Color(0.14, 0.11, 0.07, 0.94)
-	dcard_sb.border_color = Color("e8c982")
-	dcard_sb.set_border_width_all(2)
-	dcard_sb.set_corner_radius_all(6)
-	dcard_sb.content_margin_left = 10.0
-	dcard_sb.content_margin_right = 10.0
-	dcard_sb.content_margin_top = 5.0
-	dcard_sb.content_margin_bottom = 5.0
-	_difficulty_card.add_theme_stylebox_override("panel", dcard_sb)
+	UkiyoThemePack.apply_cedar_bar(_difficulty_card, Vector4(12.0, 7.0, 12.0, 7.0))
 	_box.add_child(_difficulty_card)
 	var dcard_vb := VBoxContainer.new()
 	dcard_vb.add_theme_constant_override("separation", 4)
@@ -201,21 +203,12 @@ func _make_cover_gradient() -> GradientTexture2D:
 
 func _setup_prep_preview() -> void:
 	_prep_preview.name = "PrepPreview"
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.08, 0.12, 0.18, 0.88)
-	style.border_color = Color("b69c6a")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.content_margin_left = 10
-	style.content_margin_right = 10
-	style.content_margin_top = 4
-	style.content_margin_bottom = 4
-	_prep_preview.add_theme_stylebox_override("panel", style)
+	UkiyoThemePack.apply_cedar_bar(_prep_preview, Vector4(12.0, 6.0, 12.0, 6.0))
 	_preview_label.name = "PrepPreviewLabel"
 	_preview_label.set_text_variation(&"BodyLabel")
 	_preview_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_preview_label.add_theme_color_override("default_color", Color("ece2cb"))
+	_preview_label.add_theme_color_override("default_color", UkiyoThemePack.PAPER_TEXT)
 	_prep_preview.add_child(_preview_label)
 	_box.add_child(_prep_preview)
 	_prep_preview.hide()
@@ -368,9 +361,9 @@ func _build_captain_choices() -> void:
 	if not registry.get_card(_picked_captain).get("playable_captain", false):
 		_picked_captain = _host._crew.get_default_captain_card().get("id", &"")
 	var group := ButtonGroup.new()
-	var normal_style := _make_card_style(Color(0.10, 0.15, 0.22, 0.90), Color(0.47, 0.56, 0.67, 0.85), 1)
-	var hover_style := _make_card_style(Color(0.15, 0.22, 0.31, 0.95), Color("d5b473"), 2)
-	var pressed_style := _make_card_style(Color(0.21, 0.27, 0.37, 0.98), Color("f0c970"), 2)
+	var normal_style := _make_card_style(Color(0.18, 0.13, 0.09, 0.94), Color("9e7d4a"), 1)
+	var hover_style := _make_card_style(Color(0.28, 0.20, 0.13, 0.97), Color("d8b46c"), 2)
+	var pressed_style := _make_card_style(Color(0.36, 0.24, 0.14, 0.99), Color("f5c96b"), 2)
 	for card: Dictionary in registry.get_playable_captain_cards():
 		var choice: Button = UkiyoTooltipButton.new()
 		choice.name = "Captain_" + String(card.id)
@@ -957,6 +950,9 @@ func _apply_layout_for_page(page: Page) -> void:
 		_content_host.add_theme_constant_override("margin_top", 48)
 		_content_host.add_theme_constant_override("margin_bottom", 56)
 		_box.add_theme_constant_override("separation", 12)
+		_modal_frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		_modal_frame.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_modal_frame.size_flags_vertical = Control.SIZE_SHRINK_END
 		_box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		_box.size_flags_vertical = Control.SIZE_SHRINK_END
 		_box.custom_minimum_size.x = 280
@@ -972,6 +968,9 @@ func _apply_layout_for_page(page: Page) -> void:
 		_content_host.add_theme_constant_override("margin_top", 6)
 		_content_host.add_theme_constant_override("margin_bottom", 6)
 		_box.add_theme_constant_override("separation", 6)
+		_modal_frame.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+		_modal_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_modal_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_box.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_box.custom_minimum_size.x = 340
@@ -984,6 +983,9 @@ func _apply_layout_for_page(page: Page) -> void:
 		for label: Label in [_heading, _details, _status]:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
+		UkiyoThemePack.apply_cedar_panel(_modal_frame, Vector4(28.0, 24.0, 28.0, 24.0), 36.0)
+		_modal_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_modal_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		_content_host.add_theme_constant_override("margin_left", 16)
 		_content_host.add_theme_constant_override("margin_right", 16)
 		_content_host.add_theme_constant_override("margin_top", 16)
@@ -1120,6 +1122,7 @@ func _button(caption: String, action: Callable, disabled: bool = false) -> Butto
 	button.text = caption
 	button.disabled = disabled
 	button.custom_minimum_size.y = 34
+	UkiyoThemePack.apply_wood_button(button, 16.0, 4.0)
 	button.pressed.connect(action)
 	_actions.add_child(button)
 	return button

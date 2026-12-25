@@ -88,7 +88,11 @@ func _test_group_d_dispatch_config_and_scaling() -> void:
 	d.begin_day(5)
 	_check("D: D5 salvage preview scaled", int(d.get_station_preview(&"", CrewDispatchSystem.STATION_SALVAGE).get("reward_scrap", 0)) == roundi(5.0 * 1.4))
 	d.begin_day(9)
-	_check("D: D9 investigation preview scaled", int(d.get_station_preview(&"", CrewDispatchSystem.STATION_INVESTIGATION).get("reward_scrap", 0)) == roundi(5.0 * 1.8))
+	var inv_pv: Dictionary = d.get_station_preview(&"", CrewDispatchSystem.STATION_INVESTIGATION)
+	_check("D: D9 investigation preview scaled range",
+		int(inv_pv.get("reward_scrap_min", 0)) == roundi(3.0 * 1.8)
+		and int(inv_pv.get("reward_scrap_max", 0)) == roundi(8.0 * 1.8)
+		and str(inv_pv.get("reward_text", "")).contains("波动废料 %d–%d" % [roundi(3.0 * 1.8), roundi(8.0 * 1.8)]))
 	eco.free()
 
 

@@ -655,11 +655,17 @@ func _test_d_events_dispatch_story() -> void:
 		str(snap.get("body_text", snap.get("body", ""))) == str(orig.get("body_text", orig.get("body", ""))))
 	var opts: Array = snap.get("options", []) as Array
 	_check("D: snapshot has exactly 1 confirm option", opts.size() == 1)
+	var inv_scrap: int = int(res.get("scrap", -1))
+	var inv_rolled: int = int(res.get("rolled_scrap", -1))
+	var inv_lo: int = int(res.get("scrap_min", -1))
+	var inv_hi: int = int(res.get("scrap_max", -1))
+	var inv_buff_label: String = str(res.get("buff_label", ""))
 	if opts.size() == 1:
 		var opt: Dictionary = opts[0] as Dictionary
 		_check("D: confirm option id dispatch_confirm", str(opt.get("id", "")) == "dispatch_confirm")
-		_check("D: confirm label is light story reward",
-			str(opt.get("label", "")) == "记下这段见闻（废料 +7）")
+		_check("D: confirm label reflects rolled investigation reward in range",
+			inv_rolled >= inv_lo and inv_rolled <= inv_hi
+			and str(opt.get("label", "")) == "记下这段见闻（废料 +%d）" % inv_scrap)
 		_check("D: confirm option has no implementation hint",
 			str(opt.get("effect_hint", "")).strip_edges() == "")
 		_check("D: confirm option has no effects", (opt.get("effects", []) as Array).is_empty())
@@ -682,15 +688,17 @@ func _test_d_events_dispatch_story() -> void:
 	var confirm_btn: Button = modal.get_option_button(&"dispatch_confirm")
 	_check("D: modal confirm button exists", confirm_btn != null)
 	_check("D: modal confirm button uses natural copy", confirm_btn != null
-		and confirm_btn.text == "记下这段见闻（废料 +7）")
+		and confirm_btn.text == "记下这段见闻（废料 +%d）" % inv_scrap)
+	_check("D: modal reward summary contains scrap and buff",
+		inv_buff_label == "" or str(modal.get_dispatch_reward_text()).contains(inv_buff_label))
 	_check("D: modal has one option button", modal.get_option_button_count() == 1)
 	var cb = confirm_btn
 	if cb != null:
 		cb.pressed.emit()
-	_check("D: confirm grants scrap +7", g._economy.get_scrap() == before_scrap + 7)
+	_check("D: confirm grants rolled scrap", g._economy.get_scrap() == before_scrap + inv_scrap)
 	_check("D: modal closed after confirm", not events.is_modal_open() and not modal.is_modal_visible())
 	_check("D: double confirm does nothing",
-		not events.resolve_option(&"dispatch_confirm") and g._economy.get_scrap() == before_scrap + 7)
+		not events.resolve_option(&"dispatch_confirm") and g._economy.get_scrap() == before_scrap + inv_scrap)
 	_check("D: original card high rewards not executed", events.get_flags() == before_flags
 		and g._crew.get_companion_count() == before_crew_count)
 	_check("D: auto popups still untouched after confirm", int(events.get_auto_popups_today()) == before_auto)
@@ -732,9 +740,16 @@ func _test_d_events_dispatch_story() -> void:
 	var fb_res: Dictionary = d_fb.try_dispatch(ids_fb[0], CrewDispatchSystem.STATION_INVESTIGATION)
 	_check("D: exhausted pool falls back ok", bool(fb_res.get("ok", false)) and bool(fb_res.get("fallback", false)))
 	_check("D: fallback does not open event", not bool(fb_res.get("opened_event", true)) and not ev_fb.is_modal_open())
-	_check("D: fallback message exact",
-		str(fb_res.get("message", "")) == "今日海面平静，同伴只带回了一些零散材料。废料 +5 · 名作保底 +1。")
-	_check("D: fallback grants scrap 5 immediately", g_fb._economy.get_scrap() == scrap_fb + 5)
+	var fb_scrap: int = int(fb_res.get("scrap", -1))
+	var fb_rolled: int = int(fb_res.get("rolled_scrap", -1))
+	var fb_lo: int = int(fb_res.get("scrap_min", -1))
+	var fb_hi: int = int(fb_res.get("scrap_max", -1))
+	var fb_buff_label: String = str(fb_res.get("buff_label", ""))
+	_check("D: fallback message contains rolled range reward",
+		fb_rolled >= fb_lo and fb_rolled <= fb_hi
+		and str(fb_res.get("message", "")).contains("废料 +%d" % fb_scrap)
+		and (fb_buff_label == "" or str(fb_res.get("message", "")).contains("异闻增益：" + fb_buff_label)))
+	_check("D: fallback grants rolled scrap immediately", g_fb._economy.get_scrap() == scrap_fb + fb_scrap)
 	_check("D: fallback recorded assignment", d_fb.is_dispatched(ids_fb[0]))
 	await _free_game(g_fb)
 	await _free_game(g)
@@ -1582,7 +1597,9 @@ func _test_h_one_resolution(res: Vector2i, narrow: bool) -> void:
 			and int(g._cycle.phase) == int(GameCycle.Phase.DAY))
 		var cb2: Button = modal.get_option_button(&"dispatch_confirm")
 		if cb2 != null:
-			_check("H %s: story confirm natural copy" % tag, cb2.text == "记下这段见闻（废料 +5）")
+			var scrap_pat := RegEx.new()
+			scrap_pat.compile("^记下这段见闻（废料 \\+\\d+）$")
+			_check("H %s: story confirm natural copy" % tag, scrap_pat.search(cb2.text) != null)
 			cb2.pressed.emit()
 		await get_tree().process_frame
 		_check("H %s: modal closed after confirm" % tag, not g._event_system.is_modal_open()

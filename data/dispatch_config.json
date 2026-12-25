@@ -3,9 +3,18 @@
   "max_slots": 3,
   "max_per_companion": 1,
   "slot_steps": [
-    {"min_companions": 1, "slots": 1},
-    {"min_companions": 3, "slots": 2},
-    {"min_companions": 5, "slots": 3}
+    {
+      "min_companions": 1,
+      "slots": 1
+    },
+    {
+      "min_companions": 3,
+      "slots": 2
+    },
+    {
+      "min_companions": 5,
+      "slots": 3
+    }
   ],
   "stations": [
     {
@@ -15,8 +24,15 @@
       "daily_limit": 1,
       "base_scrap": 5,
       "fit_scrap": 8,
-      "fit_tags": ["water_affinity"],
-      "fit_traits": ["compartment_pump_aura", "dry_work_bonus", "flood_wade_immunity", "repair_streak_haste"],
+      "fit_tags": [
+        "water_affinity"
+      ],
+      "fit_traits": [
+        "compartment_pump_aura",
+        "dry_work_bonus",
+        "flood_wade_immunity",
+        "repair_streak_haste"
+      ],
       "description": "派同伴到海面打捞漂流物：废料 +5，契合 +8（随航程天数阶梯放大）。"
     },
     {
@@ -28,7 +44,10 @@
       "fit_jade_chance": 0.35,
       "jade_amount": 1,
       "miss_scrap": 4,
-      "fit_tags": ["shrine_miko", "youkai_mountain"],
+      "fit_tags": [
+        "shrine_miko",
+        "youkai_mountain"
+      ],
       "fit_traits": [],
       "description": "派同伴前往神社奉纳：25% 得 1 奉纳玉（契合 35%），未得玉 +4 废料。"
     },
@@ -37,14 +56,103 @@
       "name": "异闻探查",
       "short_name": "探",
       "daily_limit": 1,
-      "source_pools": ["day_start"],
+      "source_pools": [
+        "day_start"
+      ],
       "story_scrap": 5,
       "fit_story_scrap": 7,
       "fallback_scrap": 5,
       "fit_pity_boost": 1,
-      "fit_tags": ["scarlet_library", "three_witches", "chireiden", "eientei"],
-      "fit_traits": ["crisis_surge"],
-      "description": "派同伴探查今日异闻：带回一段轻量见闻并 +5 废料（契合 +7 且名作保底 +1）；无见闻时 +5 废料兜底。"
+      "scrap_min": 3,
+      "scrap_max": 8,
+      "fit_scrap_min": 5,
+      "fit_scrap_max": 11,
+      "investigation_buff_pool": [
+        {
+          "id": "pump_boost",
+          "label": "今夜排水效率 +12%",
+          "fit_label": "今夜排水效率 +18%",
+          "effect_type": "temp_modifier",
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "ADD",
+          "base_value": 0.12,
+          "fit_value": 0.18,
+          "duration_days": 1,
+          "weight": 1.0
+        },
+        {
+          "id": "repair_haste",
+          "label": "今夜修补耗时 -0.25s",
+          "fit_label": "今夜修补耗时 -0.40s",
+          "effect_type": "temp_modifier",
+          "target": "hazard",
+          "stat_key": "repair_seconds",
+          "op": "ADD",
+          "base_value": -0.25,
+          "fit_value": -0.4,
+          "duration_days": 1,
+          "weight": 1.0
+        },
+        {
+          "id": "breaker_guard",
+          "label": "今夜跳闸阈值 +10%",
+          "fit_label": "今夜跳闸阈值 +15%",
+          "effect_type": "temp_modifier",
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "base_value": 10.0,
+          "fit_value": 15.0,
+          "duration_days": 1,
+          "weight": 1.0
+        },
+        {
+          "id": "crew_nimble",
+          "label": "今夜全员移速 +10%",
+          "fit_label": "今夜全员移速 +15%",
+          "effect_type": "temp_modifier",
+          "target": "flood",
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "base_value": 0.1,
+          "fit_value": 0.15,
+          "duration_days": 1,
+          "weight": 1.0
+        },
+        {
+          "id": "hull_patch",
+          "label": "船体 +1（满血转废料 +4）",
+          "fit_label": "船体 +1（满血转废料 +6）",
+          "effect_type": "hull_patch",
+          "base_value": 1,
+          "fit_value": 1,
+          "overflow_scrap": 4,
+          "fit_overflow_scrap": 6,
+          "duration_days": 1,
+          "weight": 1.0
+        },
+        {
+          "id": "art_clue",
+          "label": "名作打捞保底 +1",
+          "fit_label": "名作打捞保底 +2",
+          "effect_type": "artwork_pity",
+          "base_value": 1,
+          "fit_value": 2,
+          "duration_days": 1,
+          "weight": 1.0
+        }
+      ],
+      "fit_tags": [
+        "scarlet_library",
+        "three_witches",
+        "chireiden",
+        "eientei"
+      ],
+      "fit_traits": [
+        "crisis_surge"
+      ],
+      "description": "派同伴探查今日异闻：带回轻量见闻、波动废料（普通 3–8 / 契合 5–11，随天数阶梯折算）与 1 项随机今夜增益。"
     }
   ]
 }

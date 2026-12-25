@@ -1,5 +1,7 @@
 class_name SandboxHud
 extends CanvasLayer
+
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 ## 顶部 HUD：天数 / 阶段 / 倒计时 / 当前选中方块 / 船体 / 状态栏 / 废料 / M2 建造工具栏。
 ##
 ## 只读展示 + 工具栏按钮，不直接改网格数据；阶段切换走 GameCycle.force_next_phase()。
@@ -16,8 +18,8 @@ const ROW_SEPARATION: int = 10
 const TOOLBAR_SEPARATION: int = 5
 const ROW_SIDE_MARGIN: float = 4.0
 ## 按钮样式盒的内容内边距：默认主题的左右边距太宽，会把最右侧按钮挤出视口。
-const BUTTON_MARGIN_X: float = 5.0
-const BUTTON_MARGIN_Y: float = 1.0
+const BUTTON_MARGIN_X: float = 8.0
+const BUTTON_MARGIN_Y: float = 2.0
 const HUD_PAPER_KEY: String = "hud_panel_paper"
 const HUD_PAPER_MARGIN_PX: float = 22.0
 const HUD_ICON_SIZE: int = 18
@@ -74,9 +76,9 @@ const MOVE_ACTIVE_BG_PRESSED: Color = Color("22625f")
 const MOVE_ACTIVE_BORDER: Color = Color("7fe3e0")
 ## 第 19 棒：逻辑窄宽紧凑策略 — 逐级压间距/内边距/图标，仍不足再压缩结构工具文案（短名 + 快捷键）。
 const TOOLBAR_COMPACT_SEP: int = 3
-const TOOLBAR_COMPACT_MARGIN_X: float = 3.0
+const TOOLBAR_COMPACT_MARGIN_X: float = 5.0
 const TOOLBAR_TIGHT_SEP: int = 2
-const TOOLBAR_TIGHT_MARGIN_X: float = 2.0
+const TOOLBAR_TIGHT_MARGIN_X: float = 4.0
 ## M2 Step 2 水电警示横幅（跳闸 / 过载保护缓冲）。
 const ALERT_HEIGHT: float = 20.0
 const ALERT_FONT_SIZE: int = 12
@@ -188,6 +190,7 @@ var _move_preview_state: int = BuildController.PreviewState.OK
 var _furniture_quote_specs: Dictionary = {}
 var _raw_furniture_entries: Dictionary = {}
 var _procedural_icons: Dictionary = {}
+var _ukiyoe_resource_icons: Dictionary = {}
 ## 独立 UI 图例贴图缓存（按路径缓存；不写入 _hud_icons，不参与 10 枚 HUD 图标计数）。
 var _ui_icon_overrides: Dictionary = {}
 var _last_quote_signature: String = ""
@@ -314,33 +317,34 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 
 	_row = HBoxContainer.new()
 	_row.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_row.offset_bottom = HUD_HEIGHT - 2.0
-	_row.offset_left = ROW_SIDE_MARGIN
-	_row.offset_right = -ROW_SIDE_MARGIN
-	_row.offset_top = 2.0
+	_row.offset_bottom = HUD_HEIGHT
+	_row.offset_left = 12.0
+	_row.offset_right = -12.0
+	_row.offset_top = 4.0
 	_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_row.add_theme_constant_override("separation", ROW_SEPARATION)
 	_panel.add_child(_row)
 
-	_day_label = _make_label("第 1 天")
-	_phase_label = _make_label("白昼")
-	_timer_label = _make_label("倒计时 -- s")
-	_selection_label = _make_label("选中：无")
-	_hull_label = _make_label("船体 --")
-	_scrap_label = _make_label("废料 --")
-	_spirit_jade_label = _make_label("奉纳玉 0")
+	_day_label = _make_label("第 1 天", true, UkiyoThemePack.PAPER_TEXT)
+	_phase_label = _make_label("白昼", true, UkiyoThemePack.GOLD_TEXT)
+	_timer_label = _make_label("倒计时 -- s", false, UkiyoThemePack.MUTED_SAND)
+	_selection_label = _make_label("选中：无", false, UkiyoThemePack.MUTED_SAND)
+	_hull_label = _make_label("船体 --", true, UkiyoThemePack.PAPER_TEXT)
+	_scrap_label = _make_label("废料 --", true, UkiyoThemePack.GOLD_TEXT)
+	_spirit_jade_label = _make_label("奉纳玉 0", true, UkiyoThemePack.GOLD_TEXT)
 	_spirit_jade_label.name = "SpiritJadeLabel"
-	_spirit_jade_label.add_theme_color_override("font_color", Color(0.72, 0.94, 0.96))
 	_row.add_child(_day_label)
 	_row.add_child(_phase_label)
 	_row.add_child(_timer_label)
 	_panel.add_child(_selection_label)
-	_selection_label.position = Vector2(8, HUD_HEIGHT)
-	_row.add_child(_wrap_label_with_icon(_hull_label, "hud_icon_hull"))
+	_selection_label.position = Vector2(14.0, HUD_HEIGHT - 1.0)
+	_selection_label.size = Vector2(360.0, 21.0)
+	_selection_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_row.add_child(_wrap_label_with_ukiyoe_icon(_hull_label, "hull_ap", "hud_icon_hull"))
 
 	# 状态栏吃掉剩余宽度并开启裁剪：再长的提示也不会把右侧按钮挤出屏幕。
 	# 2a-hotfix：最小宽度归零 + 省略号截断，文本严格收束在「指令」胶囊左边界之前。
-	_status_label = _make_label("")
+	_status_label = _make_label("", false, UkiyoThemePack.PAPER_TEXT)
 	_status_label.name = "StatusLabel"
 	_status_label.clip_text = true
 	_status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -348,30 +352,34 @@ func setup(catalog: Dictionary, cycle: GameCycle) -> void:
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_row.add_child(_status_label)
 
-	_crew_stance_button = _make_button("指令[%s]: 自主协防" % CrewSystem.STANCE_CYCLE_KEY_LABEL, "hud_icon_crew_stance", HUD_ICON_SIZE)
+	_crew_stance_button = _make_button("指令: 自主协防", "hud_icon_crew_stance", HUD_ICON_SIZE)
 	_crew_stance_button.name = "CrewStanceCapsule"
 	_crew_stance_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_crew_stance_button.tooltip_text = "点击或按 %s 键循环切换船员协同指令（自主协防 / 全力抢修 / 专职排水）" % CrewSystem.STANCE_CYCLE_KEY_LABEL
 	_crew_stance_button.pressed.connect(func() -> void: EventBus.crew_stance_cycle_requested.emit())
+	UkiyoThemePack.attach_keycap(_crew_stance_button, CrewSystem.STANCE_CYCLE_KEY_LABEL, "right", 6.0)
 	_row.add_child(_crew_stance_button)
 	_refresh_crew_stance_capsule()
 
-	_row.add_child(_wrap_label_with_icon(_scrap_label, "hud_icon_scrap"))
-	_row.add_child(_spirit_jade_label)
+	_row.add_child(_wrap_label_with_ukiyoe_icon(_scrap_label, "scrap", "hud_icon_scrap"))
+	_row.add_child(_wrap_label_with_ukiyoe_icon(_spirit_jade_label, "spirit_jade"))
 
 	_gameplay_guide_button = _make_button("? 图解")
 	_gameplay_guide_button.name = "GameplayGuideButton"
 	_gameplay_guide_button.tooltip_text = "玩法图解：一页速查昼夜与胜负、船体结构、供电排水与常用按键（Esc 关闭）"
+	UkiyoThemePack.apply_wood_button(_gameplay_guide_button, 18.0, 2.0)
 	_gameplay_guide_button.pressed.connect(toggle_gameplay_guide)
 	_row.add_child(_gameplay_guide_button)
 
 	_timer_toggle_button = _make_button(_day_timer_text())
+	UkiyoThemePack.apply_wood_button(_timer_toggle_button, 12.0, 2.0)
 	_timer_toggle_button.pressed.connect(_on_toggle_day_timer)
 	_row.add_child(_timer_toggle_button)
 
 	_artwork_gallery_button = _make_button("名作图鉴")
 	_artwork_gallery_button.name = "ArtworkGalleryButton"
 	_artwork_gallery_button.tooltip_text = "查看已发现与未发现的名作收藏"
+	UkiyoThemePack.apply_wood_button(_artwork_gallery_button, 18.0, 2.0)
 	_artwork_gallery_button.pressed.connect(func() -> void: artwork_gallery_requested.emit())
 	_row.add_child(_artwork_gallery_button)
 
@@ -509,7 +517,11 @@ func _refresh_quote_labels_only() -> void:
 		if fbtn != null:
 			var fquoted: int = _quote_cost(int(fspec.get("base", 0)))
 			var fstate: String = _normal_furniture_state_text(bid_key as StringName, fspec, fquoted)
-			fbtn.text = "%s · %s%d" % [fstate, str(fspec.get("prefix", "")), fquoted]
+			var disp_name: String = str(fspec.get("short_title", ""))
+			if disp_name != "":
+				fbtn.text = "%s\n%s\n%d 废料" % [disp_name, fstate, fquoted]
+			else:
+				fbtn.text = "%s · %s%d" % [fstate, str(fspec.get("prefix", "")), fquoted]
 	for bid_var: Variant in _special_furniture_meta.keys():
 		var meta: Dictionary = _special_furniture_meta[bid_var] as Dictionary
 		if not meta.has("scrap_base"):
@@ -719,10 +731,11 @@ func enable_m2(config: Dictionary) -> void:
 		if not definition.short_name.is_empty():
 			name_text = definition.short_name
 		var furniture_cost: int = ConfigLoader.get_int(furniture_costs, str(block_id), 0)
-		var label_prefix: String = "[%d] %s · " % [index + 1, name_text]
+		var label_prefix: String = "%s · " % name_text
 		var raw_entry: Dictionary = _raw_furniture_entries.get(block_id, {}) as Dictionary
 		var spec: Dictionary = {
 			"prefix": label_prefix,
+			"short_title": name_text,
 			"base": furniture_cost,
 			"block_id": block_id,
 			"max_per_ship": maxi(int(raw_entry.get("max_per_ship", raw_entry.get("max_count", 0))), 0),
@@ -732,19 +745,21 @@ func enable_m2(config: Dictionary) -> void:
 		_furniture_quote_specs[block_id] = spec
 		var quoted: int = _quote_cost(furniture_cost)
 		var state_text: String = _normal_furniture_state_text(block_id, spec, quoted)
-		var button: Button = _make_button("%s · %s%d" % [state_text, label_prefix, quoted], "", 26)
+		var button: Button = _make_button("%s\n%s\n%d 废料" % [name_text, state_text, quoted], "", 48)
 		button.name = "Furniture_%s" % str(block_id)
 		button.mouse_filter = Control.MOUSE_FILTER_STOP
-		var icon_tex: Texture2D = _resolve_block_icon(definition, block_id, 26)
+		button.set_meta("ukiyoe_build_card", true)
+		var icon_tex: Texture2D = _resolve_block_icon(definition, block_id, 48)
 		if icon_tex != null:
 			button.icon = icon_tex
 			button.expand_icon = true
-			button.add_theme_constant_override("icon_max_width", 26)
-			button.add_theme_constant_override("h_separation", 4)
+			button.set_meta("icon_tex_path", icon_tex.resource_path)
 		var tip_lines := PackedStringArray([definition.build_tooltip_text()])
 		tip_lines.append("花费：%d 废料" % furniture_cost)
 		tip_lines.append("左侧【能源与家具】 · 数字键 %d 快速选中" % (index + 1))
 		button.tooltip_text = "\n".join(tip_lines)
+		if index < BuildController.SELECTION_KEYS.size():
+			UkiyoThemePack.attach_keycap(button, str(index + 1), "top_right", 6.0)
 		button.pressed.connect(func() -> void:
 			EventBus.block_selection_requested.emit(block_id)
 			set_build_tab("normal"))
@@ -752,39 +767,40 @@ func enable_m2(config: Dictionary) -> void:
 		_panel_category[block_id] = "energy"
 		_panel_group[block_id] = _classify_energy_group(block_id, definition, raw_entry)
 
-	# 底部栏只保留船体骨架与编辑工具；每个按钮均带图标与直白悬停说明。
+	# 底部栏只保留船体骨架与编辑工具；实体键帽已挂于按钮左侧，按钮文字不再重复写快捷键。
 	var key_labels: Array = BuildController.TOOL_KEY_LABELS
 	var cost_partition: int = int(build.get("build_partition", 3))
 	var cost_cantilever: int = ConfigLoader.get_int(build, "build_cantilever", 4)
-	_add_quoted_tool_button("扩建", "起·%s" % key_labels[0], cost_expand, BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
-	_tool_buttons[BuildController.BuildMode.EXPAND_DECK].tooltip_text = "扩建：扩大甲板列数，同时解锁更多空余船员席位（起价 %d 废料）" % cost_expand
-	_add_quoted_tool_button("梯子", "·%s" % key_labels[1], cost_ladder, BuildController.BuildMode.BUILD_LADDER, "hud_icon_ladder")
-	_tool_buttons[BuildController.BuildMode.BUILD_LADDER].tooltip_text = "梯子：连接上下楼层的垂直通道，供主角与同伴攀爬通行（%d 废料）" % cost_ladder
-	_add_quoted_tool_button("上层", "起·%s" % key_labels[2], cost_upper, BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
-	_tool_buttons[BuildController.BuildMode.BUILD_UPPER].tooltip_text = "上层：在现有甲板之上加盖新一层舱室，扩展布局空间（起价 %d 废料）" % cost_upper
-	_add_tool_button("楼板·%s" % key_labels[3], BuildController.BuildMode.TOGGLE_FLOOR, "hud_icon_floor")
-	_tool_buttons[BuildController.BuildMode.TOGGLE_FLOOR].tooltip_text = "楼板：拆开或补回上下舱之间的楼板，决定垂直通行与积水阻隔（免费切换）"
-	_tool_full_texts[BuildController.BuildMode.TOGGLE_FLOOR] = "楼板·%s" % key_labels[3]
-	_tool_compact_texts[BuildController.BuildMode.TOGGLE_FLOOR] = "楼板·%s" % key_labels[3]
-	_add_quoted_tool_button("薄墙", "·%s" % key_labels[5], cost_partition, BuildController.BuildMode.BUILD_PARTITION, "tool_partition")
-	_tool_buttons[BuildController.BuildMode.BUILD_PARTITION].tooltip_text = "薄墙：隔出水密分舱，限制单侧积水蔓延；人可通行，水不通过（%d 废料）" % cost_partition
-	_add_quoted_tool_button("平台", "·%s" % key_labels[4], cost_platform, BuildController.BuildMode.BUILD_PLATFORM, "tool_platform")
-	_tool_buttons[BuildController.BuildMode.BUILD_PLATFORM].tooltip_text = "平台：在舱内架设高架平台，供角色站立与通行（%d 废料）；轻型 1×1 设施可放在平台上" % cost_platform
-	_add_quoted_tool_button("挑台", "·%s" % key_labels[7], cost_cantilever, BuildController.BuildMode.CANTILEVER, "tool_cantilever")
-	_tool_buttons[BuildController.BuildMode.CANTILEVER].tooltip_text = "挑台：从船体外缘向外挑出的悬空甲板，不占室内分舱（%d 废料）" % cost_cantilever
-	_undo_button = _make_button("撤销 [Ctrl+Z]", "hud_icon_undo", HUD_TOOLBAR_ICON_SIZE)
+	_add_quoted_tool_button("扩建", "起", cost_expand, BuildController.BuildMode.EXPAND_DECK, "hud_icon_floor")
+	_tool_buttons[BuildController.BuildMode.EXPAND_DECK].tooltip_text = "扩建 [%s]：扩大甲板列数，同时解锁更多空余船员席位（起价 %d 废料）" % [key_labels[0], cost_expand]
+	_add_quoted_tool_button("梯子", "", cost_ladder, BuildController.BuildMode.BUILD_LADDER, "hud_icon_ladder")
+	_tool_buttons[BuildController.BuildMode.BUILD_LADDER].tooltip_text = "梯子 [%s]：连接上下楼层的垂直通道，供主角与同伴攀爬通行（%d 废料）" % [key_labels[1], cost_ladder]
+	_add_quoted_tool_button("上层", "起", cost_upper, BuildController.BuildMode.BUILD_UPPER, "hud_icon_window")
+	_tool_buttons[BuildController.BuildMode.BUILD_UPPER].tooltip_text = "上层 [%s]：在现有甲板之上加盖新一层舱室，扩展布局空间（起价 %d 废料）" % [key_labels[2], cost_upper]
+	_add_tool_button("楼板", BuildController.BuildMode.TOGGLE_FLOOR, "hud_icon_floor")
+	_tool_buttons[BuildController.BuildMode.TOGGLE_FLOOR].tooltip_text = "楼板 [%s]：拆开或补回上下舱之间的楼板，决定垂直通行与积水阻隔（免费切换）" % key_labels[3]
+	_tool_full_texts[BuildController.BuildMode.TOGGLE_FLOOR] = "楼板"
+	_tool_compact_texts[BuildController.BuildMode.TOGGLE_FLOOR] = "楼板"
+	_add_quoted_tool_button("薄墙", "", cost_partition, BuildController.BuildMode.BUILD_PARTITION, "tool_partition")
+	_tool_buttons[BuildController.BuildMode.BUILD_PARTITION].tooltip_text = "薄墙 [%s]：隔出水密分舱，限制单侧积水蔓延；人可通行，水不通过（%d 废料）" % [key_labels[5], cost_partition]
+	_add_quoted_tool_button("平台", "", cost_platform, BuildController.BuildMode.BUILD_PLATFORM, "tool_platform")
+	_tool_buttons[BuildController.BuildMode.BUILD_PLATFORM].tooltip_text = "平台 [%s]：在舱内架设高架平台，供角色站立与通行（%d 废料）；轻型 1×1 设施可放在平台上" % [key_labels[4], cost_platform]
+	_add_quoted_tool_button("挑台", "", cost_cantilever, BuildController.BuildMode.CANTILEVER, "tool_cantilever")
+	_tool_buttons[BuildController.BuildMode.CANTILEVER].tooltip_text = "挑台 [%s]：从船体外缘向外挑出的悬空甲板，不占室内分舱（%d 废料）" % [key_labels[7], cost_cantilever]
+	_undo_button = _make_button("撤销", "hud_icon_undo", HUD_TOOLBAR_ICON_SIZE)
 	_undo_button.name = "UndoButton"
 	_undo_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_undo_button.pressed.connect(func() -> void: undo_requested.emit())
+	UkiyoThemePack.attach_keycap(_undo_button, "Ctrl+Z", "left", 5.0)
 	_toolbar_row.add_child(_undo_button)
 
 	# 底栏右侧操作分区：用明显间距把【搬移】【拆除】【修补船体】从船体结构按钮与撤销中隔开。
 	_add_toolbar_spacer(TOOLBAR_SECTION_SPACER, "ToolbarActionSpacer")
-	_add_tool_button("搬移[%s]" % key_labels[8], BuildController.BuildMode.MOVE, "tool_move")
-	_tool_buttons[BuildController.BuildMode.MOVE].tooltip_text = "搬移：原位重排已有设施与家具，零费，可 Ctrl+Z 撤销；[M] 切换 / 右键取消 / 同格候选按 [Tab] 切换"
+	_add_tool_button("搬移", BuildController.BuildMode.MOVE, "tool_move")
+	_tool_buttons[BuildController.BuildMode.MOVE].tooltip_text = "搬移：原位重排已有设施与家具，零费，可 Ctrl+Z 撤销；[%s] 切换 / 右键取消 / 同格候选按 [Tab] 切换" % key_labels[8]
 	_apply_move_button_style(_tool_buttons[BuildController.BuildMode.MOVE], false)
-	_add_tool_button("拆除[%s]" % key_labels[6], BuildController.BuildMode.REMOVE, "tool_remove")
-	_tool_buttons[BuildController.BuildMode.REMOVE].tooltip_text = "拆除：拆除光标下的设施/结构；或白昼空手右键直接拆除，100% 返还废料（设施/家具）"
+	_add_tool_button("拆除", BuildController.BuildMode.REMOVE, "tool_remove")
+	_tool_buttons[BuildController.BuildMode.REMOVE].tooltip_text = "拆除 [%s]：拆除光标下的设施/结构；或白昼空手右键直接拆除，100%% 返还废料（设施/家具）" % key_labels[6]
 	_apply_remove_button_style(_tool_buttons[BuildController.BuildMode.REMOVE], false)
 
 	_repair_button = _make_button("修补船体 (%d)" % _repair_cost, "tool_repair", HUD_TOOLBAR_ICON_SIZE)
@@ -792,6 +808,11 @@ func enable_m2(config: Dictionary) -> void:
 	_repair_button.tooltip_text = "修补船体：消耗 %d 废料恢复 1 点船体" % _repair_cost
 	_repair_button.pressed.connect(func() -> void: repair_requested.emit())
 	_toolbar_row.add_child(_repair_button)
+	for tool_idx: int in range(BuildController.TOOL_MODES.size()):
+		var mode_key: int = int(BuildController.TOOL_MODES[tool_idx])
+		var tbtn: Button = _tool_buttons.get(mode_key, null) as Button
+		if tbtn != null and tool_idx < BuildController.TOOL_KEY_LABELS.size():
+			UkiyoThemePack.attach_keycap(tbtn, str(BuildController.TOOL_KEY_LABELS[tool_idx]), "left", 5.0)
 	# 记录全部底栏按钮的图标，窄屏紧凑时按级隐藏、回宽屏还原。
 	for child: Node in _toolbar_row.get_children():
 		if child is Button and (child as Button).icon != null:
@@ -820,95 +841,24 @@ func _add_toolbar_spacer(width: float, node_name: String) -> Control:
 func _apply_main_cta_style() -> void:
 	if _main_button == null:
 		return
-	if _main_cta_font == null and ResourceLoader.exists(MAIN_CTA_FONT_PATH):
-		_main_cta_font = load(MAIN_CTA_FONT_PATH) as Font
-	if _main_cta_font != null:
-		_main_button.add_theme_font_override("font", _main_cta_font)
+	_main_cta_font = UkiyoThemePack.get_font_bold()
 	_main_button_styles.clear()
-	var bgs: Dictionary = {
-		"normal": MAIN_CTA_BG,
-		"hover": MAIN_CTA_BG_HOVER,
-		"pressed": MAIN_CTA_BG_PRESSED,
-		"disabled": MAIN_CTA_BG_DISABLED,
-		"focus": MAIN_CTA_BG,
-		"hover_pressed": MAIN_CTA_BG_PRESSED,
-	}
-	for state: String in bgs:
-		var box: StyleBoxFlat = StyleBoxFlat.new()
-		box.bg_color = bgs[state] as Color
-		box.border_color = MAIN_CTA_BORDER
-		box.set_border_width_all(2)
-		box.set_corner_radius_all(3)
-		box.content_margin_left = 7.0
-		box.content_margin_right = 7.0
-		box.content_margin_top = 1.0
-		box.content_margin_bottom = 1.0
-		_main_button.add_theme_stylebox_override(state, box)
-		_main_button_styles.append(box)
-	for color_key: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color",
-			"font_hover_pressed_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
-		_main_button.add_theme_color_override(color_key, MAIN_CTA_TEXT)
-	_main_button.add_theme_color_override("font_disabled_color", Color(0.90, 0.78, 0.72, 0.92))
+	UkiyoThemePack.apply_cinnabar_button(_main_button, 18.0, 2.0)
+	_main_button.set_meta("ukiyoe_primary_action", true)
 
 
 ## 底栏【拆除[X]】：暗铁/锈红警示色调，选中时进一步提亮，和普通深蓝建材按钮拉开差异。
 func _apply_remove_button_style(button: Button, active: bool) -> void:
 	if button == null:
 		return
-	var bgs: Dictionary = {
-		"normal": REMOVE_BG_ACTIVE if active else REMOVE_BG,
-		"hover": Color("a8412c") if active else REMOVE_BG_HOVER,
-		"pressed": REMOVE_BG_PRESSED,
-		"disabled": Color("2b2220"),
-		"focus": REMOVE_BG_ACTIVE if active else REMOVE_BG,
-		"hover_pressed": REMOVE_BG_PRESSED,
-	}
-	for state: String in bgs:
-		var box: StyleBoxFlat = StyleBoxFlat.new()
-		box.bg_color = bgs[state] as Color
-		box.border_color = REMOVE_BORDER_ACTIVE if active else REMOVE_BORDER
-		box.set_border_width_all(2 if active else 1)
-		box.set_corner_radius_all(2)
-		box.content_margin_left = _toolbar_margin_x
-		box.content_margin_right = _toolbar_margin_x
-		box.content_margin_top = BUTTON_MARGIN_Y
-		box.content_margin_bottom = BUTTON_MARGIN_Y
-		button.add_theme_stylebox_override(state, box)
-	button.add_theme_color_override("font_color", Color.WHITE if active else REMOVE_TEXT)
-	button.add_theme_color_override("font_hover_color", Color("fff3ea"))
-	button.add_theme_color_override("font_pressed_color", Color("ffe8dc"))
-	button.add_theme_color_override("font_focus_color", Color.WHITE if active else REMOVE_TEXT)
-	button.add_theme_color_override("font_disabled_color", Color(0.66, 0.56, 0.52, 0.85))
+	UkiyoThemePack.apply_wood_button_variant(button, "active" if active else "danger", _toolbar_margin_x, BUTTON_MARGIN_Y)
 
 
 ## 底栏【搬移[M]】：常态青瓷深绿/青蓝底 + 青蓝描边；选中态提亮为明亮青瓷/湖蓝 + 亮青描边，白字。
 func _apply_move_button_style(button: Button, active: bool) -> void:
 	if button == null:
 		return
-	var bgs: Dictionary = {
-		"normal": MOVE_ACTIVE_BG if active else MOVE_BG,
-		"hover": MOVE_ACTIVE_BG_HOVER if active else MOVE_BG_HOVER,
-		"pressed": MOVE_ACTIVE_BG_PRESSED if active else MOVE_BG_PRESSED,
-		"disabled": Color("2a3a3b"),
-		"focus": MOVE_ACTIVE_BG if active else MOVE_BG,
-		"hover_pressed": MOVE_ACTIVE_BG_PRESSED if active else MOVE_BG_PRESSED,
-	}
-	for state: String in bgs:
-		var box: StyleBoxFlat = StyleBoxFlat.new()
-		box.bg_color = bgs[state] as Color
-		box.border_color = MOVE_ACTIVE_BORDER if active else MOVE_BORDER
-		box.set_border_width_all(2 if active else 1)
-		box.set_corner_radius_all(2)
-		box.content_margin_left = _toolbar_margin_x
-		box.content_margin_right = _toolbar_margin_x
-		box.content_margin_top = BUTTON_MARGIN_Y
-		box.content_margin_bottom = BUTTON_MARGIN_Y
-		button.add_theme_stylebox_override(state, box)
-	button.add_theme_color_override("font_color", MOVE_TEXT)
-	button.add_theme_color_override("font_hover_color", Color.WHITE)
-	button.add_theme_color_override("font_pressed_color", Color.WHITE)
-	button.add_theme_color_override("font_focus_color", MOVE_TEXT)
-	button.add_theme_color_override("font_disabled_color", Color(0.62, 0.72, 0.72, 0.85))
+	UkiyoThemePack.apply_wood_button_variant(button, "active" if active else "", _toolbar_margin_x, BUTTON_MARGIN_Y)
 
 
 ## 底栏【修补船体】：受损且废料足够时暖金/工具橙高亮；满血或不可修时保持低调常态。
@@ -916,32 +866,7 @@ func _apply_repair_button_style(ready: bool) -> void:
 	if _repair_button == null:
 		return
 	_repair_button_styles.clear()
-	var bgs: Dictionary = {
-		"normal": REPAIR_READY_BG if ready else REPAIR_IDLE_BG,
-		"hover": REPAIR_READY_BG_HOVER if ready else REPAIR_IDLE_BG_HOVER,
-		"pressed": REPAIR_READY_BG_PRESSED if ready else REPAIR_IDLE_BG_PRESSED,
-		"disabled": REPAIR_READY_BG_PRESSED.darkened(0.35) if ready else REPAIR_IDLE_BG_DISABLED,
-		"focus": REPAIR_READY_BG if ready else REPAIR_IDLE_BG,
-		"hover_pressed": REPAIR_READY_BG_PRESSED if ready else REPAIR_IDLE_BG_PRESSED,
-	}
-	for state: String in bgs:
-		var box: StyleBoxFlat = StyleBoxFlat.new()
-		box.bg_color = bgs[state] as Color
-		box.border_color = REPAIR_READY_BORDER if ready else REPAIR_IDLE_BORDER
-		box.set_border_width_all(2 if ready else 1)
-		box.set_corner_radius_all(2)
-		box.content_margin_left = _toolbar_margin_x
-		box.content_margin_right = _toolbar_margin_x
-		box.content_margin_top = BUTTON_MARGIN_Y
-		box.content_margin_bottom = BUTTON_MARGIN_Y
-		_repair_button.add_theme_stylebox_override(state, box)
-		_repair_button_styles.append(box)
-	var text_color: Color = REPAIR_READY_TEXT if ready else REPAIR_IDLE_TEXT
-	_repair_button.add_theme_color_override("font_color", text_color)
-	_repair_button.add_theme_color_override("font_hover_color", Color.WHITE if ready else Color("f2e2c2"))
-	_repair_button.add_theme_color_override("font_pressed_color", Color("ffe9c4"))
-	_repair_button.add_theme_color_override("font_focus_color", text_color)
-	_repair_button.add_theme_color_override("font_disabled_color", Color(0.58, 0.54, 0.48, 0.85))
+	UkiyoThemePack.apply_wood_button_variant(_repair_button, "repair_ready" if ready else "", _toolbar_margin_x, BUTTON_MARGIN_Y)
 
 
 ## 主推进按钮白昼呼吸边框 + 修补按钮就绪轻呼吸（只改描边色，不改布局/尺寸）。
@@ -971,15 +896,13 @@ func _tick_core_button_pulses(delta: float) -> void:
 				box.border_color = REPAIR_IDLE_BORDER
 
 
-## 带报价的建造工具按钮：记录原价基准，标价由 quote_build_cost 生成。
+## 带报价的建造工具按钮：记录原价基准，标价由 quote_build_cost 生成（快捷键已由实体键帽呈现）。
 func _add_quoted_tool_button(prefix: String, suffix: String, base_cost: int, mode: int, icon_key: String = "") -> void:
 	_tool_quote_specs[mode] = {"prefix": prefix, "suffix": suffix, "base": base_cost}
 	var full_text: String = "%s%d%s" % [prefix, _quote_cost(base_cost), suffix]
 	_add_tool_button(full_text, mode, icon_key)
-	# 窄屏短文案：短名 + 「·」+ 快捷键（完整名称与报价留在悬停说明）。
-	var key_char: String = suffix.substr(suffix.length() - 1) if suffix.length() > 0 else ""
 	_tool_full_texts[mode] = full_text
-	_tool_compact_texts[mode] = "%s·%s" % [prefix, key_char] if key_char != "" else prefix
+	_tool_compact_texts[mode] = prefix
 
 
 func _add_tool_button(text: String, mode: int, icon_key: String = "") -> void:
@@ -1030,29 +953,19 @@ func _apply_compact_style(
 	highlight_bg: Color = Color(0.20, 0.38, 0.58, 1.0),
 	margin_x: float = -1.0
 ) -> void:
+	if button == null:
+		return
+	if bool(button.get_meta("ukiyoe_build_card", false)):
+		var pad_l: float = float(button.get_meta("ukiyoe_card_pad_left", 70.0))
+		var pad_r: float = float(button.get_meta("ukiyoe_card_pad_right", 14.0))
+		UkiyoThemePack.apply_wood_button_variant(
+			button, "active" if highlighted else "card", 12.0, 6.0, false, pad_l, pad_r
+		)
+		return
 	var mx: float = BUTTON_MARGIN_X if margin_x < 0.0 else margin_x
-	var normal_bg: Color = highlight_bg if highlighted else Color(0.16, 0.18, 0.24, 1.0)
-	var hover_bg: Color = highlight_bg.lightened(0.12) if highlighted else Color(0.22, 0.26, 0.34, 1.0)
-	var colors: Dictionary = {
-		"normal": normal_bg,
-		"hover": hover_bg,
-		"pressed": Color(0.12, 0.14, 0.18, 1.0),
-		"disabled": Color(0.10, 0.11, 0.14, 0.85),
-		"focus": normal_bg,
-	}
-	for state: String in colors:
-		var box: StyleBoxFlat = StyleBoxFlat.new()
-		box.bg_color = colors[state]
-		box.set_corner_radius_all(2)
-		box.content_margin_left = mx
-		box.content_margin_right = mx
-		box.content_margin_top = BUTTON_MARGIN_Y
-		box.content_margin_bottom = BUTTON_MARGIN_Y
-		button.add_theme_stylebox_override(state, box)
-	button.add_theme_color_override(
-		"font_color",
-		Color(1.0, 0.96, 0.78, 1.0) if highlighted else COLOR_NORMAL
-	)
+	UkiyoThemePack.apply_wood_button_variant(button, "active" if highlighted else "", mx, BUTTON_MARGIN_Y)
+	if not highlighted:
+		button.add_theme_color_override("font_color", UkiyoThemePack.PAPER_TEXT)
 
 
 ## 顶部状态栏当前需要的最小宽度（自检用：必须小于视口宽度）。
@@ -1276,18 +1189,11 @@ func set_artwork_visitor_highlight(available: bool, hint: String = "") -> void:
 	if _artwork_gallery_button == null:
 		return
 	if available:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.25, 0.20, 0.11, 0.98)
-		sb.border_color = Color("f0cf78")
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(4)
-		sb.set_content_margin_all(6.0)
-		_artwork_gallery_button.add_theme_stylebox_override("normal", sb)
-		_artwork_gallery_button.add_theme_color_override("font_color", Color("ffe3a0"))
+		UkiyoThemePack.apply_wood_button_variant(_artwork_gallery_button, "active", 18.0, 2.0)
+		_artwork_gallery_button.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT)
 		_artwork_gallery_button.tooltip_text = "名作图鉴 · 有客来访" if hint == "" else "名作图鉴 · " + hint
 	else:
-		_artwork_gallery_button.remove_theme_stylebox_override("normal")
-		_artwork_gallery_button.remove_theme_color_override("font_color")
+		UkiyoThemePack.apply_wood_button(_artwork_gallery_button, 18.0, 2.0)
 		_artwork_gallery_button.tooltip_text = "查看已发现与未发现的名作收藏"
 
 
@@ -1302,13 +1208,7 @@ func _build_artwork_toast() -> void:
 	_artwork_toast_panel.offset_right = 300
 	_artwork_toast_panel.offset_top = -126
 	_artwork_toast_panel.offset_bottom = -82
-	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.09, 0.14, 0.92)
-	style.border_color = Color("8f7b54")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(4)
-	style.set_content_margin_all(10)
-	_artwork_toast_panel.add_theme_stylebox_override("panel", style)
+	UkiyoThemePack.apply_cedar_bar(_artwork_toast_panel, Vector4(14.0, 8.0, 14.0, 8.0))
 	_artwork_toast_label = UkiyoRichLabel.new()
 	_artwork_toast_label.name = "ArtworkToastLabel"
 	_artwork_toast_label.set_text_variation(&"SubheadingLabel")
@@ -1389,15 +1289,13 @@ func get_main_button_text() -> String:
 	return _main_button.text
 
 
-func _make_label(text: String) -> Label:
+func _make_label(text: String, use_bold: bool = false, color: Color = UkiyoThemePack.PAPER_TEXT) -> Label:
 	var label: Label = Label.new()
 	label.text = text
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.theme_type_variation = &"HudStatusLabel"
-	label.add_theme_color_override("font_color", COLOR_NORMAL)
-	label.add_theme_color_override("font_outline_color", Color(0.06, 0.04, 0.03, 0.92))
-	label.add_theme_constant_override("outline_size", 2)
+	UkiyoThemePack.apply_dark_label(label, color, use_bold)
 	return label
 
 
@@ -1535,8 +1433,7 @@ func _make_paper_panel_style(
 func _apply_main_panel_style() -> void:
 	if _panel == null:
 		return
-	var sb: StyleBox = _make_paper_panel_style(Color(0.32, 0.27, 0.22, 0.96), HUD_PAPER_MARGIN_PX, HUD_PAPER_MARGIN_PX)
-	_panel.add_theme_stylebox_override("panel", sb)
+	UkiyoThemePack.apply_cedar_bar(_panel, Vector4(12.0, 2.0, 12.0, 2.0), Color(0.92, 0.88, 0.82, 0.97), 2)
 
 
 func _wrap_label_with_icon(label: Label, icon_key: String, icon_px: int = HUD_ICON_SIZE) -> Control:
@@ -1558,6 +1455,31 @@ func _wrap_label_with_icon(label: Label, icon_key: String, icon_px: int = HUD_IC
 	box.add_child(icon_rect)
 	box.add_child(label)
 	return box
+
+
+func _wrap_label_with_ukiyoe_icon(label: Label, icon_name: String, legacy_hud_key: String = "") -> Control:
+	if legacy_hud_key != "":
+		var legacy_tex: Texture2D = _get_hud_icon(legacy_hud_key)
+		if legacy_tex != null:
+			_hud_icons[legacy_hud_key] = legacy_tex
+	var box: HBoxContainer = HBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override("separation", 3)
+	var icon_rect: TextureRect = UkiyoThemePack.make_icon_rect(icon_name, HUD_ICON_SIZE)
+	if icon_rect.texture != null:
+		_ukiyoe_resource_icons[icon_name] = icon_rect
+		box.add_child(icon_rect)
+	box.add_child(label)
+	return box
+
+
+func has_ukiyoe_resource_icon(icon_name: String) -> bool:
+	var rect: TextureRect = _ukiyoe_resource_icons.get(icon_name, null) as TextureRect
+	return rect != null and is_instance_valid(rect) and rect.texture != null
+
+
+func get_ukiyoe_resource_icon(icon_name: String) -> TextureRect:
+	return _ukiyoe_resource_icons.get(icon_name, null) as TextureRect
 
 
 func has_paper_panel_style() -> bool:
@@ -1815,16 +1737,16 @@ func _refresh_undo_button() -> void:
 	var enabled: bool = is_day and _undo_count > 0
 	_undo_button.disabled = not enabled
 	if _undo_count > 0:
-		_undo_button.text = "撤销 (%d) [Ctrl+Z]" % _undo_count
+		_undo_button.text = "撤销 (%d)" % _undo_count
 		var op_name: String = _undo_latest_label if _undo_latest_label != "" else "建造操作"
 		_undo_button.tooltip_text = "撤销上一步：%s (Ctrl+Z)" % op_name
 	else:
-		_undo_button.text = "撤销 [Ctrl+Z]"
+		_undo_button.text = "撤销"
 		_undo_button.tooltip_text = "暂无可撤销的白昼建造/拆除操作 (Ctrl+Z)"
 	_apply_compact_style(_undo_button, enabled, Color(0.22, 0.34, 0.50, 1.0), _toolbar_margin_x)
 	_undo_button.add_theme_color_override(
 		"font_color",
-		Color(0.96, 0.98, 1.0, 1.0) if enabled else Color(0.52, 0.56, 0.62, 0.85)
+		UkiyoThemePack.PAPER_TEXT if enabled else UkiyoThemePack.WARN_CLAY
 	)
 
 
@@ -1932,9 +1854,7 @@ func _build_breach_notice() -> void:
 	_breach_notice_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_breach_notice_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_breach_notice_label.theme_type_variation = &"HudAlertLabel"
-	_breach_notice_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.40, 1.0))
-	_breach_notice_label.add_theme_color_override("font_outline_color", Color(0.10, 0.02, 0.02, 0.96))
-	_breach_notice_label.add_theme_constant_override("outline_size", 2)
+	UkiyoThemePack.apply_dark_label(_breach_notice_label, Color(1.0, 0.56, 0.46, 1.0), true)
 	_breach_notice_panel.add_child(_breach_notice_label)
 	_breach_notice_panel.visible = false
 	add_child(_breach_notice_panel)
@@ -2143,15 +2063,7 @@ func _build_summary_and_pause_overlays() -> void:
 		_summary_bar.z_index = 84
 		_summary_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 		_summary_bar.visible = false
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.13, 0.11, 0.08, 0.95)
-		sb.border_color = Color("f0cf78")
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(6)
-		sb.content_margin_left = 12.0
-		sb.content_margin_right = 10.0
-		sb.content_margin_top = 6.0
-		sb.content_margin_bottom = 6.0
+		var sb: StyleBoxTexture = UkiyoThemePack.make_cedar_panel_style(32.0, Vector4(12.0, 6.0, 10.0, 6.0))
 		_summary_bar.add_theme_stylebox_override("panel", sb)
 		add_child(_summary_bar)
 		var hb := HBoxContainer.new()
@@ -2189,15 +2101,7 @@ func _build_summary_and_pause_overlays() -> void:
 		_pause_stamp.z_index = 84
 		_pause_stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_pause_stamp.visible = false
-		var psb := StyleBoxFlat.new()
-		psb.bg_color = Color(0.76, 0.17, 0.13, 0.95)
-		psb.border_color = Color("f6e3b4")
-		psb.set_border_width_all(3)
-		psb.set_corner_radius_all(4)
-		psb.content_margin_left = 14.0
-		psb.content_margin_right = 14.0
-		psb.content_margin_top = 5.0
-		psb.content_margin_bottom = 5.0
+		var psb: StyleBoxTexture = UkiyoThemePack.get_cinnabar_button_style("normal", 14.0, 5.0)
 		_pause_stamp.add_theme_stylebox_override("panel", psb)
 		add_child(_pause_stamp)
 		_pause_stamp_label = Label.new()
@@ -2669,12 +2573,12 @@ func _build_camera_capsule() -> void:
 	_camera_capsule_button.offset_right = -8.0
 	_camera_capsule_button.offset_bottom = -48.0
 	_camera_capsule_button.offset_top = -70.0
-	_camera_capsule_button.custom_minimum_size = Vector2(0.0, 22.0)
+	_camera_capsule_button.custom_minimum_size = Vector2(0.0, 26.0)
 	_camera_capsule_button.focus_mode = Control.FOCUS_NONE
 	_camera_capsule_button.tooltip_text = "点击或按 Tab 切换视角（总览 / 跟随灵梦）· 滚轮光标缩放 · 右键/中键拖拽 · Home 复位"
 	_camera_capsule_button.theme_type_variation = &"HudCameraCapsuleButton"
-	_camera_capsule_button.add_theme_color_override("font_color", COLOR_NORMAL)
-	_apply_capsule_style(_camera_capsule_button)
+	UkiyoThemePack.apply_wood_button(_camera_capsule_button, 12.0, 2.0)
+	UkiyoThemePack.attach_keycap(_camera_capsule_button, "Tab", "left", 6.0)
 	_camera_capsule_button.pressed.connect(func() -> void: EventBus.camera_mode_toggle_requested.emit())
 	add_child(_camera_capsule_button)
 	_refresh_camera_capsule()
@@ -2715,7 +2619,7 @@ func _refresh_camera_capsule() -> void:
 		return
 	var mode_label: String = "跟随" if _camera_mode_name == CameraRig.MODE_FOLLOW else "总览"
 	var pct: int = roundi(_camera_zoom * 100.0)
-	_camera_capsule_button.text = "视角: %s [Tab] · %d%%" % [mode_label, pct]
+	_camera_capsule_button.text = "视角：%s · %d%%" % [mode_label, pct]
 
 
 func get_camera_capsule_text() -> String:
@@ -3072,15 +2976,15 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 			"scrap_base": scrap_cost,
 		}
 		var base_label: String = _special_base_label(meta_seed, quoted_scrap)
-		var btn: Button = _make_button(base_label, "", 22)
+		var btn: Button = _make_button(base_label, "", 48)
 		btn.name = "SpecialFurniture_%s" % id_str
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
-		var icon_tex: Texture2D = _resolve_block_icon(def, bid, 54)
+		btn.set_meta("ukiyoe_build_card", true)
+		var icon_tex: Texture2D = _resolve_block_icon(def, bid, 48)
 		if icon_tex != null:
 			btn.icon = icon_tex
 			btn.expand_icon = true
-			btn.add_theme_constant_override("icon_max_width", 54)
-			btn.add_theme_constant_override("h_separation", 2)
+			btn.set_meta("icon_tex_path", icon_tex.resource_path)
 		btn.tooltip_text = _special_details_text(meta_seed, quoted_scrap)
 		var base_theme: Theme = ThemeDB.get_project_theme()
 		var tt_theme: Theme = base_theme.duplicate() if base_theme != null else Theme.new()
@@ -3143,7 +3047,7 @@ func _populate_energy_panel(entries: Array[StringName]) -> void:
 			var btn: Button = _furniture_buttons.get(bid, null) as Button
 			if btn == null:
 				continue
-			drawer.add_card_to(drawer.energy_cards, btn, 62.0)
+			drawer.add_card_to(drawer.energy_cards, btn, 68.0)
 			_panel_order_energy.append(bid)
 
 
@@ -3157,8 +3061,7 @@ func _populate_crew_panel(entries: Array[StringName]) -> void:
 		_crew_panel_header.name = "CrewPanelHeader"
 		_crew_panel_header.text = "在船船员的专属设施优先置顶"
 		_crew_panel_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_crew_panel_header.add_theme_font_size_override("font_size", 12)
-		_crew_panel_header.add_theme_color_override("font_color", Color("d6c49c"))
+		UkiyoThemePack.apply_dark_label(_crew_panel_header, UkiyoThemePack.MUTED_SAND, false)
 		drawer.crew_cards.add_child(_crew_panel_header)
 	for bid: StringName in sorted:
 		var btn: Button = _furniture_buttons.get(bid, null) as Button
@@ -3226,7 +3129,7 @@ func _load_ui_icon_override(path: String) -> Texture2D:
 
 
 func _resolve_block_icon(definition: BlockDefinition, block_id: StringName, _icon_px: int) -> Texture2D:
-	# 吸水垫：卡片图例只换新编织草垫图标；局内甲板贴图仍走 manifest 的 art_manifest 旧图。
+	# 吸水垫：卡片图例沿用清晰草垫图标；局内甲板贴图仍走 manifest 的 art_manifest 旧图。
 	if block_id == &"mat_2x1":
 		var mat_icon: Texture2D = _load_ui_icon_override(MAT_2X1_ICON_PATH)
 		if mat_icon != null:
@@ -3236,10 +3139,23 @@ func _resolve_block_icon(definition: BlockDefinition, block_id: StringName, _ico
 				if legacy_water_icon != null:
 					_hud_icons["hud_icon_water"] = legacy_water_icon
 			return mat_icon
+	# 优先与船内实际摆放贴图保持一致：先查 definition.art_key，再查 GridView.state_art["on"]（修复 pump_1x1 / donation_box_1x1 回退旧图标）。
 	if definition != null and definition.art_key != "" and _art_lib != null and _art_lib.has_entry(definition.art_key):
 		var art_tex: Texture2D = _art_lib.get_texture(definition.art_key)
 		if art_tex != null:
 			return art_tex
+	if GridView.state_art.has(block_id) and _art_lib != null:
+		var states: Dictionary = GridView.state_art.get(block_id, {}) as Dictionary
+		var state_on_key: String = str(states.get("on", "")).strip_edges()
+		if state_on_key != "" and _art_lib.has_entry(state_on_key):
+			var state_tex: Texture2D = _art_lib.get_texture(state_on_key)
+			if state_tex != null:
+				# 保留 Batch3 10 枚 HUD 图标注册口径（卡片图例仍显示 state_art["on"] 新精灵如 water_pump_on / saisen_box）。
+				if block_id == &"pump_1x1" and not _hud_icons.has("hud_icon_pump"):
+					var legacy_pump_icon: Texture2D = _get_hud_icon("hud_icon_pump")
+					if legacy_pump_icon != null:
+						_hud_icons["hud_icon_pump"] = legacy_pump_icon
+				return state_tex
 	var fallback_key: String = "tool_generic"
 	if definition != null and definition.traits.has(FloodSystem.PUMP_TRAIT):
 		fallback_key = "hud_icon_pump"
@@ -3409,10 +3325,10 @@ func _update_build_tab_styles() -> void:
 		var e_bg: Color = Color(0.55, 0.40, 0.14, 1.0) if e_hint else Color(0.20, 0.38, 0.58, 1.0)
 		_apply_compact_style(_build_tab_energy_btn, is_energy_tab or e_hint, e_bg)
 		if e_hint:
-			_build_tab_energy_btn.add_theme_color_override("font_color", Color(1.0, 0.92, 0.62, 1.0))
+			_build_tab_energy_btn.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT)
 			_build_tab_energy_btn.tooltip_text = "能源与家具：基础配电箱、抽水泵、吸水垫与通用机关装饰（点击展开；新手指引：先来这里找电源与水泵）"
 		else:
-			_build_tab_energy_btn.remove_theme_color_override("font_color")
+			_build_tab_energy_btn.add_theme_color_override("font_color", UkiyoThemePack.PAPER_TEXT)
 			_build_tab_energy_btn.tooltip_text = "能源与家具：基础配电箱、抽水泵、吸水垫与通用机关装饰（数字键 1–6 映射保留）"
 		if _energy_tab_dot != null:
 			_energy_tab_dot.visible = _energy_tab_has_new_unlock and not is_energy_tab
@@ -3638,14 +3554,11 @@ func _refresh_crew_stance_capsule() -> void:
 	if _crew_stance_button == null:
 		return
 	var label: String = CrewSystem.stance_label_for_name(_crew_stance_name)
-	_crew_stance_button.text = "指令[%s]: %s" % [CrewSystem.STANCE_CYCLE_KEY_LABEL, label]
-	var bg: Color = Color(0.18, 0.34, 0.48, 1.0)
-	match _crew_stance_name:
-		CrewSystem.STANCE_REPAIR:
-			bg = Color(0.48, 0.30, 0.14, 1.0)
-		CrewSystem.STANCE_BAIL:
-			bg = Color(0.14, 0.36, 0.46, 1.0)
-	_apply_compact_style(_crew_stance_button, true, bg)
+	_crew_stance_button.text = "指令: %s" % label
+	var variant: String = ""
+	if _crew_stance_name == CrewSystem.STANCE_REPAIR:
+		variant = "active"
+	UkiyoThemePack.apply_wood_button_variant(_crew_stance_button, variant, 12.0, 2.0)
 
 
 func get_crew_stance_button() -> Button:
@@ -3726,20 +3639,14 @@ func _clear_weather_warning() -> void:
 func _build_weather_badge() -> void:
 	if _weather_label != null:
 		return
-	_weather_label = _make_label("")
+	_weather_label = _make_label("", false, UkiyoThemePack.PAPER_TEXT)
 	_weather_label.name = "WeatherForecastLabel"
 	_weather_label.clip_text = false
 	_weather_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_weather_label.theme_type_variation = &"CaptionLabel"
-	var badge_sb: StyleBoxFlat = StyleBoxFlat.new()
-	badge_sb.bg_color = Color(0.10, 0.13, 0.19, 0.88)
-	badge_sb.border_color = Color(0.42, 0.54, 0.70, 0.78)
-	badge_sb.set_border_width_all(1)
-	badge_sb.set_corner_radius_all(3)
-	badge_sb.content_margin_left = 7.0
-	badge_sb.content_margin_right = 7.0
-	badge_sb.content_margin_top = 1.0
-	badge_sb.content_margin_bottom = 1.0
+	var badge_sb: StyleBoxTexture = UkiyoThemePack.make_label_badge_style(
+		Color(0.32, 0.24, 0.17, 0.98), Vector4(18.0, 3.0, 18.0, 3.0), 20.0
+	)
 	_weather_label.add_theme_stylebox_override("normal", badge_sb)
 	_weather_label.visible = false
 	add_child(_weather_label)
@@ -3763,21 +3670,14 @@ func _layout_weather_badge() -> void:
 func _build_difficulty_badge() -> void:
 	if _difficulty_label != null:
 		return
-	_difficulty_label = _make_label("")
+	_difficulty_label = _make_label("", false, UkiyoThemePack.GOLD_TEXT)
 	_difficulty_label.name = "DifficultyLabel"
 	_difficulty_label.clip_text = false
 	_difficulty_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_difficulty_label.theme_type_variation = &"CaptionLabel"
-	_difficulty_label.add_theme_color_override("font_color", Color(0.86, 0.92, 1.0))
-	var badge_sb := StyleBoxFlat.new()
-	badge_sb.bg_color = Color(0.10, 0.13, 0.19, 0.88)
-	badge_sb.border_color = Color(0.42, 0.54, 0.70, 0.78)
-	badge_sb.set_border_width_all(1)
-	badge_sb.set_corner_radius_all(3)
-	badge_sb.content_margin_left = 7.0
-	badge_sb.content_margin_right = 7.0
-	badge_sb.content_margin_top = 1.0
-	badge_sb.content_margin_bottom = 1.0
+	var badge_sb: StyleBoxTexture = UkiyoThemePack.make_label_badge_style(
+		Color(0.32, 0.24, 0.17, 0.98), Vector4(18.0, 3.0, 18.0, 3.0), 20.0
+	)
 	_difficulty_label.add_theme_stylebox_override("normal", badge_sb)
 	add_child(_difficulty_label)
 	set_difficulty(_difficulty_id)
@@ -3861,7 +3761,7 @@ func _refresh_weather_label() -> void:
 			if lookout_hint != "":
 				compound_tip = (compound_tip + "\n" + lookout_hint) if compound_tip != "" else lookout_hint
 			_weather_label.tooltip_text = compound_tip
-			_weather_label.add_theme_color_override("font_color", Color(0.98, 0.80, 0.55, 1.0))
+			_weather_label.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT)
 			_weather_label.visible = true
 			_layout_weather_badge()
 			return
@@ -3891,8 +3791,7 @@ func _refresh_weather_label() -> void:
 	if lookout_hint != "":
 		weather_tip = (weather_tip + "\n" + lookout_hint) if weather_tip != "" else lookout_hint
 	_weather_label.tooltip_text = weather_tip
-	var color_str: String = str(data.get("ui_color", "")).strip_edges()
-	var tint: Color = Color.html(color_str).lightened(0.35) if (color_str != "" and Color.html_is_valid(color_str)) else COLOR_NORMAL
+	var tint: Color = UkiyoThemePack.GOLD_TEXT if peak_night else UkiyoThemePack.PAPER_TEXT
 	_weather_label.add_theme_color_override("font_color", tint)
 	_weather_label.visible = true
 	_layout_weather_badge()
@@ -4027,15 +3926,7 @@ func _build_space_warning_ui() -> void:
 	_space_warning_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_space_warning_panel.z_index = 82
 	_space_warning_panel.visible = false
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.16, 0.11, 0.06, 0.90)
-	sb.border_color = Color(0.95, 0.72, 0.28, 0.90)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	sb.content_margin_left = 8
-	sb.content_margin_right = 8
-	sb.content_margin_top = 4
-	sb.content_margin_bottom = 4
+	var sb: StyleBoxTexture = UkiyoThemePack.make_cedar_panel_style(28.0, Vector4(8.0, 4.0, 8.0, 4.0))
 	_space_warning_panel.add_theme_stylebox_override("panel", sb)
 	add_child(_space_warning_panel)
 	var vb := VBoxContainer.new()
@@ -4086,6 +3977,9 @@ func _build_space_warning_ui() -> void:
 	_command_uses_label.text = "0/2"
 	_command_uses_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_command_uses_label.add_theme_font_size_override("font_size", 12)
+	_command_uses_label.add_theme_color_override("font_color", UkiyoThemePack.PAPER_TEXT)
+	_command_uses_label.add_theme_color_override("font_outline_color", UkiyoThemePack.OUTLINE_INK)
+	_command_uses_label.add_theme_constant_override("outline_size", 2)
 	_command_bar.add_child(_command_uses_label)
 
 	_command_feedback_label = Label.new()

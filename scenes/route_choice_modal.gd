@@ -1,5 +1,7 @@
 class_name RouteChoiceModal
 extends Control
+
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 ## 第 24a 棒：白昼航线二选一和纸面板（稳妥航道 / 险道捷径）。
 ## 仅表现与选择信号，不改写天气或存档；Esc / 取消关闭不改海况。
 
@@ -11,9 +13,9 @@ const PAPER_BG: Color = Color(0.94, 0.90, 0.81, 0.98)
 const PAPER_BORDER: Color = Color(0.46, 0.35, 0.22, 0.95)
 const CARD_BG: Color = Color(0.97, 0.94, 0.87, 1.0)
 const CARD_RISK_BG: Color = Color(0.95, 0.87, 0.76, 1.0)
-const INK: Color = Color(0.18, 0.13, 0.09, 1.0)
-const INK_SOFT: Color = Color(0.35, 0.28, 0.20, 1.0)
-const ACCENT: Color = Color(0.55, 0.18, 0.12, 1.0)
+const INK: Color = Color("1F1510")
+const INK_SOFT: Color = Color("35261D")
+const ACCENT: Color = Color("A32B22")
 
 var _backdrop: ColorRect = null
 var _panel: PanelContainer = null
@@ -56,7 +58,7 @@ func _make_label(text: String, size: int, color: Color, wrap: bool = true) -> La
 	lb.text = text
 	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lb.add_theme_font_size_override("font_size", size)
-	lb.add_theme_color_override("font_color", color)
+	UkiyoThemePack.apply_washi_label(lb, color, size >= 20)
 	if wrap:
 		lb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lb.custom_minimum_size = Vector2(252.0, 0.0)
@@ -80,7 +82,8 @@ func _build_ui() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "RoutePanel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_panel.add_theme_stylebox_override("panel", _make_paper_style(PAPER_BG, PAPER_BORDER, 18))
+	UkiyoThemePack.apply_washi_panel(_panel, Vector4(18.0, 18.0, 18.0, 18.0), UkiyoThemePack.WASHI_SAFE_MARGIN)
+	_panel.set_meta("ukiyoe_modal_kind", "route")
 	center.add_child(_panel)
 
 	var root_box: VBoxContainer = VBoxContainer.new()
@@ -163,10 +166,12 @@ func _build_ui() -> void:
 	_risky_note.name = "RiskyRouteNote"
 	risky_box.add_child(_risky_note)
 	_risky_button = _make_button("确认选择险道", "RouteRiskyConfirmButton", Color(0.56, 0.18, 0.12, 1.0))
+	UkiyoThemePack.apply_cinnabar_button(_risky_button, 10.0, 5.0)
 	_risky_button.pressed.connect(_on_risky_pressed)
 	risky_box.add_child(_risky_button)
 
-	_cancel_button = _make_button("取消 (Esc)", "RouteCancelButton", Color(0.30, 0.26, 0.22, 1.0))
+	_cancel_button = _make_button("取消", "RouteCancelButton", Color(0.30, 0.26, 0.22, 1.0))
+	UkiyoThemePack.attach_keycap(_cancel_button, "Esc", "right", 6.0)
 	_cancel_button.pressed.connect(_on_cancel_pressed)
 	root_box.add_child(_cancel_button)
 
@@ -178,24 +183,7 @@ func _make_button(text: String, node_name: String, bg: Color) -> Button:
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.mouse_filter = Control.MOUSE_FILTER_STOP
 	btn.custom_minimum_size = Vector2(120.0, 30.0)
-	var states: Dictionary = {
-		"normal": bg,
-		"hover": bg.lightened(0.12),
-		"pressed": bg.darkened(0.15),
-		"disabled": Color(0.45, 0.42, 0.38, 0.75),
-		"focus": bg,
-	}
-	for state_name: String in states:
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.bg_color = states[state_name]
-		sb.border_color = Color(0.86, 0.74, 0.50, 0.85) if state_name != "disabled" else Color(0.30, 0.28, 0.25, 0.6)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(5)
-		sb.content_margin_left = 10.0
-		sb.content_margin_right = 10.0
-		sb.content_margin_top = 5.0
-		sb.content_margin_bottom = 5.0
-		btn.add_theme_stylebox_override(state_name, sb)
+	UkiyoThemePack.apply_wood_button(btn, 10.0, 5.0)
 	return btn
 
 

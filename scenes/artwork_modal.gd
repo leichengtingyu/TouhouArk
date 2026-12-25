@@ -1,5 +1,7 @@
 class_name ArtworkModal
 extends Control
+
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 ## 5.1B 局内统一名作弹窗宿主：奇观演出（WONDER）/ 装饰框挂画面板（FRAME）/
 ## 全屏鉴赏（PREVIEW）/ 永久图鉴（GALLERY）。
 ## 全屏铺满、弹窗开启时 _input 吞掉全部按键（仅 Esc 弹出一层返回栈），鼠标点击由全屏 STOP 控件在 GUI 阶段消化。
@@ -219,8 +221,7 @@ func _build_frame_layer() -> void:
 	_frame_panel.name = "FramePanel"
 	_frame_panel.custom_minimum_size = Vector2(1060, 0)
 	_frame_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_frame_panel.add_theme_stylebox_override("panel",
-		_make_flat_style(Color(0.047, 0.086, 0.137, 0.96), GOLD_BORDER_COLOR, 2, 18))
+	UkiyoThemePack.apply_cedar_panel(_frame_panel, Vector4(18.0, 18.0, 18.0, 18.0), 36.0)
 	center.add_child(_frame_panel)
 
 	var box: VBoxContainer = VBoxContainer.new()
@@ -240,8 +241,10 @@ func _build_frame_layer() -> void:
 	header.add_child(header_spacer)
 	_frame_close_button = Button.new()
 	_frame_close_button.name = "FrameCloseButton"
-	_frame_close_button.text = "关闭 [Esc]"
+	_frame_close_button.text = "关闭"
 	_frame_close_button.focus_mode = Control.FOCUS_NONE
+	UkiyoThemePack.apply_wood_button(_frame_close_button, 14.0, 3.0)
+	UkiyoThemePack.attach_keycap(_frame_close_button, "Esc", "right", 6.0)
 	_frame_close_button.pressed.connect(close_all)
 	header.add_child(_frame_close_button)
 
@@ -270,6 +273,7 @@ func _build_frame_layer() -> void:
 	_frame_preview_button.name = "FramePreviewButton"
 	_frame_preview_button.text = "全屏鉴赏"
 	_frame_preview_button.focus_mode = Control.FOCUS_NONE
+	UkiyoThemePack.apply_wood_button(_frame_preview_button, 8.0, 3.0)
 	_frame_preview_button.pressed.connect(_on_preview_from_frame_pressed)
 	left.add_child(_frame_preview_button)
 
@@ -325,6 +329,7 @@ func _build_frame_layer() -> void:
 	_frame_receive_button.text = "接待访客"
 	_frame_receive_button.focus_mode = Control.FOCUS_NONE
 	_frame_receive_button.custom_minimum_size = Vector2(96, 30)
+	UkiyoThemePack.apply_wood_button(_frame_receive_button, 8.0, 3.0)
 	_frame_receive_button.pressed.connect(_request_receive_visitor)
 	_frame_visitor_bar.add_child(_frame_receive_button)
 
@@ -368,6 +373,7 @@ func _build_preview_layer() -> void:
 	_preview_back_button.offset_right = -20
 	_preview_back_button.offset_top = 12
 	_preview_back_button.offset_bottom = 46
+	UkiyoThemePack.apply_wood_button(_preview_back_button, 8.0, 3.0)
 	_preview_back_button.pressed.connect(close_top)
 	_preview_layer.add_child(_preview_back_button)
 

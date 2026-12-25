@@ -836,6 +836,63 @@ func apply_status_effect(
 	return true
 
 
+## 预判 hull_patch 是否会发生满血转化（只读无副作用，供结算前计算兜底/总额度）。
+func is_hull_patch_overflow() -> bool:
+	if _hazards == null:
+		return true
+	return int(_hazards.get_hull()) >= int(_hazards.get_hull_max())
+
+
+## 第 24.8 棒：异闻探查随机实用 Buff 落效入口（数据驱动，复用既有修饰器栈与船体管线）。
+## - temp_modifier：走 apply_status_effect 登记定时修饰器并立即写入 FloodSystem / HazardManager；
+## - hull_patch：船体未满时经 HazardManager.modify_hull 免费回血（不扣废料），满血或船体不可用返回 overflow=true 由派遣层安全转废料；
+## 返回执行明细字典，绝不调用全局随机。
+func apply_investigation_buff_effect(buff: Dictionary, value: float, source_id: String = "") -> Dictionary:
+	var effect_type: String = str(buff.get("effect_type", "temp_modifier")).strip_edges()
+	var duration_days: int = maxi(int(buff.get("duration_days", 1)), 1)
+	if effect_type == "temp_modifier":
+		var target: String = str(buff.get("target", "flood")).strip_edges()
+		var stat_key: String = str(buff.get("stat_key", "")).strip_edges()
+		var op_str: String = str(buff.get("op", "ADD")).strip_edges()
+		if target == "" or stat_key == "":
+			return {"applied": false, "effect_type": effect_type, "value": value}
+		var ok: bool = apply_status_effect(target, stat_key, op_str, value, duration_days, source_id)
+		return {
+			"applied": ok,
+			"effect_type": effect_type,
+			"target": target,
+			"stat_key": stat_key,
+			"op": op_str.to_upper(),
+			"value": value,
+			"duration_days": duration_days,
+		}
+	elif effect_type == "hull_patch":
+		if _hazards != null and _hazards.has_method("modify_hull"):
+			var cur_hull: int = int(_hazards.get_hull())
+			var hull_max: int = int(_hazards.get_hull_max())
+			if cur_hull < hull_max:
+				var heal_amt: int = clampi(int(round(value)), 1, hull_max - cur_hull)
+				_hazards.modify_hull(heal_amt, &"investigation", {"reason": "investigation_hull_patch"})
+				return {
+					"applied": true,
+					"effect_type": effect_type,
+					"healed": heal_amt,
+					"hull": int(_hazards.get_hull()),
+					"hull_max": hull_max,
+					"overflow": false,
+				}
+			return {
+				"applied": true,
+				"effect_type": effect_type,
+				"healed": 0,
+				"hull": cur_hull,
+				"hull_max": hull_max,
+				"overflow": true,
+			}
+		return {"applied": false, "effect_type": effect_type, "healed": 0, "overflow": true}
+	return {"applied": false, "effect_type": effect_type}
+
+
 func _apply_timed_modifier(entry: Dictionary) -> void:
 	var src_id: StringName = StringName(str(entry.get("source_id", "")))
 	if src_id == &"":
@@ -1033,10 +1090,40 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 		return out
 	var day: int = _resolve_day(context)
 	var eval_ctx: Dictionary = _build_eval_context(day, context)
+	# 第 25 棒预留挂点：context["dispatch_pool_ids"] 可指定优先/候选事件池列表（缺省 day_start）；
+	# context["dispatch_preferred_pools"] 可为指定池候选提供权重倾斜，无需改动本函数结构。
+	var pool_ids: Array[StringName] = [EventCardRegistry.POOL_DAY_START]
+	var raw_pids: Variant = context.get("dispatch_pool_ids", null)
+	if raw_pids is Array and not (raw_pids as Array).is_empty():
+		pool_ids.clear()
+		for pid_var: Variant in (raw_pids as Array):
+			var pid: StringName = StringName(str(pid_var).strip_edges())
+			if pid != &"" and not pool_ids.has(pid):
+				pool_ids.append(pid)
+	var preferred_set: Dictionary = {}
+	var raw_pref: Variant = context.get("dispatch_preferred_pools", null)
+	if raw_pref is Array:
+		for pref_var: Variant in (raw_pref as Array):
+			var pref_id: String = str(pref_var).strip_edges()
+			if pref_id != "":
+				preferred_set[pref_id] = true
+	var preferred_mult: float = maxf(float(context.get("dispatch_preferred_weight_mult", 4.0)), 1.0)
+	var card_pool_map: Dictionary = {}
 	var safe_cards: Array[Dictionary] = []
-	for card: Dictionary in _registry.get_cards_by_pool(EventCardRegistry.POOL_DAY_START):
-		if _is_dispatch_safe_card(card, day, eval_ctx):
-			safe_cards.append(card)
+	for pid: StringName in pool_ids:
+		for card: Dictionary in _registry.get_cards_by_pool(StringName(pid)):
+			var cid_key: String = str(card.get("id", &""))
+			if cid_key != "" and card_pool_map.has(cid_key):
+				continue
+			if _is_dispatch_safe_card(card, day, eval_ctx):
+				safe_cards.append(card)
+				card_pool_map[cid_key] = String(pid)
+	if safe_cards.is_empty() and pool_ids != [EventCardRegistry.POOL_DAY_START]:
+		pool_ids = [EventCardRegistry.POOL_DAY_START]
+		for card: Dictionary in _registry.get_cards_by_pool(EventCardRegistry.POOL_DAY_START):
+			if _is_dispatch_safe_card(card, day, eval_ctx):
+				safe_cards.append(card)
+				card_pool_map[str(card.get("id", &""))] = String(EventCardRegistry.POOL_DAY_START)
 	if safe_cards.is_empty():
 		return out
 	var layers: Array = [[], [], [], []]
@@ -1067,7 +1154,11 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 			relation_mult = 3.0 if tier >= 3 else 2.0
 		copy["dispatch_relation"] = related
 		copy["dispatch_relation_mult"] = relation_mult
-		copy["dispatch_weight"] = maxf(float(card.get("weight", 1)), 1.0) * relation_mult
+		var pool_weight_mult: float = 1.0
+		if preferred_set.has(str(card_pool_map.get(str(card.get("id", &"")), ""))):
+			pool_weight_mult = preferred_mult
+		copy["dispatch_pool"] = str(card_pool_map.get(str(card.get("id", &"")), ""))
+		copy["dispatch_weight"] = maxf(float(card.get("weight", 1)), 1.0) * relation_mult * pool_weight_mult
 		out.append(copy)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return String(a.get("id", &"")) < String(b.get("id", &"")))
@@ -1237,6 +1328,16 @@ func trigger_dispatch_story(
 	var reward: int = maxi(story_scrap, 0)
 	var confirm_label: String = ("记下这段见闻（废料 +%d）" % reward) if reward > 0 else "记下这段见闻"
 	snap["source"] = "dispatch"
+	# 第 24.8 棒：派遣确认弹窗展示实得废料与随机增益摘要（只写快照，原卡正文/字段不变）。
+	var dispatch_reward_text: String = str(context.get("dispatch_reward_text", "")).strip_edges()
+	if dispatch_reward_text != "":
+		snap["dispatch_reward_text"] = dispatch_reward_text
+	# 第 25 棒预留挂点：卡带字段 dispatch_illustration_path / illustration_path 或上下文同名字段可直接指定插图路径。
+	var ill_path_override: String = str(context.get("dispatch_illustration_path", "")).strip_edges()
+	if ill_path_override == "":
+		ill_path_override = str(chosen.get("dispatch_illustration_path", chosen.get("illustration_path", ""))).strip_edges()
+	if ill_path_override != "":
+		snap["illustration_path"] = ill_path_override
 	snap["options"] = [{
 		"id": DISPATCH_CONFIRM_OPTION_ID,
 		"label": confirm_label,

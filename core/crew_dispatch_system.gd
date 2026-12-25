@@ -202,6 +202,19 @@ func _parse_station(raw: Dictionary) -> Dictionary:
 			out["fit_story_scrap"] = maxi(int(raw.get("fit_story_scrap", 7)), 0)
 			out["fallback_scrap"] = maxi(int(raw.get("fallback_scrap", 5)), 0)
 			out["fit_pity_boost"] = maxi(int(raw.get("fit_pity_boost", 1)), 0)
+			var s_min: int = maxi(int(raw.get("scrap_min", 3)), 0)
+			var s_max: int = maxi(int(raw.get("scrap_max", 8)), s_min)
+			var fs_min: int = maxi(int(raw.get("fit_scrap_min", 5)), 0)
+			var fs_max: int = maxi(int(raw.get("fit_scrap_max", 11)), fs_min)
+			out["scrap_min"] = s_min
+			out["scrap_max"] = s_max
+			out["fit_scrap_min"] = fs_min
+			out["fit_scrap_max"] = fs_max
+			out["investigation_buff_pool"] = _parse_investigation_buff_pool(raw.get("investigation_buff_pool", []))
+			if raw.get("dispatch_preferred_pools", []) is Array:
+				out["dispatch_preferred_pools"] = (raw.get("dispatch_preferred_pools", []) as Array).duplicate(true)
+			if raw.has("dispatch_illustration_path"):
+				out["dispatch_illustration_path"] = str(raw.get("dispatch_illustration_path", ""))
 			var pools: Array[StringName] = []
 			var raw_pools: Variant = raw.get("source_pools", ["day_start"])
 			if raw_pools is Array:
@@ -214,6 +227,33 @@ func _parse_station(raw: Dictionary) -> Dictionary:
 			out["source_pools"] = pools
 		_:
 			pass
+	return out
+
+
+func _parse_investigation_buff_pool(raw_pool: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if not (raw_pool is Array):
+		return out
+	for item_var: Variant in (raw_pool as Array):
+		if not (item_var is Dictionary):
+			continue
+		var item: Dictionary = (item_var as Dictionary).duplicate(true)
+		var bid: String = str(item.get("id", "")).strip_edges()
+		if bid == "":
+			continue
+		var weight: float = maxf(float(item.get("weight", 1.0)), 0.0)
+		if weight <= 0.0:
+			continue
+		item["id"] = bid
+		item["label"] = str(item.get("label", bid)).strip_edges()
+		if str(item["label"]) == "":
+			item["label"] = bid
+		item["effect_type"] = str(item.get("effect_type", "temp_modifier")).strip_edges()
+		item["base_value"] = float(item.get("base_value", 0.0))
+		item["fit_value"] = float(item.get("fit_value", item["base_value"]))
+		item["duration_days"] = maxi(int(item.get("duration_days", 1)), 1)
+		item["weight"] = weight
+		out.append(item)
 	return out
 
 
@@ -526,20 +566,30 @@ func get_station_preview(crew_id: StringName, station_id: StringName) -> Diction
 				roundi(chance * 100.0), int(cfg.jade_amount), miss_add
 			]
 		STATION_INVESTIGATION:
-			var base_story: int = int(cfg.get("fit_story_scrap", cfg.story_scrap)) if tier >= 2 else int(cfg.story_scrap)
-			var story_add: int = roundi(float(base_story) * day_scale)
-			var fallback_add: int = roundi(float(cfg.fallback_scrap) * day_scale)
-			var pity_add: int = int(cfg.get("fit_pity_boost", 0)) if tier >= 2 else 0
-			out.reward_scrap = story_add
-			if pity_add > 0:
-				out.reward_text = "见闻 + 废料 +%d · 名作保底 +%d / 兜底 +%d" % [story_add, pity_add, fallback_add]
-			else:
-				out.reward_text = "见闻 + 废料 +%d / 兜底 +%d" % [story_add, fallback_add]
+			var inv_range: Vector2i = get_investigation_scrap_range(tier, _day)
+			out["reward_scrap_min"] = inv_range.x
+			out["reward_scrap_max"] = inv_range.y
+			out.reward_scrap = inv_range.x
+			out["reward_buff_pool_size"] = (cfg.get("investigation_buff_pool", []) as Array).size()
+			out.reward_text = "收益：见闻 + 波动废料 %d–%d + 随机今夜增益" % [inv_range.x, inv_range.y]
 	var reason: StringName = get_dispatch_block_reason(crew_id, station_id)
 	out.block_reason = reason
 	out.block_text = describe_reject_reason(reason)
 	out.ok = reason == &""
 	return out
+
+
+## 异闻探查按当前航程天数折算后的波动废料区间（普通 / 契合两档，含 get_day_scrap_scale 阶梯）。
+func get_investigation_scrap_range(fit_tier: int, day: int = -1) -> Vector2i:
+	var cfg: Dictionary = _station_by_id.get(STATION_INVESTIGATION, {}) as Dictionary
+	var use_fit: bool = fit_tier >= 2
+	var b_lo: int = int(cfg.get("fit_scrap_min", 5) if use_fit else cfg.get("scrap_min", 3))
+	var b_hi: int = int(cfg.get("fit_scrap_max", 11) if use_fit else cfg.get("scrap_max", 8))
+	var eff_day: int = day if day > 0 else maxi(_day, 1)
+	var scale: float = get_day_scrap_scale(eff_day)
+	var lo: int = maxi(roundi(float(b_lo) * scale), 0)
+	var hi: int = maxi(roundi(float(b_hi) * scale), lo)
+	return Vector2i(lo, hi)
 
 
 ## 卡片上的三工位单日收益简洁预览（使用当前实例契合加权后的真实数值）。
@@ -559,9 +609,8 @@ func get_card_reward_lines(crew_id: StringName) -> PackedStringArray:
 				var chance: float = float(st.get("fit_jade_chance", 0.35)) if tier >= 2 else float(st.get("jade_chance", 0.25))
 				lines.append("%s %d%%玉" % [short_name, roundi(chance * 100.0)])
 			STATION_INVESTIGATION:
-				var base_story: int = int(st.get("fit_story_scrap", 7)) if tier >= 2 else int(st.get("story_scrap", 5))
-				var story_add: int = roundi(float(base_story) * day_scale)
-				lines.append("%s 见闻+%d" % [short_name, story_add])
+				var inv_range: Vector2i = get_investigation_scrap_range(tier, _day)
+				lines.append("%s 废料%d–%d" % [short_name, inv_range.x, inv_range.y])
 	return lines
 
 
@@ -580,6 +629,9 @@ func describe_assignment(assignment: Dictionary) -> String:
 	var scrap: int = int(assignment.get("scrap", 0))
 	if jade > 0:
 		return "%s 奉纳玉 +%d" % [station_name, jade]
+	var buff_lbl: String = str(assignment.get("buff_label", "")).strip_edges()
+	if buff_lbl != "":
+		return "%s 废料 +%d · %s" % [station_name, scrap, buff_lbl]
 	return "%s 废料 +%d" % [station_name, scrap]
 
 
@@ -622,6 +674,10 @@ func _make_reject(crew_id: StringName, station_id: StringName, reason: StringNam
 		"event_id": "",
 		"opened_event": false,
 		"fallback": false,
+		"buff_id": "",
+		"buff_label": "",
+		"buff_value": 0.0,
+		"reward_summary": "",
 		"message": msg,
 		"assignment": {},
 	}
@@ -646,6 +702,7 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 	var fallback: bool = false
 	var message: String = ""
 	var day_scale: float = get_day_scrap_scale(_day)
+	var investigation_meta: Dictionary = {}
 	match station_id:
 		STATION_SALVAGE:
 			var base_salvage: int = int(cfg.fit_scrap) if tier >= 2 else int(cfg.base_scrap)
@@ -673,11 +730,30 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 					_economy.add_scrap(scrap_granted, REASON_DISPATCH)
 				message = "神社奉纳完成 · 未得奉纳玉，%s 带回废料 +%d" % [display_name, scrap_granted]
 		STATION_INVESTIGATION:
-			var base_story: int = int(cfg.get("fit_story_scrap", cfg.get("story_scrap", 5))) if tier >= 2 else int(cfg.get("story_scrap", 5))
-			var scaled_story: int = roundi(float(base_story) * day_scale)
-			var scaled_fallback: int = roundi(float(cfg.get("fallback_scrap", 5)) * day_scale)
-			var story_scrap: int = int(_clamp_reward(scaled_story, 0).get("scrap", 0))
-			var fallback_scrap: int = int(_clamp_reward(scaled_fallback, 0).get("scrap", 0))
+			var inv_range: Vector2i = get_investigation_scrap_range(tier, _day)
+			var rng_scrap: RandomNumberGenerator = EventSystem.create_domain_rng(
+				_run_seed, _day, "%s_scrap:%s:%s" % [RNG_DOMAIN_INVESTIGATION, String(crew_id), String(station_id)]
+			)
+			var rolled_scrap: int = rng_scrap.randi_range(inv_range.x, inv_range.y)
+			var buff_cfg: Dictionary = _pick_investigation_buff(cfg, crew_id, station_id)
+			var buff_value: float = float(buff_cfg.get("fit_value", 0.0) if tier >= 2 else buff_cfg.get("base_value", 0.0))
+			var buff_id_str: String = str(buff_cfg.get("id", ""))
+			var buff_type_str: String = str(buff_cfg.get("effect_type", ""))
+			var buff_days: int = maxi(int(buff_cfg.get("duration_days", 1)), 1)
+			var pre_overflow: bool = false
+			if buff_type_str == "hull_patch":
+				if _event_system != null and _event_system.has_method("is_hull_patch_overflow"):
+					pre_overflow = _event_system.is_hull_patch_overflow()
+				else:
+					pre_overflow = true
+			var raw_overflow_base: int = int(buff_cfg.get("fit_overflow_scrap" if tier >= 2 else "overflow_scrap", 4)) if pre_overflow else 0
+			var overflow_scrap_scaled: int = roundi(float(maxi(raw_overflow_base, 0)) * day_scale)
+			var intended_total: int = maxi(rolled_scrap + overflow_scrap_scaled, 0)
+			scrap_granted = int(_clamp_reward(intended_total, 0).get("scrap", 0))
+			var overflow_granted: int = maxi(scrap_granted - mini(rolled_scrap, scrap_granted), 0)
+			var preview_apply: Dictionary = {"healed": maxi(int(round(buff_value)), 1), "overflow_scrap": raw_overflow_base}
+			var buff_display: String = _format_investigation_buff_display(buff_cfg, tier, preview_apply, overflow_granted)
+			var reward_summary: String = ("废料 +%d · 异闻增益：%s" % [scrap_granted, buff_display]) if buff_display != "" else ("废料 +%d" % scrap_granted)
 			var story_result: Dictionary = {}
 			if _event_system != null:
 				var ctx: Dictionary = {}
@@ -689,32 +765,48 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 				ctx["fit_tier"] = tier
 				ctx["fit_score"] = score
 				ctx["crew_id"] = String(crew_id)
-				var rng_story: RandomNumberGenerator = EventSystem.create_domain_rng(_run_seed, _day, RNG_DOMAIN_INVESTIGATION)
-				story_result = _event_system.trigger_dispatch_story(crew_id, ctx, rng_story, story_scrap)
+				ctx["dispatch_reward_text"] = reward_summary
+				ctx["dispatch_buff_id"] = buff_id_str
+				ctx["dispatch_buff_label"] = buff_display
+				# 第 25 棒双人插图挂点：工位配置可声明优先池与插图路径，或经 context_provider 注入。
+				if cfg.has("dispatch_preferred_pools"):
+					ctx["dispatch_preferred_pools"] = cfg.get("dispatch_preferred_pools")
+				if str(cfg.get("dispatch_illustration_path", "")).strip_edges() != "" and not ctx.has("dispatch_illustration_path"):
+					ctx["dispatch_illustration_path"] = str(cfg.get("dispatch_illustration_path", ""))
+				var rng_story: RandomNumberGenerator = EventSystem.create_domain_rng(
+					_run_seed, _day, "%s_story:%s:%s" % [RNG_DOMAIN_INVESTIGATION, String(crew_id), String(station_id)]
+				)
+				story_result = _event_system.trigger_dispatch_story(crew_id, ctx, rng_story, scrap_granted)
 			var status: String = str(story_result.get("status", "failed"))
+			var buff_applied: Dictionary = {}
+			if status == "opened" or status == "fallback":
+				buff_applied = _apply_investigation_buff(buff_cfg, buff_value, crew_id, station_id, tier)
+				pity_granted = int(buff_applied.get("pity_granted", 0))
+				if buff_type_str == "hull_patch":
+					buff_display = _format_investigation_buff_display(buff_cfg, tier, buff_applied, overflow_granted)
+					reward_summary = ("废料 +%d · 异闻增益：%s" % [scrap_granted, buff_display]) if buff_display != "" else ("废料 +%d" % scrap_granted)
+			investigation_meta = {
+				"buff_id": buff_id_str,
+				"buff_label": buff_display,
+				"buff_value": buff_value,
+				"buff_effect_type": buff_type_str,
+				"buff_duration_days": buff_days,
+				"buff_effect": buff_applied,
+				"rolled_scrap": rolled_scrap,
+				"overflow_scrap": overflow_granted,
+				"scrap_min": inv_range.x,
+				"scrap_max": inv_range.y,
+				"reward_summary": reward_summary,
+			}
 			if status == "opened":
 				opened_event = true
 				event_id_str = str(story_result.get("event_id", ""))
-				scrap_granted = story_scrap
-				if tier >= 2:
-					var pity_boost: int = int(cfg.get("fit_pity_boost", 0))
-					if pity_boost > 0 and _artworks != null and _artworks.has_method("add_salvage_pity"):
-						_artworks.add_salvage_pity(pity_boost)
-						pity_granted = pity_boost
-				var pity_note: String = " · 名作保底 +%d" % pity_granted if pity_granted > 0 else ""
-				message = "异闻探查 · %s 带回一段今日见闻，确认可得废料 +%d%s" % [display_name, story_scrap, pity_note]
+				message = "异闻探查 · %s 带回一段今日见闻，确认可得废料 +%d" % [display_name, scrap_granted] + (" · 异闻增益：" + buff_display if buff_display != "" else "")
 			elif status == "fallback":
 				fallback = true
-				scrap_granted = fallback_scrap
 				if scrap_granted > 0 and _economy != null:
 					_economy.add_scrap(scrap_granted, REASON_DISPATCH)
-				if tier >= 2:
-					var pity_boost_fb: int = int(cfg.get("fit_pity_boost", 0))
-					if pity_boost_fb > 0 and _artworks != null and _artworks.has_method("add_salvage_pity"):
-						_artworks.add_salvage_pity(pity_boost_fb)
-						pity_granted = pity_boost_fb
-				var pity_note_fb: String = " · 名作保底 +%d" % pity_granted if pity_granted > 0 else ""
-				message = "今日海面平静，同伴只带回了一些零散材料。废料 +%d%s。" % [scrap_granted, pity_note_fb]
+				message = ("异闻探查 · 今日海面平静，%s 带回废料 +%d · 异闻增益：%s。" % [display_name, scrap_granted, buff_display]) if buff_display != "" else ("异闻探查 · 今日海面平静，%s 带回废料 +%d。" % [display_name, scrap_granted])
 			else:
 				return _make_reject(crew_id, station_id, &"story_failed")
 		_:
@@ -728,9 +820,11 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 		"pity_boost": pity_granted,
 		"event_id": event_id_str,
 	}
+	for meta_key: Variant in investigation_meta.keys():
+		assignment[meta_key] = investigation_meta[meta_key]
 	_assignments.append(assignment)
 	_last_message = message
-	return {
+	var result: Dictionary = {
 		"ok": true,
 		"reason": &"",
 		"crew_id": crew_id,
@@ -746,6 +840,100 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 		"message": message,
 		"assignment": assignment.duplicate(true),
 	}
+	for meta_key2: Variant in investigation_meta.keys():
+		result[meta_key2] = investigation_meta[meta_key2]
+	return result
+
+
+func _pick_investigation_buff(cfg: Dictionary, crew_id: StringName, station_id: StringName) -> Dictionary:
+	var pool: Array = cfg.get("investigation_buff_pool", []) as Array
+	if pool.is_empty():
+		return {}
+	var total_w: float = 0.0
+	for item_var: Variant in pool:
+		if item_var is Dictionary:
+			total_w += maxf(float((item_var as Dictionary).get("weight", 1.0)), 0.0)
+	if total_w <= 0.0:
+		return (pool[0] as Dictionary).duplicate(true)
+	var rng_buff: RandomNumberGenerator = EventSystem.create_domain_rng(
+		_run_seed, _day, "%s_buff:%s:%s" % [RNG_DOMAIN_INVESTIGATION, String(crew_id), String(station_id)]
+	)
+	var roll: float = rng_buff.randf() * total_w
+	var acc: float = 0.0
+	for item_var2: Variant in pool:
+		if not (item_var2 is Dictionary):
+			continue
+		var item: Dictionary = item_var2 as Dictionary
+		acc += maxf(float(item.get("weight", 1.0)), 0.0)
+		if roll < acc:
+			return item.duplicate(true)
+	return (pool[pool.size() - 1] as Dictionary).duplicate(true)
+
+
+func _apply_investigation_buff(
+	buff_cfg: Dictionary,
+	buff_value: float,
+	crew_id: StringName,
+	station_id: StringName,
+	fit_tier: int
+) -> Dictionary:
+	if buff_cfg.is_empty():
+		return {"applied": false, "overflow_scrap": 0, "pity_granted": 0}
+	var effect_type: String = str(buff_cfg.get("effect_type", "temp_modifier"))
+	var buff_id: String = str(buff_cfg.get("id", ""))
+	var src_id: String = "dispatch_investigation:%d:%s:%s:%s" % [_day, String(crew_id), String(station_id), buff_id]
+	if effect_type == "artwork_pity":
+		var pity_amt: int = maxi(int(round(buff_value)), 0)
+		var granted_pity: int = 0
+		if pity_amt > 0 and _artworks != null and _artworks.has_method("add_salvage_pity"):
+			_artworks.add_salvage_pity(pity_amt)
+			granted_pity = pity_amt
+		return {"applied": granted_pity > 0 or pity_amt == 0, "pity_granted": granted_pity, "overflow_scrap": 0}
+	if effect_type == "hull_patch":
+		var overflow_base: int = int(buff_cfg.get("fit_overflow_scrap" if fit_tier >= 2 else "overflow_scrap", 4))
+		if _event_system != null and _event_system.has_method("apply_investigation_buff_effect"):
+			var hull_res: Dictionary = _event_system.apply_investigation_buff_effect(buff_cfg, buff_value, src_id)
+			if bool(hull_res.get("overflow", false)):
+				hull_res["overflow_scrap"] = maxi(overflow_base, 0)
+			else:
+				hull_res["overflow_scrap"] = 0
+			hull_res["pity_granted"] = 0
+			return hull_res
+		return {"applied": false, "overflow_scrap": maxi(overflow_base, 0), "pity_granted": 0}
+	# temp_modifier (pump_boost / repair_haste / breaker_guard / crew_nimble)
+	if _event_system != null and _event_system.has_method("apply_investigation_buff_effect"):
+		var mod_res: Dictionary = _event_system.apply_investigation_buff_effect(buff_cfg, buff_value, src_id)
+		mod_res["overflow_scrap"] = 0
+		mod_res["pity_granted"] = 0
+		return mod_res
+	return {"applied": false, "overflow_scrap": 0, "pity_granted": 0}
+
+
+func _format_investigation_buff_display(
+	buff_cfg: Dictionary,
+	fit_tier: int,
+	apply_res: Dictionary,
+	overflow_granted: int
+) -> String:
+	if buff_cfg.is_empty():
+		return ""
+	var effect_type: String = str(buff_cfg.get("effect_type", "temp_modifier"))
+	if effect_type == "hull_patch":
+		if int(apply_res.get("overflow_scrap", 0)) > 0:
+			return "船体已满，转化为额外废料 +%d" % overflow_granted
+		var healed: int = int(apply_res.get("healed", int(round(float(buff_cfg.get("fit_value" if fit_tier >= 2 else "base_value", 1))))))
+		return "船体 +%d" % maxi(healed, 1)
+	if effect_type == "temp_modifier":
+		var label_base: String = str(buff_cfg.get("label", ""))
+		var fit_label: String = str(buff_cfg.get("fit_label", ""))
+		if fit_tier >= 2 and fit_label != "":
+			return fit_label
+		return label_base
+	var base_lbl: String = str(buff_cfg.get("label", ""))
+	var fit_lbl: String = str(buff_cfg.get("fit_label", ""))
+	if fit_tier >= 2 and fit_lbl != "":
+		return fit_lbl
+	return base_lbl
 
 
 func get_last_message() -> String:
@@ -787,6 +975,7 @@ func export_state() -> Dictionary:
 			"scrap": int(entry.get("scrap", 0)),
 			"spirit_jade": int(entry.get("spirit_jade", 0)),
 			"event_id": str(entry.get("event_id", "")),
+			"buff_label": str(entry.get("buff_label", "")),
 		})
 	return {
 		"version": 1,
@@ -855,4 +1044,5 @@ func import_state(data: Dictionary) -> void:
 			"scrap": scrap,
 			"spirit_jade": jade,
 			"event_id": str(item.get("event_id", "")),
+			"buff_label": str(item.get("buff_label", "")),
 		})

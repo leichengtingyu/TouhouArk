@@ -1,5 +1,7 @@
 class_name HudCrewDispatch
 extends Control
+
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 ## 第 20 棒：白昼船员派遣条（底部横向模态面板）。
 ##
 ## 职责边界：
@@ -35,9 +37,9 @@ const COLOR_TEXT_FAIL: Color = Color(0.98, 0.66, 0.45, 1.0)
 const COLOR_TEXT_CYAN: Color = Color(0.62, 0.88, 0.92, 1.0)
 const COLOR_FIT_HIGH: Color = Color(0.98, 0.78, 0.26, 1.0)
 const COLOR_FIT_MID: Color = Color(0.46, 0.78, 0.92, 1.0)
-const COLOR_CARD_BG: Color = Color(0.13, 0.14, 0.17, 0.98)
-const COLOR_CARD_BG_DISPATCHED: Color = Color(0.15, 0.15, 0.16, 0.96)
-const COLOR_DISPATCH_GRAY: Color = Color(0.56, 0.57, 0.62, 0.92)
+const COLOR_CARD_BG: Color = Color(0.96, 0.93, 0.85, 0.97)
+const COLOR_CARD_BG_DISPATCHED: Color = Color(0.89, 0.86, 0.79, 0.97)
+const COLOR_DISPATCH_GRAY: Color = Color(0.56, 0.52, 0.46, 0.92)
 const FIT_HIGHLIGHT_HIGH_BG: Color = Color(0.30, 0.23, 0.10, 0.98)
 const FIT_HIGHLIGHT_HIGH_BORDER: Color = Color(1.0, 0.82, 0.36, 1.0)
 const FIT_HIGHLIGHT_HIGH_TEXT: Color = Color(1.0, 0.91, 0.60, 1.0)
@@ -177,7 +179,7 @@ func _ensure_built() -> void:
 	_title_label.text = "白昼船员派遣"
 	_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title_label.add_theme_font_size_override("font_size", 15)
-	_title_label.add_theme_color_override("font_color", COLOR_TEXT_GOLD)
+	UkiyoThemePack.apply_washi_label(_title_label, UkiyoThemePack.CINNABAR_ACCENT, true)
 	header.add_child(_title_label)
 
 	_summary_label = Label.new()
@@ -187,13 +189,15 @@ func _ensure_built() -> void:
 	_summary_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_summary_label.clip_text = true
 	_summary_label.add_theme_font_size_override("font_size", 12)
-	_summary_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	UkiyoThemePack.apply_washi_label(_summary_label, UkiyoThemePack.INK_MID, false)
 	header.add_child(_summary_label)
 
 	_close_button = _make_flat_button(Color(0.20, 0.20, 0.22, 0.96), Color(0.60, 0.54, 0.42, 0.90), COLOR_TEXT_MAIN, 12)
-	_close_button.text = "收起 [Esc]"
+	UkiyoThemePack.apply_wood_button(_close_button, 14.0, 2.0)
+	_close_button.text = "收起"
 	_close_button.name = "DispatchCloseButton"
-	_close_button.custom_minimum_size = Vector2(84.0, 24.0)
+	_close_button.custom_minimum_size = Vector2(90.0, 24.0)
+	UkiyoThemePack.attach_keycap(_close_button, "Esc", "right", 5.0)
 	_close_button.pressed.connect(close_panel)
 	header.add_child(_close_button)
 
@@ -224,10 +228,10 @@ func _ensure_built() -> void:
 	_station_guide_label.name = "StationGuideLabel"
 	_station_guide_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_station_guide_label.clip_text = true
-	_station_guide_label.text = "探查工位说明：探查可看同伴日常插图，确认见闻可得废料 +1"
-	_station_guide_label.tooltip_text = "探查可看同伴日常插图，确认见闻可得废料 +1"
+	_station_guide_label.text = "探查工位说明：探查可看同伴日常插图，确认见闻得波动废料与随机今夜增益"
+	_station_guide_label.tooltip_text = "探查可看同伴日常插图，确认见闻得波动废料与随机今夜增益"
 	_station_guide_label.add_theme_font_size_override("font_size", 11)
-	_station_guide_label.add_theme_color_override("font_color", COLOR_TEXT_CYAN)
+	_station_guide_label.add_theme_color_override("font_color", UkiyoThemePack.INK_MID)
 	root_box.add_child(_station_guide_label)
 
 	_set_feedback_raw("点选同伴卡底部工位即可派遣（不消耗 AP）；点后保持展开可连派，Esc 收起派遣条。", true)
@@ -236,26 +240,13 @@ func _ensure_built() -> void:
 func _apply_panel_style() -> void:
 	if _panel == null:
 		return
-	var paper_tex: Texture2D = _art_library.get_texture(HUD_PAPER_KEY) if _art_library != null else null
-	if paper_tex != null:
-		var sb: StyleBoxTexture = StyleBoxTexture.new()
-		sb.texture = paper_tex
-		sb.texture_margin_left = PAPER_MARGIN_PX
-		sb.texture_margin_top = PAPER_MARGIN_PX
-		sb.texture_margin_right = PAPER_MARGIN_PX
-		sb.texture_margin_bottom = PAPER_MARGIN_PX
-		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-		sb.modulate_color = Color(0.24, 0.21, 0.18, 0.985)
-		sb.content_margin_left = 10.0
-		sb.content_margin_right = 10.0
-		sb.content_margin_top = 6.0
-		sb.content_margin_bottom = 6.0
-		_panel.add_theme_stylebox_override("panel", sb)
+	if UkiyoThemePack.get_texture("washi") != null:
+		UkiyoThemePack.apply_washi_panel(_panel, Vector4(10.0, 6.0, 10.0, 6.0), UkiyoThemePack.WASHI_SAFE_MARGIN)
+		_panel.set_meta("ukiyoe_modal_kind", "dispatch")
 		_uses_paper_style = true
 	else:
 		var fallback: StyleBoxFlat = StyleBoxFlat.new()
-		fallback.bg_color = COLOR_PANEL_BG
+		fallback.bg_color = UkiyoThemePack.PAPER_BG_COLOR
 		fallback.border_color = COLOR_PANEL_BORDER
 		fallback.set_border_width_all(1)
 		fallback.set_corner_radius_all(6)
@@ -449,7 +440,7 @@ func _build_card(comp: CrewSystem.CompanionState, card_w: float) -> Dictionary:
 	card.name = "DispatchCard_%s" % String(comp.card_id)
 	card.custom_minimum_size = Vector2(card_w, CARD_HEIGHT)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.add_theme_stylebox_override("panel", _make_box_style(COLOR_CARD_BG, Color(0.38, 0.36, 0.32, 0.85), 5, 4.0))
+	card.add_theme_stylebox_override("panel", _make_box_style(COLOR_CARD_BG, Color(0.48, 0.37, 0.24, 0.88), 5, 4.0))
 
 	var box: VBoxContainer = VBoxContainer.new()
 	box.name = "CardBox"
@@ -502,7 +493,7 @@ func _build_card(comp: CrewSystem.CompanionState, card_w: float) -> Dictionary:
 	name_label.text = comp.display_name
 	name_label.clip_text = true
 	name_label.add_theme_font_size_override("font_size", 11 if _narrow else 12)
-	name_label.add_theme_color_override("font_color", COLOR_TEXT_MAIN)
+	name_label.add_theme_color_override("font_color", UkiyoThemePack.INK_DARK)
 	info_box.add_child(name_label)
 
 	var fit_badge: Label = Label.new()
@@ -522,7 +513,7 @@ func _build_card(comp: CrewSystem.CompanionState, card_w: float) -> Dictionary:
 	preview_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	preview_label.add_theme_font_size_override("font_size", 9 if _narrow else 10)
-	preview_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+	preview_label.add_theme_color_override("font_color", UkiyoThemePack.INK_MID)
 	preview_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(preview_label)
 
@@ -531,7 +522,7 @@ func _build_card(comp: CrewSystem.CompanionState, card_w: float) -> Dictionary:
 	record_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	record_label.clip_text = true
 	record_label.add_theme_font_size_override("font_size", 10)
-	record_label.add_theme_color_override("font_color", COLOR_TEXT_CYAN)
+	record_label.add_theme_color_override("font_color", UkiyoThemePack.CINNABAR_ACCENT)
 	record_label.visible = false
 	box.add_child(record_label)
 
@@ -611,31 +602,31 @@ func _update_card_visuals() -> void:
 			letter.visible = not use_art
 			letter.modulate = COLOR_DISPATCH_GRAY if dispatched else Color(1.0, 1.0, 1.0, 1.0)
 		if name_label != null:
-			name_label.add_theme_color_override("font_color", COLOR_TEXT_MUTED if dispatched else COLOR_TEXT_MAIN)
+			name_label.add_theme_color_override("font_color", UkiyoThemePack.INK_MID if dispatched else UkiyoThemePack.INK_DARK)
 		var fit_badge_text: String = _format_fit_badge_for(crew_id)
 		if badge != null:
 			if dispatched:
 				badge.text = "已执勤"
-				badge.add_theme_color_override("font_color", Color(0.86, 0.72, 0.46, 1.0))
+				badge.add_theme_color_override("font_color", UkiyoThemePack.INK_MID)
 			else:
 				badge.text = fit_badge_text
 				if fit_badge_text == "普通":
-					badge.add_theme_color_override("font_color", COLOR_TEXT_MUTED)
+					badge.add_theme_color_override("font_color", UkiyoThemePack.INK_MID)
 				elif _all_fits_high(crew_id):
-					badge.add_theme_color_override("font_color", COLOR_FIT_HIGH)
+					badge.add_theme_color_override("font_color", Color("8A4F0E"))
 				else:
-					badge.add_theme_color_override("font_color", COLOR_FIT_MID)
+					badge.add_theme_color_override("font_color", Color("245F59"))
 		if preview_label != null:
 			var lines: PackedStringArray = _dispatch.get_card_reward_lines(crew_id)
 			preview_label.text = " · ".join(lines)
-			preview_label.add_theme_color_override("font_color", Color(0.56, 0.55, 0.52, 0.90) if dispatched else COLOR_TEXT_MUTED)
+			preview_label.add_theme_color_override("font_color", Color(0.46, 0.40, 0.34, 1.0) if dispatched else UkiyoThemePack.INK_MID)
 		if record_label != null:
 			var assignment: Dictionary = _dispatch.get_assignment_for(crew_id)
 			record_label.visible = dispatched and not assignment.is_empty()
 			record_label.text = ("今日：" + _dispatch.describe_assignment_short(assignment)) if not assignment.is_empty() else ""
 		card.add_theme_stylebox_override("panel", _make_box_style(
 			COLOR_CARD_BG_DISPATCHED if dispatched else COLOR_CARD_BG,
-			Color(0.35, 0.33, 0.30, 0.80) if dispatched else Color(0.42, 0.39, 0.33, 0.90), 5, 4.0))
+			Color(0.42, 0.36, 0.28, 0.85) if dispatched else Color(0.50, 0.39, 0.25, 0.90), 5, 4.0))
 		card.tooltip_text = "%s · 契合工位：%s" % [comp.display_name, _describe_fit_stations(crew_id)]
 		var buttons: Dictionary = entry.get("buttons", {}) as Dictionary
 		var highlight_map: Dictionary = {}
@@ -664,7 +655,7 @@ func _update_card_visuals() -> void:
 				footer,
 			]
 			if sid == CrewDispatchSystem.STATION_INVESTIGATION:
-				var probe_tip: String = "探查可看同伴日常插图，确认见闻可得废料 +1"
+				var probe_tip: String = "探查可看同伴日常插图，确认见闻得波动废料与随机今夜增益"
 				if _has_probe_candidates(crew_id):
 					probe_tip += "\n今日有可探查的见闻"
 				btn.tooltip_text += "\n" + probe_tip
@@ -705,7 +696,7 @@ func has_any_probe_candidates() -> bool:
 func refresh_probe_hint() -> void:
 	if _station_guide_label == null:
 		return
-	_station_guide_label.text = "探查工位说明：探查可看同伴日常插图，确认见闻可得废料 +1"
+	_station_guide_label.text = "探查工位说明：探查可看同伴日常插图，确认见闻得波动废料与随机今夜增益"
 	if has_any_probe_candidates():
 		_station_guide_label.text += " · 今日有可探查的见闻"
 
@@ -870,7 +861,7 @@ func _update_feedback_label() -> void:
 	if _feedback_label == null:
 		return
 	_feedback_label.text = _feedback_text
-	_feedback_label.add_theme_color_override("font_color", COLOR_TEXT_OK if _feedback_positive else COLOR_TEXT_FAIL)
+	_feedback_label.add_theme_color_override("font_color", Color("256B38") if _feedback_positive else UkiyoThemePack.CINNABAR_ACCENT)
 
 
 func _set_feedback_raw(text: String, positive: bool) -> void:

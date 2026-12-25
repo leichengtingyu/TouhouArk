@@ -1,4 +1,6 @@
 extends CanvasLayer
+
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 ## 终局结算层：失败页沿用深色简洁结算；胜利页（victory + standard_completed）改为浮世绘和纸卷轴战报。
 
 const FONT_BOLD_PATH := "res://assets/fonts/touhouark_serif_bold.otf"
@@ -806,19 +808,9 @@ func _style_button(btn: Button, primary: bool) -> void:
 	btn.add_theme_font_size_override("font_size", 16)
 	if _font_bold != null:
 		btn.add_theme_font_override("font", _font_bold)
-	var bg := Color("b3362a") if primary else Color("4a3420")
-	var edge := GOLD_EDGE if primary else Color("b89a63")
-	var fg := Color("fff4dc")
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = bg.lightened(0.12) if state == "hover" else (bg.darkened(0.12) if state == "pressed" else bg)
-		sb.border_color = edge
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(4)
-		sb.content_margin_left = 20
-		sb.content_margin_right = 20
-		sb.content_margin_top = 6
-		sb.content_margin_bottom = 6
-		btn.add_theme_stylebox_override(state, sb)
-	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
-		btn.add_theme_color_override(c, fg)
+	if primary:
+		UkiyoThemePack.apply_cinnabar_button(btn, 16.0, 4.0)
+	else:
+		UkiyoThemePack.apply_wood_button(btn, 16.0, 4.0)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		btn.add_theme_color_override(c, UkiyoThemePack.PAPER_TEXT)

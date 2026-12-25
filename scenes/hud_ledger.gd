@@ -1,4 +1,6 @@
 extends Control
+
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 ## 第 10C 棒：HUD 透明「船况数值账本」（7 组 28 行）。
 ## 严格遵循 docs/overnight_audit_9c_10_balance.md §4.8，只“读”不“算”，不引入任何新结算。
 ## - 默认折叠收起，折叠态绝不每帧查询 ModifierStack；
@@ -52,8 +54,9 @@ func _build_ui() -> void:
 	_toggle_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_toggle_button.theme_type_variation = &"CaptionButton"
 	_toggle_button.position = Vector2(8.0, 58.0)
-	_toggle_button.custom_minimum_size = Vector2(56.0, 24.0)
-	_toggle_button.size = Vector2(56.0, 24.0)
+	_toggle_button.custom_minimum_size = Vector2(76.0, 26.0)
+	_toggle_button.size = Vector2(76.0, 26.0)
+	UkiyoThemePack.apply_wood_button(_toggle_button, 18.0, 3.0)
 	_toggle_button.pressed.connect(toggle_expanded)
 	_toggle_button.z_index = 81
 	add_child(_toggle_button)
@@ -64,16 +67,7 @@ func _build_ui() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.z_index = 80
 	_panel.clip_contents = true
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.10, 0.15, 1.0)
-	sb.border_color = Color(0.76, 0.65, 0.42, 0.85)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 10.0
-	sb.content_margin_right = 10.0
-	sb.content_margin_top = 8.0
-	sb.content_margin_bottom = 8.0
-	_panel.add_theme_stylebox_override("panel", sb)
+	UkiyoThemePack.apply_cedar_panel(_panel, Vector4(10.0, 8.0, 10.0, 8.0), 32.0)
 	_spatial_rules_cfg = null
 	add_child(_panel)
 
@@ -89,14 +83,17 @@ func _build_ui() -> void:
 	title.name = "LedgerTitle"
 	title.text = "船况数值账本"
 	title.theme_type_variation = &"SubheadingLabel"
+	UkiyoThemePack.apply_dark_label(title, UkiyoThemePack.GOLD_TEXT, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
 	var close_btn := Button.new()
 	close_btn.name = "LedgerCloseButton"
-	close_btn.text = "收起 [Esc]"
+	close_btn.text = "收起"
 	close_btn.focus_mode = Control.FOCUS_NONE
 	close_btn.theme_type_variation = &"CaptionButton"
+	UkiyoThemePack.apply_wood_button(close_btn, 14.0, 3.0)
+	UkiyoThemePack.attach_keycap(close_btn, "Esc", "right", 6.0)
 	close_btn.pressed.connect(set_expanded.bind(false))
 	header.add_child(close_btn)
 
@@ -913,6 +910,7 @@ func refresh_now() -> void:
 			var hdr := Label.new()
 			hdr.text = "· %s ·" % grp
 			hdr.theme_type_variation = &"SubheadingLabel"
+			hdr.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT)
 			_content_box.add_child(hdr)
 
 		var line := UkiyoRichLabel.new()

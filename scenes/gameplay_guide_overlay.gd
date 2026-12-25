@@ -4,6 +4,7 @@ extends Control
 
 signal guide_toggled(open: bool)
 
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 const PANEL_WIDTH: float = 1040.0
 const PANEL_HEIGHT: float = 604.0
 
@@ -99,16 +100,7 @@ func _build_ui() -> void:
 	_panel.name = "GameplayGuidePanel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.custom_minimum_size = Vector2(PANEL_WIDTH, PANEL_HEIGHT)
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.055, 0.075, 0.105, 0.985)
-	sb.border_color = Color(0.80, 0.68, 0.44, 0.95)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(6)
-	sb.content_margin_left = 16.0
-	sb.content_margin_right = 16.0
-	sb.content_margin_top = 12.0
-	sb.content_margin_bottom = 12.0
-	_panel.add_theme_stylebox_override("panel", sb)
+	UkiyoThemePack.apply_cedar_panel(_panel, Vector4(20.0, 16.0, 20.0, 16.0), 36.0)
 	center.add_child(_panel)
 
 	var root := VBoxContainer.new()
@@ -126,7 +118,7 @@ func _build_ui() -> void:
 	title.text = "玩法图解 · 一页速查"
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_color_override("font_color", Color("e6cf96"))
+	UkiyoThemePack.apply_dark_label(title, UkiyoThemePack.GOLD_TEXT, true)
 	header.add_child(title)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -134,10 +126,12 @@ func _build_ui() -> void:
 	header.add_child(spacer)
 	_close_button = Button.new()
 	_close_button.name = "GameplayGuideClose"
-	_close_button.text = "关闭 [Esc]"
+	_close_button.text = "关闭"
 	_close_button.focus_mode = Control.FOCUS_NONE
-	_close_button.custom_minimum_size = Vector2(108.0, 30.0)
+	_close_button.custom_minimum_size = Vector2(96.0, 30.0)
 	_close_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	UkiyoThemePack.apply_wood_button(_close_button, 14.0, 3.0)
+	UkiyoThemePack.attach_keycap(_close_button, "Esc", "right", 6.0)
 	_close_button.pressed.connect(close_guide)
 	header.add_child(_close_button)
 
@@ -207,16 +201,7 @@ func _make_section(icon_key: String, title_text: String, rows: Array) -> PanelCo
 	section.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	section.custom_minimum_size = Vector2(280.0, 0.0)
 	section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.11, 0.15, 0.92)
-	sb.border_color = Color(0.42, 0.38, 0.30, 0.9)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(4)
-	sb.content_margin_left = 10.0
-	sb.content_margin_right = 10.0
-	sb.content_margin_top = 8.0
-	sb.content_margin_bottom = 8.0
-	section.add_theme_stylebox_override("panel", sb)
+	UkiyoThemePack.apply_cedar_bar(section, Vector4(12.0, 9.0, 12.0, 9.0), Color(0.86, 0.80, 0.72, 0.94))
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 4)
@@ -232,7 +217,7 @@ func _make_section(icon_key: String, title_text: String, rows: Array) -> PanelCo
 	title.text = title_text
 	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title.add_theme_font_size_override("font_size", 16)
-	title.add_theme_color_override("font_color", Color("e6cf96"))
+	UkiyoThemePack.apply_dark_label(title, UkiyoThemePack.GOLD_TEXT, true)
 	head.add_child(title)
 	for row_var: Variant in rows:
 		var row_text: String = ""
@@ -255,7 +240,7 @@ func _make_section(icon_key: String, title_text: String, rows: Array) -> PanelCo
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		label.add_theme_font_size_override("font_size", 13)
-		label.add_theme_color_override("font_color", Color("e8dcc0"))
+		UkiyoThemePack.apply_dark_label(label, UkiyoThemePack.PAPER_TEXT, false)
 		line.add_child(label)
 	return section
 

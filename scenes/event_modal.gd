@@ -1,5 +1,7 @@
 class_name EventModal
 extends Control
+
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 ## P 社风格独立事件弹窗 UI（独立 Control 子节点，不堆进 hud.gd）。
 ##
 ## 职责边界：
@@ -37,6 +39,7 @@ var _guest_name_plate: PanelContainer = null
 var guest_name_label: Label = null
 ## 第 20 棒：轻量来源角标（仅 dispatch 快照显示「派遣异闻」），不改正文与选项结构。
 var _source_badge: Label = null
+var _dispatch_reward_label: Label = null
 var _stage_label: Label = null
 var _title_label: Label = null
 var _body_label: Label = null
@@ -146,6 +149,14 @@ func get_source_badge_text() -> String:
 	return _source_badge.text if _source_badge != null else ""
 
 
+func get_dispatch_reward_text() -> String:
+	return _dispatch_reward_label.text if _dispatch_reward_label != null and _dispatch_reward_label.visible else ""
+
+
+func get_dispatch_reward_label() -> Label:
+	return _dispatch_reward_label
+
+
 func get_body_text() -> String:
 	return _body_label.text if _body_label != null else ""
 
@@ -236,6 +247,9 @@ func hide_modal() -> void:
 	if _stage_label != null:
 		_stage_label.visible = false
 		_stage_label.text = ""
+	if _dispatch_reward_label != null:
+		_dispatch_reward_label.visible = false
+		_dispatch_reward_label.text = ""
 	if _guest_name_plate != null:
 		_guest_name_plate.visible = false
 
@@ -427,6 +441,15 @@ func _build_ui() -> void:
 	_source_badge.visible = false
 	content.add_child(_source_badge)
 
+	_dispatch_reward_label = Label.new()
+	_dispatch_reward_label.name = "DispatchRewardLabel"
+	_dispatch_reward_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dispatch_reward_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dispatch_reward_label.add_theme_font_size_override("font_size", 13)
+	_dispatch_reward_label.add_theme_color_override("font_color", UkiyoThemePack.CINNABAR_ACCENT)
+	_dispatch_reward_label.visible = false
+	content.add_child(_dispatch_reward_label)
+
 	var title_row := HBoxContainer.new()
 	title_row.name = "EventTitleRow"
 	title_row.add_theme_constant_override("separation", 10)
@@ -481,26 +504,13 @@ func _apply_panel_style() -> void:
 	if _dialog_panel == null:
 		return
 	_ensure_art_library()
-	var paper_tex: Texture2D = _art_library.get_texture(HUD_PAPER_KEY) if (_art_library != null and not _whitebox_mode) else null
-	if paper_tex != null:
-		var sb: StyleBoxTexture = StyleBoxTexture.new()
-		sb.texture = paper_tex
-		sb.texture_margin_left = PAPER_MARGIN_PX
-		sb.texture_margin_top = PAPER_MARGIN_PX
-		sb.texture_margin_right = PAPER_MARGIN_PX
-		sb.texture_margin_bottom = PAPER_MARGIN_PX
-		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-		sb.modulate_color = Color(0.94, 0.89, 0.79, 0.98)
-		sb.content_margin_left = 18.0
-		sb.content_margin_top = 14.0
-		sb.content_margin_right = 18.0
-		sb.content_margin_bottom = 14.0
-		_dialog_panel.add_theme_stylebox_override("panel", sb)
-		_uses_paper_style = true
+	var used_washi: bool = false
+	if not _whitebox_mode and UkiyoThemePack.get_texture("washi") != null:
+		UkiyoThemePack.apply_washi_panel(_dialog_panel, Vector4(18.0, 14.0, 18.0, 14.0), UkiyoThemePack.WASHI_SAFE_MARGIN)
+		used_washi = true
 	else:
 		var fallback: StyleBoxFlat = StyleBoxFlat.new()
-		fallback.bg_color = Color(0.14, 0.16, 0.21, 0.97) if _whitebox_mode else Color(0.90, 0.84, 0.73, 0.98)
+		fallback.bg_color = Color(0.14, 0.16, 0.21, 0.97) if _whitebox_mode else UkiyoThemePack.PAPER_BG_COLOR
 		fallback.border_color = Color(0.55, 0.65, 0.80, 0.95) if _whitebox_mode else Color(0.42, 0.30, 0.18, 0.95)
 		fallback.set_border_width_all(2)
 		fallback.set_corner_radius_all(4)
@@ -509,27 +519,32 @@ func _apply_panel_style() -> void:
 		fallback.content_margin_right = 18.0
 		fallback.content_margin_bottom = 14.0
 		_dialog_panel.add_theme_stylebox_override("panel", fallback)
-		_uses_paper_style = false
-
+	_uses_paper_style = used_washi
 	_refresh_text_theme_colors()
 
 
 func _refresh_text_theme_colors() -> void:
-	var ink: Color = Color(0.94, 0.96, 1.0, 1.0) if _whitebox_mode else Color(0.16, 0.11, 0.07, 1.0)
-	var body_ink: Color = Color(0.84, 0.88, 0.94, 1.0) if _whitebox_mode else Color(0.24, 0.17, 0.12, 1.0)
+	var ink: Color = Color(0.94, 0.96, 1.0, 1.0) if _whitebox_mode else UkiyoThemePack.INK_DARK
+	var body_ink: Color = Color(0.84, 0.88, 0.94, 1.0) if _whitebox_mode else UkiyoThemePack.INK_DARK
 	if _title_label != null:
 		_title_label.add_theme_color_override("font_color", ink)
+		_title_label.add_theme_constant_override("outline_size", 0)
 	if _body_label != null:
 		_body_label.add_theme_color_override("font_color", body_ink)
+		_body_label.add_theme_constant_override("outline_size", 0)
 	if _source_badge != null:
 		_source_badge.add_theme_color_override(
 			"font_color",
-			Color(1.0, 0.78, 0.38, 1.0) if _whitebox_mode else Color(0.55, 0.32, 0.08, 1.0)
+			Color(1.0, 0.78, 0.38, 1.0) if _whitebox_mode else UkiyoThemePack.CINNABAR_ACCENT
 		)
+		_source_badge.add_theme_constant_override("outline_size", 0)
+	if _dispatch_reward_label != null:
+		_dispatch_reward_label.add_theme_color_override("font_color", UkiyoThemePack.CINNABAR_ACCENT)
+		_dispatch_reward_label.add_theme_constant_override("outline_size", 0)
 	if _stage_label != null:
 		_stage_label.add_theme_color_override(
 			"font_color",
-			Color(1.0, 0.86, 0.52, 1.0) if _whitebox_mode else Color(0.99, 0.90, 0.68, 1.0)
+			Color(1.0, 0.86, 0.52, 1.0) if _whitebox_mode else Color(0.99, 0.92, 0.76, 1.0)
 		)
 
 
@@ -542,6 +557,10 @@ func _render_card(card_data: Dictionary) -> void:
 		var stage_text: String = str(card_data.get("stage_label", "")).strip_edges()
 		_stage_label.text = stage_text
 		_stage_label.visible = stage_text != ""
+	if _dispatch_reward_label != null:
+		var reward_txt: String = str(card_data.get("dispatch_reward_text", "")).strip_edges()
+		_dispatch_reward_label.text = reward_txt
+		_dispatch_reward_label.visible = reward_txt != ""
 	if _title_label != null:
 		_title_label.text = str(card_data.get("title", ""))
 	if _body_label != null:
@@ -560,16 +579,22 @@ func _render_card(card_data: Dictionary) -> void:
 			for guest_name in guests:
 				_body_label.text += "\n%s  ·  %s" % [guest_name, guests[guest_name]]
 	_refresh_text_theme_colors()
-	_refresh_illustration(str(card_data.get("illustration_key", "")))
+	_refresh_illustration(
+		str(card_data.get("illustration_key", "")),
+		str(card_data.get("illustration_path", card_data.get("dispatch_illustration_path", "")))
+	)
 	_refresh_speaker_badge()
 	_rebuild_options(card_data.get("options", []) as Array)
 
 
-func _refresh_illustration(illustration_key: String) -> void:
+func _refresh_illustration(illustration_key: String, direct_path: String = "") -> void:
 	if _illustration_rect == null or _illustration_placeholder == null:
 		return
 	var tex: Texture2D = null
-	if not _whitebox_mode and illustration_key != "":
+	if not _whitebox_mode and direct_path.strip_edges() != "":
+		if ResourceLoader.exists(direct_path, "Texture2D"):
+			tex = ResourceLoader.load(direct_path) as Texture2D
+	if tex == null and not _whitebox_mode and illustration_key != "":
 		var path: String = get_illustration_path(illustration_key)
 		if path != "" and ResourceLoader.exists(path):
 			tex = ResourceLoader.load(path) as Texture2D
@@ -856,6 +881,8 @@ func _rebuild_options(options: Array) -> void:
 		if lethal_warning != "":
 			btn.text = btn.text + "  " + lethal_warning
 		_apply_option_button_style(btn, unlocked)
+		if String(opt_id) == "dispatch_confirm" or bool(opt.get("primary", false)):
+			UkiyoThemePack.apply_cinnabar_button(btn, 8.0, 4.0)
 		if lethal_warning != "":
 			# 醒目红字：船体仅剩 1 时扣船体选项整行转朱红并保留警示后缀，仍可点击。
 			btn.add_theme_color_override("font_color", Color(1.0, 0.42, 0.34, 1.0))
@@ -867,31 +894,9 @@ func _rebuild_options(options: Array) -> void:
 
 
 func _apply_option_button_style(btn: Button, unlocked: bool) -> void:
-	var normal_col: Color = Color(0.24, 0.19, 0.14, 0.95) if unlocked else Color(0.28, 0.26, 0.24, 0.55)
-	var hover_col: Color = Color(0.35, 0.27, 0.19, 0.98)
-	var pressed_col: Color = Color(0.18, 0.14, 0.10, 0.98)
-	var border_col: Color = Color(0.68, 0.54, 0.35, 0.95) if unlocked else Color(0.45, 0.42, 0.38, 0.55)
-	var states: Dictionary = {
-		"normal": normal_col,
-		"hover": hover_col,
-		"pressed": pressed_col,
-		"disabled": Color(0.24, 0.22, 0.20, 0.65),
-		"focus": normal_col,
-	}
-	for state_name: String in states.keys():
-		var sb: StyleBoxFlat = StyleBoxFlat.new()
-		sb.bg_color = states[state_name]
-		sb.border_color = border_col
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(3)
-		sb.content_margin_left = 8.0
-		sb.content_margin_right = 8.0
-		sb.content_margin_top = 4.0
-		sb.content_margin_bottom = 4.0
-		btn.add_theme_stylebox_override(state_name, sb)
-	btn.add_theme_color_override("font_color", Color(0.98, 0.95, 0.88, 1.0))
-	btn.add_theme_color_override("font_hover_color", Color(1.0, 0.98, 0.90, 1.0))
-	btn.add_theme_color_override("font_disabled_color", Color(0.65, 0.62, 0.58, 0.85))
+	UkiyoThemePack.apply_wood_button(btn, 8.0, 4.0)
+	if not unlocked:
+		btn.add_theme_color_override("font_disabled_color", Color(0.86, 0.80, 0.70, 0.92))
 
 
 func _on_option_pressed(option_id: StringName) -> void:

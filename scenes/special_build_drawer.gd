@@ -8,11 +8,13 @@ extends VBoxContainer
 signal expanded_changed(open: bool)
 signal entry_pressed(tab: String)
 
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 const DRAWER_LEFT: float = 8.0
 const DRAWER_TOP: float = 150.0
-const DRAWER_WIDTH: float = 344.0
+const DRAWER_WIDTH: float = 368.0
 const HEADER_HEIGHT: float = 34.0
-const BODY_HEIGHT: float = 306.0
+const BODY_HEIGHT: float = 316.0
+const ICON_SLOT_SIZE: float = 48.0
 
 var cards: VBoxContainer = null
 var energy_cards: VBoxContainer = null
@@ -48,23 +50,14 @@ func _ready() -> void:
 	_body_panel.name = "BuildMenuBody"
 	_body_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_body_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var sb: StyleBoxFlat = StyleBoxFlat.new()
-	sb.bg_color = Color(0.045, 0.068, 0.098, 0.94)
-	sb.border_color = Color(0.72, 0.61, 0.40, 0.85)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(5)
-	sb.content_margin_left = 6.0
-	sb.content_margin_right = 6.0
-	sb.content_margin_top = 6.0
-	sb.content_margin_bottom = 6.0
-	_body_panel.add_theme_stylebox_override("panel", sb)
+	UkiyoThemePack.apply_cedar_panel(_body_panel, Vector4(10.0, 10.0, 10.0, 10.0), 32.0)
 	_body_panel.clip_contents = true
 	add_child(_body_panel)
 
 	var body_box := Control.new()
 	body_box.name = "BuildMenuBodyBox"
 	body_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body_box.custom_minimum_size = Vector2(DRAWER_WIDTH - 12.0, BODY_HEIGHT - 12.0)
+	body_box.custom_minimum_size = Vector2(DRAWER_WIDTH - 20.0, BODY_HEIGHT - 20.0)
 	_body_panel.add_child(body_box)
 
 	_energy_scroll = _make_scroll("EnergyPanelScroll")
@@ -175,19 +168,82 @@ func add_section_header(container: VBoxContainer, title: String) -> Label:
 	label.text = "— %s —" % title
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_color", Color("d6c49c"))
+	UkiyoThemePack.apply_dark_label(label, UkiyoThemePack.GOLD_TEXT, true)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	container.add_child(label)
 	return label
 
 
-## 卡片按钮通用排版（图标 + 自动换行 + 状态字禁用色）。
-func add_card_to(container: VBoxContainer, button: Button, card_height: float = 64.0) -> void:
-	button.custom_minimum_size.y = card_height
+## 卡片按钮通用排版：固定 48×48 等比居中图标框 + 充足木牌内边距 + 自动换行 + 柔暗陶红禁用色。
+## 保留 button.icon 引用兼容既有测试（如 ux1 断言 card.icon != null），但设 icon_max_width=0 与透明着色，
+## 统一由固定规格 CardIconSlot/CardIconRect 渲染，消除不同精灵比例导致的顶框/出界/细条问题。
+func add_card_to(container: VBoxContainer, button: Button, card_height: float = 68.0) -> void:
+	button.custom_minimum_size = Vector2(DRAWER_WIDTH - 28.0, maxf(card_height, 66.0))
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	button.add_theme_constant_override("h_separation", 8)
-	button.add_theme_color_override("font_disabled_color", Color("a2b5bf"))
+	button.set_meta("ukiyoe_build_card", true)
+	var icon_tex: Texture2D = button.icon
+	# 注意：Godot 4 中 icon_max_width=0 表示“不限制”（2x1 大图会把卡片撑到 660px）；设 1 + 透明色保留 card.icon != null 契约并彻底消除隐形占位。
+	button.add_theme_constant_override("icon_max_width", 1)
+	button.add_theme_constant_override("h_separation", 0)
+	button.add_theme_color_override("icon_normal_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("icon_hover_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("icon_pressed_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("icon_hover_pressed_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("icon_focus_color", Color(0, 0, 0, 0))
+	button.add_theme_color_override("icon_disabled_color", Color(0, 0, 0, 0))
+
+	var has_keycap: bool = UkiyoThemePack.find_keycap(button) != null
+	var pad_left: float = 70.0 # 12px 左边框留白 + 48px 图标框 + 10px 间距
+	var pad_right: float = 34.0 if has_keycap else 14.0
+	UkiyoThemePack.apply_wood_button_variant(button, "card", 12.0, 6.0, false, pad_left, pad_right)
+	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_color_override("font_disabled_color", UkiyoThemePack.WARN_CLAY)
+	button.set_meta("ukiyoe_card_pad_left", pad_left)
+	button.set_meta("ukiyoe_card_pad_right", pad_right)
+
+	var slot: PanelContainer = button.get_node_or_null("CardIconSlot") as PanelContainer
+	if slot == null:
+		slot = PanelContainer.new()
+		slot.name = "CardIconSlot"
+		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		slot.custom_minimum_size = Vector2(ICON_SLOT_SIZE, ICON_SLOT_SIZE)
+		slot.anchor_left = 0.0
+		slot.anchor_right = 0.0
+		slot.anchor_top = 0.5
+		slot.anchor_bottom = 0.5
+		slot.offset_left = 12.0
+		slot.offset_right = 12.0 + ICON_SLOT_SIZE
+		slot.offset_top = -ICON_SLOT_SIZE * 0.5
+		slot.offset_bottom = ICON_SLOT_SIZE * 0.5
+		var slot_sb := StyleBoxFlat.new()
+		slot_sb.bg_color = Color(0.11, 0.08, 0.06, 0.55)
+		slot_sb.border_color = Color(0.58, 0.45, 0.28, 0.65)
+		slot_sb.set_border_width_all(1)
+		slot_sb.set_corner_radius_all(4)
+		slot_sb.content_margin_left = 3.0
+		slot_sb.content_margin_right = 3.0
+		slot_sb.content_margin_top = 3.0
+		slot_sb.content_margin_bottom = 3.0
+		slot.add_theme_stylebox_override("panel", slot_sb)
+		var rect := TextureRect.new()
+		rect.name = "CardIconRect"
+		rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rect.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		rect.texture = icon_tex
+		slot.add_child(rect)
+		button.add_child(slot)
+	else:
+		var existing_rect: TextureRect = slot.get_node_or_null("CardIconRect") as TextureRect
+		if existing_rect != null:
+			existing_rect.texture = icon_tex
+	if has_keycap:
+		var key_txt: String = str(button.get_meta("keycap_text", ""))
+		UkiyoThemePack.attach_keycap(button, key_txt, "top_right", 8.0)
 	container.add_child(button)
 
 
