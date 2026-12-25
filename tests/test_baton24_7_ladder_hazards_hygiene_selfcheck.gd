@@ -1,7 +1,7 @@
 extends Node
 ## 第 24.7 棒专项自检（第 69 套）：3F 梯子与立体建造根治 × 灾难暗坑与 D9 终局收口 × 数据卫生修复。
 ## 分组：
-## - L: 3F 实心地板可手动/寻路上下、单列 3F 塔、梯子快捷键 L 解耦、家具/梯子双向互斥、无梯封板不可穿板、
+## - L: 3F 实心地板可手动/寻路上下、单列 3F 塔、梯子快捷键 L 解耦、配电箱/水泵与竖梯自由共存、无梯封板不可穿板、
 ##      3F 动态难度 0.60× 计权、3F 免欠支/4F 欠支、拆板 1F 底沿预览不越界、L 形分舱重点抢险逐格高亮
 ## - H: ghost_tide+cold_snap 复合夜冻停 > 0s、浓雾隐藏雾外精确蓝框/箭头、同方位双预警合并 ×2、D9 终局加压与离夜归零
 ## - D: 航线废料 D1-4 +8 / D5-8 +14 / D9+ +20、3 张复活日常卡 priority=15 且真实抽池命中、
@@ -243,12 +243,57 @@ func _test_l1_ladder_climb_and_tower() -> void:
 	g3.queue_free()
 
 
-## 7:14 实景沙盒爬升复现：完整 m2_sandbox 白昼手动模式，1F 宽船 + 2F 两列 + 3F 单列（带圆窗），
-## 第 1 列依次建 1F/2F 竖梯，3F 地板封实且 3F 舱内不建梯；经真实 KEY_W 输入事件逐格爬上 3F 实心地板，
-## 并在 3F 地板再按 KEY_W 时验证事件被安全消费、不进建造工具、不弹红框。
-func _test_714_real_sandbox_climb() -> void:
-	print("[7:14 实景沙盒爬升复现]")
-	var g: Node = _spawn(24718)
+## 7:14 实景沙盒爬升双场景复现：完整 m2_sandbox 白昼手动模式，1F 宽船 + 2F 两列 + 3F 两列（带圆窗），
+## 第 1 列依次建 1F/2F 竖梯、3F 无梯；场景① 2F–3F 楼板封实；场景② 2F–3F 梯口楼板拆开（open_floors）。
+## 两场景均经真实 KEY_W 输入逐格爬上 3F、按 D 横踏入 3F 邻格实心地板，且同伴 BFS 双端畅通；场景②额外验证 S 平滑下回 2F 梯头。
+func _push_key_event(g: Node, keycode: Key, pressed: bool) -> void:
+	var ev: InputEventKey = InputEventKey.new()
+	ev.keycode = keycode
+	ev.physical_keycode = keycode
+	ev.pressed = pressed
+	ev.echo = false
+	g.get_viewport().push_input(ev, true)
+
+
+func _drive_key_until_cell(g: Node, keycode: Key, target: Vector2i, max_iters: int = 260, step: float = 0.05) -> Array[Vector2i]:
+	var visited: Array[Vector2i] = [g._player.get_grid_cell()]
+	for _i: int in range(max_iters):
+		if g._player.get_grid_cell() == target and not g._player.is_moving():
+			break
+		_push_key_event(g, keycode, true)
+		_push_key_event(g, keycode, false)
+		g._player.advance(step)
+		var c: Vector2i = g._player.get_grid_cell()
+		if c != visited[visited.size() - 1]:
+			visited.append(c)
+	return visited
+
+
+func _probe_w_safe_at_3f(g: Node) -> Dictionary:
+	g._controller.set_mode(BuildController.BuildMode.NONE)
+	var preview_states: Array[int] = []
+	var pv_cb := func(state: int, _cell: Vector2i, _reason: StringName, _detail: StringName) -> void:
+		preview_states.append(state)
+	EventBus.build_preview_changed.connect(pv_cb)
+	var cell_before: Vector2i = g._player.get_grid_cell()
+	_push_key_event(g, KEY_W, true)
+	_push_key_event(g, KEY_W, false)
+	g._player.advance(0.10)
+	EventBus.build_preview_changed.disconnect(pv_cb)
+	var bad_preview_event := false
+	for stv: int in preview_states:
+		if stv == BuildController.PreviewState.BAD or stv == BuildController.PreviewState.NO_SCRAP:
+			bad_preview_event = true
+	var red_preview: bool = g._view._preview != null and g._view._preview.visible
+	return {
+		"ok": g._controller.get_mode() == BuildController.BuildMode.NONE and not red_preview and not bad_preview_event
+			and g._player.get_grid_cell() == cell_before and not g._player.is_moving(),
+		"detail": "mode=%d red=%s events=%s cell=%s" % [g._controller.get_mode(), str(red_preview), str(preview_states), str(g._player.get_grid_cell())],
+	}
+
+
+func _setup_714_ship(seed_value: int, open_cap: bool) -> Dictionary:
+	var g: Node = _spawn(seed_value)
 	g._controller.set_phase(GameCycle.Phase.DAY)
 	_expand(g, 8)
 	var cols: Array[int] = g._ops.get_built_columns(0).duplicate()
@@ -258,97 +303,140 @@ func _test_714_real_sandbox_climb() -> void:
 	var d1: M2DeckOps.DeckInfo = decks[1]
 	var d2: M2DeckOps.DeckInfo = decks[2]
 	var col: int = cols[2]
-	# 1F 宽船（8 列已扩）+ 2F 两列 + 3F 单列（含圆窗）
+	# 1F 宽船（8 列）+ 2F 两列（cols[2]/cols[3]）+ 3F 两列（cols[2]/cols[3]，含圆窗）
 	var build_2f_ok: bool = g._controller._try_build_upper_deck(Vector2i(cols[2], d1.floor_row)) \
 		and g._controller._try_build_upper_deck(Vector2i(cols[3], d1.floor_row))
-	var build_3f_ok: bool = g._controller._try_build_upper_deck(Vector2i(col, d2.floor_row))
+	var build_3f_ok: bool = g._controller._try_build_upper_deck(Vector2i(cols[2], d2.floor_row)) \
+		and g._controller._try_build_upper_deck(Vector2i(cols[3], d2.floor_row))
 	g._flood.rebuild_topology()
 	var f1 := Vector2i(col, d0.floor_row)
 	var h1 := Vector2i(col, d0.window_row)
 	var f2 := Vector2i(col, d1.floor_row)
 	var h2 := Vector2i(col, d1.window_row)
 	var f3 := Vector2i(col, d2.floor_row)
-	# 第 1 列依次建 1F 梯子与 2F 梯子
+	var adj3 := Vector2i(cols[3], d2.floor_row)
 	var lad1_ok: bool = g._controller._try_build_ladder(g._ops.ladder_head(f1))
 	var lad2_ok: bool = g._controller._try_build_ladder(g._ops.ladder_head(f2))
+	if open_cap:
+		g._ops.toggle_floor(f3, false)
 	var win_ok := false
 	for w: Vector2i in g._ops.get_window_cells():
 		if w.y == d2.window_row:
 			win_ok = true
 			break
 	var has_3f_ladder: bool = g._grid.ladders.has(Vector2i(col, d2.window_row)) or g._grid.ladders.has(Vector2i(col, d2.floor_row))
-	check("7:14a 实景沙盒构造：1F 宽船 + 2F 两列 + 3F 单列带圆窗，1F/2F 梯建在第 1 列、3F 地板封实且 3F 无梯",
-		cols.size() == 8 and build_2f_ok and build_3f_ok and lad1_ok and lad2_ok
-		and g._grid.ladders.has(h1) and g._grid.ladders.has(h2) and not has_3f_ladder and win_ok
-		and g._grid.has_cabin(f3) and not g._grid.open_floors.has(f3),
-		"cols=%d b2=%s b3=%s l1=%s l2=%s ladders=%s win=%s" % [cols.size(), str(build_2f_ok), str(build_3f_ok), str(lad1_ok), str(lad2_ok), str(g._grid.ladders.keys()), str(win_ok)])
-	# 白昼手动模式：玩家从 1F 梯底出发，经真实 KEY_W 输入事件连续触发向上攀爬
+	return {
+		"g": g, "cols": cols, "d2": d2, "col": col,
+		"f1": f1, "h1": h1, "f2": f2, "h2": h2, "f3": f3, "adj3": adj3,
+		"build_2f_ok": build_2f_ok, "build_3f_ok": build_3f_ok, "lad1_ok": lad1_ok, "lad2_ok": lad2_ok,
+		"win_ok": win_ok, "has_3f_ladder": has_3f_ladder,
+		"floor_ok": (g._grid.open_floors.has(f3) if open_cap else not g._grid.open_floors.has(f3)),
+		"adj_solid": g._grid.has_cabin(adj3) and not g._grid.open_floors.has(adj3),
+	}
+
+
+func _prepare_714_player(g: Node, start_cell: Vector2i) -> void:
 	g._controller.cancel_tool()
 	g._player.set_day_controllable(true)
-	g._player.relocate_to_cell(f1)
+	g._player.relocate_to_cell(start_cell)
 	g._player.clear_day_path()
 	g._player.set_climb_hold(0)
 	g._player.set_process(true)
 	g._player.set_process_unhandled_input(true)
-	var visited: Array[Vector2i] = [f1]
-	var last_cell: Vector2i = f1
-	var w_presses: int = 0
-	for _i: int in range(260):
-		if g._player.get_grid_cell() == f3 and not g._player.is_moving():
-			break
-		var ev_w: InputEventKey = InputEventKey.new()
-		ev_w.keycode = KEY_W
-		ev_w.physical_keycode = KEY_W
-		ev_w.pressed = true
-		ev_w.echo = false
-		g.get_viewport().push_input(ev_w, true)
-		var ev_up: InputEventKey = InputEventKey.new()
-		ev_up.keycode = KEY_W
-		ev_up.physical_keycode = KEY_W
-		ev_up.pressed = false
-		g.get_viewport().push_input(ev_up, true)
-		w_presses += 1
-		g._player.advance(0.05)
-		if g._player.get_grid_cell() != last_cell:
-			last_cell = g._player.get_grid_cell()
-			visited.append(last_cell)
+
+
+func _drive_714_w_sequence(g: Node, f1: Vector2i, h1: Vector2i, f2: Vector2i, h2: Vector2i, f3: Vector2i) -> Dictionary:
+	_prepare_714_player(g, f1)
+	var visited: Array[Vector2i] = _drive_key_until_cell(g, KEY_W, f3)
 	var seq_ok: bool = visited.size() == 5 and visited[0] == f1 and visited[1] == h1 and visited[2] == f2 and visited[3] == h2 and visited[4] == f3
-	check("7:14b 真实 KEY_W 输入事件连续触发：逐格攀爬（1F梯底→1F梯头→2F地板→2F梯头→3F实心地板），绝不停死在 2F 梯顶",
-		seq_ok and g._player.get_grid_cell() == f3 and g._player.get_grid_cell() != h2
-		and not g._player.is_moving() and not g._player.is_falling(),
-		"visited=%s cell=%s moving=%s" % [str(visited), str(g._player.get_grid_cell()), str(g._player.is_moving())])
-	# 到达 3F 地板后再按一次 KEY_W：事件安全消费，不切入任何建造工具、不弹红框。
-	g._controller.set_mode(BuildController.BuildMode.NONE)
-	var preview_states: Array[int] = []
-	var pv_cb := func(state: int, _cell: Vector2i, _reason: StringName, _detail: StringName) -> void:
-		preview_states.append(state)
-	EventBus.build_preview_changed.connect(pv_cb)
-	var cell_before_extra: Vector2i = g._player.get_grid_cell()
-	var ev_w2: InputEventKey = InputEventKey.new()
-	ev_w2.keycode = KEY_W
-	ev_w2.physical_keycode = KEY_W
-	ev_w2.pressed = true
-	ev_w2.echo = false
-	g.get_viewport().push_input(ev_w2, true)
-	var ev_up2: InputEventKey = InputEventKey.new()
-	ev_up2.keycode = KEY_W
-	ev_up2.physical_keycode = KEY_W
-	ev_up2.pressed = false
-	g.get_viewport().push_input(ev_up2, true)
-	g._player.advance(0.10)
-	EventBus.build_preview_changed.disconnect(pv_cb)
-	var red_preview: bool = g._view._preview != null and g._view._preview.visible
-	var bad_preview_event := false
-	for stv: int in preview_states:
-		if stv == BuildController.PreviewState.BAD or stv == BuildController.PreviewState.NO_SCRAP:
-			bad_preview_event = true
-	check("7:14c 抵达 3F 实心地板后再按 KEY_W：事件被安全消费、不切入任何建造工具且不弹红框",
-		g._controller.get_mode() == BuildController.BuildMode.NONE and not red_preview and not bad_preview_event
-		and g._player.get_grid_cell() == cell_before_extra and not g._player.is_moving(),
-		"mode=%d red_preview=%s preview_events=%s cell=%s" % [g._controller.get_mode(), str(red_preview), str(preview_states), str(g._player.get_grid_cell())])
+	return {
+		"visited": visited, "seq_ok": seq_ok,
+		"ok": seq_ok and g._player.get_grid_cell() == f3 and g._player.get_grid_cell() != h2
+			and not g._player.is_moving() and not g._player.is_falling(),
+	}
+
+
+func _bfs_714_ok(g: Node, f1: Vector2i, h1: Vector2i, f2: Vector2i, h2: Vector2i, f3: Vector2i, adj3: Vector2i) -> bool:
+	var p2: Array[Vector2i] = CrewNavigator.find_path(g._grid, g._ops, f2, adj3)
+	var p1: Array[Vector2i] = CrewNavigator.find_path(g._grid, g._ops, f1, adj3)
+	return p2.size() == 4 and p2.has(h2) and p2.has(f3) and p2.has(adj3) \
+		and p1.size() == 6 and p1.has(h1) and p1.has(f2) and p1.has(h2) and p1.has(f3) and p1.has(adj3)
+
+
+func _test_714_real_sandbox_climb() -> void:
+	print("[7:14 实景沙盒爬升双场景复现]")
+	# —— 场景①：2F–3F 楼板封实、3F 无梯 ——
+	var s1: Dictionary = _setup_714_ship(24718, false)
+	var g: Node = s1["g"]
+	var f1: Vector2i = s1["f1"]
+	var h1: Vector2i = s1["h1"]
+	var f2: Vector2i = s1["f2"]
+	var h2: Vector2i = s1["h2"]
+	var f3: Vector2i = s1["f3"]
+	var adj3: Vector2i = s1["adj3"]
+	var cols1: Array = s1["cols"]
+	check("7:14a 场景①封实部署：1F 宽船 + 2F 两列 + 3F 两列带圆窗，1F/2F 梯建在第 1 列、3F 地板封实且 3F 无梯",
+		cols1.size() == 8 and bool(s1["build_2f_ok"]) and bool(s1["build_3f_ok"])
+		and bool(s1["lad1_ok"]) and bool(s1["lad2_ok"]) and bool(s1["win_ok"])
+		and bool(s1["floor_ok"]) and bool(s1["adj_solid"]) and not bool(s1["has_3f_ladder"])
+		and g._grid.ladders.has(h1) and g._grid.ladders.has(h2) and g._grid.has_cabin(f3) and not g._grid.open_floors.has(f3),
+		"cols=%d b2=%s b3=%s l1=%s l2=%s ladders=%s win=%s" % [cols1.size(), str(s1["build_2f_ok"]), str(s1["build_3f_ok"]), str(s1["lad1_ok"]), str(s1["lad2_ok"]), str(g._grid.ladders.keys()), str(s1["win_ok"])])
+	var w1: Dictionary = _drive_714_w_sequence(g, f1, h1, f2, h2, f3)
+	check("7:14b 场景①真实 KEY_W 逐格攀爬（1F梯底→1F梯头→2F地板→2F梯头→3F实心地板），绝不停死在 2F 梯顶",
+		bool(w1["ok"]), "visited=%s cell=%s" % [str(w1["visited"]), str(g._player.get_grid_cell())])
+	var probe1: Dictionary = _probe_w_safe_at_3f(g)
+	check("7:14c 场景①抵达 3F 实心地板后再按 KEY_W：事件被安全消费、不切入任何建造工具且不弹红框",
+		bool(probe1["ok"]), str(probe1["detail"]))
+	var d1_visited: Array[Vector2i] = _drive_key_until_cell(g, KEY_D, adj3)
+	check("7:14d 场景①按 D 横向踏入 3F 邻格实心地板且不坠落",
+		g._player.get_grid_cell() == adj3 and not g._player.is_moving() and not g._player.is_falling()
+		and d1_visited.size() == 2 and d1_visited[1] == adj3
+		and g._grid.has_cabin(adj3) and not g._grid.open_floors.has(adj3),
+		"visited=%s cell=%s falling=%s" % [str(d1_visited), str(g._player.get_grid_cell()), str(g._player.is_falling())])
+	check("7:14e 场景①同伴 BFS 从 1F/2F 均可畅通寻路至 3F 邻格实心地板",
+		_bfs_714_ok(g, f1, h1, f2, h2, f3, adj3))
 	g._player.set_process(false)
 	g.queue_free()
 
+	# —— 场景②：2F–3F 梯口楼板已拆开（open_floors）且 3F 无梯 ——
+	var s2: Dictionary = _setup_714_ship(24719, true)
+	var g2: Node = s2["g"]
+	var f1b: Vector2i = s2["f1"]
+	var h1b: Vector2i = s2["h1"]
+	var f2b: Vector2i = s2["f2"]
+	var h2b: Vector2i = s2["h2"]
+	var f3b: Vector2i = s2["f3"]
+	var adj3b: Vector2i = s2["adj3"]
+	var cols2: Array = s2["cols"]
+	check("7:14f 场景②拆板部署：2F–3F 梯口楼板已拆开且 3F 无梯，开洞梯口格 is_open_ladder_cap=true 且可站立",
+		cols2.size() == 8 and bool(s2["build_2f_ok"]) and bool(s2["build_3f_ok"])
+		and bool(s2["lad1_ok"]) and bool(s2["lad2_ok"]) and bool(s2["win_ok"]) and bool(s2["floor_ok"]) and bool(s2["adj_solid"])
+		and not bool(s2["has_3f_ladder"]) and g2._grid.open_floors.has(f3b) and not g2._grid.open_floors.has(adj3b)
+		and CrewNavigator.is_open_ladder_cap(g2._grid, f3b) and not CrewNavigator.is_open_ladder_foot(g2._grid, f3b)
+		and CrewNavigator.can_stand(g2._grid, g2._ops, f3b),
+		"open=%s ladder3f=%s cap=%s foot=%s stand=%s" % [str(g2._grid.open_floors.has(f3b)), str(s2["has_3f_ladder"]), str(CrewNavigator.is_open_ladder_cap(g2._grid, f3b)), str(CrewNavigator.is_open_ladder_foot(g2._grid, f3b)), str(CrewNavigator.can_stand(g2._grid, g2._ops, f3b))])
+	var w2: Dictionary = _drive_714_w_sequence(g2, f1b, h1b, f2b, h2b, f3b)
+	check("7:14g 场景②真实 KEY_W 逐格爬上拆板 3F 开洞梯口格（1F梯底→1F梯头→2F地板→2F梯头→3F开洞梯口），稳稳站立不滑坠",
+		bool(w2["ok"]) and CrewNavigator.can_stand(g2._grid, g2._ops, f3b) and g2._grid.open_floors.has(f3b),
+		"visited=%s cell=%s moving=%s falling=%s" % [str(w2["visited"]), str(g2._player.get_grid_cell()), str(g2._player.is_moving()), str(g2._player.is_falling())])
+	var probe2: Dictionary = _probe_w_safe_at_3f(g2)
+	var s_visited: Array[Vector2i] = _drive_key_until_cell(g2, KEY_S, h2b)
+	var s_ok: bool = g2._player.get_grid_cell() == h2b and not g2._player.is_moving() and not g2._player.is_falling() and s_visited.size() == 2
+	var back_visited: Array[Vector2i] = _drive_key_until_cell(g2, KEY_W, f3b)
+	var back_ok: bool = g2._player.get_grid_cell() == f3b and not g2._player.is_moving() and not g2._player.is_falling() and back_visited.size() == 2
+	check("7:14h 场景②3F 梯口格再按 KEY_W 安全消费；按 S 平滑下回 2F 梯头且可再按 W 回 3F",
+		bool(probe2["ok"]) and s_ok and back_ok,
+		"probe=%s s=%s back=%s" % [str(probe2["detail"]), str(s_visited), str(back_visited)])
+	var d2_visited: Array[Vector2i] = _drive_key_until_cell(g2, KEY_D, adj3b)
+	check("7:14i 场景②按 D 从开洞梯口横向踏入 3F 邻格实心地板且不坠落",
+		g2._player.get_grid_cell() == adj3b and not g2._player.is_moving() and not g2._player.is_falling()
+		and d2_visited.size() == 2 and d2_visited[1] == adj3b
+		and g2._grid.has_cabin(adj3b) and not g2._grid.open_floors.has(adj3b),
+		"visited=%s cell=%s falling=%s" % [str(d2_visited), str(g2._player.get_grid_cell()), str(g2._player.is_falling())])
+	check("7:14j 场景②同伴 BFS 从 1F/2F 均可畅通寻路至 3F 邻格实心地板",
+		_bfs_714_ok(g2, f1b, h1b, f2b, h2b, f3b, adj3b))
+	g2._player.set_process(false)
+	g2.queue_free()
 
 func _test_l2_hotkey_decoupling() -> void:
 	print("[L2 梯子快捷键解耦与移动键硬保险]")
@@ -411,7 +499,7 @@ func _test_l2_hotkey_decoupling() -> void:
 
 
 func _test_l3_overlap_and_sealed_floor() -> void:
-	print("[L3 配电箱/水泵/神龛与竖梯双向互斥 × 无梯封板不可穿板]")
+	print("[L3 配电箱/水泵与竖梯自由共存 × 显式禁梯口径保留 × 无梯封板不可穿板]")
 	var g: Node = _spawn(24705)
 	g._controller.set_phase(GameCycle.Phase.DAY)
 	_expand(g, 6)
@@ -422,50 +510,56 @@ func _test_l3_overlap_and_sealed_floor() -> void:
 	var breaker_trait: bool = g._ops._has_trait_occupant_at(breaker_cell, M2DeckOps.TRAIT_NO_LADDER_OVERLAP)
 	var breaker_chk: StringName = g._ops.check_build_ladder(breaker_cell)
 	var breaker_build: bool = g._controller._try_build_ladder(g._ops.ladder_head(breaker_cell))
-	check("L3a 初始配电箱带禁梯词条：配电箱格建梯被拒（ERR_NO_LADDER_OVERLAP）且不生成半截梯",
-		breaker_trait and breaker_chk == M2DeckOps.ERR_NO_LADDER_OVERLAP and not breaker_build and g._grid.ladders.is_empty())
-	check("L3b 拒绝原因中文提示为“该家具不可与竖梯重叠”",
+	check("L3a 初始配电箱不带禁梯词条：配电箱同列建梯返回 OK 且实际生成竖梯、两者同列共存",
+		not breaker_trait and breaker_chk == M2DeckOps.OK and breaker_build
+		and g._grid.ladders.has(breaker_cell + Vector2i.UP)
+		and not g._grid.get_occupants_at(breaker_cell).is_empty(),
+		"trait=%s chk=%s build=%s ladders=%s" % [str(breaker_trait), str(breaker_chk), str(breaker_build), str(g._grid.ladders.keys())])
+	check("L3b 显式禁梯报错的中文提示映射保留（该家具不可与竖梯重叠）",
 		g._hud._reason_text(M2DeckOps.ERR_NO_LADDER_OVERLAP, &"") == "该家具不可与竖梯重叠")
 
 	var pump_cell: Vector2i = _place_effective_pump(g)
 	var pump_card: BlockDefinition = g._controller.definition_for(&"pump_1x1")
-	var pump_checked: bool = pump_cell.x >= 0 and pump_card != null and pump_card.traits.has(M2DeckOps.TRAIT_NO_LADDER_OVERLAP) \
-		and g._ops._has_trait_occupant_at(pump_cell, M2DeckOps.TRAIT_NO_LADDER_OVERLAP) \
-		and g._ops.check_build_ladder(pump_cell) == M2DeckOps.ERR_NO_LADDER_OVERLAP
-	check("L3c 抽水泵为落地禁梯设施：泵格建梯同样命中 ERR_NO_LADDER_OVERLAP", pump_checked)
+	var pump_chk: StringName = g._ops.check_build_ladder(pump_cell) if pump_cell.x >= 0 else M2DeckOps.ERR_NO_TARGET
+	var pump_build: bool = pump_cell.x >= 0 and g._controller._try_build_ladder(g._ops.ladder_head(pump_cell))
+	check("L3c 抽水泵不带禁梯词条：泵格建梯返回 OK 且与竖梯同列共存",
+		pump_cell.x >= 0 and pump_card != null and not pump_card.traits.has(M2DeckOps.TRAIT_NO_LADDER_OVERLAP)
+		and not g._ops._has_trait_occupant_at(pump_cell, M2DeckOps.TRAIT_NO_LADDER_OVERLAP)
+		and pump_chk == M2DeckOps.OK and pump_build and g._grid.ladders.has(pump_cell + Vector2i.UP),
+		"pump=%s chk=%s build=%s ladders=%s" % [str(pump_cell), str(pump_chk), str(pump_build), str(g._grid.ladders.keys())])
 
-	# 反向：先建梯，再在梯子格放水泵/角色专属神龛 → 拒绝
+	# 反向：先建竖梯，再在梯子列叠放水泵/角色设施 → 24.7b 恢复自由叠放，不再被禁梯拦截；仅显式 no_ladder_overlap 画框仍受保护。
 	g._controller.set_mode(BuildController.BuildMode.FURNITURE)
 	var ladder_foot := Vector2i(-1, -1)
 	for x: int in cols:
 		var cand := Vector2i(x, deck0.floor_row)
-		if g._grid.has_cabin(cand) and not g._grid.is_occupied(cand) and cand != breaker_cell and cand != g._player.get_grid_cell():
+		if g._grid.has_cabin(cand) and not g._grid.is_occupied(cand) and cand != g._player.get_grid_cell():
 			ladder_foot = cand
 			break
 	var made_ladder: bool = ladder_foot.x >= 0 and g._controller._try_build_ladder(g._ops.ladder_head(ladder_foot))
-	var rejected: Array[Dictionary] = []
-	var cb := func(reason: StringName, origin: Vector2i, size: Vector2i) -> void:
-		rejected.append({"reason": reason, "origin": origin, "size": size})
-	EventBus.placement_rejected.connect(cb)
-	g._controller.set_mode(BuildController.BuildMode.FURNITURE)
-	g._controller.select_block(&"pump_1x1")
-	var pump_over_ladder: bool = g._controller.place_at(ladder_foot)
-	EventBus.placement_rejected.disconnect(cb)
-	var overlap_pump_reason: bool = g._ops.check_furniture_trait_overlap(ladder_foot, pump_card) == M2DeckOps.ERR_NO_LADDER_OVERLAP
-	var shrine_card: BlockDefinition = null
-	for occ_card_var: Variant in g._controller.get("_catalog").values():
-		var occ_card: BlockDefinition = occ_card_var as BlockDefinition
-		if occ_card != null and occ_card.traits.has(M2DeckOps.TRAIT_NO_LADDER_OVERLAP) \
-				and occ_card.id != &"pump_1x1" and occ_card.id != &"donation_box_1x1" and occ_card.id != &"art_frame_2x1" \
-				and occ_card.size == Vector2i.ONE:
-			shrine_card = occ_card
-			break
-	var shrine_overlap_ok: bool = shrine_card != null and g._ops.check_furniture_trait_overlap(ladder_foot, shrine_card) == M2DeckOps.ERR_NO_LADDER_OVERLAP \
-		and g._ops.check_furniture_trait_overlap(g._ops.ladder_head(ladder_foot), shrine_card) == M2DeckOps.ERR_NO_LADDER_OVERLAP
-	check("L3d 先有竖梯时，水泵与角色专属落地神龛均无法叠放到梯子格/梯头格",
-		made_ladder and not pump_over_ladder and overlap_pump_reason and not rejected.is_empty()
-		and rejected[0]["reason"] == M2DeckOps.ERR_NO_LADDER_OVERLAP and shrine_overlap_ok,
-		"shrine=%s rejected=%s" % [str(shrine_card.id if shrine_card != null else &"none"), str(rejected)])
+	var pump_free_overlap: bool = pump_card != null and made_ladder \
+		and g._ops.check_furniture_trait_overlap(ladder_foot, pump_card) == M2DeckOps.OK \
+		and g._ops.check_furniture_trait_overlap(g._ops.ladder_head(ladder_foot), pump_card) == M2DeckOps.OK
+	var trait_cards: Array[String] = []
+	for cv: Variant in g._controller.get("_catalog").values():
+		var occ_card: BlockDefinition = cv as BlockDefinition
+		if occ_card != null and occ_card.traits.has(M2DeckOps.TRAIT_NO_LADDER_OVERLAP):
+			trait_cards.append(str(occ_card.id))
+	trait_cards.sort()
+	var art_frame: BlockDefinition = g._controller.definition_for(&"art_frame_2x1")
+	var shrine_card: BlockDefinition = g._controller.definition_for(&"sanae_moriya_shrine_1x1")
+	var explicit_ok: bool = trait_cards == ["art_frame_2x1"] \
+		and art_frame != null and art_frame.traits.has(M2DeckOps.TRAIT_NO_LADDER_OVERLAP) \
+		and shrine_card != null and not shrine_card.traits.has(M2DeckOps.TRAIT_NO_LADDER_OVERLAP) \
+		and art_frame != null \
+		and g._ops.check_furniture_trait_overlap(ladder_foot, art_frame) == M2DeckOps.ERR_NO_LADDER_OVERLAP \
+		and g._ops.check_furniture_trait_overlap(g._ops.ladder_head(ladder_foot), art_frame) == M2DeckOps.ERR_NO_LADDER_OVERLAP
+	check("L3d 先有竖梯时水泵/角色神龛不再禁叠（词条校验全 OK）；仅卡片显式 no_ladder_overlap 的画框仍拦截",
+		made_ladder and pump_free_overlap and explicit_ok,
+		"ladder_foot=%s pump_ok=%s trait_cards=%s shrine=%s" % [str(ladder_foot), str(pump_free_overlap), str(trait_cards), str(shrine_card != null)])
+	check("L3f GridView 已彻底移除 LadderWellFrameLayer 占位绘制接口",
+		not g._view.has_method("get_ladder_well_frame_kind") and not g._view.has_method("get_ladder_well_crossings")
+		and not g._view.has_method("_on_draw_ladder_well_frames"))
 	g.queue_free()
 
 	# 无梯且封板的 2F 楼板不可向下穿板滑入 1F（含拆板但无梯的豁口）
@@ -493,8 +587,9 @@ func _test_l3_overlap_and_sealed_floor() -> void:
 	for nb2: Vector2i in CrewNavigator.get_neighbors(g2._grid, g2._ops, Vector2i(open_x, d1.window_row)):
 		if nb2.y > d1.window_row:
 			hole_no_down = false
-	check("L3e 无梯且封实的 2F 楼板无任何向下可站邻格/路径（拆板无梯豁口同样不可站立下穿）",
-		sealed_ok and no_down and no_path and hole_no_stand and hole_no_down)
+	var hole_no_cap: bool = not CrewNavigator.is_open_ladder_cap(g2._grid, open_foot)
+	check("L3e 无梯且封实的 2F 楼板无任何向下可站邻格/路径（拆板无梯豁口同样不可站立、不构成开洞梯口、不可下穿）",
+		sealed_ok and no_down and no_path and hole_no_stand and hole_no_down and hole_no_cap)
 	g2.queue_free()
 
 

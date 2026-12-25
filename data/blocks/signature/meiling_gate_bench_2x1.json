@@ -3,7 +3,6 @@
   "cards": [
     {
       "id": "meiling_gate_bench_2x1",
-      "traits": ["no_ladder_overlap"],
       "passable": true,
       "blocks_water": false,
       "unlock_quote": "站桩扎稳了，再大的浪也拍不散这艘船！练功台放这儿，谁也别想偷懒。",

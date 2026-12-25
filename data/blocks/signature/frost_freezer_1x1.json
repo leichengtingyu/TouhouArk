@@ -1,6 +1,5 @@
 {
 	"id": "frost_freezer_1x1",
-	"traits": ["no_ladder_overlap"],
 	"passable": true,
 	"blocks_water": false,
 	"weight_class": "heavy",

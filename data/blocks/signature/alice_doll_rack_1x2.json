@@ -3,7 +3,6 @@
   "cards": [
     {
       "id": "alice_doll_rack_1x2",
-      "traits": ["no_ladder_overlap"],
       "passable": true,
       "blocks_water": false,
       "unlock_quote": "上海和蓬莱已经把线穿好了。漏水的舱室交给我们，一针一线都能补得漂漂亮亮。",

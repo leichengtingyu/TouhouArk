@@ -3,7 +3,6 @@
   "cards": [
     {
       "id": "seija_cheat_chest_1x1",
-      "traits": ["no_ladder_overlap"],
       "passable": true,
       "blocks_water": false,
       "weight_class": "light",

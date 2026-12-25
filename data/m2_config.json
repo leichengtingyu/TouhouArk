@@ -133,7 +133,7 @@
 			"note": "需电源覆盖，短路时在泵旁按住 E 复位。",
 			"slot_layer": "floor_solid",
 			"consumes_power": true,
-			"traits": ["powered_pump", "no_ladder_overlap"]
+			"traits": ["powered_pump"]
 		},
 		{
 			"id": "donation_box_1x1",
@@ -151,7 +151,7 @@
 			"color": "#B04A4A",
 			"note": "左右 3 格，上下 1 层，带 2 台设备。跳闸时按住 E 合闸。",
 			"slot_layer": "floor_solid",
-			"traits": ["main_breaker", "no_ladder_overlap"]
+			"traits": ["main_breaker"]
 		}
 	],
 	"crisis": {

@@ -3,7 +3,6 @@
   "cards": [
     {
       "id": "utsuho_solar_furnace_2x2",
-      "traits": ["no_ladder_overlap"],
       "passable": true,
       "blocks_water": false,
       "unlock_quote": "炉心我看着呢！水嘛，烤一烤就自己跑掉啦——不过别靠太近，会烫到哦！",

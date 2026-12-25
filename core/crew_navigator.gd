@@ -22,7 +22,7 @@ static func can_stand(grid: GridModel, ops: M2DeckOps, cell: Vector2i, blocked_c
 		return false
 	if ops != null and not ops.is_built_column_at(cell):
 		return false
-	if grid.is_ladder(cell) or is_open_ladder_foot(grid, cell) or (grid.is_platform(cell) if ops == null else ops.is_walkable_platform(cell)):
+	if grid.is_ladder(cell) or is_open_ladder_foot(grid, cell) or is_open_ladder_cap(grid, cell) or (grid.is_platform(cell) if ops == null else ops.is_walkable_platform(cell)):
 		return true
 	return grid.has_cabin(cell) and not grid.open_floors.has(cell)
 
@@ -38,6 +38,12 @@ static func is_open_ladder_foot(grid: GridModel, cell: Vector2i) -> bool:
 	if grid == null or not grid.is_in_bounds(cell):
 		return false
 	return grid.open_floors.has(cell) and grid.ladders.has(cell + Vector2i.UP)
+
+## 开洞梯口格：本层楼板已拆开（open_floors），且正下方 y+1 紧贴下层竖梯头格，视为该竖梯的上端落脚格。
+static func is_open_ladder_cap(grid: GridModel, cell: Vector2i) -> bool:
+	if grid == null or not grid.is_in_bounds(cell):
+		return false
+	return grid.open_floors.has(cell) and grid.ladders.has(cell + Vector2i.DOWN)
 
 
 ## 白昼手动移动与寻路共用的脚底支撑面判定：
@@ -64,7 +70,7 @@ static func get_neighbors(grid: GridModel, ops: M2DeckOps, cell: Vector2i, block
 			continue
 		if not can_cross_edge(ops, cell, next):
 			continue
-		if next.y == cell.y or grid.is_ladder(cell) or grid.is_ladder(next) or is_open_ladder_foot(grid, cell) or is_open_ladder_foot(grid, next):
+		if next.y == cell.y or grid.is_ladder(cell) or grid.is_ladder(next) or is_open_ladder_foot(grid, cell) or is_open_ladder_foot(grid, next) or is_open_ladder_cap(grid, cell) or is_open_ladder_cap(grid, next):
 			neighbors.append(next)
 	if ops != null:
 		# 一格高低差的栈桥进出为侧向跨步。落脚较高一侧需要完整净空。

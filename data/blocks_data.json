@@ -41,7 +41,6 @@
 	"milestone_blocks": [
 		{
 			"id": "shrine_bell_1x1",
-			"traits": ["no_ladder_overlap"],
 			"passable": true,
 			"blocks_water": false,
 			"weight_class": "light",
@@ -70,7 +69,6 @@
 		},
 		{
 			"id": "seawater_filter_1x1",
-			"traits": ["no_ladder_overlap"],
 			"passable": true,
 			"blocks_water": false,
 			"weight_class": "heavy",
@@ -101,7 +99,6 @@
 		},
 		{
 			"id": "big_fat_fish_pot_1x1",
-			"traits": ["no_ladder_overlap"],
 			"passable": true,
 			"blocks_water": false,
 			"weight_class": "heavy",
@@ -137,7 +134,6 @@
 		},
 		{
 			"id": "emergency_capacitor_1x1",
-			"traits": ["no_ladder_overlap"],
 			"passable": true,
 			"blocks_water": false,
 			"weight_class": "heavy",
@@ -160,7 +156,6 @@
 		},
 		{
 			"id": "palanquin_anchor_2x1",
-			"traits": ["no_ladder_overlap"],
 			"passable": true,
 			"blocks_water": false,
 			"unlock_quote": "从前我用这只锚沉船。今天，就让它替大家稳住浪头吧。",

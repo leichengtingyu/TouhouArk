@@ -346,7 +346,7 @@ func place_initial_breaker_box(config: Dictionary) -> int:
 		if occupant.block_type == BREAKER_BOX_BLOCK_ID:
 			return occupant.id
 
-	var traits: Array[String] = [BREAKER_BOX_TRAIT, TRAIT_NO_LADDER_OVERLAP]
+	var traits: Array[String] = [BREAKER_BOX_TRAIT]
 	return _grid.place_occupant(
 		cell, Vector2i(1, 1), false, 1.0, BREAKER_BOX_BLOCK_ID, GridModel.SLOT_FLOOR_SOLID, traits
 	)
@@ -559,13 +559,10 @@ func check_build_ladder(cell: Vector2i) -> StringName:
 	# 反向拦截：一把完整竖梯在本层同时占据头格（window_row/梯钩）与脚格（floor_row/梯脚），
 	# 梯子将占据的任意一格存在禁梯家具时拒绝（由 traits 驱动）。
 	for probe: Vector2i in [head, foot]:
-		if _has_ladder_blocking_occupant_at(probe):
+		if _has_trait_occupant_at(probe, TRAIT_NO_LADDER_OVERLAP):
 			return ERR_NO_LADDER_OVERLAP
 	# 竹梯允许穿过层内/层间平台（平台侧不再一刀切拦截）。
 	if _grid.ladders.has(head) or _grid.is_occupied(head):
-		return ERR_OCCUPIED
-	# 梯脚所在承重格若被实体阻挡家具占用，不再允许只长出半截浮空梯。
-	if _grid.has_blocking_occupant(foot):
 		return ERR_OCCUPIED
 	return OK
 
@@ -700,7 +697,7 @@ func remove_platform(head: Vector2i) -> bool:
 func check_furniture_trait_overlap(cell: Vector2i, card: BlockDefinition, ignore_occupant_id: int = -1) -> StringName:
 	if _grid == null or card == null:
 		return OK
-	var forbid_ladder: bool = card.traits.has(TRAIT_NO_LADDER_OVERLAP) or _card_forbids_ladder_by_kind(card)
+	var forbid_ladder: bool = card.traits.has(TRAIT_NO_LADDER_OVERLAP)
 	var forbid_platform: bool = card.traits.has(TRAIT_NO_PLATFORM_OVERLAP)
 	if not forbid_ladder and not forbid_platform:
 		return OK
@@ -751,40 +748,6 @@ func _occupant_has_trait(occupant: GridModel.Occupant, trait_name: String) -> bo
 		return false
 	var card: BlockDefinition = _grid.block_rules.get(occupant.block_type) as BlockDefinition
 	return card != null and card.traits.has(trait_name)
-
-
-## 通用禁梯判定（数据/卡带字段驱动，零具体 ID）：占地面层的核心落地设施（特殊页设施/角色专属/电源/耗电/跨层设施，
-## SLOT_FLOOR_SOLID 室内、非纯壁挂、非免脚底支撑件）与带 no_ladder_overlap 的家具一律不可与竖梯重叠；
-## 普通阻挡箱/吸水垫/水密壁仍保持旧口径可自由布阵。
-func _card_forbids_ladder_by_kind(card: BlockDefinition) -> bool:
-	if card == null:
-		return false
-	if card.traits.has(TRAIT_NO_LADDER_OVERLAP):
-		return true
-	if card.traits.has(TRAIT_NO_FLOOR_SUPPORT_REQUIRED) or card.wall_mounted:
-		return false
-	if card.slot_layer != GridModel.SLOT_FLOOR_SOLID or not card.placement_zone.has("indoor"):
-		return false
-	return card.build_tab == "special" or card.is_power_source or card.consumes_power \
-		or card.owner_crew_id != &"" or card.span_decks
-
-
-func _occupant_forbids_ladder(occupant: GridModel.Occupant) -> bool:
-	if occupant == null or _grid == null:
-		return false
-	if _occupant_has_trait(occupant, TRAIT_NO_LADDER_OVERLAP) or _occupant_has_trait(occupant, TRAIT_NO_FLOOR_SUPPORT_REQUIRED):
-		return true
-	var card: BlockDefinition = _grid.block_rules.get(occupant.block_type) as BlockDefinition
-	return _card_forbids_ladder_by_kind(card)
-
-
-func _has_ladder_blocking_occupant_at(cell: Vector2i) -> bool:
-	if _grid == null or not _grid.is_in_bounds(cell):
-		return false
-	for occupant: GridModel.Occupant in _grid.get_occupants_at(cell):
-		if _occupant_forbids_ladder(occupant):
-			return true
-	return false
 
 
 ## 指定格座上是否存在带目标 trait 的家具（优先 occupant 词条，兼容按卡带表回查）。

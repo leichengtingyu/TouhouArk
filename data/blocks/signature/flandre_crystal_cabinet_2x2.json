@@ -3,7 +3,6 @@
   "cards": [
     {
       "id": "flandre_crystal_cabinet_2x2",
-      "traits": ["no_ladder_overlap"],
       "passable": true,
       "blocks_water": false,
       "unlock_quote": "水晶灯一挂，谁的锤子都得悠着点。不过——破洞进水少了，补起来可快得很哦！",

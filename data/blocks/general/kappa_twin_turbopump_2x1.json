@@ -18,8 +18,7 @@
 	"consumes_power": true,
 	"power_draw": 2,
 	"traits": [
-		"powered_pump",
-		"no_ladder_overlap"
+		"powered_pump"
 	],
 	"pump_rate_mult": 2.0
 }

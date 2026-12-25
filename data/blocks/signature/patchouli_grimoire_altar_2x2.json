@@ -3,7 +3,6 @@
   "cards": [
     {
       "id": "patchouli_grimoire_altar_2x2",
-      "traits": ["no_ladder_overlap"],
       "passable": true,
       "blocks_water": false,
       "unlock_quote": "书湿了可不好办。把这座书阁放在这里，潮气自然就进不来了……嗯，别吵我看书。",
