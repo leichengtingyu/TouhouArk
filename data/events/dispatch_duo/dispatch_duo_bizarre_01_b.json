@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_meiling_youmu_ghost_qi",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "用气功轻弹回去的迷路半灵",
+      "body": "魂魄妖梦的半灵在甲板上打着旋儿飘歪了方向，红美铃顺手运起一阵柔和掌风把它轻轻托回原位。半灵像颗软绵绵的白球一样弹了两下，惹得两个人一起笑出声。",
+      "illustration_key": "evt_duo_meiling_youmu_ghost_qi",
+      "speaker_card_id": "meiling",
+      "dispatch_crew_ids": [
+        "meiling",
+        "youmu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "红美铃与魂魄妖梦的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：红美铃、魂魄妖梦一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_nitori_remilia_portrait",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "齿轮画框里的大小姐肖像",
+      "body": "河城荷取用边角铁片拼了只闪亮的机械画框，蕾米莉亚大度地摆好优雅姿势让她试拍。快门啪地一响，成片虽然多了几道反光，气势倒是一点没少。",
+      "illustration_key": "evt_duo_nitori_remilia_portrait",
+      "speaker_card_id": "nitori",
+      "dispatch_crew_ids": [
+        "nitori",
+        "remilia"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "河城荷取与蕾米莉亚的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：河城荷取、蕾米莉亚一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_patchouli_seija_inverted_library",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "书脊朝天悬浮的阅读角落",
+      "body": "鬼人正邪打了个响指，几本最厚的魔导书顿时倒悬在半空轻轻摇晃。帕秋莉不仅没生气，反倒抬头看清了平时藏在最底下那层书背上的干燥防潮印记。",
+      "illustration_key": "evt_duo_patchouli_seija_inverted_library",
+      "speaker_card_id": "patchouli",
+      "dispatch_crew_ids": [
+        "patchouli",
+        "seija"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "帕秋莉与鬼人正邪的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：帕秋莉、鬼人正邪一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_reimu_orin_auction",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "夜半推车上的神秘小物竞拍",
+      "body": "火焰猫燐推来一车白天捡回来的零碎铜铁，博丽灵梦顺势敲起木槌办起迷你拍卖会。虽然全程只有她们俩互相举牌，最后分赃时每个人手里都多了几块实在的废料。",
+      "illustration_key": "evt_duo_reimu_orin_auction",
+      "speaker_card_id": "reimu",
+      "dispatch_crew_ids": [
+        "reimu",
+        "orin"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "博丽灵梦与火焰猫燐的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：博丽灵梦、火焰猫燐一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_sanae_alice_doll_holiday",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "戴上蝴蝶结的小人偶假日",
+      "body": "东风谷早苗替爱丽丝的木偶们换上了节庆彩带，排排坐在窗台边迎着海风摇晃。冷清的走廊顿时多了几分暖意，连夜晚的水汽都变得温柔许多。",
+      "illustration_key": "evt_duo_sanae_alice_doll_holiday",
+      "speaker_card_id": "sanae",
+      "dispatch_crew_ids": [
+        "sanae",
+        "alice"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "东风谷早苗与爱丽丝的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：东风谷早苗、爱丽丝一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

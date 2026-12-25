@@ -1,0 +1,299 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_alice_remilia_puppet_queen",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "封王为王的掌上木偶剧",
+      "body": "蕾米莉亚端起茶杯兴致十足地当起观众，爱丽丝随手操起几只披着小红披风的人偶演起海上封王戏。戏台虽然只有桌面大，气派却一点也不输大厅的正式演出。",
+      "illustration_key": "evt_duo_alice_remilia_puppet_queen",
+      "speaker_card_id": "alice",
+      "dispatch_crew_ids": [
+        "alice",
+        "remilia"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "爱丽丝与蕾米莉亚的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：爱丽丝、蕾米莉亚一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_cirno_orin_ice_lantern",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "冷热交织的奇怪冰火灯笼",
+      "body": "琪露诺在冰壳里挖空一格，火焰猫燐小心塞进去一缕蓝火，凑出盏既不烫手又不会化的怪灯。提着它在暗处晃了一圈，舱角的蛛网和积水一览无余。",
+      "illustration_key": "evt_duo_cirno_orin_ice_lantern",
+      "speaker_card_id": "cirno",
+      "dispatch_crew_ids": [
+        "cirno",
+        "orin"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "琪露诺与火焰猫燐的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：琪露诺、火焰猫燐一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_koishi_youmu_ghost_balloon",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "系着细线的半灵气球",
+      "body": "古明地恋觉得妖梦的半灵圆滚滚的格外可爱，竟想拿红线系成一只随身小气球牵着散步。魂魄妖梦追在后头连连喊停，跑完两圈下来全船的气氛都轻松了大半。",
+      "illustration_key": "evt_duo_koishi_youmu_ghost_balloon",
+      "speaker_card_id": "koishi",
+      "dispatch_crew_ids": [
+        "koishi",
+        "youmu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "古明地恋与魂魄妖梦的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：古明地恋、魂魄妖梦一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_marisa_utsuho_star_chart",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "亮到让人睁不开眼的星图",
+      "body": "灵乌路空热心地用火光把整面海图照得像正午，雾雨魔理沙赶紧戴上遮光帽边眯眼边抄航标。幸好关键的星轨刻度一点没漏，反而看得比平时还透彻。",
+      "illustration_key": "evt_duo_marisa_utsuho_star_chart",
+      "speaker_card_id": "marisa",
+      "dispatch_crew_ids": [
+        "marisa",
+        "utsuho"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "雾雨魔理沙与灵乌路空的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：雾雨魔理沙、灵乌路空一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_meiling_tewi_carrot_qi",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "用胡萝卜当木桩的奇怪特训",
+      "body": "因幡帝一本正经地递来两根大胡萝卜，说这是今晚最新奇的防身兵器。红美铃笑着配合比划了两招，收工后发现桌面早多了一小包备用的麻绳与木钉。",
+      "illustration_key": "evt_duo_meiling_tewi_carrot_qi",
+      "speaker_card_id": "meiling",
+      "dispatch_crew_ids": [
+        "meiling",
+        "tewi"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "红美铃与因幡帝的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：红美铃、因幡帝一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_murasa_satori_memory_ship",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "漂浮在桌面上的微型记忆船",
+      "body": "古明地觉把一艘折得精致的纸船放进水盆，村纱水蜜盯着水面波纹忽然笑了起来，说那很像她当年最喜欢的小帆船。一盏灯下，两人静静看了好一会儿摇曳的倒影。",
+      "illustration_key": "evt_duo_murasa_satori_memory_ship",
+      "speaker_card_id": "murasa",
+      "dispatch_crew_ids": [
+        "murasa",
+        "satori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "村纱水蜜与古明地觉的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：村纱水蜜、古明地觉一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

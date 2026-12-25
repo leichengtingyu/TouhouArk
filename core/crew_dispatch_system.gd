@@ -768,9 +768,13 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 				ctx["dispatch_reward_text"] = reward_summary
 				ctx["dispatch_buff_id"] = buff_id_str
 				ctx["dispatch_buff_label"] = buff_display
-				# 第 25 棒双人插图挂点：工位配置可声明优先池与插图路径，或经 context_provider 注入。
+				# 第 25 棒双人插图挂点：默认纳入 dispatch_duo 专属池并优先倾斜，再回退 day_start；工位配置或 context_provider 可覆盖。
+				if not ctx.has("dispatch_pool_ids"):
+					ctx["dispatch_pool_ids"] = [EventCardRegistry.POOL_DISPATCH_DUO, EventCardRegistry.POOL_DAY_START]
 				if cfg.has("dispatch_preferred_pools"):
 					ctx["dispatch_preferred_pools"] = cfg.get("dispatch_preferred_pools")
+				elif not ctx.has("dispatch_preferred_pools"):
+					ctx["dispatch_preferred_pools"] = [EventCardRegistry.POOL_DISPATCH_DUO]
 				if str(cfg.get("dispatch_illustration_path", "")).strip_edges() != "" and not ctx.has("dispatch_illustration_path"):
 					ctx["dispatch_illustration_path"] = str(cfg.get("dispatch_illustration_path", ""))
 				var rng_story: RandomNumberGenerator = EventSystem.create_domain_rng(

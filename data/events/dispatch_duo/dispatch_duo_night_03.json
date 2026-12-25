@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_cirno_reisen_frozen_moon",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "结霜窗口外的歪兔影",
+      "body": "琪露诺在结霜的圆窗上哈气画月亮，铃仙路过时总觉得那道白影越看越晃眼，连耳朵都绷直了。凑近一瞧原来只是贴在玻璃外的薄冰片，揭下来居然还冻着一颗完好小贝壳。",
+      "illustration_key": "evt_duo_cirno_reisen_frozen_moon",
+      "speaker_card_id": "cirno",
+      "dispatch_crew_ids": [
+        "cirno",
+        "reisen"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "琪露诺与铃仙的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：琪露诺、铃仙一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_koakuma_murasa_catalog_anchor",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "夹进书页里的迷你船锚",
+      "body": "村纱水蜜翻看航海簿时掏出枚生锈的小铁锚当书签，看得小恶魔眼皮直跳生怕压坏书脊。两人商量着改用麻绳和软木做记号，顺手清出了一整抽屉可回收的旧铜件。",
+      "illustration_key": "evt_duo_koakuma_murasa_catalog_anchor",
+      "speaker_card_id": "koakuma",
+      "dispatch_crew_ids": [
+        "koakuma",
+        "murasa"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "小恶魔与村纱水蜜的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：小恶魔、村纱水蜜一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_koishi_meiling_sleeping_guard",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "靠在门框上打盹的两道影",
+      "body": "红美铃打着哈欠想先闭眼十秒，等醒来才发现古明地恋早就靠在另一边门柱上睡得香甜。奇怪的是整条走廊安静得连漏雨声都变小了，门缝前还不知何时多了块挡风木板。",
+      "illustration_key": "evt_duo_koishi_meiling_sleeping_guard",
+      "speaker_card_id": "koishi",
+      "dispatch_crew_ids": [
+        "koishi",
+        "meiling"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "古明地恋与红美铃的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：古明地恋、红美铃一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_nitori_patchouli_water_spell_meter",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "符文与齿轮合测的水位计",
+      "body": "河城荷取抱着铜表盘，帕秋莉念着水系术式，两个人争论到底该信指针还是信符纸的颜色。最后把两套刻度叠在一起一核对，船底水位果然稳稳降回到了安心的区间。",
+      "illustration_key": "evt_duo_nitori_patchouli_water_spell_meter",
+      "speaker_card_id": "nitori",
+      "dispatch_crew_ids": [
+        "nitori",
+        "patchouli"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "河城荷取与帕秋莉的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：河城荷取、帕秋莉一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_orin_sakuya_ghost_housekeeping",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "夜半走廊的极速大扫除",
+      "body": "火焰猫燐招呼几缕小火球照亮角落，十六夜咲夜拎着抹布飞快擦净水渍与烟灰。不到一盏茶的工夫，原本潮湿杂乱的底层过道焕然一新，连失踪已久的铁锤都重新露了面。",
+      "illustration_key": "evt_duo_orin_sakuya_ghost_housekeeping",
+      "speaker_card_id": "orin",
+      "dispatch_crew_ids": [
+        "orin",
+        "sakuya"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "火焰猫燐与十六夜咲夜的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：火焰猫燐、十六夜咲夜一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_reimu_reisen_double_offering",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "双倍份量的夜班祈愿箱",
+      "body": "博丽灵梦摇着御币说今晚海况不稳，铃仙也红着脸把一枚刻着月纹的护身符放进了木匣。两个不同的祈愿碰在一起发出清脆一响，匣缝边似乎多了一点让人安心的暖光。",
+      "illustration_key": "evt_duo_reimu_reisen_double_offering",
+      "speaker_card_id": "reimu",
+      "dispatch_crew_ids": [
+        "reimu",
+        "reisen"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "博丽灵梦与铃仙的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：博丽灵梦、铃仙一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_remilia_sanae_weather_negotiation",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "风神与红月的今晚约定",
+      "body": "东风谷早苗举着祈晴符纸想把乌云劝走，蕾米莉亚却晃着酒杯表示留一点红云才更有气氛。两人各退半步定下折中方案，风势果真柔和了几分，云隙里透出清亮月光。",
+      "illustration_key": "evt_duo_remilia_sanae_weather_negotiation",
+      "speaker_card_id": "remilia",
+      "dispatch_crew_ids": [
+        "remilia",
+        "sanae"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "蕾米莉亚与东风谷早苗的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：蕾米莉亚、东风谷早苗一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_tewi_youmu_lucky_ricecake",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "会滚到脚边的好运年糕",
+      "body": "因幡帝拍着胸脯说今晚的夜宵年糕里藏着好彩头，魂魄妖梦认真举刀想均分成两半。没想到年糕一弹滚进墙角，捡起来时旁边正好躺着一截完好无损的旧船索。",
+      "illustration_key": "evt_duo_tewi_youmu_lucky_ricecake",
+      "speaker_card_id": "tewi",
+      "dispatch_crew_ids": [
+        "tewi",
+        "youmu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "因幡帝与魂魄妖梦的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：因幡帝、魂魄妖梦一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

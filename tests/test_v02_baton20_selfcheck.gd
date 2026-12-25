@@ -736,6 +736,10 @@ func _test_d_events_dispatch_story() -> void:
 	for sid2: StringName in safe_fb:
 		if not ev_fb.dispatch_opened_today.has(sid2):
 			ev_fb.dispatch_opened_today.append(sid2)
+	for duo_card: Dictionary in ev_fb.get_registry().get_cards_by_pool(EventCardRegistry.POOL_DISPATCH_DUO):
+		var did := StringName(str(duo_card.get("id", "")))
+		if did != &"" and not ev_fb.dispatch_opened_today.has(did):
+			ev_fb.dispatch_opened_today.append(did)
 	var scrap_fb: int = g_fb._economy.get_scrap()
 	var fb_res: Dictionary = d_fb.try_dispatch(ids_fb[0], CrewDispatchSystem.STATION_INVESTIGATION)
 	_check("D: exhausted pool falls back ok", bool(fb_res.get("ok", false)) and bool(fb_res.get("fallback", false)))

@@ -17,12 +17,14 @@ const POOL_DAY_START: String = "day_start"
 const POOL_SALVAGE: String = "salvage"
 const POOL_MILESTONE: String = "milestone"
 const POOL_GALLERY_VISIT: String = "gallery_visit"
+const POOL_DISPATCH_DUO: String = "dispatch_duo"
 
 const ALLOWED_POOLS: Array[String] = [
 	POOL_DAY_START,
 	POOL_SALVAGE,
 	POOL_MILESTONE,
 	POOL_GALLERY_VISIT,
+	POOL_DISPATCH_DUO,
 ]
 
 const COND_MIN_DAY: String = "min_day"
@@ -239,6 +241,13 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 	var body: String = str(raw.get("body", "")).strip_edges()
 	var illustration_key: String = str(raw.get("illustration_key", "")).strip_edges()
 	var speaker_card_id: String = str(raw.get("speaker_card_id", "")).strip_edges()
+	var dispatch_crew_ids: Array[String] = []
+	var raw_dci: Variant = raw.get("dispatch_crew_ids", null)
+	if raw_dci is Array:
+		for dci_var: Variant in (raw_dci as Array):
+			var dci_str: String = str(dci_var).strip_edges()
+			if dci_str != "" and not dispatch_crew_ids.has(dci_str):
+				dispatch_crew_ids.append(dci_str)
 	var speaker_name: String = str(raw.get("speaker_name", "")).strip_edges()
 	var speaker_portrait_key: String = str(raw.get("speaker_portrait_key", "")).strip_edges()
 	var variant_guest_key: String = str(raw.get("variant_guest_key", "")).strip_edges()
@@ -310,6 +319,7 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 			"body": body,
 			"illustration_key": illustration_key,
 			"speaker_card_id": speaker_card_id,
+		"dispatch_crew_ids": dispatch_crew_ids,
 			"speaker_name": speaker_name,
 			"speaker_portrait_key": speaker_portrait_key,
 			"variant_guest_key": variant_guest_key,
@@ -344,6 +354,7 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 		"body": body,
 		"illustration_key": illustration_key,
 		"speaker_card_id": speaker_card_id,
+		"dispatch_crew_ids": dispatch_crew_ids,
 		"speaker_name": speaker_name,
 		"speaker_portrait_key": speaker_portrait_key,
 		"variant_guest_key": variant_guest_key,

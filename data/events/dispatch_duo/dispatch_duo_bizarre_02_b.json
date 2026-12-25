@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_nitori_koakuma_paper_wave",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "会自己翻涌的折叠纸浪花",
+      "body": "小恶魔不小心把一整叠笔记散进通风口，河城荷取干脆把它们折成一串连动的纸浪装饰挂在梁下。风一吹波纹起伏，倒像是船舱里也藏着一片听话的小海面。",
+      "illustration_key": "evt_duo_nitori_koakuma_paper_wave",
+      "speaker_card_id": "nitori",
+      "dispatch_crew_ids": [
+        "nitori",
+        "koakuma"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "河城荷取与小恶魔的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：河城荷取、小恶魔一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_reimu_patchouli_popup_shrine",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "叠进书页里的迷你小神社",
+      "body": "帕秋莉翻开一本厚旧画册，中央竟砰地弹出了一座做工精致的红白小鸟居。博丽灵梦眯眯眼，立刻认真地在纸屋檐前放了一枚闪亮的小铜币权当祈愿。",
+      "illustration_key": "evt_duo_reimu_patchouli_popup_shrine",
+      "speaker_card_id": "reimu",
+      "dispatch_crew_ids": [
+        "reimu",
+        "patchouli"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "博丽灵梦与帕秋莉的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：博丽灵梦、帕秋莉一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_reisen_seija_inverted_reflection",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "倒映在镜面里的反方向船舱",
+      "body": "鬼人正邪对着铜镜比了个鬼脸，铃仙吃惊地发现镜中自己的耳朵居然是朝相反方向晃动的。揉揉眼睛再确认一遍，一切又恢复正常，只是地上多出一卷没拆封的旧纱布。",
+      "illustration_key": "evt_duo_reisen_seija_inverted_reflection",
+      "speaker_card_id": "reisen",
+      "dispatch_crew_ids": [
+        "reisen",
+        "seija"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "铃仙与鬼人正邪的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：铃仙、鬼人正邪一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_sakuya_tewi_luck_time",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "指针跟着好运乱跳的怀表",
+      "body": "因幡帝凑在十六夜咲夜的怀表旁吹了口气，秒针忽然顺逆交替蹦跳起奇特节拍。咲夜淡淡一笑，轻轻弹了一下表盖，时间便像没事发生一样重新稳稳向前走去。",
+      "illustration_key": "evt_duo_sakuya_tewi_luck_time",
+      "speaker_card_id": "sakuya",
+      "dispatch_crew_ids": [
+        "sakuya",
+        "tewi"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "十六夜咲夜与因幡帝的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：十六夜咲夜、因幡帝一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_sanae_flandre_wave_puzzle",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "拼凑不齐的怪诞海浪拼图",
+      "body": "芙兰朵露抱着一盒画满漩涡的木头拼图，东风谷早苗蹲在一旁耐心地帮她找对角线。等最后一块木片啪地嵌进去，整张桌面仿佛真的响起了一声轻柔的浪花拍岸声。",
+      "illustration_key": "evt_duo_sanae_flandre_wave_puzzle",
+      "speaker_card_id": "sanae",
+      "dispatch_crew_ids": [
+        "sanae",
+        "flandre"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "东风谷早苗与芙兰朵露的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：东风谷早苗、芙兰朵露一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

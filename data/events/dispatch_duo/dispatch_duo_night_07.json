@@ -1,0 +1,348 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_marisa_remilia_scarlet_telescope",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "望远镜里的绯红海平线",
+      "body": "蕾米莉亚架起长筒望远镜远望远方云层，雾雨魔理沙凑在旁边想蹭一眼顺便找颗流星。两人在镜片里没看见宝岛，却先瞧见了一片带着漂流木料缓缓靠近的浅浪。",
+      "illustration_key": "evt_duo_marisa_remilia_scarlet_telescope",
+      "speaker_card_id": "marisa",
+      "dispatch_crew_ids": [
+        "marisa",
+        "remilia"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "雾雨魔理沙与蕾米莉亚的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：雾雨魔理沙、蕾米莉亚一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_meiling_reimu_offering_training",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "用香钱箱练习的扎马步",
+      "body": "博丽灵梦要求红美铃巡逻时顺带端着木匣热身，既锻炼臂力又防止香钱被浪摇洒。一套扎马步下来稳若泰山，木匣边还真沾上了两枚被风吹来的小铜片。",
+      "illustration_key": "evt_duo_meiling_reimu_offering_training",
+      "speaker_card_id": "meiling",
+      "dispatch_crew_ids": [
+        "meiling",
+        "reimu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "红美铃与博丽灵梦的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：红美铃、博丽灵梦一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_murasa_patchouli_weather_book",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "写满浪纹涂鸦的海况笔记",
+      "body": "帕秋莉仔细阅读古旧气象书，村纱水蜜则在页边随手补上几笔真实遇过的暗礁水纹。纸墨与海盐味混在一起，拼出了一份今晚极实用的避浪指引。",
+      "illustration_key": "evt_duo_murasa_patchouli_weather_book",
+      "speaker_card_id": "murasa",
+      "dispatch_crew_ids": [
+        "murasa",
+        "patchouli"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "村纱水蜜与帕秋莉的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：村纱水蜜、帕秋莉一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_nitori_seija_wrong_way_gear",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "反着转反而更顺手的齿轮",
+      "body": "鬼人正邪偷偷把检修箱里的主齿轮倒装了过去，本想看河城荷取跳脚。没想到荷取盯着转了一圈眼睛一亮，拍手说这样反向排灰反而比原来快了两成。",
+      "illustration_key": "evt_duo_nitori_seija_wrong_way_gear",
+      "speaker_card_id": "nitori",
+      "dispatch_crew_ids": [
+        "nitori",
+        "seija"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "河城荷取与鬼人正邪的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：河城荷取、鬼人正邪一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_orin_reisen_ghost_rabbit",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "小火球照出来的跳跳兔影",
+      "body": "火焰猫燐放出几缕蓝绿小火球绕着甲板打转，墙面上的影子拉长得像一群飞奔的兔子。铃仙先是被吓得耳朵直竖，反应过来后也忍不住跟着笑了出来。",
+      "illustration_key": "evt_duo_orin_reisen_ghost_rabbit",
+      "speaker_card_id": "orin",
+      "dispatch_crew_ids": [
+        "orin",
+        "reisen"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "火焰猫燐与铃仙的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：火焰猫燐、铃仙一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_remilia_youmu_ghost_servant",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "红茶与半灵的优雅夜班",
+      "body": "蕾米莉亚想检验一下半灵能不能帮忙端住茶托，魂魄妖梦在一旁紧张得屏住呼吸。好在茶杯稳稳当当落到了桌心，一滴水都没洒出来，顺带得得了大小姐的笑意。",
+      "illustration_key": "evt_duo_remilia_youmu_ghost_servant",
+      "speaker_card_id": "remilia",
+      "dispatch_crew_ids": [
+        "remilia",
+        "youmu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "蕾米莉亚与魂魄妖梦的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：蕾米莉亚、魂魄妖梦一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_sakuya_satori_time_mind",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "不用开口也能对齐的怀表",
+      "body": "十六夜咲夜还没抬手报时，古明地觉已经合上书本准时递来下一班巡逻灯。两个同样冷静细致的同伴相视点头，把整夜的轮班节奏理得如钟表般清脆。",
+      "illustration_key": "evt_duo_sakuya_satori_time_mind",
+      "speaker_card_id": "sakuya",
+      "dispatch_crew_ids": [
+        "sakuya",
+        "satori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "十六夜咲夜与古明地觉的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：十六夜咲夜、古明地觉一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

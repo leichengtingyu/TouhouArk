@@ -124,8 +124,8 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	print("[m3.2a.1 事件卡 Schema 校验与非法芯片容错]")
 	var reg: EventCardRegistry = EventCardRegistry.new()
 	_check("成功加载 res://data/events 目录卡包", reg.load_from_file())
-	_check("目录树共加载 207 个主题包且全量正式卡为 239 张",
-		reg.get_loaded_files().size() == 207 and reg.get_card_count() == 239 and reg.get_last_load_errors().is_empty())
+	_check("目录树共加载 218 个主题包且全量正式卡为 319 张",
+		reg.get_loaded_files().size() == 218 and reg.get_card_count() == 319 and reg.get_last_load_errors().is_empty())
 
 	var seen_pools: Dictionary = {}
 	var all_valid: bool = true
@@ -151,12 +151,13 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 				if not EventCardRegistry.is_allowed_effect_type(str((ef_var as Dictionary).get("type", ""))):
 					all_valid = false
 
-	_check("239 张正式卡池分布覆盖 day_start/salvage/milestone/gallery_visit 且全部白名单合法",
+	_check("319 张正式卡池分布覆盖 day_start/salvage/milestone/gallery_visit/dispatch_duo 且全部白名单合法",
 		all_valid \
 		and seen_pools.has("day_start") \
 		and seen_pools.has("salvage") \
 		and seen_pools.has("milestone") \
-		and seen_pools.has("gallery_visit") and seen_pools.size() == 4)
+		and seen_pools.has("gallery_visit") \
+		and seen_pools.has("dispatch_duo") and seen_pools.size() == 5)
 
 	var fault_reg: EventCardRegistry = EventCardRegistry.new()
 	var loaded_fault: bool = fault_reg.load_from_array([
@@ -1450,7 +1451,7 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 	crew_reg.load_from_file()
 	modal.bind_crew_registry(crew_reg)
 	var index: Dictionary = modal.rebuild_illustration_index()
-	var valid_layers: Array[String] = ["generic", "weather", "special"]
+	var valid_layers: Array[String] = ["generic", "weather", "special", "dispatch_duo"]
 	var explicit_art := ConfigLoader.get_dict(ConfigLoader.load_dict("res://data/art_manifest.json"), "event_illustrations")
 	var all_indexed_art_ok := true
 	for key: String in index:
@@ -1460,8 +1461,8 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 		if (not valid_layers.has(layer) and explicit_art.get(key) != path) or texture == null:
 			printerr("插图分层或加载错误: %s" % path)
 			all_indexed_art_ok = false
-	_check("221 张插图均来自分层目录或显式登记、可加载且零未声明重名",
-		index.size() == 221 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
+	_check("301 张插图均来自分层目录或显式登记、可加载且零未声明重名",
+		index.size() == 301 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
 
 	var seen_layers: Dictionary = {}
 	var all_art_ok: bool = true
@@ -1481,13 +1482,13 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 			seen_layers["weather"] = true
 		elif ipath.contains("/special/"):
 			seen_layers["special"] = true
-	_check("239 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
+	_check("319 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
 		all_art_ok and seen_layers.has("generic") and seen_layers.has("weather") and seen_layers.has("special"))
 	var ref_keys: Array[String] = reg.get_all_referenced_illustration_keys()
 	var declared_keys: Array = explicit_art.keys()
 	declared_keys.sort()
-	_check("get_all_referenced_illustration_keys 同时收集主图与差分并与 221 清单键集合一致",
-		ref_keys.size() == 221 and ref_keys == declared_keys and ref_keys == _sorted_strings(ref_keys))
+	_check("get_all_referenced_illustration_keys 同时收集主图与差分并与 301 清单键集合一致",
+		ref_keys.size() == 301 and ref_keys == declared_keys and ref_keys == _sorted_strings(ref_keys))
 	var gp_declared: Dictionary = ConfigLoader.get_dict(ConfigLoader.load_dict("res://data/art_manifest.json"), "guest_portraits")
 	var gp_ok: bool = gp_declared.size() == 5
 	for gpk: Variant in gp_declared.keys():

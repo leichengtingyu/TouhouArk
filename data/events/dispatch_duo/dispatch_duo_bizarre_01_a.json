@@ -1,0 +1,299 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_alice_utsuho_sun_stage",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "照亮整座戏台的掌中太阳",
+      "body": "爱丽丝搭起一座袖珍木偶戏台，灵乌路空热心地在上方托出一团暖烘烘的小光球充当追光灯。光太亮得连船柱都泛起金边，台下却整齐码出了几片烤得干透的备用木板。",
+      "illustration_key": "evt_duo_alice_utsuho_sun_stage",
+      "speaker_card_id": "alice",
+      "dispatch_crew_ids": [
+        "alice",
+        "utsuho"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "爱丽丝与灵乌路空的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：爱丽丝、灵乌路空一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_cirno_satori_ice_mind",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "冰封成晶体的简单心事",
+      "body": "古明地觉试着读取琪露诺此刻在想什么，结果脑海里只浮现出一整块亮晶晶的大数字九和一根冰块。画面简单得让人哭笑不得，连空气里紧张的雾意都散了不少。",
+      "illustration_key": "evt_duo_cirno_satori_ice_mind",
+      "speaker_card_id": "cirno",
+      "dispatch_crew_ids": [
+        "cirno",
+        "satori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "琪露诺与古明地觉的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：琪露诺、古明地觉一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_flandre_murasa_anchor_shadow",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "在水面拉长的大铁锚怪影",
+      "body": "船底的水灯把铁锚影子投在船舷边，晃荡得像一只张牙舞爪的大怪物。芙兰朵露兴致勃勃地指着影子数角，村纱水蜜笑着抛下麻绳，稳稳套住了浮在水面的一箱旧材。",
+      "illustration_key": "evt_duo_flandre_murasa_anchor_shadow",
+      "speaker_card_id": "flandre",
+      "dispatch_crew_ids": [
+        "flandre",
+        "murasa"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "芙兰朵露与村纱水蜜的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：芙兰朵露、村纱水蜜一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_koakuma_tewi_fortune_books",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "抽签决定翻哪一页的书摊",
+      "body": "因幡帝在藏书架前摆起迷你签筒，声称抽到上上签才能拿走今晚最灵验的那本修船图谱。小恶魔哭笑不得地跟着摇了一签，掉出来的居然还真夹着一枚备用铜钉。",
+      "illustration_key": "evt_duo_koakuma_tewi_fortune_books",
+      "speaker_card_id": "koakuma",
+      "dispatch_crew_ids": [
+        "koakuma",
+        "tewi"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "小恶魔与因幡帝的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：小恶魔、因幡帝一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_koishi_sakuya_extra_place",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "明明刚擦干净的第四副餐具",
+      "body": "十六夜咲夜每次清点夜宵盘子，总觉得餐桌一角多出一副整齐摆好的刀叉。她刚想收走，古明地恋已经在对面悄悄瞬眼笑了笑，桌面上的小烛火随之轻晃一下。",
+      "illustration_key": "evt_duo_koishi_sakuya_extra_place",
+      "speaker_card_id": "koishi",
+      "dispatch_crew_ids": [
+        "koishi",
+        "sakuya"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "古明地恋与十六夜咲夜的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：古明地恋、十六夜咲夜一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_marisa_reisen_illusion_books",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "翻开就跳出光点的怪奇书",
+      "body": "雾雨魔理沙顺手翻开一本旧画册，满页的光点立刻晃得人分不清哪一行才是正文。铃仙忙按住自己发颤的兔耳帮忙稳住视线，两个人合力把书页重新压平扣紧。",
+      "illustration_key": "evt_duo_marisa_reisen_illusion_books",
+      "speaker_card_id": "marisa",
+      "dispatch_crew_ids": [
+        "marisa",
+        "reisen"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "雾雨魔理沙与铃仙的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：雾雨魔理沙、铃仙一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

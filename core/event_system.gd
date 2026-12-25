@@ -1117,12 +1117,18 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 			if pref_id != "":
 				preferred_set[pref_id] = true
 	var preferred_mult: float = maxf(float(context.get("dispatch_preferred_weight_mult", 4.0)), 1.0)
+	var duo_both_mult: float = maxf(float(context.get("dispatch_duo_both_weight_mult", 3.5)), 1.0)
 	var card_pool_map: Dictionary = {}
 	var safe_cards: Array[Dictionary] = []
+	var companion_str: String = String(companion_id)
 	for pid: StringName in pool_ids:
 		for card: Dictionary in _registry.get_cards_by_pool(StringName(pid)):
 			var cid_key: String = str(card.get("id", &""))
 			if cid_key != "" and card_pool_map.has(cid_key):
+				continue
+			# 双人探查专属池按 dispatch_crew_ids 精准筛选：派遣任意一位主角时方可入池。
+			var dci: Array = card.get("dispatch_crew_ids", []) as Array
+			if not dci.is_empty() and not dci.has(companion_str):
 				continue
 			if _is_dispatch_safe_card(card, day, eval_ctx):
 				safe_cards.append(card)
@@ -1166,8 +1172,19 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 		var pool_weight_mult: float = 1.0
 		if preferred_set.has(str(card_pool_map.get(str(card.get("id", &"")), ""))):
 			pool_weight_mult = preferred_mult
+		var dci_card: Array = card.get("dispatch_crew_ids", []) as Array
+		var both_onboard: bool = false
+		if dci_card.size() >= 2:
+			both_onboard = true
+			for member_var: Variant in dci_card:
+				var member_id: StringName = StringName(str(member_var).strip_edges())
+				if member_id != &"" and member_id != companion_id and not _is_member_onboard(member_id):
+					both_onboard = false
+					break
+		var duo_mult: float = duo_both_mult if both_onboard else 1.0
+		copy["dispatch_duo_both_onboard"] = both_onboard
 		copy["dispatch_pool"] = str(card_pool_map.get(str(card.get("id", &"")), ""))
-		copy["dispatch_weight"] = maxf(float(card.get("weight", 1)), 1.0) * relation_mult * pool_weight_mult
+		copy["dispatch_weight"] = maxf(float(card.get("weight", 1)), 1.0) * relation_mult * pool_weight_mult * duo_mult
 		out.append(copy)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return String(a.get("id", &"")) < String(b.get("id", &"")))
@@ -1228,6 +1245,17 @@ func _card_has_legal_option(card: Dictionary, eval_ctx: Dictionary) -> bool:
 func _classify_dispatch_layer(card: Dictionary, companion_id: StringName) -> int:
 	var self_onboard: bool = false
 	var other_onboard: bool = false
+	var raw_dci: Variant = card.get("dispatch_crew_ids", [])
+	if raw_dci is Array and not (raw_dci as Array).is_empty():
+		var dci_arr: Array = raw_dci as Array
+		if dci_arr.has(String(companion_id)):
+			self_onboard = true
+			for m_var: Variant in dci_arr:
+				var m_id: StringName = StringName(str(m_var).strip_edges())
+				if m_id != &"" and m_id != companion_id and _is_member_onboard(m_id):
+					other_onboard = true
+		if self_onboard:
+			return DISPATCH_LAYER_ONBOARD
 	var raw_conds: Variant = card.get("conditions", [])
 	if raw_conds is Array:
 		for cond_var: Variant in (raw_conds as Array):
@@ -1273,6 +1301,9 @@ func _is_speaker_onboard(speaker: String) -> bool:
 
 func _is_card_personal_to(card: Dictionary, companion_id: StringName) -> bool:
 	var companion_str: String = String(companion_id)
+	var raw_dci: Variant = card.get("dispatch_crew_ids", [])
+	if raw_dci is Array and (raw_dci as Array).has(companion_str):
+		return true
 	if str(card.get("speaker_card_id", "")).strip_edges() == companion_str:
 		return true
 	var raw_conds: Variant = card.get("conditions", [])

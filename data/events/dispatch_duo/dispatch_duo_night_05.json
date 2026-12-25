@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_alice_sakuya_puppet_clock",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "随着怀表走步的小人偶",
+      "body": "十六夜咲夜打开银怀表校对夜班时刻，爱丽丝的人偶居然跟着滴答声一拍一拍原地敬起礼来。两个注重细节的同伴干脆联手，把所有松动的窗扣都调成了严丝合缝的节奏。",
+      "illustration_key": "evt_duo_alice_sakuya_puppet_clock",
+      "speaker_card_id": "alice",
+      "dispatch_crew_ids": [
+        "alice",
+        "sakuya"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "爱丽丝与十六夜咲夜的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：爱丽丝、十六夜咲夜一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_cirno_meiling_frozen_practice",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "滑冰场风格的甲板早操",
+      "body": "琪露诺兴奋地在湿木板上冻出一小片镜面冰层，红美铃踩上去滑出半丈远又稳稳收势。围观水滴纷纷滚落舷外，两个人笑着敲掉边角的薄冰，顺便捡回一袋湿绳子。",
+      "illustration_key": "evt_duo_cirno_meiling_frozen_practice",
+      "speaker_card_id": "cirno",
+      "dispatch_crew_ids": [
+        "cirno",
+        "meiling"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "琪露诺与红美铃的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：琪露诺、红美铃一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_flandre_patchouli_exploding_footnote",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "写着「千万别碰」的小注脚",
+      "body": "帕秋莉刚合上厚重古书去泡茶，芙兰朵露的目光就死死钉在了页脚那一行红字提示上。幸好只有一缕火花啪地炸开，飞散的纸灰里反而露出了一张耐湿的旧封条。",
+      "illustration_key": "evt_duo_flandre_patchouli_exploding_footnote",
+      "speaker_card_id": "flandre",
+      "dispatch_crew_ids": [
+        "flandre",
+        "patchouli"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "芙兰朵露与帕秋莉的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：芙兰朵露、帕秋莉一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_koakuma_reimu_overdue_talisman",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "超期未还的防潮御札",
+      "body": "小恶魔举着借阅签单挨个清查，发现博丽灵梦顺手拿去贴水桶的御札已经超期好几天。灵梦爽快地多画了两张替补交回去，顺手把角落里闲置的铜片收进了工具筐。",
+      "illustration_key": "evt_duo_koakuma_reimu_overdue_talisman",
+      "speaker_card_id": "koakuma",
+      "dispatch_crew_ids": [
+        "koakuma",
+        "reimu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "小恶魔与博丽灵梦的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：小恶魔、博丽灵梦一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_koishi_remilia_empty_seat",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "茶桌上多摆的第五把椅子",
+      "body": "蕾米莉亚总觉得今晚长桌对面好像坐着什么人，于是礼貌地让人多添了一盏温热红茶。等她端起茶杯再看，椅子还是空的，可那杯茶已经安安静静少了一小口。",
+      "illustration_key": "evt_duo_koishi_remilia_empty_seat",
+      "speaker_card_id": "koishi",
+      "dispatch_crew_ids": [
+        "koishi",
+        "remilia"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "古明地恋与蕾米莉亚的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：古明地恋、蕾米莉亚一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_marisa_murasa_broom_oar",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "扫帚改制出来的临时木桨",
+      "body": "村纱水蜜嫌备用船桨少了一支，雾雨魔理沙干脆解下飞行扫帚的宽布罩凑数。没想到划起水来居然轻快得出奇，顺手还从舷侧捞上来一捆干燥完好的麻绳。",
+      "illustration_key": "evt_duo_marisa_murasa_broom_oar",
+      "speaker_card_id": "marisa",
+      "dispatch_crew_ids": [
+        "marisa",
+        "murasa"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "雾雨魔理沙与村纱水蜜的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：雾雨魔理沙、村纱水蜜一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_nitori_sakuya_clockwork_kitchen",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "齿轮飞转的午夜小茶房",
+      "body": "河城荷取把自动搅茶机搬进了茶水间，十六夜咲夜眯眼检查了一遍转速便顺手拧快半格。热气腾腾的茶香飘满走廊，多余的小齿轮与铁片刚好够补一处松动的门轴。",
+      "illustration_key": "evt_duo_nitori_sakuya_clockwork_kitchen",
+      "speaker_card_id": "nitori",
+      "dispatch_crew_ids": [
+        "nitori",
+        "sakuya"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "河城荷取与十六夜咲夜的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：河城荷取、十六夜咲夜一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_remilia_seija_inverted_throne",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "头朝下也能坐稳的靠背椅",
+      "body": "鬼人正邪趁没人注意把高背椅倒了个个儿，以为蕾米莉亚肯定会吓一跳。谁料大小姐只是轻巧地悬浮坐稳，居高临下笑着说换个视角看夜海其实也不错。",
+      "illustration_key": "evt_duo_remilia_seija_inverted_throne",
+      "speaker_card_id": "remilia",
+      "dispatch_crew_ids": [
+        "remilia",
+        "seija"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下这则夜航见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "蕾米莉亚与鬼人正邪的见闻已入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收拾好东西继续巡船",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "巡船归来：蕾米莉亚、鬼人正邪一切安好"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
