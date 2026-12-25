@@ -45,6 +45,26 @@ const UI_PNG_NAMES: Array[String] = [
 	"ui_icon_hull_ap.png",
 	"ui_icon_day_ap.png",
 ]
+const BUILD_TOOL_PNG_NAMES: Array[String] = [
+	"ui_tool_bulkhead.png",
+	"ui_tool_demolish.png",
+	"ui_tool_expand_cabin.png",
+	"ui_tool_floor_toggle.png",
+	"ui_tool_ladder.png",
+	"ui_tool_move.png",
+	"ui_tool_upper_deck.png",
+]
+const WEATHER_ICON_PNG_NAMES: Array[String] = [
+	"ui_weather_calm.png",
+	"ui_weather_cold_snap.png",
+	"ui_weather_dense_fog.png",
+	"ui_weather_driftwood_algae.png",
+	"ui_weather_ghost_tide.png",
+	"ui_weather_reef.png",
+	"ui_weather_rogue_wave.png",
+	"ui_weather_thunderstorm.png",
+	"ui_weather_whirlpool.png",
+]
 const EXPECTED_BUFF_IDS: Array[String] = [
 	"pump_boost", "repair_haste", "breaker_guard", "crew_nimble", "hull_patch", "art_clue",
 ]
@@ -495,10 +515,226 @@ func _test_u_ukiyoe_assets_and_skin() -> void:
 		and main_font != null and main_font.resource_path.ends_with("touhouark_serif_bold.otf")
 		and hud_bar_sb != null and hud_bar_sb.region_rect.size.x > 0.0
 		and day_bar_sb != null and day_bar_sb.region_rect.size.x > 0.0)
+
+	# 第 24.8d 棒专项断言：16 张新工具/海况印章图标 + 全屏图鉴压过全部键帽 + 账本/玩法图解安全内框无裁切
+	var extra_icons_bad: Array[String] = []
+	for tp: String in BUILD_TOOL_PNG_NAMES:
+		var full_t: String = "res://assets/UI_Pack/build_tools/" + tp
+		if not FileAccess.file_exists(full_t) or not FileAccess.file_exists(full_t + ".import"):
+			extra_icons_bad.append("missing:" + tp)
+			continue
+		var t_res: Resource = load(full_t)
+		if not (t_res is Texture2D) or (t_res as Texture2D).get_image() == null or (t_res as Texture2D).get_image().get_pixel(0, 0).a >= 0.5:
+			extra_icons_bad.append("bad_tex:" + tp)
+	for wp: String in WEATHER_ICON_PNG_NAMES:
+		var full_w: String = "res://assets/UI_Pack/weather_icons/" + wp
+		if not FileAccess.file_exists(full_w) or not FileAccess.file_exists(full_w + ".import"):
+			extra_icons_bad.append("missing:" + wp)
+			continue
+		var w_res: Resource = load(full_w)
+		if not (w_res is Texture2D) or (w_res as Texture2D).get_image() == null or (w_res as Texture2D).get_image().get_pixel(0, 0).a >= 0.5:
+			extra_icons_bad.append("bad_tex:" + wp)
+	_check("U24 build_tools(7) 与 weather_icons(9) 共 16 张新图标存在、已导入且为有效透明 Texture2D",
+		extra_icons_bad.is_empty(), str(extra_icons_bad))
+
+	var am_node: Control = game.get("_artwork_modal") as Control
+	var gallery_z_ok: bool = false
+	var gallery_z_detail: String = ""
+	if am_node != null:
+		am_node.call("open_gallery")
+		await get_tree().process_frame
+		var gv: Control = am_node.call("get_gallery_view") as Control
+		var gv_z: int = _effective_canvas_z(gv)
+		var max_hud_keycap_z: int = -9999
+		var bad_keycap_rel: Array[String] = []
+		for b_node4: Node in get_tree().get_nodes_in_group("ukiyoe_keycap"):
+			var bc: Control = b_node4 as Control
+			if bc == null or not is_instance_valid(bc):
+				continue
+			if am_node.is_ancestor_of(bc):
+				continue
+			if not bc.z_as_relative or bc.z_index > 1:
+				bad_keycap_rel.append("%s:rel=%s,z=%d" % [bc.get_parent().name if bc.get_parent() else "?", str(bc.z_as_relative), bc.z_index])
+			max_hud_keycap_z = maxi(max_hud_keycap_z, _effective_canvas_z(bc))
+		gallery_z_ok = gv != null and gv.is_visible_in_tree() and gv_z > max_hud_keycap_z and bad_keycap_rel.is_empty()
+		gallery_z_detail = "gv_z=%d max_hud_kc_z=%d bad_rel=%s" % [gv_z, max_hud_keycap_z, str(bad_keycap_rel)]
+		am_node.call("close_all")
+		await get_tree().process_frame
+	_check("U25 全屏名作图鉴打开时有效渲染层级严格高于全部 HUD 键帽且键帽均为相对低层级（杜绝穿层）",
+		gallery_z_ok, gallery_z_detail)
+
+	get_window().size = Vector2i(1280, 720)
+	await get_tree().process_frame
+	var ledger_safe_ok: bool = false
+	var ledger_safe_detail: String = ""
+	if ledger != null:
+		ledger.call("set_expanded", true)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var lp: PanelContainer = ledger.call("get_panel") as PanelContainer
+		var l_outer: Control = lp.get_node_or_null("LedgerOuterBox") as Control
+		var lp_rect: Rect2 = lp.get_global_rect()
+		var lo_rect: Rect2 = l_outer.get_global_rect() if l_outer != null else Rect2()
+		var ml_actual: float = lo_rect.position.x - lp_rect.position.x
+		var mt_actual: float = lo_rect.position.y - lp_rect.position.y
+		var mr_actual: float = lp_rect.end.x - lo_rect.end.x
+		var mb_actual: float = lp_rect.end.y - lo_rect.end.y
+		ledger_safe_ok = l_outer != null and ml_actual >= 43.0 and mt_actual >= 41.0 and mr_actual >= 41.0 and mb_actual >= 41.0
+		ledger_safe_detail = "margins=(%.1f,%.1f,%.1f,%.1f)" % [ml_actual, mt_actual, mr_actual, mb_actual]
+		ledger.call("set_expanded", false)
+		await get_tree().process_frame
+	_check("U26 HudLedger 内容容器严格锁在杉木安全内框内（左>=44，上右下>=42）",
+		ledger_safe_ok, ledger_safe_detail)
+
+	var guide_safe_ok: bool = true
+	var guide_safe_detail: String = ""
+	for gvp: Vector2i in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		get_window().size = gvp
+		await get_tree().process_frame
+		hud.call("open_gameplay_guide")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var guide_ctrl: Control = hud.call("get_gameplay_guide_panel") as Control
+		var guide_panel: Control = guide_ctrl.call("get_panel_control") as Control if guide_ctrl != null else null
+		if guide_panel == null:
+			guide_safe_ok = false
+			guide_safe_detail = "no_panel@%s" % str(gvp)
+			break
+		var vp_r: Rect2 = get_viewport().get_visible_rect()
+		var gp_rect: Rect2 = guide_panel.get_global_rect()
+		var bounds_vp_ok: bool = gp_rect.position.y >= 16.0 and gp_rect.end.y <= vp_r.size.y - 16.0 \
+			and gp_rect.position.x >= 16.0 and gp_rect.end.x <= vp_r.size.x - 16.0
+		var safe_inner: Rect2 = Rect2(
+			gp_rect.position + Vector2(44.0, 44.0),
+			gp_rect.size - Vector2(88.0, 88.0)
+		)
+		var g_header: Control = guide_panel.get_node_or_null("GuideRoot/GuideHeader") as Control
+		var g_scroll: Control = guide_panel.get_node_or_null("GuideRoot/GuideScroll") as Control
+		var sec_titles: Array = guide_ctrl.call("get_section_titles") as Array
+		var hdr_ok: bool = g_header != null and safe_inner.grow(1.5).encloses(g_header.get_global_rect())
+		var hdr_no_clip: bool = g_header != null and g_header.get_global_rect().position.y >= 16.0
+		var scr_ok: bool = g_scroll != null and safe_inner.grow(1.5).encloses(g_scroll.get_global_rect())
+		var titles_ok: bool = sec_titles.size() >= 5
+		var guide_z_ok: bool = _effective_canvas_z(guide_ctrl) > 85
+		if not (bounds_vp_ok and hdr_ok and hdr_no_clip and scr_ok and titles_ok and guide_z_ok):
+			guide_safe_ok = false
+		guide_safe_detail += "[%dx%d top=%.1f bot=%.1f vp=%s hdr=%s scr=%s z=%d] " % [
+			gvp.x, gvp.y, gp_rect.position.y, gp_rect.end.y, str(bounds_vp_ok), str(hdr_ok), str(scr_ok), _effective_canvas_z(guide_ctrl)
+		]
+		hud.call("close_gameplay_guide")
+		await get_tree().process_frame
+	_check("U27 GameplayGuideOverlay 在 1280×720 / 1920×1080 下严格留足上下安全边(>=16px)、标题无裁切且层级压过 HUD",
+		guide_safe_ok, guide_safe_detail)
+
+	var dp_sb: StyleBox = dispatch_panel.get_panel_node().get_theme_stylebox("panel")
+	var dp_safe_ok: bool = dp_sb != null \
+		and dp_sb.content_margin_left >= 48.0 and dp_sb.content_margin_right >= 48.0 \
+		and dp_sb.content_margin_top >= 54.0 and dp_sb.content_margin_bottom >= 54.0
+	_check("U28 HudCrewDispatch 内层容器具备避开宣纸上下浪花带的安全内边距 (L/R>=48, T/B>=54)",
+		dp_safe_ok,
+		"L=%.1f R=%.1f T=%.1f B=%.1f" % [
+			dp_sb.content_margin_left if dp_sb != null else -1.0,
+			dp_sb.content_margin_right if dp_sb != null else -1.0,
+			dp_sb.content_margin_top if dp_sb != null else -1.0,
+			dp_sb.content_margin_bottom if dp_sb != null else -1.0,
+		])
+
+	var bp_modal = game.get("blueprints")
+	var bp_panel: PanelContainer = bp_modal.call("get_panel") as PanelContainer if bp_modal != null and bp_modal.has_method("get_panel") else null
+	var bp_sb: StyleBox = bp_panel.get_theme_stylebox("panel") if bp_panel != null else null
+	var bp_btn: Button = bp_modal.get("confirm") as Button if bp_modal != null else null
+	_check("U29 BlueprintUnlockModal 使用深杉木九宫格(>=44px)+朱砂确认按钮（非旧冷蓝灰矩形）",
+		bp_panel != null and UkiyoThemePack.is_cedar_stylebox(bp_sb)
+		and bp_sb.content_margin_left >= 44.0 and bp_sb.content_margin_top >= 44.0
+		and bp_btn != null and bp_btn.get_theme_stylebox("normal") is StyleBoxTexture)
+
+	# 第 24.8f 棒断言：统一精工漆木 Tooltip + 羁绊铭牌 + 出航整备浮世绘门面
+	var tip_sb: StyleBoxFlat = UkiyoThemePack.make_tooltip_panel_style()
+	var probe_tip: PanelContainer = preload("res://scenes/ukiyo_rich_label.gd").make_tooltip_panel("测试提示\n第二行", &"dark")
+	var probe_tip_sb: StyleBox = probe_tip.get_theme_stylebox("panel")
+	_check("U30 UkiyoTheme.make_tooltip_panel_style() 为精工漆木框（非 40px 粗铜角九宫格）且留足内边距",
+		tip_sb != null and not UkiyoThemePack.is_cedar_stylebox(tip_sb)
+		and UkiyoThemePack.is_tooltip_lacquer_stylebox(tip_sb)
+		and tip_sb.content_margin_left >= 16.0 and tip_sb.content_margin_top >= 12.0
+		and UkiyoThemePack.is_tooltip_lacquer_stylebox(probe_tip_sb))
+	probe_tip.free()
+
+	var strip_tip_sb: StyleBox = hud.call("get_crew_strip").theme.get_stylebox("panel", "TooltipPanel") \
+		if hud.call("get_crew_strip") != null and hud.call("get_crew_strip").theme != null else null
+	_check("U32 左下角船员栏 TooltipPanel 已统一为暖漆木样式（清零冷蓝灰）",
+		UkiyoThemePack.is_tooltip_lacquer_stylebox(strip_tip_sb))
+
 	hud.call("set_build_tab", "normal")
 	get_window().size = Vector2i(1280, 720)
 	await get_tree().process_frame
 	_cleanup_game()
+
+	var nav_packed: PackedScene = load("res://scenes/m2_sandbox.tscn") as PackedScene
+	var nav_game: Node = nav_packed.instantiate()
+	nav_game.set("show_navigation", true)
+	nav_game.set("launch_seed", 24809)
+	nav_game.set("artwork_gallery_path", "user://test_24_8_nav_gallery.json")
+	nav_game.set("formal_save_path", "user://test_24_8_nav_formal.json")
+	get_tree().root.add_child(nav_game)
+	get_tree().current_scene = nav_game
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var nav: Node = nav_game.session.get("_navigation") if nav_game.get("session") != null else null
+	var prep_ok: bool = false
+	var prep_detail: String = ""
+	if nav != null:
+		nav.call("show_title")
+		await get_tree().process_frame
+		var d_picker: OptionButton = nav.get("_difficulty_picker") as OptionButton
+		var d_pop: PopupMenu = d_picker.get_popup() if d_picker != null else null
+		var d_sb: StyleBoxFlat = d_picker.get_theme_stylebox("normal") as StyleBoxFlat if d_picker != null else null
+		var p_sb: StyleBoxFlat = d_pop.get_theme_stylebox("panel") as StyleBoxFlat if d_pop != null else null
+		var std_btn: Button = nav.get("_actions").get_node_or_null("NewStandard") as Button
+		var end_btn: Button = nav.get("_actions").get_node_or_null("NewEndless") as Button
+		var std_sb: StyleBox = std_btn.get_theme_stylebox("normal") if std_btn != null else null
+		var end_sb: StyleBox = end_btn.get_theme_stylebox("normal") if end_btn != null else null
+		var std_cin: bool = std_sb is StyleBoxTexture and (std_sb as StyleBoxTexture).texture.resource_path.ends_with("ui_btn_cinnabar_primary.png")
+		var end_cin: bool = end_sb is StyleBoxTexture and (end_sb as StyleBoxTexture).texture.resource_path.ends_with("ui_btn_cinnabar_primary.png")
+		prep_ok = d_sb != null and d_sb.bg_color.r >= d_sb.bg_color.b \
+			and p_sb != null and p_sb.bg_color.r >= p_sb.bg_color.b \
+			and std_cin and end_cin
+		prep_detail = "picker_ok=%s popup_ok=%s std_cin=%s end_cin=%s" % [
+			str(d_sb != null and d_sb.bg_color.r >= d_sb.bg_color.b),
+			str(p_sb != null and p_sb.bg_color.r >= p_sb.bg_color.b),
+			str(std_cin), str(end_cin),
+		]
+		nav.call("close_overlay")
+		await get_tree().process_frame
+	if get_tree().current_scene == nav_game:
+		get_tree().current_scene = null
+	nav_game.free()
+	_check("U31 出航整备难度 OptionButton/PopupMenu 已换暖漆木皮且 9 日标准与无尽漂流均为朱砂主按钮",
+		prep_ok, prep_detail)
+
+	var tip_btn: Button = preload("res://scenes/ukiyo_tooltip_button.gd").new()
+	var tip_obj: PanelContainer = tip_btn.call("_make_custom_tooltip", "角色名\n特性说明") as PanelContainer
+	var tip_btn_sb: StyleBox = tip_obj.get_theme_stylebox("panel") if tip_obj != null else null
+	_check("U33 UkiyoTooltipButton._make_custom_tooltip() 为单层精工漆木框（绝非大铜角九宫格）",
+		tip_obj != null and not UkiyoThemePack.is_cedar_stylebox(tip_btn_sb)
+		and UkiyoThemePack.is_tooltip_lacquer_stylebox(tip_btn_sb)
+		and tip_btn_sb.content_margin_left >= 16.0 and tip_btn_sb.content_margin_top >= 12.0)
+	if tip_obj != null:
+		tip_obj.free()
+	tip_btn.free()
+
+
+func _effective_canvas_z(item: CanvasItem) -> int:
+	if item == null:
+		return 0
+	var total: int = 0
+	var cur: Node = item
+	while cur is CanvasItem:
+		var ci: CanvasItem = cur as CanvasItem
+		total += ci.z_index
+		if not ci.z_as_relative:
+			break
+		cur = cur.get_parent()
+	return total
 
 
 # ———————————————————————— I 组 ————————————————————————

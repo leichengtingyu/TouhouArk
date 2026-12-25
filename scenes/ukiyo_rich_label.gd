@@ -5,6 +5,7 @@ extends RichTextLabel
 ## 2) 再上色：单遍非重叠最长匹配注入合法 [color=...] 与选择性 [b][color=...]...[/color][/b] 标签。
 ## 严禁将本组件接入 224 条事件卡的剧情正文段落（EventBodyLabel）。
 
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 const FONT_REGULAR: FontFile = preload("res://assets/fonts/touhouark_serif_regular.otf")
 const FONT_BOLD: FontFile = preload("res://assets/fonts/touhouark_serif_bold.otf")
 
@@ -91,21 +92,7 @@ static func make_tooltip_panel(for_text: String, variant: StringName = &"dark", 
 	var panel := PanelContainer.new()
 	panel.name = "UkiyoTooltipPanel"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	if variant == &"washi":
-		sb.bg_color = Color(0.937255, 0.894118, 0.784314, 0.98)
-		sb.border_color = Color(0.431373, 0.337255, 0.227451, 0.92)
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(6)
-	else:
-		sb.bg_color = Color(0.0745098, 0.113725, 0.168627, 0.96)
-		sb.border_color = Color(0.768627, 0.658824, 0.427451, 0.85)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(5)
-	sb.content_margin_left = 10.0
-	sb.content_margin_right = 10.0
-	sb.content_margin_top = 6.0
-	sb.content_margin_bottom = 6.0
+	var sb: StyleBoxFlat = UkiyoThemePack.make_washi_tooltip_panel_style(14.0, 10.0) if variant == &"washi" else UkiyoThemePack.make_tooltip_panel_style(16.0, 12.0)
 	panel.add_theme_stylebox_override("panel", sb)
 
 	var rich := new()
@@ -113,6 +100,7 @@ static func make_tooltip_panel(for_text: String, variant: StringName = &"dark", 
 	rich.set_text_variation(&"InkBodyLabel" if variant == &"washi" else &"BodyLabel")
 	rich.add_theme_font_size_override("normal_font_size", 13)
 	rich.add_theme_font_size_override("bold_font_size", 13)
+	rich.add_theme_color_override("default_color", UkiyoThemePack.INK_DARK if variant == &"washi" else UkiyoThemePack.PAPER_TEXT)
 	rich.set_semantic_text(for_text, variant)
 
 	var measure_font: Font = rich.get_theme_font("normal_font")
@@ -123,7 +111,7 @@ static func make_tooltip_panel(for_text: String, variant: StringName = &"dark", 
 		var line_w: float = measure_font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		if line_w > max_line_w:
 			max_line_w = line_w
-	var clamped_w: float = clampf(ceilf(max_line_w) + 16.0, 96.0, maxf(max_width, 160.0))
+	var clamped_w: float = clampf(ceilf(max_line_w) + 18.0, 108.0, maxf(max_width, 160.0))
 	rich.custom_minimum_size = Vector2(clamped_w, 0.0)
 	panel.add_child(rich)
 	return panel

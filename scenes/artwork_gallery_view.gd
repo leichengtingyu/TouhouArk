@@ -21,7 +21,14 @@ signal receive_visitor_requested
 
 enum Stage { LIST, DETAIL, PREVIEW }
 
-const BG_COLOR: Color = Color(0.03, 0.06, 0.10, 0.96)
+const BG_COLOR: Color = Color(0.094, 0.071, 0.055, 0.97) # #18120E 温润深焦漆木
+const MUSEUM_GOLD_BORDER: Color = Color("B9914A")
+const MUSEUM_CARD_BG: Color = Color(0.149, 0.106, 0.078, 0.96) # 暖深胡桃木
+const MUSEUM_CARD_HOVER_BG: Color = Color(0.200, 0.145, 0.106, 0.98)
+const MUSEUM_CARD_PRESSED_BG: Color = Color(0.118, 0.082, 0.059, 0.98)
+const MUSEUM_LOCKED_BG: Color = Color(0.114, 0.086, 0.071, 0.92) # 暖暗炭木
+const MUSEUM_LOCKED_BORDER: Color = Color(0.45, 0.36, 0.24, 0.65)
+const MUSEUM_LOCKED_TEXT: Color = Color("7A6A58")
 const LOCKED_PLACEHOLDER_TEXT: String = "未发现"
 const LOCKED_DETAIL_TEXT: String = "尚未打捞"
 const UNLOCKED_SUBTITLE: String = "已解锁 · 点击进入鉴赏"
@@ -46,6 +53,7 @@ var _hidden_unlocked_count: int = 0
 var _thumb_cache: Dictionary = {}
 var _curation_source: Variant = null
 var _visitor_status_provider: Callable = Callable()
+var _visitor_panel: PanelContainer = null
 var _visitor_bar: HBoxContainer = null
 var _visitor_status_label: Label = null
 var _receive_visitor_button: Button = null
@@ -88,12 +96,28 @@ func _build_ui() -> void:
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_bg)
 
+	var inner_frame := Panel.new()
+	inner_frame.name = "GalleryInnerFrame"
+	inner_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inner_frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inner_frame.offset_left = 10.0
+	inner_frame.offset_top = 10.0
+	inner_frame.offset_right = -10.0
+	inner_frame.offset_bottom = -10.0
+	var inner_sb := StyleBoxFlat.new()
+	inner_sb.draw_center = false
+	inner_sb.border_color = Color(MUSEUM_GOLD_BORDER.r, MUSEUM_GOLD_BORDER.g, MUSEUM_GOLD_BORDER.b, 0.45)
+	inner_sb.set_border_width_all(2)
+	inner_sb.set_corner_radius_all(4)
+	inner_frame.add_theme_stylebox_override("panel", inner_sb)
+	add_child(inner_frame)
+
 	_content = MarginContainer.new()
 	_content.name = "GalleryContent"
 	_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: String in ["left", "right", "top", "bottom"]:
-		_content.add_theme_constant_override("margin_" + side, 26)
+		_content.add_theme_constant_override("margin_" + side, 28)
 	add_child(_content)
 
 	# —— 列表页 ——
@@ -104,12 +128,20 @@ func _build_ui() -> void:
 	_list_layer.add_theme_constant_override("separation", 12)
 	_content.add_child(_list_layer)
 
+	var top_banner := PanelContainer.new()
+	top_banner.name = "GalleryTopBanner"
+	top_banner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UkiyoThemePack.apply_cedar_bar(top_banner, Vector4(18.0, 10.0, 18.0, 10.0), Color(0.90, 0.85, 0.78, 0.96))
+	_list_layer.add_child(top_banner)
+
 	var top_bar: HBoxContainer = HBoxContainer.new()
-	top_bar.add_theme_constant_override("separation", 12)
-	_list_layer.add_child(top_bar)
+	top_bar.add_theme_constant_override("separation", 14)
+	top_banner.add_child(top_bar)
 	_title_label = Label.new()
 	_title_label.text = "名作图鉴"
 	_title_label.theme_type_variation = &"HeadingLabel"
+	_title_label.add_theme_font_size_override("font_size", 24)
+	UkiyoThemePack.apply_dark_label(_title_label, UkiyoThemePack.GOLD_TEXT, true)
 	top_bar.add_child(_title_label)
 	var top_spacer: Control = Control.new()
 	top_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -119,6 +151,7 @@ func _build_ui() -> void:
 	_progress_label.name = "GalleryProgressLabel"
 	_progress_label.theme_type_variation = &"SubheadingLabel"
 	_progress_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	UkiyoThemePack.apply_dark_label(_progress_label, UkiyoThemePack.PAPER_TEXT, false)
 	top_bar.add_child(_progress_label)
 	_close_button = Button.new()
 	_close_button.name = "GalleryCloseButton"
@@ -134,31 +167,41 @@ func _build_ui() -> void:
 	_tab_row.add_theme_constant_override("separation", 8)
 	_list_layer.add_child(_tab_row)
 
+	_visitor_panel = PanelContainer.new()
+	_visitor_panel.name = "VisitorStatusPanel"
+	_visitor_panel.visible = false
+	_visitor_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	UkiyoThemePack.apply_cedar_bar(_visitor_panel, Vector4(14.0, 8.0, 14.0, 8.0), Color(0.76, 0.70, 0.62, 0.92))
+	_list_layer.add_child(_visitor_panel)
+
 	_visitor_bar = HBoxContainer.new()
 	_visitor_bar.name = "VisitorStatusBar"
 	_visitor_bar.add_theme_constant_override("separation", 12)
 	_visitor_bar.visible = false
 	_visitor_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_list_layer.add_child(_visitor_bar)
+	_visitor_panel.add_child(_visitor_bar)
 	_visitor_status_label = Label.new()
 	_visitor_status_label.name = "VisitorStatusLabel"
 	_visitor_status_label.theme_type_variation = &"CaptionLabel"
 	_visitor_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_visitor_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_visitor_status_label.add_theme_color_override("font_color", Color("e8d49b"))
+	UkiyoThemePack.apply_dark_label(_visitor_status_label, UkiyoThemePack.PAPER_TEXT, false)
 	_visitor_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_visitor_bar.add_child(_visitor_status_label)
 	_receive_visitor_button = Button.new()
 	_receive_visitor_button.name = "ReceiveVisitorButton"
 	_receive_visitor_button.text = "接待访客"
 	_receive_visitor_button.focus_mode = Control.FOCUS_NONE
-	_receive_visitor_button.custom_minimum_size = Vector2(96, 32)
+	_receive_visitor_button.custom_minimum_size = Vector2(108, 34)
+	_receive_visitor_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ArtworkGalleryView.apply_receive_highlight(_receive_visitor_button, false)
 	_receive_visitor_button.pressed.connect(_on_receive_visitor_pressed)
 	_visitor_bar.add_child(_receive_visitor_button)
 
 	var hint_label: Label = Label.new()
 	hint_label.text = "已解锁作品可点击进入鉴赏；未解锁作品显示为暗色剪影。"
 	hint_label.theme_type_variation = &"CaptionLabel"
+	UkiyoThemePack.apply_dark_label(hint_label, UkiyoThemePack.MUTED_SAND, false)
 	_list_layer.add_child(hint_label)
 
 	_grid_scroll = ScrollContainer.new()
@@ -236,6 +279,7 @@ func _build_ui() -> void:
 	_preview_hint.text = ArtworkDetailView.PREVIEW_HINT_TEXT
 	_preview_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_preview_hint.theme_type_variation = &"CaptionLabel"
+	UkiyoThemePack.apply_dark_label(_preview_hint, UkiyoThemePack.MUTED_SAND, false)
 	_preview_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_preview_hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_preview_hint.offset_top = -36
@@ -246,6 +290,7 @@ func _build_ui() -> void:
 	_preview_back_button.name = "GalleryPreviewBackButton"
 	_preview_back_button.text = "返回 [Esc]"
 	_preview_back_button.focus_mode = Control.FOCUS_NONE
+	UkiyoThemePack.apply_wood_button(_preview_back_button, 12.0, 3.0)
 	_preview_back_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	_preview_back_button.offset_left = -128
 	_preview_back_button.offset_right = -12
@@ -348,6 +393,8 @@ func refresh_visitor_status() -> void:
 		return
 	var bound: bool = _curation_source != null and is_instance_valid(_curation_source)
 	_visitor_bar.visible = bound
+	if _visitor_panel != null:
+		_visitor_panel.visible = bound
 	if not bound:
 		if _detail_view != null:
 			_detail_view.set_theme_progress_text("")
@@ -364,24 +411,15 @@ func refresh_visitor_status() -> void:
 static func apply_receive_highlight(btn: Button, available: bool) -> void:
 	if btn == null:
 		return
-	if not available:
-		for st_name: String in ["normal", "hover", "pressed"]:
-			btn.remove_theme_stylebox_override(st_name)
-		for col_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-			btn.remove_theme_color_override(col_name)
-		return
-	for st_name: String in ["normal", "hover", "pressed"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.45, 0.14, 0.10, 0.98) if st_name == "normal" else (Color(0.62, 0.20, 0.13, 1.0) if st_name == "hover" else Color(0.34, 0.10, 0.07, 1.0))
-		sb.border_color = Color("ffd76a")
-		sb.set_border_width_all(2)
-		sb.set_corner_radius_all(5)
-		sb.set_content_margin_all(6.0)
-		btn.add_theme_stylebox_override(st_name, sb)
-	btn.add_theme_color_override("font_color", Color("ffe9a8"))
-	btn.add_theme_color_override("font_hover_color", Color("ffffff"))
-	btn.add_theme_color_override("font_pressed_color", Color("ffe9a8"))
-	btn.add_theme_color_override("font_focus_color", Color("ffffff"))
+	if available:
+		UkiyoThemePack.apply_cinnabar_button(btn, 14.0, 4.0)
+		btn.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT)
+		btn.add_theme_color_override("font_hover_color", UkiyoThemePack.CREAM_HOVER)
+		btn.add_theme_color_override("font_pressed_color", UkiyoThemePack.GOLD_TEXT)
+		btn.add_theme_color_override("font_focus_color", UkiyoThemePack.CREAM_HOVER)
+	else:
+		UkiyoThemePack.apply_wood_button_variant(btn, "", 14.0, 4.0, false)
+		btn.add_theme_color_override("font_disabled_color", Color("8C7B68"))
 
 
 func _compute_visitor_status() -> Dictionary:
@@ -577,7 +615,16 @@ func _update_tab_states() -> void:
 	for category: String in _category_buttons.keys():
 		var button: Button = _category_buttons[category] as Button
 		if button != null and is_instance_valid(button):
-			button.button_pressed = category == _category
+			var selected: bool = category == _category
+			button.button_pressed = selected
+			if selected:
+				UkiyoThemePack.apply_wood_button_variant(button, "active", 16.0, 4.0, true)
+				button.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT)
+				button.add_theme_color_override("font_pressed_color", UkiyoThemePack.GOLD_TEXT)
+				button.add_theme_color_override("font_hover_pressed_color", UkiyoThemePack.CREAM_HOVER)
+			else:
+				UkiyoThemePack.apply_wood_button(button, 16.0, 4.0, false)
+				button.add_theme_color_override("font_color", UkiyoThemePack.MUTED_SAND)
 
 
 func select_category(category: String) -> void:
@@ -640,6 +687,34 @@ func _rebuild_grid() -> void:
 		index += 1
 
 
+func _apply_museum_card_style(button: Button, unlocked: bool) -> void:
+	if unlocked:
+		for st_name: String in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+			var sb := StyleBoxFlat.new()
+			if st_name == "hover" or st_name == "focus" or st_name == "hover_pressed":
+				sb.bg_color = MUSEUM_CARD_HOVER_BG
+				sb.border_color = UkiyoThemePack.GOLD_TEXT
+			elif st_name == "pressed":
+				sb.bg_color = MUSEUM_CARD_PRESSED_BG
+				sb.border_color = MUSEUM_GOLD_BORDER
+			else:
+				sb.bg_color = MUSEUM_CARD_BG
+				sb.border_color = MUSEUM_GOLD_BORDER
+			sb.set_border_width_all(2)
+			sb.set_corner_radius_all(6)
+			sb.set_content_margin_all(0.0)
+			button.add_theme_stylebox_override(st_name, sb)
+	else:
+		var locked_sb := StyleBoxFlat.new()
+		locked_sb.bg_color = MUSEUM_LOCKED_BG
+		locked_sb.border_color = MUSEUM_LOCKED_BORDER
+		locked_sb.set_border_width_all(1)
+		locked_sb.set_corner_radius_all(6)
+		locked_sb.set_content_margin_all(0.0)
+		for st_name: String in ["normal", "hover", "focus", "pressed", "disabled"]:
+			button.add_theme_stylebox_override(st_name, locked_sb)
+
+
 func _build_grid_item(artwork_id: StringName, index: int) -> void:
 	var unlocked: bool = _is_unlocked_viewable(artwork_id)
 	var is_variant: bool = _registry != null and _registry.is_variant(artwork_id)
@@ -651,9 +726,10 @@ func _build_grid_item(artwork_id: StringName, index: int) -> void:
 	button.clip_contents = true
 	button.focus_mode = Control.FOCUS_NONE
 	button.disabled = not unlocked
+	button.modulate = Color.WHITE
 	if not unlocked:
-		button.modulate = Color(0.62, 0.66, 0.74, 1.0)
 		button.tooltip_text = ""
+	_apply_museum_card_style(button, unlocked)
 	_grid.add_child(button)
 
 	var margin: MarginContainer = MarginContainer.new()
@@ -664,7 +740,7 @@ func _build_grid_item(artwork_id: StringName, index: int) -> void:
 	button.add_child(margin)
 
 	var row: HBoxContainer = HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", 14)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(row)
 
@@ -697,19 +773,33 @@ func _build_grid_item(artwork_id: StringName, index: int) -> void:
 	}
 
 	if unlocked:
+		var thumb_frame := PanelContainer.new()
+		thumb_frame.name = "ThumbFrame"
+		thumb_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		thumb_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var frame_sb := StyleBoxFlat.new()
+		frame_sb.bg_color = Color("EFE3C8")
+		frame_sb.border_color = MUSEUM_GOLD_BORDER
+		frame_sb.set_border_width_all(1)
+		frame_sb.set_corner_radius_all(3)
+		frame_sb.set_content_margin_all(3.0)
+		thumb_frame.add_theme_stylebox_override("panel", frame_sb)
 		var thumb: TextureRect = TextureRect.new()
-		thumb.custom_minimum_size = Vector2(224, 126)
+		thumb.custom_minimum_size = Vector2(218, 120)
 		thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		thumb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		thumb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		thumb.modulate = Color.WHITE
+		thumb.self_modulate = Color.WHITE
 		thumb.texture = _thumb_for(str(card.get("image", "")))
-		row.add_child(thumb)
+		thumb_frame.add_child(thumb)
+		row.add_child(thumb_frame)
 		entry["thumb"] = thumb
 		name_label.text = str(card.get("title", ""))
-		name_label.add_theme_color_override("font_color", Color("ffe0a6"))
+		UkiyoThemePack.apply_dark_label(name_label, UkiyoThemePack.GOLD_TEXT, true)
 		sub_label.text = UNLOCKED_SUBTITLE
-		sub_label.add_theme_color_override("font_color", Color("9ad6a8"))
+		UkiyoThemePack.apply_dark_label(sub_label, UkiyoThemePack.GOOD_SAGE, false)
 		if is_variant:
 			# 金色「彩蛋差分」角标（卡片右上角）。
 			var badge: Label = Label.new()
@@ -728,22 +818,33 @@ func _build_grid_item(artwork_id: StringName, index: int) -> void:
 			entry["variant_badge"] = badge
 		button.pressed.connect(_on_grid_item_pressed.bind(artwork_id))
 	else:
-		# 未解锁：统一暗色剪影 + 未知问号占位；不创建缩略图、不写入任何标题/路径/文件名。
+		# 未解锁：统一暖暗炭木剪影 + 未知问号占位；不创建缩略图、不写入任何标题/路径/文件名。
+		var glyph_box := PanelContainer.new()
+		glyph_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		glyph_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var gsb := StyleBoxFlat.new()
+		gsb.bg_color = Color(0.085, 0.065, 0.052, 0.85)
+		gsb.border_color = Color(0.38, 0.31, 0.22, 0.50)
+		gsb.set_border_width_all(1)
+		gsb.set_corner_radius_all(3)
+		gsb.set_content_margin_all(0.0)
+		glyph_box.add_theme_stylebox_override("panel", gsb)
 		var glyph: Label = Label.new()
 		glyph.text = LOCKED_GLYPH
-		glyph.custom_minimum_size = Vector2(224, 126)
+		glyph.custom_minimum_size = Vector2(218, 120)
 		glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		glyph.add_theme_font_size_override("font_size", 40)
-		glyph.add_theme_color_override("font_color", Color(0.32, 0.35, 0.42))
+		glyph.add_theme_color_override("font_color", MUSEUM_LOCKED_TEXT)
 		glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(glyph)
+		glyph_box.add_child(glyph)
+		row.add_child(glyph_box)
 		name_label.text = LOCKED_PLACEHOLDER_TEXT
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_label.add_theme_color_override("font_color", Color(0.55, 0.58, 0.65))
+		name_label.add_theme_color_override("font_color", MUSEUM_LOCKED_TEXT)
 		sub_label.text = LOCKED_DETAIL_TEXT
 		sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sub_label.add_theme_color_override("font_color", Color(0.45, 0.48, 0.55))
+		sub_label.add_theme_color_override("font_color", Color(0.42, 0.36, 0.30, 0.90))
 
 	text_col.add_child(name_label)
 	text_col.add_child(sub_label)

@@ -8,6 +8,7 @@ extends GridContainer
 const MAX_VISIBLE: int = 5
 const COLUMNS: int = MAX_VISIBLE + 1
 const UkiyoTooltipLabel = preload("res://scenes/ukiyo_tooltip_label.gd")
+const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 const CrewInfoText = preload("res://core/crew_info_text.gd")
 
 var _last: Array = []
@@ -217,37 +218,55 @@ func _badge(item: Dictionary) -> Label:
 	if _tooltip_suppressed:
 		label.set_meta("full_tooltip", label.tooltip_text)
 		label.tooltip_text = ""
-	var font_color: Color = Color("ffdf96")
-	var bg_color: Color = Color("38281bf2")
-	var border_color: Color = Color("d5a451")
+	var member_count: int = item.members.size()
+	var is_full_tier: bool = active and effective and member_count >= top_count
+	var font_color: Color = UkiyoThemePack.PAPER_TEXT
+	var bg_color: Color = Color("2E1F16F5") # 深沉胡桃木底
+	var border_color: Color = Color("B38B4D") # 暖古铜金
+	var border_w: int = 1
+	var use_bold: bool = false
 	if not active:
-		font_color = Color("b0bdc7")
-		bg_color = Color("152332da")
-		border_color = Color("536474")
+		font_color = Color("8C7B68")
+		bg_color = Color("1D1510E8")
+		border_color = Color("5C4934")
 	elif not effective:
-		# 人数达标但当前阶段休眠（night_only 白昼）：柔和态区分。
-		font_color = Color("c4d0dc")
-		bg_color = Color("1d2c3bd9")
-		border_color = Color("7d93a8")
+		# 人数达标但当前阶段休眠（night_only 白昼）：柔和暖灰区分。
+		font_color = Color("CFC2AC")
+		bg_color = Color("261D17E8")
+		border_color = Color("7D694C")
+	elif is_full_tier:
+		# 满档激活：深朱砂赤漆木底 + 亮暖鎏金边框 + 粗体鎏金字
+		font_color = UkiyoThemePack.GOLD_TEXT
+		bg_color = Color("4C1F17FA")
+		border_color = Color("E6BE6A")
+		border_w = 2
+		use_bold = true
 	elif tier_count > 1 and tier_index < tier_count - 1:
 		if tier_index <= 0:
 			# 铜（多档第 1 档）
-			font_color = Color("ffd9a8")
-			border_color = Color("b4714d")
+			font_color = Color("F0CE9B")
+			border_color = Color("B4714D")
 		else:
 			# 银（多档中间档）
-			font_color = Color("eef3f7")
-			border_color = Color("b9c4cf")
+			font_color = Color("F3E6CC")
+			border_color = Color("C8AE78")
+	var badge_font: Font = UkiyoThemePack.get_font_bold() if use_bold else UkiyoThemePack.get_font_semibold()
+	if badge_font != null:
+		label.add_theme_font_override("font", badge_font)
 	label.add_theme_color_override("font_color", font_color)
+	label.add_theme_color_override("font_outline_color", UkiyoThemePack.OUTLINE_INK)
+	label.add_theme_constant_override("outline_size", 1)
 	var box := StyleBoxFlat.new()
 	box.bg_color = bg_color
 	box.border_color = border_color
-	box.set_border_width_all(1)
+	box.set_border_width_all(border_w)
 	box.set_corner_radius_all(4)
-	box.content_margin_left = 6
-	box.content_margin_right = 6
-	box.content_margin_top = 1
-	box.content_margin_bottom = 1
+	box.content_margin_left = 9
+	box.content_margin_right = 9
+	box.content_margin_top = 2
+	box.content_margin_bottom = 2
+	box.shadow_color = Color(0.05, 0.025, 0.015, 0.45)
+	box.shadow_size = 2
 	label.add_theme_stylebox_override("normal", box)
 	_attach_badge_hover_signals(label)
 	return label
@@ -272,16 +291,21 @@ func _overflow_capsule(folded: Array) -> Label:
 	if _tooltip_suppressed:
 		label.set_meta("full_tooltip", label.tooltip_text)
 		label.tooltip_text = ""
-	label.add_theme_color_override("font_color", Color("ffe6a8"))
+	var ov_font: Font = UkiyoThemePack.get_font_semibold()
+	if ov_font != null:
+		label.add_theme_font_override("font", ov_font)
+	label.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT)
+	label.add_theme_color_override("font_outline_color", UkiyoThemePack.OUTLINE_INK)
+	label.add_theme_constant_override("outline_size", 1)
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color("2a3340f2")
-	box.border_color = Color("8fa3b8")
+	box.bg_color = Color("2E1F16F5")
+	box.border_color = Color("B38B4D")
 	box.set_border_width_all(1)
 	box.set_corner_radius_all(4)
-	box.content_margin_left = 6
-	box.content_margin_right = 6
-	box.content_margin_top = 1
-	box.content_margin_bottom = 1
+	box.content_margin_left = 8
+	box.content_margin_right = 8
+	box.content_margin_top = 2
+	box.content_margin_bottom = 2
 	label.add_theme_stylebox_override("normal", box)
 	_attach_badge_hover_signals(label)
 	return label

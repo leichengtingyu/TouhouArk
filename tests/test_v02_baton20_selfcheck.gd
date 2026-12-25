@@ -1685,7 +1685,7 @@ func _test_h_one_resolution(res: Vector2i, narrow: bool) -> void:
 			sec_count += 1
 		if child is Label:
 			guide_text += (child as Label).text + "\n"
-	_check("H %s: guide still 4 sections" % tag, sec_count == 4)
+	_check("H %s: guide has 4 core sections + weather legend" % tag, sec_count == 5)
 	_check("H %s: guide mentions dispatch" % tag, guide_text.contains("白昼派遣打捞、奉纳或探查异闻")
 		and guide_text.contains("同伴派遣") and guide_text.contains("不穿透"))
 	hud.close_gameplay_guide()

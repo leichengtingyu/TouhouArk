@@ -35,7 +35,7 @@ const RESULT_MESSAGES: Dictionary = {
 const BACKDROP_WONDER: Color = Color(0.024, 0.043, 0.086, 0.90)
 const BACKDROP_FRAME: Color = Color(0.020, 0.035, 0.070, 0.86)
 const BACKDROP_PREVIEW: Color = Color(0.012, 0.020, 0.040, 0.96)
-const BACKDROP_GALLERY: Color = Color(0.020, 0.035, 0.060, 0.92)
+const BACKDROP_GALLERY: Color = Color(0.08, 0.055, 0.04, 0.94)
 ## 低饱和金细边框。
 const GOLD_BORDER_COLOR: Color = Color("8f7b54")
 
@@ -119,6 +119,8 @@ var _gallery_view: ArtworkGalleryView
 func _init() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	z_as_relative = true
+	z_index = 120
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_ui()
 

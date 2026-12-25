@@ -721,18 +721,8 @@ func _apply_compact_tooltip_theme() -> void:
 	var base_theme: Theme = ThemeDB.get_project_theme()
 	var tip_theme: Theme = base_theme.duplicate() if base_theme != null else Theme.new()
 	tip_theme.set_font_size("font_size", "TooltipLabel", TOOLTIP_FONT_SIZE)
-	var base_tip: StyleBox = tip_theme.get_stylebox("panel", "TooltipPanel")
-	var tip_box: StyleBoxFlat = base_tip.duplicate() as StyleBoxFlat if base_tip is StyleBoxFlat else StyleBoxFlat.new()
-	if not (base_tip is StyleBoxFlat):
-		tip_box.bg_color = Color(0.08, 0.10, 0.14, 0.94)
-		tip_box.border_color = Color(0.46, 0.56, 0.70, 0.85)
-		tip_box.set_border_width_all(1)
-		tip_box.set_corner_radius_all(4)
-	tip_box.content_margin_left = 6.0
-	tip_box.content_margin_right = 6.0
-	tip_box.content_margin_top = 3.0
-	tip_box.content_margin_bottom = 3.0
-	tip_theme.set_stylebox("panel", "TooltipPanel", tip_box)
+	tip_theme.set_color("font_color", "TooltipLabel", UkiyoThemePack.PAPER_TEXT)
+	tip_theme.set_stylebox("panel", "TooltipPanel", UkiyoThemePack.make_tooltip_panel_style(16.0, 12.0))
 	theme = tip_theme
 
 

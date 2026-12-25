@@ -19,10 +19,14 @@ signal panel_closed
 ## 面板底边固定在底栏上方（底栏顶边 = H-44，留 6px 间距）。
 const PANEL_BOTTOM_OFFSET: float = -50.0
 const PANEL_SIDE_MARGIN: float = 8.0
-const CARD_WIDTH_WIDE: float = 122.0
-const CARD_WIDTH_NARROW: float = 92.0
+const CARD_WIDTH_WIDE: float = 148.0
+const CARD_WIDTH_NARROW: float = 104.0
 const CARD_HEIGHT: float = 156.0
-const CARD_SEP: int = 6
+const CARD_SEP: int = 8
+const DISPATCH_SAFE_LEFT: float = 48.0
+const DISPATCH_SAFE_TOP: float = 56.0
+const DISPATCH_SAFE_RIGHT: float = 48.0
+const DISPATCH_SAFE_BOTTOM: float = 58.0
 const NARROW_VIEWPORT_WIDTH: float = 1000.0
 const HUD_PAPER_KEY: String = "hud_panel_paper"
 const PAPER_MARGIN_PX: float = 12.0
@@ -241,7 +245,11 @@ func _apply_panel_style() -> void:
 	if _panel == null:
 		return
 	if UkiyoThemePack.get_texture("washi") != null:
-		UkiyoThemePack.apply_washi_panel(_panel, Vector4(10.0, 6.0, 10.0, 6.0), UkiyoThemePack.WASHI_SAFE_MARGIN)
+		UkiyoThemePack.apply_washi_panel(
+			_panel,
+			Vector4(DISPATCH_SAFE_LEFT, DISPATCH_SAFE_TOP, DISPATCH_SAFE_RIGHT, DISPATCH_SAFE_BOTTOM),
+			UkiyoThemePack.WASHI_SAFE_MARGIN
+		)
 		_panel.set_meta("ukiyoe_modal_kind", "dispatch")
 		_uses_paper_style = true
 	else:
@@ -492,7 +500,9 @@ func _build_card(comp: CrewSystem.CompanionState, card_w: float) -> Dictionary:
 	name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	name_label.text = comp.display_name
 	name_label.clip_text = true
-	name_label.add_theme_font_size_override("font_size", 11 if _narrow else 12)
+	name_label.tooltip_text = comp.display_name
+	var is_long_name: bool = comp.display_name.length() >= 7
+	name_label.add_theme_font_size_override("font_size", 10 if (_narrow or is_long_name) else 12)
 	name_label.add_theme_color_override("font_color", UkiyoThemePack.INK_DARK)
 	info_box.add_child(name_label)
 

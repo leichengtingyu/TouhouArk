@@ -2571,9 +2571,9 @@ func _build_camera_capsule() -> void:
 	_camera_capsule_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_camera_capsule_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_camera_capsule_button.offset_right = -8.0
-	_camera_capsule_button.offset_bottom = -48.0
-	_camera_capsule_button.offset_top = -70.0
-	_camera_capsule_button.custom_minimum_size = Vector2(0.0, 26.0)
+	_camera_capsule_button.offset_bottom = -46.0
+	_camera_capsule_button.offset_top = -74.0
+	_camera_capsule_button.custom_minimum_size = Vector2(0.0, 28.0)
 	_camera_capsule_button.focus_mode = Control.FOCUS_NONE
 	_camera_capsule_button.tooltip_text = "点击或按 Tab 切换视角（总览 / 跟随灵梦）· 滚轮光标缩放 · 右键/中键拖拽 · Home 复位"
 	_camera_capsule_button.theme_type_variation = &"HudCameraCapsuleButton"
@@ -3416,7 +3416,8 @@ func _ensure_guide_overlay() -> void:
 	_guide_overlay.name = "GameplayGuideOverlay"
 	add_child(_guide_overlay)
 	_guide_overlay.visible = false
-	_guide_overlay.z_index = 95
+	_guide_overlay.z_as_relative = true
+	_guide_overlay.z_index = 105
 	_guide_overlay.guide_toggled.connect(_on_guide_overlay_toggled)
 	_guide_overlay.setup(_collect_guide_icons())
 

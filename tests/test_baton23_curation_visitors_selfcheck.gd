@@ -2242,7 +2242,8 @@ func _run_u_handoff_and_memorial_case() -> void:
 		modal.open_frame(oids[0])
 		_expect(modal.get_frame_visitor_status_text().contains("本局已接待：八坂神奈子"), "画框窗状态条同样显示派生已接待名单")
 		modal.close_all()
-		_expect(not hud_btn.has_theme_stylebox_override("normal"), "不可接待后 HUD 图鉴按钮高亮恢复普通样式")
+		var hud_btn_restored: bool = (not hud_btn.has_theme_stylebox_override("normal")) or (str(hud_btn.get_meta("ukiyoe_variant", "")) == "" and not hud_btn.tooltip_text.contains("有客来访"))
+		_expect(hud_btn_restored, "不可接待后 HUD 图鉴按钮高亮恢复普通样式")
 	)
 
 

@@ -48,7 +48,11 @@ var _difficulty_card: PanelContainer = null
 var _difficulty_chip_row: HBoxContainer = null
 var _difficulty_chips: Array[Label] = []
 var _prep_preview := PanelContainer.new()
+var _preview_portrait: TextureRect = null
 var _preview_label: RichTextLabel = UkiyoRichLabel.new()
+var _heading_ornament_row: HBoxContainer = null
+var _heading_left_rule: Control = null
+var _heading_right_rule: Control = null
 var _display_mode_button: Button = null
 var _picked_captain: StringName
 var _confirmed_captain: StringName
@@ -103,9 +107,21 @@ func setup(host: Node) -> void:
 	_modal_frame.add_child(_box)
 	_box.custom_minimum_size.x = 340
 	_box.add_theme_constant_override("separation", 12)
-	for label: Label in [_heading, _details, _status]:
+	_heading_ornament_row = HBoxContainer.new()
+	_heading_ornament_row.name = "HeadingOrnamentRow"
+	_heading_ornament_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_heading_ornament_row.add_theme_constant_override("separation", 12)
+	_heading_ornament_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_heading_left_rule = _make_ornament_wing(true)
+	_heading_ornament_row.add_child(_heading_left_rule)
+	_heading_ornament_row.add_child(_heading)
+	_heading_right_rule = _make_ornament_wing(false)
+	_heading_ornament_row.add_child(_heading_right_rule)
+	_box.add_child(_heading_ornament_row)
+	for label: Label in [_details, _status]:
 		_box.add_child(label)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_heading.theme_type_variation = &"HeadingLabel"
 	UkiyoThemePack.apply_dark_label(_heading, UkiyoThemePack.GOLD_TEXT, true)
 	UkiyoThemePack.apply_dark_label(_details, UkiyoThemePack.PAPER_TEXT, false)
@@ -161,6 +177,7 @@ func setup(host: Node) -> void:
 	_difficulty_picker.name = "DifficultyPicker"
 	_difficulty_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_difficulty_picker.custom_minimum_size.y = 30
+	_style_difficulty_picker(_difficulty_picker)
 	_difficulty_picker.item_selected.connect(_choose_difficulty_index)
 	_difficulty_row.add_child(_difficulty_picker)
 	_setup_prep_preview()
@@ -201,15 +218,131 @@ func _make_cover_gradient() -> GradientTexture2D:
 	return tex
 
 
+func _make_ornament_wing(is_left: bool) -> HBoxContainer:
+	var wing := HBoxContainer.new()
+	wing.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wing.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wing.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	wing.add_theme_constant_override("separation", 6)
+	var line := ColorRect.new()
+	line.custom_minimum_size = Vector2(56.0, 2.0)
+	line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.color = Color(0.76, 0.59, 0.30, 0.78)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var diamond := Control.new()
+	diamond.custom_minimum_size = Vector2(12.0, 12.0)
+	diamond.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	diamond.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sq := ColorRect.new()
+	sq.color = UkiyoThemePack.GOLD_TEXT
+	sq.size = Vector2(7.0, 7.0)
+	sq.pivot_offset = Vector2(3.5, 3.5)
+	sq.position = Vector2(2.5, 2.5)
+	sq.rotation_degrees = 45.0
+	sq.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	diamond.add_child(sq)
+	if is_left:
+		wing.add_child(line)
+		wing.add_child(diamond)
+	else:
+		wing.add_child(diamond)
+		wing.add_child(line)
+	return wing
+
+
+func _style_difficulty_picker(picker: OptionButton) -> void:
+	if picker == null:
+		return
+	var states: Dictionary = {
+		"normal": [Color("2A1D14FA"), Color("B9914A"), 1],
+		"hover": [Color("3B291CFF"), Color("E6BE6A"), 1],
+		"pressed": [Color("21160FFF"), Color("F5C96B"), 2],
+		"focus": [Color("3B291CFF"), Color("F5C96B"), 2],
+		"disabled": [Color("1E1713CC"), Color("5A4A38"), 1],
+	}
+	for st_name: String in states:
+		var cfg: Array = states[st_name] as Array
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = cfg[0] as Color
+		sb.border_color = cfg[1] as Color
+		sb.set_border_width_all(int(cfg[2]))
+		sb.set_corner_radius_all(4)
+		sb.content_margin_left = 12.0
+		sb.content_margin_right = 28.0
+		sb.content_margin_top = 4.0
+		sb.content_margin_bottom = 4.0
+		picker.add_theme_stylebox_override(st_name, sb)
+	var semi: Font = UkiyoThemePack.get_font_semibold()
+	if semi != null:
+		picker.add_theme_font_override("font", semi)
+	picker.add_theme_color_override("font_color", UkiyoThemePack.PAPER_TEXT)
+	picker.add_theme_color_override("font_hover_color", UkiyoThemePack.GOLD_TEXT)
+	picker.add_theme_color_override("font_pressed_color", UkiyoThemePack.GOLD_TEXT)
+	picker.add_theme_color_override("font_focus_color", UkiyoThemePack.GOLD_TEXT)
+	var popup: PopupMenu = picker.get_popup()
+	if popup != null:
+		var pop_sb := StyleBoxFlat.new()
+		pop_sb.bg_color = Color("1E150FFA")
+		pop_sb.border_color = Color("C69C53")
+		pop_sb.set_border_width_all(1)
+		pop_sb.set_corner_radius_all(4)
+		pop_sb.shadow_color = Color(0.04, 0.02, 0.01, 0.65)
+		pop_sb.shadow_size = 6
+		pop_sb.set_content_margin_all(6.0)
+		popup.add_theme_stylebox_override("panel", pop_sb)
+		var hover_sb := StyleBoxFlat.new()
+		hover_sb.bg_color = Color("4A311FF5")
+		hover_sb.border_color = Color("E6BE6A")
+		hover_sb.set_border_width_all(1)
+		hover_sb.set_corner_radius_all(3)
+		hover_sb.set_content_margin_all(4.0)
+		popup.add_theme_stylebox_override("hover", hover_sb)
+		if semi != null:
+			popup.add_theme_font_override("font", semi)
+		popup.add_theme_color_override("font_color", UkiyoThemePack.PAPER_TEXT)
+		popup.add_theme_color_override("font_hover_color", UkiyoThemePack.GOLD_TEXT)
+		popup.add_theme_color_override("font_accelerator_color", UkiyoThemePack.MUTED_SAND)
+		popup.add_theme_color_override("font_separator_color", Color("7A6240"))
+	picker.set_meta("ukiyoe_picker_styled", true)
+
+
 func _setup_prep_preview() -> void:
 	_prep_preview.name = "PrepPreview"
-	UkiyoThemePack.apply_cedar_bar(_prep_preview, Vector4(12.0, 6.0, 12.0, 6.0))
+	UkiyoThemePack.apply_cedar_bar(_prep_preview, Vector4(14.0, 9.0, 14.0, 9.0), Color(0.86, 0.80, 0.72, 0.96))
+	var row := HBoxContainer.new()
+	row.name = "PrepPreviewRow"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 14)
+	_prep_preview.add_child(row)
+	var badge := PanelContainer.new()
+	badge.name = "PrepPreviewPortraitFrame"
+	badge.custom_minimum_size = Vector2(88.0, 88.0)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var badge_sb := StyleBoxFlat.new()
+	badge_sb.bg_color = Color("EDE0C22B")
+	badge_sb.border_color = Color("C69C53")
+	badge_sb.set_border_width_all(2)
+	badge_sb.set_corner_radius_all(8)
+	badge_sb.set_content_margin_all(5.0)
+	badge.add_theme_stylebox_override("panel", badge_sb)
+	row.add_child(badge)
+	_preview_portrait = TextureRect.new()
+	_preview_portrait.name = "PrepPreviewPortrait"
+	_preview_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_preview_portrait.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preview_portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	badge.add_child(_preview_portrait)
 	_preview_label.name = "PrepPreviewLabel"
 	_preview_label.set_text_variation(&"BodyLabel")
 	_preview_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_preview_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_preview_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_preview_label.add_theme_color_override("default_color", UkiyoThemePack.PAPER_TEXT)
-	_prep_preview.add_child(_preview_label)
+	row.add_child(_preview_label)
 	_box.add_child(_prep_preview)
 	_prep_preview.hide()
 
@@ -281,8 +414,17 @@ func show_title() -> void:
 	var no_captain := _picked_captain == &""
 	var standard := _button("开始 9 日标准航行", request_new.bind("standard"), no_captain)
 	standard.name = "NewStandard"
-	_button("开始无尽漂流", request_new.bind("endless"), no_captain).name = "NewEndless"
-	_button("返回封面", show_cover).name = "BackToCover"
+	standard.custom_minimum_size = Vector2(190.0, 38.0)
+	UkiyoThemePack.apply_cinnabar_button(standard, 20.0, 5.0)
+	var endless := _button("开始无尽漂流", request_new.bind("endless"), no_captain)
+	endless.name = "NewEndless"
+	endless.custom_minimum_size = Vector2(190.0, 38.0)
+	UkiyoThemePack.apply_cinnabar_button(endless, 20.0, 5.0)
+	var back_btn := _button("返回封面", show_cover)
+	back_btn.name = "BackToCover"
+	back_btn.custom_minimum_size = Vector2(124.0, 38.0)
+	UkiyoThemePack.apply_wood_button(back_btn, 16.0, 5.0)
+	UkiyoThemePack.attach_keycap(back_btn, "Esc", "right", 6.0)
 	if no_captain:
 		_status.text = "没有可选船长。"
 	standard.grab_focus()
@@ -361,9 +503,11 @@ func _build_captain_choices() -> void:
 	if not registry.get_card(_picked_captain).get("playable_captain", false):
 		_picked_captain = _host._crew.get_default_captain_card().get("id", &"")
 	var group := ButtonGroup.new()
-	var normal_style := _make_card_style(Color(0.18, 0.13, 0.09, 0.94), Color("9e7d4a"), 1)
-	var hover_style := _make_card_style(Color(0.28, 0.20, 0.13, 0.97), Color("d8b46c"), 2)
-	var pressed_style := _make_card_style(Color(0.36, 0.24, 0.14, 0.99), Color("f5c96b"), 2)
+	var normal_style := _make_card_style(Color("281C13F2"), Color("9E7D4A"), 1)
+	var hover_style := _make_card_style(Color("3A281AFA"), Color("D8B46C"), 2)
+	var pressed_style := _make_card_style(Color("4C2C1AFF"), Color("F5C96B"), 2)
+	pressed_style.shadow_color = Color(0.96, 0.78, 0.38, 0.32)
+	pressed_style.shadow_size = 5
 	for card: Dictionary in registry.get_playable_captain_cards():
 		var choice: Button = UkiyoTooltipButton.new()
 		choice.name = "Captain_" + String(card.id)
@@ -371,7 +515,8 @@ func _build_captain_choices() -> void:
 		choice.theme_type_variation = &"CaptionButton"
 		choice.toggle_mode = true
 		choice.button_group = group
-		choice.button_pressed = card.id == _picked_captain
+		var is_sel: bool = card.id == _picked_captain
+		choice.button_pressed = is_sel
 		choice.add_theme_stylebox_override("normal", normal_style)
 		choice.add_theme_stylebox_override("hover", hover_style)
 		choice.add_theme_stylebox_override("pressed", pressed_style)
@@ -424,16 +569,33 @@ func _build_captain_choices() -> void:
 		vbox.add_theme_constant_override("separation", 3)
 		margin.add_child(vbox)
 
+		var portrait_halo := PanelContainer.new()
+		portrait_halo.name = "PortraitHalo"
+		portrait_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		portrait_halo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		portrait_halo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var halo_sb := StyleBoxFlat.new()
+		halo_sb.bg_color = Color(0.95, 0.88, 0.72, 0.13)
+		halo_sb.border_color = Color(0.84, 0.70, 0.44, 0.22)
+		halo_sb.set_border_width_all(1)
+		halo_sb.set_corner_radius_all(6)
+		halo_sb.content_margin_left = 4.0
+		halo_sb.content_margin_right = 4.0
+		halo_sb.content_margin_top = 2.0
+		halo_sb.content_margin_bottom = 2.0
+		portrait_halo.add_theme_stylebox_override("panel", halo_sb)
+		vbox.add_child(portrait_halo)
+
 		var portrait_rect := TextureRect.new()
 		portrait_rect.name = "Portrait"
 		portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		portrait_rect.custom_minimum_size = Vector2(0.0, CAPTAIN_PORTRAIT_HEIGHT)
+		portrait_rect.custom_minimum_size = Vector2(0.0, CAPTAIN_PORTRAIT_HEIGHT - 4.0)
 		portrait_rect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		portrait_rect.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		portrait_rect.texture = _make_trimmed_atlas(portrait)
-		vbox.add_child(portrait_rect)
+		portrait_halo.add_child(portrait_rect)
 
 		var name_label := Label.new()
 		name_label.name = "NameLabel"
@@ -447,8 +609,30 @@ func _build_captain_choices() -> void:
 		name_label.clip_text = false
 		name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		name_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-		name_label.add_theme_color_override("font_color", Color("e8dcc0"))
+		var semi_font: Font = UkiyoThemePack.get_font_semibold()
+		if semi_font != null:
+			name_label.add_theme_font_override("font", semi_font)
+		name_label.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT if is_sel else Color("EFE1C2"))
 		vbox.add_child(name_label)
+
+		var sel_marker := Control.new()
+		sel_marker.name = "SelectedMarker"
+		sel_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sel_marker.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		sel_marker.offset_left = -16.0
+		sel_marker.offset_right = -4.0
+		sel_marker.offset_top = 4.0
+		sel_marker.offset_bottom = 16.0
+		var mk_sq := ColorRect.new()
+		mk_sq.color = UkiyoThemePack.GOLD_TEXT
+		mk_sq.size = Vector2(7.0, 7.0)
+		mk_sq.pivot_offset = Vector2(3.5, 3.5)
+		mk_sq.position = Vector2(2.5, 2.5)
+		mk_sq.rotation_degrees = 45.0
+		mk_sq.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		sel_marker.add_child(mk_sq)
+		sel_marker.visible = is_sel
+		choice.add_child(sel_marker)
 
 		choice.pressed.connect(_choose_captain.bind(card.id))
 		_captain_options.add_child(choice)
@@ -570,24 +754,31 @@ func _build_difficulty_choices() -> void:
 
 
 func _refresh_difficulty_card_state() -> void:
-	var palette: Array[Color] = [Color("6fbf9b"), Color("e8cf86"), Color("e09a58"), Color("d9534f")]
+	var palette: Array[Color] = [Color("5FA683"), Color("D8B25E"), Color("CC7E42"), Color("B8453A")]
+	var bold_font: Font = UkiyoThemePack.get_font_bold()
+	var semi_font: Font = UkiyoThemePack.get_font_semibold()
 	for i: int in range(_difficulty_chips.size()):
 		var chip: Label = _difficulty_chips[i]
 		var tid: String = str(chip.get_meta("tier_id", ""))
 		var selected: bool = tid == _picked_difficulty
-		chip.text = ("> " if selected else "  ") + Difficulty.short_name(tid)
+		chip.text = Difficulty.short_name(tid)
 		var base_col: Color = palette[i % palette.size()]
 		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(base_col.r, base_col.g, base_col.b, 0.28 if selected else 0.12)
-		sb.border_color = Color("ffd76a") if selected else Color(base_col.r, base_col.g, base_col.b, 0.55)
+		sb.bg_color = Color(base_col.r * 0.65, base_col.g * 0.65, base_col.b * 0.65, 0.90) if selected else Color(0.16, 0.11, 0.08, 0.72)
+		sb.border_color = UkiyoThemePack.GOLD_TEXT if selected else Color(base_col.r, base_col.g, base_col.b, 0.52)
 		sb.set_border_width_all(2 if selected else 1)
 		sb.set_corner_radius_all(4)
-		sb.content_margin_left = 5.0
-		sb.content_margin_right = 5.0
-		sb.content_margin_top = 1.0
-		sb.content_margin_bottom = 1.0
+		sb.content_margin_left = 8.0
+		sb.content_margin_right = 8.0
+		sb.content_margin_top = 2.0
+		sb.content_margin_bottom = 2.0
 		chip.add_theme_stylebox_override("normal", sb)
-		chip.add_theme_color_override("font_color", Color("fff1c2") if selected else base_col.lightened(0.25))
+		var f: Font = bold_font if selected else semi_font
+		if f != null:
+			chip.add_theme_font_override("font", f)
+		chip.add_theme_color_override("font_color", Color("FFF5D6") if selected else base_col.lightened(0.22))
+		chip.add_theme_color_override("font_outline_color", UkiyoThemePack.OUTLINE_INK)
+		chip.add_theme_constant_override("outline_size", 1)
 
 
 func _choose_difficulty_index(index: int) -> void:
@@ -655,6 +846,20 @@ func _layout_captain_choices() -> void:
 
 func _choose_captain(id: StringName) -> void:
 	_picked_captain = id
+	var target_name: String = "Captain_" + String(id)
+	var bold_font: Font = UkiyoThemePack.get_font_bold()
+	var semi_font: Font = UkiyoThemePack.get_font_semibold()
+	for child: Node in _captain_options.get_children():
+		var is_sel: bool = String(child.name) == target_name
+		var marker: Control = child.get_node_or_null("SelectedMarker") as Control
+		if marker != null:
+			marker.visible = is_sel
+		var n_lbl: Label = child.get_node_or_null("CardMargin/CardVBox/NameLabel") as Label
+		if n_lbl != null:
+			n_lbl.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT if is_sel else Color("EFE1C2"))
+			var f: Font = bold_font if is_sel else semi_font
+			if f != null:
+				n_lbl.add_theme_font_override("font", f)
 	_refresh_prep_preview()
 
 
@@ -663,6 +868,9 @@ func _refresh_prep_preview(preview_id: StringName = &"") -> void:
 		return
 	var target_id: StringName = preview_id if preview_id != &"" else _picked_captain
 	var card: Dictionary = _host._crew.get_registry().get_card(target_id)
+	if _preview_portrait != null:
+		var p_tex: Texture2D = _host._crew_art.get_texture(str(card.get("art_key", "")) + "_idle") if not card.is_empty() else null
+		_preview_portrait.texture = _make_trimmed_atlas(p_tex)
 	if card.is_empty():
 		_preview_label.set_semantic_text("请选择一位船长查看出航船况。", &"dark")
 		return
@@ -960,9 +1168,15 @@ func _apply_layout_for_page(page: Page) -> void:
 		_actions.alignment = FlowContainer.ALIGNMENT_BEGIN
 		_details.visible = true
 		_status.visible = true
+		_heading_left_rule.visible = false
+		_heading_right_rule.visible = false
+		_heading_ornament_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 		for label: Label in [_heading, _details, _status]:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	elif page == Page.TITLE:
+		_heading_left_rule.visible = true
+		_heading_right_rule.visible = true
+		_heading_ornament_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		_content_host.add_theme_constant_override("margin_left", 16)
 		_content_host.add_theme_constant_override("margin_right", 16)
 		_content_host.add_theme_constant_override("margin_top", 6)
@@ -983,6 +1197,9 @@ func _apply_layout_for_page(page: Page) -> void:
 		for label: Label in [_heading, _details, _status]:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	else:
+		_heading_left_rule.visible = false
+		_heading_right_rule.visible = false
+		_heading_ornament_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		UkiyoThemePack.apply_cedar_panel(_modal_frame, Vector4(28.0, 24.0, 28.0, 24.0), 36.0)
 		_modal_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_modal_frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER

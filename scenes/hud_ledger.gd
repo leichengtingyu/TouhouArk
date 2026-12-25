@@ -13,6 +13,10 @@ const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
 const SpatialRulesScript = preload("res://core/artwork_spatial_rules.gd")
 
 const REFRESH_INTERVAL_SEC: float = 0.25
+const LEDGER_MARGIN_LEFT: float = 44.0
+const LEDGER_MARGIN_TOP: float = 42.0
+const LEDGER_MARGIN_RIGHT: float = 42.0
+const LEDGER_MARGIN_BOTTOM: float = 42.0
 const GROUP_COUNT: int = 7
 const ROW_COUNT: int = 28
 
@@ -67,15 +71,23 @@ func _build_ui() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_panel.z_index = 80
 	_panel.clip_contents = true
-	UkiyoThemePack.apply_cedar_panel(_panel, Vector4(10.0, 8.0, 10.0, 8.0), 32.0)
+	UkiyoThemePack.apply_cedar_panel(
+		_panel,
+		Vector4(LEDGER_MARGIN_LEFT, LEDGER_MARGIN_TOP, LEDGER_MARGIN_RIGHT, LEDGER_MARGIN_BOTTOM),
+		UkiyoThemePack.CEDAR_SAFE_MARGIN
+	)
 	_spatial_rules_cfg = null
 	add_child(_panel)
 
 	var outer_vbox := VBoxContainer.new()
-	outer_vbox.add_theme_constant_override("separation", 6)
+	outer_vbox.name = "LedgerOuterBox"
+	outer_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer_vbox.add_theme_constant_override("separation", 8)
 	_panel.add_child(outer_vbox)
 
 	var header := HBoxContainer.new()
+	header.name = "LedgerHeader"
 	header.add_theme_constant_override("separation", 8)
 	outer_vbox.add_child(header)
 
@@ -83,8 +95,10 @@ func _build_ui() -> void:
 	title.name = "LedgerTitle"
 	title.text = "船况数值账本"
 	title.theme_type_variation = &"SubheadingLabel"
+	title.add_theme_font_size_override("font_size", 18)
 	UkiyoThemePack.apply_dark_label(title, UkiyoThemePack.GOLD_TEXT, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(title)
 
 	var close_btn := Button.new()
@@ -97,10 +111,19 @@ func _build_ui() -> void:
 	close_btn.pressed.connect(set_expanded.bind(false))
 	header.add_child(close_btn)
 
+	var header_rule := ColorRect.new()
+	header_rule.name = "LedgerHeaderRule"
+	header_rule.custom_minimum_size = Vector2(0.0, 2.0)
+	header_rule.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header_rule.color = Color(0.725, 0.569, 0.290, 0.78)
+	header_rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outer_vbox.add_child(header_rule)
+
 	_scroll = ScrollContainer.new()
 	_scroll.name = "LedgerScroll"
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll.clip_contents = true
 	outer_vbox.add_child(_scroll)
@@ -109,7 +132,7 @@ func _build_ui() -> void:
 	_content_box.name = "LedgerContent"
 	_content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content_box.clip_contents = true
-	_content_box.add_theme_constant_override("separation", 4)
+	_content_box.add_theme_constant_override("separation", 5)
 	_scroll.add_child(_content_box)
 
 
@@ -311,13 +334,15 @@ func _layout_panel() -> void:
 	var toggle_h: float = _toggle_button.size.y if _toggle_button != null else 24.0
 	var left: float = 8.0
 	var top: float = toggle_top + toggle_h + 4.0
-	var max_w: float = minf(660.0, vp_size.x - left * 2.0)
+	var max_w: float = minf(680.0, vp_size.x - left * 2.0)
 	var bottom_reserve: float = 52.0
-	var max_h: float = maxf(160.0, vp_size.y - top - bottom_reserve)
+	var max_h: float = maxf(220.0, vp_size.y - top - bottom_reserve)
+	var inner_w: float = maxf(200.0, max_w - (LEDGER_MARGIN_LEFT + LEDGER_MARGIN_RIGHT))
+	var inner_h: float = maxf(100.0, max_h - (LEDGER_MARGIN_TOP + LEDGER_MARGIN_BOTTOM) - 54.0)
 	_panel.position = Vector2(left, top)
 	_panel.custom_minimum_size = Vector2(max_w, 0.0)
 	_panel.size = Vector2(max_w, max_h)
-	_scroll.custom_minimum_size = Vector2(max_w - 22.0, maxf(100.0, max_h - 52.0))
+	_scroll.custom_minimum_size = Vector2(inner_w, inner_h)
 
 
 func _format_modifier_entries(stack: ModifierStack, key: StringName, base_val: float, effective_val: float, clamp_note: String = "") -> String:
@@ -895,6 +920,30 @@ func _format_pump_eff_pct(mult: float) -> String:
 	return "%.1f%%" % pct
 
 
+func _make_group_header_style() -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.24, 0.17, 0.12, 0.90)
+	sb.border_color = Color(0.725, 0.569, 0.290, 0.58)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.content_margin_left = 10.0
+	sb.content_margin_right = 14.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	return sb
+
+
+func _make_row_stripe_style(is_even: bool) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.08, 0.055, 0.04, 0.44) if is_even else Color(0.145, 0.105, 0.075, 0.34)
+	sb.set_corner_radius_all(3)
+	sb.content_margin_left = 8.0
+	sb.content_margin_right = 16.0
+	sb.content_margin_top = 4.0
+	sb.content_margin_bottom = 4.0
+	return sb
+
+
 func refresh_now() -> void:
 	_dirty = false
 	_cached_rows = _collect_rows()
@@ -902,7 +951,12 @@ func refresh_now() -> void:
 		_content_box.remove_child(child)
 		child.queue_free()
 
+	var grp_sb: StyleBoxFlat = _make_group_header_style()
+	var even_sb: StyleBoxFlat = _make_row_stripe_style(true)
+	var odd_sb: StyleBoxFlat = _make_row_stripe_style(false)
+
 	var current_group: String = ""
+	var row_seq: int = 0
 	for row: Dictionary in _cached_rows:
 		var grp: String = str(row["group"])
 		if grp != current_group:
@@ -910,11 +964,19 @@ func refresh_now() -> void:
 			var hdr := Label.new()
 			hdr.text = "· %s ·" % grp
 			hdr.theme_type_variation = &"SubheadingLabel"
-			hdr.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT)
+			hdr.add_theme_font_size_override("font_size", 14)
+			hdr.add_theme_stylebox_override("normal", grp_sb)
+			UkiyoThemePack.apply_dark_label(hdr, UkiyoThemePack.GOLD_TEXT, true)
 			_content_box.add_child(hdr)
 
 		var line := UkiyoRichLabel.new()
 		line.set_text_variation(&"CaptionLabel")
-		var raw: String = "%02d. %s：%s  |  %s" % [int(row["index"]), str(row["name"]), str(row["value"]), str(row["detail"])]
-		line.set_semantic_text(raw, &"dark")
+		line.add_theme_font_size_override("normal_font_size", 13)
+		line.add_theme_font_size_override("bold_font_size", 13)
+		line.add_theme_color_override("default_color", UkiyoThemePack.MUTED_SAND)
+		line.add_theme_stylebox_override("normal", even_sb if (row_seq % 2 == 0) else odd_sb)
+		var idx_prefix: String = "%02d." % int(row["index"])
+		var body_raw: String = " %s：%s  |  %s" % [str(row["name"]), str(row["value"]), str(row["detail"])]
+		line.text = "[b][color=#d8b46c]%s[/color][/b]%s" % [idx_prefix, UkiyoRichLabel.format_semantic_bbcode(body_raw, &"dark")]
 		_content_box.add_child(line)
+		row_seq += 1

@@ -469,7 +469,7 @@ static func apply_washi_label(label: Label, color: Color = INK_MID, use_bold: bo
 	label.remove_theme_color_override("font_shadow_color")
 
 
-## 按键帽文本长度自适应宽高：单字符 20×20，多字符（Tab / Esc / Ctrl+Z）按字体实测宽度拉宽、高度 18px。
+## 按键帽文本长度自适应宽高：单字符 20×20，多字符（Tab / Esc / Ctrl+Z）按字体实测宽度拉宽、高度严格 18px。
 static func compute_keycap_size(key_text: String) -> Vector2:
 	if key_text.length() <= 1:
 		return Vector2(20.0, 20.0)
@@ -497,12 +497,12 @@ static func make_keycap_badge(key_text: String) -> PanelContainer:
 		sb.texture = get_texture("keycap")
 		sb.texture_margin_left = 8.0
 		sb.texture_margin_right = 8.0
-		sb.texture_margin_top = 6.0
-		sb.texture_margin_bottom = 6.0
+		sb.texture_margin_top = 5.0
+		sb.texture_margin_bottom = 5.0
 		sb.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 		sb.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
-		sb.content_margin_left = 3.0 if key_text.length() > 1 else 0.0
-		sb.content_margin_right = 3.0 if key_text.length() > 1 else 0.0
+		sb.content_margin_left = 0.0
+		sb.content_margin_right = 0.0
 		sb.content_margin_top = 0.0
 		sb.content_margin_bottom = 0.0
 		_styleboxes[sb_key] = sb
@@ -513,6 +513,7 @@ static func make_keycap_badge(key_text: String) -> PanelContainer:
 	label.text = key_text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.clip_text = true
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var f: Font = get_font_bold()
 	if f != null:
@@ -522,6 +523,8 @@ static func make_keycap_badge(key_text: String) -> PanelContainer:
 	label.add_theme_constant_override("outline_size", 0)
 	badge.add_child(label)
 	badge.size = sz
+	badge.z_as_relative = true
+	badge.z_index = 1
 	badge.add_to_group("ukiyoe_keycap")
 	return badge
 
@@ -548,9 +551,9 @@ static func attach_keycap(
 		badge.custom_minimum_size = sz
 		badge.set_meta("key_text", key_text)
 		badge.add_to_group("ukiyoe_keycap")
-	var actual_min: Vector2 = badge.get_combined_minimum_size()
-	var bw: float = maxf(sz.x, actual_min.x)
-	var bh: float = maxf(sz.y, actual_min.y)
+	# 离树时 PanelContainer 会叠加项目默认主题的 StyleBoxFlat 边距(20,16)；直接使用实测字体尺寸 sz 避免键帽被误撑大。
+	var bw: float = sz.x
+	var bh: float = sz.y
 	badge.custom_minimum_size = Vector2(bw, bh)
 	var is_right: bool = corner.ends_with("right")
 	var is_card_corner: bool = bool(host.get_meta("ukiyoe_build_card", false))
@@ -576,9 +579,12 @@ static func attach_keycap(
 		else:
 			badge.offset_left = eff_inset
 			badge.offset_right = eff_inset + bw
-	badge.size = Vector2(bw, bh)
-	badge.z_index = 5
+	badge.z_as_relative = true
+	badge.z_index = 1
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 不调用 badge.size = ...，避免离树最小尺寸瞬态把 offset_bottom 撑大至 24px；严格由 anchor + offset 决定精确宽高。
+	if badge.is_inside_tree():
+		badge.reset_size()
 	host.set_meta("keycap_text", key_text)
 	var side_str: String = "right" if is_right else "left"
 	var reserve_px: float = bw + eff_inset + 6.0
@@ -649,6 +655,60 @@ static func is_cedar_stylebox(sb: StyleBox) -> bool:
 static func is_washi_stylebox(sb: StyleBox) -> bool:
 	return sb is StyleBoxTexture and (sb as StyleBoxTexture).texture != null \
 		and (sb as StyleBoxTexture).texture.resource_path == str(TEX_PATHS["washi"])
+
+
+## 第 24.8f 棒：全游戏唯一标准悬浮框样式（精工漆木浮雕框，严禁套用 40px 粗铜角九宫格）。
+static func make_tooltip_panel_style(
+	margin_x: float = 16.0,
+	margin_y: float = 12.0
+) -> StyleBoxFlat:
+	var key: String = "tooltip_flat|%.1f|%.1f" % [margin_x, margin_y]
+	if _styleboxes.has(key):
+		return _styleboxes[key] as StyleBoxFlat
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.110, 0.078, 0.059, 0.96) # #1C140F 深焦漆木
+	sb.border_color = Color("C69C53") # 细暖古金 1px
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.shadow_color = Color(0.04, 0.02, 0.01, 0.58)
+	sb.shadow_size = 6
+	sb.shadow_offset = Vector2(0.0, 2.0)
+	sb.content_margin_left = margin_x
+	sb.content_margin_right = margin_x
+	sb.content_margin_top = margin_y
+	sb.content_margin_bottom = margin_y
+	_styleboxes[key] = sb
+	return sb
+
+
+static func make_washi_tooltip_panel_style(
+	margin_x: float = 14.0,
+	margin_y: float = 10.0
+) -> StyleBoxFlat:
+	var key: String = "tooltip_washi_flat|%.1f|%.1f" % [margin_x, margin_y]
+	if _styleboxes.has(key):
+		return _styleboxes[key] as StyleBoxFlat
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.955, 0.922, 0.835, 0.98)
+	sb.border_color = Color("8F7143")
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(4)
+	sb.shadow_color = Color(0.06, 0.03, 0.02, 0.42)
+	sb.shadow_size = 5
+	sb.shadow_offset = Vector2(0.0, 2.0)
+	sb.content_margin_left = margin_x
+	sb.content_margin_right = margin_x
+	sb.content_margin_top = margin_y
+	sb.content_margin_bottom = margin_y
+	_styleboxes[key] = sb
+	return sb
+
+
+static func is_tooltip_lacquer_stylebox(sb: StyleBox) -> bool:
+	if not (sb is StyleBoxFlat):
+		return false
+	var flat: StyleBoxFlat = sb as StyleBoxFlat
+	return flat.bg_color.r >= flat.bg_color.b and flat.content_margin_left >= 12.0
 
 
 static func relative_luminance(c: Color) -> float:

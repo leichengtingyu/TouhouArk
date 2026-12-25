@@ -50,35 +50,45 @@ func _ready() -> void:
 	grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 	offset_right = -8.0
-	offset_bottom = -78.0
+	offset_bottom = -82.0
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 	UkiyoThemePack.apply_cedar_bar(self, Vector4(14.0, 10.0, 14.0, 10.0), Color(0.92, 0.88, 0.82, 0.97), 3)
+	resized.connect(queue_redraw)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.name = "DayActionsBox"
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vbox.add_theme_constant_override("separation", 6)
+	vbox.add_theme_constant_override("separation", 7)
 	add_child(vbox)
 
 	var header: HBoxContainer = HBoxContainer.new()
 	header.name = "DayActionsHeader"
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.alignment = BoxContainer.ALIGNMENT_CENTER
 	header.add_theme_constant_override("separation", 8)
 	vbox.add_child(header)
+
+	var ap_group: HBoxContainer = HBoxContainer.new()
+	ap_group.name = "DayApGroup"
+	ap_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ap_group.alignment = BoxContainer.ALIGNMENT_CENTER
+	ap_group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ap_group.add_theme_constant_override("separation", 6)
+	header.add_child(ap_group)
 
 	_ap_label = Label.new()
 	_ap_label.name = "DayApLabel"
 	_ap_label.text = "白昼行动：1/1"
 	_ap_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ap_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ap_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ap_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_ap_label.theme_type_variation = &"BodyLabel"
 	UkiyoThemePack.apply_dark_label(_ap_label, UkiyoThemePack.PAPER_TEXT, true)
-	_ap_icon_rect = UkiyoThemePack.make_icon_rect("day_ap", 18)
+	_ap_icon_rect = UkiyoThemePack.make_icon_rect("day_ap", 20)
 	_ap_icon_rect.name = "DayApIcon"
-	header.add_child(_ap_icon_rect)
-	header.add_child(_ap_label)
+	ap_group.add_child(_ap_icon_rect)
+	ap_group.add_child(_ap_label)
 
 	_dispatch_button = _make_action_button("同伴派遣 0/1", "CrewDispatchButton", Color(0.17, 0.30, 0.34, 1.0))
 	_dispatch_button.pressed.connect(func() -> void: dispatch_requested.emit())
@@ -87,7 +97,8 @@ func _ready() -> void:
 	var btn_row: HBoxContainer = HBoxContainer.new()
 	btn_row.name = "ActionButtonsRow"
 	btn_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	btn_row.add_theme_constant_override("separation", 6)
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	btn_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(btn_row)
 
 	_salvage_button = _make_action_button("海上打捞 (1 AP)", "SalvageButton", Color(0.16, 0.34, 0.44, 1.0))
@@ -134,6 +145,34 @@ func _make_action_button(text: String, node_name: String, _bg: Color) -> Button:
 	btn.theme_type_variation = &"HudToolbarButton"
 	UkiyoThemePack.apply_wood_button(btn, 14.0, 4.0)
 	return btn
+
+
+## 浮海漆木牌匾描边：外圈焦墨 2px + 内嵌暖古金 #C69C53 细线 1px + 四角精致金角饰与铜钉（纯矢量绘制，不占布局、不拦鼠标）。
+func _draw() -> void:
+	if size.x < 16.0 or size.y < 16.0:
+		return
+	var outer_ink: Color = UkiyoThemePack.OUTLINE_INK
+	var gold_line: Color = Color("C69C53")
+	var gold_pin: Color = Color("E6C57A")
+	var outer_rect: Rect2 = Rect2(Vector2(1.0, 1.0), size - Vector2(2.0, 2.0))
+	draw_rect(outer_rect, outer_ink, false, 2.0)
+	var inner_rect: Rect2 = Rect2(Vector2(4.0, 4.0), size - Vector2(8.0, 8.0))
+	draw_rect(inner_rect, gold_line, false, 1.0)
+	var arm: float = 10.0
+	var corners: Array[Array] = [
+		[Vector2(4.0, 4.0), Vector2(1.0, 0.0), Vector2(0.0, 1.0)],
+		[Vector2(size.x - 4.0, 4.0), Vector2(-1.0, 0.0), Vector2(0.0, 1.0)],
+		[Vector2(4.0, size.y - 4.0), Vector2(1.0, 0.0), Vector2(0.0, -1.0)],
+		[Vector2(size.x - 4.0, size.y - 4.0), Vector2(-1.0, 0.0), Vector2(0.0, -1.0)],
+	]
+	for c: Array in corners:
+		var pt: Vector2 = c[0] as Vector2
+		var dx: Vector2 = c[1] as Vector2
+		var dy: Vector2 = c[2] as Vector2
+		draw_line(pt, pt + dx * arm, gold_pin, 2.0)
+		draw_line(pt, pt + dy * arm, gold_pin, 2.0)
+		var pin_pos: Vector2 = pt + (dx + dy) * 3.5
+		draw_circle(pin_pos, 1.8, gold_pin)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -214,10 +253,11 @@ func _apply_state(update_root_visibility: bool = true) -> void:
 		_ensure_children_ignore_mouse(_route_button)
 	var min_sz: Vector2 = get_combined_minimum_size()
 	offset_right = -8.0
-	offset_bottom = -78.0
+	offset_bottom = -82.0
 	offset_left = offset_right - min_sz.x
 	offset_top = offset_bottom - min_sz.y
 	size = min_sz
+	queue_redraw()
 
 
 static func _ensure_children_ignore_mouse(btn: Button) -> void:
