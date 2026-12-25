@@ -1047,21 +1047,25 @@ func try_move(direction: Vector2i) -> bool:
 			return _try_reverse_climb(signi(direction.y))
 		return false
 
-	if direction.x != 0 and direction.y == 0 and _is_on_ladder_context():
-		return _try_ladder_horizontal_exit(signi(direction.x))
-
-	var target: Vector2i = _cell
-	if direction.x != 0:
-		target = _horizontal_target(direction)
-	elif direction.y != 0:
-		target = _vertical_target(direction)
-	else:
+	if direction.x != 0 and direction.y == 0:
+		# 手动 A/D 与鼠标寻路共用 get_neighbors 口径：邻接格合法即可直接水平跨步
+		# （含室内⇄露台、室内⇄挑台、开洞梯口⇄邻格地板/露台与高架平台跨步）。
+		var horizontal_target: Vector2i = _horizontal_target(direction)
+		if horizontal_target != _cell:
+			return _begin_step_to(horizontal_target, false)
+		# 梯上/高架无同层水平邻格时，仍保留原梯口吸附与半空松梯下落语义。
+		if _is_on_ladder_context():
+			return _try_ladder_horizontal_exit(signi(direction.x))
 		return false
 
+	if direction.y == 0:
+		return false
+
+	var target: Vector2i = _vertical_target(direction)
 	if target == _cell or not _can_stand(target) or not _has_foot_support(target):
 		return false
 
-	return _begin_step_to(target, direction.y != 0 and _is_climb_step(_cell, target))
+	return _begin_step_to(target, _is_climb_step(_cell, target))
 
 
 func _begin_step_to(target: Vector2i, climbing: bool) -> bool:

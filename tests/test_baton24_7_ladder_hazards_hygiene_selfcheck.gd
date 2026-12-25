@@ -129,6 +129,7 @@ func _run() -> void:
 	print("=== test_baton24_7_ladder_hazards_hygiene_selfcheck ===")
 	_test_l1_ladder_climb_and_tower()
 	_test_714_real_sandbox_climb()
+	_test_keyboard_ad_cabin_to_roof()
 	_test_l2_hotkey_decoupling()
 	_test_l3_overlap_and_sealed_floor()
 	_test_l4_high_deck_weighting()
@@ -437,6 +438,54 @@ func _test_714_real_sandbox_climb() -> void:
 		_bfs_714_ok(g2, f1b, h1b, f2b, h2b, f3b, adj3b))
 	g2._player.set_process(false)
 	g2.queue_free()
+
+## 键盘 A/D 室内⇄露台实景：2F 宽船 + 左侧 3F 舱室（带竖梯、开洞梯口）+ 右侧 2F 露台，
+## 玩家站在 3F 左侧舱室按真实 KEY_D 一步走上 2F 露台，再按 KEY_A 走回 3F 舱室。
+func _test_keyboard_ad_cabin_to_roof() -> void:
+	print("[键盘 A/D 室内⇄露台]")
+	var g: Node = _spawn(24720)
+	g._controller.set_phase(GameCycle.Phase.DAY)
+	_expand(g, 6)
+	var cols: Array[int] = g._ops.get_built_columns(0).duplicate()
+	cols.sort()
+	var decks: Array[M2DeckOps.DeckInfo] = g._ops.get_decks()
+	var d1: M2DeckOps.DeckInfo = decks[1]
+	var d2: M2DeckOps.DeckInfo = decks[2]
+	var build_2f_ok := true
+	for x: int in cols:
+		build_2f_ok = build_2f_ok and g._controller._try_build_upper_deck(Vector2i(x, d1.floor_row))
+	var col: int = cols[1]
+	var right_col: int = cols[2]
+	var build_3f_ok: bool = g._controller._try_build_upper_deck(Vector2i(col, d2.floor_row))
+	g._flood.rebuild_topology()
+	var f3 := Vector2i(col, d2.floor_row)
+	var roof := Vector2i(right_col, d2.floor_row)
+	var lad_ok: bool = g._controller._try_build_ladder(g._ops.ladder_head(f3))
+	g._ops.toggle_floor(f3, false)
+	var setup_ok: bool = cols.size() >= 5 and build_2f_ok and build_3f_ok and lad_ok \
+		and not g._grid.has_cabin(roof) and g._ops.is_roof_cell(roof) \
+		and g._grid.open_floors.has(f3) and CrewNavigator.can_stand(g._grid, g._ops, f3) \
+		and CrewNavigator.get_neighbors(g._grid, g._ops, f3).has(roof)
+	g._controller.cancel_tool()
+	g._player.set_day_controllable(true)
+	g._player.relocate_to_cell(f3)
+	g._player._finish_relocate_tween()
+	g._player.clear_day_path()
+	g._player.set_climb_hold(0)
+	g._player.set_process(true)
+	g._player.set_process_unhandled_input(true)
+	var d_visited: Array[Vector2i] = _drive_key_until_cell(g, KEY_D, roof, 120, 0.05)
+	var to_roof_ok: bool = g._player.get_grid_cell() == roof and not g._player.is_moving() and not g._player.is_falling() \
+		and d_visited.size() == 2 and d_visited[1] == roof
+	var a_visited: Array[Vector2i] = _drive_key_until_cell(g, KEY_A, f3, 120, 0.05)
+	var back_ok: bool = g._player.get_grid_cell() == f3 and not g._player.is_moving() and not g._player.is_falling() \
+		and a_visited.size() == 2 and a_visited[1] == f3
+	check("7:15 键盘 KEY_D/A 室内⇄露台：3F 左侧舱室（带梯子）→ 2F 露台一步走出，再按 KEY_A 走回 3F 舱室",
+		setup_ok and to_roof_ok and back_ok,
+		"setup=%s d=%s to_roof=%s a=%s back=%s cell=%s" % [str(setup_ok), str(d_visited), str(to_roof_ok), str(a_visited), str(back_ok), str(g._player.get_grid_cell())])
+	g._player.set_process(false)
+	g.queue_free()
+
 
 func _test_l2_hotkey_decoupling() -> void:
 	print("[L2 梯子快捷键解耦与移动键硬保险]")
