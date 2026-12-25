@@ -249,7 +249,8 @@
 						"guard_traits": [],
 						"guard_zones": [],
 						"warning_lead_sec": 5.0,
-						"warning_text": "寒潮冻浪逼近！外缘水泵即将冻停"
+						"warning_text": "寒潮冻浪逼近！外缘水泵即将冻停",
+      "warning_desc": "预计水泵即将结霜"
 					}
 				}
 			],
@@ -298,7 +299,8 @@
 						"guard_traits": ["window_buffer"],
 						"guard_zones": ["external_mount"],
 						"warning_lead_sec": 5.0,
-						"warning_text": "残骸浮木涌来！外缘水泵面临缠藻"
+						"warning_text": "残骸浮木涌来！外缘水泵面临缠藻",
+      "warning_desc": "预计水泵即将缠藻"
 					}
 				}
 			],

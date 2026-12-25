@@ -4,7 +4,7 @@
 		{
 			"id": "day_morning_offering",
 			"pool": "day_start",
-			"priority": 0,
+			"priority": 15,
 			"weight": 35,
 			"unique_per_run": false,
 			"cooldown_days": 2,
@@ -95,7 +95,7 @@
 		{
 			"id": "day_bunbunmaru_extra",
 			"pool": "day_start",
-			"priority": 0,
+			"priority": 15,
 			"weight": 25,
 			"unique_per_run": false,
 			"cooldown_days": 3,
@@ -198,7 +198,7 @@
 		{
 			"id": "day_cirno_free_cooling",
 			"pool": "day_start",
-			"priority": 0,
+			"priority": 15,
 			"weight": 22,
 			"unique_per_run": false,
 			"cooldown_days": 3,

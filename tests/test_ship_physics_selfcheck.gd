@@ -222,6 +222,7 @@ func _legacy(g: Node) -> void:
 
 
 func _undersupport_leak_channel() -> void:
+	# 24.7 授权同步：结构欠支门槛上调至 4F+（deck_index >= 3），3F 免欠支；本用例覆盖 4F 欠支/补柱/拆柱/读档。
 	var g := preload("res://scenes/m2_sandbox.tscn").instantiate()
 	g.set_auto_day_events_enabled(false)
 	add_child(g)
@@ -237,13 +238,18 @@ func _undersupport_leak_channel() -> void:
 		ops.apply_build_upper_deck(2, x, false)
 	EventBus.grid_changed.emit()
 	flood.rebuild_topology()
-	var fkey := StringName("leak_inflow_rate@deck:2")
-	var src := StringName("ship_physics:support_shortfall:2")
-	check(p.is_floor_undersupported(2) and p.get_structural_shortfall_floors().has(2), "欠支 3F（无龙骨柱）仍允许建造且进入欠支列表")
-	check(stack.has_modifier(src, fkey) and stack.get_modifier_count(fkey) >= 1 and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "欠支 3F 注册唯一来源 leak_inflow_rate@deck:2 修饰器 MULT +0.25")
-	var leak_cell := Vector2i(5, ops.get_decks()[2].floor_row)
-	var room3f: FloodSystem.Compartment = flood.get_compartment_at(leak_cell)
-	check(room3f != null and is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(room3f.id, leak_cell), stack.evaluate(flood.get_compartment_effective_leak_inflow_rate(room3f.id, Vector2i(-1, -1)), fkey)), "欠支 3F 分舱存在且 leak_cell 实际进水含 +25%")
+	check(not p.is_floor_undersupported(2) and not p.has_structural_shortfall(), "3F（无龙骨柱）免欠支且不进入欠支列表")
+	for x: int in cols4:
+		ops.apply_build_upper_deck(3, x, false)
+	EventBus.grid_changed.emit()
+	flood.rebuild_topology()
+	var fkey := StringName("leak_inflow_rate@deck:3")
+	var src := StringName("ship_physics:support_shortfall:3")
+	check(p.is_floor_undersupported(3) and p.get_structural_shortfall_floors().has(3), "欠支 4F（无龙骨柱）仍允许建造且进入欠支列表")
+	check(stack.has_modifier(src, fkey) and stack.get_modifier_count(fkey) >= 1 and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "欠支 4F 注册唯一来源 leak_inflow_rate@deck:3 修饰器 MULT +0.25")
+	var leak_cell := Vector2i(5, ops.get_decks()[3].floor_row)
+	var room4f: FloodSystem.Compartment = flood.get_compartment_at(leak_cell)
+	check(room4f != null and is_equal_approx(flood.get_compartment_effective_leak_inflow_rate(room4f.id, leak_cell), stack.evaluate(flood.get_compartment_effective_leak_inflow_rate(room4f.id, Vector2i(-1, -1)), fkey)), "欠支 4F 分舱存在且 leak_cell 实际进水含 +25%")
 	for _i: int in range(3):
 		physics_republish(flood)
 	var dup_n: int = 0
@@ -251,22 +257,22 @@ func _undersupport_leak_channel() -> void:
 		if StringName(str(e.get("source_id", ""))) == src:
 			dup_n += 1
 	check(dup_n == 1 and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "重复拓扑重建与 update_water 修饰器幂等不叠加（仅 1 条）")
-	var rate_short: float = flood.get_compartment_effective_leak_inflow_rate(room3f.id, leak_cell)
+	var rate_short: float = flood.get_compartment_effective_leak_inflow_rate(room4f.id, leak_cell)
 
-	# 补 1 根龙骨柱（支撑 3 < 4）仍欠支；补第 2 根（累计 6 >= 4）欠支立即解除且修饰器归零。
-	var d1: M2DeckOps.DeckInfo = ops.get_decks()[1]
-	var placed_p1: int = grid_place_pillar(g, Vector2i(4, d1.floor_row))
-	check(placed_p1 > 0 and p.is_floor_undersupported(2) and stack.has_modifier(src, fkey), "补首根龙骨柱后支撑 3 < 需求 4 仍欠支且 +25% 保留")
-	var placed_p2: int = grid_place_pillar(g, Vector2i(5, d1.floor_row))
-	check(placed_p2 > 0 and not p.is_floor_undersupported(2) and not stack.has_modifier(src, fkey) and is_equal_approx(stack.evaluate(1.0, fkey), 1.0), "补足第 2 根龙骨柱后欠支解除且 leak_inflow_rate@deck:2 立即归零（无残留来源）")
-	var rate_fixed: float = flood.get_compartment_effective_leak_inflow_rate(room3f.id, leak_cell)
+	# 补 1 根龙骨柱（3F 地板支撑 3 < 4F 需求 4）仍欠支；补第 2 根（累计 6 >= 4）欠支立即解除且修饰器归零。
+	var d2: M2DeckOps.DeckInfo = ops.get_decks()[2]
+	var placed_p1: int = grid_place_pillar(g, Vector2i(4, d2.floor_row))
+	check(placed_p1 > 0 and p.is_floor_undersupported(3) and stack.has_modifier(src, fkey), "补首根龙骨柱后支撑 3 < 需求 4 仍欠支且 +25% 保留")
+	var placed_p2: int = grid_place_pillar(g, Vector2i(5, d2.floor_row))
+	check(placed_p2 > 0 and not p.is_floor_undersupported(3) and not stack.has_modifier(src, fkey) and is_equal_approx(stack.evaluate(1.0, fkey), 1.0), "补足第 2 根龙骨柱后欠支解除且 leak_inflow_rate@deck:3 立即归零（无残留来源）")
+	var rate_fixed: float = flood.get_compartment_effective_leak_inflow_rate(room4f.id, leak_cell)
 	check(rate_fixed > 0.0 and absf(rate_short - rate_fixed * 1.25) <= 0.0005, "欠支实际漏速相对补柱后精确为 1.25 倍（%.4f vs %.4f）" % [rate_short, rate_fixed])
 
 	# 移除龙骨柱恢复欠支 -> 读档往返保持 +25% 且不重复；再读入已补柱快照不残留欠支修饰器。
-	grid_remove_at(g, Vector2i(5, d1.floor_row))
-	grid_remove_at(g, Vector2i(4, d1.floor_row))
+	grid_remove_at(g, Vector2i(5, d2.floor_row))
+	grid_remove_at(g, Vector2i(4, d2.floor_row))
 	flood.rebuild_topology()
-	check(p.is_floor_undersupported(2) and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "拆柱后欠支 +25% 恢复")
+	check(p.is_floor_undersupported(3) and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "拆柱后欠支 +25% 恢复")
 	var snap_short: Dictionary = g.export_state()
 	var snap_restored: bool = g.import_state(snap_short)
 	var dup_after_load: int = 0
@@ -289,13 +295,13 @@ func _undersupport_leak_channel() -> void:
 	add_child(g_fresh)
 	g_fresh.set_process(false)
 	g_fresh.set_physics_process(false)
-	placed_p1 = grid_place_pillar(g, Vector2i(4, d1.floor_row))
-	placed_p2 = grid_place_pillar(g, Vector2i(5, d1.floor_row))
+	placed_p1 = grid_place_pillar(g, Vector2i(4, d2.floor_row))
+	placed_p2 = grid_place_pillar(g, Vector2i(5, d2.floor_row))
 	flood.rebuild_topology()
 	var snap_fixed: Dictionary = g.export_state()
 	var fixed_ok: bool = g_fresh.import_state(snap_fixed)
 	var st_fixed: ModifierStack = g_fresh._flood.get_stat_modifier_stack()
-	check(fixed_ok and not p.is_floor_undersupported(2) and not st_fixed.has_modifier(src, fkey) and is_equal_approx(st_fixed.evaluate(1.0, fkey), 1.0), "新实例读入已补柱档零欠支修饰器残留")
+	check(fixed_ok and not p.is_floor_undersupported(3) and not st_fixed.has_modifier(src, fkey) and is_equal_approx(st_fixed.evaluate(1.0, fkey), 1.0), "新实例读入已补柱档零欠支修饰器残留")
 	g_fresh.free()
 	g.free()
 

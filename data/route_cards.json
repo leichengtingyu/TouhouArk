@@ -1,5 +1,10 @@
 {
 	"version": 1,
+	"scrap_day_tiers": [
+		{ "max_day": 4, "amount": 8 },
+		{ "max_day": 8, "amount": 14 },
+		{ "max_day": 0, "amount": 20 }
+	],
 	"cards": [
 		{
 			"id": "route_salvage_current",

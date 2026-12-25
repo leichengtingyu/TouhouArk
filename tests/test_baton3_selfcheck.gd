@@ -767,6 +767,7 @@ func _test_basin_inverted_u_and_overflow() -> void:
 
 
 func _test_basin_ui_label_and_support_badge_layout() -> void:
+	# 24.7 授权同步：欠支门槛上调至 4F+（deck_index >= 3），3F 免欠支；徽章/水位标签布局改以 4F 欠支层验证。
 	var g: Node = _spawn_game()
 	var ctl: BuildController = g._controller
 	var flood: FloodSystem = g._flood
@@ -776,38 +777,43 @@ func _test_basin_ui_label_and_support_badge_layout() -> void:
 	for x: int in [4, 5]:
 		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "UI fixture builds 2F column %d" % x)
 		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "UI fixture builds 3F column %d" % x)
-	var three_room: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 4))
-	_check(three_room != null and three_room != flood.get_compartment_at(Vector2i(4, 6)),
-		"3F starts as an independent undersupported compartment")
-	var badge_rect_before: Rect2 = overlay.get_floor_badge_rect(2)
-	_check(badge_rect_before.size.x > 0.0 and badge_rect_before.size.y > 0.0,
-		"undersupported 3F floor exposes a badge draw rect")
-	# 3F 最左格同时存在 18% 水位标签与外侧 结构欠支 徽章：外框严格不相交，徽章固定在船体主外墙右外沿 +8px。
-	if three_room != null:
-		flood.set_level_at(Vector2i(4, 4), 18.0)
-		view.refresh_water()
-		var label_pos: Vector2 = view.get_water_label_position(three_room.id)
-		var label_rect: Rect2 = view.get_water_label_rect(three_room.id)
-		var badge_rect: Rect2 = overlay.get_floor_badge_rect(2)
-		var hull_right_3f: float = _hull_outer_right_edge_px(g, 2)
-		_check(view.get_water_label_text(three_room.id) == "18%", "3F water label shows 18%% before badge avoidance check")
-		_check(label_rect.size.x > 0.0 and badge_rect.size.x > 0.0, "3F water label and support badge both have draw rects")
-		_check(not label_rect.intersects(badge_rect) and not badge_rect.grow(6.0).intersects(label_rect),
-			"3F water label and structural shortfall badge rects do not overlap")
-		_check(absf(badge_rect.position.x - (hull_right_3f + 8.0)) <= 0.01 and badge_rect.position.x > label_rect.end.x + 6.0,
-			"structural shortfall badge anchors at 3F hull outer wall right edge + 8px outside the ship")
-		_check(badge_rect.position.x >= hull_right_3f + 8.0 - 0.01,
-			"3F structural shortfall badge stays completely outside the hull")
-		var band_center_y_3f: float = (float(3 * cell_size) + float(5 * cell_size)) * 0.5
-		_check(absf((badge_rect.position.y + badge_rect.size.y * 0.5) - band_center_y_3f) <= 0.75,
-			"3F structural shortfall badge is vertically centered on the real 3F band")
-		_check(label_pos.y >= float(3 * cell_size) and label_pos.y < float(5 * cell_size),
-			"3F wet label remains anchored inside 3F cells")
-	# 上下打通的 2F 湿盆 + 3F/4F 干燥扩展层只有一个低盆归属：全组仅保留唯一百分比标签并锚定真实有水格。
-	if three_room != null:
-		flood.set_level_at(Vector2i(4, 4), 0.0)
-	for x: int in [4, 5]:
 		_check(ctl._try_build_upper_deck(Vector2i(x, 1)), "UI fixture builds 4F column %d" % x)
+	flood.rebuild_topology()
+	var four_room: FloodSystem.Compartment = flood.get_compartment_at(Vector2i(4, 2))
+	_check(four_room != null and four_room != flood.get_compartment_at(Vector2i(4, 4))
+		and four_room != flood.get_compartment_at(Vector2i(4, 6)),
+		"4F starts as an independent undersupported compartment; 3F stays exempt")
+	_check(overlay.get_floor_badge_rect(2).size.x <= 0.0, "exempt 3F floor never exposes a shortfall badge")
+	var badge_rect_before: Rect2 = overlay.get_floor_badge_rect(3)
+	_check(badge_rect_before.size.x > 0.0 and badge_rect_before.size.y > 0.0,
+		"undersupported 4F floor exposes a badge draw rect")
+	# 4F 最左格同时存在 18% 水位标签与外侧 结构欠支 徽章：外框严格不相交，徽章固定在船体主外墙右外沿 +8px。
+	if four_room != null:
+		# 4F 层高于默认取景上沿：将镜头抬到 4.5 层高度，保证 4F/2F 水位标签均在可见安全区内。
+		g._camera.position = Vector2(6.0 * float(cell_size), 4.5 * float(cell_size))
+		g._camera.zoom = Vector2.ONE
+		flood.set_level_at(Vector2i(4, 2), 18.0)
+		view.refresh_water()
+		var label_pos: Vector2 = view.get_water_label_position(four_room.id)
+		var label_rect: Rect2 = view.get_water_label_rect(four_room.id)
+		var badge_rect: Rect2 = overlay.get_floor_badge_rect(3)
+		var hull_right_4f: float = _hull_outer_right_edge_px(g, 3)
+		_check(view.get_water_label_text(four_room.id) == "18%", "4F water label shows 18%% before badge avoidance check")
+		_check(label_rect.size.x > 0.0 and badge_rect.size.x > 0.0, "4F water label and support badge both have draw rects")
+		_check(not label_rect.intersects(badge_rect) and not badge_rect.grow(6.0).intersects(label_rect),
+			"4F water label and structural shortfall badge rects do not overlap")
+		_check(absf(badge_rect.position.x - (hull_right_4f + 8.0)) <= 0.01 and badge_rect.position.x > label_rect.end.x + 6.0,
+			"structural shortfall badge anchors at 4F hull outer wall right edge + 8px outside the ship")
+		_check(badge_rect.position.x >= hull_right_4f + 8.0 - 0.01,
+			"4F structural shortfall badge stays completely outside the hull")
+		var band_center_y_4f: float = (float(1 * cell_size) + float(3 * cell_size)) * 0.5
+		_check(absf((badge_rect.position.y + badge_rect.size.y * 0.5) - band_center_y_4f) <= 0.75,
+			"4F structural shortfall badge is vertically centered on the real 4F band")
+		_check(label_pos.y >= float(1 * cell_size) and label_pos.y < float(3 * cell_size),
+			"4F wet label remains anchored inside 4F cells")
+	# 上下打通的 2F 湿盆 + 3F/4F 干燥扩展层只有一个低盆归属：全组仅保留唯一百分比标签并锚定真实有水格。
+	if four_room != null:
+		flood.set_level_at(Vector2i(4, 2), 0.0)
 	flood.set_level_at(Vector2i(4, 6), 50.0)
 	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "UI fixture opens 2F ceiling to dry 3F")
 	_check(ctl._try_toggle_floor(Vector2i(4, 2)), "UI fixture opens 3F ceiling to dry 4F")
@@ -835,15 +841,16 @@ func _test_basin_ui_label_and_support_badge_layout() -> void:
 		_check(has_required_fields, "display group label info exposes display_group_key/anchor_cell/wet/floor_indices/generation")
 		_check(has_wet_anchor, "unique merged label anchors at a real wet cell on 2F")
 		var merged_label_rect: Rect2 = view.get_water_label_rect(merged.id)
-		var badge_after: Rect2 = overlay.get_floor_badge_rect(2)
-		var hull_right_after: float = _hull_outer_right_edge_px(g, 2)
+		var badge_after: Rect2 = overlay.get_floor_badge_rect(3)
+		var hull_right_after: float = _hull_outer_right_edge_px(g, 3)
 		_check(badge_after.size.x > 0.0 and not merged_label_rect.intersects(badge_after)
-			and absf(badge_after.position.x - (hull_right_after + 8.0)) <= 0.01,
-			"merged unique label and 3F structural badge never overlap; badge stays fixed outside 3F hull edge")
+			and absf(badge_after.position.x - (hull_right_after + 8.0)) <= 0.01
+			and overlay.get_floor_badge_rect(2).size.x <= 0.0,
+			"merged unique label and 4F structural badge never overlap; badge stays fixed outside 4F hull edge")
 
 
 func _test_support_badge_fixed_to_real_floor() -> void:
-	# 3F/4F 同时欠支：每个真实欠支楼层恰好 1 个徽章，固定锚定在各自楼层船体主外墙最右侧外沿 +8px。
+	# 24.7 授权同步：3F 免欠支、4F（deck_index=3）为唯一可欠支层；原 3F/4F 双徽章夹具同步为 4F 单徽章全量校验。
 	var g: Node = _spawn_game()
 	var ctl: BuildController = g._controller
 	var flood: FloodSystem = g._flood
@@ -857,32 +864,29 @@ func _test_support_badge_fixed_to_real_floor() -> void:
 		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "support floor fixture builds 3F column %d" % x)
 		_check(ctl._try_build_upper_deck(Vector2i(x, 1)), "support floor fixture builds 4F column %d" % x)
 	var shortfall_floors: Array[int] = ops.physics.get_structural_shortfall_floors()
-	_check(shortfall_floors.has(2) and shortfall_floors.has(3), "support floor fixture has real shortfall on 3F(2) and 4F(3)")
-	_check(overlay.get_floor_badge_count() == 2, "two real shortfall floors expose two independent outside badges")
+	_check(shortfall_floors == [3] and not ops.physics.is_floor_undersupported(2),
+		"support floor fixture has real shortfall only on 4F(3) while 3F(2) is exempt")
+	_check(overlay.get_floor_badge_count() == 1, "the single real shortfall floor exposes one outside badge")
 	var entries: Array[Dictionary] = overlay.get_floor_badge_entries()
-	_check(entries.size() == 2, "shortfall badge entries contain one badge per shortfall floor (got %d)" % entries.size())
+	_check(entries.size() == 1, "shortfall badge entries contain one badge per shortfall floor (got %d)" % entries.size())
 	var floor_entry_count: Dictionary = {}
 	for entry: Dictionary in entries:
 		var fi: int = int(entry.get("floor_index", -1))
 		floor_entry_count[fi] = int(floor_entry_count.get(fi, 0)) + 1
-	_check(int(floor_entry_count.get(2, 0)) == 1 and int(floor_entry_count.get(3, 0)) == 1,
-		"each shortfall floor draws at most one structural shortfall badge")
+	_check(int(floor_entry_count.get(3, 0)) == 1 and int(floor_entry_count.get(2, 0)) == 0,
+		"only 4F draws one structural shortfall badge; exempt 3F draws none")
 	var rect_3f: Rect2 = overlay.get_floor_badge_rect(2)
 	var rect_4f: Rect2 = overlay.get_floor_badge_rect(3)
-	var hull_right_3f: float = _hull_outer_right_edge_px(g, 2)
 	var hull_right_4f: float = _hull_outer_right_edge_px(g, 3)
-	_check(rect_3f.size.x > 0.0 and absf(rect_3f.position.x - (hull_right_3f + 8.0)) <= 0.01,
-		"3F shortfall badge anchors at 3F hull outer right edge + 8px")
+	_check(rect_3f.size.x <= 0.0, "3F exempt floor receives no structural shortfall badge")
 	_check(rect_4f.size.x > 0.0 and absf(rect_4f.position.x - (hull_right_4f + 8.0)) <= 0.01,
 		"4F shortfall badge anchors at 4F hull outer right edge + 8px")
-	_check(absf((rect_3f.position.y + rect_3f.size.y * 0.5) - (4.0 * cs)) <= 0.75,
-		"3F shortfall badge vertically centers on real 3F floor band")
 	_check(absf((rect_4f.position.y + rect_4f.size.y * 0.5) - (2.0 * cs)) <= 0.75,
 		"4F shortfall badge vertically centers on real 4F floor band")
 	_check(overlay.get_floor_badge_rect(0).size.x <= 0.0 and overlay.get_floor_badge_rect(1).size.x <= 0.0,
 		"exempt lower floors 1F/2F never receive a structural shortfall badge")
 
-	# 3F/4F 打通并把水全部排空到 1F：欠支徽章仍留在 3F/4F 外侧，不随水盆跑去 1F。
+	# 2F/3F/4F 打通并把水全部排空到 1F：4F 欠支徽章仍留在 4F 外侧，不随水盆跑去 1F。
 	_check(ctl._try_toggle_floor(Vector2i(4, 2)), "support floor fixture opens 4F->3F ceiling hole")
 	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "support floor fixture opens 3F->2F ceiling hole")
 	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "support floor fixture opens 2F->1F ceiling hole")
@@ -904,26 +908,25 @@ func _test_support_badge_fixed_to_real_floor() -> void:
 		"drained water volume settles in 1F")
 	var rect_3f_after: Rect2 = overlay.get_floor_badge_rect(2)
 	var rect_4f_after: Rect2 = overlay.get_floor_badge_rect(3)
-	_check(rect_3f_after == rect_3f and rect_3f_after.size.x > 0.0 and rect_3f_after.position.x >= hull_right_3f + 8.0 - 0.01,
-		"3F shortfall badge stays fixed outside 3F after draining water to 1F")
 	_check(rect_4f_after == rect_4f and rect_4f_after.size.x > 0.0 and rect_4f_after.position.x >= hull_right_4f + 8.0 - 0.01,
 		"4F shortfall badge stays fixed outside 4F after draining water to 1F")
+	_check(rect_3f_after.size.x <= 0.0, "exempt 3F floor never gains a badge after draining water to 1F")
 	_check(overlay.get_floor_badge_rect(0).size.x <= 0.0,
 		"structural shortfall badge never migrates down to 1F with the basin")
 	var indoor_labels: Array[Rect2] = view.get_water_label_rects()
 	_check(not indoor_labels.is_empty(), "drained 1F still shows its visible percentage label")
 	var overlap_found := false
 	for indoor_rect: Rect2 in indoor_labels:
-		if indoor_rect.intersects(rect_3f_after) or indoor_rect.intersects(rect_4f_after):
+		if indoor_rect.intersects(rect_4f_after):
 			overlap_found = true
 	for row: Dictionary in view.get_cabin_badge_rows():
 		var main_rect: Rect2 = row.get("main_rect", Rect2()) as Rect2
 		var buffer_rect: Rect2 = row.get("buffer_rect", Rect2()) as Rect2
-		if main_rect.size.x > 0.0 and (main_rect.intersects(rect_3f_after) or main_rect.intersects(rect_4f_after)):
+		if main_rect.size.x > 0.0 and main_rect.intersects(rect_4f_after):
 			overlap_found = true
-		if buffer_rect.size.x > 0.0 and (buffer_rect.intersects(rect_3f_after) or buffer_rect.intersects(rect_4f_after)):
+		if buffer_rect.size.x > 0.0 and buffer_rect.intersects(rect_4f_after):
 			overlap_found = true
-	_check(not overlap_found, "all indoor water/overload badge rects strictly disjoint from outside 3F/4F support badges")
+	_check(not overlap_found, "all indoor water/overload badge rects strictly disjoint from outside 4F support badge")
 
 
 func _test_dual_basin_primary_gravity_drop() -> void:
@@ -1078,6 +1081,7 @@ func _test_multideck_dry_group_unique_zero_badge() -> void:
 
 
 func _test_structural_support() -> void:
+	# 24.7 授权同步：欠支门槛上调至 4F+（deck_index >= 3），3F 免欠支；4F 欠支/权重/补柱/拆柱/虚构卡覆盖保持。
 	var g: Node = _spawn_game()
 	var grid: GridModel = g._grid
 	var ops: M2DeckOps = g._ops
@@ -1089,40 +1093,52 @@ func _test_structural_support() -> void:
 	var under_weight: float = float(rules.get("undersupported_hole_weight", 1.45))
 	var support_weight: float = float(rules.get("supported_hole_weight", 0.85))
 
-	# 1~2 层天然免检。
+	# 1~3 层天然免检。
 	for x in [4, 5, 6]:
 		_check(ops.apply_build_upper_deck(1, x), "build second-floor column %d" % x)
 	_check(not physics.has_structural_shortfall(), "floors 0~1 are exempt from support checks")
 	var deck1: M2DeckOps.DeckInfo = ops.get_decks()[1]
 	var deck2: M2DeckOps.DeckInfo = ops.get_decks()[2]
+	var deck3: M2DeckOps.DeckInfo = ops.get_decks()[3]
 	for x in [4, 5, 6]:
 		_check(ops.apply_build_upper_deck(2, x), "build third-floor column %d" % x)
-	_check(physics.is_floor_undersupported(2) and physics.get_required_support(2) == 3.0 * per_column
-		and physics.get_provided_support(2) == 0.0, "3F with 3 columns and no supports enters shortfall state")
-	var third_floor_cell := Vector2i(4, deck2.floor_row)
-	_check(is_equal_approx(hazards.get_cell_bias_weight(third_floor_cell, &"leak"), under_weight),
-		"undersupported 3F leak draw weight boosted by config multiplier")
+	_check(not physics.has_structural_shortfall() and not physics.is_floor_undersupported(2)
+		and is_zero_approx(physics.get_required_support(2)), "3F with 3 columns and no supports stays exempt (no shortfall)")
+	for x in [4, 5, 6, 7]:
+		_check(ops.apply_build_upper_deck(3, x), "build fourth-floor column %d" % x)
+	_check(physics.is_floor_undersupported(3) and physics.get_required_support(3) == 4.0 * per_column
+		and physics.get_provided_support(3) == 0.0, "4F with 4 columns and no supports enters shortfall state")
+	var fourth_floor_cell := Vector2i(4, deck3.floor_row)
+	_check(is_equal_approx(hazards.get_cell_bias_weight(fourth_floor_cell, &"leak"), under_weight),
+		"undersupported 4F leak draw weight boosted by config multiplier")
+	_check(is_equal_approx(hazards.get_cell_bias_weight(Vector2i(4, deck2.floor_row), &"leak"), 1.0),
+		"3F leak weight remains unpenalized (exempt)")
 	_check(is_equal_approx(hazards.get_cell_bias_weight(Vector2i(4, deck1.floor_row), &"leak"), 1.0),
 		"2F leak weight remains unpenalized (exempt)")
-	_check(hazards._candidate_leak_rows().has(deck2.floor_row), "3F floor cells join leak candidate rows")
+	_check(hazards._candidate_leak_rows().has(deck3.floor_row) and hazards._candidate_leak_rows().has(deck2.floor_row),
+		"4F and 3F floor cells join leak candidate rows")
 	var readout: Label = g._hud.get_node("ShipReadout")
 	_check(readout.text.contains(physics.get_support_badge()), "top bar shows structural shortfall badge")
 	_check(g._support_overlay != null and g._support_overlay.get_floor_badge_count() == 1, "floor corner badge shows the shortfall floor")
 	ctl.set_mode(BuildController.BuildMode.BUILD_UPPER)
-	var preview: Dictionary = ctl.get_preview_state(Vector2i(7, deck2.floor_row))
+	var preview: Dictionary = ctl.get_preview_state(Vector2i(8, deck3.floor_row))
 	_check(String(preview.get("support_warning", "")) == physics.get_preview_shortfall_text(), "expansion preview warns about support shortfall without blocking")
-	_check(ctl.get_preview_state(Vector2i(7, deck2.floor_row)).state != BuildController.PreviewState.BAD,
+	_check(ctl.get_preview_state(Vector2i(8, deck3.floor_row)).state != BuildController.PreviewState.BAD,
 		"soft constraint does not block expansion")
 
-	# 补足正下方支撑：欠支解除并切到 0.85x 稳固抗性。
-	var support_cell := Vector2i(4, deck1.floor_row)
+	# 在 3F 补 1 根龙骨柱（支撑 3 < 4F 需求 4）仍欠支；再补第 2 根（累计 6 >= 4）欠支解除并切到 0.85x 稳固抗性。
+	var support_cell := Vector2i(4, deck2.floor_row)
+	var support_cell_2 := Vector2i(5, deck2.floor_row)
 	ctl.set_mode(BuildController.BuildMode.FURNITURE)
 	_check(ctl.select_block(&"keel_pillar_1x2"), "select support pillar card")
-	_check(ctl.place_at(support_cell), "place support pillar below the third floor")
-	_check(is_equal_approx(physics.get_floor_support_total(1), 3.0) and physics.get_provided_support(2) >= 3.0 * per_column,
+	_check(ctl.place_at(support_cell), "place first support pillar on 3F below the fourth floor")
+	_check(is_equal_approx(physics.get_floor_support_total(2), 3.0) and is_equal_approx(physics.get_provided_support(3), 3.0)
+		and physics.is_floor_undersupported(3), "first pillar provides 3 < 4 so 4F remains undersupported")
+	_check(ctl.place_at(support_cell_2), "place second support pillar on 3F below the fourth floor")
+	_check(is_equal_approx(physics.get_floor_support_total(2), 6.0) and physics.get_provided_support(3) >= 4.0 * per_column,
 		"support value aggregates from card field")
 	_check(not physics.has_structural_shortfall(), "shortfall clears once support reaches requirement")
-	_check(is_equal_approx(hazards.get_cell_bias_weight(third_floor_cell, &"leak"), support_weight),
+	_check(is_equal_approx(hazards.get_cell_bias_weight(fourth_floor_cell, &"leak"), support_weight),
 		"stabilized high floor uses configured 0.85x leak resistance")
 	_check(not readout.text.contains(physics.get_support_badge()), "top bar badge clears after stabilization")
 	_check(g._support_overlay.get_floor_badge_count() == 0, "floor corner badge clears after stabilization")
@@ -1134,10 +1150,14 @@ func _test_structural_support() -> void:
 	EventBus.event_toast.connect(toast_cb)
 	_check(ctl.remove_at(support_cell), "support pillar can still be removed")
 	EventBus.event_toast.disconnect(toast_cb)
-	_check(physics.has_structural_shortfall() and physics.is_floor_undersupported(2), "shortfall returns after support removal")
+	_check(physics.has_structural_shortfall() and physics.is_floor_undersupported(3), "shortfall returns after support removal")
 	_check(toast_messages.has(physics.get_removed_support_warning()), "removing support emits a light non-blocking warning")
-	_check(is_equal_approx(hazards.get_cell_bias_weight(third_floor_cell, &"leak"), under_weight),
+	_check(is_equal_approx(hazards.get_cell_bias_weight(fourth_floor_cell, &"leak"), under_weight),
 		"leak weight returns to boosted value after removal")
+	# 清掉第二根柱回到 0 支撑，再用虚构承重卡验证零 ID 硬编码。
+	_check(ctl.remove_at(support_cell_2), "remove remaining support pillar (0 support)")
+	_check(physics.has_structural_shortfall() and is_equal_approx(physics.get_floor_support_total(2), 0.0),
+		"shortfall persists with zero support")
 
 	# 任意带 structural_support 字段的虚构卡带同样驱动承重（零 ID 硬编码）。
 	var fixture: BlockDefinition = BlockCatalog._parse({
@@ -1149,10 +1169,10 @@ func _test_structural_support() -> void:
 		g._flood._catalog[fixture.id] = fixture
 		ctl._catalog[fixture.id] = fixture
 		var fixture_id: int = grid.place_occupant(
-			Vector2i(5, deck1.floor_row), Vector2i.ONE, false, 1.0, fixture.id,
+			Vector2i(4, deck2.floor_row), Vector2i.ONE, false, 1.0, fixture.id,
 			GridModel.SLOT_FLOOR_SOLID, fixture.traits)
 		EventBus.grid_changed.emit()
-		_check(fixture_id > 0 and is_equal_approx(physics.get_floor_support_total(1), 4.0), "fictional card contributes its own support value")
+		_check(fixture_id > 0 and is_equal_approx(physics.get_floor_support_total(2), 4.0), "fictional card contributes its own support value")
 		_check(not physics.has_structural_shortfall(), "fictional support card resolves shortfall without code changes")
 		grid.remove_occupant(fixture_id)
 		EventBus.grid_changed.emit()
@@ -1855,12 +1875,14 @@ func _test_badge_fixed_order_and_gap() -> void:
 	var view: GridView = g._view
 	var overlay: Node = g._support_overlay
 	var ops: M2DeckOps = g._ops
+	# 24.7 授权同步：欠支门槛上调至 4F+，徽章顺序夹具补建 4F 并以 floor_index=3 校验。
 	for x: int in [4, 5, 6]:
 		_check(ctl._try_build_upper_deck(Vector2i(x, 5)), "badge order builds 2F column %d" % x)
 		_check(ctl._try_build_upper_deck(Vector2i(x, 3)), "badge order builds 3F column %d" % x)
+		_check(ctl._try_build_upper_deck(Vector2i(x, 1)), "badge order builds 4F column %d" % x)
 	_check(ctl._try_toggle_floor(Vector2i(4, 6)), "badge order opens 2F->1F H-Edge")
 	_check(ctl._try_toggle_floor(Vector2i(4, 4)), "badge order opens 3F->2F H-Edge")
-	_check(ops.physics.get_structural_shortfall_floors().has(2), "badge order fixture has undersupported 3F floor")
+	_check(ops.physics.get_structural_shortfall_floors().has(3) and not ops.physics.get_structural_shortfall_floors().has(2), "badge order fixture has undersupported 4F floor while 3F is exempt")
 	# 触发跳闸并合闸，激活 15s 过载保护缓冲。
 	flood.set_level_at(Vector2i(4, 8), 72.0)
 	flood.advance(0.1)
@@ -1881,7 +1903,7 @@ func _test_badge_fixed_order_and_gap() -> void:
 	if comp == null:
 		return
 	var main_rect: Rect2 = view.get_water_label_rect(comp.id)
-	var support_rect: Rect2 = overlay.get_floor_badge_rect(2)
+	var support_rect: Rect2 = overlay.get_floor_badge_rect(3)
 	var rows: Array[Dictionary] = view.get_cabin_badge_rows()
 	var buffer_rect := Rect2()
 	var buffer_label: Label = null
@@ -1902,10 +1924,10 @@ func _test_badge_fixed_order_and_gap() -> void:
 	var main_cy: float = main_rect.position.y + main_rect.size.y * 0.5
 	var buffer_cy: float = buffer_rect.position.y + buffer_rect.size.y * 0.5
 	_check(absf(buffer_cy - main_cy) <= 0.75, "indoor badge row items are vertically centered")
-	# 结构欠支徽章固定挂在 3F 船体主外墙最右侧外沿 +8px，与所有室内水位/过载角标严格零相交。
-	var hull_right_3f: float = _hull_outer_right_edge_px(g, 2)
-	_check(absf(support_rect.position.x - (hull_right_3f + 8.0)) <= 0.01,
-		"structural shortfall badge anchors at real 3F hull outer wall right edge + 8px")
+	# 结构欠支徽章固定挂在 4F 船体主外墙最右侧外沿 +8px，与所有室内水位/过载角标严格零相交。
+	var hull_right_4f: float = _hull_outer_right_edge_px(g, 3)
+	_check(absf(support_rect.position.x - (hull_right_4f + 8.0)) <= 0.01,
+		"structural shortfall badge anchors at real 4F hull outer wall right edge + 8px")
 	_check(not support_rect.intersects(main_rect) and not support_rect.intersects(buffer_rect),
 		"outside structural shortfall badge never intersects indoor percentage or overload buffer rects")
 	for indoor_rect: Rect2 in view.get_water_label_rects():
@@ -1929,11 +1951,11 @@ func _test_badge_fixed_order_and_gap() -> void:
 		var brect2: Rect2 = row2.get("buffer_rect", Rect2()) as Rect2
 		if brect2.size.x > 0.0 and brect2.size.y > 0.0:
 			buffer_rect2 = brect2
-	_check(overlay.get_floor_badge_rect(2).position == support_pos_before,
+	_check(overlay.get_floor_badge_rect(3).position == support_pos_before,
 		"structural shortfall badge does not shift while countdown changes")
 	_check(buffer_rect2.position == buffer_pos_before and buffer_rect2.size.x >= buffer_size_before.x - 0.01,
 		"overload buffer badge keeps stable width/position during countdown")
-	_check(overlay.get_floor_badge_entries().size() == 1 and overlay.get_floor_badge_rect(2) == support_rect,
+	_check(overlay.get_floor_badge_entries().size() == 1 and overlay.get_floor_badge_rect(3) == support_rect,
 		"overlay independently computes one badge entry per real shortfall floor")
 
 

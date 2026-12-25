@@ -16,6 +16,7 @@
     "night_title": "终局大异变夜",
     "spawn_rate_mult": 1.4
   },
+  "endgame_pressure": {"spawn_rate_mult": 1.20, "extra_max_concurrent": 1},
   "endless_scaling": {"step_mult": 0.08, "climax_mult": 1.2, "max_mult": 1.8},
   "climax_rewards": {"survive_spirit_jade": 1, "no_damage_bonus_spirit_jade": 1}
 }

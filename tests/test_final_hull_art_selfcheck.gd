@@ -29,7 +29,8 @@ func _run() -> void:
 	_check(not _ops.apply_build_ladder(Vector2i(7, 5)), "no ladder in unbuilt cabin")
 	for x in range(7, 3, -1):
 		_check(_ops.apply_build_upper_deck(1, x), "upper structural column %d" % x)
-	_check(_ops.apply_build_ladder(Vector2i(7, 7)), "ladder after cabin")
+	# 24.7 授权同步：改在列 6 建梯（同船型合法室内列，且不含初始配电箱；配电箱格已禁止叠梯）。
+	_check(_ops.apply_build_ladder(Vector2i(6, 7)), "ladder after cabin")
 	EventBus.grid_changed.emit()
 	var controller: BuildController = _game._controller
 	controller.set_mode(BuildController.BuildMode.NONE)

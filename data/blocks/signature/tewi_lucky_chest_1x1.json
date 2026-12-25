@@ -3,6 +3,7 @@
   "cards": [
     {
       "id": "tewi_lucky_chest_1x1",
+      "traits": ["no_ladder_overlap"],
       "passable": true,
       "blocks_water": false,
       "unlock_quote": "嘿嘿，运气也是实力的一部分嘛。这只匣子放在这儿，说不定什么时候就蹦出好东西哦。",

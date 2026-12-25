@@ -2341,6 +2341,11 @@ func _detail_text(detail: StringName) -> String:
 
 
 func _reason_text(reason: StringName, detail: StringName = &"") -> String:
+	# 家具与竖梯/高架平台的重叠拒绝：统一给出明确中文提示（优先于通用占位原因表）。
+	if reason == M2DeckOps.ERR_NO_LADDER_OVERLAP:
+		return "该家具不可与竖梯重叠"
+	if reason == M2DeckOps.ERR_NO_PLATFORM_OVERLAP:
+		return "该家具不可与高架平台重叠"
 	if reason == &"wrong_zone":
 		var selected: BlockDefinition = BlockCatalog.get_definition(_catalog, _current_selected_block)
 		if selected != null:
@@ -4194,6 +4199,8 @@ func advance_structured_warnings(sim_dt: float) -> void:
 		source = _space_warning_items.duplicate(true)
 	if sim_dt <= 0.0 and source.is_empty() and not _space_warning_items.is_empty():
 		source = _space_warning_items.duplicate(true)
+	# 同类型、同方位且同一时间窗口内的多条预警合并为一行并标明数量（如 ×2），腾出第 2 行给其他方位。
+	source = aggregate_space_warning_items(source)
 
 	var kept: Array[Dictionary] = []
 	var seen_local: Dictionary = {}
@@ -4225,6 +4232,9 @@ func advance_structured_warnings(sim_dt: float) -> void:
 		if i < kept.size():
 			var it: Dictionary = kept[i]
 			var loc := str(it.get("location_label", "舱室"))
+			var merged_count := maxi(int(it.get("count", 1)), 1)
+			if merged_count > 1:
+				loc = "%s ×%d" % [loc, merged_count]
 			if bool(it.get("persistent", false)):
 				line.text = "%s · %s" % [loc, str(it.get("description", "持续风险"))]
 			else:
@@ -4235,6 +4245,58 @@ func advance_structured_warnings(sim_dt: float) -> void:
 			line.visible = false
 	_space_warning_panel.visible = not kept.is_empty()
 	_layout_weather_badge()
+
+
+const SPACE_WARNING_MERGE_WINDOW_SEC: float = 0.5
+
+
+## 空间预警聚合：同类型 + 同方位标签 + 同一时间窗口（剩余秒差 <= 0.5s；持续风险恒合并）合并为单条，
+## 结果条目带 count 与 merged_warning_ids，供预警栏单行显示 "方位 ×N"。
+func aggregate_space_warning_items(items: Array[Dictionary]) -> Array[Dictionary]:
+	var groups: Array[Dictionary] = []
+	for item: Dictionary in items:
+		var wid := str(item.get("warning_id", ""))
+		if wid == "":
+			continue
+		var kind_key := str(item.get("kind", item.get("visual", "")))
+		var loc_key := str(item.get("location_label", ""))
+		var persistent := bool(item.get("persistent", false))
+		var rem := maxf(float(item.get("remaining_sec", 0.0)), 0.0)
+		var item_count := maxi(int(item.get("count", 1)), 1)
+		var merged := false
+		for g: Dictionary in groups:
+			if str(g["kind"]) != kind_key or str(g["location"]) != loc_key or bool(g["persistent"]) != persistent:
+				continue
+			if persistent or absf(float(g["remaining_sec"]) - rem) <= SPACE_WARNING_MERGE_WINDOW_SEC:
+				(g["items"] as Array).append(item)
+				g["count"] = int(g["count"]) + item_count
+				if not persistent:
+					g["remaining_sec"] = minf(float(g["remaining_sec"]), rem)
+				merged = true
+				break
+		if not merged:
+			groups.append({
+				"kind": kind_key, "location": loc_key, "persistent": persistent,
+				"remaining_sec": rem, "count": item_count, "items": [item],
+			})
+	var out: Array[Dictionary] = []
+	for g2: Dictionary in groups:
+		var members: Array = g2["items"] as Array
+		var first: Dictionary = (members[0] as Dictionary).duplicate(true)
+		first["count"] = int(g2["count"])
+		if members.size() > 1:
+			var ids: Array[String] = []
+			for m: Variant in members:
+				var md: Dictionary = m as Dictionary
+				var existing_ids: Variant = md.get("merged_warning_ids", null)
+				if existing_ids is Array:
+					for eid: Variant in existing_ids as Array:
+						ids.append(str(eid))
+				else:
+					ids.append(str(md.get("warning_id", "")))
+			first["merged_warning_ids"] = ids
+		out.append(first)
+	return out
 
 
 func is_space_warning_visible() -> bool:

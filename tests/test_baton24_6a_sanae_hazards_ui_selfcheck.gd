@@ -11,7 +11,7 @@ const WeatherAtmoScript = preload("res://scenes/weather_atmosphere_overlay.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
 const CHANGED_CORE_SHA: Dictionary = {
 	"core/flood_system.gd": "84c58bbd45739798ce8caa44fec7f97d5b008cff0c378aeedc528d143e3dde65",
-	"entities/hazards/hazard_manager.gd": "ce07061e376688a4b32646aa701f21b13ac58ad0f73ad76477812e4b98e7329a",
+	"entities/hazards/hazard_manager.gd": "e3dfb313746afa5e313e13eec0e1af926b9b67d2c18f839e99ace81d23906c00",
 }
 const UNTOUCHED_FROZEN_SHA: Dictionary = {
 	"data/artworks/artwork_cards.json": "067bd6469a50f52c501169bc09f03f6790d408135b16219183302de58e391a1c",

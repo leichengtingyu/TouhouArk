@@ -35,7 +35,8 @@
 		]
 	},
 	"structural_support": {
-		"exempt_floor_count": 2,
+		"exempt_floor_count": 3,
+		"upper_floor_leak_min_index": 2,
 		"required_per_column": 1.0,
 		"undersupported_hole_weight": 2.0,
 		"supported_hole_weight": 0.85,

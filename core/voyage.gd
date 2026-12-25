@@ -59,6 +59,33 @@ func pressure(day: int) -> float:
 	return minf(cap, rate * float(curve.climax_mult if climax(day) else 1.0))
 
 
+## 终局加压夜：仅标准航程 D9 终局大异变夜，以及无尽 D12/15/18+ 复合高峰夜（超越通关目标后的高潮夜）。
+func is_endgame_pressure_night(day: int) -> bool:
+	if voyage_mode == "endless":
+		return day > target() and climax(day)
+	return finale(day)
+
+
+## 终局夜额外刷洞倍率（读 voyage_config.endgame_pressure.spawn_rate_mult，默认 ×1.20）。
+func endgame_spawn_mult() -> float:
+	var ep: Variant = config.get("endgame_pressure", {})
+	if ep is Dictionary:
+		var raw: Variant = (ep as Dictionary).get("spawn_rate_mult", 1.2)
+		if typeof(raw) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(raw)) and float(raw) > 0.0:
+			return float(raw)
+	return 1.2
+
+
+## 终局夜有效并发危机上限临时加成（读 voyage_config.endgame_pressure.extra_max_concurrent，默认 +1）。
+func endgame_extra_concurrent() -> int:
+	var ep: Variant = config.get("endgame_pressure", {})
+	if ep is Dictionary:
+		var raw: Variant = (ep as Dictionary).get("extra_max_concurrent", 1)
+		if typeof(raw) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(raw)):
+			return maxi(int(raw), 0)
+	return 1
+
+
 ## 当夜高潮/终局奉纳玉奖励：四档难度（含 normal）统一读取 difficulty_config.json 显式整数表，
 ## 缺省时回退到 voyage_config.climax_rewards 安全默认值。
 func climax_reward(day: int, no_damage: bool) -> Dictionary:

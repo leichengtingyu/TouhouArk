@@ -3,6 +3,7 @@
   "cards": [
     {
       "id": "sakuya_chrono_clock_1x2",
+      "traits": ["no_ladder_overlap"],
       "passable": true,
       "blocks_water": false,
       "unlock_quote": "钟摆停下的那几秒，足够把这片舱室收拾干净了。请不要打扰我。",

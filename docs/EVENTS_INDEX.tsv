@@ -116,7 +116,7 @@ day_nitori_cucumber_overclock	河童的“黄瓜液冷”水泵改造	day_start/
 day_tide_brought_sea_mist_dew	随潮而来的海雾露水	day_start/core	无（常驻可抽）	3	1) 废料 +3；2) 废料 -4 · 今夜全船跳闸阈值 +10.0%；3) 今夜全船修补耗时 -0.30s · 今夜全船跳闸阈值 -6.0%
 easter_quartet_banquet_a	星夜彩绘亭的红魔×地灵大宴	day_start/core	crew_onboard(card_id=remilia) & crew_onboard(card_id=flandre) & crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & flag_not_set(flag=easter_scarlet_komeiji_banquet_seen)	3	1) 3 天内全船修补耗时 -0.35s · 3 天内全船泵效 +14%；2) 3 天内破洞进水速率 -10% · 3 天内全船跳闸阈值 +12.0%；3) 废料 +14 · 奉纳玉 +1
 easter_quartet_banquet_b	彩绘穹顶下的“贴贴”与隔桌碰杯	day_start/core	crew_onboard(card_id=remilia) & crew_onboard(card_id=flandre) & crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & flag_not_set(flag=easter_scarlet_komeiji_banquet_seen)	3	1) 3 天内全船修补耗时 -0.40s · 3 天内全船泵效 +12%；2) 奉纳玉 +1 · 2 天内全船跳闸阈值 +15.0% · 2 天内破洞进水速率 -10%；3) 废料 +16 · 船体耐久 +1
-special_quartet_sunset_tea	落日海面的四小只茶会	day_start/core	crew_onboard(card_id=remilia) & crew_onboard(card_id=flandre) & crew_onboard(card_id=satori) & crew_onboard(card_id=koishi)	2	1) 奉纳玉 +2 · 今夜修补耗时 -0.40s · 今夜破洞进水速率 -12%；2) 废料 +14 · 今夜排水效率 +14%
+special_quartet_sunset_tea	落日海面的四小只茶会	day_start/core	crew_onboard(card_id=remilia) & crew_onboard(card_id=flandre) & crew_onboard(card_id=satori) & crew_onboard(card_id=koishi)	2	1) 奉纳玉 +2 · 2 天内修补耗时 -0.40s · 2 天内破洞进水速率 -12%；2) 废料 +14 · 2 天内排水效率 +14%
 enc_cirno_ice_delivery	贴脸突袭的冰砖外卖	salvage/crew_encounters	crew_not_onboard(card_id=cirno)	3	1) 废料 +7；2) 今夜破洞进水速率 -16% · 今夜全船泵效 -10%；3) 船体 -1 · 废料 +13（高收益硬代价）
 enc_duo_cirno_okuu_steamraft	冰火双排漂流记	salvage/crew_encounters	crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=utsuho)	3	1) 废料 -7 · 今夜全船排水效率 +10%；2) 废料 +20 · 船体耐久 -2；3) 废料 -6 · 今夜破洞进水速率 -20%
 enc_duo_koakuma_orin_catboat	书山独轮双体船	salvage/crew_encounters	crew_not_onboard(card_id=koakuma) & crew_not_onboard(card_id=orin)	3	1) 废料 -10 · 船体耐久 +2 · 奉纳玉 +1；2) 废料 +22 · 船体耐久 -2；3) 废料 -6 · 今夜全船排水效率 +10%
@@ -154,7 +154,7 @@ salvage_ad_lv99_raft	开局破木筏升级神船	salvage/core	无（常驻可抽
 salvage_baka_iceberg_drift	方方正正的海上冰箱	salvage/core	无（常驻可抽）	3	1) 废料 +8；2) 废料 -6 · 奉纳玉 +2 · 今夜跳闸阈值 +10%；3) 废料 +3 · 今夜修补耗时 -0.20s
 salvage_big_fat_fish	【极稀有奇遇】天降蓝色大肥鱼！	salvage/core	min_day(day=3)	3	1) [需废料 >= 10] 废料 -10 · 奉纳玉 +2 · 5天泵效+35%/修补-0.5s · 解锁算力锅蓝图；2) 5天跳闸阈值+25% / 进水速率-30% · 船体 +3；3) 废料 +45 · 奉纳玉 +2
 salvage_broken_bamboo_raft_jar	飘荡的破损竹筏与陶罐	salvage/core	无（常驻可抽）	3	1) 废料 +7；2) 今夜破洞进水速率 -13%；3) 船体 -1 · 废料 +12（高收益硬代价）
-salvage_burnt_kappa_lightning_rod	焦黑的河童避雷针残件	salvage/core	forecast_has_chip(chip=periodic_power_surge)	3	1) 废料 +7；2) 废料 -4 · 今夜全船跳闸阈值 +14.0%；3) 今夜全船泵效 +15% · 今夜全船跳闸阈值 +8.0%（需河童在船）
+salvage_burnt_kappa_lightning_rod	焦黑的河童避雷针残件	salvage/core	forecast_has_chip(chip_type=periodic_power_surge)	3	1) 废料 +7；2) 废料 -4 · 今夜全船跳闸阈值 +14.0%；3) 今夜全船泵效 +15% · 今夜全船跳闸阈值 +8.0%（需河童在船）
 salvage_crest_wreck	浪尖沉船补给	salvage/core	forecast_has_chip(chip_type=periodic_hazard_burst)	3	1) 废料 +12 · 船体 -1；2) 今夜危机修补耗时 -0.35s；3) [需废料 >= 6] 废料 -6 · 船体 +1
 salvage_eientei_herb_buoy	兔耳提手药箱浮标	salvage/core	无（常驻可抽）	3	1) 废料 +3 · 今夜修补耗时 -0.30s · 今夜排水效率 +12%；2) 废料 +9；3) 废料 -3 · 奉纳玉 +1 · 今夜破洞进水速率 -10%
 salvage_flandre_dungeon_toy_box	漂流的红魔馆「地下室玩具箱」	salvage/core	crew_not_onboard(card_id=flandre)	3	1) 废料 +7；2) 废料 -3 · 今夜全船修补耗时 -0.35s；3) 废料 -6 · 船体耐久 +1
@@ -162,7 +162,7 @@ salvage_floating_crates	海面漂流木箱	salvage/core	无（常驻可抽）	3	
 salvage_foggy_derelict_fishing_boat	迷雾里的无人渔船残骸	salvage/core	无（常驻可抽）	3	1) 废料 +8；2) 船体 -1 · 奉纳玉 +1 · 今夜修补耗时 +0.35s；3) 今夜全船跳闸阈值 +10.0%
 salvage_ghost_lantern_buoy	浓雾中的鬼火航标	salvage/core	无（常驻可抽）	3	1) 船体 -1 · 奉纳玉 +1 · 今夜破洞进水速率 +15%；2) 废料 +7（安全保底）；3) 废料 -4 · 今夜全船跳闸阈值 +12.0%
 salvage_ghost_torii_deep_sea	雾海深处的无人大鸟居	salvage/core	min_day(day=5)	3	1) 废料 -5 · 奉纳玉 +1 · 今夜破洞进水速率 -10%；2) 船体耐久 +1 · 2 天内破洞进水速率 -12%；3) 废料 +12 · 船体 -1（撬动底座）
-salvage_grounded_merchant_anchor_chain	搁浅在黑礁上的商船锚链	salvage/core	forecast_has_chip(chip=hazard_target_bias)	3	1) 废料 +7；2) 船体 -1 · 废料 +13（高收益硬代价）；3) 废料 +10 · 今夜破洞进水速率 -10%（需村纱在船）
+salvage_grounded_merchant_anchor_chain	搁浅在黑礁上的商船锚链	salvage/core	forecast_has_chip(chip_type=hazard_target_bias)	3	1) 废料 +7；2) 船体 -1 · 废料 +13（高收益硬代价）；3) 废料 +10 · 今夜破洞进水速率 -10%（需村纱在船）
 salvage_hakugyokurou_wreck	樱花枝下的船骸	salvage/core	无（常驻可抽）	3	1) 废料 +8 · 今夜修补耗时 -0.25s；2) 废料 +13；3) 废料 +8
 salvage_insulated_crate	避雷漂流箱	salvage/core	forecast_has_chip(chip_type=periodic_power_surge)	3	1) [需废料 >= 4] 废料 -4 · 今夜全船跳闸阈值 +12%；2) 废料 +7；3) 船体 -1 · 奉纳玉 +1 · 今夜跳闸阈值 -10%
 salvage_kappa_scrap_barge	无人驳船的原地打转	salvage/core	无（常驻可抽）	3	1) 废料 +16；2) 废料 +10 · 今夜修补耗时 -0.25s；3) 废料 +6 · 今夜跳闸阈值 +10%
@@ -176,9 +176,9 @@ salvage_myouren_bronze_bell	半沉的青铜梵钟	salvage/core	无（常驻可�
 salvage_orin_burning_cat_cart_wheel	冒着蓝火的漂流「猫车轮」	salvage/core	crew_not_onboard(card_id=orin)	3	1) 废料 +7；2) 废料 -3 · 今夜全船修补耗时 -0.35s；3) 废料 -6 · 船体耐久 +1
 salvage_red_or_blue_gate	“选红门还是蓝门？”的劣质漂流瓶	salvage/core	min_day(day=2)	3	1) 船体 -1 · 废料 +16（高收益硬代价）；2) 2 天内破洞进水速率 -12%；3) 废料 +9
 salvage_red_tub	红澡盆与“破墙启动”！	salvage/core	min_day(day=2)	3	1) 今夜泵效 +12% · 废料 +10；2) 废料 +9；3) [需已记下滤芯联动] 废料 +12 · 奉纳玉 +1
-salvage_red_white_taiko_float	缠满红白御札的浮木雷鼓	salvage/core	forecast_has_chip(chip=periodic_power_surge)	3	1) 船体 -1 · 奉纳玉 +1 · 今夜跳闸阈值 -12%；2) 废料 +8；3) 今夜全船泵效 +14% · 今夜全船跳闸阈值 -6.0%
+salvage_red_white_taiko_float	缠满红白御札的浮木雷鼓	salvage/core	forecast_has_chip(chip_type=periodic_power_surge)	3	1) 船体 -1 · 奉纳玉 +1 · 今夜跳闸阈值 -12%；2) 废料 +8；3) 今夜全船泵效 +14% · 今夜全船跳闸阈值 -6.0%
 salvage_reef_crate	雾礁卡壳的旧货箱	salvage/core	forecast_has_chip(chip_type=hazard_target_bias)	4	1) 今夜全船破洞进水速率 -15%；2) 废料 +7；3) 船体 -1 · 奉纳玉 +1 · 今夜破洞进水速率 +15%；4) [需深水打滑词条] 免掉血获奉纳玉 +1 · 今夜破洞进水速率 +10%
-salvage_reef_sunken_ship_altar_box	雾礁深处的沉船祭坛匣	salvage/core	forecast_has_chip(chip=hazard_target_bias)	3	1) 船体 -1 · 奉纳玉 +1 · 今夜全船泵效 -15%；2) 今夜破洞进水速率 -16%；3) 废料 +6
+salvage_reef_sunken_ship_altar_box	雾礁深处的沉船祭坛匣	salvage/core	forecast_has_chip(chip_type=hazard_target_bias)	3	1) 船体 -1 · 奉纳玉 +1 · 今夜全船泵效 -15%；2) 今夜破洞进水速率 -16%；3) 废料 +6
 salvage_reisen_eientei_medicine_case	漂流的永远亭“特效试用药箱”	salvage/core	crew_not_onboard(card_id=reisen)	3	1) 废料 +7；2) 废料 -4 · 今夜全船跳闸阈值 +12.0%；3) 废料 -6 · 船体耐久 +1
 salvage_remilia_water	红魔大小姐的“流动海水恐惧症”	salvage/core	crew_not_onboard(card_id=remilia) & min_day(day=2)	3	1) [需废料 >= 5] 废料 -5 · 奉纳玉 +1；2) 废料 +7；3) [需废料 >= 6] 废料 -6 · 船体 +1
 salvage_sanae_moriya_flyer	守矢牌“超级方舟”分社传单	salvage/core	crew_not_onboard(card_id=sanae)	3	1) 废料 +7；2) 废料 -4 · 今夜全船跳闸阈值 +12.0%；3) 废料 -6 · 船体耐久 +1
@@ -189,8 +189,8 @@ salvage_seija_upside_down_box	上下颠倒的“禁止打开”木箱	salvage/co
 salvage_sunkship_waterproof_tarp_roll	沉船留下的防水油布卷	salvage/core	无（常驻可抽）	3	1) 今夜破洞进水速率 -14%；2) 今夜全船修补耗时 -0.35s；3) 废料 +7
 salvage_thinking_big_fish	捞到一只正在“深度思考”的大肥鱼？！	salvage/core	min_day(day=3)	3	1) 2 天内全船泵效 +12% · 2 天内全船跳闸阈值 +8.0%；2) 废料 +13 · 船体 -1（它不太高兴）；3) 废料 -8 · 奉纳玉 +1
 salvage_tideblown_torii_crossbeam	潮水冲来的古旧鸟居横木	salvage/core	无（常驻可抽）	3	1) 废料 -5 · 今夜破洞进水速率 -15%；2) 废料 +7；3) 废料 +11 · 今夜破洞进水速率 +12%（潮水反噬）
-salvage_tossed_old_porthole_frame	被浪抛起的旧舷窗框架	salvage/core	forecast_has_chip(chip=periodic_hazard_burst)	3	1) 废料 +8；2) 废料 -6 · 船体耐久 +1；3) 废料 +11（需魔理沙在船）
-salvage_wave_wall_shipyard_tool_basket	浪墙夹带的船厂工具筐	salvage/core	forecast_has_chip(chip=periodic_hazard_burst)	3	1) 废料 +7；2) 废料 -4 · 今夜破洞进水速率 -14%；3) 船体 -1 · 今夜全船修补耗时 -0.50s · 废料 +16
+salvage_tossed_old_porthole_frame	被浪抛起的旧舷窗框架	salvage/core	forecast_has_chip(chip_type=periodic_hazard_burst)	3	1) 废料 +8；2) 废料 -6 · 船体耐久 +1；3) 废料 +11（需魔理沙在船）
+salvage_wave_wall_shipyard_tool_basket	浪墙夹带的船厂工具筐	salvage/core	forecast_has_chip(chip_type=periodic_hazard_burst)	3	1) 废料 +7；2) 废料 -4 · 今夜破洞进水速率 -14%；3) 船体 -1 · 今夜全船修补耗时 -0.50s · 废料 +16
 salvage_whirlpool_drift_tool_barrel	漩涡边缘的漂流工具桶	salvage/core	无（常驻可抽）	3	1) 废料 +6；2) 船体 -1 · 废料 +13（高收益硬代价）；3) 今夜全船泵效 +12%
 salvage_youmu_hakugyokurou_toolbox	漂流的白玉楼修枝工具箱	salvage/core	crew_not_onboard(card_id=youmu)	3	1) 废料 +7；2) 废料 -3 · 今夜全船修补耗时 -0.35s；3) 废料 -6 · 船体耐久 +1
 salvage_yukari_gap_parcel	从隙间掉下来的木盒	salvage/core	min_day(day=6)	3	1) 奉纳玉 -3 · 废料 +12 · 今夜修补耗时 -0.35s · 今夜破洞进水速率 -12%；2) 废料 +5；3) 先付奉纳玉 1，收回 2，净得 1 · 今夜排水效率 +14%

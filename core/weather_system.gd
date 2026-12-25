@@ -32,6 +32,8 @@ var _applied_zone_pump_eff_sources: Array[StringName] = []
 
 var _forecast_secondary_id: StringName = &""
 var _active_secondary_id: StringName = &""
+## 显式配对（override_forecast_pair）标记：配对由调用方明确指定时，入夜按配对完整激活副卡芯片，避免静默丢失。
+var _forced_compound_pair: bool = false
 var _voyage_mode: String = "standard"
 var _target_day: int = 9
 var _difficulty_id: String = ""
@@ -67,6 +69,7 @@ func setup(
 	_active_card_id = &""
 	_forecast_secondary_id = &""
 	_active_secondary_id = &""
+	_forced_compound_pair = false
 	_is_active = false
 	_chip_runtimes.clear()
 	_applied_flood_sources.clear()
@@ -471,6 +474,7 @@ func draw_forecast(day: int) -> Dictionary:
 	_current_day = maxi(day, 1)
 	_forecast_card_id = &""
 	_forecast_secondary_id = &""
+	_forced_compound_pair = false
 	if _registry == null:
 		EventBus.weather_forecast_changed.emit(&"", {})
 		return {}
@@ -590,6 +594,7 @@ func override_forecast(id: StringName) -> void:
 	elif _registry != null and _registry.has_card(id):
 		_forecast_card_id = id
 		_forecast_secondary_id = &""
+		_forced_compound_pair = false
 		_remove_today_compound_history()
 		EventBus.weather_forecast_changed.emit(id, _registry.get_card(id))
 
@@ -603,6 +608,7 @@ func override_forecast_pair(primary_id: StringName, secondary_id: StringName) ->
 		return false
 	_forecast_card_id = primary_id
 	_forecast_secondary_id = secondary_id
+	_forced_compound_pair = true
 	_record_forecast_history_once()
 	var copy := pa.duplicate(true)
 	copy["secondary_card_id"] = String(secondary_id)
@@ -692,7 +698,7 @@ func activate_night(day: int = -1) -> bool:
 	_active_card_id = _forecast_card_id
 	_active_secondary_id = &""
 	if _forecast_secondary_id != &"" and _forecast_secondary_id != _active_card_id \
-			and _is_compound_day_basic(_current_day) and _registry.has_card(_forecast_secondary_id):
+			and (_is_compound_day_basic(_current_day) or _forced_compound_pair) and _registry.has_card(_forecast_secondary_id):
 		var sec_c := _registry.get_card(_forecast_secondary_id)
 		if WeatherCardRegistry.are_compound_pair_compatible(primary_card, sec_c):
 			_active_secondary_id = _forecast_secondary_id
@@ -1427,7 +1433,10 @@ func _warnings_for_runtime(rt: Dictionary, from_trigger: bool) -> Array[Dictiona
 			wp["remaining_sec"] = maxf(float(rt.get("remaining_sec", 0.0)), 0.0)
 			wp["certainty"] = "预计"
 			wp["cells"] = [cell]
-			wp["description"] = "预计水泵即将受阻，建议提前派人守备"
+			var pump_desc: String = str(params.get("warning_desc", "")).strip_edges()
+			if pump_desc == "":
+				pump_desc = "预计水泵即将受阻，建议提前派人守备"
+			wp["description"] = pump_desc
 			out.append(wp)
 		elif chip_type == WeatherCardRegistry.CHIP_PERIODIC_POWER_SURGE:
 			var ws := _make_warning_base("power_surge", cell, "power")
@@ -1607,6 +1616,7 @@ func import_state(data: Dictionary) -> void:
 	_chip_runtimes.clear()
 	_forecast_secondary_id = &""
 	_active_secondary_id = &""
+	_forced_compound_pair = false
 	if _flood != null:
 		_flood.set_weather_power_trip_cap_pct(0.0)
 	if data.is_empty():

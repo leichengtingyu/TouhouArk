@@ -72,7 +72,8 @@ func _select(id: StringName) -> void:
 
 
 func _platform_and_tools() -> void:
-	_key(KEY_W)
+	# 24.7 授权同步：梯子建造快捷键由 W 改绑 L（W 归还移动/攀爬）。
+	_key(KEY_L)
 	_mouse(5.5, 7.5)
 	var head := Vector2i(5, 7)
 	_check(grid.ladders.has(head) and game._view.has_projected_ladder_art(head), "top cabin accepts a full ladder")

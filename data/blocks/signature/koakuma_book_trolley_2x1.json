@@ -3,6 +3,7 @@
   "cards": [
     {
       "id": "koakuma_book_trolley_2x1",
+      "traits": ["no_ladder_overlap"],
       "passable": true,
       "blocks_water": false,
       "unlock_quote": "书我整理好了，梯子也搬来了！要补哪里？我这就推车过去——帕秋莉大人那边我也不会耽误！",

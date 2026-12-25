@@ -25,18 +25,32 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	_last_stats = {"wave_boxes": 0, "wave_arrows": 0, "surge_bolts": 0, "reef_dashes": 0, "command_runs": 0}
+	_last_stats = {"wave_boxes": 0, "wave_arrows": 0, "surge_bolts": 0, "reef_dashes": 0, "command_runs": 0, "fog_hidden_targets": 0, "fog_bearing_glows": 0, "command_rects": []}
 	if _view == null or _grid == null or _host == null or not is_inside_tree():
 		return
 	if _host.get("_cycle") == null or int(_host.get("_cycle").phase) != GameCycle.Phase.NIGHT:
 		return
 	var cs := float(_grid.cell_size)
 	var weather: WeatherSystem = _host.get("_weather") as WeatherSystem
+	var fog_hide := false
+	if weather != null:
+		var limit: Dictionary = weather.get_crew_vision_limit()
+		fog_hide = bool(limit.get("active", false)) and bool(limit.get("hide_distant_indicators", false))
+	var crew: Variant = _host.get("_crew")
+	var player: Variant = _host.get("_player")
+	var captain_cell := Vector2i(-1, -1)
+	if player != null and player.has_method("get_grid_cell"):
+		captain_cell = player.call("get_grid_cell") as Vector2i
 	if weather != null:
 		for w: Dictionary in weather.get_structured_warnings():
 			var visual := str(w.get("visual", ""))
 			var cell: Vector2i = w.get("target_cell", Vector2i(-1, -1))
 			if cell.x < 0:
+				continue
+			# 盲潮暗袭：浓雾隐藏远距精确落点时，只保留粗略方位泛光，绝不画出精确单格蓝框/箭头。
+			if fog_hide and not _is_target_revealed_to_player(crew, cell, captain_cell):
+				_draw_fog_bearing_glow(w, cell, cs)
+				_last_stats["fog_hidden_targets"] = int(_last_stats["fog_hidden_targets"]) + 1
 				continue
 			match visual:
 				"wave":
@@ -46,6 +60,39 @@ func _draw() -> void:
 				"reef":
 					_draw_reef_warning(w, cs)
 	_draw_command_highlights(cs)
+
+
+## 当前浓雾真实可见格集合判定：直接复用 CrewSystem 的玩家/同伴/高阁瞭望视野规则（缺失系统时按不可见处理）。
+func _is_target_revealed_to_player(crew: Variant, cell: Vector2i, captain_cell: Vector2i) -> bool:
+	if crew == null or not (crew is Object):
+		return false
+	if crew.has_method("is_cell_revealed_to_player"):
+		return bool(crew.call("is_cell_revealed_to_player", cell, captain_cell))
+	return false
+
+
+## 浓雾外的粗略方位警示泛光：只落在对应船舷外缘/海面，不编码精确格坐标。
+func _draw_fog_bearing_glow(w: Dictionary, cell: Vector2i, cs: float) -> void:
+	var min_x := 0.0
+	var max_x := float(_grid.width) * cs
+	var ops: Variant = _host.get("_ops")
+	if ops != null and ops is Object and ops.has_method("hull_edges"):
+		var edges: Vector2i = ops.call("hull_edges") as Vector2i
+		if edges.y >= edges.x:
+			min_x = float(edges.x) * cs
+			max_x = float(edges.y + 1) * cs
+	var loc := str(w.get("location_label", "")) + str(w.get("side_label", "")) + str(w.get("deck_label", ""))
+	var row_y := (float(cell.y) + 0.5) * cs
+	var center := Vector2((min_x + max_x) * 0.5, row_y - cs * 0.5)
+	if loc.contains("左"):
+		center = Vector2(min_x - cs * 0.25, row_y)
+	elif loc.contains("右"):
+		center = Vector2(max_x + cs * 0.25, row_y)
+	var glow := Color(0.42, 0.86, 1.0, 0.14)
+	for radius_f: float in [1.15, 0.82, 0.52]:
+		draw_circle(center, cs * radius_f, glow)
+	draw_circle(center, cs * 0.22, Color(0.42, 0.86, 1.0, 0.26))
+	_last_stats["fog_bearing_glows"] = int(_last_stats["fog_bearing_glows"]) + 1
 
 
 func _cell_rect(cell: Vector2i, cs: float) -> Rect2:
@@ -135,6 +182,7 @@ func _draw_command_highlights(cs: float) -> void:
 	var rows := by_row.keys()
 	rows.sort()
 	var topmost_run_rect := Rect2()
+	var drawn_rects: Array = []
 	for r_var: Variant in rows:
 		var y := int(r_var)
 		var xs: Array = by_row[y]
@@ -146,11 +194,13 @@ func _draw_command_highlights(cs: float) -> void:
 			if cur_x != prev_x + 1:
 				var r := Rect2(Vector2(float(start_x) * cs + 3.0, float(y) * cs + 3.0), Vector2(float(prev_x - start_x + 1) * cs - 6.0, cs - 6.0))
 				_view._draw_dashed_rect(self, r, col, 2.5, 9.0, 5.0)
+				drawn_rects.append(r)
 				_last_stats["command_runs"] = int(_last_stats["command_runs"]) + 1
 				if topmost_run_rect.size.x <= 0.0:
 					topmost_run_rect = r
 				start_x = cur_x
 			prev_x = cur_x
+	_last_stats["command_rects"] = drawn_rects
 	if topmost_run_rect.size.x > 0.0:
 		var label_text := str(info.get("label", ""))
 		var font: Font = ThemeDB.fallback_font

@@ -587,6 +587,7 @@ static func _normalize_chip_entry(card_id: String, entry: Variant) -> Dictionary
 				"guard_zones": _normalize_string_array(gz_v),
 				"warning_lead_sec": float(lead_p_v),
 				"warning_text": str(p.get("warning_text", "")).strip_edges(),
+				"warning_desc": str(p.get("warning_desc", "")).strip_edges(),
 			}
 		CHIP_TIDE_DRAFT_PRESSURE:
 			var sp_v: Variant = p.get("sink_pressure_mult", null)

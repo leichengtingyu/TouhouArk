@@ -660,9 +660,16 @@ func _sync_night_pressure_context() -> void:
 		return
 	_sync_difficulty_spawn_modifier()
 	var day: int = _cycle.day_index if _cycle != null else 1
-	var deck_cells: int = _get_deck_cell_count()
+	var deck_cells: float = get_pressure_deck_cell_count()
 	var companion_count: int = _crew.get_companion_count() if _crew != null else 0
 	_hazards.configure_night_context(day, deck_cells, companion_count)
+
+
+## 动态难度压力公式使用的甲板格计权数：1F/2F 每格 1.0×，3F 及以上每格 0.60×（由 M2DeckOps 读配置折算）。
+func get_pressure_deck_cell_count() -> float:
+	if _ops == null:
+		return 0.0
+	return _ops.get_weighted_deck_cell_count()
 
 
 func _sync_sea_fog_visual() -> void:
@@ -1986,7 +1993,10 @@ func _build_route_button_tooltip() -> String:
 	if _route.is_locked():
 		var rcard_l: Dictionary = _route.get_offer_route_card()
 		var wcard_l: Dictionary = _route.get_offer_weather_card(_weather)
-		return "锁定航线：%s → %s\n黎明赏格：%s" % [str(rcard_l.get("name", "")), str(wcard_l.get("name", "")), str(rcard_l.get("reward_text", ""))]
+		var reward_txt_l: String = _route.get_offer_reward_text()
+		if reward_txt_l == "":
+			reward_txt_l = str(rcard_l.get("reward_text", ""))
+		return "锁定航线：%s → %s\n黎明赏格：%s" % [str(rcard_l.get("name", "")), str(wcard_l.get("name", "")), reward_txt_l]
 	if _route.is_offer_open():
 		return "查看今日航线抉择：可保持稳妥航道，或改走险道捷径换取黎明赏格。"
 	return "今日没有可选的航线"
@@ -2004,7 +2014,10 @@ func build_route_modal_view() -> Dictionary:
 		var wcard: Dictionary = _route.get_offer_weather_card(_weather)
 		view["route_name"] = str(rcard.get("name", ""))
 		view["route_subtitle"] = str(rcard.get("subtitle", ""))
-		view["reward_text"] = str(rcard.get("reward_text", ""))
+		var scaled_reward_text: String = _route.get_offer_reward_text()
+		if scaled_reward_text == "":
+			scaled_reward_text = str(rcard.get("reward_text", ""))
+		view["reward_text"] = scaled_reward_text
 		view["weather_name"] = str(wcard.get("name", ""))
 		view["weather_short_tag"] = str(wcard.get("short_tag", ""))
 		view["weather_description"] = str(wcard.get("description", ""))
@@ -2317,9 +2330,21 @@ func _sync_voyage() -> void:
 		var cfg: Dictionary = voyage.config.endgame_night
 		_hud.voyage_title = cfg.night_title if night else cfg.forecast_title
 	_hazards.remove_stat_modifiers_by_source(&"voyage")
-	# MULT 接收相对增量。普通夜不注册空修饰器。
-	if night and voyage.pressure(day) != 1.0:
-		_hazards.set_stat_modifier(&"voyage", &"spawn_rate_multiplier", ModifierStack.Op.MULT, voyage.pressure(day) - 1.0)
+	_hazards.remove_stat_modifiers_by_source(&"voyage_endgame")
+	# 终局大异变夜（标准 D9）与无尽复合高峰夜额外一档压迫：常规刷洞 ×1.20 且并发上限临时 +1，离夜随本函数自动清零。
+	if night:
+		var base_rate: float = voyage.pressure(day)
+		# MULT 接收相对增量。普通夜不注册空修饰器。
+		if not is_equal_approx(base_rate, 1.0):
+			_hazards.set_stat_modifier(&"voyage", &"spawn_rate_multiplier", ModifierStack.Op.MULT, base_rate - 1.0)
+		if voyage.is_endgame_pressure_night(day):
+			# 独立来源：保持 voyage 源相对倍率语义不变，叠加相对 base_rate 的 ×1.20 增量（1.4→1.68）。
+			var extra_bonus: float = base_rate * maxf(voyage.endgame_spawn_mult() - 1.0, 0.0)
+			if extra_bonus > 0.0:
+				_hazards.set_stat_modifier(&"voyage_endgame", &"spawn_rate_multiplier", ModifierStack.Op.MULT, extra_bonus)
+			var extra_cap: int = voyage.endgame_extra_concurrent()
+			if extra_cap > 0:
+				_hazards.set_stat_modifier(&"voyage_endgame", &"max_concurrent_hazards", ModifierStack.Op.ADD, float(extra_cap))
 	_sync_pump_group_context()
 
 

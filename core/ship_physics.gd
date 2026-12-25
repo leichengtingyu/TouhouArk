@@ -408,7 +408,7 @@ func has_external_mount_with_zone(zone: String, side: String = "") -> bool:
 
 
 ## 仅聚合卡带字段：任何带 structural_support 的已建成方块都计入所在楼层，
-## 第 3 层及以上（索引 >= exempt_floor_count）按列数要求正下方紧邻楼层的支撑总值。
+## 第 4 层及以上（索引 >= exempt_floor_count，默认 3）按列数要求正下方紧邻楼层的支撑总值。
 func _rebuild_structural_support(grid: GridModel, ops: M2DeckOps, catalog: Dictionary) -> void:
 	support_required.clear()
 	support_provided.clear()
@@ -417,7 +417,7 @@ func _rebuild_structural_support(grid: GridModel, ops: M2DeckOps, catalog: Dicti
 	if grid == null or ops == null:
 		return
 	var rules := get_support_config()
-	var exempt := maxi(int(rules.get("exempt_floor_count", 2)), 0)
+	var exempt := maxi(int(rules.get("exempt_floor_count", 3)), 0)
 	var per_column := maxf(float(rules.get("required_per_column", 1.0)), 0.0)
 	for deck in ops.get_decks():
 		support_by_floor[deck.index] = 0.0
@@ -447,7 +447,7 @@ func get_support_config() -> Dictionary:
 
 
 func get_exempt_floor_count() -> int:
-	return maxi(int(get_support_config().get("exempt_floor_count", 2)), 0)
+	return maxi(int(get_support_config().get("exempt_floor_count", 3)), 0)
 
 
 func get_required_support(floor_index: int) -> float:
@@ -470,7 +470,7 @@ func has_structural_shortfall() -> bool:
 	return not support_shortfall_floors.is_empty()
 
 
-## 是否存在需要承重校验的高层（第 3 层及以上且有已建列）。
+## 是否存在需要承重校验的高层（第 4 层及以上且有已建列）。
 func has_structural_requirement() -> bool:
 	for floor_index in support_required.keys():
 		if int(floor_index) >= get_exempt_floor_count() and get_required_support(int(floor_index)) > 0.0:
@@ -514,7 +514,7 @@ func _sync_support_shortfall_leak_modifiers(stack: ModifierStack) -> void:
 		_applied_support_leak_sources.append(src_id)
 
 
-## 高层破洞抽取倍率：欠支楼层按配置提高，稳固高楼按配置小幅降低，1~2 层恒为 1。
+## 高层破洞抽取倍率：欠支楼层按配置提高，稳固高楼按配置小幅降低，免检层（默认 1~3 层）恒为 1。
 func get_support_hole_weight_multiplier(floor_index: int) -> float:
 	var rules := get_support_config()
 	if floor_index < get_exempt_floor_count():

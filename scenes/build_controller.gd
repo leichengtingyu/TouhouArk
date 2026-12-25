@@ -57,8 +57,8 @@ enum PreviewState {
 
 const SELECTION_KEYS: Array = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6]
 static var selection_ids: Array = ConfigLoader.load_dict("res://data/m2_config.json")["build"]["normal_toolbar"].map(func(id: String) -> StringName: return StringName(id))
-## 建造工具的快捷键（白昼专用；主角移动键只在黑夜生效，互不冲突）。
-const TOOL_KEYS: Array = [KEY_Q, KEY_W, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_X, KEY_B, KEY_M]
+## 建造工具的快捷键（白昼专用；梯子改绑 L 与 W/A/S/D 移动键彻底解耦，互不冲突）。
+const TOOL_KEYS: Array = [KEY_Q, KEY_L, KEY_E, KEY_R, KEY_T, KEY_Y, KEY_X, KEY_B, KEY_M]
 const TOOL_MODES: Array = [
 	BuildMode.EXPAND_DECK,
 	BuildMode.BUILD_LADDER,
@@ -70,7 +70,9 @@ const TOOL_MODES: Array = [
 	BuildMode.CANTILEVER,
 	BuildMode.MOVE,
 ]
-const TOOL_KEY_LABELS: Array = ["Q", "W", "E", "R", "T", "Y", "X", "B", "M"]
+const TOOL_KEY_LABELS: Array = ["Q", "L", "E", "R", "T", "Y", "X", "B", "M"]
+## 角色移动键：白昼手动操控时绝不作为任何建造工具切换键（与梯子改绑 L 后的硬保险）。
+const MOVEMENT_KEYS: Array = [KEY_W, KEY_A, KEY_S, KEY_D]
 const OK: StringName = &"ok"
 const REASON_NO_SCRAP: StringName = &"not_enough_scrap"
 const REASON_NO_SPIRIT_JADE: StringName = &"not_enough_spirit_jade"
@@ -545,6 +547,8 @@ func _build_at(cell: Vector2i, picked_edge: StringName = &"") -> void:
 
 
 func _handle_key(keycode: Key) -> void:
+	if MOVEMENT_KEYS.has(keycode):
+		return
 	var index: int = SELECTION_KEYS.find(keycode)
 	if index >= 0:
 		set_mode(BuildMode.FURNITURE)

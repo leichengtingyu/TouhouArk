@@ -2414,7 +2414,7 @@ func _run_a_group() -> void:
 			"core/flood_system.gd": "84c58bbd45739798ce8caa44fec7f97d5b008cff0c378aeedc528d143e3dde65",
 			"core/crew_traits.gd": "4a0b3884a6a38a2557e70b4db25cda2888ccb769c18e18531d053422e064b7a9",
 			"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-			"entities/hazards/hazard_manager.gd": "ce07061e376688a4b32646aa701f21b13ac58ad0f73ad76477812e4b98e7329a",
+			"entities/hazards/hazard_manager.gd": "e3dfb313746afa5e313e13eec0e1af926b9b67d2c18f839e99ace81d23906c00",
 		}
 		var sha_ok: bool = true
 		for rel: Variant in expected_sha.keys():

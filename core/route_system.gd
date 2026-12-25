@@ -17,9 +17,16 @@ const ALLOWED_REWARD_TYPES: Array[String] = [
 	"add_scrap", "artwork_pity_boost", "repair_hull", "next_day_bonus_ap",
 ]
 
+const DEFAULT_SCRAP_DAY_TIERS: Array[Dictionary] = [
+	{"max_day": 4, "amount": 8},
+	{"max_day": 8, "amount": 14},
+	{"max_day": 0, "amount": 20},
+]
+
 var _cards: Array[Dictionary] = []
 var _by_id: Dictionary = {}
 var _loaded: bool = false
+var _scrap_day_tiers: Array[Dictionary] = []
 var _run_seed: int = 0
 var _day: int = 0
 var _offer: Dictionary = {}
@@ -40,6 +47,7 @@ func load_from_file(path: String = DEFAULT_DATA_PATH) -> bool:
 		return false
 	if int(data.get("version", 0)) != 1:
 		return false
+	_load_scrap_day_tiers(data.get("scrap_day_tiers", null))
 	var raw_cards: Variant = data.get("cards", null)
 	if not (raw_cards is Array):
 		return false
@@ -56,6 +64,58 @@ func load_from_file(path: String = DEFAULT_DATA_PATH) -> bool:
 		_by_id[cid] = card
 	_loaded = not _cards.is_empty()
 	return _loaded
+
+
+## 读取航线废料险道天数阶梯（D1–D4 / D5–D8 / D9+ 绝对赏格额）；缺失或非法时回退内置默认。
+func _load_scrap_day_tiers(raw: Variant) -> void:
+	_scrap_day_tiers.clear()
+	if raw is Array:
+		for item: Variant in raw as Array:
+			if not (item is Dictionary):
+				continue
+			var d: Dictionary = item as Dictionary
+			var max_day_v: Variant = d.get("max_day", null)
+			var amount_v: Variant = d.get("amount", null)
+			if not _is_finite_number(max_day_v) or not _is_finite_number(amount_v):
+				continue
+			var md: int = int(max_day_v)
+			var amt: int = int(amount_v)
+			if md < 0 or amt < 1:
+				continue
+			_scrap_day_tiers.append({"max_day": md, "amount": amt})
+	if _scrap_day_tiers.is_empty():
+		for def: Dictionary in DEFAULT_SCRAP_DAY_TIERS:
+			_scrap_day_tiers.append(def.duplicate(true))
+
+
+## 航线废料险道按航程天数折算后的绝对赏格额：首条 max_day <= 0 或 day <= max_day 的阶梯生效。
+func get_scrap_tier_amount(day: int) -> int:
+	if _scrap_day_tiers.is_empty():
+		_load_scrap_day_tiers(null)
+	var safe_day: int = maxi(day, 1)
+	for tier: Dictionary in _scrap_day_tiers:
+		var md: int = int(tier.get("max_day", 0))
+		if md <= 0 or safe_day <= md:
+			return maxi(int(tier.get("amount", 0)), 0)
+	return maxi(int((_scrap_day_tiers.back() as Dictionary).get("amount", 0)), 0)
+
+
+## 按航程天数缩放单张航线卡的赏格：仅 add_scrap 按天数阶梯换算，其余赏格保持原值。
+func scale_reward_for_day(card: Dictionary, day: int) -> Dictionary:
+	var reward: Dictionary = card.get("reward", {}) as Dictionary
+	var rtype: String = str(reward.get("type", ""))
+	var amount: int = int(reward.get("amount", 0))
+	if rtype == "add_scrap":
+		amount = get_scrap_tier_amount(day)
+	return {"type": rtype, "amount": amount}
+
+
+## 航线抉择面板/提示使用的折算后赏格文案：add_scrap 显示当天天数阶梯的准确数值。
+func build_reward_text_for_day(card: Dictionary, day: int) -> String:
+	var reward: Dictionary = card.get("reward", {}) as Dictionary
+	if str(reward.get("type", "")) == "add_scrap":
+		return "黎明存活：固定 +%d 废料（不受产出倍率影响）" % get_scrap_tier_amount(day)
+	return str(card.get("reward_text", ""))
 
 
 func is_loaded() -> bool:
@@ -188,7 +248,8 @@ func begin_day(run_seed: int, day: int, weather: WeatherSystem, voyage_mode: Str
 		"day": day,
 		"route_card_id": str(route_card.get("id", "")),
 		"target_weather_id": String(picked_weather.get("id", &"")),
-		"reward": (route_card.get("reward", {}) as Dictionary).duplicate(true),
+		"reward": scale_reward_for_day(route_card, day),
+		"reward_text": build_reward_text_for_day(route_card, day),
 	}
 	_offer_open = true
 	return _offer.duplicate(true)
@@ -226,6 +287,14 @@ static func _weighted_pick_weather(cards: Array[Dictionary], rng: RandomNumberGe
 
 func get_offer() -> Dictionary:
 	return _offer.duplicate(true)
+
+
+func get_offer_reward_text() -> String:
+	if _offer.is_empty():
+		return ""
+	if _offer.has("reward_text"):
+		return str(_offer.get("reward_text", ""))
+	return build_reward_text_for_day(get_offer_route_card(), int(_offer.get("day", _day)))
 
 
 func get_offer_route_card() -> Dictionary:
@@ -357,12 +426,14 @@ func import_state(data: Dictionary, run_seed: int = -1) -> void:
 		var rid: String = str(od.get("route_card_id", ""))
 		var wid: String = str(od.get("target_weather_id", ""))
 		if _by_id.has(rid) and wid != "":
-			var stored_reward: Dictionary = get_card(rid).get("reward", {}) as Dictionary
+			var offer_day: int = int(od.get("day", _day))
+			var rcard_imp: Dictionary = get_card(rid)
 			_offer = {
-				"day": int(od.get("day", _day)),
+				"day": offer_day,
 				"route_card_id": rid,
 				"target_weather_id": wid,
-				"reward": stored_reward.duplicate(true),
+				"reward": scale_reward_for_day(rcard_imp, offer_day),
+				"reward_text": build_reward_text_for_day(rcard_imp, offer_day),
 			}
 			_offer_open = bool(data.get("offer_open", true))
 	var choice_raw: String = str(data.get("choice", ""))

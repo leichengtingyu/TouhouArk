@@ -851,9 +851,7 @@ func _input(event: InputEvent) -> void:
 			clear_day_path()
 			try_move(Vector2i(0, -1))
 		KEY_W:
-			# 不能向上（无梯可爬）时把 W 留给建造工具快捷键“梯子”。
-			if _vertical_target(Vector2i(0, -1)) == _cell:
-				return
+			# W 恒为向上攀爬/移动键：即使上方暂无可落脚点也由角色消费，绝不穿透触发建造工具切换。
 			clear_day_path()
 			try_move(Vector2i(0, -1))
 		KEY_DOWN, KEY_S:

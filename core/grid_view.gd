@@ -58,6 +58,12 @@ const CELL_INSET: int = 1
 const PLATFORM_HEIGHT_RATIO: float = 0.28
 ## 可建位置的高亮色（克制的半透明黄）。
 const COLOR_HIGHLIGHT: Color = Color(0.95, 0.85, 0.25, 0.14)
+## 梯井与楼板交界视觉（纯程序绘制，零新图）。
+const LADDER_WELL_INK: Color = Color(0.09, 0.07, 0.05, 0.96)
+const LADDER_WELL_WOOD: Color = Color(0.62, 0.42, 0.22, 0.96)
+const LADDER_WELL_WOOD_LIGHT: Color = Color(0.82, 0.62, 0.36, 0.96)
+const LADDER_WELL_OPEN_EDGE: Color = Color(0.50, 0.78, 0.86, 0.92)
+const LADDER_WELL_FRAME_Z: int = Z_LAYER.SEAM + 2
 ## 结构块短标签的字号与颜色。
 const TAG_FONT_SIZE: int = 18
 const TAG_COLOR: Color = Color(0.96, 0.97, 1.0, 0.92)
@@ -190,6 +196,8 @@ var _ops: M2DeckOps = null
 var _cell_layer: Node2D = null
 var _frame_layer: Node2D = null
 var _whitebox_ladder_layer: Node2D = null
+## 梯井与楼板交界可视层：封实楼板画焦墨描边木质活板框/横梁，拆板处画贯通空井边框。
+var _ladder_well_frame_layer: Node2D = null
 var _platform_layer: Node2D = null
 var _label_layer: Node2D = null
 var _block_layer: Node2D = null
@@ -532,6 +540,8 @@ func refresh_cells() -> void:
 		# 美术：有贴图就画 Sprite2D 并隐藏白盒色块与短标签；没贴图保持白盒。
 		_refresh_cell_art(cell, index, interior)
 	_refresh_projected_ladder_art()
+	if _ladder_well_frame_layer != null and is_instance_valid(_ladder_well_frame_layer):
+		_ladder_well_frame_layer.queue_redraw()
 	if _frame_layer != null and is_instance_valid(_frame_layer):
 		_frame_layer.visible = _art_whitebox
 	if _whitebox_ladder_layer != null and is_instance_valid(_whitebox_ladder_layer):
@@ -928,9 +938,26 @@ func viewport_point_to_grid(point: Vector2) -> Vector2i:
 
 
 func set_edge_preview(foot: Vector2i, vertical: bool, state: int, removing: bool) -> void:
+	if _grid == null or _preview == null:
+		return
+	if not _grid.is_in_bounds(foot):
+		hide_preview()
+		return
 	var box := _grid.cell_to_world_rect(foot)
-	_preview.position = box.position - Vector2(4, box.size.y) if vertical else Vector2(box.position.x, box.end.y - 4)
-	_preview.size = Vector2(8, box.size.y * 2) if vertical else Vector2(box.size.x, 8)
+	var cs := float(_grid.cell_size)
+	var size_px: Vector2 = Vector2(8, box.size.y * 2) if vertical else Vector2(box.size.x, 8)
+	var pos_px: Vector2 = box.position - Vector2(4, box.size.y) if vertical else Vector2(box.position.x, box.end.y - 4)
+	# 限制在合法船体网格内：1F 最底沿（下方为海面/无下层舱室）不再把预览红线画出船体网格。
+	var full: Rect2 = _grid.get_full_bounds()
+	var min_px := Vector2(float(full.position.x) * cs, float(full.position.y) * cs)
+	var max_px := Vector2(float(full.position.x + full.size.x) * cs, float(full.position.y + full.size.y) * cs)
+	if not vertical and _ops != null and not _grid.has_h_edge(foot):
+		pos_px.x = box.position.x
+		pos_px.y = box.end.y - size_px.y
+	pos_px.x = clampf(pos_px.x, min_px.x, maxf(min_px.x, max_px.x - size_px.x))
+	pos_px.y = clampf(pos_px.y, min_px.y, maxf(min_px.y, max_px.y - size_px.y))
+	_preview.position = pos_px
+	_preview.size = size_px
 	_preview_state = state
 	_preview_access_warning = false
 	_preview_blocking_cells.clear()
@@ -940,6 +967,13 @@ func set_edge_preview(foot: Vector2i, vertical: bool, state: int, removing: bool
 	_preview.color = Color("ff424c") if removing or state != PREVIEW_STATE_OK else Color("36ffda")
 	_preview_border.visible = false
 	_preview.visible = true
+
+
+## 当前边缘预览框的网格局部像素矩形（自检用；不可见时返回空矩形）。
+func get_edge_preview_rect() -> Rect2:
+	if _preview == null or not _preview.visible:
+		return Rect2()
+	return Rect2(_preview.position, _preview.size)
 
 
 func point_to_grid(global_point: Vector2) -> Vector2i:
@@ -1085,6 +1119,12 @@ func _build_cells() -> void:
 	_whitebox_ladder_layer.visible = _art_whitebox
 	_whitebox_ladder_layer.draw.connect(_on_draw_whitebox_ladder_layer)
 	_cell_layer.add_child(_whitebox_ladder_layer)
+
+	_ladder_well_frame_layer = Node2D.new()
+	_ladder_well_frame_layer.name = "LadderWellFrameLayer"
+	_ladder_well_frame_layer.z_index = LADDER_WELL_FRAME_Z
+	_ladder_well_frame_layer.draw.connect(_on_draw_ladder_well_frames)
+	_cell_layer.add_child(_ladder_well_frame_layer)
 
 
 ## 结构块中心的短标签：默认隐藏，refresh_cells 按格子类型点亮。
@@ -2785,6 +2825,73 @@ func _compute_ladder_visual_layout() -> Dictionary:
 					"cells": run,
 				})
 	return layout
+
+
+## 全部「竖梯穿过楼板交界」条目（供渲染与自检）：cell 为交界楼板格（上层脚格），
+## 封实楼板（不在 open_floors）→ sealed=true / has_crossbeam=true；已拆开的 open_floors → sealed=false / 贯通空井。
+func get_ladder_well_crossings() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if _grid == null:
+		return out
+	var heads: Array[Vector2i] = []
+	for key: Variant in _grid.ladders.keys():
+		heads.append(key as Vector2i)
+	heads.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return a.y < b.y if a.y != b.y else a.x < b.x)
+	for head: Vector2i in heads:
+		var above: Vector2i = head + Vector2i.UP
+		if not _grid.is_in_bounds(above):
+			continue
+		if _grid.floor_cell(above) != above:
+			continue
+		if not _grid.has_cabin(above):
+			continue
+		var sealed: bool = not _grid.open_floors.has(above)
+		out.append({
+			"cell": above, "ladder_head": head, "sealed": sealed,
+			"open": not sealed, "has_crossbeam": sealed,
+		})
+	return out
+
+
+## 指定楼板交界格的视觉类型："sealed"（封实活板框+横梁）/ "open"（贯通空井边框）/ ""（非交界）。
+func get_ladder_well_frame_kind(cell: Vector2i) -> String:
+	for raw: Variant in get_ladder_well_crossings():
+		var entry: Dictionary = raw as Dictionary
+		if (entry["cell"] as Vector2i) == cell:
+			return "sealed" if bool(entry["sealed"]) else "open"
+	return ""
+
+
+func get_ladder_well_frame_layer_z() -> int:
+	return _ladder_well_frame_layer.z_index if _ladder_well_frame_layer != null and is_instance_valid(_ladder_well_frame_layer) else -1
+
+
+## 纯程序绘制梯井与楼板交界标识：封实楼板→焦墨描边木质活板框 + 横梁踏板；拆板→无横梁贯通空井边框。
+func _on_draw_ladder_well_frames() -> void:
+	if _ladder_well_frame_layer == null or _grid == null:
+		return
+	var cs: float = float(_grid.cell_size)
+	for raw: Variant in get_ladder_well_crossings():
+		var entry: Dictionary = raw as Dictionary
+		var cell: Vector2i = entry["cell"] as Vector2i
+		var box: Rect2 = _grid.cell_to_world_rect(cell)
+		if bool(entry["sealed"]):
+			var outer: Rect2 = box.grow(-5.0)
+			var inner: Rect2 = box.grow(-11.0)
+			_ladder_well_frame_layer.draw_rect(outer, LADDER_WELL_INK, true)
+			_ladder_well_frame_layer.draw_rect(outer.grow(-2.5), LADDER_WELL_WOOD, true)
+			_ladder_well_frame_layer.draw_rect(inner.grow(2.0), LADDER_WELL_INK, true)
+			_ladder_well_frame_layer.draw_rect(inner, LADDER_WELL_WOOD_LIGHT, true)
+			var mid_x: float = box.position.x + cs * 0.5
+			var step_h: float = maxf(cs * 0.11, 4.0)
+			var beam_y: float = inner.get_center().y - step_h * 0.5
+			_ladder_well_frame_layer.draw_rect(Rect2(inner.position.x + 2.0, beam_y, inner.size.x * 0.5 - 4.0, step_h), LADDER_WELL_INK, true)
+			_ladder_well_frame_layer.draw_rect(Rect2(mid_x + 2.0, beam_y, inner.size.x * 0.5 - 4.0, step_h), LADDER_WELL_INK, true)
+			_ladder_well_frame_layer.draw_line(Vector2(mid_x, inner.position.y), Vector2(mid_x, inner.end.y), LADDER_WELL_WOOD_LIGHT, 1.6, true)
+		else:
+			_ladder_well_frame_layer.draw_rect(box.grow(-3.0), LADDER_WELL_OPEN_EDGE, false, 2.6)
+			_ladder_well_frame_layer.draw_rect(box.grow(-7.0), LADDER_WELL_OPEN_EDGE, false, 1.4)
 
 
 ## F3 白盒模式下按合并后的整段通高矩形连续绘制梯子竖井（仅最顶层保留弯钩，中段/底段贯通）。

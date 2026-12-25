@@ -84,7 +84,7 @@ var _dd_day_concurrent_step: int = DEFAULT_DAY_CONCURRENT_STEP
 var _dd_max_rate_multiplier: float = DEFAULT_MAX_RATE_MULTIPLIER
 var _dd_max_concurrent_cap: int = DEFAULT_MAX_CONCURRENT_CAP
 var _night_day: int = 1
-var _night_deck_cell_count: int = DEFAULT_BASELINE_DECK_CELLS
+var _night_deck_cell_count: float = float(DEFAULT_BASELINE_DECK_CELLS)
 var _night_companion_count: int = 0
 var _current_pressure_profile: Dictionary = {}
 
@@ -951,9 +951,10 @@ func _load_dynamic_difficulty_config(config: Dictionary) -> void:
 
 
 ## 纯函数：计算「复合亚线性」夜间难度压力曲线参数（不修改内部状态）。
-func compute_night_pressure_profile(day: int, deck_cell_count: int, companion_count: int) -> Dictionary:
+## deck_cell_count 支持小数：3F 及以上甲板格按 ~0.60× 折算计权后传入。
+func compute_night_pressure_profile(day: int, deck_cell_count: float, companion_count: int) -> Dictionary:
 	var safe_day: int = maxi(day, 1)
-	var safe_cells: int = maxi(deck_cell_count, 0)
+	var safe_cells: float = maxf(float(deck_cell_count), 0.0)
 	var safe_companions: int = maxi(companion_count, 0)
 	var min_interval: float = minf(_base_spawn_interval, MIN_EFFECTIVE_SPAWN_INTERVAL_SEC)
 
@@ -970,8 +971,8 @@ func compute_night_pressure_profile(day: int, deck_cell_count: int, companion_co
 
 	var day_steps: int = maxi(safe_day - 1, 0)
 	var day_bonus: float = float(day_steps) * _dd_day_rate_bonus_per_day
-	var extra_cells: int = maxi(safe_cells - _dd_baseline_deck_cells, 0)
-	var deck_bonus: float = float(extra_cells) * _dd_deck_rate_bonus_per_extra_cell
+	var extra_cells: float = maxf(safe_cells - float(_dd_baseline_deck_cells), 0.0)
+	var deck_bonus: float = extra_cells * _dd_deck_rate_bonus_per_extra_cell
 	var companion_bonus: float = _lookup_companion_rate_bonus(safe_companions)
 
 	var raw_mult: float = 1.0 + day_bonus + deck_bonus + companion_bonus
@@ -979,7 +980,7 @@ func compute_night_pressure_profile(day: int, deck_cell_count: int, companion_co
 	var effective_interval: float = maxf(_base_spawn_interval / rate_multiplier, min_interval)
 
 	var comp_conc: int = int(ceil(float(safe_companions) / float(_dd_companion_concurrent_step))) if _dd_companion_concurrent_step > 0 else 0
-	var deck_conc: int = (extra_cells / _dd_deck_concurrent_extra_cells_step) if _dd_deck_concurrent_extra_cells_step > 0 else 0
+	var deck_conc: int = int(extra_cells / float(_dd_deck_concurrent_extra_cells_step)) if _dd_deck_concurrent_extra_cells_step > 0 else 0
 	var day_conc: int = (day_steps / _dd_day_concurrent_step) if _dd_day_concurrent_step > 0 else 0
 	var concurrent_bonus: int = comp_conc + deck_conc + day_conc
 	var active_cap: int = maxi(_dd_max_concurrent_cap, FINALE_ENDLESS_MAX_CONCURRENT_CAP) if _finale_or_endless_cap_active else _dd_max_concurrent_cap
@@ -1011,9 +1012,9 @@ func _lookup_companion_rate_bonus(companion_count: int) -> float:
 
 
 ## 注入入夜上下文（当前天数、船体甲板格数、在船同伴数）并应用有效刷怪间隔与并发上限。
-func configure_night_context(day: int, deck_cell_count: int, companion_count: int) -> Dictionary:
+func configure_night_context(day: int, deck_cell_count: float, companion_count: int) -> Dictionary:
 	_night_day = maxi(day, 1)
-	_night_deck_cell_count = maxi(deck_cell_count, 0)
+	_night_deck_cell_count = maxf(float(deck_cell_count), 0.0)
 	_night_companion_count = maxi(companion_count, 0)
 	_apply_night_pressure_profile()
 	if _running:
@@ -1139,7 +1140,7 @@ func _structural_leak_multiplier(cell: Vector2i) -> float:
 	return maxf(_ops.physics.get_support_hole_weight_multiplier(deck.index), 0.0)
 
 
-## 破洞候选行：底层甲板 + 配置开放的高层甲板（第 3 层及以上）。
+## 破洞候选行：底层甲板 + 配置开放的高层甲板（默认第 3 层及以上；与结构欠支门槛解耦）。
 func _candidate_leak_rows() -> Array[int]:
 	var rows: Array[int] = _leak_rows.duplicate()
 	if _ops == null or _ops.physics == null:
@@ -1147,9 +1148,9 @@ func _candidate_leak_rows() -> Array[int]:
 	var rules: Dictionary = _ops.physics.get_support_config()
 	if not bool(rules.get("upper_floor_leak_candidates", true)):
 		return rows
-	var exempt: int = _ops.physics.get_exempt_floor_count()
+	var min_deck: int = maxi(int(rules.get("upper_floor_leak_min_index", 2)), 0)
 	for deck: M2DeckOps.DeckInfo in _ops.get_decks():
-		if deck.index < exempt or _ops.get_built_columns(deck.index).is_empty():
+		if deck.index < min_deck or _ops.get_built_columns(deck.index).is_empty():
 			continue
 		if not rows.has(deck.floor_row):
 			rows.append(deck.floor_row)

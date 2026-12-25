@@ -16,7 +16,7 @@
 				{
 					"type": "forecast_has_chip",
 					"params": {
-						"chip": "periodic_hazard_burst"
+						"chip_type": "periodic_hazard_burst"
 					}
 				}
 			],
@@ -121,7 +121,7 @@
 				{
 					"type": "forecast_has_chip",
 					"params": {
-						"chip": "hazard_target_bias"
+						"chip_type": "hazard_target_bias"
 					}
 				}
 			],
@@ -229,7 +229,7 @@
 				{
 					"type": "forecast_has_chip",
 					"params": {
-						"chip": "hazard_target_bias"
+						"chip_type": "hazard_target_bias"
 					}
 				}
 			],

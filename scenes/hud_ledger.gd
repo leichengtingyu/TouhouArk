@@ -721,7 +721,7 @@ func _collect_rows() -> Array[Dictionary]:
 	var s_rules: Dictionary = physics.get_support_config() if physics != null else {}
 	var hw_text: String = "%.1f" % float(s_rules.get("undersupported_hole_weight", 2.0))
 	var leak_pct: int = roundi(float(s_rules.get("undersupported_leak_inflow_mult", 0.25)) * 100.0)
-	var row17_detail: String = "3 层起每列需正下层支撑；补建龙骨柱可保持结构稳固"
+	var row17_detail: String = "4 层及以上需龙骨柱承重；补建龙骨柱可保持结构稳固"
 	if not shortfall.is_empty():
 		var floor_names: PackedStringArray = PackedStringArray()
 		for sf: Variant in shortfall:
