@@ -1,0 +1,85 @@
+{
+  "version": "1",
+  "default_tier": "t1_raft",
+  "fallback_tier": "t2_wood",
+  "tiers": [
+    {
+      "id": "t1_raft",
+      "tier_index": 1,
+      "name": "漂流破木筏",
+      "unlock_rule": {
+        "min_cols": 0,
+        "min_floors": 0,
+        "min_crew": 0
+      },
+      "milestone_reward": {},
+      "textures": {
+        "bow": "res://assets/sprites/hull_tiers/t1_raft/hull_t1_raft_bow.png",
+        "stern": "res://assets/sprites/hull_tiers/t1_raft/hull_t1_raft_stern.png",
+        "roof_railing": "res://assets/sprites/hull_tiers/t1_raft/hull_t1_raft_railing.png",
+        "back_wall": "res://assets/sprites/hull_tiers/t1_raft/hull_t1_raft_wall.png",
+        "beam": "res://assets/sprites/hull_tiers/t1_raft/hull_t1_raft_floor_beam.png",
+        "bulkhead": "res://assets/sprites/hull_tiers/t1_raft/hull_t1_raft_bulkhead.png",
+        "ladder": "res://assets/sprites/hull_tiers/t1_raft/hull_t1_raft_ladder.png",
+        "window": "res://assets/sprites/hull_tiers/t1_raft/hull_t1_raft_window.png",
+        "breach": "res://assets/sprites/hull_tiers/t1_raft/hull_t1_raft_breach.png",
+        "broken_window": "res://assets/sprites/hull_tiers/t1_raft/hull_t1_raft_window_broken.png"
+      }
+    },
+    {
+      "id": "t2_wood",
+      "tier_index": 2,
+      "name": "浮世木船",
+      "unlock_rule": {
+        "min_cols": 6,
+        "min_floors": 2,
+        "min_crew": 3
+      },
+      "milestone_reward": {
+        "scrap": 12,
+        "hull_heal": 1,
+        "hull_full_bonus_scrap": 4
+      },
+      "textures": {
+        "bow": "res://assets/sprites/hull/hull_bow_ornament.png",
+        "stern": "res://assets/sprites/hull/hull_stern_ornament.png",
+        "roof_railing": "res://assets/sprites/hull/deck_railing_tile.png",
+        "back_wall": "res://assets/sprites/batch1/deck_floor.png",
+        "beam": "res://assets/sprites/batch1/deck_floor.png",
+        "bulkhead": "res://assets/sprites/batch3/bulkhead.png",
+        "ladder": "res://assets/sprites/batch1/ladder_mid.png",
+        "window": "res://assets/sprites/batch1/porthole_window.png",
+        "breach": "res://assets/sprites/hull/hull_breach_wave.png",
+        "broken_window": "res://assets/sprites/hull/porthole_broken_storm_framed.png"
+      }
+    },
+    {
+      "id": "t3_ironclad",
+      "tier_index": 3,
+      "name": "铁甲蒸汽堡垒",
+      "unlock_rule": {
+        "min_cols": 8,
+        "min_floors": 3,
+        "min_crew": 5
+      },
+      "milestone_reward": {
+        "scrap": 20,
+        "hull_heal": 1,
+        "hull_full_bonus_scrap": 6,
+        "spirit_jade": 1
+      },
+      "textures": {
+        "bow": "res://assets/sprites/hull_tiers/t3_ironclad/hull_t3_ironclad_bow.png",
+        "stern": "res://assets/sprites/hull_tiers/t3_ironclad/hull_t3_ironclad_stern.png",
+        "roof_railing": "res://assets/sprites/hull_tiers/t3_ironclad/hull_t3_ironclad_railing.png",
+        "back_wall": "res://assets/sprites/hull_tiers/t3_ironclad/hull_t3_ironclad_wall.png",
+        "beam": "res://assets/sprites/hull_tiers/t3_ironclad/hull_t3_ironclad_floor_beam.png",
+        "bulkhead": "res://assets/sprites/hull_tiers/t3_ironclad/hull_t3_ironclad_bulkhead.png",
+        "ladder": "res://assets/sprites/hull_tiers/t3_ironclad/hull_t3_ironclad_ladder.png",
+        "window": "res://assets/sprites/hull_tiers/t3_ironclad/hull_t3_ironclad_window.png",
+        "breach": "res://assets/sprites/hull_tiers/t3_ironclad/hull_t3_ironclad_breach.png",
+        "broken_window": "res://assets/sprites/hull_tiers/t3_ironclad/hull_t3_ironclad_window_broken.png"
+      }
+    }
+  ]
+}

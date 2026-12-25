@@ -19,6 +19,7 @@ var _mode := Label.new()
 var _weather_list := OptionButton.new()
 var _crew_list := OptionButton.new()
 var _event_list := OptionButton.new()
+var _hull_tier_list := OptionButton.new()
 var _pause: Button
 var _seed_input := LineEdit.new()
 var tool := Tool.NONE
@@ -86,6 +87,9 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	_pause = _button(_body, "暂停黑夜", _toggle_pause)
 	_dropdown(_weather_list, "下一夜天气")
 	_weather_list.item_selected.connect(_select_weather)
+	_dropdown(_hull_tier_list, "船体世代")
+	_fill_hull_tiers()
+	_hull_tier_list.item_selected.connect(_select_hull_tier)
 	row = _row()
 	_button(row, "分舱注水 +35%", toggle_tool.bind(Tool.WATER))
 	_button(row, "点击格触发破口", toggle_tool.bind(Tool.LEAK))
@@ -193,6 +197,28 @@ func refresh_catalogs() -> void:
 func _select_weather(index: int) -> void:
 	_host.select_next_weather(_weather_list.get_item_metadata(index))
 	_status.text = "下一夜 · " + _weather_list.get_item_text(index)
+
+
+func _fill_hull_tiers() -> void:
+	_hull_tier_list.clear()
+	_hull_tier_list.add_item("自动")
+	_hull_tier_list.set_item_metadata(0, "")
+	if _view == null or _view.hull_tiers == null:
+		return
+	for tier: Dictionary in _view.hull_tiers.get_all_tiers():
+		var tier_id: String = str(tier.get("id", ""))
+		var tier_idx: int = int(tier.get("tier_index", 0))
+		var tier_name: String = str(tier.get("name", tier_id))
+		_hull_tier_list.add_item("%d阶 %s" % [tier_idx, tier_name])
+		_hull_tier_list.set_item_metadata(_hull_tier_list.item_count - 1, tier_id)
+
+
+func _select_hull_tier(index: int) -> void:
+	if _view == null:
+		return
+	var tier_id: String = str(_hull_tier_list.get_item_metadata(index))
+	_view.set_hull_tier_override(tier_id)
+	_status.text = "船体世代 · " + _hull_tier_list.get_item_text(index)
 
 
 func _unlock() -> void:

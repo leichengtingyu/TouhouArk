@@ -308,7 +308,10 @@ func _test_dynamic_states() -> void:
 	_check("破洞漏水叠加 hull_leak_hole", _view.has_leak_art(LEAK_CELL))
 	var leak_sprite: Sprite2D = _view._art_leak_sprites.get(LEAK_CELL, null) as Sprite2D
 	_check("破洞贴图 Z = 14 (LEAK_DECAL)", leak_sprite != null and leak_sprite.z_index == Z_LAYER.LEAK_DECAL)
-	_check("破洞贴图用的是 hull_breach_wave", leak_sprite != null and leak_sprite.texture.resource_path.ends_with("hull_breach_wave.png"))
+	_check("破洞贴图用的是 hull_breach_wave", leak_sprite != null and (
+		leak_sprite.texture.resource_path.ends_with("hull_breach_wave.png")
+		or leak_sprite.texture.resource_path.ends_with("hull_t1_raft_breach.png")
+		or leak_sprite.texture.resource_path.ends_with("hull_t3_ironclad_breach.png")))
 
 	EventBus.hazard_spawned.emit(&"window_threat", CELL_WINDOW)
 	_check("外缘舷窗切成破损态", _view.is_cell_broken_window(CELL_WINDOW))

@@ -26,6 +26,9 @@ var bow: Vector2
 var stern: Vector2
 var bow_texture: Texture2D
 var stern_texture: Texture2D
+var _default_bow_texture: Texture2D
+var _default_stern_texture: Texture2D
+var _hull_tier_id: String = "t2_wood"
 var _camera: CameraRig
 var _grid: GridModel
 var keel_span: Vector2
@@ -70,11 +73,35 @@ func setup(camera: CameraRig, grid: GridModel, view: GridView, wood: Dictionary,
 	var slots := ConfigLoader.load_dict("res://data/art_manifest.json").get("hull_ornaments", {}) as Dictionary
 	bow_texture = _texture(slots.get("hull_bow_ornament", ""))
 	stern_texture = _texture(slots.get("hull_stern_ornament", ""))
+	_default_bow_texture = bow_texture
+	_default_stern_texture = stern_texture
 	_cache_hull_alpha(true, bow_texture)
 	_cache_hull_alpha(false, stern_texture)
 	EventBus.grid_changed.connect(refresh)
 	if view._art_backdrop != null:
 		view._art_backdrop.visibility_changed.connect(refresh)
+	refresh()
+
+
+## T1/T3 船头船尾源图朝向与原版 T2 相反（源图船头朝左、船尾朝右），绘制与轮廓采样均需水平镜像。
+func should_flip_ornaments() -> bool:
+	return _hull_tier_id != HullTierSystem.FALLBACK_TIER_ID
+
+
+## 按船体世代切换船头/船尾贴图：t2_wood 严格恢复原版外饰贴图。
+func apply_hull_tier(tier_id: String, tier_system: HullTierSystem) -> void:
+	_hull_tier_id = tier_id
+	if tier_id == HullTierSystem.FALLBACK_TIER_ID or tier_system == null:
+		bow_texture = _default_bow_texture
+		stern_texture = _default_stern_texture
+	else:
+		var new_bow: Texture2D = tier_system.get_texture(tier_id, "bow")
+		var new_stern: Texture2D = tier_system.get_texture(tier_id, "stern")
+		bow_texture = new_bow if new_bow != null else _default_bow_texture
+		stern_texture = new_stern if new_stern != null else _default_stern_texture
+	_hull_alpha_images.clear()
+	_cache_hull_alpha(true, bow_texture)
+	_cache_hull_alpha(false, stern_texture)
 	refresh()
 
 
@@ -115,7 +142,10 @@ func _cache_hull_alpha(is_bow: bool, texture: Texture2D) -> void:
 		return
 	var image: Image = texture.get_image()
 	if image != null and not image.is_empty():
-		_hull_alpha_images[is_bow] = image
+		var cached: Image = image.duplicate() as Image
+		if should_flip_ornaments():
+			cached.flip_x()
+		_hull_alpha_images[is_bow] = cached
 
 
 ## 外挂贴图按绘制高度等比换算的 1× 逻辑宽度；缺图回退到程序化木壳时沿用旧占位宽度。
@@ -200,6 +230,8 @@ func get_draft_mark_segments() -> Array[Dictionary]:
 
 
 func refresh() -> void:
+	if _view == null or _camera == null or _grid == null:
+		return
 	visible = not _view.is_art_whitebox_mode()
 	var bounds := _camera.compute_hull_world_bounds()
 	bow = bounds.end
@@ -242,8 +274,103 @@ func base_anchor(is_bow: bool) -> Vector2:
 	return Vector2(x, bow.y)
 
 
+## 1F 外凸侧窗下方斜角托架分世代配色（T2 严格保持原版 _wood 配色一像素不变）。
+func get_sill_palette(tier_id: String = "") -> Dictionary:
+	var target: String = tier_id if not tier_id.is_empty() else _hull_tier_id
+	match target:
+		"t1_raft":
+			return {
+				"outline": Color("#2B1D14"),
+				"main": Color("#6D543C"),
+				"highlight": Color("#997A58"),
+				"under": Color("#4E3A28"),
+				"nail": Color("#997A58"),
+			}
+		"t3_ironclad":
+			return {
+				"outline": Color("#1A1D21"),
+				"main": Color("#3F454C"),
+				"highlight": Color("#7C848E"),
+				"under": Color("#2B3036"),
+				"nail": Color("#7C848E"),
+			}
+		_:
+			var base_outline: Color = _wood.get("outline", Color("1c120d")) as Color
+			var base_shadow: Color = _wood.get("shadow", Color("3e2618")) as Color
+			var base_grain: Color = _wood.get("grain", Color("7a4f31")) as Color
+			var base_brass: Color = _wood.get("brass", Color("c99642")) as Color
+			return {
+				"outline": base_outline,
+				"main": base_shadow,
+				"highlight": base_grain,
+				"under": base_shadow,
+				"nail": base_brass.darkened(0.45),
+			}
+
+
+const T3_BOW_PEDESTAL_RECT := Rect2(-UNIT, -UNIT, UNIT, 36.0)
+const T3_BOW_STRUT_POINTS := [Vector2(-1, -96), Vector2(10, -76), Vector2(26, -54)]
+
+
+## 1F 侧窗托架绘制模式：t1_raft / t2_wood / t3_ironclad 均使用 L 形框 + 斜撑（T3 右舷加长斜撑并配背后承重基座）。
+func get_sill_mode(tier_id: String = "") -> String:
+	var target: String = tier_id if not tier_id.is_empty() else _hull_tier_id
+	return "t3_bow_pedestal_strut" if target == "t3_ironclad" else "l_frame_strut"
+
+
+func get_t3_bow_pedestal_rect() -> Rect2:
+	return T3_BOW_PEDESTAL_RECT
+
+
+func get_t3_strut_end_y(is_bow: bool) -> float:
+	if is_bow:
+		return (T3_BOW_STRUT_POINTS[2] as Vector2).y
+	return -71.0
+
+
+func _draw_t3_bow_pedestal(anchor: Vector2) -> void:
+	if _hull_tier_id != "t3_ironclad" or _grid == null:
+		return
+	var row := roundi(bow.y / _grid.cell_size) - 2
+	var cell_x := roundi(anchor.x / _grid.cell_size) - 1
+	if _grid.get_cell_type(Vector2i(cell_x, row)) != GridModel.CellType.WINDOW:
+		return
+	var pal: Dictionary = get_sill_palette("t3_ironclad")
+	var col_outline: Color = pal["outline"] as Color
+	var col_main: Color = pal["main"] as Color
+	var col_highlight: Color = pal["highlight"] as Color
+	var col_nail: Color = pal["nail"] as Color
+	var ped: Rect2 = T3_BOW_PEDESTAL_RECT
+	draw_set_transform(anchor, 0.0, Vector2.ONE * _scale)
+	# 焦墨外框 + 暗枪灰重甲主体，底端插入右舷船壳贴图背后以 100% 消除悬空缝。
+	draw_rect(ped, col_outline)
+	draw_rect(Rect2(ped.position.x + 2.0, ped.position.y, ped.size.x - 4.0, ped.size.y), col_main)
+	# 顶部接缝细高光线
+	draw_line(
+		Vector2(ped.position.x + 2.0, ped.position.y + 1.5),
+		Vector2(ped.end.x - 2.0, ped.position.y + 1.5),
+		col_highlight, 1.0, true
+	)
+	# 竖向加强筋
+	for rib_x: float in [-48.0, -32.0, -16.0]:
+		draw_line(Vector2(rib_x, ped.position.y + 2.0), Vector2(rib_x, ped.end.y), col_outline, 2.0, true)
+		draw_line(Vector2(rib_x + 1.2, ped.position.y + 2.0), Vector2(rib_x + 1.2, ped.end.y), col_highlight, 0.9, true)
+	# 顶部铆钉
+	for rx: float in [-56.0, -40.0, -24.0, -8.0]:
+		var rp := Vector2(rx, ped.position.y + 6.0)
+		draw_circle(rp, 1.8, col_outline)
+		draw_circle(rp, 0.9, col_nail)
+	draw_set_transform(Vector2.ZERO)
+
+
 func _draw_sills() -> void:
 	var row := roundi(bow.y / _grid.cell_size) - 2
+	var pal: Dictionary = get_sill_palette()
+	var col_outline: Color = pal["outline"] as Color
+	var col_main: Color = pal["main"] as Color
+	var col_highlight: Color = pal["highlight"] as Color
+	var col_under: Color = pal["under"] as Color
+	var col_nail: Color = pal["nail"] as Color
 	for is_bow: bool in [true, false]:
 		var anchor := base_anchor(is_bow)
 		var side := 1 if is_bow else -1
@@ -252,17 +379,18 @@ func _draw_sills() -> void:
 		if _grid.get_cell_type(Vector2i(x,row)) != GridModel.CellType.WINDOW:
 			continue
 		var frame := PackedVector2Array([Vector2(-65,-65),Vector2(-8,-65),Vector2(0,-70),Vector2(0,-122)])
-		var strut := PackedVector2Array([Vector2(-1,-96),Vector2(8,-81),Vector2(26,-71)])
+		var extend_t3_bow: bool = _hull_tier_id == "t3_ironclad" and is_bow
+		var strut := PackedVector2Array(T3_BOW_STRUT_POINTS) if extend_t3_bow else PackedVector2Array([Vector2(-1,-96),Vector2(8,-81),Vector2(26,-71)])
 		for edge in [frame, strut]:
-			sill.draw_polyline(edge, _wood.outline, 6, true)
-			sill.draw_polyline(edge, _wood.shadow, 4, true)
-			sill.draw_polyline(edge, _wood.grain, 1, true)
-		# 暗木细线替代原橙红漆线，避免与高清朱红舷缘形成双重红条。
-		sill.draw_polyline([Vector2(-64,-61),Vector2(-8,-61),Vector2(25,-68)], _wood.shadow, 1.4, true)
-		var nail: Color = (_wood.brass as Color).darkened(0.45)
+			sill.draw_polyline(edge, col_outline, 6, true)
+			sill.draw_polyline(edge, col_main, 4, true)
+			sill.draw_polyline(edge, col_highlight, 1, true)
+		# 暗木/铁板细线替代原橙红漆线，避免与高清朱红舷缘形成双重红条。
+		var under_end_y: float = -52.0 if extend_t3_bow else -68.0
+		sill.draw_polyline([Vector2(-64,-61),Vector2(-8,-61),Vector2(25, under_end_y)], col_under, 1.4, true)
 		for p in [Vector2(-53,-65),Vector2(-7,-66),Vector2(0,-92),Vector2(0,-116)]:
-			sill.draw_circle(p, 2.4, _wood.outline)
-			sill.draw_circle(p, 1.2, nail)
+			sill.draw_circle(p, 2.4, col_outline)
+			sill.draw_circle(p, 1.2, col_nail)
 
 
 func _stroke(points: PackedVector2Array, color: Color, width: float) -> void:
@@ -326,11 +454,25 @@ func _ornament_origin(is_bow: bool, anchor: Vector2) -> Vector2:
 	return anchor + Vector2(0.0 if is_bow else STERN_INNER_TUCK_PX * _scale, 0.0)
 
 
-## 船首/船尾外饰贴图当前世界绘制矩形（自检用）。
+## 船首/船尾外饰贴图当前世界绘制矩形（自检用；无论是否水平翻转，包围盒严格重合）。
 func get_hull_ornament_draw_rect(is_bow: bool) -> Rect2:
 	var origin: Vector2 = _ornament_origin(is_bow, base_anchor(is_bow))
 	var local: Rect2 = _ornament_local_rect(is_bow)
 	return Rect2(origin + local.position * _scale, local.size * _scale)
+
+
+## 返回实际绘制变换后的世界包围盒（用于测试校验翻转不会导致贴图偏飞出船舱）。
+func get_rendered_ornament_world_rect(is_bow: bool) -> Rect2:
+	var origin: Vector2 = _ornament_origin(is_bow, base_anchor(is_bow))
+	var local: Rect2 = _ornament_local_rect(is_bow)
+	if should_flip_ornaments():
+		var center: Vector2 = origin + (local.position + local.size * 0.5) * _scale
+		var xform := Transform2D(0.0, Vector2(-_scale, _scale), 0.0, center)
+		var r := Rect2(-local.size * 0.5, local.size)
+		var p0: Vector2 = xform * r.position
+		var p1: Vector2 = xform * r.end
+		return Rect2(Vector2(minf(p0.x, p1.x), minf(p0.y, p1.y)), Vector2(absf(p1.x - p0.x), absf(p1.y - p0.y)))
+	return get_hull_ornament_draw_rect(is_bow)
 
 
 func _draw() -> void:
@@ -338,11 +480,22 @@ func _draw() -> void:
 		return
 	for is_bow: bool in [true, false]:
 		var anchor := _ornament_origin(is_bow, base_anchor(is_bow))
+		if is_bow:
+			_draw_t3_bow_pedestal(anchor)
 		var texture := bow_texture if is_bow else stern_texture
 		if texture != null:
 			# 两张 PNG 均按屏幕朝向绘制，底缘落在龙骨底缘；船尾内侧贴进外墙立柱背后。
-			draw_set_transform(anchor, 0.0, Vector2.ONE * _scale)
-			draw_texture_rect(texture, _ornament_local_rect(is_bow), false)
+			# T1/T3 源图朝向与 T2 相反：以 rect 中心为枢轴原地水平镜像，包围盒与原 rect 100% 重合。
+			var rect: Rect2 = _ornament_local_rect(is_bow)
+			if should_flip_ornaments():
+				var center: Vector2 = anchor + (rect.position + rect.size * 0.5) * _scale
+				draw_set_transform(center, 0.0, Vector2(-_scale, _scale))
+				draw_texture_rect(texture, Rect2(-rect.size * 0.5, rect.size), false)
+			else:
+				draw_set_transform(anchor, 0.0, Vector2.ONE * _scale)
+				draw_texture_rect(texture, rect, false)
+			draw_set_transform(Vector2.ZERO)
 		else:
 			draw_set_transform(anchor, 0.0, Vector2(1 if is_bow else -1, 1) * _scale)
 			_side(is_bow)
+			draw_set_transform(Vector2.ZERO)

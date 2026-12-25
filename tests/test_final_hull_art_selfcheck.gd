@@ -52,7 +52,7 @@ func _test_structure() -> void:
 		_check(_view.get_cell_art_key(cell) == GridView.ART_WINDOW_KEY and not _view.has_cabin_wall_art(cell), "glass has no backing board")
 		_check(_view.has_wall_pillar_at(cell) and not _view.has_floor_beam_at(cell), "edge post without a false floor")
 	_check(_grid.is_air_cell(LEFT + Vector2i.LEFT) and _grid.is_air_cell(RIGHT + Vector2i.RIGHT), "no upper outboard cells")
-	var texture: Texture2D = _view._art_cell_sprites[LEFT].texture
+	var texture: Texture2D = _view.hull_tiers.get_texture("t2_wood", "window")
 	var glass := texture.get_image()
 	var has_translucency := false
 	for y in range(28, 100):

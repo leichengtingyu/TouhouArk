@@ -1,6 +1,8 @@
 class_name GridView
 extends Node2D
 const NightMix = preload("res://core/night_mix.gd")
+
+signal hull_tier_changed(new_tier_id: String, new_tier_name: String, old_tier_id: String, is_upgrade: bool)
 ## 网格的可视化层：把 GridModel 的格子类型、平台覆盖与占格数据画成色块与贴图。
 ##
 ## 职责边界：
@@ -158,6 +160,13 @@ const ART_CABIN_WALL_Z := Z_LAYER.CABIN_WALL
 const ART_LEAK_HOLE_Z := Z_LAYER.LEAK_DECAL
 const VIEWPORT_BOTTOM_MARGIN := 24.0
 var edges: CabinEdgesView
+var hull_tiers: HullTierSystem = HullTierSystem.new()
+var _current_hull_tier_id: String = ""
+var _current_hull_tier_index: int = 0
+var _current_hull_tier_name: String = ""
+var _default_hull_art_entries: Dictionary = {}
+var _tier_beam_texture: Texture2D = null
+var _hull_tier_listeners: Array[Node] = []
 
 const ART_DEBUG_KEYS: Array[int] = [
 	KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6,
@@ -183,6 +192,9 @@ const ART_PILLAR_INK_COLOR: Color = Color(0.09, 0.06, 0.04, 0.92)
 const ART_PILLAR_WOOD_COLOR: Color = Color(0.21, 0.13, 0.08, 0.96)
 const ART_PILLAR_HIGHLIGHT_COLOR: Color = Color(0.46, 0.33, 0.21, 0.85)
 const ART_LADDER_FLAT_TOP_TRIM_PX: float = 6.0
+const ART_WINDOW_SCALE_T1: float = 0.75
+const ART_WINDOW_SCALE_T3: float = 0.66
+const ART_WINDOW_BACK_Z: int = Z_LAYER.CABIN_WALL - 1
 
 var _grid: GridModel = null
 ## M2 甲板算算法（可选）：按列独立判定船体内部。未接入时退回行包络判定，M1 行为不变。
@@ -314,6 +326,9 @@ var _art_seam_layer: Node2D = null
 var _art_beam_layer: Node2D = null
 var _art_platform_beam_layer: Node2D = null
 var _art_pillar_layer: Node2D = null
+var _art_window_back_layer: Node2D = null
+var _art_window_back_entries: Array[Dictionary] = []
+var _art_window_back_cells: Dictionary = {}
 var _art_seam_rects: Array[Rect2] = []
 var _art_seam_cells: Dictionary = {}
 var _art_floor_beam_entries: Array[Dictionary] = []
@@ -341,6 +356,8 @@ func setup(grid: GridModel) -> void:
 	_art_layer.name = "ArtLayer"
 	add_child(_art_layer)
 	_load_art_manifest()
+	_backup_default_hull_art_entries()
+	_apply_hull_tier_internal(false, true)
 	_setup_backdrop()
 	_setup_readability_layers()
 
@@ -439,6 +456,8 @@ func bind_deck_ops(ops: M2DeckOps) -> void:
 		edges = CabinEdgesView.new()
 		add_child(edges)
 		edges.setup(_grid, slots, _art_entries)
+		if not _current_hull_tier_id.is_empty() and edges.has_method("apply_hull_tier"):
+			edges.apply_hull_tier(_current_hull_tier_id, hull_tiers)
 
 
 ## 显式绑定玩家节点（可选；未调用时从同父节点自动查找）。
@@ -474,6 +493,7 @@ func _sync_crew_whitebox() -> void:
 func refresh_cells() -> void:
 	if _grid == null:
 		return
+	_apply_hull_tier_internal(true, false)
 	# 旧船可能比当前配置多一层，按恢复后的真实网格更新绘制范围。
 	if _cell_bounds != _grid.get_full_bounds():
 		for child in _cell_layer.get_children():
@@ -3201,11 +3221,17 @@ func _place_cell_sprite(sprite: Sprite2D, key: String, cell: Vector2i, flat_top:
 	_place_art_sprite(sprite, key, _rect_anchor_point(anchor, rect))
 	sprite.z_index = Z_LAYER.STRUCTURE_BACK if key in [ART_LADDER_TOP_KEY, ART_LADDER_MID_KEY, ART_LADDER_BOTTOM_KEY, ART_PLATFORM_KEY] else Z_LAYER.CABIN_WALL
 	if flat_top and sprite.texture != null:
-		var tex_size: Vector2 = sprite.texture.get_size()
-		var trim: float = minf(ART_LADDER_FLAT_TOP_TRIM_PX, tex_size.y * 0.25)
+		var base_rect: Rect2 = entry["region_rect"] as Rect2 if entry.has("region_rect") else Rect2(Vector2.ZERO, sprite.texture.get_size())
+		var trim: float = minf(ART_LADDER_FLAT_TOP_TRIM_PX, base_rect.size.y * 0.25)
 		sprite.region_enabled = true
-		sprite.region_rect = Rect2(0.0, trim, tex_size.x, tex_size.y - trim)
-		var clipped_size: Vector2 = Vector2(tex_size.x, tex_size.y - trim) * sprite.scale
+		sprite.region_rect = Rect2(base_rect.position.x, base_rect.position.y + trim, base_rect.size.x, base_rect.size.y - trim)
+		var clipped_size: Vector2 = Vector2(base_rect.size.x, base_rect.size.y - trim) * sprite.scale
+		sprite.position = _rect_anchor_point(anchor, rect) - _anchor_offset(anchor, clipped_size)
+	elif entry.has("region_rect"):
+		var r: Rect2 = entry["region_rect"] as Rect2
+		sprite.region_enabled = true
+		sprite.region_rect = r
+		var clipped_size: Vector2 = r.size * sprite.scale
 		sprite.position = _rect_anchor_point(anchor, rect) - _anchor_offset(anchor, clipped_size)
 	else:
 		sprite.region_enabled = false
@@ -3782,12 +3808,18 @@ func _setup_readability_layers() -> void:
 	_art_pillar_layer.z_index = ART_WALL_PILLAR_Z
 	_art_pillar_layer.draw.connect(_on_draw_pillar_layer)
 	_art_layer.add_child(_art_pillar_layer)
+
+	_art_window_back_layer = Node2D.new()
+	_art_window_back_layer.name = "ArtWindowBackLayer"
+	_art_window_back_layer.z_index = ART_WINDOW_BACK_Z
+	_art_window_back_layer.draw.connect(_on_draw_window_back_layer)
+	_art_layer.add_child(_art_window_back_layer)
 	_update_readability_visibility()
 
 
 func _update_readability_visibility() -> void:
 	var shown: bool = not _art_whitebox and not _art_entries.is_empty()
-	for layer: Node2D in [_art_seam_layer, _art_beam_layer, _art_platform_beam_layer, _art_pillar_layer]:
+	for layer: Node2D in [_art_seam_layer, _art_beam_layer, _art_platform_beam_layer, _art_pillar_layer, _art_window_back_layer]:
 		if layer != null and is_instance_valid(layer):
 			layer.visible = shown
 
@@ -3802,15 +3834,28 @@ func _refresh_readability_overlays() -> void:
 	_art_platform_beam_cells.clear()
 	_art_wall_pillar_entries.clear()
 	_art_wall_pillar_cells.clear()
+	_art_window_back_entries.clear()
+	_art_window_back_cells.clear()
 
 	if _grid == null:
 		return
 
 	var cell_size: float = float(_grid.cell_size)
+	var use_window_back: bool = _current_hull_tier_id != HullTierSystem.FALLBACK_TIER_ID and not _current_hull_tier_id.is_empty()
 	for y: int in range(-_grid.top_extent, _grid.height):
 		for x: int in range(_grid.width):
 			var cell: Vector2i = Vector2i(x, y)
 			var cell_type: int = _grid.get_cell_type(cell)
+			if use_window_back and _is_renderable_exterior_window(cell):
+				var is_outboard_1f: bool = cell_type == GridModel.CellType.WINDOW and not _has_inset_window(cell)
+				var win_rect: Rect2 = Rect2(float(x) * cell_size, float(y) * cell_size, cell_size, cell_size)
+				var back_entry: Dictionary = {
+					"cell": cell,
+					"rect": win_rect,
+					"outboard": is_outboard_1f,
+				}
+				_art_window_back_entries.append(back_entry)
+				_art_window_back_cells[cell] = back_entry
 
 			# 1. 弱化非楼板的室内垂直贯通暗缝（消除"假二层"错觉）。
 			if _should_soften_bottom_seam(cell):
@@ -3872,7 +3917,7 @@ func _refresh_readability_overlays() -> void:
 					_record_wall_pillar(cell, "exterior_right", ext_right)
 
 	_update_readability_visibility()
-	for layer: Node2D in [_art_seam_layer, _art_beam_layer, _art_platform_beam_layer, _art_pillar_layer]:
+	for layer: Node2D in [_art_seam_layer, _art_beam_layer, _art_platform_beam_layer, _art_pillar_layer, _art_window_back_layer]:
 		if layer != null and is_instance_valid(layer):
 			layer.queue_redraw()
 
@@ -3925,17 +3970,25 @@ func _on_draw_seam_layer() -> void:
 func _on_draw_beam_layer() -> void:
 	if _art_beam_layer == null:
 		return
+	var use_tier_beam: bool = _current_hull_tier_id != HullTierSystem.FALLBACK_TIER_ID and _tier_beam_texture != null
 	for entry: Dictionary in _art_floor_beam_entries:
 		var rect: Rect2 = entry["rect"]
 		var ladder_gap: bool = bool(entry.get("ladder_gap", false))
 		if not ladder_gap:
-			_draw_timber_beam(_art_beam_layer, rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
+			if use_tier_beam:
+				_art_beam_layer.draw_texture_rect(_tier_beam_texture, rect.grow_individual(0.0, 2.0, 0.0, 2.5), false)
+			else:
+				_draw_timber_beam(_art_beam_layer, rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
 		else:
 			var side_w: float = minf(rect.size.x * 0.18, 12.0)
 			var left_rect: Rect2 = Rect2(rect.position, Vector2(side_w, rect.size.y))
 			var right_rect: Rect2 = Rect2(Vector2(rect.end.x - side_w, rect.position.y), Vector2(side_w, rect.size.y))
-			_draw_timber_beam(_art_beam_layer, left_rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
-			_draw_timber_beam(_art_beam_layer, right_rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
+			if use_tier_beam:
+				_art_beam_layer.draw_texture_rect(_tier_beam_texture, left_rect.grow_individual(0.0, 2.0, 0.0, 2.5), false)
+				_art_beam_layer.draw_texture_rect(_tier_beam_texture, right_rect.grow_individual(0.0, 2.0, 0.0, 2.5), false)
+			else:
+				_draw_timber_beam(_art_beam_layer, left_rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
+				_draw_timber_beam(_art_beam_layer, right_rect, ART_BEAM_FILL_COLOR, ART_BEAM_HIGHLIGHT_COLOR)
 
 
 func _on_draw_platform_beam_layer() -> void:
@@ -3993,6 +4046,266 @@ func has_floor_beam_at(cell: Vector2i) -> bool:
 ## 某一格是否绘制了高架平台踏面横梁（自检用）。
 func has_platform_beam_at(cell: Vector2i) -> bool:
 	return _art_platform_beam_cells.has(cell)
+
+
+# —— 船体三世代视觉演进（26a）——
+
+func get_hull_tier_system() -> HullTierSystem:
+	return hull_tiers
+
+
+func get_hull_tier_id() -> String:
+	return _current_hull_tier_id
+
+
+func get_hull_tier_name() -> String:
+	return _current_hull_tier_name
+
+
+func get_hull_tier_texture_for_key(key: String) -> Texture2D:
+	if _art_entries.has(key):
+		return (_art_entries[key] as Dictionary).get("texture", null) as Texture2D
+	return null
+
+
+func bind_hull_tier_listener(listener: Node) -> void:
+	if listener == null or not is_instance_valid(listener):
+		return
+	if not _hull_tier_listeners.has(listener):
+		_hull_tier_listeners.append(listener)
+	if not _current_hull_tier_id.is_empty() and listener.has_method("apply_hull_tier"):
+		listener.call("apply_hull_tier", _current_hull_tier_id, hull_tiers)
+
+
+func set_hull_tier_override(tier_id: String) -> void:
+	hull_tiers.set_debug_override(tier_id)
+	_apply_hull_tier_internal(false, true)
+	refresh_cells()
+	_refresh_leak_overlays_tier()
+
+
+func refresh_hull_tier(allow_upgrade_notice: bool = false, force_apply: bool = false) -> bool:
+	var changed: bool = _apply_hull_tier_internal(allow_upgrade_notice, force_apply)
+	if changed or force_apply:
+		refresh_cells()
+		_refresh_leak_overlays_tier()
+	return changed
+
+
+func get_window_scale_factor(tier_id: String = "") -> float:
+	var target: String = tier_id if not tier_id.is_empty() else _current_hull_tier_id
+	match target:
+		"t1_raft":
+			return ART_WINDOW_SCALE_T1
+		"t3_ironclad":
+			return ART_WINDOW_SCALE_T3
+		_:
+			return 1.0
+
+
+func has_window_backing_at(cell: Vector2i) -> bool:
+	return _art_window_back_cells.has(cell)
+
+
+func get_window_backing_cells() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for key: Variant in _art_window_back_cells.keys():
+		result.append(key as Vector2i)
+	return result
+
+
+func _on_draw_window_back_layer() -> void:
+	if _art_window_back_layer == null or _art_window_back_entries.is_empty():
+		return
+	if _current_hull_tier_id == HullTierSystem.FALLBACK_TIER_ID:
+		return
+	var wall_entry: Dictionary = _art_entries.get(ART_DECK_FLOOR_KEY, {}) as Dictionary
+	var wall_tex: Texture2D = wall_entry.get("texture", null) as Texture2D
+	var wall_region: Rect2 = wall_entry.get("region_rect", Rect2()) as Rect2
+	var has_region: bool = wall_entry.has("region_rect") and wall_region.size.x > 0.0 and wall_region.size.y > 0.0
+	for entry: Dictionary in _art_window_back_entries:
+		var rect: Rect2 = entry["rect"] as Rect2
+		var outboard: bool = bool(entry.get("outboard", false))
+		# 1) 铺满当前世代背墙底板（裁去边缘噪点，严丝合缝）。
+		if wall_tex != null:
+			if has_region:
+				_art_window_back_layer.draw_texture_rect_region(wall_tex, rect, wall_region)
+			else:
+				_art_window_back_layer.draw_texture_rect(wall_tex, rect, false)
+		# 2) 1F 船头/船尾外凸侧窗补齐对应世代简洁外框。
+		if outboard:
+			if _current_hull_tier_id == "t1_raft":
+				var outer_col := Color("#2B1D14")
+				var wood_col := Color("#6D543C")
+				var hi_col := Color("#997A58")
+				_art_window_back_layer.draw_rect(rect.grow(-0.5), outer_col, false, 3.0)
+				_art_window_back_layer.draw_rect(rect.grow(-2.5), wood_col, false, 2.0)
+				_art_window_back_layer.draw_rect(rect.grow(-3.8), hi_col, false, 0.8)
+				for corner: Vector2 in [
+					Vector2(rect.position.x + 5.0, rect.position.y + 5.0),
+					Vector2(rect.end.x - 5.0, rect.position.y + 5.0),
+					Vector2(rect.position.x + 5.0, rect.end.y - 5.0),
+					Vector2(rect.end.x - 5.0, rect.end.y - 5.0),
+				]:
+					_art_window_back_layer.draw_circle(corner, 2.0, outer_col)
+					_art_window_back_layer.draw_circle(corner, 1.0, hi_col)
+			elif _current_hull_tier_id == "t3_ironclad":
+				var ink_col := Color("#1A1D21")
+				var iron_col := Color("#3F454C")
+				var rivet_col := Color("#7C848E")
+				_art_window_back_layer.draw_rect(rect.grow(-0.5), ink_col, false, 3.2)
+				_art_window_back_layer.draw_rect(rect.grow(-2.5), iron_col, false, 2.2)
+				_art_window_back_layer.draw_rect(rect.grow(-4.0), Color(0.486, 0.518, 0.557, 0.55), false, 0.9)
+				for corner: Vector2 in [
+					Vector2(rect.position.x + 5.0, rect.position.y + 5.0),
+					Vector2(rect.end.x - 5.0, rect.position.y + 5.0),
+					Vector2(rect.position.x + 5.0, rect.end.y - 5.0),
+					Vector2(rect.end.x - 5.0, rect.end.y - 5.0),
+				]:
+					_art_window_back_layer.draw_circle(corner, 2.2, ink_col)
+					_art_window_back_layer.draw_circle(corner, 1.1, rivet_col)
+
+
+func _backup_default_hull_art_entries() -> void:
+	_default_hull_art_entries.clear()
+	for key: String in [
+		ART_DECK_FLOOR_KEY,
+		ART_LADDER_TOP_KEY,
+		ART_LADDER_MID_KEY,
+		ART_LADDER_BOTTOM_KEY,
+		ART_WINDOW_KEY,
+		ART_BROKEN_WINDOW_KEY,
+		ART_LEAK_HOLE_KEY,
+	]:
+		if _art_entries.has(key):
+			_default_hull_art_entries[key] = (_art_entries[key] as Dictionary).duplicate(true)
+
+
+func _apply_hull_tier_internal(allow_upgrade_notice: bool, force_apply: bool = false) -> bool:
+	var info: Dictionary = hull_tiers.evaluate_tier(_grid)
+	if info.is_empty():
+		return false
+	var new_id: String = str(info.get("id", HullTierSystem.FALLBACK_TIER_ID))
+	var new_index: int = int(info.get("tier_index", 2))
+	var new_name: String = str(info.get("name", new_id))
+	var is_override: bool = bool(info.get("is_override", false))
+	var changed: bool = new_id != _current_hull_tier_id
+	if not changed and not force_apply:
+		return false
+	var old_id: String = _current_hull_tier_id
+	var old_index: int = _current_hull_tier_index
+	_current_hull_tier_id = new_id
+	_current_hull_tier_index = new_index
+	_current_hull_tier_name = new_name
+
+	# 1) 恢复 T2 默认或应用 T1/T3 槽位贴图。
+	if new_id == HullTierSystem.FALLBACK_TIER_ID:
+		for key: String in _default_hull_art_entries.keys():
+			_art_entries[key] = (_default_hull_art_entries[key] as Dictionary).duplicate(true)
+		_tier_beam_texture = null
+	else:
+		var cs: float = float(_grid.cell_size) if _grid != null else 64.0
+		var win_scale: float = get_window_scale_factor(new_id)
+		_override_tier_wall_entry(ART_DECK_FLOOR_KEY, hull_tiers.get_texture(new_id, "back_wall"), cs)
+		_override_tier_window_entry(ART_WINDOW_KEY, hull_tiers.get_texture(new_id, "window"), cs, win_scale)
+		_override_tier_window_entry(ART_BROKEN_WINDOW_KEY, hull_tiers.get_texture(new_id, "broken_window"), cs, win_scale)
+		_override_tier_art_entry(ART_LEAK_HOLE_KEY, hull_tiers.get_texture(new_id, "breach"), cs)
+		var ladder_tex: Texture2D = hull_tiers.get_texture(new_id, "ladder")
+		_override_tier_ladder_entry(ART_LADDER_TOP_KEY, ladder_tex, cs, 0.0)
+		_override_tier_ladder_entry(ART_LADDER_MID_KEY, ladder_tex, cs, 0.25)
+		_override_tier_ladder_entry(ART_LADDER_BOTTOM_KEY, ladder_tex, cs, 0.5)
+		_tier_beam_texture = hull_tiers.get_texture(new_id, "beam")
+
+	# 2) 通知外部子视图（隔墙、屋顶护栏、船头/船尾）。
+	if edges != null and is_instance_valid(edges) and edges.has_method("apply_hull_tier"):
+		edges.apply_hull_tier(new_id, hull_tiers)
+	for listener: Node in _hull_tier_listeners:
+		if is_instance_valid(listener) and listener.has_method("apply_hull_tier"):
+			listener.call("apply_hull_tier", new_id, hull_tiers)
+
+	if _art_beam_layer != null and is_instance_valid(_art_beam_layer):
+		_art_beam_layer.queue_redraw()
+	if _art_window_back_layer != null and is_instance_valid(_art_window_back_layer):
+		_art_window_back_layer.queue_redraw()
+	_refresh_leak_overlays_tier()
+
+	if changed:
+		var is_upgrade: bool = allow_upgrade_notice and not is_override and old_index > 0 and new_index > old_index
+		hull_tier_changed.emit(new_id, new_name, old_id, is_upgrade)
+	return changed
+
+
+func _override_tier_wall_entry(key: String, texture: Texture2D, cell_size: float) -> void:
+	if texture == null or not _default_hull_art_entries.has(key):
+		return
+	var entry: Dictionary = (_default_hull_art_entries[key] as Dictionary).duplicate(true)
+	entry["texture"] = texture
+	var tex_size: Vector2 = texture.get_size()
+	if tex_size.x > 0.0 and tex_size.y > 0.0:
+		# 裁去源图四周 4px 边缘暗角/亮边并叠加 1px 微量搭接，消除相邻舱壁间的竖向亮缝。
+		var inset: float = minf(4.0, minf(tex_size.x, tex_size.y) * 0.1)
+		var crop_size: Vector2 = tex_size - Vector2(inset * 2.0, inset * 2.0)
+		entry["region_rect"] = Rect2(Vector2(inset, inset), crop_size)
+		var bleed: float = 1.0
+		entry["scale"] = Vector2((cell_size + bleed) / crop_size.x, (cell_size + bleed) / crop_size.y)
+	_art_entries[key] = entry
+
+
+func _override_tier_art_entry(key: String, texture: Texture2D, cell_size: float) -> void:
+	if texture == null or not _default_hull_art_entries.has(key):
+		return
+	var entry: Dictionary = (_default_hull_art_entries[key] as Dictionary).duplicate(true)
+	entry["texture"] = texture
+	var tex_size: Vector2 = texture.get_size()
+	if tex_size.x > 0.0 and tex_size.y > 0.0:
+		entry["scale"] = Vector2(cell_size / tex_size.x, cell_size / tex_size.y)
+	entry.erase("region_rect")
+	_art_entries[key] = entry
+
+
+func _override_tier_window_entry(key: String, texture: Texture2D, cell_size: float, scale_factor: float) -> void:
+	if texture == null or not _default_hull_art_entries.has(key):
+		return
+	var entry: Dictionary = (_default_hull_art_entries[key] as Dictionary).duplicate(true)
+	entry["texture"] = texture
+	entry["anchor"] = "center"
+	var tex_size: Vector2 = texture.get_size()
+	if tex_size.x > 0.0 and tex_size.y > 0.0:
+		var target_px: float = cell_size * scale_factor
+		entry["scale"] = Vector2(target_px / tex_size.x, target_px / tex_size.y)
+	entry.erase("region_rect")
+	_art_entries[key] = entry
+
+
+func _override_tier_ladder_entry(key: String, texture: Texture2D, cell_size: float, y_ratio: float) -> void:
+	if texture == null or not _default_hull_art_entries.has(key):
+		return
+	var entry: Dictionary = (_default_hull_art_entries[key] as Dictionary).duplicate(true)
+	entry["texture"] = texture
+	var tex_size: Vector2 = texture.get_size()
+	if tex_size.x > 0.0 and tex_size.y > 0.0:
+		if tex_size.y > tex_size.x * 1.1:
+			var crop_h: float = tex_size.x
+			var crop_y: float = clampf(tex_size.y * y_ratio, 0.0, maxf(tex_size.y - crop_h, 0.0))
+			entry["region_rect"] = Rect2(0.0, crop_y, tex_size.x, crop_h)
+			var s: float = cell_size / tex_size.x
+			entry["scale"] = Vector2(s, s)
+		else:
+			entry["scale"] = Vector2(cell_size / tex_size.x, cell_size / tex_size.y)
+			entry.erase("region_rect")
+	_art_entries[key] = entry
+
+
+func _refresh_leak_overlays_tier() -> void:
+	if not _art_entries.has(ART_LEAK_HOLE_KEY):
+		return
+	for raw_cell: Variant in _art_leak_sprites.keys():
+		var cell: Vector2i = raw_cell as Vector2i
+		var sprite: Sprite2D = _art_leak_sprites[raw_cell] as Sprite2D
+		if is_instance_valid(sprite):
+			_place_cell_sprite(sprite, ART_LEAK_HOLE_KEY, cell)
+			sprite.z_index = maxi(ART_LEAK_HOLE_Z, Z_LAYER.FURNITURE + 1)
+			sprite.visible = not _art_whitebox
 
 
 ## 某一格是否绘制了室内非楼板暗缝柔化层（自检用）。

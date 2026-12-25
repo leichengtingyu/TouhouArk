@@ -118,6 +118,8 @@ static func _valid_day_state(state: Dictionary, meta: Dictionary) -> bool:
 		return false
 	if not _valid_grid_optional_fields(state.ship.grid):
 		return false
+	if not _valid_hull_tier_optional_state(state):
+		return false
 	var grid: Dictionary = state.ship.grid
 	if not _integer_in_range(grid.get("width"), GridModel.MIN_DIMENSION, GridModel.MAX_DIMENSION):
 		return false
@@ -248,3 +250,26 @@ static func _non_negative_integer(value: Variant) -> bool:
 
 static func _integer_number(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and value == floor(value)
+
+
+static func _valid_hull_tier_optional_state(state: Dictionary) -> bool:
+	if not state.has("hull_tier_state"):
+		return true
+	var raw: Variant = state.get("hull_tier_state")
+	if not raw is Dictionary:
+		return false
+	var hts: Dictionary = raw as Dictionary
+	if hts.has("unlocked_tier_index") and not _integer_in_range(hts.get("unlocked_tier_index"), 1, 3):
+		return false
+	if hts.has("visual_tier_id"):
+		var vid: Variant = hts.get("visual_tier_id")
+		if not vid is String or (vid as String).strip_edges().is_empty():
+			return false
+	if hts.has("claimed_milestone_tiers"):
+		var claimed: Variant = hts.get("claimed_milestone_tiers")
+		if not claimed is Array:
+			return false
+		for item: Variant in claimed as Array:
+			if not item is String or (item as String).strip_edges().is_empty():
+				return false
+	return true

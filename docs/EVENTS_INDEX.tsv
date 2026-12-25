@@ -157,7 +157,7 @@ salvage_broken_bamboo_raft_jar	飘荡的破损竹筏与陶罐	salvage/core	无�
 salvage_burnt_kappa_lightning_rod	焦黑的河童避雷针残件	salvage/core	forecast_has_chip(chip_type=periodic_power_surge)	3	1) 废料 +7；2) 废料 -4 · 今夜全船跳闸阈值 +14.0%；3) 今夜全船泵效 +15% · 今夜全船跳闸阈值 +8.0%（需河童在船）
 salvage_cold_snap_icebox_supplies	霜潮浮冰里的封存物资箱	salvage/core	forecast_has_chip(chip_type=cold_deck_slip)	3	1) 废料 +9；2) 废料 -3 · 今夜全船泵效 +16% · 今夜修补耗时 -0.25s；3) 船体 -1 · 废料 +14 · 今夜破洞进水速率 -10%
 salvage_crest_wreck	浪尖沉船补给	salvage/core	forecast_has_chip(chip_type=periodic_hazard_burst)	3	1) 废料 +12 · 船体 -1；2) 今夜危机修补耗时 -0.35s；3) [需废料 >= 6] 废料 -6 · 船体 +1
-salvage_dense_fog_buoy_lantern	浓雾中的浮标引路灯	salvage/core	forecast_has_chip(chip_type=crew_vision_limit)	3	1) 废料 +8；2) 废料 -3 · 今夜修补耗时 -0.35s · 今夜跳闸阈值 +8%；3) 船体 -1 · 奉纳玉 +1 · 废料 +4
+salvage_dense_fog_buoy_lantern	浓雾中的浮标引路灯	salvage/core	forecast_has_chip(chip_type=crew_vision_limit)	3	1) 废料 +8；2) 废料 -3 · 今夜修补耗时 -0.35s · 今夜跳闸阈值 +8%；3) 船体 -1 · 奉纳玉 +1 · 今夜全船修补耗时 +0.35s
 salvage_driftwood_algae_raft_bundle	缠藻浮木捆成的旧筏	salvage/core	forecast_has_chip(chip_type=periodic_pump_impairment, chip_kind=algae)	3	1) 废料 +8；2) 废料 -3 · 今夜全船泵效 +15% · 今夜破洞进水速率 -10%；3) 废料 -6 · 船体耐久 +1
 salvage_eientei_herb_buoy	兔耳提手药箱浮标	salvage/core	无（常驻可抽）	3	1) 废料 +3 · 今夜修补耗时 -0.30s · 今夜排水效率 +12%；2) 废料 +9；3) 废料 -3 · 奉纳玉 +1 · 今夜破洞进水速率 -10%
 salvage_flandre_dungeon_toy_box	漂流的红魔馆「地下室玩具箱」	salvage/core	crew_not_onboard(card_id=flandre)	3	1) 废料 +7；2) 废料 -3 · 今夜全船修补耗时 -0.35s；3) 废料 -6 · 船体耐久 +1

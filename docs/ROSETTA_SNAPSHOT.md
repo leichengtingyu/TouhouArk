@@ -8,13 +8,13 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`4b04600`
-- 完整哈希：`4b0460088a7a75730ffb5903e7892d5ad673d790`
-- 提交时间：`2026-12-25 21:26:29 +0800`
-- 提交说明：feat(baton25c): add 80 duo dispatch illustrations & 80 dispatch_duo event cards with onboard weighting
-- 最新 tag（`git describe --tags --abbrev=0`）：`v0.2.0`
-- 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.2.0`（creatordate=`2026-12-23 14:55:32 +0800`，tag 对象短哈希=`f1ecd2a`）
-- HEAD 指向的 tag：（无）
+- 当前 commit 短哈希：`a6024c2`
+- 完整哈希：`a6024c2d7e850ff62a32b663137346f43579efc8`
+- 提交时间：`2026-12-25 23:00:07 +0800`
+- 提交说明：chore(baton25d): seal v0.3 with 73/73 passing selfchecks, balance alignment & legacy test sync
+- 最新 tag（`git describe --tags --abbrev=0`）：`v0.3.0`
+- 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.3.0`（creatordate=`2026-12-25 23:00:09 +0800`，tag 对象短哈希=`af81216`）
+- HEAD 指向的 tag：`v0.3.0`
 - 说明：以上为只读查询结果；档案内容取自当前工作区文件（HEAD 所对应的提交见上）。
 
 ### 1.2 `project.godot` 关键配置
@@ -40,13 +40,13 @@
 | --- | --- | --- |
 | `project.godot` | Godot 工程入口配置；主场景 `res://scenes/m2_sandbox.tscn`；Autoload：`EventBus`, `AudioManager`, `BgmManager` | 1 文件 |
 | `export_presets.cfg` | 导出预设；`exclude_filter` 排除 tests/*、docs/*、tools/*、STATUS.md、AGENT.md、AGENTS.md、ARCHITECTURE.md | 1 文件 |
-| `core/` | 数据读取、网格/积水/供电/船员/事件/羁绊/存档/美术系统等主板模块 | 48 个 .gd |
+| `core/` | 数据读取、网格/积水/供电/船员/事件/羁绊/存档/美术系统等主板模块 | 49 个 .gd |
 | `entities/blocks/` | 方块定义、目录装配、占位/装饰表现 | 4 个 .gd |
 | `entities/crew/` | 船员实体外壳与立绘解析 | 2 个 .gd |
 | `entities/hazards/` | 危机/交互契约与危机管理 | 4 个 .gd |
 | `entities/player/` | 玩家控制与格子步进移动 | 1 个 .gd |
 | `scenes/` | 主场景、HUD、弹窗、建造控制与表现脚本 | 52 个 .gd；2 个 .tscn |
-| `data/` | 全部 JSON 数据卡与配置（角色、进化、羁绊、设施、事件、图鉴、航程、天气等） | 334 个 .json |
+| `data/` | 全部 JSON 数据卡与配置（角色、进化、羁绊、设施、事件、图鉴、航程、天气等） | 335 个 .json |
 | `data/crew/` | 角色卡（一角一卡） | 21 文件 |
 | `data/crew_evolutions/` | 专属设施进化卡 | 21 文件 |
 | `data/synergies/` | 羁绊卡（crew_pair / tag） | 27 文件 |
@@ -54,7 +54,7 @@
 | `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 218 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 133 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 73 个 test_*.tscn；73 个 .tscn 总计 |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 74 个 test_*.tscn；74 个 .tscn 总计 |
 | `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 5 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
@@ -228,7 +228,7 @@
 - `core/artwork_system.gd` — `ArtworkSystem` — 收藏画作局内系统：打捞掉落（15% + 连败 4 次保底）、唯一挂载、拆框暂留与撤销恢复、存读档。 并含纯局内派生的夜间展厅湿态迟滞、分舱环境适配与同层策展共鸣（不写入正式日间存档、不碰永久图鉴）。 不硬编码任何画作或家具 ID；装饰框一律按 occupant 词条 art_frame 识别。 — 入口: setup, resolve_salvage, add_salvage_pity, rebuild_modifiers, set_spatial_runtime_enabled, force_pre_dawn_night_sample, export_state, import_state（+42 个其余公开函数未列）
 - `core/bgm_manager.gd` — `无 class_name` — BGM 零报错热插拔管理器（Autoload 单例名：BgmManager）。 约定： - 资源目录 res://assets/audio/bgm/，4 个逻辑槽位：title / day / night / victory。… — 入口: resolve_slot_path, stop_all, get_effective_volume_db, get_current_slot, get_current_path, is_active_playing, get_active_volume_db, get_player_count（+2 个其余公开函数未列）
 - `core/build_undo_stack.gd` — `BuildUndoStack` — 白昼建造/拆除原子撤销栈（M2 3a-undo）。 职责边界： - 保存每步合法白昼建造/拆除前的全量状态快照（GridModel / M2DeckOps / ScrapEconomy / FloodSystem / 已退款甲板段）。 - 上限 MAX_UNDO_STEPS = 20，超限自动丢弃最旧条目；非法或被拦截操作绝不压栈。… — 入口: setup, set_phase, clear, restore_snapshot, get_count, is_empty, get_latest_label, can_undo（+10 个其余公开函数未列）
-- `core/cabin_edges_view.gd` — `CabinEdgesView` — 2× 高清底龙骨（高度 48 = 2 × KEEL_HEIGHT，横向无缝平铺段）：整张贴图按 KEEL_HEIGHT 绘制， 不再裁切放大 batch1/hull_keel.png 的 38×14.25 局部。登记于 art_manifest.json 的 hull_ornaments.hull_keel_hd。 — 入口: setup, set_keel_tint, refresh, advance, get_keel_tint, keel_rect, keel_crop_rect
+- `core/cabin_edges_view.gd` — `CabinEdgesView` — 2× 高清底龙骨（高度 48 = 2 × KEEL_HEIGHT，横向无缝平铺段）：整张贴图按 KEEL_HEIGHT 绘制， 不再裁切放大 batch1/hull_keel.png 的 38×14.25 局部。登记于 art_manifest.json 的 hull_ornaments.hull_keel_hd。 — 入口: setup, apply_hull_tier, set_keel_tint, refresh, advance, get_keel_tint, keel_rect, keel_crop_rect
 - `core/camera_rig.gd` — `CameraRig` — 视角控制器（M2 Step 3a）：安全区自动总览（OVERVIEW）与灵梦跟随（FOLLOW）双模式。 职责边界： - 只读取 GridModel 已建船体包络与 Player 只读位置，绝不改动任何逻辑或网格坐标。 - 所有视野参数集中在 CAMERA_CONFIG，支持测试或外部通过 configure() 覆写。… — 入口: setup, configure, set_viewport_size_override, set_mode, toggle_mode, set_manual_zoom, set_draft_offset, compute_hull_world_bounds（+22 个其余公开函数未列）
 - `core/card_loader.gd` — `CardLoader` — 全项目通用确定性 JSON 卡带加载器（主板通用底座，零内容 ID 硬编码）。 能力边界： - 同时支持单文件（*.json）与递归目录加载（如 res://data/events）； - 目录加载严格按相对路径小写/ASCII 字典序排序，确保 Seeded RNG 跨平台零漂移；… — 入口: load_card_entries
 - `core/config_loader.gd` — `ConfigLoader` — 配置数据读取工具：把 data/*.json 读成 Dictionary，并提供类型化取值。 约定： - 读取或取值失败一律 push_error 并返回兜底值，绝不静默返回 0。 - JSON 里的数字一律是 float，本类负责按目标类型转换并校验。 — 入口: load_dict, get_dict, get_int, get_float
@@ -251,9 +251,10 @@
 - `core/furniture_space.gd` — `FurnitureSpace` — （无文件级 ## 说明） — 入口: placement_origin, check, wrong_zone_text, bounds, visual_bounds
 - `core/game_cycle.gd` — `GameCycle` — 昼夜循环状态机：DAY -> NIGHT -> SUMMARY -> DAY（day_index + 1）-> ... 职责： - 按配置时长倒计时，推进阶段并通过 EventBus 广播； - 不生成危机、不做结算内容，只回答“现在是什么阶段、还剩多久”。… — 入口: setup, set_day_timer_enabled, start, stop, advance, force_next_phase, serialize, deserialize（+4 个其余公开函数未列）
 - `core/grid_model.gd` — `GridModel` — 二维离散网格 —— 全项目唯一的空间真源。 坐标约定：原点在左上角，x 向右、y 向下（与 Godot 2D 一致），单位是“格”。 格子类型语义： - VOID ：船体之外 / 未铺设，不可进入、不可占格。 - FLOOR ：地板，可站立、可占格。 - LADDER ：梯子，可攀爬、可占格。… — 入口: from_config, set_top_extent, set_cell_type, set_platform, set_platform_paid_scrap, set_cantilever, set_cantilever_paid_scrap, set_ladder_paid_scrap（+51 个其余公开函数未列）
-- `core/grid_view.gd` — `GridView` — 网格的可视化层：把 GridModel 的格子类型、平台覆盖与占格数据画成色块与贴图。 职责边界： - 只读 GridModel，绝不修改格子数据；一切修改由建造交互层发起。… — 入口: setup, refresh_cells, add_block_visual, remove_block_visual, set_preview, sync_block_visual_positions, set_edge_preview, set_highlight_cells（+119 个其余公开函数未列）
+- `core/grid_view.gd` — `GridView` — （无文件级 ## 说明） — 入口: setup, refresh_cells, add_block_visual, remove_block_visual, set_preview, sync_block_visual_positions, set_edge_preview, set_highlight_cells（+126 个其余公开函数未列）
 - `core/guest_chronicle_store.gd` — `GuestChronicleStore` — 跨局永久结缘记录：默认 user://guest_chronicle.json，支持注入隔离路径。 写盘顺序：.tmp 写入并回读校验 → 有效旧档备份 .bak → 原子替换正式文件。 读取降级顺序：正式文件 → .bak → 完整 .tmp → 空记录。 — 入口: load_store, save_store, get_path, has_visited, get_visit_count, get_visited_keys, get_record, is_dirty（+2 个其余公开函数未列）
 - `core/hull_reachability.gd` — `HullReachability` — 统一的船体可达性 / 修复站位判定。 规则： - 修复站位只取与目标格同层（deck_index 相同）的有效可站立格，并显式排除屋顶格，禁止隔屋顶维修； - 目标格自身若可站立（例如可通行家具脚下）也纳入站位； - 路径一律走 CrewNavigator（尊重梯子、平台、楼板开口、隔板/接缝状态），不做四邻近似；… — 入口: is_valid_repair_stand, get_repair_stand_cells, get_reachable_stand_cells, is_repair_cell_reachable, get_blocking_access_preview, get_blocking_access_warning, default_access_anchor
+- `core/hull_tier_system.gd` — `HullTierSystem` — 船体三世代演进系统（纯数据驱动，无存档字段，兼容全部老存档）。 从 GridModel 实时派生当前世代，支持 F1 / 测试预览覆写与安全回退至 t2_wood。 — 入口: set_debug_override, compute_metrics, evaluate_auto_tier, evaluate_tier, is_valid, get_all_tiers, get_tier, get_debug_override（+3 个其余公开函数未列）
 - `core/legacy_cabin_layout.gd` — `无 class_name` — 旧版每三行有一行过渡格。只在读档时解码，避免把旧格型带入运行时。 — 入口: migrate_ship, migrate_actors, convert_y
 - `core/m2_deck_ops.gd` — `M2DeckOps` — 每层只有脚格和头格。结构连通、通行、积水分别查询船舱与接缝。 独立调用在操作结束时通知分舱。建造和读档事务通过 grid_changed 统一提交。 — 入口: setup, build_initial_world, place_initial_breaker_box, check_floor_toggle, toggle_floor, clear_internal_edges, find_airborne_cells, check_expand_deck（+79 个其余公开函数未列）
 - `core/modifier_stack.gd` — `ModifierStack` — 轻量通用属性修饰器栈（零视图依赖、零外部节点依赖、100% 无头可测）。 职责边界： - 按 source_id + stat_key 注册、刷新、移除修饰器，绝不直接覆写数据卡基础值； - 支持 Op.ADD、Op.MULT（百分比加区乘算，如 +0.25 表示 ×1.25）、Op.OVERRIDE 三类运算；… — 入口: set_modifier, add_modifier, remove_modifier, remove_source, clear_stat, clear, tick, evaluate（+5 个其余公开函数未列）
@@ -321,9 +322,9 @@
 | `gallery_visit/core` | 11 |
 | `dispatch_duo/core` | 80 |
 
-## 8. 测试清单（`tests/test_*.tscn`，73 个）
+## 8. 测试清单（`tests/test_*.tscn`，74 个）
 
-脚本枚举：`tests/test_*.tscn` = 73 个；`tests/*.tscn` 总计 = 73 个；非 `test_` 前缀的诊断场景 = 无。
+脚本枚举：`tests/test_*.tscn` = 74 个；`tests/*.tscn` 总计 = 74 个；非 `test_` 前缀的诊断场景 = 无。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -357,6 +358,7 @@
 | `tests/test_baton25a_cg_weather_events_selfcheck.tscn` | `tests/test_baton25a_cg_weather_events_selfcheck.gd` | 存在 |
 | `tests/test_baton25b_artworks_easter_egg_selfcheck.tscn` | `tests/test_baton25b_artworks_easter_egg_selfcheck.gd` | 存在 |
 | `tests/test_baton25c_duo_dispatch_events_selfcheck.tscn` | `tests/test_baton25c_duo_dispatch_events_selfcheck.gd` | 存在 |
+| `tests/test_baton26a_hull_tiers_selfcheck.tscn` | `tests/test_baton26a_hull_tiers_selfcheck.gd` | 存在 |
 | `tests/test_baton2_selfcheck.tscn` | `tests/test_baton2_selfcheck.gd` | 存在 |
 | `tests/test_baton3_selfcheck.tscn` | `tests/test_baton3_selfcheck.gd` | 存在 |
 | `tests/test_baton4_selfcheck.tscn` | `tests/test_baton4_selfcheck.gd` | 存在 |
@@ -411,7 +413,7 @@
 | 设施 | 39 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, signature=21 |
 | 事件 | 319 | 218 个 JSON；重复 id 0 条 |
 | 图鉴 | 133 | enabled 133；webp 133；manifest 133 |
-| 测试场景 | 73 | `tests/test_*.tscn` 枚举 |
+| 测试场景 | 74 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 

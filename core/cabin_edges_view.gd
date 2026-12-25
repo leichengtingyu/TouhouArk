@@ -12,6 +12,8 @@ const FLOOR_SURFACE_INSET := 6.0
 const KEEL_TINT_DEFAULT := Color("e0c9a6")
 var grid: GridModel
 var texture: Texture2D
+var _default_texture: Texture2D
+var _hull_tier_id: String = "t2_wood"
 var keel: Texture2D
 var openings := {}
 var trim := Node2D.new()
@@ -32,7 +34,19 @@ func setup(model: GridModel, slots: Dictionary, entries: Dictionary) -> void:
 		var source := Image.load_from_file(path)
 		if source != null and not source.is_empty():
 			texture = ImageTexture.create_from_image(source)
+	_default_texture = texture
 	keel = _load_keel_texture()
+
+
+## 按船体世代切换隔墙贴图：t2_wood 严格保持原版默认贴图/程序化隔墙不变。
+func apply_hull_tier(tier_id: String, tier_system: HullTierSystem) -> void:
+	_hull_tier_id = tier_id
+	if tier_id == HullTierSystem.FALLBACK_TIER_ID or tier_system == null:
+		texture = _default_texture
+	else:
+		var tier_tex: Texture2D = tier_system.get_texture(tier_id, "bulkhead")
+		texture = tier_tex if tier_tex != null else _default_texture
+	queue_redraw()
 
 
 ## 底龙骨固定使用高清平铺段（与船首/船尾外挂同批登记）；不再读取 sprites.hull_keel 指向的 batch1 旧图。

@@ -31,6 +31,7 @@ var _expanded: bool = false
 var _dirty: bool = true
 var _refresh_accum: float = 0.0
 var _toggle_button: Button = null
+var _hull_tier_btn: Button = null
 var _panel: PanelContainer = null
 var _scroll: ScrollContainer = null
 var _content_box: VBoxContainer = null
@@ -100,6 +101,17 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	header.add_child(title)
+
+	_hull_tier_btn = Button.new()
+	_hull_tier_btn.name = "LedgerHullTierButton"
+	_hull_tier_btn.text = "船体外观：漂流破木筏"
+	_hull_tier_btn.tooltip_text = "点击在已解锁的船体外观之间自由切换"
+	_hull_tier_btn.focus_mode = Control.FOCUS_NONE
+	_hull_tier_btn.theme_type_variation = &"CaptionButton"
+	_hull_tier_btn.visible = false
+	UkiyoThemePack.apply_wood_button(_hull_tier_btn, 12.0, 3.0)
+	_hull_tier_btn.pressed.connect(_on_hull_tier_button_pressed)
+	header.add_child(_hull_tier_btn)
 
 	var close_btn := Button.new()
 	close_btn.name = "LedgerCloseButton"
@@ -187,6 +199,37 @@ func get_toggle_button() -> Button:
 
 func get_panel() -> PanelContainer:
 	return _panel
+
+
+func get_hull_tier_button() -> Button:
+	return _hull_tier_btn
+
+
+func sync_hull_tier_button() -> void:
+	if _hull_tier_btn == null:
+		return
+	if _host == null:
+		_hull_tier_btn.visible = false
+		return
+	var view: Variant = _host.get("_view")
+	if view == null or not view.has_method("get_hull_tier_system"):
+		_hull_tier_btn.visible = false
+		return
+	var tier_sys: HullTierSystem = view.call("get_hull_tier_system") as HullTierSystem
+	if tier_sys == null or tier_sys.unlocked_tier_index < 2:
+		_hull_tier_btn.visible = false
+		return
+	var visual_id: String = tier_sys.get_visual_tier_id()
+	var tier_info: Dictionary = tier_sys.get_tier(visual_id)
+	var tier_name: String = str(tier_info.get("name", visual_id))
+	_hull_tier_btn.text = "船体外观：%s" % tier_name
+	_hull_tier_btn.visible = true
+
+
+func _on_hull_tier_button_pressed() -> void:
+	if _host != null and _host.has_method("cycle_hull_visual_tier"):
+		_host.call("cycle_hull_visual_tier")
+	sync_hull_tier_button()
 
 
 func get_cached_rows() -> Array[Dictionary]:
@@ -946,6 +989,7 @@ func _make_row_stripe_style(is_even: bool) -> StyleBoxFlat:
 
 func refresh_now() -> void:
 	_dirty = false
+	sync_hull_tier_button()
 	_cached_rows = _collect_rows()
 	for child: Node in _content_box.get_children():
 		_content_box.remove_child(child)

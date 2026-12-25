@@ -116,6 +116,7 @@ var artwork_gallery_path := "user://art_gallery.json"
 var guest_chronicle_path := "user://guest_chronicle.json"
 var show_navigation := false
 var blueprints := BlueprintUnlockModal.new()
+var hull_upgrade_modal := preload("res://scenes/hull_upgrade_modal.gd").new()
 var session := preload("res://scenes/voyage_session.gd").new()
 var _navigation_blocked := false
 
@@ -232,6 +233,8 @@ func _ready() -> void:
 	_view.add_child(exterior_decks)
 	exterior_decks.setup(_grid, _ops)
 	_view.bind_night_mix_structure_extra(exterior_decks)
+	_view.bind_hull_tier_listener(exterior_decks)
+	_view.hull_tier_changed.connect(_on_hull_tier_changed)
 	_exterior_slots = preload("res://scenes/exterior_slot_highlight.gd").new()
 	_exterior_slots.name = "ExteriorSlotHighlight"
 	_view.add_child(_exterior_slots)
@@ -466,6 +469,15 @@ func _ready() -> void:
 	sea.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(sea)
 	sea.setup(self)
+	# sea.setup(self) 内完成 hull.setup(...) 后再绑定并立即同步首帧世代，确保开局首帧船头/船尾/护栏与舱内一致。
+	_view.bind_hull_tier_listener(hull)
+	var init_tier_id: String = _view.get_hull_tier_id()
+	var init_tier_sys: HullTierSystem = _view.get_hull_tier_system()
+	if hull.has_method("apply_hull_tier"):
+		hull.apply_hull_tier(init_tier_id, init_tier_sys)
+	var deck_view: Node = _view.get_node_or_null("ExteriorDeckView")
+	if deck_view != null and deck_view.has_method("apply_hull_tier"):
+		deck_view.call("apply_hull_tier", init_tier_id, init_tier_sys)
 	_reset_day_actions_for_new_day()
 	# 初始化完成后主动刷新一次 HUD：开局首帧就是真实的“船体 3/3 · 废料 20 · 奉纳玉 0”，
 	# 不再停在 “--” 空值占位上。
@@ -473,6 +485,10 @@ func _ready() -> void:
 	blueprints.setup(_hud, interactive)
 	blueprints.changed.connect(_on_blueprints_changed)
 	blueprints.visibility_changed.connect(_on_hover_overlay_changed)
+	hull_upgrade_modal.setup(_hud, interactive)
+	hull_upgrade_modal.changed.connect(_on_hull_upgrade_modal_changed)
+	hull_upgrade_modal.visibility_changed.connect(_on_hover_overlay_changed)
+	hull_upgrade_modal.choice_made.connect(_on_hull_upgrade_choice_made)
 	add_child(session)
 	session.setup(self, interactive)
 	_command_interaction = preload("res://scenes/command_interaction.gd").new()
@@ -845,7 +861,8 @@ func is_route_choice_modal_open() -> bool:
 
 
 func is_event_modal_open() -> bool:
-	return blueprints.visible or (_event_system != null and _event_system.is_modal_open()) \
+	return blueprints.visible or (hull_upgrade_modal != null and hull_upgrade_modal.is_open()) \
+		or (_event_system != null and _event_system.is_modal_open()) \
 		or (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition or _guest_handoff_lock \
 		or _is_route_modal_open()
 
@@ -923,6 +940,145 @@ func is_aux_hover_blocked() -> bool:
 	if _ledger != null and _ledger.has_method("is_expanded") and bool(_ledger.call("is_expanded")):
 		return true
 	return false
+
+
+func _on_hull_tier_changed(_new_tier_id: String, new_tier_name: String, _old_tier_id: String, is_upgrade: bool) -> void:
+	if _ledger != null and _ledger.has_method("sync_hull_tier_button"):
+		_ledger.call("sync_hull_tier_button")
+	if not is_upgrade:
+		return
+	if _cycle != null and _cycle.phase != GameCycle.Phase.DAY:
+		return
+	if _hud != null and is_instance_valid(_hud) and _hud.has_method("show_artwork_toast"):
+		_hud.show_artwork_toast("船体外观：%s" % new_tier_name, 4.0)
+
+
+func _is_hull_modal_blocked() -> bool:
+	if restoring or voyage.run_state != "running" or _navigation_blocked:
+		return true
+	if _cycle != null and _cycle.phase != GameCycle.Phase.DAY:
+		return true
+	if blueprints != null and blueprints.visible:
+		return true
+	if _event_system != null and _event_system.is_modal_open():
+		return true
+	if _artwork_modal != null and _artwork_modal.is_open():
+		return true
+	if _presentation_transition or _guest_handoff_lock or _is_route_modal_open():
+		return true
+	if _is_guide_open() or _is_crew_dispatch_open():
+		return true
+	return false
+
+
+func _flush_hull_upgrade_modal_if_idle() -> void:
+	if hull_upgrade_modal == null or not hull_upgrade_modal.has_pending():
+		return
+	if hull_upgrade_modal.is_open() or _is_hull_modal_blocked():
+		return
+	hull_upgrade_modal.flush()
+
+
+func _on_hull_upgrade_modal_changed() -> void:
+	_sync_modal_pause_state()
+	_refresh_world_hover_block_state()
+	if not hull_upgrade_modal.is_open():
+		_schedule_artwork_presentation()
+
+
+func _on_hull_upgrade_choice_made(tier_id: String, equip_new: bool) -> void:
+	if equip_new:
+		set_hull_visual_tier(tier_id)
+	else:
+		if _hud != null and is_instance_valid(_hud):
+			_hud.show_day_action_feedback("已保留当前外观，可在账本顶栏随时切换", true)
+		if _ledger != null and _ledger.has_method("sync_hull_tier_button"):
+			_ledger.call("sync_hull_tier_button")
+
+
+func set_hull_visual_tier(tier_id: String) -> bool:
+	if _view == null or _view.hull_tiers == null:
+		return false
+	if not _view.hull_tiers.set_visual_tier(tier_id):
+		return false
+	_view.hull_tiers.set_debug_override("")
+	_view.refresh_hull_tier(false, true)
+	if _ledger != null and _ledger.has_method("sync_hull_tier_button"):
+		_ledger.call("sync_hull_tier_button")
+	return true
+
+
+func cycle_hull_visual_tier() -> String:
+	if _view == null or _view.hull_tiers == null:
+		return ""
+	var next_id: String = _view.hull_tiers.cycle_visual_tier()
+	_view.hull_tiers.set_debug_override("")
+	_view.refresh_hull_tier(false, true)
+	if _ledger != null and _ledger.has_method("sync_hull_tier_button"):
+		_ledger.call("sync_hull_tier_button")
+	return next_id
+
+
+func evaluate_hull_tier_progression(allow_modal: bool = true) -> Dictionary:
+	if _view == null or _view.hull_tiers == null or _grid == null:
+		return {}
+	var crew_count: int = (_crew.get_companion_count() + 1) if _crew != null else 1
+	var res: Dictionary = _view.hull_tiers.evaluate_unlock(_grid, crew_count)
+	var newly_unlocked: Array = res.get("newly_unlocked_tiers", []) as Array
+	for item_var: Variant in newly_unlocked:
+		if not (item_var is Dictionary):
+			continue
+		var tier: Dictionary = item_var as Dictionary
+		var tid: String = str(tier.get("id", ""))
+		if tid.is_empty() or _view.hull_tiers.is_milestone_claimed(tid):
+			continue
+		# 先发放一次性里程碑奖励，与外观选择解耦。
+		var reward_text: String = _grant_hull_milestone_reward(tier)
+		_view.hull_tiers.mark_milestone_claimed(tid)
+		if allow_modal and not restoring and hull_upgrade_modal != null:
+			var rule: Dictionary = tier.get("unlock_rule", {}) as Dictionary
+			var cond_text: String = "甲板 ≥ %d 列、建筑 ≥ %d 层、船员 ≥ %d 人" % [
+				int(rule.get("min_cols", 0)),
+				int(rule.get("min_floors", 0)),
+				int(rule.get("min_crew", 0)),
+			]
+			hull_upgrade_modal.enqueue({
+				"tier_id": tid,
+				"tier_name": str(tier.get("name", tid)),
+				"condition_text": cond_text,
+				"reward_text": reward_text,
+			}, _is_hull_modal_blocked())
+	if _ledger != null and _ledger.has_method("sync_hull_tier_button"):
+		_ledger.call("sync_hull_tier_button")
+	return res
+
+
+func _grant_hull_milestone_reward(tier: Dictionary) -> String:
+	var reward: Dictionary = tier.get("milestone_reward", {}) as Dictionary
+	var parts := PackedStringArray()
+	var base_scrap: int = int(reward.get("scrap", 0))
+	if base_scrap > 0 and _economy != null:
+		_economy.add_scrap(base_scrap, &"hull_milestone")
+		parts.append("废料 +%d" % base_scrap)
+	var hull_heal: int = int(reward.get("hull_heal", 0))
+	if hull_heal > 0 and _hazards != null:
+		if _hazards.get_hull() < _hazards.get_hull_max():
+			_hazards.modify_hull(hull_heal, &"hull_milestone")
+			parts.append("船体耐久 +%d" % hull_heal)
+		else:
+			var full_bonus: int = int(reward.get("hull_full_bonus_scrap", 0))
+			if full_bonus > 0 and _economy != null:
+				_economy.add_scrap(full_bonus, &"hull_milestone")
+				parts.append("船体已满转废料 +%d" % full_bonus)
+	var jade: int = int(reward.get("spirit_jade", 0))
+	if jade > 0 and _economy != null:
+		_economy.add_spirit_jade(jade, &"hull_milestone")
+		parts.append("奉纳玉 +%d" % jade)
+	if _hud != null and _hazards != null and _economy != null:
+		_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
+	if _ledger != null and _ledger.has_method("mark_dirty"):
+		_ledger.call("mark_dirty")
+	return "、".join(parts)
 
 
 func _on_hover_overlay_changed(_arg0: Variant = null, _arg1: Variant = null) -> void:
@@ -1042,6 +1198,7 @@ func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> vo
 		return
 	_crew.refresh_forms()
 	blueprints.flush()
+	_flush_hull_upgrade_modal_if_idle()
 	_sync_modal_pause_state()
 	_schedule_artwork_presentation()
 
@@ -1221,6 +1378,8 @@ func _on_companion_recruited(card_id: StringName, _display_name: String) -> void
 		actor.set_whitebox_mode(_view.is_art_whitebox_mode())
 	_companion_actors[card_id] = actor
 	_sync_companion_actors()
+	if not restoring:
+		evaluate_hull_tier_progression(true)
 
 
 func _sync_companion_actors() -> void:
@@ -1746,6 +1905,8 @@ func _on_grid_changed() -> void:
 	if not restoring and _artworks != null:
 		var undo_restore: bool = _undo_stack != null and _undo_stack.is_undo_in_progress()
 		_artworks.reconcile_frames(undo_restore)
+	if not restoring:
+		evaluate_hull_tier_progression(true)
 
 
 func _on_undo_completed(_label: String) -> void:
@@ -1810,11 +1971,14 @@ func _on_artwork_acquired(artwork_id: StringName, first_global: bool) -> void:
 
 
 func _on_artwork_modal_closed() -> void:
+	_flush_hull_upgrade_modal_if_idle()
 	_sync_modal_pause_state()
 	_schedule_artwork_presentation()
 
 
 func _on_blueprints_changed() -> void:
+	if blueprints != null and not blueprints.visible:
+		_flush_hull_upgrade_modal_if_idle()
 	_sync_modal_pause_state()
 	_schedule_artwork_presentation()
 
@@ -2056,6 +2220,7 @@ func _on_route_risky_selected() -> void:
 
 
 func _on_route_modal_closed() -> void:
+	_flush_hull_upgrade_modal_if_idle()
 	_sync_modal_pause_state()
 	_refresh_world_hover_block_state()
 	_refresh_day_actions_ui()
@@ -2148,7 +2313,8 @@ func export_state() -> Dictionary:
 		"day_dispatch": _dispatch.export_state() if _dispatch != null else {},
 		"emergency_command": _crew.export_emergency_command_state() if _crew != null else {},
 		"route": _route.export_state() if _route != null else {},
-		"artworks": _artworks.export_state() if _artworks != null else {}}
+		"artworks": _artworks.export_state() if _artworks != null else {},
+		"hull_tier_state": _view.hull_tiers.export_state() if _view != null and _view.hull_tiers != null else {}}
 
 
 func import_state(data: Dictionary) -> bool:
@@ -2268,6 +2434,14 @@ func import_state(data: Dictionary) -> bool:
 	if _artworks != null:
 		var art_data: Variant = data.get("artworks", {})
 		_artworks.import_state(art_data as Dictionary if art_data is Dictionary else {}, run_seed)
+	if hull_upgrade_modal != null:
+		hull_upgrade_modal.clear_queue()
+	if _view != null and _view.hull_tiers != null:
+		var crew_count_loaded: int = (_crew.get_companion_count() + 1) if _crew != null else 1
+		_view.hull_tiers.import_state(data.get("hull_tier_state", null), _grid, crew_count_loaded)
+		_view.refresh_hull_tier(false, true)
+	if _ledger != null and _ledger.has_method("sync_hull_tier_button"):
+		_ledger.call("sync_hull_tier_button")
 	feedback.restore_stats(data.get("night_stats", {}))
 	night_speed_mult = 2.0 if _cycle.phase == GameCycle.Phase.NIGHT and data.get("night_speed") == 2.0 else 1.0
 	set_night_paused(data.paused)

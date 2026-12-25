@@ -30,6 +30,9 @@ var _grid: GridModel
 var _ops: M2DeckOps
 var _tex_railing_tile: Texture2D = null
 var _tex_railing_post: Texture2D = null
+var _default_tex_railing_tile: Texture2D = null
+var _default_tex_railing_post: Texture2D = null
+var _hull_tier_id: String = "t2_wood"
 var _tex_cantilever_1: Texture2D = null
 var _tex_cantilever_2: Texture2D = null
 
@@ -49,8 +52,31 @@ func _load_exterior_textures() -> void:
 	var block: Dictionary = manifest.get(EXTERIOR_ART_BLOCK, {}) as Dictionary
 	_tex_railing_tile = _load_texture(block.get(ART_SLOT_RAILING_TILE, ""))
 	_tex_railing_post = _load_texture(block.get(ART_SLOT_RAILING_POST, ""))
+	_default_tex_railing_tile = _tex_railing_tile
+	_default_tex_railing_post = _tex_railing_post
 	_tex_cantilever_1 = _load_texture(block.get(ART_SLOT_CANTILEVER_1, ""))
 	_tex_cantilever_2 = _load_texture(block.get(ART_SLOT_CANTILEVER_2, ""))
+
+
+## 按船体世代切换屋顶护栏贴图：t2_wood 严格恢复原版护栏瓦片与端柱。
+func apply_hull_tier(tier_id: String, tier_system: HullTierSystem) -> void:
+	_hull_tier_id = tier_id
+	if tier_id == HullTierSystem.FALLBACK_TIER_ID or tier_system == null:
+		_tex_railing_tile = _default_tex_railing_tile
+		_tex_railing_post = _default_tex_railing_post
+	else:
+		var tier_tex: Texture2D = tier_system.get_texture(tier_id, "roof_railing")
+		if tier_tex != null:
+			_tex_railing_tile = tier_tex
+			_tex_railing_post = null
+		else:
+			_tex_railing_tile = _default_tex_railing_tile
+			_tex_railing_post = _default_tex_railing_post
+	queue_redraw()
+
+
+func get_railing_texture() -> Texture2D:
+	return _tex_railing_tile
 
 
 func _load_texture(path_value: Variant) -> Texture2D:
@@ -130,7 +156,8 @@ func get_roof_railing_runs() -> Array[Dictionary]:
 
 
 func _draw_roof_run(run: Dictionary) -> void:
-	if _tex_railing_tile == null or _tex_railing_post == null:
+	var use_tier_railing: bool = _hull_tier_id != HullTierSystem.FALLBACK_TIER_ID and _tex_railing_tile != null
+	if _tex_railing_tile == null or (not use_tier_railing and _tex_railing_post == null):
 		_draw_roof_run_programmatic(run)
 		return
 	var cs: float = float(_grid.cell_size)
@@ -138,13 +165,21 @@ func _draw_roof_run(run: Dictionary) -> void:
 	var right_x: float = float(run["right_x"])
 	var surface_y: float = float(run["surface_y"])
 	var art_scale: float = cs / ART_CELL_SPAN_PX
-	var tile_w: float = float(_tex_railing_tile.get_width()) * art_scale
-	var tile_h: float = float(_tex_railing_tile.get_height()) * art_scale
+	var tile_h: float = 0.0
+	var tile_w: float = 0.0
+	if use_tier_railing:
+		# T1/T3 护栏高度对齐既有 T2 逻辑高度（68 × art_scale），宽度按自然比例换算。
+		tile_h = 68.0 * art_scale
+		tile_w = tile_h * float(_tex_railing_tile.get_width()) / maxf(float(_tex_railing_tile.get_height()), 1.0)
+	else:
+		tile_w = float(_tex_railing_tile.get_width()) * art_scale
+		tile_h = float(_tex_railing_tile.get_height()) * art_scale
 	if tile_w <= 0.0:
 		_draw_roof_run_programmatic(run)
 		return
-	var tile_top: float = surface_y - tile_h
-	# 1) 高清栏板：128×68（2 开间）按 1 格宽水平无缝平铺，底行 67 精准落在 surface_y。
+	var tier_sink_px: float = 2.5 if use_tier_railing else 0.0
+	var tile_top: float = surface_y - tile_h + tier_sink_px
+	# 1) 高清栏板：按水平无缝平铺，底行精准落在 surface_y。
 	var x: float = left_x
 	while x < right_x - 0.01:
 		var remain: float = right_x - x
@@ -152,19 +187,20 @@ func _draw_roof_run(run: Dictionary) -> void:
 			draw_texture_rect(_tex_railing_tile, Rect2(x, tile_top, tile_w, tile_h), false)
 			x += tile_w
 		else:
-			var src_w: float = remain / art_scale
+			var src_w: float = float(_tex_railing_tile.get_width()) * (remain / tile_w)
 			draw_texture_rect_region(_tex_railing_tile, Rect2(x, tile_top, remain, tile_h),
 				Rect2(0.0, 0.0, src_w, float(_tex_railing_tile.get_height())))
 			break
-	# 2) 端柱：10×68 → 5 逻辑宽，柱脚与栏板底缘一起坐实 surface_y。
-	var post_w: float = float(_tex_railing_post.get_width()) * art_scale
-	var post_h: float = float(_tex_railing_post.get_height()) * art_scale
-	var post_top: float = surface_y - post_h
-	var post_xs: Array = run["post_xs"] as Array
-	for post_x_var: Variant in post_xs:
-		var post_x: float = float(post_x_var)
-		draw_texture_rect(_tex_railing_post,
-			Rect2(post_x - post_w * 0.5, post_top, post_w, post_h), false)
+	# 2) T2 端柱：10×68 → 5 逻辑宽，柱脚与栏板底缘一起坐实 surface_y。
+	if _tex_railing_post != null:
+		var post_w: float = float(_tex_railing_post.get_width()) * art_scale
+		var post_h: float = float(_tex_railing_post.get_height()) * art_scale
+		var post_top: float = surface_y - post_h
+		var post_xs: Array = run["post_xs"] as Array
+		for post_x_var: Variant in post_xs:
+			var post_x: float = float(post_x_var)
+			draw_texture_rect(_tex_railing_post,
+				Rect2(post_x - post_w * 0.5, post_top, post_w, post_h), false)
 
 
 func _draw_roof_run_programmatic(run: Dictionary) -> void:
