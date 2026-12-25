@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`7a565e3`
-- 完整哈希：`7a565e32e8fdab10798905b366d5f3e8b306adfb`
-- 提交时间：`2026-12-25 21:00:34 +0800`
-- 提交说明：feat(baton25b): add 33 artworks, hidden completion reward After Closing, fix guide A5 & rebuild 4 fonts (2744)
+- 当前 commit 短哈希：`4b04600`
+- 完整哈希：`4b0460088a7a75730ffb5903e7892d5ad673d790`
+- 提交时间：`2026-12-25 21:26:29 +0800`
+- 提交说明：feat(baton25c): add 80 duo dispatch illustrations & 80 dispatch_duo event cards with onboard weighting
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.2.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.2.0`（creatordate=`2026-12-23 14:55:32 +0800`，tag 对象短哈希=`f1ecd2a`）
 - HEAD 指向的 tag：（无）

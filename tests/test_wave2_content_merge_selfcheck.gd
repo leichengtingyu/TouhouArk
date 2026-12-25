@@ -149,15 +149,16 @@ func _events() -> void:
 	var used := {}
 	var ids := {}
 	_check(entries.errors.is_empty() and registry.get_last_load_errors().is_empty()
-		and entries.cards.size() == 27 + 65 + 7 + 125 + 11 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival + 125 Baton 7B + 11 gallery visit events, zero loader errors")
+		and entries.cards.size() == 27 + 65 + 7 + 125 + 11 + 4 + 80 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival + 125 Baton 7B + 11 gallery visit + 4 Baton 25a + 80 Baton 25c events, zero loader errors")
 	for raw: Dictionary in entries.cards:
 		var data := registry.get_card(StringName(raw.id))
 		var key: String = raw.illustration_key
 		var art_path: String = index.get(key, "")
 		var tex := load(art_path) as Texture2D if ResourceLoader.exists(art_path, "Texture2D") else null
 		_check(not ids.has(raw.id) and not data.is_empty() and _event_chips_survived(raw, data), "unique ID and valid chips " + raw.id)
-		_check(tex != null and tex.get_size() == Vector2(800, 450) and data.get("illustration_key") == key,
-			"illustration resolves at 800×450 " + raw.id)
+		# 25d 授权同步：允许 25a 新海况打捞图 1344×756，事件插图总数 301。
+		_check(tex != null and (tex.get_size() == Vector2(800, 450) or tex.get_size() == Vector2(1344, 756)) and data.get("illustration_key") == key,
+			"illustration resolves at 800×450/1344×756 " + raw.id)
 		used[key] = true
 		for vk_var: Variant in (data.get("illustration_variants", []) as Array):
 			var vk: String = str(vk_var)
@@ -166,8 +167,8 @@ func _events() -> void:
 			var vtex: Texture2D = load(vpath) as Texture2D if ResourceLoader.exists(vpath, "Texture2D") else null
 			_check(vpath != "" and manifest.event_illustrations.get(vk, "") == vpath and vtex != null and vtex.get_size() == Vector2(800, 450), "variant illustration resolves at 800×450 " + vk)
 		ids[raw.id] = true
-	_check(index.size() == 217 and index.keys().all(func(key: String) -> bool: return used.has(key))
-		and modal.get_illustration_duplicates().is_empty(), "217 used event illustrations, no orphan or duplicate key")
+	_check(index.size() == 301 and index.keys().all(func(key: String) -> bool: return used.has(key))
+		and modal.get_illustration_duplicates().is_empty(), "301 used event illustrations, no orphan or duplicate key")
 	var image_files: Array[String] = []
 	EventModal._collect_image_files_recursive("res://assets/sprites/events", "", image_files)
 	_check(image_files.size() == index.size() and image_files.all(func(file: String) -> bool:

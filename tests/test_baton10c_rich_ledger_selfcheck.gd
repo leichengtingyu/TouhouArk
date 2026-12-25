@@ -112,7 +112,8 @@ func _test_all_need_brackets_in_events() -> void:
 			bad += 1
 			print("BAD HINT: ", h, " => ", bb)
 	check(bad == 0, "all 34 [需...] hints preserve visible text with valid BBCode", "bad=%d" % bad)
-	check(bodies.size() == 235, "found exact 235 event bodies", "actual=%d" % bodies.size())
+	# 25d 授权同步：合入 25a/25c 后事件卡总数 319。
+	check(bodies.size() == 319, "found exact 319 event bodies", "actual=%d" % bodies.size())
 
 
 func _test_event_body_untouched() -> void:
@@ -149,7 +150,7 @@ func _test_event_body_untouched() -> void:
 			dialog.hide_modal()
 		else:
 			events.close_modal_without_option()
-	check(checked_bodies == all_cards.size() and all_cards.size() == 235, "all 235 event bodies untouched by BBCode", "checked=%d total=%d recruit_suffix=%d" % [checked_bodies, all_cards.size(), recruit_suffix_count])
+	check(checked_bodies == all_cards.size() and all_cards.size() == 319, "all 319 event bodies untouched by BBCode", "checked=%d total=%d recruit_suffix=%d" % [checked_bodies, all_cards.size(), recruit_suffix_count])
 	game.free()
 
 

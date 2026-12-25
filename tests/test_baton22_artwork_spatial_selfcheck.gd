@@ -1161,7 +1161,8 @@ func _make_space_room_world(category_mount: StringName, opts: Dictionary = {}) -
 func _run_s_group() -> void:
 	# S01 99 卡全分类解析
 	_run_case("S01", func() -> void:
-		_expect(_registry.get_card_count() == 99 and _registry.get_all_ids().size() == 99, "S01 注册表恰好 99 卡")
+		# 25d 授权同步：合入 25b 后注册表恰好 133 卡。
+		_expect(_registry.get_card_count() == 133 and _registry.get_all_ids().size() == 133, "S01 注册表恰好 133 卡")
 		var ok_all: bool = true
 		for cid: StringName in _registry.get_all_ids():
 			var card: Dictionary = _registry.get_card(cid)

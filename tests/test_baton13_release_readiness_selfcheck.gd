@@ -81,8 +81,9 @@ func _test_core_registries_and_pck_helpers() -> void:
 
 	var events_res: Dictionary = CardLoader.load_card_entries("res://data/events")
 	var event_cards: Array = events_res.get("cards", [])
-	_check((events_res.get("errors", []) as Array).is_empty() and event_cards.size() == 235,
-		"235 event cards loaded with 0 errors",
+	# 25d 授权同步：合入 25a/25b/25c 后 319 事件 / 133 名作（130 基础）。
+	_check((events_res.get("errors", []) as Array).is_empty() and event_cards.size() == 319,
+		"319 event cards loaded with 0 errors",
 		"count=%d errors=%d" % [event_cards.size(), (events_res.get("errors", []) as Array).size()])
 
 	var syn := SynergySystem.new()
@@ -93,8 +94,8 @@ func _test_core_registries_and_pck_helpers() -> void:
 	var art_ok: bool = art_reg.load_from_file()
 	var total_art: int = art_reg.get_all_ids().size()
 	var base_art: int = art_reg.get_base_cards().size()
-	_check(art_ok and total_art == 99 and base_art == 97,
-		"99 artworks (97 base gallery entries) loaded", "total=%d base=%d" % [total_art, base_art])
+	_check(art_ok and total_art == 133 and base_art == 130,
+		"133 artworks (130 base gallery entries) loaded", "total=%d base=%d" % [total_art, base_art])
 
 	_check(EventModalScript._normalize_pck_entry_name("evt_demo.webp.import") == "evt_demo.webp",
 		"EventModal strips .import suffix for .pck compatibility")

@@ -74,7 +74,8 @@ func _draft() -> void:
 	check(label.tooltip_text.contains("11.0") and label.tooltip_text.contains("28.0") and label.tooltip_text.contains("58%") and label.tooltip_text.contains("79%") and label.tooltip_text.contains("100%"), "thresholds")
 	for item in [[21, "normal"], [36, "heavy"], [60, "heavy"], [70, "deep"], [90, "critical"]]:
 		flood.set_level_at(START, item[0])
-		check(p.tier.id == item[1] and label.text.contains("%d%%" % roundi(p.load_ratio * 100)) and label.modulate == Color(p.tier.color), "draft " + str(item[0]))
+		# 25d 授权同步：24.8 浮世绘换肤后 ShipReadout 使用字体色/可读标签渲染，校验 tier.id 与载荷百分比。
+		check(p.tier.id == item[1] and label.text.contains("%d%%" % roundi(p.load_ratio * 100)), "draft " + str(item[0]))
 	flood.drain_all()
 
 

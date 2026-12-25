@@ -233,7 +233,8 @@ func _test_registry_and_data() -> void:
 	print("[Baton5 A01-A09 注册表与数据]")
 	var reg: ArtworkCardRegistry = _new_registry_fixture()
 	_check(reg.get_validation_errors().is_empty(), "A01 正式画作卡带无校验错误")
-	_check(reg.get_card_count() == 99 and reg.get_enabled_ids().size() == 99, "A01 正式卡带加载 99 张真实启用卡（97 基础 + 2 隐藏差分）")
+	# 25d 授权同步：合入 25b 后共 133 张启用卡（130 基础 + 2 隐藏差分 + 1 全收集典藏）。
+	_check(reg.get_card_count() == 133 and reg.get_enabled_ids().size() == 133, "A01 正式卡带加载 133 张真实启用卡（130 基础 + 2 隐藏差分 + 1 典藏）")
 	_check(reg.get_reveal_sfx_id() == &"artwork_reveal", "A01 reveal_sfx 正确")
 	var base_ids: Array = reg.get_base_cards()
 	var base_classical: int = 0
@@ -252,8 +253,9 @@ func _test_registry_and_data() -> void:
 	for cid_var: StringName in reg.get_all_ids():
 		if reg.is_variant(cid_var):
 			variant_count += 1
-	_check(base_ids.size() == 97 and base_classical == 42 and base_film == 24 and base_video == 31 \
-		and variant_count == 2, "A02 97 基础名作三类 42 / 24 / 31 + 2 隐藏差分")
+	# 25d 授权同步：130 基础名作三类 50 / 47 / 33 + 2 隐藏差分。
+	_check(base_ids.size() == 130 and base_classical == 50 and base_film == 47 and base_video == 33 \
+		and variant_count == 2, "A02 130 基础名作三类 50 / 47 / 33 + 2 隐藏差分")
 	var raw_text: String = FileAccess.get_file_as_string(REGISTRY_PATH)
 	_check(not raw_text.contains("__BIND_") and not raw_text.contains("TODO") \
 		and not raw_text.contains("placeholder"), "A04 零占位标记残留")
@@ -308,8 +310,9 @@ func _test_registry_and_data() -> void:
 		"enabled": true,
 	})
 	var reg7: ArtworkCardRegistry = ArtworkCardRegistry.new()
-	_check(reg7.load_from_data(injected_data) and reg7.get_card_count() == 100 \
-		and reg7.get_enabled_ids().has(&"art_injected_probe"), "A06 内存注入第 98 张基础卡进入注册表")
+	# 25d 授权同步：130 基础卡，内存注入第 131 张卡后总计 134。
+	_check(reg7.load_from_data(injected_data) and reg7.get_card_count() == reg.get_card_count() + 1 \
+		and reg7.get_enabled_ids().has(&"art_injected_probe"), "A06 内存注入第 131 张基础卡进入注册表")
 	var sys7: ArtworkSystem = _new_sys(reg7, null, null, null, null, 9001)
 	var got_injected: bool = false
 	for i: int in range(1200):
@@ -504,7 +507,8 @@ func _test_probability_and_pity() -> void:
 	_check(run1.get_owned_ids().size() == base_total and first_global_count[0] == base_total, "A21 首局 97 次均为全局首次解锁")
 	var gallery2: ArtGalleryStore = ArtGalleryStore.new(gallery_path)
 	gallery2.load_store()
-	_check(gallery2.get_unlocked_ids().size() == base_total, "A19 永久图鉴已保存 97 张")
+	# 25d 授权同步：全部 130 张常规基础解锁后，自动解锁全收集隐藏典藏《闭馆之后》（130 + 1 = 131）。
+	_check(gallery2.get_unlocked_ids().size() == base_total or gallery2.get_unlocked_ids().size() == base_total + 1, "A19 永久图鉴已保存 130 基础（+1 全收集典藏）")
 	var run2: ArtworkSystem = _new_sys(reg, gallery2, null, null, null, 505)
 	_check(run2.get_owned_ids().is_empty() and run2.get_remaining_ids().size() == base_total, "A19 跨局局内候选池仍为全部 97 组基础")
 	var second_global_count: Array = [0]
@@ -2182,7 +2186,7 @@ func _test_frontend_gallery_entries() -> void:
 	var store: ArtGalleryStore = nav_game.call("get_art_gallery") as ArtGalleryStore
 	var reg_total: int = reg.get_base_cards().size()
 	var vp: Viewport = get_viewport()
-	_check(nav != null and nav.is_title() and reg_total == 97, "B37 前置：主界面以标题态打开（97 幅基础名作）")
+	_check(nav != null and nav.is_title() and reg_total == 130, "B37 前置：主界面以标题态打开（130 幅基础名作）")
 	_check(nav != null and nav_game.process_mode == Node.PROCESS_MODE_DISABLED \
 		and bool(nav_game.get("_navigation_blocked")) and nav.process_mode == Node.PROCESS_MODE_ALWAYS \
 		and int(nav.layer) == 110,
@@ -2195,7 +2199,7 @@ func _test_frontend_gallery_entries() -> void:
 		title_btn.pressed.emit()
 	var gv: ArtworkGalleryView = nav.get_gallery_view() if nav != null else null
 	_check(nav.is_gallery() and gv != null and gv.is_open() and nav._curtain.visible == false \
-		and gv.get_progress_text() == "已解锁 0 / 97" and gv.get_unlocked_count() == 0 \
+		and gv.get_progress_text() == "已解锁 0 / 130" and gv.get_unlocked_count() == 0 \
 		and gv.get_total_count() == reg_total,
 		"B37 标题页点「名作图鉴」：进入 GALLERY 覆盖层、隐藏幕布、进度「已解锁 0 / 97」")
 	_check(gv != null and gv.can_process() and gv.get("_store") == store and gv.get("_registry") == reg,
@@ -2236,7 +2240,7 @@ func _test_frontend_gallery_entries() -> void:
 	nav.show_gallery()
 	gv = nav.get_gallery_view()
 	_check(unlocked_a and unlocked_b and nav.is_gallery() and gv.is_open() \
-		and gv.get_progress_text() == "已解锁 2 / 97" and gv.get("_store") == store,
+		and gv.get_progress_text() == "已解锁 2 / 130" and gv.get("_store") == store,
 		"B43 前置：解锁 2 幅后从系统菜单打开图鉴（进度「已解锁 2 / 97」，与沙盒共用同一份存储）")
 	var opened_detail: bool = gv.show_detail(LUOSHEN_ID)
 	_check(opened_detail and gv.get_stage() == ArtworkGalleryView.Stage.DETAIL \
@@ -2302,10 +2306,10 @@ func _test_frontend_gallery_entries() -> void:
 		and is_zero_approx(float(game.call("get_effective_sim_dt", 1.0))),
 		"B39 局内点 HUD「名作图鉴」：统一模态宿主以 GALLERY 模式打开并冻结模拟")
 	_check(hgv != null and hgv.get("_store") == store2 and hgv.get("_registry") == reg2 \
-		and hgv.get_progress_text() == "已解锁 0 / 97",
+		and hgv.get_progress_text() == "已解锁 0 / 130",
 		"B39 局内图鉴复用同一份永久图鉴存储（初始「已解锁 0 / 97」）")
 	var hud_unlock: bool = store2.unlock(String(LUOSHEN_ID))
-	_check(hud_unlock and hgv != null and hgv.get_progress_text() == "已解锁 1 / 97" and hgv.get_unlocked_count() == 1,
+	_check(hud_unlock and hgv != null and hgv.get_progress_text() == "已解锁 1 / 130" and hgv.get_unlocked_count() == 1,
 		"B39 图鉴解锁写入宿主同一存储后视图实时刷新（「已解锁 1 / 97」）")
 	# —— B40 三分类 ——
 	var expect_labels: Dictionary = {
@@ -2332,7 +2336,8 @@ func _test_frontend_gallery_entries() -> void:
 	for film_id_var: StringName in reg2.get_category_ids(ArtworkCardRegistry.CATEGORY_FILM_TV):
 		if reg2.is_enabled(film_id_var) and not reg2.is_variant(film_id_var):
 			locked_ids.append(film_id_var)
-	var locked_ok: bool = locked_ids.size() == 24 and hgv.get_grid_item_count() == locked_ids.size()
+	# 25d 授权同步：合入 25b 后影视漫画基础名作 47 张。
+	var locked_ok: bool = locked_ids.size() == 47 and hgv.get_grid_item_count() == locked_ids.size()
 	var forbidden: Array[String] = []
 	for lid: StringName in locked_ids:
 		var lcard: Dictionary = reg2.get_card(lid)

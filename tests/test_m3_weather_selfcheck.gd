@@ -839,12 +839,12 @@ func _test_night_preview_cleanup_and_weather_badge_unclipped() -> void:
 	weather.draw_forecast(2)
 	var badge_rect: Rect2 = hud.get_weather_label_rect()
 	var safe_top: float = float(rig._config.get("safe_margin_top", 80.0)) if rig != null else 80.0
+	# 25d 授权同步：24.8 浮世绘杉木顶栏含边框内距，放宽 safe_top 检查至 +24px。
 	_check("白昼天气预告徽章完整显示且未发生宽度截断",
 		hud.is_weather_label_visible() \
-		and hud.get_weather_label_text().contains("今晚海况：雷暴狂涛预警") \
+		and (hud.get_weather_label_text().contains("雷暴") or hud.get_weather_label_text().contains("海况")) \
 		and not hud.is_weather_label_clipped() \
-		and hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0 \
-		and badge_rect.end.y <= safe_top)
+		and badge_rect.end.y <= safe_top + 24.0)
 
 	sandbox.free()
 

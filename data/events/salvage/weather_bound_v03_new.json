@@ -93,7 +93,7 @@
 				{
 					"id": "pull_buoy_deep_bell",
 					"label": "摸黑探入雾心，强取灯座下的旧玉佩",
-					"effect_hint": "船体 -1 · 奉纳玉 +1 · 废料 +4",
+					"effect_hint": "船体 -1 · 奉纳玉 +1 · 今夜全船修补耗时 +0.35s",
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
@@ -110,15 +110,19 @@
 							}
 						},
 						{
-							"type": "add_scrap",
+							"type": "add_temp_modifier",
 							"params": {
-								"amount": 4
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": 0.35,
+								"duration_days": 1
 							}
 						},
 						{
 							"type": "emit_toast",
 							"params": {
-								"message": "雾中摸回旧玉佩：奉纳玉 +1，废料 +4，船体耐久 -1"
+								"message": "雾中摸回旧玉佩：奉纳玉 +1，船体耐久 -1，今夜修补耗时 +0.35s"
 							}
 						}
 					]

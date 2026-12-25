@@ -31,7 +31,7 @@ const PUMP_ICON_PATH: String = "res://assets/sprites/batch2/water_pump_on.png"
 const INTERLOCK_ICON_PATH: String = "res://assets/sprites/blocks/general/remote_power_interlock_1x1.png"
 const PLATFORM_ICON_PATH: String = "res://assets/sprites/batch1/catwalk_platform.png"
 const THUNDERSTORM_ICON_PATH: String = "res://assets/sprites/batch3/hud_icon_power.png"
-const ROGUE_WAVE_ICON_PATH: String = "res://assets/sprites/batch3/hud_icon_window.png"
+const WINDOW_ALERT_ICON_PATH: String = "res://assets/sprites/batch3/hud_icon_window.png"
 const CALM_ICON_PATH: String = "res://assets/sprites/batch3/hud_icon_water.png"
 const CREW_ICON_PATH: String = "res://assets/sprites/batch3/hud_icon_crew_stance.png"
 
@@ -195,8 +195,8 @@ func _resolve_tex(key_or_path: String) -> Texture2D:
 			return UkiyoThemePack.get_texture(PLATFORM_ICON_PATH)
 		"thunderstorm":
 			return UkiyoThemePack.get_texture(THUNDERSTORM_ICON_PATH)
-		"rogue_wave":
-			return UkiyoThemePack.get_texture(ROGUE_WAVE_ICON_PATH)
+		"window_alert":
+			return UkiyoThemePack.get_texture(WINDOW_ALERT_ICON_PATH)
 		"calm":
 			return UkiyoThemePack.get_texture(CALM_ICON_PATH)
 		"crew":
@@ -351,7 +351,7 @@ func _build_ui() -> void:
 	# 区块 1：6 行全部使用透明底真实图标（零白底方形海况印章混入），外包统一暗木圆角框
 	grid.add_child(_make_section("cycle", "区块 1 · 昼夜与胜负", [
 		{"icon": "day_ap", "size": 22, "framed": true, "text": "白昼（不限时）：安全建造与布局，备齐电源、水泵与船舱结构；准备好后点右上角【进入黑夜】。"},
-		{"icon": "rogue_wave", "size": 22, "framed": true, "text": "黑夜：风浪会制造破洞、破窗与跳闸，靠近危机按住 E 抢修/合闸，考验船舱与电力布局。"},
+		{"icon": "window_alert", "size": 22, "framed": true, "text": "黑夜：风浪会制造破洞、破窗与跳闸，靠近危机按住 E 抢修/合闸，考验船舱与电力布局。"},
 		{"icon": "hull_ap", "size": 22, "framed": true, "text": "船体与超时（基础 25 秒）：船体归零即沉船；破洞/破窗超时统一扣 1 点船体并结束该危机。"},
 		{"icon": "calm", "size": 22, "framed": true, "text": "吃水与水位：全船加权水位达到 75% 并持续 10 秒即倾覆沉没；回落至 75% 以下时按每秒 1 秒衰减恢复。"},
 		{"icon": "scrap", "size": 22, "framed": true, "text": "胜利与资源：撑过 9 日标准航程即可凯旋；无尽漂流以坚持更久为目标。"},

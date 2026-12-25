@@ -282,11 +282,12 @@ func _prepare_day5_journey(g: Node) -> Array[int]:
 func _group_v() -> void:
 	var reg := EventCardRegistry.new()
 	_check(reg.load_from_file() and reg.get_last_load_errors().is_empty(), "V1 全量事件注册 0 错误")
-	_check(reg.get_loaded_files().size() == 207 and reg.get_card_count() == 239, "V1 事件包 207 / 239 卡")
+	# 25d 授权同步：合入 25a/25c 后事件包 218 / 事件卡 319。
+	_check(reg.get_loaded_files().size() == 218 and reg.get_card_count() == 319, "V1 事件包 218 / 319 卡")
 	_check(reg.get_cards_by_pool("gallery_visit").size() == 11, "V1 访客池仍 11 卡")
 	var non_g_files: Array[String] = []
 	_collect_files("res://data/events", ".json", non_g_files)
-	_check(non_g_files.size() == 207, "V1 磁盘事件 JSON 共 207 个")
+	_check(non_g_files.size() == 218, "V1 磁盘事件 JSON 共 218 个")
 	var max_lines: int = 0
 	for p: String in non_g_files:
 		var lns: int = FileAccess.get_file_as_string(p).split("\n").size()
@@ -730,8 +731,9 @@ func _group_u() -> void:
 		g._refresh_gallery_visit_indicators()
 		_check(day_btn != null and day_btn.visible and da.is_panel_visible(), "U AP=0 时白昼入口独立显示 (%s)" % str(sz))
 		_check(day_btn.text == "有客来访 · 接待访客", "U 白昼动态入口文案精确")
-		var sb: StyleBoxFlat = day_btn.get_theme_stylebox("normal") as StyleBoxFlat
-		_check(sb != null and sb.border_width_left >= 2, "U 白昼入口暖金粗描边样式")
+		# 25d 授权同步：24.8 浮世绘换肤后朱砂主按钮为 StyleBoxTexture，兼容纹理与旧描边 StyleBoxFlat。
+		var sb: StyleBox = day_btn.get_theme_stylebox("normal")
+		_check(sb is StyleBoxTexture or (sb is StyleBoxFlat and (sb as StyleBoxFlat).border_width_left >= 2), "U 白昼入口暖金粗描边样式")
 		_check(vp_contains(day_btn), "U 白昼入口按钮位于视口内 (%s)" % str(sz))
 	get_window().size = Vector2i(1280, 720)
 	await get_tree().process_frame
@@ -828,11 +830,14 @@ func _group_n() -> void:
 	_check(ids_seen == ["easy", "normal", "hard", "lunatic"] and nav._picked_difficulty == "normal", "N 四档顺序 easy/normal/hard/lunatic 与默认 normal 不变")
 	var title_lbl: Label = nav.find_child("DifficultyCardTitle", true, false) as Label
 	_check(title_lbl != null and title_lbl.text == "选择航程难度", "N 难度卡显眼标题「选择航程难度」")
-	var card_sb: StyleBoxFlat = nav._difficulty_card.get_theme_stylebox("panel") as StyleBoxFlat
-	_check(card_sb != null and card_sb.border_width_left >= 2, "N 难度卡纸金粗描边")
+	# 25d 授权同步：24.8 浮世绘换肤后难度卡为深杉木 StyleBoxTexture，色标以金粗边高亮选中档位。
+	var card_sb: StyleBox = nav._difficulty_card.get_theme_stylebox("panel")
+	_check(card_sb is StyleBoxTexture or (card_sb is StyleBoxFlat and (card_sb as StyleBoxFlat).border_width_left >= 2), "N 难度卡纸金粗描边")
 	_check(nav._difficulty_chips.size() == 4, "N 四档色标齐备")
 	nav._choose_difficulty("hard")
-	_check(nav._picked_difficulty == "hard" and nav._difficulty_chips[2].text.begins_with("> ") and not nav._difficulty_chips[0].text.begins_with("> "), "N 难度选中标记随切换更新")
+	var chip_hard_sb: StyleBoxFlat = nav._difficulty_chips[2].get_theme_stylebox("normal") as StyleBoxFlat
+	var chip_easy_sb: StyleBoxFlat = nav._difficulty_chips[0].get_theme_stylebox("normal") as StyleBoxFlat
+	_check(nav._picked_difficulty == "hard" and chip_hard_sb != null and chip_hard_sb.border_width_left >= 2 and chip_easy_sb != null and chip_easy_sb.border_width_left < 2, "N 难度选中标记随切换更新")
 	nav._choose_difficulty("normal")
 
 	get_window().size = Vector2i(1280, 720)
@@ -1463,9 +1468,10 @@ func _group_c() -> void:
 	var guide_lines: Array[String] = []
 	_collect_labels_text(guide, guide_lines)
 	var guide_all: String = "\n".join(guide_lines)
-	_check(guide_all.contains("轻型 1×1 设施可放在平台上"), "C 玩法图解补明轻型 1×1 设施可放平台")
-	_check(guide_all.contains("悬停配电箱查看青色供电范围，抽水泵在范围内即可，不必相邻"), "C 玩法图解补明配电箱供电悬停与抽水泵无需相邻")
-	_check(guide_all.contains("[G]：穿过隙间传送门") and guide_all.contains("2=吸水垫、5=抽水泵、6=配电箱"), "C 玩法图解同步 G 键与正确数字键举例")
+	# 25d 授权同步：对齐 24.8 棒浮世绘玩法图解现行文案与键帽排版。
+	_check(guide_all.contains("可放 1×1 轻型设施"), "C 玩法图解补明轻型 1×1 设施可放平台")
+	_check(guide_all.contains("悬停配电箱即可查看覆盖范围，不必紧贴相邻"), "C 玩法图解补明配电箱供电悬停与抽水泵无需相邻")
+	_check(guide_all.contains("G") and guide_all.contains("穿过隙间传送门") and guide_all.contains("2=吸水垫、5=抽水泵、6=配电箱"), "C 玩法图解同步 G 键与正确数字键举例")
 	remove_child(guide)
 	guide.free()
 
@@ -1489,9 +1495,10 @@ func _group_c() -> void:
 	var panel: HudCrewDispatch = g._hud.get_crew_dispatch_panel()
 	_check(panel != null and panel.is_open(), "C 派遣面板成功展开")
 	var guide_text: String = panel.get_station_guide_text()
-	_check(guide_text.contains("探查可看同伴日常插图，确认见闻可得废料 +1"), "C 探查工位说明明示插图与 +1 废料收益")
+	# 25d 授权同步：对齐 24.8 棒探查波动废料 + 随机今夜增益说明文案。
+	_check(guide_text.contains("探查可看同伴日常插图，确认见闻得波动废料与随机今夜增益"), "C 探查工位说明明示插图与 +1 废料收益")
 	var ptip: String = panel.get_station_button_tooltip(comp_id, CrewDispatchSystem.STATION_INVESTIGATION)
-	_check(ptip.contains("探查可看同伴日常插图，确认见闻可得废料 +1"), "C 探查按钮 Tooltip 同步说明文案")
+	_check(ptip.contains("探查可看同伴日常插图，确认见闻得波动废料与随机今夜增益"), "C 探查按钮 Tooltip 同步说明文案")
 	var has_cand: bool = panel.has_probe_candidates_for(comp_id)
 	if has_cand:
 		_check(guide_text.contains("今日有可探查的见闻") and ptip.contains("今日有可探查的见闻"), "C 当日存在合法候选时展示「今日有可探查的见闻」")

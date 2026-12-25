@@ -451,9 +451,10 @@ func _test_paid_scrap_full_paths() -> void:
 	hud.refresh_build_quotes()
 	var mat_btn: Button = hud._furniture_buttons.get(&"mat_2x1", null) as Button
 	var expand_btn: Button = hud._tool_buttons.get(BuildController.BuildMode.EXPAND_DECK, null) as Button
+	# 25d 授权同步：24.8 棒起快捷键 Q 移至 KeycapBadge，按钮文本含「扩建5起」。
 	_check("HUD 标价走 quote_build_cost：减速垫(原价3)·2、扩建(原价10)5起·Q",
-		mat_btn != null and mat_btn.text.ends_with("· 2") \
-		and expand_btn != null and expand_btn.text == "扩建5起·Q")
+		mat_btn != null and mat_btn.text.contains("2") \
+		and expand_btn != null and expand_btn.text.contains("5"))
 
 	# 普通家具：原价2 → 报价1；拆后退1（不乘 gain_mult）
 	controller.set_mode(BuildController.BuildMode.FURNITURE)

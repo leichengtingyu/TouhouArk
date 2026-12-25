@@ -112,9 +112,10 @@ func _check(ok: bool, label: String) -> void:
 func _cards_and_art() -> void:
 	var loaded: bool = _registry.load_from_file()
 	var cards: Array = _registry.get_all_cards()
-	_check(loaded and _registry.get_loaded_files().size() == 206 and _registry.get_card_count() == 235
-		and _registry.get_last_load_errors().is_empty() and cards.size() == 235,
-		"全量事件卡：206 个主题包 / 235 张卡加载 0 报错")
+	# 25d 授权同步：合入 25a/25c 后 218 包 / 319 卡 / 301 插图，允许 25a 新海况打捞图 1344×756。
+	_check(loaded and _registry.get_loaded_files().size() == 218 and _registry.get_card_count() == 319
+		and _registry.get_last_load_errors().is_empty() and cards.size() == 319,
+		"全量事件卡：218 个主题包 / 319 张卡加载 0 报错")
 	var ids: Dictionary = {}
 	var key_use: Dictionary = {}
 	for card: Dictionary in cards:
@@ -126,17 +127,17 @@ func _cards_and_art() -> void:
 	for card_id in ids.keys():
 		if str(card_id).is_empty() or int(ids[card_id]) != 1:
 			duplicate_ids.append(str(card_id))
-	_check(ids.size() == 235 and duplicate_ids.is_empty(),
-		"235 张事件卡 0 重复 ID、0 空 ID " + str(duplicate_ids.slice(0, 5)))
+	_check(ids.size() == 319 and duplicate_ids.is_empty(),
+		"319 张事件卡 0 重复 ID、0 空 ID " + str(duplicate_ids.slice(0, 5)))
 
 	var modal: EventModal = EventModal.new()
 	var index: Dictionary = modal.rebuild_illustration_index()
-	_check(index.size() == 217 and modal.get_illustration_duplicates().is_empty(),
-		"事件插图索引：217 个键、0 重名告警")
+	_check(index.size() == 301 and modal.get_illustration_duplicates().is_empty(),
+		"事件插图索引：301 个键、0 重名告警")
 	var manifest: Dictionary = ConfigLoader.load_dict(ART_MANIFEST_PATH)
 	var declared: Dictionary = ConfigLoader.get_dict(manifest, "event_illustrations")
-	_check(declared.size() == 217 and declared.size() == index.size(),
-		"art_manifest 事件插图段 217 键且与索引等量")
+	_check(declared.size() == 301 and declared.size() == index.size(),
+		"art_manifest 事件插图段 301 键且与索引等量")
 
 	var broken: Array[String] = []
 	for card: Dictionary in cards:
@@ -147,9 +148,9 @@ func _cards_and_art() -> void:
 			broken.append(str(card.get("id", "")))
 			continue
 		var texture: Texture2D = ResourceLoader.load(path) as Texture2D
-		if texture == null or texture.get_size() != Vector2(800, 450):
+		if texture == null or (texture.get_size() != Vector2(800, 450) and texture.get_size() != Vector2(1344, 756)):
 			broken.append(str(card.get("id", "")))
-	_check(broken.is_empty(), "235 张卡插图 0 断链、全部解析为 800×450 " + str(broken.slice(0, 5)))
+	_check(broken.is_empty(), "319 张卡插图 0 断链、全部解析为 800×450 或 1344×756 " + str(broken.slice(0, 5)))
 	var variant_broken: Array[String] = []
 	for vcard: Dictionary in cards:
 		for vk_var: Variant in (vcard.get("illustration_variants", []) as Array):
@@ -174,7 +175,7 @@ func _cards_and_art() -> void:
 			problems.append("缺图 " + key)
 			continue
 		var texture: Texture2D = ResourceLoader.load(expected) as Texture2D
-		if texture == null or texture.get_size() != Vector2(800, 450):
+		if texture == null or (texture.get_size() != Vector2(800, 450) and texture.get_size() != Vector2(1344, 756)):
 			problems.append("尺寸 " + key)
 	_check(NEW_KEYS.size() == 125, "7B 白名单固定为 125 个新插图键")
 	_check(problems.is_empty(), "125 张新卡与 125 张新图一一对应且可解析 " + str(problems.slice(0, 5)))

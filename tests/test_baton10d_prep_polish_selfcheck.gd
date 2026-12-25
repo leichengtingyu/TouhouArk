@@ -163,7 +163,8 @@ func _test_artwork_category_labels_and_48_titles() -> void:
 	var reg := ArtworkCardRegistry.new()
 	_check(reg.load_from_file(), "artwork registry loads cleanly")
 	var all_ids: Array[StringName] = reg.get_all_ids()
-	var titles_ok: bool = all_ids.size() == 99 and reg.get_card_count() == 99
+	# 25d 授权同步：合入 25b 后名作总数 133。
+	var titles_ok: bool = all_ids.size() == 133 and reg.get_card_count() == 133
 	var expected_cat_labels := {"艺术名作": true, "影视漫画": true, "电子游戏": true}
 	var categories_ok: bool = true
 	for cid: StringName in all_ids:

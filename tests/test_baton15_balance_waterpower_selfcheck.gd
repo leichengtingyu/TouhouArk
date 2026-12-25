@@ -259,7 +259,8 @@ func _test_event_cleanup_integrity() -> void:
 	var registry := EventCardRegistry.new()
 	registry.load_from_file()
 	var cards: Array = registry.get_all_cards()
-	_check(cards.size() == 235, "T4: expected 235 event cards, got %d" % cards.size())
+	# 25d 授权同步：合入 25a/25c 后总卡数 319，卖血换玉共 13 条（含 25a 浓雾/鬼火 2 条）。
+	_check(cards.size() == 319, "T4: expected 319 event cards, got %d" % cards.size())
 
 	var old_hull_count: int = 0
 	var leak_add_count: int = 0
@@ -281,6 +282,8 @@ func _test_event_cleanup_integrity() -> void:
 		"enc_remilia_crimson_skiff::grab_ruby_case": {"target": "hazard", "stat_key": "spawn_rate_multiplier", "op": "MULT", "value": 0.15},
 		"enc_sanae_parted_sea::rush_for_jade_in_the_gap": {"target": "flood", "stat_key": "pump_efficiency", "op": "MULT", "value": -0.15},
 		"enc_swap_satori_flandre::catch_the_crimson_jade": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.40},
+		"salvage_dense_fog_buoy_lantern::pull_buoy_deep_bell": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.35},
+		"salvage_ghost_tide_torii_box::claim_ghost_tide_jade": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -6.0},
 	}
 
 	for c_var: Variant in cards:
@@ -371,8 +374,8 @@ func _test_event_cleanup_integrity() -> void:
 
 	_check(old_hull_count == 0, "T4: 0 old 100-HP hull entries should remain, found %d" % old_hull_count)
 	_check(leak_add_count == 0, "T4: 0 leak_inflow_rate ADD entries should remain, found %d" % leak_add_count)
-	_check(sell_hull_jade_count == 11, "T4: expected 11 sell-hull-for-jade options, found %d" % sell_hull_jade_count)
-	_check(seen_sell_keys.size() == 11, "T4: expected 11 unique sell-hull-for-jade option keys, found %d" % seen_sell_keys.size())
+	_check(sell_hull_jade_count == 13, "T4: expected 13 sell-hull-for-jade options, found %d" % sell_hull_jade_count)
+	_check(seen_sell_keys.size() == 13, "T4: expected 13 unique sell-hull-for-jade option keys, found %d" % seen_sell_keys.size())
 	for exp_key_var: Variant in expected_sell.keys():
 		var exp_key: String = str(exp_key_var)
 		_check(seen_sell_keys.has(exp_key), "T4: expected sell-hull-for-jade option missing: %s" % exp_key)

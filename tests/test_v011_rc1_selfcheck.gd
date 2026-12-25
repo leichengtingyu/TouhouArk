@@ -795,7 +795,8 @@ func _test_player_text_and_reimu_copy() -> void:
 	# 全部 235 条事件：标题、正文、选项 label/effect_hint、提示消息。
 	var ev_reg := EventCardRegistry.new()
 	var ev_ok: bool = ev_reg.load_from_file()
-	_check(ev_ok and ev_reg.get_card_count() == 235, "235 event cards loaded for text scan (got %d)" % ev_reg.get_card_count())
+	# 25d 授权同步：合入 25a/25c 后事件卡总数 319。
+	_check(ev_ok and ev_reg.get_card_count() == 319, "319 event cards loaded for text scan (got %d)" % ev_reg.get_card_count())
 	var event_texts := PackedStringArray()
 	var event_cards: Array[Dictionary] = ev_reg.get_all_cards()
 	for card: Dictionary in event_cards:

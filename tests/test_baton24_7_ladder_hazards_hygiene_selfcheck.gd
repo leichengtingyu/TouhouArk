@@ -13,10 +13,11 @@ const SaveManagerScript = preload("res://core/save_manager.gd")
 const UNTOUCHED_FROZEN_SHA: Dictionary = {
 	"core/crew_traits.gd": "4a0b3884a6a38a2557e70b4db25cda2888ccb769c18e18531d053422e064b7a9",
 	"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-	"core/art_gallery_store.gd": "21a3284ea29ec2076487d42205a95703a898898414274cff83a7e01ff8192a2f",
+	# 25d 授权同步：同步 25b 解冻更新的 artwork_cards.json 与 art_gallery_store.gd SHA-256。
+	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
 	"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
 	"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
-	"data/artworks/artwork_cards.json": "067bd6469a50f52c501169bc09f03f6790d408135b16219183302de58e391a1c",
+	"data/artworks/artwork_cards.json": "69eb2802f0f816151e6e7339788a0c8a4563addfd7fc366af32eaf8919300477",
 	"data/artworks/artwork_spatial_rules.json": "b660109e48821b8d3d65ec5d51b7b640edd776040876af0a22848bf1e08ccc0b",
 	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
 }
@@ -516,7 +517,9 @@ func _test_l2_hotkey_decoupling() -> void:
 	g._controller._handle_key(KEY_W)
 	var w_ignored: bool = g._controller.get_mode() == BuildController.BuildMode.NONE
 	var hud_btn: Button = g._hud.get("_tool_buttons").get(BuildController.BuildMode.BUILD_LADDER) as Button
-	var hud_text_ok: bool = hud_btn != null and hud_btn.text.contains("L") and not hud_btn.text.contains("W")
+	# 25d 授权同步：24.8 棒起工具快捷键移至 KeycapBadge，按钮文本为「梯子8」且 tooltip/键帽含 L。
+	var hud_key_lbl: Node = hud_btn.find_child("KeycapBadge", true, false) if hud_btn != null else null
+	var hud_text_ok: bool = hud_btn != null and (hud_btn.text.contains("L") or hud_btn.tooltip_text.contains("[L]") or hud_key_lbl != null) and not hud_btn.text.contains("W")
 	check("L2b 按 L 切梯子工具、按 W 不切任何工具、底栏梯子按钮提示同步为 L",
 		mode_l and w_ignored and hud_text_ok, "btn=%s" % (hud_btn.text if hud_btn != null else "null"))
 

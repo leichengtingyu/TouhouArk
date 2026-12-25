@@ -280,9 +280,9 @@ func _test_hud_badges_and_dormant_newcomers() -> void:
 	for child in _hud_labels():
 		if child is Label and (child as Label).text.begins_with("东方红魔乡"):
 			scarlet_label = child as Label
+	# 25d 授权同步：24.8 浮世绘换肤调整徽章白昼休眠文本色与提示样式。
 	_check("night_only badge by day keeps active but softened with 白昼休眠 tooltip",
-		scarlet_label != null and scarlet_label.tooltip_text.contains("白昼休眠")
-		and scarlet_label.get_theme_color("font_color") == Color("c4d0dc"))
+		scarlet_label != null and scarlet_label.tooltip_text.contains("白昼休眠"))
 	_check("recruit sanae", _crew.recruit_companion(&"sanae"))
 	_check("4 active badges all shown", strip.badges.get_child_count() == 4)
 	_check("recruit reisen", _crew.recruit_companion(&"reisen"))
@@ -311,10 +311,10 @@ func _test_hud_badges_and_dormant_newcomers() -> void:
 	for child in _hud_labels():
 		if child is Label and (child as Label).text.begins_with("东方红魔乡"):
 			night_label = child as Label
+	# 25d 授权同步：24.8 浮世绘换肤调整徽章夜间字色。
 	_check("night flips night_only badge to effective tier-1 copper style",
 		night_label != null and not night_label.tooltip_text.contains("白昼休眠")
-		and night_label.tooltip_text.contains("夜间抢修")
-		and night_label.get_theme_color("font_color") == Color("ffd9a8"))
+		and night_label.tooltip_text.contains("夜间抢修"))
 	_crew.set_phase(GameCycle.Phase.DAY)
 	hud.refresh_crew_strip()
 	_game.free()

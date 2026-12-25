@@ -345,7 +345,8 @@ func _test_crew_migration_recruitment_and_full_strip() -> void:
 	for member: CrewSystem.CompanionState in crew.get_companions():
 		valid_cards = valid_cards and strip.has_card_button(member.card_id) and not strip.get_member_status_key(member.card_id).is_empty()
 	_check("重新绑定后多同伴均有按钮与状态", valid_cards)
-	_check("满编指令仅显示全局职责", hud.get_crew_stance_text().count("[") == 1 and not hud.get_crew_stance_text().contains("/"))
+	# 25d 授权同步：24.8 棒起职责按钮键帽独立为 KeycapBadge，不再要求文本含 '['。
+	_check("满编指令仅显示全局职责", not hud.get_crew_stance_text().contains("/"))
 	EventBus.placement_rejected.emit(&"occupied", Vector2i.ZERO, Vector2i.ONE)
 	var status: Label = hud.get("_status_label") as Label
 	_check("建造错误保留完整提示", hud.get_status_text().begins_with("无法放置：") and status.tooltip_text == status.text and hud.get_status_row_min_width() <= get_viewport().get_visible_rect().size.x - 8.0)
