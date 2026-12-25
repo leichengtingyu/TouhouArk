@@ -19,6 +19,24 @@
     "opacity": 0.88,
     "band": 0
   },
+  "distant_wonders": {
+    "textures": [
+      "res://assets/bg/bg_landmark_shipwreck.png",
+      "res://assets/bg/bg_landmark_floating_shrine.png"
+    ],
+    "spacing": 920,
+    "speed": -3.5,
+    "parallax": 0.11,
+    "scale": 0.28,
+    "waterline_ratio": 0.86,
+    "opacity": 0.50,
+    "band": 0
+  },
+  "storm_sky": {
+    "texture": "res://assets/bg/bg_sky_storm_crimson_moon.png",
+    "max_opacity": 0.62,
+    "fade_seconds": 1.4
+  },
   "draft_marks": { "long": 6.5, "short": 4.0, "outline_width": 3.0, "color_width": 1.6 },
   "layers": [
     { "above_keel":  8, "amplitude":  6, "wavelength": 174, "speed":  8, "parallax": 0.18 },

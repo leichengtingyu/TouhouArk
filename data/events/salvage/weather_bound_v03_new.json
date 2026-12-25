@@ -1,0 +1,498 @@
+{
+	"version": 1,
+	"cards": [
+		{
+			"id": "salvage_dense_fog_buoy_lantern",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 28,
+			"unique_per_run": false,
+			"cooldown_days": 2,
+			"title": "浓雾中的浮标引路灯",
+			"body": "浓雾压得海面伸手不见五指，船舷外却隐约传来铜铃轻响。一盏旧式航道浮标灯顺着暗流靠了过来，玻璃灯罩里还留着半截干透的灯油芯，底座挂着一袋封蜡备件——雾气越重，这盏灯越像是在替谁指路。",
+			"illustration_key": "evt_salvage_dense_fog_buoy",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip_type": "crew_vision_limit"
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "salvage_buoy_spare_bag",
+					"label": "趁雾未合拢，先捞起底座的封蜡备件",
+					"effect_hint": "废料 +8",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 8
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "捞回浮标封蜡备件：废料 +8"
+							}
+						}
+					]
+				},
+				{
+					"id": "hang_fog_guide_lantern",
+					"label": "拆下铜罩油灯，改挂到船头照亮甲板",
+					"effect_hint": "废料 -3 · 今夜修补耗时 -0.35s · 今夜跳闸阈值 +8%",
+					"conditions": [
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 3
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -3
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.35,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": 8,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "船头挂起引路灯：今夜修补耗时 -0.35s，跳闸阈值 +8%"
+							}
+						}
+					]
+				},
+				{
+					"id": "pull_buoy_deep_bell",
+					"label": "摸黑探入雾心，强取灯座下的旧玉佩",
+					"effect_hint": "船体 -1 · 奉纳玉 +1 · 废料 +4",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 4
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "雾中摸回旧玉佩：奉纳玉 +1，废料 +4，船体耐久 -1"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_cold_snap_icebox_supplies",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 28,
+			"unique_per_run": false,
+			"cooldown_days": 2,
+			"title": "霜潮浮冰里的封存物资箱",
+			"body": "寒潮吹得缆绳直响，几块薄冰簇拥着一只铁箍木箱撞上船侧。箱缝结了一层白霜，里面整齐塞着炭饼、防冻脂与黄铜管箍。若趁现在拖上来，今晚的寒风和水泵结霜就能好熬不少。",
+			"illustration_key": "evt_salvage_cold_snap_icebox",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip_type": "cold_deck_slip"
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "unpack_brass_and_timber",
+					"label": "敲开冰壳，回收整箱黄铜管箍与木料",
+					"effect_hint": "废料 +9",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 9
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "敲冰拆箱回收：废料 +9"
+							}
+						}
+					]
+				},
+				{
+					"id": "spread_antifreeze_grease",
+					"label": "拿防冻脂抹匀水泵叶轮与甲板扶手",
+					"effect_hint": "废料 -3 · 今夜全船泵效 +16% · 今夜修补耗时 -0.25s",
+					"conditions": [
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 3
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -3
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.16,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "hazard",
+								"stat_key": "repair_seconds",
+								"op": "ADD",
+								"value": -0.25,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "水泵抹上防冻脂：今夜泵效 +16%，修补耗时 -0.25s"
+							}
+						}
+					]
+				},
+				{
+					"id": "crack_frozen_keel_ice",
+					"label": "贴冰抢捞底层的整套保暖炉芯",
+					"effect_hint": "船体 -1 · 废料 +14 · 今夜破洞进水速率 -10%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 14
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": -0.1,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "贴冰抢回炉芯：废料 +14，进水速率 -10%，船体耐久 -1"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_driftwood_algae_raft_bundle",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 28,
+			"unique_per_run": false,
+			"cooldown_days": 2,
+			"title": "缠藻浮木捆成的旧筏",
+			"body": "墨绿海藻缠成厚网，把一排硬木浮材紧紧勒在船侧。浮木缝里卡着铁钉、麻绳与半张完好的细滤网——放任它飘过来容易堵泵，可拆顺了就是现成的修船好料。",
+			"illustration_key": "evt_salvage_driftwood_algae_raft",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip_type": "periodic_pump_impairment",
+						"chip_kind": "algae"
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "strip_clean_driftwood",
+					"label": "割开藻绳，稳妥拖回干爽硬木与铁钉",
+					"effect_hint": "废料 +8",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 8
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "拆回缠藻浮木：废料 +8"
+							}
+						}
+					]
+				},
+				{
+					"id": "fit_algae_filter_mesh",
+					"label": "把细滤网蒙到外缘水泵进水口",
+					"effect_hint": "废料 -3 · 今夜全船泵效 +15% · 今夜破洞进水速率 -10%",
+					"conditions": [
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 3
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -3
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.15,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": -0.1,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "装好细滤网：今夜泵效 +15%，进水速率 -10%"
+							}
+						}
+					]
+				},
+				{
+					"id": "patch_hull_with_raft_planks",
+					"label": "抽整排硬木顺手补强船体裂板",
+					"effect_hint": "废料 -6 · 船体耐久 +1",
+					"conditions": [
+						{
+							"type": "min_scrap",
+							"params": {
+								"amount": 6
+							}
+						}
+					],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": -6
+							}
+						},
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "硬木补强船舷：船体耐久 +1"
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "salvage_ghost_tide_torii_box",
+			"pool": "salvage",
+			"priority": 0,
+			"weight": 28,
+			"unique_per_run": false,
+			"cooldown_days": 2,
+			"title": "鬼火浮游的朱漆镇浪匣",
+			"body": "幽青灵火顺着黑潮一路漂浮，托着一只朱漆剥落的镇浪符匣停在船底边缘。匣角系着褪色注连绳，每随浪轻晃一下，底舱压上来的水势就好像轻了一分。",
+			"illustration_key": "evt_salvage_ghost_tide_torii_box",
+			"speaker_card_id": "",
+			"conditions": [
+				{
+					"type": "forecast_has_chip",
+					"params": {
+						"chip_type": "tide_draft_pressure"
+					}
+				}
+			],
+			"options": [
+				{
+					"id": "accept_torii_talisman",
+					"label": "敬收镇浪符纸，挂进底舱压稳灵潮",
+					"effect_hint": "今夜破洞进水速率 -15% · 今夜全船泵效 +12%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "leak_inflow_rate",
+								"op": "MULT",
+								"value": -0.15,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "pump_efficiency",
+								"op": "ADD",
+								"value": 0.12,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "镇浪符纸压阵：今夜进水速率 -15%，泵效 +12%"
+							}
+						}
+					]
+				},
+				{
+					"id": "claim_ghost_tide_jade",
+					"label": "掀开朱漆匣盖，请走里面的奉纳玉",
+					"effect_hint": "船体 -1 · 奉纳玉 +1 · 今夜跳闸阈值 -6%",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "modify_hull",
+							"params": {
+								"delta": -1
+							}
+						},
+						{
+							"type": "add_spirit_jade",
+							"params": {
+								"amount": 1
+							}
+						},
+						{
+							"type": "add_temp_modifier",
+							"params": {
+								"target": "flood",
+								"stat_key": "power_trip_threshold_pct",
+								"op": "ADD",
+								"value": -6,
+								"duration_days": 1
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "请走匣中奉纳玉：奉纳玉 +1，船体耐久 -1，今夜跳闸阈值 -6%"
+							}
+						}
+					]
+				},
+				{
+					"id": "recycle_lacquer_timber",
+					"label": "顺手拆走外围漂散的旧木匣板与铜扣",
+					"effect_hint": "废料 +8",
+					"conditions": [],
+					"hide_if_locked": false,
+					"effects": [
+						{
+							"type": "add_scrap",
+							"params": {
+								"amount": 8
+							}
+						},
+						{
+							"type": "emit_toast",
+							"params": {
+								"message": "拆走匣板与铜扣：废料 +8"
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

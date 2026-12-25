@@ -7,8 +7,22 @@ const TONES := ["zenith", "paper", "cloud", "disc", "mist", "shoal", "ocean", "a
 const BANDS := ["far_wave", "mid_wave", "near_wave", "front_wave"]
 
 const ECOLOGY := preload("res://scenes/sea_ecology.gd")
+const STORM_SKY_SHADER_CODE := """
+shader_type canvas_item;
+uniform float alpha_mult : hint_range(0.0, 1.0) = 0.0;
+uniform float horizon_uv : hint_range(0.0, 1.0) = 0.56;
+void fragment() {
+	vec4 tex = texture(TEXTURE, UV);
+	float sky_mask = 1.0 - smoothstep(horizon_uv - 0.18, horizon_uv + 0.02, UV.y);
+	COLOR = vec4(tex.rgb, tex.a * alpha_mult * sky_mask);
+}
+"""
 var scenery := ECOLOGY.new()
+var distant_wonders := preload("res://scenes/sea_landmarks.gd").new()
 var landmarks := preload("res://scenes/sea_landmarks.gd").new()
+var storm_sky := TextureRect.new()
+var _storm_sky_mat: ShaderMaterial = null
+var _storm_sky_alpha := 0.0
 var depths := ECOLOGY.new()
 var props := preload("res://scenes/sea_props.gd").new()
 var glass := ColorRect.new()
@@ -141,8 +155,15 @@ func setup(game: Node) -> void:
 	back.z_index = Z_LAYER.SEA_BACK
 	front.z_index = Z_LAYER.SEA_FRONT
 	glass.z_index = Z_LAYER.HULL_BACK
+	_setup_storm_sky()
 	add_child(scenery)
 	scenery.setup(rules.ecology, false)
+	var wonders_cfg: Dictionary = {}
+	if rules.get("distant_wonders") is Dictionary:
+		wonders_cfg = rules.distant_wonders
+	distant_wonders.name = "DistantWonders"
+	add_child(distant_wonders)
+	distant_wonders.setup(wonders_cfg, scenery.surface)
 	var ink_cfg: Dictionary = {}
 	if rules.get("ink_landmarks") is Dictionary:
 		ink_cfg = rules.ink_landmarks
@@ -151,6 +172,7 @@ func setup(game: Node) -> void:
 	add_child(depths)
 	depths.setup(rules.ecology, true)
 	scenery.z_index = Z_LAYER.SCENERY
+	distant_wonders.z_index = Z_LAYER.SCENERY - 1
 	landmarks.z_index = Z_LAYER.SCENERY
 	depths.z_index = Z_LAYER.SCENERY
 	add_child(props)
@@ -164,6 +186,48 @@ func setup(game: Node) -> void:
 		old.visibility_changed.connect(_sync_visibility)
 	_sync_visibility()
 	sync_state()
+
+
+func _setup_storm_sky() -> void:
+	storm_sky.name = "StormCrimsonMoonSky"
+	storm_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	storm_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	storm_sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	storm_sky.z_index = Z_LAYER.SEA_BACK
+	var sky_cfg: Dictionary = rules.get("storm_sky", {}) if rules.get("storm_sky") is Dictionary else {}
+	var sky_path := str(sky_cfg.get("texture", ""))
+	if sky_path != "" and ResourceLoader.exists(sky_path):
+		storm_sky.texture = ResourceLoader.load(sky_path, "Texture2D") as Texture2D
+	var sky_shader := Shader.new()
+	sky_shader.code = STORM_SKY_SHADER_CODE
+	_storm_sky_mat = ShaderMaterial.new()
+	_storm_sky_mat.shader = sky_shader
+	_storm_sky_mat.set_shader_parameter("alpha_mult", 0.0)
+	_storm_sky_mat.set_shader_parameter("horizon_uv", 0.56)
+	storm_sky.material = _storm_sky_mat
+	storm_sky.visible = false
+	add_child(storm_sky)
+
+
+func _is_storm_sky_target() -> bool:
+	if _game == null or _game._cycle == null:
+		return false
+	var cycle: GameCycle = _game._cycle
+	if cycle.phase != GameCycle.Phase.NIGHT:
+		return false
+	if _game.voyage != null and _game.voyage.finale(cycle.day_index):
+		return true
+	if _game._weather != null:
+		if _game._weather.has_method("is_compound_active") and bool(_game._weather.call("is_compound_active")):
+			return true
+		for chip: Dictionary in _game._weather.get_active_card().get("chips", []):
+			if chip.type in rules.ecology.storm.chips:
+				return true
+	return false
+
+
+func get_storm_sky_alpha() -> float:
+	return _storm_sky_alpha
 
 
 func _refresh_mask() -> void:
@@ -212,6 +276,16 @@ func _blend(weight: float) -> void:
 		back.material.set_shader_parameter(key, _colors[key])
 		front.material.set_shader_parameter(key, _colors[key])
 		glass.material.set_shader_parameter(key, _colors[key])
+
+
+	var target_storm_alpha: float = 0.0
+	if _is_storm_sky_target():
+		var sky_cfg: Dictionary = rules.get("storm_sky", {}) if rules.get("storm_sky") is Dictionary else {}
+		target_storm_alpha = clampf(float(sky_cfg.get("max_opacity", 0.62)), 0.0, 1.0)
+	_storm_sky_alpha = lerpf(_storm_sky_alpha, target_storm_alpha, weight)
+	if _storm_sky_mat != null:
+		_storm_sky_mat.set_shader_parameter("alpha_mult", _storm_sky_alpha)
+	storm_sky.visible = storm_sky.texture != null and _storm_sky_alpha > 0.005
 
 
 ## 仅新航行和恢复现场时立即定位；正常天气、阶段、吃水变化走连续插值。
@@ -286,7 +360,11 @@ func _update_canvas() -> void:
 	var margin: float = _game.hull.REACH * model.cell_size / 64.0
 	for layer in [scenery, depths]:
 		layer.update_sea(world, keel, elapsed, storm, self)
+	distant_wonders.update_sea(world, elapsed)
 	landmarks.update_sea(world, elapsed)
+	storm_sky.size = world.size
+	if _storm_sky_mat != null and world.size.y > 1.0:
+		_storm_sky_mat.set_shader_parameter("horizon_uv", clampf(keel / world.size.y, 0.25, 0.85))
 	var roof_margin: float = float(rules.props.get("roof_margin", 4.0))
 	var roof_limit_local: float = hull.position.y + lift - world.position.y + roof_margin
 	props.update_sea(world, elapsed, _game.run_seed,

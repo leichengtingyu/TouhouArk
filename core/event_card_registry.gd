@@ -545,6 +545,9 @@ static func _normalize_condition_entry(owner_tag: String, entry: Variant) -> Dic
 				push_warning("EventCardRegistry: %s 的 forecast_has_chip 缺少 chip_type" % owner_tag)
 				return {}
 			norm_params = {"chip_type": chip_type}
+			var chip_kind: String = str(p.get("chip_kind", "")).strip_edges()
+			if chip_kind != "":
+				norm_params["chip_kind"] = chip_kind
 		COND_HAS_CREW_TRAIT:
 			var trait_type: String = str(p.get("trait_type", p.get("trait", p.get("type", "")))).strip_edges()
 			if trait_type == "":

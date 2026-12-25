@@ -6,6 +6,8 @@ const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 const FONT_BOLD_PATH := "res://assets/fonts/touhouark_serif_bold.otf"
 const FONT_REG_PATH := "res://assets/fonts/touhouark_serif_regular.otf"
 const PAPER_TEX_PATH := "res://assets/sprites/batch3/hud_panel_paper.png"
+const VICTORY_CG_PATH := "res://assets/cg/cg_ending_victory_dawn.png"
+const DEFEAT_CG_PATH := "res://assets/cg/cg_ending_defeat_adrift.png"
 
 const INK := Color("342332")
 const INK_SOFT := Color("5c4a3a")
@@ -29,6 +31,8 @@ var gallery_button := Button.new()
 var status := Label.new()
 
 var _host: Node = null
+var _result_bg: TextureRect = null
+var _result_scrim: ColorRect = null
 var _center: CenterContainer = null
 var _fail_box: VBoxContainer = null
 var _winner_frame: Panel = null
@@ -90,6 +94,23 @@ func setup(host: Node) -> void:
 	curtain.mouse_filter = Control.MOUSE_FILTER_STOP
 	curtain.hide()
 
+	_result_bg = TextureRect.new()
+	_result_bg.name = "ResultCGBackdrop"
+	_result_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_result_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_result_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_result_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_result_bg.hide()
+	curtain.add_child(_result_bg)
+
+	_result_scrim = ColorRect.new()
+	_result_scrim.name = "ResultCGScrim"
+	_result_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_result_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_result_scrim.color = Color(0.04, 0.03, 0.02, 0.45)
+	_result_scrim.hide()
+	curtain.add_child(_result_scrim)
+
 	_center = CenterContainer.new()
 	_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,6 +121,8 @@ func setup(host: Node) -> void:
 	_fail_box.add_child(report)
 	report.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	report.theme_type_variation = &"HeadingLabel"
+	report.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.02, 0.88))
+	report.add_theme_constant_override("outline_size", 4)
 	_fail_box.add_child(resume)
 	resume.text = "继续无尽航行"
 	resume.pressed.connect(host.continue_endless)
@@ -256,6 +279,7 @@ func show_result(host: Node) -> void:
 	curtain.show()
 	var v = host.voyage
 	var scroll_won: bool = v.run_state == "victory" and v.end_reason == "standard_completed"
+	_apply_result_cg(v.run_state == "victory", scroll_won)
 	if scroll_won:
 		_fail_box.visible = false
 		_show_victory_scroll(host)
@@ -306,6 +330,22 @@ func _move_buttons_to(parent: Node) -> void:
 func hide_scroll_for_overlay() -> void:
 	if _winner_frame != null:
 		_winner_frame.visible = false
+
+
+func _apply_result_cg(won: bool, scroll_won: bool) -> void:
+	if _result_bg == null or _result_scrim == null:
+		return
+	var cg_path: String = VICTORY_CG_PATH if won else DEFEAT_CG_PATH
+	var tex: Texture2D = load(cg_path) as Texture2D if ResourceLoader.exists(cg_path) else null
+	_result_bg.texture = tex
+	_result_bg.visible = tex != null
+	_result_scrim.visible = tex != null
+	if won:
+		_result_bg.modulate = Color(1.0, 1.0, 1.0, 0.90)
+		_result_scrim.color = Color(0.06, 0.04, 0.03, 0.42 if scroll_won else 0.58)
+	else:
+		_result_bg.modulate = Color(1.0, 1.0, 1.0, 0.92)
+		_result_scrim.color = Color(0.03, 0.05, 0.09, 0.58)
 
 
 func _show_victory_scroll(host: Node) -> void:

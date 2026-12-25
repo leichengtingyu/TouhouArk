@@ -390,7 +390,8 @@ func evaluate_condition(cond: Dictionary, context: Dictionary) -> bool:
 			return deck_cells >= int(params.get("cells", 0))
 		EventCardRegistry.COND_FORECAST_HAS_CHIP:
 			var target_chip: String = str(params.get("chip_type", "")).strip_edges()
-			return _context_forecast_has_chip(target_chip, context)
+			var target_chip_kind: String = str(params.get("chip_kind", "")).strip_edges()
+			return _context_forecast_has_chip(target_chip, context, target_chip_kind)
 		EventCardRegistry.COND_HAS_CREW_TRAIT:
 			var target_trait: String = str(params.get("trait_type", "")).strip_edges()
 			return _context_has_crew_trait(target_trait, context)
@@ -499,15 +500,19 @@ func _build_eval_context(day: int, overrides: Dictionary) -> Dictionary:
 	return ctx
 
 
-func _context_forecast_has_chip(target_chip: String, context: Dictionary) -> bool:
+func _context_forecast_has_chip(target_chip: String, context: Dictionary, target_chip_kind: String = "") -> bool:
 	if target_chip == "":
 		return false
 	if context.has("forecast_chips") and (context["forecast_chips"] is Array):
 		for item: Variant in context["forecast_chips"] as Array:
-			if item is String and str(item) == target_chip:
+			if item is String and str(item) == target_chip and target_chip_kind == "":
 				return true
 			if item is Dictionary and str((item as Dictionary).get("type", "")) == target_chip:
-				return true
+				if target_chip_kind == "":
+					return true
+				var ip: Variant = (item as Dictionary).get("params", {})
+				if ip is Dictionary and str((ip as Dictionary).get("kind", "")).strip_edges() == target_chip_kind:
+					return true
 		return false
 
 	var weather_ref: WeatherSystem = context.get("weather", _weather) as WeatherSystem
@@ -520,7 +525,11 @@ func _context_forecast_has_chip(target_chip: String, context: Dictionary) -> boo
 		return false
 	for chip_var: Variant in card.get("chips", []) as Array:
 		if chip_var is Dictionary and str((chip_var as Dictionary).get("type", "")) == target_chip:
-			return true
+			if target_chip_kind == "":
+				return true
+			var cp: Variant = (chip_var as Dictionary).get("params", {})
+			if cp is Dictionary and str((cp as Dictionary).get("kind", "")).strip_edges() == target_chip_kind:
+				return true
 	return false
 
 

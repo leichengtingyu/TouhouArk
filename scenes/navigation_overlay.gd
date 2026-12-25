@@ -6,6 +6,7 @@ const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 enum Page { CLOSED, COVER, TITLE, MENU, CONFIRM, GALLERY, SETTINGS }
 
 const SOLID_CURTAIN_COLOR := Color(0.06, 0.045, 0.035, 0.94)
+const TITLE_COVER_CG_PATH := "res://assets/cg/cg_title_menu_cover.png"
 const COVER_GRADIENT_LEFT := Color(0.03, 0.07, 0.11, 0.85)
 const COVER_GRADIENT_MID := Color(0.03, 0.07, 0.11, 0.58)
 const COVER_GRADIENT_RIGHT := Color(0.03, 0.07, 0.11, 0.26)
@@ -30,6 +31,7 @@ var _settings_return_page: Page = Page.COVER
 var _gallery_view: ArtworkGalleryView = null
 var _gallery_return_page: Page = Page.MENU
 var _curtain := ColorRect.new()
+var _cover_bg := TextureRect.new()
 var _cover_gradient := TextureRect.new()
 var _cover_version := Label.new()
 var _content_host := MarginContainer.new()
@@ -76,6 +78,15 @@ func setup(host: Node) -> void:
 	_curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_curtain.color = SOLID_CURTAIN_COLOR
 	_curtain.hide()
+	_cover_bg.name = "CoverCGBackdrop"
+	_cover_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_cover_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_cover_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_cover_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	if ResourceLoader.exists(TITLE_COVER_CG_PATH):
+		_cover_bg.texture = load(TITLE_COVER_CG_PATH) as Texture2D
+	_cover_bg.hide()
+	_curtain.add_child(_cover_bg)
 	_cover_gradient.name = "CoverGradient"
 	_cover_gradient.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_cover_gradient.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1137,6 +1148,12 @@ func _open(page: Page, heading: String) -> void:
 	_prep_preview.visible = is_prep_page
 	_cover_gradient.visible = is_cover_page
 	_cover_version.visible = is_cover_page
+	var show_cover_cg: bool = page in [Page.COVER, Page.TITLE, Page.SETTINGS, Page.CONFIRM]
+	_cover_bg.visible = show_cover_cg and _cover_bg.texture != null
+	if is_cover_page:
+		_cover_bg.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	elif show_cover_cg:
+		_cover_bg.modulate = Color(0.86, 0.80, 0.72, 0.22)
 	_curtain.color = Color(0, 0, 0, 0) if is_cover_page else SOLID_CURTAIN_COLOR
 	_apply_layout_for_page(page)
 	_set_hud_visible(page not in [Page.COVER, Page.TITLE, Page.SETTINGS])

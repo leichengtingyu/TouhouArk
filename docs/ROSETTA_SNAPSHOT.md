@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`358186d`
-- 完整哈希：`358186d035d46ed2213ce6310fbdc2f29831bf70`
-- 提交时间：`2026-12-25 17:01:42 +0800`
-- 提交说明：fix(baton24.7c): unify keyboard A/D cabin-to-roof movement with navigator
+- 当前 commit 短哈希：`8470b0d`
+- 完整哈希：`8470b0da6cf0bdc282e69167777eca0a21ac2aa3`
+- 提交时间：`2026-12-25 20:04:11 +0800`
+- 提交说明：feat(baton24.8): ukiyoe UI theme pack, build/weather icons, tooltip & prep overhaul, dynamic investigation rewards
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.2.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.2.0`（creatordate=`2026-12-23 14:55:32 +0800`，tag 对象短哈希=`f1ecd2a`）
 - HEAD 指向的 tag：（无）
@@ -46,15 +46,15 @@
 | `entities/hazards/` | 危机/交互契约与危机管理 | 4 个 .gd |
 | `entities/player/` | 玩家控制与格子步进移动 | 1 个 .gd |
 | `scenes/` | 主场景、HUD、弹窗、建造控制与表现脚本 | 52 个 .gd；2 个 .tscn |
-| `data/` | 全部 JSON 数据卡与配置（角色、进化、羁绊、设施、事件、图鉴、航程、天气等） | 322 个 .json |
+| `data/` | 全部 JSON 数据卡与配置（角色、进化、羁绊、设施、事件、图鉴、航程、天气等） | 323 个 .json |
 | `data/crew/` | 角色卡（一角一卡） | 21 文件 |
 | `data/crew_evolutions/` | 专属设施进化卡 | 21 文件 |
 | `data/synergies/` | 羁绊卡（crew_pair / tag） | 27 文件 |
 | `data/blocks/` | 设施/结构卡带目录（general / signature / edges） | 31 个 .json（general 7 / signature 21 / edges 3） |
-| `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 206 个 .json |
+| `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 207 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 99 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 70 个 test_*.tscn；70 个 .tscn 总计 |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 71 个 test_*.tscn；71 个 .tscn 总计 |
 | `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 5 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
@@ -295,17 +295,17 @@
 - `scenes/hud_ledger.gd` — `无 class_name` — 第 10C 棒：HUD 透明「船况数值账本」（7 组 28 行）。 严格遵循 docs/overnight_audit_9c_10_balance.md §4.8，只“读”不“算”，不引入任何新结算。… — 入口: setup, toggle_expanded, set_host_suppressed, set_expanded, sync_toggle_layout, refresh_now, is_expanded, get_toggle_button（+4 个其余公开函数未列）
 - `scenes/audio_manager.gd` — `无 class_name` — 全局音效与用户偏好设置管理器（Autoload：AudioManager）。 统一持久化音效档位与无边框全屏显示模式至 user://settings.cfg（测试可注入隔离路径）。 — 入口: set_level, set_bgm_volume_percent, set_fullscreen, toggle_fullscreen, save_settings, load_settings, is_headless, get_bgm_volume_linear（+4 个其余公开函数未列）
 
-## 7. 事件索引摘要（235 条）
+## 7. 事件索引摘要（239 条）
 
-- 事件卡带文件数：206；合并后事件数：235；跨文件重复 id：0。
-- 索引文件：`docs/EVENTS_INDEX.tsv`（UTF-8 TSV，含表头 1 行 + 数据 235 行；列：id、标题、阶段/类型、触发条件摘要、选项数量、主要效果摘要）。
+- 事件卡带文件数：207；合并后事件数：239；跨文件重复 id：0。
+- 索引文件：`docs/EVENTS_INDEX.tsv`（UTF-8 TSV，含表头 1 行 + 数据 239 行；列：id、标题、阶段/类型、触发条件摘要、选项数量、主要效果摘要）。
 - 阶段/类型 = `pool/主题目录`（直接位于 pool 根目录记作 `<pool>/core`；`crew_daily`、`crew_encounters`、`crew_unlock` 保留子目录名）。
 - 触发条件摘要为事件级 `conditions` 的 `type(参数...)` 连接；空条件记为 `无（常驻可抽）`。主要效果摘要按选项顺序取源 JSON `effect_hint`（缺失时回退原子效果 `effects`），选项内条件门控写在对应 hint 中。
 
 | pool | 数量 |
 | --- | --- |
 | `day_start` | 118 |
-| `salvage` | 82 |
+| `salvage` | 86 |
 | `milestone` | 24 |
 | `gallery_visit` | 11 |
 
@@ -313,15 +313,15 @@
 | --- | --- |
 | `day_start/core` | 8 |
 | `day_start/crew_daily` | 110 |
-| `salvage/core` | 52 |
+| `salvage/core` | 56 |
 | `salvage/crew_encounters` | 30 |
 | `milestone/core` | 3 |
 | `milestone/crew_unlock` | 21 |
 | `gallery_visit/core` | 11 |
 
-## 8. 测试清单（`tests/test_*.tscn`，70 个）
+## 8. 测试清单（`tests/test_*.tscn`，71 个）
 
-脚本枚举：`tests/test_*.tscn` = 70 个；`tests/*.tscn` 总计 = 70 个；非 `test_` 前缀的诊断场景 = 无。
+脚本枚举：`tests/test_*.tscn` = 71 个；`tests/*.tscn` 总计 = 71 个；非 `test_` 前缀的诊断场景 = 无。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -352,6 +352,7 @@
 | `tests/test_baton24_8_ukiyoe_ui_investigation_selfcheck.tscn` | `tests/test_baton24_8_ukiyoe_ui_investigation_selfcheck.gd` | 存在 |
 | `tests/test_baton24a_routes_weather_selfcheck.tscn` | `tests/test_baton24a_routes_weather_selfcheck.gd` | 存在 |
 | `tests/test_baton24b_weather_pack_selfcheck.tscn` | `tests/test_baton24b_weather_pack_selfcheck.gd` | 存在 |
+| `tests/test_baton25a_cg_weather_events_selfcheck.tscn` | `tests/test_baton25a_cg_weather_events_selfcheck.gd` | 存在 |
 | `tests/test_baton2_selfcheck.tscn` | `tests/test_baton2_selfcheck.gd` | 存在 |
 | `tests/test_baton3_selfcheck.tscn` | `tests/test_baton3_selfcheck.gd` | 存在 |
 | `tests/test_baton4_selfcheck.tscn` | `tests/test_baton4_selfcheck.gd` | 存在 |
@@ -404,9 +405,9 @@
 | 角色进化 | 21 | 与 21 名角色一一对应 |
 | 羁绊 | 27 | 与 `data/synergies/*.json` 文件枚举一致（27 个文件） |
 | 设施 | 39 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, signature=21 |
-| 事件 | 235 | 206 个 JSON；重复 id 0 条 |
+| 事件 | 239 | 207 个 JSON；重复 id 0 条 |
 | 图鉴 | 99 | enabled 99；webp 99；manifest 99 |
-| 测试场景 | 70 | `tests/test_*.tscn` 枚举 |
+| 测试场景 | 71 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 
