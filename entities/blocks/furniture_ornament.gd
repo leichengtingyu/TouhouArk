@@ -8,6 +8,9 @@ var paint: Color
 var motif: String
 var extent: Vector2
 var texture: Texture2D
+var _card: BlockDefinition = null
+var _default_texture: Texture2D = null
+var _flip_h: bool = false
 var _stretch_center := false
 var _art_contrast: float = 1.0
 var _night_mix: float = 0.0
@@ -20,6 +23,7 @@ static var slots := ConfigLoader.load_dict("res://data/art_manifest.json").get("
 
 
 func setup(card: BlockDefinition, box: Rect2, crosses_decks: bool) -> void:
+	_card = card
 	motif = card.motif
 	paint = card.color
 	var path: String = slots.get(card.art_key, "")
@@ -27,6 +31,7 @@ func setup(card: BlockDefinition, box: Rect2, crosses_decks: bool) -> void:
 		texture = load(path)
 	elif card.art_key != "":
 		texture = BlockVisual._get_art_library().get_texture(card.art_key)
+	_default_texture = texture
 	# 挂件留在格子上沿，不遮挡贴底的机械与行走区域。
 	glow = card.outline_glow
 	set_process(glow.get("pulse", false))
@@ -81,6 +86,32 @@ func get_applied_contrast() -> float:
 		if v is float or v is int:
 			return float(v)
 	return 1.0
+
+
+## 按当前船体展示外观切换设施世代贴图（未配置该世代映射时回退原贴图）。
+func apply_visual_tier(visual_tier_id: String) -> void:
+	var next_tex: Texture2D = _default_texture
+	if _card != null:
+		var override_path: String = _card.resolve_tier_texture_path(visual_tier_id)
+		if not override_path.is_empty() and ResourceLoader.exists(override_path, "Texture2D"):
+			var loaded: Texture2D = ResourceLoader.load(override_path, "Texture2D") as Texture2D
+			if loaded != null:
+				next_tex = loaded
+	if texture != next_tex:
+		texture = next_tex
+		queue_redraw()
+
+
+## 水平镜像（用于挑台外海朝向等非位移镜像，保持外框占格坐标不变）。
+func set_flip_h(flipped: bool) -> void:
+	if _flip_h == flipped:
+		return
+	_flip_h = flipped
+	queue_redraw()
+
+
+func is_flipped_h() -> bool:
+	return _flip_h
 
 
 func bind_portal(occupant: GridModel.Occupant) -> void:
@@ -141,10 +172,14 @@ func _draw() -> void:
 			draw_polyline(contour, ink, 2.0 * width, true)
 	if texture:
 		var tint := Color.WHITE if _portal == null or _portal_open else Color("786981")
+		if _flip_h:
+			draw_set_transform(Vector2(extent.x, 0.0), 0.0, Vector2(-1.0, 1.0))
 		if _stretch_center:
 			_draw_stretched_center(tint)
 		else:
 			draw_texture_rect(texture, Rect2(Vector2.ZERO, extent), false, tint)
+		if _flip_h:
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	if _portal != null:
 		_draw_portal()

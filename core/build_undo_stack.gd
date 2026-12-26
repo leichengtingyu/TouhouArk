@@ -398,7 +398,7 @@ func _restore_furniture_layouts() -> void:
 		if card != null and card.clears_internal_h_edges:
 			_ops.clear_internal_edges(occupant, false)
 			continue
-		if card == null or card.span_decks or card.size != occupant.size or card.slot_layer != occupant.slot_layer:
+		if card == null or _ops.furniture_step(card) < 0 or card.span_decks or card.size != occupant.size or card.slot_layer != occupant.slot_layer:
 			continue
 		var origin := FurnitureSpace.placement_origin(_ops, occupant.origin, card)
 		if FurnitureSpace.check(_grid, _ops, origin, card, occupant.id) == GridModel.REASON_OK:

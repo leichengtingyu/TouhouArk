@@ -1,29 +1,39 @@
 class_name SpecialBuildDrawer
 extends VBoxContainer
-## 左侧平级双入口建造菜单：「能源与家具」与「船员特色设施」。
-## - 两个一级入口按钮并排位于左侧；同一时刻至多展开一张二级面板（互斥）。
+## 左侧建造菜单（方案 A：单主入口「设施建造」+ 抽屉内置 3 页签「通用 / 堡垒 / 船员」）。
+## - 收起态仅展示 1 枚紧凑浮世绘主木牌按钮，彻底解放上方天空与 3F/4F 视野；
+## - 展开态在杉木九宫格抽屉顶部内置 3 枚与抽屉宽度 100% 对齐的页签按钮，各自保留滚动位置并记忆上次页签；
 ## - 面板容器本身 MOUSE_FILTER_STOP：点击/右键落在面板区域内不会穿透到世界场景。
-## - 保留旧版 describe()/add_card()/expanded 等接口供既有自检与调用方复用。
 
 signal expanded_changed(open: bool)
 signal entry_pressed(tab: String)
 
 const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 const DRAWER_LEFT: float = 8.0
-const DRAWER_TOP: float = 150.0
-const DRAWER_WIDTH: float = 368.0
+const DRAWER_TOP: float = 122.0
+const TOGGLE_WIDTH: float = 124.0
+const DRAWER_WIDTH: float = 432.0
 const HEADER_HEIGHT: float = 34.0
-const BODY_HEIGHT: float = 316.0
+const TAB_BAR_HEIGHT: float = 32.0
+const BODY_HEIGHT: float = 344.0
 const ICON_SLOT_SIZE: float = 48.0
 
 var cards: VBoxContainer = null
+var fortress_cards: VBoxContainer
 var energy_cards: VBoxContainer = null
 var crew_cards: VBoxContainer = null
 var expanded := false
 var active_tab: String = "normal"
+var last_opened_tab: String = "energy"
 
+var _drawer_top: float = DRAWER_TOP
 var _header: HBoxContainer = null
+var _toggle_button: Button = null
+var _tab_bar: HBoxContainer = null
 var _body_panel: PanelContainer = null
+var _fortress_scroll: ScrollContainer
+var _fortress_entry: Button
+var _tier_labels: Array[Label] = []
 var _energy_scroll: ScrollContainer = null
 var _crew_scroll: ScrollContainer = null
 var _energy_entry: Button = null
@@ -32,18 +42,19 @@ var _special_entry: Button = null
 
 func _ready() -> void:
 	name = "SpecialBuildDrawer"
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_TOP_LEFT)
 	offset_left = DRAWER_LEFT
-	offset_top = DRAWER_TOP
-	offset_right = DRAWER_LEFT + DRAWER_WIDTH
-	offset_bottom = DRAWER_TOP + HEADER_HEIGHT
+	offset_top = _drawer_top
+	offset_right = DRAWER_LEFT + TOGGLE_WIDTH
+	offset_bottom = _drawer_top + HEADER_HEIGHT
 	add_theme_constant_override("separation", 4)
 
 	_header = HBoxContainer.new()
-	_header.name = "BuildMenuHeaders"
+	_header.name = "BuildMenuHeader"
 	_header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_header.add_theme_constant_override("separation", 6)
+	_header.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_header.add_theme_constant_override("separation", 0)
 	add_child(_header)
 
 	_body_panel = PanelContainer.new()
@@ -54,32 +65,52 @@ func _ready() -> void:
 	_body_panel.clip_contents = true
 	add_child(_body_panel)
 
+	var body_vbox := VBoxContainer.new()
+	body_vbox.name = "BuildMenuBodyVBox"
+	body_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	body_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_vbox.custom_minimum_size = Vector2(DRAWER_WIDTH - 20.0, BODY_HEIGHT - 20.0)
+	body_vbox.add_theme_constant_override("separation", 6)
+	_body_panel.add_child(body_vbox)
+
+	_tab_bar = HBoxContainer.new()
+	_tab_bar.name = "BuildMenuTabs"
+	_tab_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tab_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tab_bar.custom_minimum_size = Vector2(0.0, TAB_BAR_HEIGHT)
+	_tab_bar.add_theme_constant_override("separation", 6)
+	body_vbox.add_child(_tab_bar)
+
 	var body_box := Control.new()
 	body_box.name = "BuildMenuBodyBox"
 	body_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	body_box.custom_minimum_size = Vector2(DRAWER_WIDTH - 20.0, BODY_HEIGHT - 20.0)
-	_body_panel.add_child(body_box)
+	body_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body_box.custom_minimum_size = Vector2(DRAWER_WIDTH - 20.0, BODY_HEIGHT - 20.0 - TAB_BAR_HEIGHT - 6.0)
+	body_vbox.add_child(body_box)
 
 	_energy_scroll = _make_scroll("EnergyPanelScroll")
-	body_box.add_child(_energy_scroll)
-	energy_cards = VBoxContainer.new()
-	energy_cards.name = "EnergyCards"
-	energy_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	energy_cards.mouse_filter = Control.MOUSE_FILTER_PASS
-	energy_cards.add_theme_constant_override("separation", 4)
-	_energy_scroll.add_child(energy_cards)
-
+	_fortress_scroll = _make_scroll("FortressPanelScroll")
 	_crew_scroll = _make_scroll("CrewPanelScroll")
-	body_box.add_child(_crew_scroll)
-	crew_cards = VBoxContainer.new()
-	crew_cards.name = "CrewCards"
-	crew_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	crew_cards.mouse_filter = Control.MOUSE_FILTER_PASS
-	crew_cards.add_theme_constant_override("separation", 4)
-	_crew_scroll.add_child(crew_cards)
+	for scroll: ScrollContainer in [_energy_scroll, _fortress_scroll, _crew_scroll]:
+		body_box.add_child(scroll)
+	energy_cards = _make_cards(_energy_scroll, "EnergyCards")
+	fortress_cards = _make_cards(_fortress_scroll, "FortressCards")
+	crew_cards = _make_cards(_crew_scroll, "CrewCards")
 	cards = crew_cards
 
 	_apply_tab_state(false)
+
+
+func _make_cards(scroll: ScrollContainer, title: String) -> VBoxContainer:
+	var list := VBoxContainer.new()
+	list.name = title
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.mouse_filter = Control.MOUSE_FILTER_PASS
+	list.add_theme_constant_override("separation", 4)
+	scroll.add_child(list)
+	return list
 
 
 func _make_scroll(scroll_name: String) -> ScrollContainer:
@@ -99,20 +130,57 @@ func _make_scroll(scroll_name: String) -> ScrollContainer:
 	return scroll
 
 
-## HUD 注入两个平级一级入口按钮（由 HUD 负责样式与点击回调绑定）。
-func set_entry_buttons(energy_button: Button, special_button: Button) -> void:
+## 动态贴合账本按钮正下方，消除任何与天气栏/账本的重叠。
+func set_drawer_top(top_y: float) -> void:
+	var clean_top: float = maxf(top_y, 60.0)
+	if is_equal_approx(_drawer_top, clean_top):
+		return
+	_drawer_top = clean_top
+	_sync_outer_rect()
+
+
+## 注入单枚主入口按钮（收起态唯一可见的建造按钮）。
+func set_toggle_button(toggle_button: Button) -> void:
+	_toggle_button = toggle_button
+	if _header == null or _toggle_button == null:
+		return
+	_toggle_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	_toggle_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_toggle_button.custom_minimum_size = Vector2(TOGGLE_WIDTH, HEADER_HEIGHT)
+	_toggle_button.add_theme_font_size_override("font_size", 13)
+	if _toggle_button.get_parent() == null:
+		_header.add_child(_toggle_button)
+	_sync_outer_rect()
+
+
+## HUD 注入抽屉顶部内置 3 枚页签按钮（与抽屉内宽 100% 严丝合缝对齐）。
+func set_entry_buttons(energy_button: Button, special_button: Button, fortress_button: Button = null) -> void:
+	_fortress_entry = fortress_button
 	_energy_entry = energy_button
 	_special_entry = special_button
-	if _header == null:
+	if _tab_bar == null:
 		return
-	for btn: Button in [_energy_entry, _special_entry]:
+	for btn: Button in [_energy_entry, _fortress_entry, _special_entry]:
 		if btn == null:
 			continue
 		btn.mouse_filter = Control.MOUSE_FILTER_STOP
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.custom_minimum_size.y = HEADER_HEIGHT
+		btn.custom_minimum_size = Vector2(0.0, TAB_BAR_HEIGHT)
+		btn.add_theme_font_size_override("font_size", 13)
 		if btn.get_parent() == null:
-			_header.add_child(btn)
+			_tab_bar.add_child(btn)
+
+
+func get_toggle_button() -> Button:
+	return _toggle_button
+
+
+func get_tab_bar() -> HBoxContainer:
+	return _tab_bar
+
+
+func get_body_panel() -> PanelContainer:
+	return _body_panel
 
 
 func get_energy_entry_button() -> Button:
@@ -123,9 +191,15 @@ func get_special_entry_button() -> Button:
 	return _special_entry
 
 
-## 切换当前展开的二级面板（"energy" / "special" / "normal" 表示全部收起）。
+func get_fortress_entry_button() -> Button:
+	return _fortress_entry
+
+
+## 切换当前展开的二级面板（"energy" / "fortress" / "special"；"normal" 表示收起）。
 func set_active_tab(tab: String) -> void:
-	var clean: String = tab if tab in ["energy", "special"] else "normal"
+	var clean: String = tab if tab in ["energy", "fortress", "special"] else "normal"
+	if clean in ["energy", "fortress", "special"]:
+		last_opened_tab = clean
 	if clean == active_tab:
 		_apply_tab_state(false)
 		return
@@ -133,22 +207,38 @@ func set_active_tab(tab: String) -> void:
 	_apply_tab_state(true)
 
 
+func _sync_outer_rect() -> void:
+	var toggle_w: float = TOGGLE_WIDTH
+	if _toggle_button != null:
+		toggle_w = maxf(TOGGLE_WIDTH, _toggle_button.get_combined_minimum_size().x)
+	var total_width: float = DRAWER_WIDTH if expanded else toggle_w
+	var total_height: float = HEADER_HEIGHT + (BODY_HEIGHT + 4.0 if expanded else 0.0)
+	offset_left = DRAWER_LEFT
+	offset_top = _drawer_top
+	offset_right = DRAWER_LEFT + total_width
+	offset_bottom = _drawer_top + total_height
+
+
 func _apply_tab_state(notify: bool) -> void:
-	expanded = active_tab in ["energy", "special"]
+	expanded = active_tab in ["energy", "fortress", "special"]
 	if _body_panel != null:
 		_body_panel.visible = expanded
+	if _tab_bar != null:
+		_tab_bar.visible = expanded
 	if _energy_scroll != null:
 		_energy_scroll.visible = active_tab == "energy"
+	if _fortress_scroll != null:
+		_fortress_scroll.visible = active_tab == "fortress"
 	if _crew_scroll != null:
 		_crew_scroll.visible = active_tab == "special"
-	var total_height: float = HEADER_HEIGHT + (BODY_HEIGHT + 4.0 if expanded else 0.0)
-	offset_right = offset_left + DRAWER_WIDTH
-	offset_bottom = offset_top + total_height
 	if _header != null:
 		_header.visible = true
-	for btn: Button in [_energy_entry, _special_entry]:
+	if _toggle_button != null:
+		_toggle_button.visible = true
+	for btn: Button in [_energy_entry, _fortress_entry, _special_entry]:
 		if btn != null:
-			btn.visible = true
+			btn.visible = expanded
+	_sync_outer_rect()
 	if notify:
 		expanded_changed.emit(expanded)
 
@@ -161,7 +251,48 @@ func get_crew_cards_container() -> VBoxContainer:
 	return crew_cards
 
 
-## 轻量分组标题（能源供电 → 排水与防滑 → 机关与装饰）。
+func add_tier_header(container: VBoxContainer, tier: Dictionary) -> void:
+	var index := int(tier.tier_index)
+	var row := HBoxContainer.new()
+	row.name = "Tier%d" % index
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var band := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("50371fe8")
+	style.border_color = UkiyoThemePack.GOLD_TEXT
+	style.border_width_left = 3
+	style.set_content_margin_all(6.0)
+	band.add_theme_stylebox_override("panel", style)
+	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	container.add_child(band)
+	band.add_child(row)
+	var label := Label.new()
+	label.text = "%s阶 · %s" % [["一", "二", "三"][index - 1] if index <= 3 else str(index), tier.name]
+	label.add_theme_font_size_override("font_size", 14)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UkiyoThemePack.apply_dark_label(label, UkiyoThemePack.GOLD_TEXT, true)
+	row.add_child(label)
+	var state := Label.new()
+	state.set_meta("tier", index)
+	state.set_meta("requirement", tier_requirement(tier))
+	state.add_theme_font_size_override("font_size", 12)
+	row.add_child(state)
+	_tier_labels.append(state)
+
+
+static func tier_requirement(tier: Dictionary) -> String:
+	var rule: Dictionary = tier.unlock_rule
+	return "未解锁 · 需 %d列 %d层 %d人" % [rule.min_cols, rule.min_floors, rule.min_crew]
+
+
+func refresh_tiers(system: HullTierSystem) -> void:
+	for label: Label in _tier_labels:
+		var unlocked := system == null or system.unlocked_tier_index >= int(label.get_meta("tier"))
+		label.text = "已解锁" if unlocked else str(label.get_meta("requirement"))
+		label.add_theme_color_override("font_color", Color("abd6ae") if unlocked else Color("ffbd78"))
+
+
+## 轻量分组标题。
 func add_section_header(container: VBoxContainer, title: String) -> Label:
 	var label := Label.new()
 	label.name = "GroupHeader_" + title
@@ -178,7 +309,7 @@ func add_section_header(container: VBoxContainer, title: String) -> Label:
 ## 保留 button.icon 引用兼容既有测试（如 ux1 断言 card.icon != null），但设 icon_max_width=0 与透明着色，
 ## 统一由固定规格 CardIconSlot/CardIconRect 渲染，消除不同精灵比例导致的顶框/出界/细条问题。
 func add_card_to(container: VBoxContainer, button: Button, card_height: float = 68.0) -> void:
-	button.custom_minimum_size = Vector2(DRAWER_WIDTH - 28.0, maxf(card_height, 66.0))
+	button.custom_minimum_size = Vector2(DRAWER_WIDTH - 40.0, maxf(card_height, 66.0))
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -1,4 +1,5 @@
 {
+	"required_hull_tier": 2,
 	"id": "outrigger_pontoon_1x1",
 	"passable": true,
 	"blocks_water": false,

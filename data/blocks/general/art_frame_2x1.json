@@ -1,4 +1,5 @@
 {
+	"required_hull_tier": 1,
 	"id": "art_frame_2x1",
 	"passable": true,
 	"blocks_water": false,

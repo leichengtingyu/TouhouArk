@@ -43,8 +43,8 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	set_anchors_preset(Control.PRESET_RIGHT_WIDE)
 	offset_left = -356
 	offset_right = -12
-	offset_top = 88
-	offset_bottom = -188
+	offset_top = 80
+	offset_bottom = -190
 	var bg := StyleBoxFlat.new()
 	bg.bg_color = Color("101d2aed")
 	bg.set_corner_radius_all(8)
@@ -58,6 +58,7 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(scroll)
 	scroll.add_child(_body)
+	_body.add_theme_constant_override("separation", 3)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_voyage_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_status)
@@ -65,6 +66,9 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	_status.text = "就绪"
 	_status.modulate = Color("96e3da")
 	_body.add_child(_voyage_info)
+	_dropdown(_hull_tier_list, "船体世代")
+	_fill_hull_tiers()
+	_hull_tier_list.item_selected.connect(_select_hull_tier)
 	_button(_body, "切换模式（标准 / 无尽）", host.debug_mode_switch)
 	_button(_body, "跳至终局日 · 第 %d 天白昼" % host.voyage.target(), host.debug_final_day)
 	var row := _row()
@@ -79,6 +83,13 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	_button(row, "+100 废料", economy.add_scrap.bind(100, ScrapEconomy.REASON_EVENT))
 	_button(row, "+10 奉纳玉", economy.add_spirit_jade.bind(10))
 	row = _row()
+	_button(row, "+1 全套应急道具", func() -> void:
+		if host != null and host.get("emergency_items") != null:
+			host.emergency_items.grant_debug_pack(1)
+			_status.text = "已发放全套应急道具 ×1"
+	)
+	_button(row, "工坊试用废料 +150", economy.add_scrap.bind(150, ScrapEconomy.REASON_EVENT))
+	row = _row()
 	_button(row, "补满 AP", host.refill_ap)
 	_button(row, "解锁满额编制槽", _unlock)
 	row = _row()
@@ -87,9 +98,6 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	_pause = _button(_body, "暂停黑夜", _toggle_pause)
 	_dropdown(_weather_list, "下一夜天气")
 	_weather_list.item_selected.connect(_select_weather)
-	_dropdown(_hull_tier_list, "船体世代")
-	_fill_hull_tiers()
-	_hull_tier_list.item_selected.connect(_select_hull_tier)
 	row = _row()
 	_button(row, "分舱注水 +35%", toggle_tool.bind(Tool.WATER))
 	_button(row, "点击格触发破口", toggle_tool.bind(Tool.LEAK))
@@ -217,7 +225,11 @@ func _select_hull_tier(index: int) -> void:
 	if _view == null:
 		return
 	var tier_id: String = str(_hull_tier_list.get_item_metadata(index))
+	var tiers := _view.hull_tiers
+	if not tier_id.is_empty():
+		tiers.unlocked_tier_index = maxi(tiers.unlocked_tier_index, int(tiers.get_tier(tier_id).tier_index))
 	_view.set_hull_tier_override(tier_id)
+	_host._hud.refresh_special_furniture_buttons()
 	_status.text = "船体世代 · " + _hull_tier_list.get_item_text(index)
 
 

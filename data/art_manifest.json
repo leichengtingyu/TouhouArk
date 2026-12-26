@@ -28,7 +28,17 @@
     "keel_pillar_1x2": "res://assets/sprites/blocks/general/keel_pillar_1x2.png",
     "lightning_vane_mast_1x1": "res://assets/sprites/blocks/general/lightning_vane_mast_1x1.png",
     "outrigger_pontoon_1x1": "res://assets/sprites/blocks/general/outrigger_pontoon_1x1.png",
-    "art_frame_2x1": "res://assets/sprites/blocks/general/art_frame_2x1.png"
+    "art_frame_2x1": "res://assets/sprites/blocks/general/art_frame_2x1.png",
+    "fortress_ironclad_ram_1x1": "res://assets/sprites/blocks/fortress/fortress_ironclad_ram_1x1.png",
+    "fortress_salvage_crane_1x2": "res://assets/sprites/blocks/fortress/fortress_salvage_crane_1x2.png",
+    "fortress_searchlight_tower_1x2": "res://assets/sprites/blocks/fortress/fortress_searchlight_tower_1x2.png",
+    "fortress_steam_chimney_1x2": "res://assets/sprites/blocks/fortress/fortress_steam_chimney_1x2.png",
+    "fortress_auto_breaker_1x1": "res://assets/sprites/blocks/fortress/fortress_auto_breaker_1x1.png",
+    "fortress_auto_patcher_1x1": "res://assets/sprites/blocks/fortress/fortress_auto_patcher_1x1.png",
+    "fortress_heavy_steam_pump_2x1": "res://assets/sprites/blocks/fortress/fortress_heavy_steam_pump_2x1.png",
+    "fortress_ironclad_shutter_1x1": "res://assets/sprites/blocks/fortress/fortress_ironclad_shutter_1x1.png",
+    "fortress_kotatsu_tearoom_2x2": "res://assets/sprites/blocks/fortress/fortress_kotatsu_tearoom_2x2.png",
+    "fortress_steam_workshop_2x2": "res://assets/sprites/blocks/fortress/fortress_steam_workshop_2x2.png"
   },
   "hull_ornaments": {
     "hull_bow_ornament": "res://assets/sprites/hull/hull_bow_ornament.png",

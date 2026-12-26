@@ -209,6 +209,9 @@ var _highlight_layer: Node2D = null
 var _highlight_rects: Array[ColorRect] = []
 var _preview: ColorRect = null
 var _preview_border: ReferenceRect = null
+var _preview_ghost: TextureRect = null
+var _preview_ghost_card: BlockDefinition = null
+var _preview_ghost_cell: Vector2i = Vector2i(-1, -1)
 var _preview_state: int = PREVIEW_STATE_OK
 ## 建造预览的可达性图形预警状态（纯表现层，不改任何放置规则）。
 var _preview_warn_layer: Node2D = null
@@ -664,6 +667,8 @@ func add_block_visual(occupant: GridModel.Occupant, definition: BlockDefinition)
 	var visual: BlockVisual = BlockVisual.new()
 	_block_layer.add_child(visual)
 	visual.setup(occupant, definition, _grid.cell_size)
+	visual.apply_visual_tier(hull_tiers.get_active_visual_tier_id())
+	_sync_mount_visual(visual, occupant, definition)
 	if _power_tripped:
 		visual.set_powered(false)
 	_visuals[occupant.id] = visual
@@ -738,6 +743,8 @@ func set_preview(
 		_preview_border.visible = true
 		_preview_border.size = _preview.size
 		_preview_border.border_color = border_color
+	if _preview_ghost != null:
+		_preview_ghost.size = _preview.size
 	_preview.visible = true
 	_preview_warn_rect = Rect2(_preview.position, _preview.size)
 	_preview_access_warning = access_warning and state != PREVIEW_STATE_BAD
@@ -894,11 +901,89 @@ func get_preview_color() -> Color:
 func hide_preview() -> void:
 	if _preview != null:
 		_preview.visible = false
+	if _preview_ghost != null:
+		_preview_ghost.visible = false
+		_preview_ghost.texture = null
+	_preview_ghost_card = null
+	_preview_ghost_cell = Vector2i(-1, -1)
 	_preview_access_warning = false
 	_preview_blocking_cells.clear()
 	_preview_unreachable_cells.clear()
 	if _preview_warn_layer != null and is_instance_valid(_preview_warn_layer):
 		_preview_warn_layer.visible = false
+
+
+## 解析建造/搬移预览幽灵图贴图（按当前船体展示世代自动换肤）。
+func resolve_block_preview_texture(card: BlockDefinition) -> Texture2D:
+	if card == null:
+		return null
+	var active_tier_id: String = hull_tiers.get_active_visual_tier_id() if hull_tiers != null else ""
+	var tier_path: String = card.resolve_tier_texture_path(active_tier_id)
+	if not tier_path.is_empty() and ResourceLoader.exists(tier_path, "Texture2D"):
+		var tier_tex: Texture2D = ResourceLoader.load(tier_path, "Texture2D") as Texture2D
+		if tier_tex != null:
+			return tier_tex
+	if not card.art_key.is_empty():
+		var general_path: String = str(preload("res://entities/blocks/furniture_ornament.gd").slots.get(card.art_key, ""))
+		if not general_path.is_empty() and ResourceLoader.exists(general_path, "Texture2D"):
+			var gtex: Texture2D = ResourceLoader.load(general_path, "Texture2D") as Texture2D
+			if gtex != null:
+				return gtex
+		var lib_tex: Texture2D = BlockVisual._get_art_library().get_texture(card.art_key)
+		if lib_tex != null:
+			return lib_tex
+	var states: Dictionary = state_art.get(card.id, {}) as Dictionary
+	var on_key: String = str(states.get("on", ""))
+	if not on_key.is_empty() and _art_entries.has(on_key):
+		return (_art_entries[on_key] as Dictionary).get("texture", null) as Texture2D
+	return null
+
+
+## 按纯数据字段计算挑台/最外临海设施的外海朝向翻转态（左侧朝左、右侧朝右，绝不向内戳进船舱）。
+func compute_outward_flip_h(base_cell: Vector2i, card: BlockDefinition) -> bool:
+	if _ops == null or card == null or not card.face_outward_on_cantilever:
+		return false
+	var side: int = _ops.cantilever_side(base_cell)
+	if side == 0 and _ops.has_method("_sea_edge_side"):
+		side = int(_ops.call("_sea_edge_side", base_cell))
+	if side == 0:
+		return false
+	var outward_dir: String = "right" if side > 0 else "left"
+	return outward_dir != card.default_facing
+
+
+## 设置建造/搬移预览幽灵图（支持分世代换肤与外海水平镜像）。
+func set_preview_ghost(card: BlockDefinition, base_cell: Vector2i) -> void:
+	_preview_ghost_card = card
+	_preview_ghost_cell = base_cell
+	if _preview_ghost == null or _preview == null:
+		return
+	if card == null or _art_whitebox:
+		_preview_ghost.visible = false
+		_preview_ghost.texture = null
+		return
+	var tex: Texture2D = resolve_block_preview_texture(card)
+	if tex == null:
+		_preview_ghost.visible = false
+		_preview_ghost.texture = null
+		return
+	_preview_ghost.texture = tex
+	_preview_ghost.size = _preview.size
+	var flip_h: bool = false
+	if card.face_outward_on_cantilever:
+		flip_h = compute_outward_flip_h(base_cell, card)
+	elif card.external_mount_floor >= 0 and _ops != null:
+		flip_h = _ops.is_right_mount(base_cell)
+	_preview_ghost.flip_h = flip_h
+	_preview_ghost.visible = _preview.visible
+
+
+func get_preview_ghost() -> TextureRect:
+	return _preview_ghost
+
+
+func get_preview_ghost_flip_h() -> bool:
+	return _preview_ghost != null and _preview_ghost.visible and _preview_ghost.flip_h
 
 
 ## 某个 occupant_id 是否已有视觉实例。
@@ -917,6 +1002,26 @@ func sync_block_visual_positions() -> void:
 		if visual == null or occupant == null or not is_instance_valid(visual):
 			continue
 		visual.position = Vector2(occupant.origin) * cell_size
+		_sync_mount_visual(visual, occupant, _grid.block_rules.get(occupant.block_type))
+
+
+func _sync_mount_visual(visual: BlockVisual, occupant: GridModel.Occupant, card: BlockDefinition) -> void:
+	if _ops == null or card == null:
+		return
+	var art := visual.get_ornament()
+	if card.face_outward_on_cantilever:
+		var flip_h: bool = compute_outward_flip_h(occupant.origin, card)
+		if art != null and art.has_method("set_flip_h"):
+			art.call("set_flip_h", flip_h)
+		elif visual.get_art_sprite() != null:
+			visual.get_art_sprite().flip_h = flip_h
+		return
+	if card.external_mount_floor < 0 or art == null:
+		return
+	# 原图尖端朝左，右舷以格子中线镜像；根部与窗箱共边，底边落在窗箱下沿。
+	var right := _ops.is_right_mount(occupant.origin)
+	art.scale.x = -1.0 if right else 1.0
+	art.position = Vector2(1.0 if right else 0.0, 0.21) * _grid.cell_size
 
 
 ## —— 屏幕坐标 → 网格坐标（唯一入口）——
@@ -1159,6 +1264,15 @@ func _build_preview() -> void:
 	_preview.z_index = 0
 	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_highlight_layer.add_child(_preview)
+
+	_preview_ghost = TextureRect.new()
+	_preview_ghost.name = "PreviewGhost"
+	_preview_ghost.visible = false
+	_preview_ghost.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_preview_ghost.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_preview_ghost.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_preview_ghost.modulate = Color(1.0, 1.0, 1.0, 0.58)
+	_preview.add_child(_preview_ghost)
 
 	_preview_border = ReferenceRect.new()
 	_preview_border.editor_only = false
@@ -4228,11 +4342,23 @@ func _apply_hull_tier_internal(allow_upgrade_notice: bool, force_apply: bool = f
 	if _art_window_back_layer != null and is_instance_valid(_art_window_back_layer):
 		_art_window_back_layer.queue_redraw()
 	_refresh_leak_overlays_tier()
+	_refresh_block_tier_visuals()
 
 	if changed:
 		var is_upgrade: bool = allow_upgrade_notice and not is_override and old_index > 0 and new_index > old_index
 		hull_tier_changed.emit(new_id, new_name, old_id, is_upgrade)
 	return changed
+
+
+## 按当前船体展示外观即时刷新所有已建建筑与预览幽灵图的世代贴图。
+func _refresh_block_tier_visuals() -> void:
+	var active_tier_id: String = hull_tiers.get_active_visual_tier_id() if hull_tiers != null else _current_hull_tier_id
+	for visual_var: Variant in _visuals.values():
+		var visual: BlockVisual = visual_var as BlockVisual
+		if visual != null and is_instance_valid(visual):
+			visual.apply_visual_tier(active_tier_id)
+	if _preview != null and _preview.visible and _preview_ghost_card != null:
+		set_preview_ghost(_preview_ghost_card, _preview_ghost_cell)
 
 
 func _override_tier_wall_entry(key: String, texture: Texture2D, cell_size: float) -> void:

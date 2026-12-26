@@ -1,0 +1,39 @@
+{
+	"required_hull_tier": 3,
+	"id": "fortress_auto_patcher_1x1",
+	"display_name": "自动补漏机",
+	"short_name": "补漏机",
+	"build_group": "fortress",
+	"traits": ["fortress"],
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [1, 1],
+	"cost": 36,
+	"weight": 4,
+	"speed_multiplier": 1,
+	"art_key": "fortress_auto_patcher_1x1",
+	"color": "#9b7346",
+	"motif": "patcher",
+	"consumes_power": true,
+	"power_draw": 1,
+	"max_per_ship": 2,
+	"description": "室内 · 破洞进水 −15% · 全船承伤 −5% · 用电 1",
+	"passive_modifiers": [
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "leak_inflow_rate",
+			"op": "MULT",
+			"value": -0.15
+		},
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "hull_damage_taken_mult",
+			"op": "MULT",
+			"value": -0.05
+		}
+	],
+	"note": "悬有御符的发条机械臂修补柜，实时压紧舱壁缝隙并缓解破洞涌水。"
+}

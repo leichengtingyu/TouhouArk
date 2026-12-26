@@ -1,0 +1,37 @@
+{
+	"required_hull_tier": 2,
+	"id": "fortress_ironclad_shutter_1x1",
+	"display_name": "铁甲防浪闸",
+	"short_name": "防浪闸",
+	"build_group": "fortress",
+	"traits": ["fortress"],
+	"passable": true,
+	"blocks_water": true,
+	"weight_class": "heavy",
+	"size": [1, 1],
+	"cost": 26,
+	"weight": 5,
+	"speed_multiplier": 0.9,
+	"art_key": "fortress_ironclad_shutter_1x1",
+	"color": "#4e565e",
+	"motif": "shutter",
+	"max_per_ship": 4,
+	"description": "室内 · 阻水不堵人 · 分舱进水 −12% · 承伤 −3%",
+	"passive_modifiers": [
+		{
+			"scope": "compartment",
+			"target": "flood",
+			"stat_key": "leak_inflow_rate",
+			"op": "MULT",
+			"value": -0.12
+		},
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "hull_damage_taken_mult",
+			"op": "MULT",
+			"value": -0.03
+		}
+	],
+	"note": "配黄铜手轮的厚钢水密闸门，稳固舱壁阻隔积水而不妨碍船员通行。"
+}

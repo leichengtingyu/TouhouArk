@@ -33,6 +33,10 @@ var _label: Label = null
 var _art_sprite: Sprite2D = null
 var ornament: Node2D
 var _art_key: String = ""
+var _definition: BlockDefinition = null
+var _default_art_texture: Texture2D = null
+var _art_pixel_size: Vector2 = Vector2.ZERO
+var _art_signature: bool = false
 var _whitebox_override: bool = false
 var _use_whitebox_override: bool = false
 var _syncing_art: bool = false
@@ -58,6 +62,9 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 
 	occupant_id = occupant.id
 	block_id = definition.id
+	_definition = definition
+	_art_pixel_size = Vector2(FurnitureSpace.visual_bounds(occupant.origin, occupant.size, occupant.row_step).size) * cell_size
+	_art_signature = definition.owner_crew_id != &""
 
 	position = Vector2(occupant.origin) * cell_size
 	var bounds := FurnitureSpace.visual_bounds(occupant.origin, occupant.size, occupant.row_step)
@@ -159,6 +166,44 @@ func get_art_sprite() -> Sprite2D:
 	return _art_sprite
 
 
+## 按当前船体展示外观切换设施世代贴图（支持 ornament 与普通 _art_sprite）。
+func apply_visual_tier(visual_tier_id: String) -> void:
+	if ornament != null and is_instance_valid(ornament) and ornament.has_method("apply_visual_tier"):
+		ornament.call("apply_visual_tier", visual_tier_id)
+		return
+	if _art_sprite == null or not is_instance_valid(_art_sprite) or _definition == null:
+		return
+	var next_tex: Texture2D = _default_art_texture
+	var override_path: String = _definition.resolve_tier_texture_path(visual_tier_id)
+	if not override_path.is_empty() and ResourceLoader.exists(override_path, "Texture2D"):
+		var loaded: Texture2D = ResourceLoader.load(override_path, "Texture2D") as Texture2D
+		if loaded != null:
+			next_tex = loaded
+	if next_tex != null and _art_sprite.texture != next_tex:
+		_art_sprite.texture = next_tex
+
+
+## 当前正在渲染的贴图（自检用）。
+func get_active_texture() -> Texture2D:
+	if ornament != null and is_instance_valid(ornament):
+		return ornament.get("texture") as Texture2D
+	if _art_sprite != null and is_instance_valid(_art_sprite):
+		return _art_sprite.texture
+	return null
+
+
+## 当前设施是否处于水平镜像态（自检用）。
+func is_art_flipped_h() -> bool:
+	if ornament != null and is_instance_valid(ornament):
+		if ornament.has_method("is_flipped_h") and bool(ornament.call("is_flipped_h")):
+			return true
+		if ornament.scale.x < 0.0:
+			return true
+	if _art_sprite != null and is_instance_valid(_art_sprite):
+		return _art_sprite.flip_h
+	return false
+
+
 ## 实际挂在贴图/挂件节点上的 night_mix（自检用；读取真实材质参数）。
 func get_applied_night_mix() -> float:
 	if ornament != null and is_instance_valid(ornament):
@@ -204,6 +249,7 @@ func _setup_art_sprite(pixel_size: Vector2, signature: bool) -> void:
 	_art_sprite = Sprite2D.new()
 	_art_sprite.name = "Art_" + _art_key
 	_art_sprite.texture = tex
+	_default_art_texture = tex
 	_art_sprite.centered = false
 	var art_scale: Vector2 = lib.get_scale(_art_key)
 	if signature or lib.is_domain_entry(_art_key):

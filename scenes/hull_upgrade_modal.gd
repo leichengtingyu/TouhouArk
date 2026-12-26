@@ -149,6 +149,9 @@ func _advance() -> void:
 		lines.append("达成条件：%s" % cond_text)
 	if not reward_text.is_empty():
 		lines.append("已发放改建奖励：%s" % reward_text)
+	var facilities: PackedStringArray = _current.get("facilities", PackedStringArray())
+	if not facilities.is_empty():
+		lines.append("本阶新解锁设施：" + "、".join(facilities))
 	lines.append("可立即换装「%s」，或保留当前外观；后续可在账本顶栏随时切换已解锁外观。" % tier_name)
 	details.set_semantic_text("\n".join(lines), &"dark")
 	show()

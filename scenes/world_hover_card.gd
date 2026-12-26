@@ -182,7 +182,7 @@ func _removal_reason_text(reason: StringName) -> String:
 		M2DeckOps.ERR_CANTILEVER_CHAIN:
 			return "请从外侧向内侧拆除挑台"
 		M2DeckOps.ERR_CANTILEVER_DEPENDENCY:
-			return "请先拆除外侧挑台或外挂"
+			return "请先拆除受此舱室支撑的外挑台"
 		M2DeckOps.ERR_NOT_OUTERMOST:
 			return "只能拆最外侧甲板"
 		_:

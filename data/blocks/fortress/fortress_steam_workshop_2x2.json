@@ -1,0 +1,37 @@
+{
+	"required_hull_tier": 3,
+	"id": "fortress_steam_workshop_2x2",
+	"display_name": "蒸汽工坊",
+	"short_name": "蒸汽工坊",
+	"build_group": "fortress",
+	"traits": ["fortress", "steam_workshop"],
+	"enables_workshop_crafting": true,
+	"passable": true,
+	"blocks_water": false,
+	"full_cell_art": true,
+	"structure_back": true,
+	"clears_internal_h_edges": true,
+	"weight_class": "heavy",
+	"size": [2, 2],
+	"cost": 56,
+	"weight": 8,
+	"speed_multiplier": 1,
+	"art_key": "fortress_steam_workshop_2x2",
+	"tier_texture_paths": {
+		"t3_ironclad": "res://assets/sprites/blocks/fortress/fortress_steam_workshop_2x2_t3.png"
+	},
+	"color": "#7b5a3c",
+	"motif": "workshop",
+	"max_per_ship": 1,
+	"description": "满高核心舱室 · 解锁白昼锻造应急道具 · 全船泵效 +8%",
+	"passive_modifiers": [
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "pump_efficiency",
+			"op": "MULT",
+			"value": 0.08
+		}
+	],
+	"note": "吊链、铁台与工具墙齐备的满高蒸汽工坊，建成后白昼可锻造夜间应急道具。"
+}

@@ -37,6 +37,9 @@ const ERR_CANTILEVER_LIMIT: StringName = &"cantilever_limit"
 const ERR_CANTILEVER_CHAIN: StringName = &"cantilever_chain"
 const ERR_CANTILEVER_DEPENDENCY: StringName = &"cantilever_dependency"
 const ERR_CANTILEVER_SUPPORT: StringName = &"cantilever_support"
+const ERR_CANTILEVER_ABOVE_CABIN: StringName = &"cantilever_above_cabin"
+const ERR_CANTILEVER_NO_ANCHOR: StringName = &"cantilever_no_anchor"
+const ERR_CANTILEVER_BLOCKED_BY_EDGE_FACILITY: StringName = &"cantilever_blocked_by_edge_facility"
 ## 通用防重叠词条：家具摆放 / 建梯 / 架台 / 拆板双向校验共用，不绑定具体家具 ID。
 const TRAIT_NO_LADDER_OVERLAP: String = "no_ladder_overlap"
 const TRAIT_NO_PLATFORM_OVERLAP: String = "no_platform_overlap"
@@ -92,6 +95,8 @@ class DeckInfo:
 
 
 var physics: ShipPhysics
+signal cantilever_refunded(amount: int)
+
 var _grid: GridModel = null
 var _registry: DeckRegistry = null
 var _decks: Array[DeckInfo] = []
@@ -127,6 +132,7 @@ var _edge_cards: Dictionary
 func setup(grid: GridModel, config: Dictionary, flush_hull := false) -> bool:
 	flush_layout = FlushHullLayout.new(grid) if flush_hull else null
 	_grid = grid
+	_grid.inset_window_check = has_inset_window if flush_hull else Callable()
 	_edge_cards = BlockCatalog.load_edges()
 	physics = ShipPhysics.new(config.ship_physics) if config.has("ship_physics") else null
 	_registry = DeckRegistry.new()
@@ -137,8 +143,8 @@ func setup(grid: GridModel, config: Dictionary, flush_hull := false) -> bool:
 	_ladder_rows.clear()
 	for i in ConfigLoader.get_int(decks_cfg, "max_decks", 1):
 		_add_deck()
-	# 额外保留顶棚上方一格，让最顶层封闭船舱的露天顶甲板可站立。
-	_grid.set_top_extent(maxi(0, -_decks.back().window_row + 1))
+	# 额外保留顶棚上方两格，让最顶层封闭船舱的露天顶甲板可站立。
+	_grid.set_top_extent(maxi(0, -_decks.back().window_row + 2))
 
 	var build: Dictionary = ConfigLoader.get_dict(config, "build")
 	_cost_expand = ConfigLoader.get_int(build, "expand_deck_horizontal", 10)
@@ -247,6 +253,8 @@ func get_refund_deck_rate() -> float:
 
 
 func furniture_step(card: BlockDefinition) -> int:
+	if card.size.y > 1 and (card.allows_zone("roof") or card.allows_zone("cantilever")):
+		return -1
 	return -1 if card.size.y > GridModel.ROWS_PER_DECK else 1
 
 
@@ -488,6 +496,32 @@ func find_airborne_cells(exclude := Vector2i(-1, -1)) -> Array[Vector2i]:
 	return result
 
 
+## 同列加盖或在斜撑下扩建，都必须先检查整列；只在提交成功时回收实付费用。
+func _cantilevers_above(deck: DeckInfo, column: int) -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for cell: Vector2i in _grid.get_cantilever_cells():
+		if cell.x == column and cell.y <= deck.floor_row:
+			cells.append(cell)
+	return cells
+
+
+func _occupied_cantilever(deck: DeckInfo, column: int) -> bool:
+	for cell: Vector2i in _cantilevers_above(deck, column):
+		if _grid.is_occupied(cell):
+			return true
+	return false
+
+
+func _reclaim_cantilevers(deck: DeckInfo, column: int) -> void:
+	var refund := 0
+	for cell: Vector2i in _cantilevers_above(deck, column):
+		var paid := _grid.get_cantilever_paid_scrap(cell)
+		if _grid.set_cantilever(cell, false):
+			refund += paid if paid >= 0 else get_cost_cantilever()
+	if refund > 0:
+		cantilever_refunded.emit(refund)
+
+
 func check_expand_deck(deck_index: int, column: int) -> StringName:
 	var deck: DeckInfo = _deck_at(deck_index)
 	if deck == null:
@@ -498,12 +532,12 @@ func check_expand_deck(deck_index: int, column: int) -> StringName:
 	if not _column_in_range(column):
 		return ERR_OUT_OF_BOUNDS
 
+	if _occupied_cantilever(deck, column):
+		return &"occupied_cantilever"
 	var top_cell: Vector2i = Vector2i(column, deck.window_row)
 	var bottom_cell: Vector2i = Vector2i(column, deck.floor_row)
 	if _has_non_external_occupant(top_cell) or _has_non_external_occupant(bottom_cell):
 		return ERR_OCCUPIED
-	if _grid.is_cantilever(top_cell) or _grid.is_cantilever(bottom_cell):
-		return ERR_CANTILEVER_DEPENDENCY
 	if _grid.is_platform(top_cell) or _grid.is_platform(bottom_cell):
 		return ERR_OCCUPIED
 
@@ -537,6 +571,7 @@ func apply_expand_deck(deck_index: int, column: int, notify := true, paid_cost :
 		_grid.set_cell_type(cell, GridModel.CellType.FLOOR)
 	_registry.add_segment(KIND_HORIZONTAL, cells, paid_cost if paid_cost >= 0 else get_cost_expand(column), deck_index, column)
 	_registry.add_built_column(deck.index, column)
+	_reclaim_cantilevers(deck, column)
 	_refresh_windows()
 	reconcile_external_mounts()
 	EventBus.hull_expanded.emit(cells, KIND_HORIZONTAL)
@@ -589,6 +624,8 @@ func check_build_upper_deck(deck_index: int, column: int) -> StringName:
 	if not _column_in_range(column):
 		return ERR_OUT_OF_BOUNDS
 
+	if _occupied_cantilever(deck, column):
+		return &"occupied_cantilever"
 	var top_cell: Vector2i = Vector2i(column, deck.window_row)
 	var bottom_cell: Vector2i = Vector2i(column, deck.floor_row)
 	if _covers_open_sky(bottom_cell):
@@ -604,8 +641,6 @@ func check_build_upper_deck(deck_index: int, column: int) -> StringName:
 		return ERR_OCCUPIED
 	if _has_non_external_occupant(top_cell) or _has_non_external_occupant(bottom_cell):
 		return ERR_OCCUPIED
-	if _grid.is_cantilever(top_cell) or _grid.is_cantilever(bottom_cell):
-		return ERR_CANTILEVER_DEPENDENCY
 	if _grid.is_platform(top_cell) or _grid.is_platform(bottom_cell):
 		return ERR_OCCUPIED
 
@@ -626,6 +661,7 @@ func apply_build_upper_deck(deck_index: int, column: int, notify := true, paid_c
 		_grid.set_cell_type(cell, GridModel.CellType.FLOOR)
 	_registry.add_segment(KIND_UPPER, cells, paid_cost if paid_cost >= 0 else get_cost_upper(deck_index, column), deck_index, column)
 	_registry.add_built_column(deck_index, column)
+	_reclaim_cantilevers(deck, column)
 	_refresh_windows()
 	reconcile_external_mounts()
 	EventBus.hull_expanded.emit(cells, KIND_UPPER)
@@ -875,6 +911,15 @@ func get_removal_info(cell: Vector2i) -> Dictionary:
 		for occupant: GridModel.Occupant in _grid.get_occupants_at(occupied):
 			if occupant != null and not _occupant_has_trait(occupant, TRAIT_NO_FLOOR_SUPPORT_REQUIRED):
 				info["reason"] = ERR_LOAD_BEARING
+				return info
+	# 拆除外舱会把内侧舷窗移到新的边列，不能让它落在现有家具背后。
+	if flush_layout != null and deck.index > 0:
+		var columns := get_built_columns(deck.index)
+		columns.erase(segment.column)
+		if not columns.is_empty():
+			var new_edge: int = columns.front() if segment.column < columns.front() else columns.back()
+			if _grid.is_occupied(Vector2i(new_edge, deck.window_row)):
+				info.reason = &"porthole"
 				return info
 	if _segment_has_cantilever_dependency(deck, segment.column):
 		info["reason"] = ERR_CANTILEVER_DEPENDENCY
@@ -1138,6 +1183,11 @@ func get_external_mount_slots() -> Array[Vector2i]:
 	return cells
 
 
+func is_right_mount(cell: Vector2i) -> bool:
+	var deck := get_deck_at_row(cell.y)
+	return deck != null and cell.x == _external_slot_anchor_columns(deck).y
+
+
 func is_external_mount_cell(cell: Vector2i) -> bool:
 	if _grid == null or not _grid.is_in_bounds(cell):
 		return false
@@ -1182,16 +1232,26 @@ func reconcile_external_mounts() -> int:
 		var card: BlockDefinition = _grid.block_rules.get(occupant.block_type) as BlockDefinition
 		if not _card_allows_external(card):
 			continue
-		if is_external_mount_cell(occupant.origin):
-			continue
 		var deck: DeckInfo = get_deck_at_row(occupant.origin.y)
 		if deck == null or deck.window_row != occupant.origin.y:
+			continue
+		var right := is_right_mount(occupant.origin)
+		var change_floor := card.external_mount_floor >= 0 and deck.index != card.external_mount_floor
+		if change_floor:
+			deck = _deck_at(card.external_mount_floor)
+			if deck == null:
+				continue
+		elif is_external_mount_cell(occupant.origin):
 			continue
 		var columns: Array[int] = get_built_columns(deck.index)
 		if columns.is_empty():
 			continue
 		var anchors: Vector2i = _external_slot_anchor_columns(deck)
-		var target := Vector2i(anchors.x if occupant.origin.x <= columns.front() else anchors.y, deck.window_row)
+		if not change_floor:
+			right = occupant.origin.x > columns.front()
+		var target := Vector2i(anchors.y if right else anchors.x, deck.window_row)
+		if change_floor and (_grid.is_occupied(target) or not _grid.is_in_bounds(target)):
+			target.x = anchors.x if right else anchors.y
 		if target.x <= -1000 or not _grid.is_in_bounds(target) or target == occupant.origin:
 			continue
 		if _grid.relayout_occupant(occupant, target, occupant.row_step, true):
@@ -1307,8 +1367,13 @@ func is_cantilever_bridge(cell: Vector2i) -> bool:
 	return _is_cantilever_support(Vector2i(lx - 1, cell.y)) and _is_cantilever_support(Vector2i(rx + 1, cell.y))
 
 
-## 校验外部挑台：仅允许从 2 楼及以上（floor >= 1）最外侧船舱墙向外挑至真正悬空的外部空域，
-## 单侧最多 max_cells 格；1 楼两侧、屋顶栏杆正上方与低层屋顶/船舱正上方一律拦截。
+## 校验外部挑台：
+## 1) 严禁在正下方已有实心船舱的格子建造外挑台（返回 ERR_CANTILEVER_ABOVE_CABIN）；
+## 2) 严禁在内侧露台已建有 outermost_sea_edge_only 设施时紧贴外侧补建外挑台；
+## 3) 仅允许 2 种力学合法形态：
+##    - "strut"（常规下斜撑）：内侧下一层存在实心船舱壁；
+##    - "cable"（倒金字塔上拉铁索）：正上方或更外侧的上一层存在实心船舱；
+##    上下均无承托舱壁时返回 ERR_CANTILEVER_NO_ANCHOR。
 ## 例外：同层两实体支撑（舱室或屋顶）之间总跨 <= max_cells 的封闭空档允许作为简支廊桥建造。
 func check_build_cantilever(cell: Vector2i) -> StringName:
 	if _grid == null or not _grid.is_in_bounds(cell):
@@ -1320,35 +1385,161 @@ func check_build_cantilever(cell: Vector2i) -> StringName:
 	var deck: DeckInfo = get_deck_at_row(cell.y)
 	if deck == null or deck.index < 1 or deck.floor_row != cell.y:
 		return ERR_CANTILEVER_SUPPORT
-	# 简支廊桥通道：双端夹持且总跨 <= max_cells，紧邻任一侧实体支撑或已建挑台即可建造。
-	if _is_in_bridge_gap(cell):
-		var left_n := cell + Vector2i.LEFT
-		var right_n := cell + Vector2i.RIGHT
-		var attached: bool = _is_cantilever_support(left_n) or _grid.is_cantilever(left_n) \
-			or _is_cantilever_support(right_n) or _grid.is_cantilever(right_n)
-		return OK if attached else ERR_CANTILEVER_SUPPORT
-	if _has_lower_roof_or_cabin(cell, deck):
-		return ERR_CANTILEVER_SUPPORT
+	# 正下方已有实心船舱 -> 此处已是屋顶露台，严禁叠建外挑台。
+	if _has_cabin_directly_below(cell, deck):
+		return ERR_CANTILEVER_ABOVE_CABIN
+	# 反向建造顺序封死：若紧邻内侧露台格已建有 outermost_sea_edge_only 设施（如打捞起吊机），禁止再向外补建挑台。
 	var bounds: Vector2i = _cantilever_row_bounds(cell.y)
+	if bounds.y >= 0:
+		var check_inward: Vector2i = cell + (Vector2i.RIGHT if cell.x < bounds.x else Vector2i.LEFT)
+		if cell.x < bounds.x or cell.x > bounds.y:
+			if _cell_has_outermost_edge_facility(check_inward):
+				return ERR_CANTILEVER_BLOCKED_BY_EDGE_FACILITY
+	# 也检查紧邻左右屋顶露台是否已放置 outermost_sea_edge_only 设施。
+	for side_dir: int in [-1, 1]:
+		var neighbor := Vector2i(cell.x + side_dir, cell.y)
+		if is_roof_cell(neighbor) and _cell_has_outermost_edge_facility(neighbor):
+			return ERR_CANTILEVER_BLOCKED_BY_EDGE_FACILITY
+	# 双端廊桥仍可从任一端施工，每一格都要直接紧贴实体支撑。
+	if _is_in_bridge_gap(cell):
+		return OK if _is_cantilever_support(cell + Vector2i.LEFT) or _is_cantilever_support(cell + Vector2i.RIGHT) else ERR_CANTILEVER_SUPPORT
+	if _has_lower_roof_or_cabin(cell, deck):
+		return ERR_CANTILEVER_ABOVE_CABIN
 	if bounds.y < 0:
 		return ERR_CANTILEVER_SUPPORT
 	var left_side: bool = cell.x < bounds.x
 	var right_side: bool = cell.x > bounds.y
 	if not left_side and not right_side:
 		return ERR_CANTILEVER_SUPPORT
-	var inward := cell + (Vector2i.RIGHT if left_side else Vector2i.LEFT)
-	if not (_is_cantilever_support(inward) or _grid.is_cantilever(inward)):
-		return ERR_CANTILEVER_SUPPORT
-	var max_cells: int = get_max_cantilever_cells()
-	var step_inward: int = 1 if left_side else -1
-	var run: int = 0
-	var probe_x: int = cell.x + step_inward
-	while _grid.is_in_bounds(Vector2i(probe_x, cell.y)) and _grid.is_cantilever(Vector2i(probe_x, cell.y)):
-		run += 1
-		probe_x += step_inward
-	if run >= max_cells:
+	var dir: int = -1 if left_side else 1
+	var inward := cell - Vector2i(dir, 0)
+	if _grid.is_cantilever(inward):
 		return ERR_CANTILEVER_LIMIT
+	if not (_grid.has_cabin(inward) and is_built_column_at(inward)):
+		return ERR_CANTILEVER_SUPPORT
+	if _eval_cantilever_support_mode(cell, deck, dir) == "":
+		return ERR_CANTILEVER_NO_ANCHOR
 	return OK
+
+
+## 正下方（紧邻下一层）是否存在实心船舱。
+func _has_cabin_directly_below(cell: Vector2i, deck: DeckInfo) -> bool:
+	if _grid == null or deck == null or deck.index < 1:
+		return false
+	if is_roof_cell(cell):
+		return true
+	var lower_deck: DeckInfo = _decks[deck.index - 1]
+	return has_built_column(lower_deck.index, cell.x)
+
+
+## 判断单元格上是否已建有 outermost_sea_edge_only 标记的设施（纯数据驱动，禁止硬编码 ID）。
+func _cell_has_outermost_edge_facility(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return false
+	for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
+		if occ == null:
+			continue
+		var card: BlockDefinition = _grid.block_rules.get(occ.block_type) as BlockDefinition
+		if card != null and card.outermost_sea_edge_only:
+			return true
+	return false
+
+
+## 内部计算外挑台力学支撑模式：返回 "strut"（下斜撑）/ "cable"（上拉铁索）/ ""（无有效承托）。
+## ignore_column = Vector2i(col, deck_index) 用于拆除预演：模拟移除该舱室后是否仍满足任一支撑形态。
+func _eval_cantilever_support_mode(
+	cell: Vector2i, deck: DeckInfo, dir: int, ignore_column: Vector2i = Vector2i(-999, -999)
+) -> String:
+	if _grid == null or deck == null or deck.index < 1 or dir == 0:
+		return ""
+	# 情况 1：常规下斜撑 — 内侧下一层存在实心船舱壁。
+	var lower_idx: int = deck.index - 1
+	var inward_x: int = cell.x - dir
+	if Vector2i(inward_x, lower_idx) != ignore_column and has_built_column(lower_idx, inward_x):
+		return "strut"
+	# 情况 2：倒金字塔上拉铁索 — 正上方或更外侧的上一层存在实心船舱。
+	var upper_idx: int = deck.index + 1
+	if upper_idx < _decks.size():
+		for offset: int in [0, dir]:
+			var cx: int = cell.x + offset
+			if cx >= 0 and cx < _grid.width and Vector2i(cx, upper_idx) != ignore_column and has_built_column(upper_idx, cx):
+				return "cable"
+	return ""
+
+
+## 查询外挑台的实时支撑模式："strut" / "cable" / "bridge" / ""。
+func cantilever_support_mode(cell: Vector2i, ignore_column: Vector2i = Vector2i(-999, -999)) -> String:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return ""
+	if _grid.is_cantilever(cell) and is_cantilever_bridge(cell):
+		return "bridge"
+	var deck: DeckInfo = get_deck_at_row(cell.y)
+	if deck == null or deck.index < 1 or deck.floor_row != cell.y:
+		return ""
+	var dir: int = cantilever_side(cell)
+	if dir == 0:
+		return ""
+	return _eval_cantilever_support_mode(cell, deck, dir, ignore_column)
+
+
+## 判断单元格在其所在层与舷侧是否为「最外侧临海格」（往外一格必须是纯海空：无船舱、无露台、无外挑台）。
+func is_outermost_sea_edge_cell(cell: Vector2i) -> bool:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return false
+	var is_cant: bool = _grid.is_cantilever(cell)
+	var is_roof: bool = is_roof_cell(cell)
+	if not is_cant and not is_roof:
+		return false
+	var side: int = _sea_edge_side(cell)
+	if side == 0:
+		return false
+	var outer := Vector2i(cell.x + side, cell.y)
+	if not _grid.is_in_bounds(outer):
+		return true
+	if _grid.is_cantilever(outer):
+		return false
+	if is_roof_cell(outer):
+		return false
+	if _grid.has_cabin(outer) or is_built_column_at(outer):
+		return false
+	return true
+
+
+## 计算挑台或屋顶露台格所处的舷侧：左舷返回 -1，右舷返回 +1，非有效侧返回 0。
+func _sea_edge_side(cell: Vector2i) -> int:
+	if _grid.is_cantilever(cell):
+		return cantilever_side(cell)
+	if is_roof_cell(cell):
+		var deck: DeckInfo = get_deck_at_row(cell.y)
+		if deck != null:
+			var upper_cols: Array[int] = get_built_columns(deck.index)
+			if not upper_cols.is_empty():
+				if cell.x < upper_cols.front():
+					return -1
+				if cell.x > upper_cols.back():
+					return 1
+		var edges: Vector2i = hull_edges()
+		if edges.y >= edges.x:
+			var mid: float = (float(edges.x) + float(edges.y)) * 0.5
+			return -1 if float(cell.x) < mid else 1
+	return 0
+
+
+## 挑台所在舷侧：左侧返回 -1，右侧返回 +1，非外侧挑台返回 0（优先按同层甲板范围判定，回退船体中心线）。
+func cantilever_side(cell: Vector2i) -> int:
+	if _grid == null or not _grid.is_in_bounds(cell):
+		return 0
+	var bounds: Vector2i = _cantilever_row_bounds(cell.y)
+	if bounds.y >= 0:
+		if cell.x < bounds.x:
+			return -1
+		if cell.x > bounds.y:
+			return 1
+	var edges: Vector2i = hull_edges()
+	if edges.y >= edges.x:
+		var mid: float = (float(edges.x) + float(edges.y)) * 0.5
+		return -1 if float(cell.x) < mid else 1
+	return 0
 
 
 func apply_build_cantilever(cell: Vector2i, paid_cost := -1) -> bool:
@@ -1407,14 +1598,32 @@ func get_buildable_cantilever_cells() -> Array[Vector2i]:
 func _segment_has_cantilever_dependency(deck: DeckInfo, column: int) -> bool:
 	if _grid == null or deck == null:
 		return false
+	# 1) 同层紧贴外侧的外挑台（依赖内侧母墙）。
 	for x: int in [column - 1, column + 1]:
 		if _grid.is_cantilever(Vector2i(x, deck.floor_row)):
 			return true
+	# 2) 上一层外挑台（若本舱室是其唯一“下斜撑”承托且上方无“上拉铁索”舱室）。
 	var roof_cell := Vector2i(column, deck.window_row - 1)
-	if is_roof_cell(roof_cell):
+	var ignore_col := Vector2i(column, deck.index)
+	if deck.index + 1 < _decks.size():
+		var upper_row: int = _decks[deck.index + 1].floor_row
+		for x: int in [column - 1, column + 1]:
+			var c_cell := Vector2i(x, upper_row)
+			if _grid.is_cantilever(c_cell) and not is_cantilever_bridge(c_cell):
+				if cantilever_support_mode(c_cell, ignore_col) == "":
+					return true
+	elif is_roof_cell(roof_cell):
 		for x: int in [column - 1, column + 1]:
 			if _grid.is_cantilever(Vector2i(x, roof_cell.y)):
 				return true
+	# 3) 下一层倒金字塔外挑台（若本舱室是其唯一“上拉铁索”锚点且下方无“下斜撑”舱室）。
+	if deck.index - 1 >= 1:
+		var lower_row: int = _decks[deck.index - 1].floor_row
+		for dx: int in [-1, 0, 1]:
+			var c_cell := Vector2i(column + dx, lower_row)
+			if _grid.is_in_bounds(c_cell) and _grid.is_cantilever(c_cell) and not is_cantilever_bridge(c_cell):
+				if cantilever_support_mode(c_cell, ignore_col) == "":
+					return true
 	return false
 
 

@@ -551,8 +551,7 @@ func _handle_key(keycode: Key) -> void:
 		return
 	var index: int = SELECTION_KEYS.find(keycode)
 	if index >= 0:
-		set_mode(BuildMode.FURNITURE)
-		select_block(selection_ids[index])
+		_on_selection_requested(selection_ids[index])
 		return
 	if keycode == KEY_X:
 		if _mode == BuildMode.REMOVE:
@@ -581,6 +580,9 @@ func _handle_key(keycode: Key) -> void:
 func select_block(block_id: StringName) -> bool:
 	if not _catalog.has(block_id):
 		push_warning("BuildController: 未知方块 %s" % block_id)
+		return false
+	if _grid != null and not _grid.is_tier_unlocked(_catalog[block_id]):
+		EventBus.placement_rejected.emit(&"tier_locked", Vector2i.ZERO, Vector2i.ONE)
 		return false
 	stroke.clear()
 	_selected_id = block_id
@@ -691,8 +693,8 @@ func _mouse_cell() -> Vector2i:
 func _on_selection_requested(block_id: StringName) -> void:
 	if not _enabled or not _catalog.has(block_id):
 		return
-	set_mode(BuildMode.FURNITURE)
-	select_block(block_id)
+	if select_block(block_id):
+		set_mode(BuildMode.FURNITURE)
 
 
 func _check_furniture(cell: Vector2i, card: BlockDefinition) -> StringName:
@@ -768,6 +770,12 @@ func _update_preview_at_cell(cell: Vector2i, picked_edge: StringName = &"") -> v
 			preview.get("access_blocking_cells", []),
 			preview.get("access_unreachable_cells", [])
 		)
+		if _mode == BuildMode.FURNITURE:
+			var ghost_card: BlockDefinition = _current_definition()
+			var ghost_base: Vector2i = FurnitureSpace.placement_origin(_ops, cell, ghost_card) if (_ops != null and ghost_card != null) else cell
+			_view.set_preview_ghost(ghost_card, ghost_base)
+		else:
+			_view.set_preview_ghost(null, Vector2i(-1, -1))
 	_emit_preview(
 		int(preview["state"]),
 		cell,
@@ -2735,6 +2743,7 @@ func _update_move_preview_at_cell(cell: Vector2i) -> void:
 			_view.set_preview(preview["origin"], preview["size"], PreviewState.OK, false, [], [])
 		else:
 			_view.set_preview(preview["origin"], preview["size"], PreviewState.BAD, false, [], [])
+		_view.set_preview_ghost(_move_card, _move_destination_origin(cell))
 		_view.set_highlight_cells(_move_source_cells())
 		_emit_preview(int(preview["state"]), cell, StringName(preview["reason"]), M2DeckOps.DETAIL_NONE)
 		var move_warns: PackedStringArray = PackedStringArray()

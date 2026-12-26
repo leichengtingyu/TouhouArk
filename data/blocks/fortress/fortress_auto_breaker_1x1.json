@@ -1,0 +1,38 @@
+{
+	"required_hull_tier": 2,
+	"id": "fortress_auto_breaker_1x1",
+	"display_name": "自动断路匣",
+	"short_name": "断路匣",
+	"build_group": "fortress",
+	"traits": ["fortress"],
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "light",
+	"size": [1, 1],
+	"cost": 28,
+	"weight": 2,
+	"wall_mounted": true,
+	"art_key": "fortress_auto_breaker_1x1",
+	"color": "#a86a3b",
+	"motif": "copper_switch",
+	"interlock_reset_scope": "ship",
+	"max_per_ship": 2,
+	"description": "墙挂 · 跳闸阈值 +15 点 · 延时缓冲 +3 秒 · 可全船复电",
+	"passive_modifiers": [
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "power_trip_threshold_pct",
+			"op": "ADD",
+			"value": 15
+		},
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "power_trip_delay_seconds",
+			"op": "ADD",
+			"value": 3.0
+		}
+	],
+	"note": "双瓷瓶发条断路铁匣，能延缓过载跳闸并支持全船远程同步合闸。"
+}

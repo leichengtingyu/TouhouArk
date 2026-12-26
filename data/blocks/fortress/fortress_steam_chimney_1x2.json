@@ -1,0 +1,39 @@
+{
+	"required_hull_tier": 3,
+	"id": "fortress_steam_chimney_1x2",
+	"display_name": "蒸汽排烟囱",
+	"short_name": "排烟囱",
+	"build_group": "fortress",
+	"traits": ["fortress"],
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [1, 2],
+	"cost": 40,
+	"weight": 5,
+	"speed_multiplier": 1,
+	"art_key": "fortress_steam_chimney_1x2",
+	"color": "#b25e38",
+	"motif": "chimney",
+	"description": "露天高架 · 泵效 +8% · 黎明排水比 +12%",
+	"open_sky_only": true,
+	"placement_zone": ["roof", "cantilever"],
+	"max_per_ship": 2,
+	"passive_modifiers": [
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "pump_efficiency",
+			"op": "MULT",
+			"value": 0.08
+		},
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "dawn_drain_ratio",
+			"op": "MULT",
+			"value": 0.12
+		}
+	],
+	"note": "铆接黄铜锅炉与铁制排烟筒，借余压提升全船蒸汽抽水与蒸干效率。"
+}

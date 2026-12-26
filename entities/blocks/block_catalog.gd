@@ -7,6 +7,7 @@ extends RefCounted
 
 const DEFAULT_PATH: String = ConfigLoader.BLOCKS_DATA_PATH
 const GENERAL_DIR := "res://data/blocks/general"
+const FORTRESS_DIR := "res://data/blocks/fortress"
 const SIGNATURE_DIR := "res://data/blocks/signature"
 const EDGE_DIR := "res://data/blocks/edges"
 
@@ -38,7 +39,9 @@ static func furniture_data(path: String = DEFAULT_PATH, directory: String = SIGN
 	var extras: Array = data.get("milestone_blocks", [])
 	for device: Dictionary in ConfigLoader.load_dict("res://data/m2_config.json").get("blocks_extra", []):
 		seen[device.id] = true
-	for folder in [general, directory]:
+	for folder in [general, FORTRESS_DIR, directory]:
+		if folder == FORTRESS_DIR and not DirAccess.dir_exists_absolute(folder):
+			continue
 		for entry: Dictionary in CardLoader.load_card_entries(folder).cards:
 			var id := str(entry.get("id", "")).strip_edges()
 			if id == "" or seen.has(id) or (folder == directory and owner(entry).is_empty()) or _parse(entry) == null:
@@ -46,7 +49,9 @@ static func furniture_data(path: String = DEFAULT_PATH, directory: String = SIGN
 				continue
 			seen[id] = true
 			entry.build_tab = "special"
-			entry.general = folder == general
+			entry.general = (folder == general or folder == FORTRESS_DIR)
+			if folder == FORTRESS_DIR and not entry.has("build_group"):
+				entry.build_group = "fortress"
 			entry.id = id
 			if entry.general and not entry.has("motif"):
 				entry.motif = "plaque"
@@ -108,6 +113,15 @@ static func load_all(
 
 
 ## 从目录里取一个定义；不存在返回 null。
+static func tier_facilities(catalog: Dictionary, tier: int) -> PackedStringArray:
+	var names := PackedStringArray()
+	for card: BlockDefinition in catalog.values():
+		if card.required_hull_tier == tier and card.owner_crew_id == &"" and not card.hide_from_build_bar:
+			names.append(card.display_name)
+	names.sort()
+	return names
+
+
 static func get_definition(catalog: Dictionary, block_id: StringName) -> BlockDefinition:
 	if not catalog.has(block_id):
 		return null
@@ -184,11 +198,37 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 	definition.note = str(entry.get("note", ""))
 	for field: String in ["is_power_source", "consumes_power", "hide_from_build_bar",
 			"structure_back", "full_cell_art", "wall_mounted", "open_sky_only", "outer_edge_only", "bottom_deck_only", "span_decks",
-			"allows_platform_pass"]:
+			"allows_platform_pass", "enables_workshop_crafting", "face_outward_on_cantilever", "outermost_sea_edge_only", "night_salvage_requires_power"]:
 		if typeof(entry.get(field, false)) != TYPE_BOOL:
 			return null
 		definition.set(field, entry.get(field, false))
+	var raw_facing: Variant = entry.get("default_facing", "left")
+	if not (raw_facing is String):
+		return null
+	var facing_clean: String = (raw_facing as String).strip_edges().to_lower()
+	if facing_clean not in ["left", "right"]:
+		return null
+	definition.default_facing = facing_clean
+	var raw_salvage: Variant = entry.get("night_salvage_scrap", 0)
+	if typeof(raw_salvage) not in [TYPE_INT, TYPE_FLOAT] or raw_salvage < 0 or int(raw_salvage) != raw_salvage:
+		return null
+	definition.night_salvage_scrap = int(raw_salvage)
+	var raw_tier_tex: Variant = entry.get("tier_texture_paths", {})
+	if not (raw_tier_tex is Dictionary):
+		return null
+	var parsed_tier_tex: Dictionary = {}
+	for tk: Variant in (raw_tier_tex as Dictionary).keys():
+		var tkey: String = str(tk).strip_edges()
+		var tpath: String = str((raw_tier_tex as Dictionary)[tk]).strip_edges()
+		if not tkey.is_empty() and not tpath.is_empty():
+			parsed_tier_tex[tkey] = tpath
+	definition.tier_texture_paths = parsed_tier_tex
+	definition.required_hull_tier = maxi(1, int(entry.get("required_hull_tier", 1)))
+	definition.external_mount_floor = int(entry.get("external_mount_floor", -1))
+	definition.build_group = str(entry.get("build_group", "")).strip_edges()
 	definition.placement_zone = _parse_placement_zone(entry.get("placement_zone", null))
+	if bool(entry.get("cantilever_only", false)):
+		definition.placement_zone = ["cantilever"]
 	if definition.placement_zone.is_empty():
 		return null
 	definition.clears_internal_h_edges = definition.size.y > GridModel.ROWS_PER_DECK or entry.get("clears_internal_h_edges", false) == true

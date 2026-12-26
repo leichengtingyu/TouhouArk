@@ -16,6 +16,8 @@ signal reception_requested
 signal dispatch_requested
 ## 第 24a 棒：白昼航线抉择入口按钮。
 signal route_choice_requested
+## 第 26b 棒：白昼蒸汽工坊锻造入口按钮。
+signal workshop_requested
 
 const COLOR_NORMAL: Color = Color(0.95, 0.92, 0.85, 1.0)
 const COLOR_MUTED: Color = Color(0.75, 0.72, 0.66, 0.92)
@@ -27,6 +29,8 @@ var _prayer_button: Button = null
 var _dispatch_button: Button = null
 var _reception_button: Button = null
 var _route_button: Button = null
+var _workshop_button: Button = null
+var _workshop_available: bool = false
 var _visitor_reception_available: bool = false
 var _route_available: bool = false
 var _route_locked: bool = false
@@ -119,6 +123,16 @@ func _ready() -> void:
 			route_choice_requested.emit()
 	)
 	btn_row.add_child(_route_button)
+
+	_workshop_button = _make_action_button("蒸汽工坊", "WorkshopButton", Color(0.36, 0.24, 0.14, 1.0))
+	_workshop_button.custom_minimum_size = Vector2(84.0, 24.0)
+	_workshop_button.tooltip_text = "打开蒸汽工坊锻造夜间应急道具（不消耗 AP）"
+	_workshop_button.visible = false
+	_workshop_button.pressed.connect(func() -> void:
+		if not _workshop_button.disabled and _workshop_button.visible:
+			workshop_requested.emit()
+	)
+	btn_row.add_child(_workshop_button)
 
 	_reception_button = _make_action_button("有客来访 · 接待访客", "VisitorReceptionButton", Color(0.46, 0.14, 0.10, 1.0))
 	_reception_button.tooltip_text = "接待来访贵宾（不消耗 AP）\n同主题两幅成展，三幅成盛展"
@@ -251,6 +265,10 @@ func _apply_state(update_root_visibility: bool = true) -> void:
 		_route_button.tooltip_text = _route_tooltip if _route_tooltip != "" else ("今日已锁定险道捷径" if _route_locked else "查看今日航线抉择")
 		_route_button.disabled = false
 		_ensure_children_ignore_mouse(_route_button)
+	if _workshop_button != null:
+		_workshop_button.visible = _workshop_available and _phase == GameCycle.Phase.DAY and not _modal_open
+		_workshop_button.disabled = false
+		_ensure_children_ignore_mouse(_workshop_button)
 	var min_sz: Vector2 = get_combined_minimum_size()
 	offset_right = -8.0
 	offset_bottom = -82.0
@@ -281,6 +299,19 @@ func get_reception_button() -> Button:
 
 func get_route_button() -> Button:
 	return _route_button
+
+
+func get_workshop_button() -> Button:
+	return _workshop_button
+
+
+func set_workshop_available(available: bool) -> void:
+	_workshop_available = available
+	_apply_state(false)
+
+
+func is_workshop_entry_visible() -> bool:
+	return _workshop_button != null and _workshop_button.visible
 
 
 func is_route_entry_visible() -> bool:

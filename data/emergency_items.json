@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "copper_fuse",
+      "name": "铜芯保险丝",
+      "description": "黑夜跳闸时瞬间全船复电并清零过载缓冲（无跳闸时不消耗）。",
+      "icon_path": "res://assets/sprites/items/emergency/item_copper_fuse.png",
+      "craft_cost_scrap": 18,
+      "craft_cost_jade": 0,
+      "max_stack": 3,
+      "effect_type": "reset_power_trip",
+      "effect_params": {}
+    },
+    {
+      "id": "quick_patch_putty",
+      "name": "速干堵漏膏",
+      "description": "黑夜应急修补船体，立即恢复 20 点耐久（满耐久时不消耗）。",
+      "icon_path": "res://assets/sprites/items/emergency/item_quick_patch_putty.png",
+      "craft_cost_scrap": 20,
+      "craft_cost_jade": 0,
+      "max_stack": 3,
+      "effect_type": "repair_hull",
+      "effect_params": {
+        "heal_hull": 20
+      }
+    },
+    {
+      "id": "thaw_brazier",
+      "name": "回暖炭火盆",
+      "description": "黑夜急排蒸发全船积水，各积水分舱水位下降 35 点（无积水时不消耗）。",
+      "icon_path": "res://assets/sprites/items/emergency/item_thaw_brazier.png",
+      "craft_cost_scrap": 22,
+      "craft_cost_jade": 0,
+      "max_stack": 3,
+      "effect_type": "drain_water",
+      "effect_params": {
+        "drain_pct": 35.0
+      }
+    },
+    {
+      "id": "wave_ward_talisman",
+      "name": "镇浪御守符",
+      "description": "黑夜展开镇浪护符，本夜剩余时段船体承伤降低 35%（已生效时不消耗）。",
+      "icon_path": "res://assets/sprites/items/emergency/item_wave_ward_talisman.png",
+      "craft_cost_scrap": 24,
+      "craft_cost_jade": 1,
+      "max_stack": 2,
+      "effect_type": "hull_ward",
+      "effect_params": {
+        "damage_reduction_mult": -0.35
+      }
+    }
+  ]
+}

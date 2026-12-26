@@ -1,4 +1,5 @@
 {
+	"required_hull_tier": 2,
 	"id": "lightning_vane_mast_1x1",
 	"passable": true,
 	"blocks_water": false,

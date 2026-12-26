@@ -1,4 +1,5 @@
 {
+	"required_hull_tier": 2,
 	"id": "kappa_twin_turbopump_2x1",
 	"passable": true,
 	"blocks_water": false,

@@ -1,0 +1,41 @@
+{
+	"required_hull_tier": 2,
+	"id": "fortress_searchlight_tower_1x2",
+	"display_name": "探照灯望楼",
+	"short_name": "探照望楼",
+	"build_group": "fortress",
+	"traits": ["fortress"],
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "light",
+	"size": [1, 2],
+	"cost": 34,
+	"weight": 3,
+	"speed_multiplier": 1,
+	"art_key": "fortress_searchlight_tower_1x2",
+	"color": "#b98a4a",
+	"motif": "tower",
+	"description": "露天高架 · 跳闸阈值 +10 点 · 承伤 −5% · 用电 1",
+	"open_sky_only": true,
+	"placement_zone": ["roof", "cantilever"],
+	"consumes_power": true,
+	"power_draw": 1,
+	"max_per_ship": 1,
+	"passive_modifiers": [
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "power_trip_threshold_pct",
+			"op": "ADD",
+			"value": 10
+		},
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "hull_damage_taken_mult",
+			"op": "MULT",
+			"value": -0.05
+		}
+	],
+	"note": "社殿飞檐顶的高架探照望楼，提前照亮暗礁与浪头并稳固全船配电耐受。"
+}

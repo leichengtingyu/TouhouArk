@@ -448,7 +448,8 @@ func _test_a_move_basics() -> void:
 
 	# A6 跨层 2×4 制冰机（琪露诺）
 	_check("A: 注入同伴琪露诺", _inject_companion(&"cirno"))
-	_build_upper_cols([2, 3, 4, 5, 6, 7, 8, 9])
+	# 两侧各留一列舷窗，原跨层搬移目标仍为内舱。
+	_build_upper_cols([2, 3, 4, 5, 6, 7, 8, 9, 1, 10])
 	var ice_id: int = _place(&"cirno_fumo_icemaker_2x4", Vector2i(4, 8))
 	_check("A: 放置跨层制冰机成功", ice_id > 0)
 	var ice: GridModel.Occupant = _occ_by_id(ice_id)
@@ -711,7 +712,8 @@ func _test_b_zero_cost_and_constraints() -> void:
 		_check("B: 旧卡撤销回原位", _occ_by_id(frost_id).origin == frost_origin)
 	_ctl.cancel_tool()
 	# 建新制冰机 → 锁指向新卡，旧卡永久锁不可搬
-	_build_upper_cols([2, 3, 4, 5, 6, 7, 8, 9])
+	# 两侧各留一列舷窗，原跨层搬移目标仍为内舱。
+	_build_upper_cols([2, 3, 4, 5, 6, 7, 8, 9, 1, 10])
 	# 先让画框/地垫等别挡 4..5：把 (3,8)? 画框占 (3..4)? 画框2 at (3,8) 占 (3..4); 用 (2,8) 可能被占; 逐一尝试
 	var ice_id: int = -1
 	for cell: Vector2i in [Vector2i(4, 8), Vector2i(2, 8), Vector2i(5, 8), Vector2i(1, 8)]:
@@ -1238,7 +1240,8 @@ func _test_d_interrupts_and_undo() -> void:
 
 	# D7 跨层撤销仅还原新增开口已在 A6 覆盖；切夜清空撤销栈
 	_check("D: 注入琪露诺并建上层", _inject_companion(&"cirno"))
-	_build_upper_cols([2, 3, 4, 5, 6, 7, 8, 9])
+	# 两侧各留一列舷窗，原跨层搬移目标仍为内舱。
+	_build_upper_cols([2, 3, 4, 5, 6, 7, 8, 9, 1, 10])
 	var ice_id: int = _place(&"cirno_fumo_icemaker_2x4", Vector2i(4, 8)) if _grid.get_occupant_id_at(Vector2i(4, 8)) == GridModel.NO_OCCUPANT else _place(&"cirno_fumo_icemaker_2x4", Vector2i(4, 8))
 	if ice_id < 0:
 		for cx: int in range(2, 9):

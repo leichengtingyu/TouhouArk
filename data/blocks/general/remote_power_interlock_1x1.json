@@ -1,4 +1,5 @@
 {
+	"required_hull_tier": 2,
 	"id": "remote_power_interlock_1x1",
 	"passable": true,
 	"blocks_water": false,

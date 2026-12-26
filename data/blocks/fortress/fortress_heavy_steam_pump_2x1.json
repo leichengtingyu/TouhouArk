@@ -1,0 +1,34 @@
+{
+	"required_hull_tier": 3,
+	"id": "fortress_heavy_steam_pump_2x1",
+	"display_name": "重型蒸汽泵",
+	"short_name": "蒸汽泵",
+	"build_group": "fortress",
+	"traits": ["fortress", "powered_pump"],
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [2, 1],
+	"cost": 48,
+	"weight": 10,
+	"speed_multiplier": 1,
+	"art_key": "fortress_heavy_steam_pump_2x1",
+	"color": "#4f7a7c",
+	"motif": "turbine",
+	"consumes_power": true,
+	"power_draw": 2,
+	"pump_rate_mult": 2.6,
+	"max_per_ship": 2,
+	"description": "双格重工 · 排水 ×2.6 · 同层泵效 +10% · 用电 2",
+	"passive_modifiers": [
+		{
+			"scope": "floor",
+			"floor_radius": 0,
+			"target": "flood",
+			"stat_key": "pump_efficiency",
+			"op": "MULT",
+			"value": 0.10
+		}
+	],
+	"note": "铸铁飞轮与卧式黄铜汽缸组成的重型抽水机组，专为多层大船急排而生。"
+}

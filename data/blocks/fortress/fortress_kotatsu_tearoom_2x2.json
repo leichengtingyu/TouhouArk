@@ -1,0 +1,44 @@
+{
+	"required_hull_tier": 2,
+	"id": "fortress_kotatsu_tearoom_2x2",
+	"display_name": "暖桌茶室",
+	"short_name": "暖桌茶室",
+	"build_group": "fortress",
+	"traits": ["fortress"],
+	"passable": true,
+	"blocks_water": false,
+	"full_cell_art": true,
+	"structure_back": true,
+	"clears_internal_h_edges": true,
+	"weight_class": "heavy",
+	"size": [2, 2],
+	"cost": 52,
+	"weight": 7,
+	"speed_multiplier": 1,
+	"art_key": "fortress_kotatsu_tearoom_2x2",
+	"tier_texture_paths": {
+		"t3_ironclad": "res://assets/sprites/blocks/fortress/fortress_kotatsu_tearoom_2x2_t3.png"
+	},
+	"color": "#8f6f4f",
+	"motif": "tearoom",
+	"max_per_ship": 1,
+	"description": "满高舱室 · 黎明排水 +15% · 同层跳闸阈值 +12 点",
+	"passive_modifiers": [
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "dawn_drain_ratio",
+			"op": "MULT",
+			"value": 0.15
+		},
+		{
+			"scope": "floor",
+			"floor_radius": 0,
+			"target": "flood",
+			"stat_key": "power_trip_threshold_pct",
+			"op": "ADD",
+			"value": 12
+		}
+	],
+	"note": "纸灯暖桌、挂轴茶柜齐备的木造满高茶室，整备士气并烘干周边舱板。"
+}

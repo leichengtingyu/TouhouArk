@@ -1,0 +1,34 @@
+{
+	"required_hull_tier": 3,
+	"id": "fortress_ironclad_ram_1x1",
+	"display_name": "铁甲撞角",
+	"short_name": "铁甲撞角",
+	"build_group": "fortress",
+	"traits": ["fortress"],
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [1, 1],
+	"cost": 32,
+	"weight": 4,
+	"speed_multiplier": 1,
+	"art_key": "fortress_ironclad_ram_1x1",
+	"color": "#5d6166",
+	"motif": "ram",
+	"description": "底层外缘挂载 · 全船承伤 −10% · 浪压 −0.12 · 浮力 +6",
+	"external_mount_floor": 0,
+	"placement_zone": ["external_mount"],
+	"buoyancy_bonus": 6,
+	"span_stress_reduction": 0.12,
+	"max_per_ship": 1,
+	"passive_modifiers": [
+		{
+			"scope": "ship",
+			"target": "flood",
+			"stat_key": "hull_damage_taken_mult",
+			"op": "MULT",
+			"value": -0.10
+		}
+	],
+	"note": "外包铁甲的楔形撞角，束以注连绳与纸垂，削减迎面浪击与船体损伤。"
+}

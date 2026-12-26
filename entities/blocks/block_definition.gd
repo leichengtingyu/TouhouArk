@@ -77,7 +77,35 @@ var bottom_deck_only := false
 var placement_zone: Array[String] = ["indoor"]
 ## 是否允许竹梯类可攀爬卡带穿过层内/层间平台；默认 false 保持旧互斥。
 var allows_platform_pass := false
+## 是否启用蒸汽工坊白昼应急道具锻造能力（纯数据驱动，禁止硬编码设施 ID）。
+var enables_workshop_crafting := false
+## 可选建造菜单分组标签（如 "fortress" -> 海上堡垒）。
+var build_group: String = ""
+var required_hull_tier: int = 1
+var external_mount_floor: int = -1
 var motif := ""
+## 设施按船体展示世代自动换肤的贴图路径映射（tier_id -> 贴图路径），纯数据驱动。
+var tier_texture_paths: Dictionary = {}
+## 挑台设施是否按所在船舷自动朝向外海（左侧朝左、右侧朝右）及源图默认朝向（"left" / "right"）。
+var face_outward_on_cantilever: bool = false
+var default_facing: String = "left"
+## 仅限建造在每层最外侧临海格（挑台或最外露台，外侧一格必须为纯海空）。
+var outermost_sea_edge_only: bool = false
+## 夜间通电打捞收益（纯数据驱动，黎明结算统一汇总发放）。
+var night_salvage_scrap: int = 0
+var night_salvage_requires_power: bool = false
+
+
+## 解析指定船体展示世代对应的设施换肤路径；未配置返回空串（回退默认贴图）。
+func resolve_tier_texture_path(visual_tier_id: String) -> String:
+	if visual_tier_id.is_empty() or tier_texture_paths.is_empty():
+		return ""
+	return str(tier_texture_paths.get(visual_tier_id, "")).strip_edges()
+
+
+## 是否为挑台独占设施（仅允许放在 cantilever 域）。
+func is_cantilever_only() -> bool:
+	return placement_zone.size() == 1 and placement_zone[0] == "cantilever"
 
 
 ## 一行摘要，用于 HUD 与方块表面文字。

@@ -17,7 +17,12 @@ const MESSAGES := {
 	&"bottom_only": "仅限底舱放置",
 	&"cannot_cover": "下方有露天设施，不可加盖",
 	&"wrong_zone": "仅限指定区域",
-	&"cantilever_capacity": "外部挑台仅支持轻型 1×1 设施",
+	&"cantilever_capacity": "挑台仅支持单格底座",
+	&"occupied_cantilever": "请先拆除上方挑台设施",
+	&"porthole": "此处有舷窗，请移至内侧舱位",
+	&"tier_locked": "船体世代未解锁",
+	&"outermost_sea_edge": "仅限建造在每层最外侧临海格（挑台或最外露台）",
+	&"mount_floor": "仅限底层外缘挂载",
 	&"cantilever_bridge": "廊桥仅限通行，不可放置家具",
 	&"no_ladder_overlap": "不能与梯子重叠",
 	&"no_platform_overlap": "不能与平台重叠，需完整实心甲板",
@@ -36,6 +41,10 @@ const ZONE_LABELS: Dictionary = {
 static func wrong_zone_text(card: BlockDefinition) -> String:
 	if card == null or card.placement_zone.is_empty():
 		return "该设施仅限指定区域"
+	if card.is_cantilever_only():
+		return "该设施仅限建造在外部挑台上"
+	if card.outermost_sea_edge_only:
+		return "仅限建造在每层最外侧临海格（挑台或最外露台）"
 	var labels: PackedStringArray = PackedStringArray()
 	for zone: String in card.placement_zone:
 		labels.append(str(ZONE_LABELS.get(zone, zone)))
@@ -64,6 +73,8 @@ static func placement_origin(ops: M2DeckOps, cell: Vector2i, card: BlockDefiniti
 
 static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDefinition,
 		ignore_id := GridModel.NO_OCCUPANT) -> StringName:
+	if ignore_id == GridModel.NO_OCCUPANT and not grid.is_tier_unlocked(card):
+		return &"tier_locked"
 	if ops == null:
 		return grid.check_placement(cell, card.size, card.slot_layer, 1, ignore_id)
 	var step := ops.furniture_step(card)
@@ -73,21 +84,39 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 	# —— 外部摆放域：露天顶甲板 / 舷侧外挂槽 / 和风悬造挑台 ——
 	for y in range(box.position.y, box.end.y):
 		for x in range(box.position.x, box.end.x):
+			if grid.is_inset_window(Vector2i(x, y)):
+				return &"porthole"
 			if ops.is_cantilever_bridge(Vector2i(x, y)):
 				return &"cantilever_bridge"
 	var exterior_zone: String = _exterior_zone_at(grid, ops, cell, bottom)
 	if exterior_zone != "":
 		if not card.allows_zone(exterior_zone):
 			return &"wrong_zone"
-		if size.y != 1:
-			return &"wrong_zone"
-		if exterior_zone == "cantilever" and (card.weight_class != "light" or size != Vector2i.ONE):
-			return &"cantilever_capacity"
-		if exterior_zone == "external_mount" and size != Vector2i.ONE:
-			return &"wrong_zone"
-		for dx: int in range(size.x):
-			if _exterior_zone_at(grid, ops, Vector2i(cell.x + dx, bottom), bottom) != exterior_zone:
+		if card.outermost_sea_edge_only and not ops.is_outermost_sea_edge_cell(Vector2i(cell.x, bottom)):
+			return &"outermost_sea_edge"
+		if exterior_zone == "external_mount":
+			if size != Vector2i.ONE:
 				return &"wrong_zone"
+			if card.external_mount_floor >= 0 and grid.deck_index(bottom) != card.external_mount_floor:
+				return &"mount_floor"
+		if exterior_zone == "cantilever" and (size.x != 1 or (size.y == 1 and card.weight_class != "light")):
+			return &"cantilever_capacity"
+		var allow_cable_ceiling: bool = exterior_zone == "cantilever" and card.outermost_sea_edge_only \
+			and ops.cantilever_support_mode(Vector2i(cell.x, bottom)) == "cable"
+		for dx: int in range(size.x):
+			var base := Vector2i(cell.x + dx, bottom)
+			if _exterior_zone_at(grid, ops, base, bottom) != exterior_zone:
+				return &"wrong_zone"
+			for dy: int in range(1, size.y):
+				var sky := base + Vector2i.UP * dy
+				if not grid.is_in_bounds(sky):
+					return GridModel.REASON_OUT_OF_BOUNDS
+				if not allow_cable_ceiling:
+					if not grid.is_air_cell(sky) or grid.is_platform(sky) or grid.is_cantilever(sky) or grid.ladders.has(sky):
+						return &"open_sky"
+				for other: GridModel.Occupant in grid.get_occupants_at(sky):
+					if other.id != ignore_id:
+						return GridModel.REASON_OCCUPIED
 		var exterior_reason := grid.check_placement(cell, size, card.slot_layer, step, ignore_id, true)
 		return &"shared_deck" if step < 0 and exterior_reason == GridModel.REASON_OCCUPIED else exterior_reason
 	if not card.allows_zone("indoor"):

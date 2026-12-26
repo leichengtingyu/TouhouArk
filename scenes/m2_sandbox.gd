@@ -48,6 +48,9 @@ var _dawn_flood_damaged: bool = false
 var _dawn_flood_damage_amount: int = 0
 ## 第 6B 棒：本次黎明泡水经统一受击管线结算后的实际伤害（0 = 闪避/免损/减免）。
 var _dawn_flood_damage_actual: int = 0
+## 第 26b-3 棒：挑台夜间通电打捞黎明废料结算缓存（在 FloodSystem 黎明自动复电前快照捕获）。
+var _pending_night_salvage_scrap: int = 0
+var _last_dawn_salvage_scrap: int = 0
 ## M3 Step 2b 白昼硬封顶行动点（AP）、零弹窗祈愿与高危夜奉纳玉保底。
 var _day_action_base_ap: int = 1
 var _day_action_bonus_threshold: int = 24
@@ -117,6 +120,9 @@ var guest_chronicle_path := "user://guest_chronicle.json"
 var show_navigation := false
 var blueprints := BlueprintUnlockModal.new()
 var hull_upgrade_modal := preload("res://scenes/hull_upgrade_modal.gd").new()
+var emergency_items := preload("res://core/emergency_item_system.gd").new()
+var workshop_modal := preload("res://scenes/workshop_craft_modal.gd").new()
+var emergency_bar := preload("res://scenes/hud_emergency_bar.gd").new()
 var session := preload("res://scenes/voyage_session.gd").new()
 var _navigation_blocked := false
 
@@ -159,6 +165,7 @@ func _ready() -> void:
 	_view.name = "GridView"
 	add_child(_view)
 	_view.setup(_grid)
+	_grid.hull_tier_system = _view.hull_tiers
 
 	# 基础配电箱：可拆迁家具，落在初始 Deck 0 平台上。
 	var box_id: int = _ops.place_initial_breaker_box(config)
@@ -186,6 +193,7 @@ func _ready() -> void:
 	_economy.name = "ScrapEconomy"
 	add_child(_economy)
 	_economy.setup(config, true, _cycle, starting_resource_mult)
+	_ops.cantilever_refunded.connect(_economy.add_scrap.bind(ScrapEconomy.REASON_REFUND))
 
 	_hazards = HazardManager.new()
 	_hazards.name = "HazardManager"
@@ -441,6 +449,30 @@ func _ready() -> void:
 		_hud.get_day_actions().salvage_requested.connect(perform_day_salvage)
 		_hud.get_day_actions().prayer_requested.connect(perform_day_prayer)
 		_hud.get_day_actions().route_choice_requested.connect(_on_route_choice_requested)
+		_hud.get_day_actions().workshop_requested.connect(_on_workshop_requested)
+	emergency_items.bind(_grid, catalog, _economy, _flood, _hazards, _cycle)
+	workshop_modal.setup(_hud, emergency_items)
+	workshop_modal.craft_requested.connect(func(item_id: String) -> void:
+		emergency_items.craft_item(item_id)
+		_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
+	)
+	workshop_modal.changed.connect(_sync_workshop_modal_pause)
+	_hud.add_child(emergency_bar)
+	emergency_bar.setup(emergency_items)
+	emergency_bar.set_phase(_cycle.phase)
+	emergency_bar.use_item_requested.connect(func(item_id: String) -> void:
+		emergency_items.use_item(item_id)
+		_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
+	)
+	EventBus.block_placed.connect(func(_id: StringName, _c: Vector2i, _occ: int) -> void: _refresh_workshop_entry())
+	EventBus.block_removed.connect(func(_id: StringName, _c: Vector2i, _occ: int) -> void: _refresh_workshop_entry())
+	EventBus.phase_changed.connect(func(new_phase: int, _old_phase: int) -> void:
+		emergency_bar.set_phase(new_phase)
+		_refresh_workshop_entry()
+		if new_phase != GameCycle.Phase.DAY and workshop_modal.is_open():
+			workshop_modal.close_modal()
+	)
+	_refresh_workshop_entry()
 	if _hud.has_signal("visitor_reception_requested") and not _hud.is_connected("visitor_reception_requested", request_gallery_visit_reception):
 		_hud.connect("visitor_reception_requested", request_gallery_visit_reception)
 	_hud.set_difficulty(resolved_difficulty)
@@ -612,14 +644,60 @@ func _on_pre_phase_changed(new_phase: int, previous_phase: int) -> void:
 		voyage.night_damaged = false
 		voyage.last_hull = _hazards.get_hull()
 		_night_start_hull = _hazards.get_hull() if _hazards != null else -1
+		_pending_night_salvage_scrap = 0
+		_last_dawn_salvage_scrap = 0
 		if _weather != null:
 			_weather.activate_night(_cycle.day_index if _cycle != null else 1)
 		_sync_night_pressure_context()
 	else:
+		if new_phase == GameCycle.Phase.SUMMARY and previous_phase == GameCycle.Phase.NIGHT:
+			_pending_night_salvage_scrap = compute_night_salvage_scrap()
 		_sync_voyage()
 		if _weather != null and _weather.is_active():
 			_weather.deactivate_night()
 		_sync_night_pressure_context()
+
+
+## 纯数据驱动：统计全船具备 night_salvage_scrap > 0 设施在当前供电状态下的夜间打捞总废料。
+func compute_night_salvage_scrap() -> int:
+	if _grid == null:
+		return 0
+	if _flood != null:
+		_flood.refresh_power_distribution_if_dirty()
+	var total: int = 0
+	for occ: GridModel.Occupant in _grid.get_all_occupants():
+		var card: BlockDefinition = _grid.block_rules.get(occ.block_type) as BlockDefinition
+		if card == null or card.night_salvage_scrap <= 0:
+			continue
+		if card.night_salvage_requires_power:
+			if _flood == null or _flood.is_power_tripped() or not _flood.has_running_source():
+				continue
+			if not _flood.is_cell_power_covered(occ.origin):
+				continue
+			if _flood.power_status(occ.origin) != "":
+				continue
+		total += card.night_salvage_scrap
+	return total
+
+
+## 黎明发放挑台夜间打捞废料（跳过黑夜或非运行态安全返回 0）。
+func _apply_night_salvage_dawn_reward() -> int:
+	var earned: int = _pending_night_salvage_scrap
+	_pending_night_salvage_scrap = 0
+	if voyage.run_state != "running" or (_cycle != null and _cycle.was_night_skipped):
+		earned = 0
+	_last_dawn_salvage_scrap = earned
+	if earned > 0 and _economy != null:
+		_economy.add_scrap(earned, &"cantilever_salvage")
+	if _hud != null and _hud.has_method("set_dawn_salvage_scrap"):
+		_hud.call("set_dawn_salvage_scrap", earned)
+	if earned > 0 and _hud != null and _hazards != null and _economy != null:
+		_hud.refresh_now(_hazards.get_hull(), _hazards.get_hull_max(), _economy.get_scrap(), _economy.get_spirit_jade())
+	return earned
+
+
+func get_last_dawn_salvage_scrap() -> int:
+	return _last_dawn_salvage_scrap
 
 
 static func compute_solo_opening_spawn_mult(
@@ -780,6 +858,8 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	if _hazards != null and new_phase != GameCycle.Phase.NIGHT:
 		_hazards.clear_all_hazards()
 	if new_phase == GameCycle.Phase.SUMMARY:
+		if previous_phase == GameCycle.Phase.NIGHT:
+			_apply_night_salvage_dawn_reward()
 		# 第 6B 棒：黎明泡水伤害唯一事务由 _on_flood_dawn_damage 提交，
 		# 已移除依赖 _pre_dawn_hull 的 SUMMARY 二次补扣；HUD 按实际伤害区分三态文案。
 		if _hud != null and _flood != null:
@@ -806,6 +886,10 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 	# 主角只在首次开局出生；日常从黑夜 / 结算切入白昼时保持原地不动，
 	# 只有极端异常掉进虚空格时才兜底复位。
 	if new_phase == GameCycle.Phase.DAY:
+		_last_dawn_salvage_scrap = 0
+		_pending_night_salvage_scrap = 0
+		if _hud != null and _hud.has_method("set_dawn_salvage_scrap"):
+			_hud.call("set_dawn_salvage_scrap", 0)
 		_player.settle_for_new_day()
 		var cur_day: int = _cycle.day_index if _cycle != null else 1
 		# 跨日顺序（SUMMARY → DAY，早于 day_started 自动存档）：先清空旧日 opened 与派遣记录 →
@@ -861,7 +945,7 @@ func is_route_choice_modal_open() -> bool:
 
 
 func is_event_modal_open() -> bool:
-	return blueprints.visible or (hull_upgrade_modal != null and hull_upgrade_modal.is_open()) \
+	return blueprints.visible or (hull_upgrade_modal != null and hull_upgrade_modal.is_open()) or (workshop_modal != null and workshop_modal.is_open()) \
 		or (_event_system != null and _event_system.is_modal_open()) \
 		or (_artwork_modal != null and _artwork_modal.is_open()) or _presentation_transition or _guest_handoff_lock \
 		or _is_route_modal_open()
@@ -945,6 +1029,8 @@ func is_aux_hover_blocked() -> bool:
 func _on_hull_tier_changed(_new_tier_id: String, new_tier_name: String, _old_tier_id: String, is_upgrade: bool) -> void:
 	if _ledger != null and _ledger.has_method("sync_hull_tier_button"):
 		_ledger.call("sync_hull_tier_button")
+	if _hud != null and is_instance_valid(_hud) and _hud.has_method("refresh_tier_block_icons"):
+		_hud.call("refresh_tier_block_icons")
 	if not is_upgrade:
 		return
 	if _cycle != null and _cycle.phase != GameCycle.Phase.DAY:
@@ -986,6 +1072,24 @@ func _on_hull_upgrade_modal_changed() -> void:
 		_schedule_artwork_presentation()
 
 
+func _on_workshop_requested() -> void:
+	if _cycle.phase != GameCycle.Phase.DAY or not emergency_items.has_active_workshop():
+		return
+	if workshop_modal != null:
+		workshop_modal.open_modal()
+
+
+func _refresh_workshop_entry() -> void:
+	if _hud != null and _hud.get_day_actions() != null and emergency_items != null:
+		_hud.get_day_actions().set_workshop_available(emergency_items.has_active_workshop())
+
+
+func _sync_workshop_modal_pause() -> void:
+	_sync_modal_pause_state()
+	_refresh_world_hover_block_state()
+	_refresh_workshop_entry()
+
+
 func _on_hull_upgrade_choice_made(tier_id: String, equip_new: bool) -> void:
 	if equip_new:
 		set_hull_visual_tier(tier_id)
@@ -1025,6 +1129,8 @@ func evaluate_hull_tier_progression(allow_modal: bool = true) -> Dictionary:
 	var crew_count: int = (_crew.get_companion_count() + 1) if _crew != null else 1
 	var res: Dictionary = _view.hull_tiers.evaluate_unlock(_grid, crew_count)
 	var newly_unlocked: Array = res.get("newly_unlocked_tiers", []) as Array
+	if not newly_unlocked.is_empty() and _hud != null:
+		_hud.refresh_special_furniture_buttons()
 	for item_var: Variant in newly_unlocked:
 		if not (item_var is Dictionary):
 			continue
@@ -1044,6 +1150,7 @@ func evaluate_hull_tier_progression(allow_modal: bool = true) -> Dictionary:
 			]
 			hull_upgrade_modal.enqueue({
 				"tier_id": tid,
+				"facilities": BlockCatalog.tier_facilities(_grid.block_rules, int(tier.tier_index)),
 				"tier_name": str(tier.get("name", tid)),
 				"condition_text": cond_text,
 				"reward_text": reward_text,
@@ -2314,7 +2421,8 @@ func export_state() -> Dictionary:
 		"emergency_command": _crew.export_emergency_command_state() if _crew != null else {},
 		"route": _route.export_state() if _route != null else {},
 		"artworks": _artworks.export_state() if _artworks != null else {},
-		"hull_tier_state": _view.hull_tiers.export_state() if _view != null and _view.hull_tiers != null else {}}
+		"hull_tier_state": _view.hull_tiers.export_state() if _view != null and _view.hull_tiers != null else {},
+		"emergency_items_state": emergency_items.export_state() if emergency_items != null else {}}
 
 
 func import_state(data: Dictionary) -> bool:
@@ -2439,7 +2547,13 @@ func import_state(data: Dictionary) -> bool:
 	if _view != null and _view.hull_tiers != null:
 		var crew_count_loaded: int = (_crew.get_companion_count() + 1) if _crew != null else 1
 		_view.hull_tiers.import_state(data.get("hull_tier_state", null), _grid, crew_count_loaded)
+		_hud.refresh_special_furniture_buttons()
 		_view.refresh_hull_tier(false, true)
+	if emergency_items != null:
+		emergency_items.import_state(data.get("emergency_items_state", null))
+	_refresh_workshop_entry()
+	if emergency_bar != null:
+		emergency_bar.set_phase(_cycle.phase)
 	if _ledger != null and _ledger.has_method("sync_hull_tier_button"):
 		_ledger.call("sync_hull_tier_button")
 	feedback.restore_stats(data.get("night_stats", {}))

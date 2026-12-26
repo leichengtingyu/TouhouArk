@@ -141,6 +141,13 @@ func get_visual_tier_id() -> String:
 	return _default_tier_id
 
 
+## 当前实际展示的船体世代外观 ID（F1 预览覆写优先，其次为玩家选定/已解锁外观）。
+func get_active_visual_tier_id() -> String:
+	if not debug_override_tier_id.is_empty() and _tiers_by_id.has(debug_override_tier_id):
+		return debug_override_tier_id
+	return get_visual_tier_id()
+
+
 func cycle_visual_tier() -> String:
 	var unlocked: Array[Dictionary] = get_unlocked_tiers()
 	if unlocked.size() <= 1:

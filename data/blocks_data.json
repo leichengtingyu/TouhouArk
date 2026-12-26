@@ -15,6 +15,7 @@
 		},
 		{
 			"id": "mat_2x1",
+			"required_hull_tier": 1,
 			"passable": true,
 			"blocks_water": false,
 			"state_art": {"on": "anti_slip_mat"},
@@ -134,6 +135,7 @@
 		},
 		{
 			"id": "emergency_capacitor_1x1",
+			"required_hull_tier": 1,
 			"passable": true,
 			"blocks_water": false,
 			"weight_class": "heavy",

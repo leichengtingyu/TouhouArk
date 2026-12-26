@@ -107,6 +107,10 @@ func _draw() -> void:
 		for cell: Vector2i in _grid.get_cantilever_cells():
 			_draw_cantilever(cell, _grid.cell_to_world_rect(cell))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if _tex_cantilever_1 != null and _tex_cantilever_2 != null:
+		for segment: Dictionary in get_cantilever_segments():
+			if str(segment.get("support_mode", "")) == "cable":
+				_draw_cantilever_cable(segment)
 
 
 ## 将顶甲板格按「同行且横向连续」归并为连续屋顶段（每段仅左右两端收立柱、扶手连续一体）。
@@ -301,7 +305,9 @@ func _build_cantilever_segment(
 	var right_x: float = float(seg_max_x + 1) * cs
 	var top_y: float = surface_y - board_offset
 	var full_brace_bottom_y: float = top_y + art_height
+	var support_mode: String = "bridge" if is_bridge else _ops.cantilever_support_mode(Vector2i(seg_min_x if dir > 0 else seg_max_x, row))
 	var clipped: bool = is_bridge \
+		or support_mode == "cable" \
 		or _segment_overlaps_lower_window(seg_min_x, seg_max_x, row) \
 		or full_brace_bottom_y > hull_bottom_y + 0.001
 	var wall_edge_x: float = right_x if dir < 0 else left_x
@@ -323,6 +329,8 @@ func _build_cantilever_segment(
 		"brace_bottom_y": surface_y if clipped else full_brace_bottom_y,
 		"brace_clipped": clipped,
 		"is_bridge": is_bridge,
+		"support_mode": support_mode,
+		"cable_drawn": support_mode == "cable",
 		"art_key": ART_SLOT_CANTILEVER_2 if length >= 2 else ART_SLOT_CANTILEVER_1,
 	}
 
@@ -378,6 +386,41 @@ func _draw_cantilever_segment(segment: Dictionary) -> void:
 			Rect2(0.0, 0.0, float(texture.get_width()), CANTILEVER_BOARD_BOTTOM_PX))
 	else:
 		draw_texture_rect(texture, Rect2(0.0, 0.0, draw_w, art_height), false)
+
+
+## 倒金字塔上拉铁索绘制：浮世绘焦墨外描边 + 暗枪灰钢索 + 两端铆钉锚环。
+func _draw_cantilever_cable(segment: Dictionary) -> void:
+	if _grid == null or _ops == null:
+		return
+	var cs: float = float(_grid.cell_size)
+	var row: int = int(segment["row"])
+	var dir: int = int(segment["dir"])
+	var deck: M2DeckOps.DeckInfo = _ops.get_deck_at_row(row)
+	if deck == null:
+		return
+	var outer_x: float = (float(segment["right_x"]) - cs * 0.14) if dir > 0 else (float(segment["left_x"]) + cs * 0.14)
+	var beam_y: float = float(segment["surface_y"]) - cs * 0.10
+	var upper_bottom_y: float = float(deck.floor_row - 1) * cs
+	var cell_x: int = int(segment["min_x"]) if dir > 0 else int(segment["max_x"])
+	var anchor_col: int = cell_x
+	if deck.index + 1 < _ops.get_decks().size():
+		if _ops.has_built_column(deck.index + 1, cell_x + dir):
+			anchor_col = cell_x + dir
+		elif _ops.has_built_column(deck.index + 1, cell_x):
+			anchor_col = cell_x
+	var anchor_x: float = (float(anchor_col) + (0.18 if dir > 0 else 0.82)) * cs
+	var p_from := Vector2(outer_x, beam_y)
+	var p_to := Vector2(anchor_x, upper_bottom_y)
+	var ink := Color("#1c1714")
+	var steel := Color("#5c656e")
+	var hi := Color("#8e98a3")
+	draw_line(p_from, p_to, ink, 4.0, true)
+	draw_line(p_from, p_to, steel, 2.2, true)
+	draw_line(p_from + Vector2(0.0, -0.5), p_to + Vector2(0.0, -0.5), hi, 0.8, true)
+	for pt: Vector2 in [p_from, p_to]:
+		draw_circle(pt, 3.4, ink)
+		draw_circle(pt, 2.0, steel)
+		draw_circle(pt, 0.9, hi)
 
 
 func _draw_cantilever(cell: Vector2i, rect: Rect2) -> void:

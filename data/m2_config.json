@@ -122,6 +122,7 @@
 		},
 		{
 			"id": "pump_1x1",
+			"required_hull_tier": 1,
 			"passable": true,
 			"blocks_water": false,
 			"weight_class": "heavy",
@@ -137,6 +138,7 @@
 		},
 		{
 			"id": "donation_box_1x1",
+			"required_hull_tier": 1,
 			"passable": true,
 			"blocks_water": false,
 			"weight_class": "heavy",

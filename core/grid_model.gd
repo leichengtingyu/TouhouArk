@@ -84,6 +84,8 @@ var bulkheads := {}
 var ladders := {}
 var platform_edges := {}
 ## 船体外延的和风悬造挑台（非室内水密格，不进入分舱 BFS）。
+var hull_tier_system: HullTierSystem
+var inset_window_check: Callable
 var cantilever_cells := {}
 ## 第 6B 棒：梯子 / 平台 / 挑台各自实付废料记录（Cell -> int；缺失表示旧档，回退原价）。
 var ladder_paid_scrap := {}
@@ -392,6 +394,14 @@ func _is_placeable_type(type: int) -> bool:
 	return type == CellType.FLOOR or type == CellType.LADDER
 
 
+func is_tier_unlocked(card: BlockDefinition) -> bool:
+	return hull_tier_system == null or card == null or hull_tier_system.unlocked_tier_index >= card.required_hull_tier
+
+
+func is_inset_window(cell: Vector2i) -> bool:
+	return inset_window_check.is_valid() and bool(inset_window_check.call(cell))
+
+
 ## 校验一块 size 大小的占位能否放在 origin，返回 REASON_* 常量。
 func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID,
 		row_step := 1, ignore_id := NO_OCCUPANT, ignore_cell_type := false) -> StringName:
@@ -407,6 +417,8 @@ func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = 
 	for dy: int in range(size.y):
 		for dx: int in range(size.x):
 			var pos: Vector2i = origin + Vector2i(dx, dy * row_step)
+			if is_inset_window(pos):
+				return &"porthole"
 			if _has_conflicting_slot(pos, slot_layer, size.x > 1 and row_step < 0, ignore_id):
 				return REASON_OCCUPIED
 			if not ignore_cell_type and not _is_placeable_type(get_cell_type(pos)):
@@ -448,6 +460,8 @@ func place_occupant(
 	row_step := 1,
 	ignore_cell_type := false
 ) -> int:
+	if not is_tier_unlocked(block_rules.get(block_type)):
+		return NO_OCCUPANT
 	if check_placement(origin, size, slot_layer, row_step, NO_OCCUPANT, ignore_cell_type) != REASON_OK:
 		return NO_OCCUPANT
 

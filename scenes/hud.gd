@@ -268,10 +268,15 @@ var _dispatch_first_recruit_hint_done: bool = false
 var drawer: SpecialBuildDrawer
 var _special_furniture_meta: Dictionary = {}
 var _dawn_jade_reward_text: String = ""
+var _dawn_salvage_text: String = ""
 var _dawn_details := ""
 ## 旧页签查询接口映射到左侧抽屉开合。
 var _grid: GridModel = null
 var _active_build_tab: String = "normal"
+var _last_opened_build_tab: String = "energy"
+var _build_menu_toggle_btn: Button = null
+var _build_menu_dot: ColorRect = null
+var _build_tab_fortress_btn: Button
 var _build_tab_energy_btn: Button = null
 var _build_tab_normal_btn: Button = null
 var _build_tab_special_btn: Button = null
@@ -283,6 +288,7 @@ var _known_blueprints: Dictionary = {}
 ## 左侧双面板分类与排序真源：block_id -> "energy" / "crew"，以及面板内分组标题。
 var _panel_category: Dictionary = {}
 var _panel_group: Dictionary = {}
+var _panel_order_fortress: Array[StringName] = []
 var _panel_order_energy: Array[StringName] = []
 var _panel_order_crew: Array[StringName] = []
 var _energy_hint_enabled: bool = false
@@ -293,8 +299,8 @@ var _guide_overlay = null
 
 const ENERGY_GROUP_POWER: String = "能源供电"
 const ENERGY_GROUP_DRAIN: String = "排水与防滑"
+const ENERGY_GROUP_FORTRESS: String = "海上堡垒"
 const ENERGY_GROUP_MISC: String = "机关与装饰"
-const ENERGY_GROUP_ORDER: Array[String] = ["能源供电", "排水与防滑", "机关与装饰"]
 
 
 ## 顶部状态与读数安全区。
@@ -576,8 +582,12 @@ func _ensure_raw_furniture_entries() -> void:
 				_raw_furniture_entries[StringName(eid2)] = e2
 
 
-## 能源与家具分组（纯元数据推导，零具体家具 ID）：能源供电 → 排水与防滑 → 机关与装饰。
+## 保留组内排序与分组查询。
 func _classify_energy_group(_block_id: StringName, definition: BlockDefinition, entry: Dictionary) -> String:
+	if (definition != null and definition.build_group == "fortress") or str(entry.get("build_group", "")).strip_edges() == "fortress":
+		return ENERGY_GROUP_FORTRESS
+	if definition != null and definition.enables_workshop_crafting:
+		return ENERGY_GROUP_FORTRESS
 	if definition != null and (definition.is_power_source or definition.interlock_reset_scope == "ship"):
 		return ENERGY_GROUP_POWER
 	if definition != null and definition.traits.has(FloodSystem.PUMP_TRAIT):
@@ -679,14 +689,36 @@ func enable_m2(config: Dictionary) -> void:
 	add_child(drawer)
 	move_child(drawer, _event_modal.get_index())
 
-	# 左侧两个平级一级入口：「能源与家具」与「船员特色设施」（互斥展开）。
-	_build_tab_energy_btn = _make_button("能源与家具")
+	# 左侧建造菜单（方案 A）：收起态仅保留 1 枚主木牌按钮「设施建造」，展开后抽屉内置「通用 / 堡垒 / 船员」三页签。
+	_build_menu_toggle_btn = _make_button("设施建造")
+	_build_menu_toggle_btn.name = "BuildMenuToggle"
+	_build_menu_toggle_btn.tooltip_text = "展开/收起设施建造抽屉（内置 通用 / 堡垒 / 船员 三页签，记住上次分类）"
+	_build_menu_toggle_btn.pressed.connect(toggle_build_drawer)
+	_build_menu_dot = ColorRect.new()
+	_build_menu_dot.name = "BuildMenuDot"
+	_build_menu_dot.color = Color(1.0, 0.82, 0.25, 1.0)
+	_build_menu_dot.size = Vector2(6.0, 6.0)
+	_build_menu_dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_build_menu_dot.offset_left = -8.0
+	_build_menu_dot.offset_top = 3.0
+	_build_menu_dot.offset_right = -2.0
+	_build_menu_dot.offset_bottom = 9.0
+	_build_menu_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_menu_dot.visible = false
+	_build_menu_toggle_btn.add_child(_build_menu_dot)
+	drawer.set_toggle_button(_build_menu_toggle_btn)
+
+	_build_tab_energy_btn = _make_button("通用")
 	_build_tab_energy_btn.name = "BuildTabEnergy"
-	_build_tab_energy_btn.pressed.connect(func() -> void: set_build_tab("normal" if _active_build_tab == "energy" else "energy"))
-	_build_tab_energy_btn.tooltip_text = "能源与家具：基础配电箱、抽水泵、吸水垫与通用机关装饰（数字键 1–6 映射保留）"
-	_build_tab_special_btn = _make_button("船员特色设施")
+	_build_tab_energy_btn.pressed.connect(func() -> void: set_build_tab("energy"))
+	_build_tab_energy_btn.tooltip_text = "通用设施：基础配电箱、抽水泵、吸水垫与通用机关装饰（数字键 1–6 映射保留）"
+	_build_tab_fortress_btn = _make_button("堡垒")
+	_build_tab_fortress_btn.name = "BuildTabFortress"
+	_build_tab_fortress_btn.pressed.connect(func() -> void: set_build_tab("fortress"))
+	_build_tab_fortress_btn.tooltip_text = "海上堡垒：工坊、茶室、外挑台与重工防御设施"
+	_build_tab_special_btn = _make_button("船员")
 	_build_tab_special_btn.name = "BuildTabSpecial"
-	_build_tab_special_btn.pressed.connect(func() -> void: set_build_tab("normal" if _active_build_tab == "special" else "special"))
+	_build_tab_special_btn.pressed.connect(func() -> void: set_build_tab("special"))
 	_build_tab_special_btn.tooltip_text = "船员特色设施：各角色专属进化与奇观设施，在船船员的设施优先置顶"
 	_special_tab_dot = ColorRect.new()
 	_special_tab_dot.name = "SpecialTabDot"
@@ -712,8 +744,9 @@ func enable_m2(config: Dictionary) -> void:
 	_energy_tab_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_energy_tab_dot.visible = false
 	_build_tab_energy_btn.add_child(_energy_tab_dot)
-	drawer.set_entry_buttons(_build_tab_energy_btn, _build_tab_special_btn)
+	drawer.set_entry_buttons(_build_tab_energy_btn, _build_tab_special_btn, _build_tab_fortress_btn)
 	_build_tab_normal_btn = _build_tab_energy_btn
+	_layout_build_drawer()
 
 	var furniture_costs: Dictionary = ConfigLoader.get_dict(build, "furniture")
 	var hull_config: Dictionary = ConfigLoader.get_dict(config, "hull")
@@ -1518,6 +1551,7 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 		_dawn_flood_damaged = false
 		_dawn_recruit_notice_text = ""
 		_dawn_jade_reward_text = ""
+		_dawn_salvage_text = ""
 		_dawn_details = ""
 	refresh_special_furniture_buttons()
 	if new_phase != GameCycle.Phase.NIGHT:
@@ -2302,11 +2336,17 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 		M2DeckOps.ERR_LADDER_WELL:
 			return "不能建在梯井列上"
 		M2DeckOps.ERR_CANTILEVER_LIMIT:
-			return "外部挑台已达单侧最大格数"
+			return "挑台仅限紧贴船舱外墙悬挑 1 格"
 		M2DeckOps.ERR_CANTILEVER_CHAIN:
 			return "请从外侧向内侧拆除挑台"
 		M2DeckOps.ERR_CANTILEVER_DEPENDENCY:
-			return "请先拆除外侧挑台或外挂"
+			return "请先拆除受此舱室支撑的外挑台"
+		M2DeckOps.ERR_CANTILEVER_ABOVE_CABIN:
+			return "下方已有船舱，此处已是屋顶露台"
+		M2DeckOps.ERR_CANTILEVER_NO_ANCHOR:
+			return "上下均无承托舱壁，无法建造外挑台"
+		M2DeckOps.ERR_CANTILEVER_BLOCKED_BY_EDGE_FACILITY:
+			return "请先移走内侧露台的打捞起吊机"
 		M2DeckOps.ERR_CANTILEVER_SUPPORT:
 			return "外部挑台必须紧贴船体外缘"
 		BuildController.REASON_ACTOR_STANDING:
@@ -2465,10 +2505,12 @@ func _refresh_alert() -> void:
 	var banner_col: Color = COLOR_ALERT_BG
 	var icon_key: String = ""
 	_alert_label.offset_bottom = get_total_height() + ALERT_HEIGHT
-	if _phase == GameCycle.Phase.SUMMARY and (_dawn_summary_active or _dawn_recruit_notice_text != "" or _dawn_jade_reward_text != ""):
+	if _phase == GameCycle.Phase.SUMMARY and (_dawn_summary_active or _dawn_recruit_notice_text != "" or _dawn_jade_reward_text != "" or _dawn_salvage_text != ""):
 		var banner_lines: PackedStringArray = PackedStringArray()
 		if _dawn_summary_active and _dawn_summary_text != "":
 			banner_lines.append(_dawn_summary_text)
+		if _dawn_salvage_text != "":
+			banner_lines.append(_dawn_salvage_text)
 		if _dawn_recruit_notice_text != "":
 			banner_lines.append(_dawn_recruit_notice_text)
 		if _dawn_jade_reward_text != "":
@@ -2915,6 +2957,15 @@ func get_dawn_jade_reward_text() -> String:
 	return _dawn_jade_reward_text
 
 
+func set_dawn_salvage_scrap(amount: int) -> void:
+	_dawn_salvage_text = ("挑台打捞收益：+%d 废料" % amount) if amount > 0 else ""
+	_refresh_alert()
+
+
+func get_dawn_salvage_text() -> String:
+	return _dawn_salvage_text
+
+
 func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 	if _toolbar_row == null or not _special_furniture_meta.is_empty() or drawer == null:
 		return
@@ -2990,13 +3041,14 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var tt_theme: Theme = base_theme.duplicate() if base_theme != null else Theme.new()
 		tt_theme.set_font_size("font_size", "TooltipLabel", 14)
 		btn.theme = tt_theme
-		btn.pressed.connect(func() -> void:
-			EventBus.block_selection_requested.emit(bid)
-			set_build_tab("normal"))
+		btn.pressed.connect(_choose_build_card.bind(bid))
+		btn.gui_input.connect(_tier_card_input.bind(bid))
 		_furniture_buttons[bid] = btn
 		var owner_id: StringName = StringName(BlockCatalog.owner(entry))
 		var category: String = "crew" if owner_id != &"" else "energy"
 		var group: String = "" if category == "crew" else _classify_energy_group(bid, def, entry)
+		if group == ENERGY_GROUP_FORTRESS:
+			category = "fortress"
 		_panel_category[bid] = category
 		_panel_group[bid] = group
 		var meta: Dictionary = meta_seed.duplicate(true)
@@ -3025,30 +3077,57 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 func _populate_energy_panel(entries: Array[StringName]) -> void:
 	if drawer == null:
 		return
-	var grouped: Dictionary = {}
-	for bid: StringName in entries:
-		var g: String = str(_panel_group.get(bid, ENERGY_GROUP_MISC))
-		if not ENERGY_GROUP_ORDER.has(g):
-			g = ENERGY_GROUP_MISC
-		_panel_group[bid] = g
-		if not grouped.has(g):
-			grouped[g] = []
-		(grouped[g] as Array).append(bid)
-	_panel_order_energy.clear()
-	for g: String in ENERGY_GROUP_ORDER:
-		if not grouped.has(g):
-			continue
-		var list: Array = grouped[g]
-		list.sort_custom(func(a: StringName, b: StringName) -> bool:
-			return _energy_sort_less(a, b))
-		drawer.add_section_header(drawer.energy_cards, g)
-		for bid_val: Variant in list:
-			var bid: StringName = bid_val as StringName
-			var btn: Button = _furniture_buttons.get(bid, null) as Button
-			if btn == null:
+	var tiers := HullTierSystem.new().get_all_tiers()
+	var extras: Array[StringName] = []
+	for category: String in ["energy", "fortress"]:
+		var container := drawer.energy_cards if category == "energy" else drawer.fortress_cards
+		var order := _panel_order_energy if category == "energy" else _panel_order_fortress
+		order.clear()
+		for tier: Dictionary in tiers:
+			var group: Array[StringName] = []
+			for bid: StringName in entries:
+				if _panel_category[bid] != category:
+					continue
+				var card: BlockDefinition = _catalog.get(bid)
+				if card == null or card.required_hull_tier != int(tier.tier_index):
+					continue
+				# 未纳入世代的旧图纸继续按原条件展示，不计入世代设施数。
+				if not _raw_furniture_entries.get(bid, {}).has("required_hull_tier"):
+					extras.append(bid)
+				else:
+					group.append(bid)
+			if group.is_empty():
 				continue
-			drawer.add_card_to(drawer.energy_cards, btn, 68.0)
-			_panel_order_energy.append(bid)
+			drawer.add_tier_header(container, tier)
+			group.sort_custom(_energy_sort_less)
+			for bid: StringName in group:
+				drawer.add_card_to(container, _furniture_buttons[bid])
+				order.append(bid)
+	if not extras.is_empty():
+		drawer.add_section_header(drawer.energy_cards, "其他图纸")
+		for bid: StringName in extras:
+			drawer.add_card_to(drawer.energy_cards, _furniture_buttons[bid])
+
+
+func _tier_card_input(event: InputEvent, bid: StringName) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_show_tier_lock(bid)
+
+
+func _show_tier_lock(bid: StringName) -> bool:
+	var card: BlockDefinition = _catalog.get(bid)
+	if _grid == null or _grid.is_tier_unlocked(card):
+		return false
+	var tier := _grid.hull_tier_system.get_tier_by_index(card.required_hull_tier)
+	show_artwork_toast("%s · %s" % [tier.name, SpecialBuildDrawer.tier_requirement(tier)], 2.5)
+	return true
+
+
+func _choose_build_card(bid: StringName) -> void:
+	if _show_tier_lock(bid):
+		return
+	EventBus.block_selection_requested.emit(bid)
+	set_build_tab("normal")
 
 
 func _populate_crew_panel(entries: Array[StringName]) -> void:
@@ -3128,7 +3207,19 @@ func _load_ui_icon_override(path: String) -> Texture2D:
 	return tex
 
 
+func _active_visual_tier_id() -> String:
+	if _grid != null and _grid.hull_tier_system != null:
+		return _grid.hull_tier_system.get_active_visual_tier_id()
+	return ""
+
+
 func _resolve_block_icon(definition: BlockDefinition, block_id: StringName, _icon_px: int) -> Texture2D:
+	if definition != null:
+		var tier_path: String = definition.resolve_tier_texture_path(_active_visual_tier_id())
+		if not tier_path.is_empty():
+			var tier_tex: Texture2D = _load_ui_icon_override(tier_path)
+			if tier_tex != null:
+				return tier_tex
 	# 吸水垫：卡片图例沿用清晰草垫图标；局内甲板贴图仍走 manifest 的 art_manifest 旧图。
 	if block_id == &"mat_2x1":
 		var mat_icon: Texture2D = _load_ui_icon_override(MAT_2X1_ICON_PATH)
@@ -3171,13 +3262,44 @@ func _resolve_block_icon(definition: BlockDefinition, block_id: StringName, _ico
 	return fallback_tex
 
 
+## 按当前船体展示外观即时刷新建造抽屉内带分世代贴图设施的卡片图标。
+func refresh_tier_block_icons() -> void:
+	for bid_var: Variant in _furniture_buttons.keys():
+		var bid: StringName = bid_var as StringName
+		var def: BlockDefinition = BlockCatalog.get_definition(_catalog, bid)
+		if def == null or def.tier_texture_paths.is_empty():
+			continue
+		var btn: Button = _furniture_buttons[bid_var] as Button
+		if btn == null or not is_instance_valid(btn):
+			continue
+		var icon_tex: Texture2D = _resolve_block_icon(def, bid, 48)
+		if icon_tex == null:
+			continue
+		btn.icon = icon_tex
+		btn.set_meta("icon_tex_path", icon_tex.resource_path)
+		var slot: PanelContainer = btn.get_node_or_null("CardIconSlot") as PanelContainer
+		if slot != null:
+			var rect: TextureRect = slot.get_node_or_null("CardIconRect") as TextureRect
+			if rect != null:
+				rect.texture = icon_tex
+
+
+func toggle_build_drawer() -> void:
+	if _active_build_tab == "normal":
+		set_build_tab(_last_opened_build_tab)
+	else:
+		set_build_tab("normal")
+
+
 func set_build_tab(tab_name: String) -> void:
 	var clean: String = "normal"
 	if tab_name == "special":
 		clean = "special"
-	elif tab_name == "energy":
-		clean = "energy"
+	elif tab_name in ["energy", "fortress"]:
+		clean = tab_name
 	_active_build_tab = clean
+	if clean in ["energy", "fortress", "special"]:
+		_last_opened_build_tab = clean
 	if clean == "special":
 		_special_tab_has_new_unlock = false
 	elif clean == "energy":
@@ -3192,7 +3314,23 @@ func get_build_tab() -> String:
 	return _active_build_tab
 
 
+func get_last_opened_build_tab() -> String:
+	return _last_opened_build_tab
+
+
+func get_build_menu_toggle_button() -> Button:
+	return _build_menu_toggle_btn
+
+
+func is_build_menu_dot_visible() -> bool:
+	return _build_menu_dot != null and _build_menu_dot.visible
+
+
 func get_build_tab_button(tab_name: String) -> Button:
+	if tab_name == "toggle" or tab_name == "main":
+		return _build_menu_toggle_btn
+	if tab_name == "fortress":
+		return _build_tab_fortress_btn
 	if tab_name == "special":
 		return _build_tab_special_btn
 	if tab_name == "energy":
@@ -3251,10 +3389,12 @@ func refresh_special_furniture_buttons() -> void:
 		return
 	drawer.visible = (_phase == GameCycle.Phase.DAY)
 	_refresh_quote_labels_only()
+	refresh_tier_block_icons()
 	_reorder_crew_cards()
 	var is_energy_tab: bool = (_active_build_tab == "energy")
 	var is_special_tab: bool = (_active_build_tab == "special")
-	if drawer.active_tab != _active_build_tab or drawer.expanded != (is_energy_tab or is_special_tab):
+	drawer.refresh_tiers(_grid.hull_tier_system if _grid != null else null)
+	if drawer.active_tab != _active_build_tab or drawer.expanded != (_active_build_tab != "normal"):
 		drawer.set_active_tab(_active_build_tab)
 	# 普通家具（能源与家具面板）：状态字随资源实时刷新；未解锁前隐藏。
 	for bid_key: Variant in _furniture_quote_specs.keys():
@@ -3268,7 +3408,6 @@ func refresh_special_furniture_buttons() -> void:
 		nbtn.visible = is_energy_tab and nunlocked
 		nbtn.disabled = not nunlocked
 	var count_crew := 0
-	var count_energy := 0
 	for bid_var: Variant in _special_furniture_meta.keys():
 		var bid: StringName = bid_var as StringName
 		var btn: Button = _furniture_buttons.get(bid, null) as Button
@@ -3280,15 +3419,18 @@ func refresh_special_furniture_buttons() -> void:
 		var owner: StringName = meta.get("owner", &"") as StringName
 		if owner != &"":
 			unlocked = unlocked and _crew_system != null and _crew_system.is_onboard(owner)
+		var blueprint_available := unlocked
+		var card: BlockDefinition = _catalog.get(bid)
+		var tier_locked := _grid != null and not _grid.is_tier_unlocked(card)
+		unlocked = unlocked and not tier_locked
+		btn.modulate = Color("b0aaa4") if tier_locked else Color.WHITE
+		btn.add_theme_color_override("font_disabled_color", UkiyoThemePack.PAPER_TEXT if tier_locked else UkiyoThemePack.WARN_CLAY)
 		meta["unlocked"] = unlocked
 		meta["locked_unlock"] = not unlocked
 		var category: String = str(meta.get("category", "energy"))
 		if category == "crew":
 			if unlocked:
 				count_crew += 1
-		else:
-			if unlocked:
-				count_energy += 1
 		if unlocked and not _known_blueprints.has(bid):
 			_known_blueprints[bid] = true
 			if category == "crew" and not is_special_tab:
@@ -3298,7 +3440,6 @@ func refresh_special_furniture_buttons() -> void:
 		var max_per_ship: int = int(meta.get("max_per_ship", 0))
 		var placed: int = _count_placed_block_on_grid(bid)
 		var at_cap: bool = (max_per_ship > 0 and placed >= max_per_ship)
-		var card: BlockDefinition = _catalog.get(bid)
 		var locked: bool = _grid != null and card != null and _grid.is_exclusive_locked(card)
 		btn.disabled = at_cap or locked or not unlocked
 		var scrap_cost: int = int(meta.get("scrap_cost", meta.get("scrap_base", 0)))
@@ -3310,38 +3451,57 @@ func refresh_special_furniture_buttons() -> void:
 		if category == "crew":
 			btn.visible = is_special_tab and unlocked
 		else:
-			btn.visible = is_energy_tab and unlocked
-	_last_energy_tab_count = count_energy
+			btn.visible = _active_build_tab == category and blueprint_available
+	_last_energy_tab_count = _panel_order_energy.size()
 	_last_crew_tab_count = count_crew
 	_update_build_tab_styles()
 
 
 func _update_build_tab_styles() -> void:
+	var is_open: bool = (_active_build_tab != "normal")
 	var is_energy_tab: bool = (_active_build_tab == "energy")
 	var is_special_tab: bool = (_active_build_tab == "special")
+	var has_unread: bool = (_energy_tab_has_new_unlock or _special_tab_has_new_unlock)
+	if _build_menu_toggle_btn != null:
+		var total_count: int = _last_energy_tab_count + _panel_order_fortress.size() + _last_crew_tab_count
+		_build_menu_toggle_btn.text = "设施建造 · %d" % total_count if not is_open else "设施建造"
+		var main_hint: bool = _energy_hint_enabled and not is_open
+		var main_bg: Color = Color(0.55, 0.40, 0.14, 1.0) if main_hint else Color(0.20, 0.38, 0.58, 1.0)
+		_apply_compact_style(_build_menu_toggle_btn, is_open or main_hint, main_bg)
+		_build_menu_toggle_btn.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT if (is_open or main_hint) else UkiyoThemePack.PAPER_TEXT)
+		if _build_menu_dot != null:
+			_build_menu_dot.visible = has_unread and not is_open
 	if _build_tab_energy_btn != null:
-		_build_tab_energy_btn.text = "能源与家具 · %d" % _last_energy_tab_count
+		_build_tab_energy_btn.text = "通用 · %d" % _last_energy_tab_count
 		var e_hint: bool = _energy_hint_enabled and not is_energy_tab
 		var e_bg: Color = Color(0.55, 0.40, 0.14, 1.0) if e_hint else Color(0.20, 0.38, 0.58, 1.0)
 		_apply_compact_style(_build_tab_energy_btn, is_energy_tab or e_hint, e_bg)
 		if e_hint:
 			_build_tab_energy_btn.add_theme_color_override("font_color", UkiyoThemePack.GOLD_TEXT)
-			_build_tab_energy_btn.tooltip_text = "能源与家具：基础配电箱、抽水泵、吸水垫与通用机关装饰（点击展开；新手指引：先来这里找电源与水泵）"
+			_build_tab_energy_btn.tooltip_text = "通用设施：基础配电箱、抽水泵、吸水垫与通用机关装饰（新手指引：先来这里找电源与水泵）"
 		else:
 			_build_tab_energy_btn.add_theme_color_override("font_color", UkiyoThemePack.PAPER_TEXT)
-			_build_tab_energy_btn.tooltip_text = "能源与家具：基础配电箱、抽水泵、吸水垫与通用机关装饰（数字键 1–6 映射保留）"
+			_build_tab_energy_btn.tooltip_text = "通用设施：基础配电箱、抽水泵、吸水垫与通用机关装饰（数字键 1–6 映射保留）"
 		if _energy_tab_dot != null:
 			_energy_tab_dot.visible = _energy_tab_has_new_unlock and not is_energy_tab
+	if _build_tab_fortress_btn != null:
+		_build_tab_fortress_btn.text = "堡垒 · %d" % _panel_order_fortress.size()
+		_apply_compact_style(_build_tab_fortress_btn, _active_build_tab == "fortress")
 	if _build_tab_special_btn != null:
-		_build_tab_special_btn.text = "船员特色设施 · %d" % _last_crew_tab_count
+		_build_tab_special_btn.text = "船员 · %d" % _last_crew_tab_count
 		_apply_compact_style(_build_tab_special_btn, is_special_tab, Color(0.55, 0.40, 0.14, 1.0))
 		if _special_tab_dot != null:
 			_special_tab_dot.visible = _special_tab_has_new_unlock and not is_special_tab
+	_layout_build_drawer()
 
 
 ## 面板结构只读查询（自检/调试用）。
 func get_energy_panel_entries() -> Array[StringName]:
 	return _panel_order_energy.duplicate()
+
+
+func get_fortress_panel_entries() -> Array[StringName]:
+	return _panel_order_fortress.duplicate()
 
 
 func get_crew_panel_entries() -> Array[StringName]:
@@ -4053,6 +4213,17 @@ func _reflow_upper_layout() -> void:
 	_layout_space_warning_panel()
 	_layout_difficulty_badge()
 	_layout_command_bar()
+	_layout_build_drawer()
+
+
+func _layout_build_drawer() -> void:
+	if drawer == null:
+		return
+	var target_top: float = SpecialBuildDrawer.DRAWER_TOP
+	var ledger_bottom: float = _ledger_toggle_bottom_in_hud_space()
+	if ledger_bottom >= 0.0:
+		target_top = ledger_bottom + 6.0
+	drawer.set_drawer_top(target_top)
 
 
 func on_ledger_toggle_layout_changed() -> void:

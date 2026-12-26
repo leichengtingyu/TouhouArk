@@ -120,6 +120,8 @@ static func _valid_day_state(state: Dictionary, meta: Dictionary) -> bool:
 		return false
 	if not _valid_hull_tier_optional_state(state):
 		return false
+	if not _valid_emergency_items_optional_state(state):
+		return false
 	var grid: Dictionary = state.ship.grid
 	if not _integer_in_range(grid.get("width"), GridModel.MIN_DIMENSION, GridModel.MAX_DIMENSION):
 		return false
@@ -272,4 +274,23 @@ static func _valid_hull_tier_optional_state(state: Dictionary) -> bool:
 		for item: Variant in claimed as Array:
 			if not item is String or (item as String).strip_edges().is_empty():
 				return false
+	return true
+
+
+static func _valid_emergency_items_optional_state(state: Dictionary) -> bool:
+	if not state.has("emergency_items_state"):
+		return true
+	var raw: Variant = state.get("emergency_items_state")
+	if not raw is Dictionary:
+		return false
+	var es: Dictionary = raw as Dictionary
+	if es.has("inventory"):
+		var inv: Variant = es.get("inventory")
+		if not inv is Dictionary:
+			return false
+		for key_var: Variant in (inv as Dictionary).keys():
+			if not key_var is String or not _non_negative_integer((inv as Dictionary)[key_var]):
+				return false
+	if es.has("ward_active") and not (es.get("ward_active") is bool):
+		return false
 	return true

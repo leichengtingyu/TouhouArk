@@ -655,6 +655,8 @@ func _test_d_group() -> void:
 	g.free()
 
 	var g2: Node = _spawn(24112)
+	# 本段验证浮筒防护，先满足建造世代。
+	g2._view.hull_tiers.unlocked_tier_index = 2
 	var fl2: FloodSystem = g2._flood
 	var comp2: FloodSystem.Compartment = _pick_outer_comp(g2)
 	var pump2: Vector2i = _place_pump_in_comp(g2, comp2)
