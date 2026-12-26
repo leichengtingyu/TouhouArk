@@ -24,6 +24,7 @@ var _undo_stack: BuildUndoStack = null
 var _portals := PortalNetwork.new()
 var _portal_overlay := preload("res://scenes/portal_overlay.gd").new()
 var _weather_atmosphere_overlay := preload("res://scenes/weather_atmosphere_overlay.gd").new()
+var weather_vfx_layer := preload("res://scenes/weather_vfx_layer.gd").new()
 ## M2 Step 2 水电核心（纯逻辑，不进场景树）。
 var _flood: FloodSystem = null
 ## M2 Step 3b 数据驱动船员协同核心与渲染层（CrewLayer 位于 Player 之前，重叠时自机居前）。
@@ -359,6 +360,9 @@ func _ready() -> void:
 	_portal_overlay.setup(_grid, _view, _controller, _portals)
 	add_child(_weather_atmosphere_overlay)
 	_weather_atmosphere_overlay.setup(_grid, _ops, _player)
+	weather_vfx_layer.name = "WeatherVfxLayer"
+	add_child(weather_vfx_layer)
+	weather_vfx_layer.setup(_grid, _ops, _weather, _cycle)
 	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
 	# 第 20 棒：白昼船员派遣系统（配置驱动；不消耗 AP，独立于行动点逻辑）。

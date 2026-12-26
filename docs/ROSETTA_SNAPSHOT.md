@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`5a78ebe`
-- 完整哈希：`5a78ebe1b6c0a62ae45df514fbb62e9a87bebe65`
-- 提交时间：`2026-12-26 00:48:50 +0800`
-- 提交说明：feat(baton26a): 3-tier hull visual progression, 3D unlock rules, milestone modal, ledger switcher & window polish
+- 当前 commit 短哈希：`77c564c`
+- 完整哈希：`77c564cb057d39fa6432149e9fb11ef1a60c1f7e`
+- 提交时间：`2026-12-26 12:53:42 +0800`
+- 提交说明：feat(baton26b): 10 fortress facilities, T2/T3 room skin swap, workshop & 4 emergency items, cantilever dual-support & sea-edge crane, 3-tab build drawer
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.3.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.3.0`（creatordate=`2026-12-25 23:00:09 +0800`，tag 对象短哈希=`af81216`）
 - HEAD 指向的 tag：（无）
@@ -45,8 +45,8 @@
 | `entities/crew/` | 船员实体外壳与立绘解析 | 2 个 .gd |
 | `entities/hazards/` | 危机/交互契约与危机管理 | 4 个 .gd |
 | `entities/player/` | 玩家控制与格子步进移动 | 1 个 .gd |
-| `scenes/` | 主场景、HUD、弹窗、建造控制与表现脚本 | 55 个 .gd；2 个 .tscn |
-| `data/` | 全部 JSON 数据卡与配置（角色、进化、羁绊、设施、事件、图鉴、航程、天气等） | 346 个 .json |
+| `scenes/` | 主场景、HUD、弹窗、建造控制与表现脚本 | 56 个 .gd；2 个 .tscn |
+| `data/` | 全部 JSON 数据卡与配置（角色、进化、羁绊、设施、事件、图鉴、航程、天气等） | 347 个 .json |
 | `data/crew/` | 角色卡（一角一卡） | 21 文件 |
 | `data/crew_evolutions/` | 专属设施进化卡 | 21 文件 |
 | `data/synergies/` | 羁绊卡（crew_pair / tag） | 27 文件 |
@@ -54,7 +54,7 @@
 | `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 218 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 133 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 75 个 test_*.tscn；75 个 .tscn 总计 |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 76 个 test_*.tscn；76 个 .tscn 总计 |
 | `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 5 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
@@ -323,9 +323,9 @@
 | `gallery_visit/core` | 11 |
 | `dispatch_duo/core` | 80 |
 
-## 8. 测试清单（`tests/test_*.tscn`，75 个）
+## 8. 测试清单（`tests/test_*.tscn`，76 个）
 
-脚本枚举：`tests/test_*.tscn` = 75 个；`tests/*.tscn` 总计 = 75 个；非 `test_` 前缀的诊断场景 = 无。
+脚本枚举：`tests/test_*.tscn` = 76 个；`tests/*.tscn` 总计 = 76 个；非 `test_` 前缀的诊断场景 = 无。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -361,6 +361,7 @@
 | `tests/test_baton25c_duo_dispatch_events_selfcheck.tscn` | `tests/test_baton25c_duo_dispatch_events_selfcheck.gd` | 存在 |
 | `tests/test_baton26a_hull_tiers_selfcheck.tscn` | `tests/test_baton26a_hull_tiers_selfcheck.gd` | 存在 |
 | `tests/test_baton26b_fortress_workshop_selfcheck.tscn` | `tests/test_baton26b_fortress_workshop_selfcheck.gd` | 存在 |
+| `tests/test_baton26c_weather_vfx_selfcheck.tscn` | `tests/test_baton26c_weather_vfx_selfcheck.gd` | 存在 |
 | `tests/test_baton2_selfcheck.tscn` | `tests/test_baton2_selfcheck.gd` | 存在 |
 | `tests/test_baton3_selfcheck.tscn` | `tests/test_baton3_selfcheck.gd` | 存在 |
 | `tests/test_baton4_selfcheck.tscn` | `tests/test_baton4_selfcheck.gd` | 存在 |
@@ -415,7 +416,7 @@
 | 设施 | 39 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, signature=21 |
 | 事件 | 319 | 218 个 JSON；重复 id 0 条 |
 | 图鉴 | 133 | enabled 133；webp 133；manifest 133 |
-| 测试场景 | 75 | `tests/test_*.tscn` 枚举 |
+| 测试场景 | 76 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 

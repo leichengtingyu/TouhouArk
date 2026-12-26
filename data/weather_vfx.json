@@ -1,0 +1,209 @@
+{
+	"version": 1,
+	"fade_duration_sec": 0.65,
+	"layer_z": {
+		"sky_back": 2,
+		"sea_mid": 3,
+		"screen_fore": 24
+	},
+	"profiles": [
+		{
+			"id": "frost_icicles",
+			"name": "寒潮冰凌",
+			"texture_path": "res://assets/sprites/vfx/weather/vfx_cold_snap_frost_icicles.png",
+			"layer_slot": "screen_fore",
+			"render_mode": "tiled_scroll",
+			"opacity_night": 0.52,
+			"opacity_day": 0.0,
+			"blend_mode": "mix",
+			"tint": "#d9f0ff",
+			"motion": {
+				"scroll_speed_x": -10.0,
+				"scroll_speed_y": 0.0,
+				"sway_amp": 3.0,
+				"sway_hz": 0.35,
+				"pulse_min": 0.85,
+				"pulse_max": 1.0,
+				"pulse_hz": 0.45,
+				"scale": 0.85,
+				"vertical_anchor": "top",
+				"y_offset_px": -14.0,
+				"instance_count": 6
+			}
+		},
+		{
+			"id": "driftwood_algae_tangle",
+			"name": "浮木缠藻",
+			"texture_path": "res://assets/sprites/vfx/weather/vfx_driftwood_algae_tangle.png",
+			"layer_slot": "sea_mid",
+			"render_mode": "ambient_particles",
+			"opacity_night": 0.72,
+			"opacity_day": 0.0,
+			"blend_mode": "mix",
+			"tint": "#d8e6d2",
+			"motion": {
+				"scroll_speed_x": 22.0,
+				"sway_amp": 10.0,
+				"sway_hz": 0.55,
+				"pulse_min": 0.88,
+				"pulse_max": 1.0,
+				"pulse_hz": 0.5,
+				"scale": 0.52,
+				"vertical_anchor": "waterline",
+				"y_offset_px": 18.0,
+				"instance_count": 5
+			}
+		},
+		{
+			"id": "fog_cloud_bank",
+			"name": "浮世云雾",
+			"texture_path": "res://assets/sprites/vfx/weather/vfx_fog_cloud_bank.png",
+			"layer_slot": "sky_back",
+			"render_mode": "tiled_scroll",
+			"opacity_night": 0.38,
+			"opacity_day": 0.0,
+			"blend_mode": "mix",
+			"tint": "#d7e3e6",
+			"motion": {
+				"scroll_speed_x": 18.0,
+				"scroll_speed_y": 0.0,
+				"sway_amp": 8.0,
+				"sway_hz": 0.22,
+				"pulse_min": 0.82,
+				"pulse_max": 1.0,
+				"pulse_hz": 0.3,
+				"scale": 1.15,
+				"vertical_anchor": "upper",
+				"y_offset_px": -42.0,
+				"instance_count": 4
+			}
+		},
+		{
+			"id": "ghost_tide_foxfire",
+			"name": "幽青狐火",
+			"texture_path": "res://assets/sprites/vfx/weather/vfx_ghost_tide_foxfire.png",
+			"layer_slot": "screen_fore",
+			"render_mode": "ambient_particles",
+			"opacity_night": 0.62,
+			"opacity_day": 0.0,
+			"blend_mode": "add",
+			"tint": "#a6fff0",
+			"motion": {
+				"scroll_speed_x": -12.0,
+				"sway_amp": 18.0,
+				"sway_hz": 0.68,
+				"pulse_min": 0.62,
+				"pulse_max": 1.0,
+				"pulse_hz": 0.95,
+				"scale": 0.44,
+				"vertical_anchor": "waterline",
+				"y_offset_px": -24.0,
+				"instance_count": 6
+			}
+		},
+		{
+			"id": "lightning_bolt_strike",
+			"name": "雷暴落雷",
+			"texture_path": "res://assets/sprites/vfx/weather/vfx_lightning_bolt_strike.png",
+			"layer_slot": "sky_back",
+			"render_mode": "surge_flash",
+			"opacity_night": 0.88,
+			"opacity_day": 0.0,
+			"blend_mode": "add",
+			"tint": "#fff5c8",
+			"motion": {
+				"flash_interval_min": 2.4,
+				"flash_interval_max": 4.8,
+				"sway_amp": 160.0,
+				"pulse_min": 0.08,
+				"pulse_max": 1.0,
+				"pulse_hz": 3.5,
+				"scale": 1.18,
+				"vertical_anchor": "sky",
+				"y_offset_px": -60.0,
+				"instance_count": 2
+			}
+		},
+		{
+			"id": "reef_jagged_rocks",
+			"name": "暗礁尖岩",
+			"texture_path": "res://assets/sprites/vfx/weather/vfx_reef_jagged_rocks.png",
+			"layer_slot": "sea_mid",
+			"render_mode": "drift_sway",
+			"opacity_night": 0.78,
+			"opacity_day": 0.0,
+			"blend_mode": "mix",
+			"tint": "#ccd4d8",
+			"motion": {
+				"sway_amp": 7.0,
+				"sway_hz": 0.42,
+				"pulse_min": 0.90,
+				"pulse_max": 1.0,
+				"pulse_hz": 0.35,
+				"scale": 0.78,
+				"vertical_anchor": "waterline",
+				"y_offset_px": 6.0,
+				"flank_offset_cells": 1.6,
+				"instance_count": 2
+			}
+		},
+		{
+			"id": "wave_crest_breaker",
+			"name": "巨浪浪峰",
+			"texture_path": "res://assets/sprites/vfx/weather/vfx_wave_crest_breaker.png",
+			"layer_slot": "sea_mid",
+			"render_mode": "surge_flash",
+			"opacity_night": 0.74,
+			"opacity_day": 0.0,
+			"blend_mode": "mix",
+			"tint": "#d8ecff",
+			"motion": {
+				"flash_interval_min": 2.6,
+				"flash_interval_max": 4.2,
+				"sway_amp": 24.0,
+				"sway_hz": 0.65,
+				"pulse_min": 0.32,
+				"pulse_max": 1.0,
+				"pulse_hz": 0.85,
+				"scale": 0.92,
+				"vertical_anchor": "waterline",
+				"y_offset_px": -42.0,
+				"flank_offset_cells": 2.2,
+				"instance_count": 2
+			}
+		},
+		{
+			"id": "whirlpool_vortex",
+			"name": "涡流漩涡",
+			"texture_path": "res://assets/sprites/vfx/weather/vfx_whirlpool_vortex.png",
+			"layer_slot": "sea_mid",
+			"render_mode": "pulse_overlay",
+			"opacity_night": 0.58,
+			"opacity_day": 0.0,
+			"blend_mode": "mix",
+			"tint": "#bde3e8",
+			"motion": {
+				"sway_amp": 12.0,
+				"sway_hz": 0.38,
+				"pulse_min": 0.78,
+				"pulse_max": 1.0,
+				"pulse_hz": 0.55,
+				"scale": 1.08,
+				"vertical_anchor": "waterline",
+				"y_offset_px": -12.0,
+				"instance_count": 1
+			}
+		}
+	],
+	"weather_bindings": {
+		"calm_swell": [],
+		"rogue_wave": ["wave_crest_breaker"],
+		"thunderstorm": ["lightning_bolt_strike", "fog_cloud_bank"],
+		"reef_scrape": ["reef_jagged_rocks"],
+		"dense_fog": ["fog_cloud_bank"],
+		"vortex_surge": ["whirlpool_vortex", "wave_crest_breaker"],
+		"cold_snap": ["frost_icicles"],
+		"driftwood_algae": ["driftwood_algae_tangle"],
+		"ghost_tide": ["ghost_tide_foxfire"]
+	}
+}

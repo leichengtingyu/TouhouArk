@@ -2,6 +2,8 @@ extends PanelContainer
 ## 调试入口只接收注入的系统引用，面板自身只保留工具与 UI 状态。
 signal picking_changed(active: bool)
 
+const WeatherVfxLayer = preload("res://scenes/weather_vfx_layer.gd")
+
 enum Tool { NONE, WATER, LEAK }
 
 var _host: Node
@@ -20,6 +22,8 @@ var _weather_list := OptionButton.new()
 var _crew_list := OptionButton.new()
 var _event_list := OptionButton.new()
 var _hull_tier_list := OptionButton.new()
+var _vfx_list := OptionButton.new()
+var _vfx_night_check := CheckBox.new()
 var _pause: Button
 var _seed_input := LineEdit.new()
 var tool := Tool.NONE
@@ -98,6 +102,15 @@ func setup(host: Node, cycle: GameCycle, economy: ScrapEconomy, crew: CrewSystem
 	_pause = _button(_body, "暂停黑夜", _toggle_pause)
 	_dropdown(_weather_list, "下一夜天气")
 	_weather_list.item_selected.connect(_select_weather)
+	_dropdown(_vfx_list, "灾难 VFX")
+	_fill_vfx_profiles()
+	_vfx_list.item_selected.connect(_select_vfx_profile)
+	_vfx_night_check.text = "按黑夜强度预览"
+	_vfx_night_check.button_pressed = true
+	_vfx_night_check.focus_mode = Control.FOCUS_NONE
+	_vfx_night_check.add_theme_font_size_override("font_size", 12)
+	_vfx_night_check.toggled.connect(func(_on: bool) -> void: _select_vfx_profile(_vfx_list.selected))
+	_body.add_child(_vfx_night_check)
 	row = _row()
 	_button(row, "分舱注水 +35%", toggle_tool.bind(Tool.WATER))
 	_button(row, "点击格触发破口", toggle_tool.bind(Tool.LEAK))
@@ -231,6 +244,29 @@ func _select_hull_tier(index: int) -> void:
 	_view.set_hull_tier_override(tier_id)
 	_host._hud.refresh_special_furniture_buttons()
 	_status.text = "船体世代 · " + _hull_tier_list.get_item_text(index)
+
+
+func _fill_vfx_profiles() -> void:
+	_vfx_list.clear()
+	_vfx_list.add_item("自动（随海况）")
+	_vfx_list.set_item_metadata(0, "")
+	if _host == null or _host.get("weather_vfx_layer") == null:
+		return
+	var layer: WeatherVfxLayer = _host.weather_vfx_layer
+	for p: Dictionary in layer.get_profiles():
+		var pid: String = str(p.get("id", ""))
+		var pname: String = str(p.get("name", pid))
+		_vfx_list.add_item(pname)
+		_vfx_list.set_item_metadata(_vfx_list.item_count - 1, pid)
+
+
+func _select_vfx_profile(index: int) -> void:
+	if _host == null or _host.get("weather_vfx_layer") == null or index < 0:
+		return
+	var layer: WeatherVfxLayer = _host.weather_vfx_layer
+	var pid: String = str(_vfx_list.get_item_metadata(index))
+	layer.set_preview_profile(pid, _vfx_night_check.button_pressed)
+	_status.text = "灾难 VFX · " + _vfx_list.get_item_text(index)
 
 
 func _unlock() -> void:
