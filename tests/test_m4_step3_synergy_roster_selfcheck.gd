@@ -294,7 +294,8 @@ func _fiction() -> void:
 	DirAccess.remove_absolute(path + ".json")
 	crew.import_state({"captain_id":"probe_a"})
 	check(crew.synergies.badges.size() == 1 and _stat(&"crew.move_speed") == 1, "unknown asleep and tag dedup")
-	check(crew.recruit_companion(&"probe_b") and _stat(&"crew.move_speed") == 1.25, "fiction buff")
+	# 第 28A 棒同步：data/synergy_caps.json 对 crew.move_speed (MULT) 羁绊层封顶 +0.10（+0.25 钳位至 1.10）。
+	check(crew.recruit_companion(&"probe_b") and is_equal_approx(_stat(&"crew.move_speed"), 1.10) and crew.synergies.is_stat_capped("crew.move_speed"), "fiction buff")
 	check(_badge("浮冰 2/2") != null and _badge("休眠") == null, "fiction badge")
 	check(crew.dismiss_companion(&"probe_b") and _stat(&"crew.move_speed") == 1, "fiction cleanup")
 

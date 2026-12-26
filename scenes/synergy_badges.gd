@@ -214,6 +214,19 @@ func _badge(item: Dictionary) -> Label:
 		var bonus_lines: PackedStringArray = CrewInfoText.synergy_active_bonus_lines(item)
 		if not bonus_lines.is_empty():
 			label.tooltip_text += "\n当前数值加成：\n" + "\n".join(bonus_lines)
+		var capped_list: Variant = item.get("capped_stats", [])
+		if capped_list is Array and not (capped_list as Array).is_empty():
+			var cap_texts := PackedStringArray()
+			for cap_v: Variant in (capped_list as Array):
+				if cap_v is Dictionary:
+					var cd: Dictionary = cap_v as Dictionary
+					cap_texts.append(CrewInfoText.format_modifier({
+						"stat_key": str(cd.get("stat_key", "")),
+						"op": str(cd.get("op", "ADD")),
+						"value": float(cd.get("cap", 0.0)),
+					}))
+			if not cap_texts.is_empty():
+				label.tooltip_text += "\n" + "、".join(cap_texts) + "（羁绊加成已达上限）"
 	label.tooltip_max_width = 420.0
 	if _tooltip_suppressed:
 		label.set_meta("full_tooltip", label.tooltip_text)

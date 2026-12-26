@@ -548,15 +548,15 @@ func _build_captain_choices() -> void:
 		choice.add_theme_color_override("icon_focus_color", Color(0, 0, 0, 0))
 		choice.text = ""
 		var display_name := str(card.name) if portrait != null else "%s  %s" % [card.short_tag, card.name]
-		var syn_names: PackedStringArray = _host._crew.synergies.synergy_names_for_card(card)
-		var tooltip_tags: String = " · ".join(syn_names)
 		var form_spec: Dictionary = _host._crew.forms.cards.get(card.id, {}) as Dictionary
 		var lookup := func(block_id: String) -> String:
 			return _block_display_name(block_id)
 		var char_tip: String = CrewInfoText.build_character_tooltip(
-			card, form_spec, lookup, "" if tooltip_tags.is_empty() else ("羁绊：" + tooltip_tags), _host._crew
+			card, form_spec, lookup, "", _host._crew, 99
 		)
 		choice.tooltip_text = char_tip
+		if choice.get("tooltip_max_width") != null:
+			choice.set("tooltip_max_width", 410.0)
 		choice.mouse_entered.connect(_refresh_prep_preview.bind(card.id))
 		choice.mouse_exited.connect(_refresh_prep_preview.bind(&""))
 		choice.focus_entered.connect(_refresh_prep_preview.bind(card.id))

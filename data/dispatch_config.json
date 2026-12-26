@@ -64,7 +64,9 @@
       ],
       "duo_pity_threshold": 1,
       "duo_preferred_weight_mult": 4.0,
-      "duo_both_onboard_weight_mult": 3.5,
+      "duo_base_weight_mult": 1.0,
+      "duo_full_onboard_weight_mult": 4.5,
+      "duo_both_onboard_weight_mult": 4.5,
       "duo_tactical_loot": {
         "weather_item_map": {
           "periodic_power_surge": "copper_fuse",

@@ -749,15 +749,19 @@ func _test_milestone_priority_and_daily_cap() -> void:
 	_check("Day 1 同天二次调用 try_trigger_day_start 严格被封顶拦截（<= 1）",
 		d1_second.is_empty() and ev_sys.get_auto_popups_today() == 1)
 
-	# Day 2：milestone(min_day=2, priority=100) 压过 day_start
+	# Day 2：主线节点 milestone(min_day=2, priority=100) 必定触发且不消耗当日 day_start 晨间配额
 	var d2_first: Dictionary = ev_sys.try_trigger_day_start({"day": 2})
 	_check("Day 2 优先抽取 milestone 压过 day_start",
 		not d2_first.is_empty() and str(d2_first.get("pool", "")) == EventCardRegistry.POOL_MILESTONE)
 	ev_sys.resolve_option((d2_first["options"][0] as Dictionary)["id"] as StringName)
 
 	var d2_second: Dictionary = ev_sys.try_trigger_day_start({"day": 2})
-	_check("Day 2 同天二次调用 try_trigger_day_start 严格被封顶拦截（<= 1）",
-		d2_second.is_empty() and ev_sys.get_auto_popups_today() == 1)
+	_check("Day 2 主线节点不占晨间位：二次调用正常连播 day_start 且配额记为 1",
+		not d2_second.is_empty() and str(d2_second.get("pool", "")) == EventCardRegistry.POOL_DAY_START and ev_sys.get_auto_popups_today() == 1)
+	ev_sys.close_modal_without_option()
+	var d2_third: Dictionary = ev_sys.try_trigger_day_start({"day": 2})
+	_check("Day 2 主线+晨间均弹出后三次调用严格被封顶拦截（<= 1）",
+		d2_third.is_empty() and ev_sys.get_auto_popups_today() == 1)
 
 	# Day 3：航程不复现；频道 A/B 解耦后晨间自动弹窗跳过招募卡并回退 day_start，招募候补进入舷边候船名录
 	var d3_first: Dictionary = ev_sys.try_trigger_day_start({"day": 3})
@@ -1016,6 +1020,10 @@ func _test_real_sandbox_cross_day_auto_popup_and_summary_hud() -> void:
 	if opt_btn != null:
 		opt_btn.pressed.emit()
 	await get_tree().process_frame
+	# 第 28A 棒同步：D2 主线节点关闭后自动延迟连播今日 day_start 卡，关闭连播卡后 sim_dt 恢复 0.5。
+	if ev_sys.is_modal_open() and str(ev_sys.get_active_card().get("pool", "")) == EventCardRegistry.POOL_DAY_START:
+		ev_sys.close_modal_without_option()
+		await get_tree().process_frame
 	_check("点击选项后弹窗关闭、sim_dt 恢复且奉纳玉正确增加",
 		not ev_sys.is_modal_open() and not modal.visible \
 		and is_equal_approx(float(sandbox.call("get_effective_sim_dt", 0.5)), 0.5) \

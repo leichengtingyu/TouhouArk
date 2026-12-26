@@ -9,6 +9,7 @@ extends RefCounted
 ## - 完整支持纯数据状态 export_state() / import_state() 版本化快照。
 
 const SNAPSHOT_VERSION: int = 1
+const EventPoolBalancer = preload("res://core/event_pool_balancer.gd")
 const DEFAULT_RUN_SEED: int = 20261211
 const STAT_PUMP_EFFICIENCY: String = "pump_efficiency"
 const GALLERY_VISIT_SHARED_COOLDOWN_KEY: String = "gallery_visit:shared"
@@ -72,6 +73,11 @@ var _dockside_stage: int = 0
 
 ## 频道 D：双人探查方案 B 温和保底计数（默认 0，可选持久化）。
 var _duo_dispatch_pity_count: int = 0
+## 频道 A：主线节点独立配额（不占当日 day_start 晨间位）与双桶均衡历史（均走可选缺省键）。
+var _story_milestone_triggered_today: bool = false
+var _day_start_last_bucket: String = ""
+var _day_start_bucket_streak: int = 0
+var _last_closed_was_story_milestone: bool = false
 
 const DISPATCH_LAYER_ONBOARD: int = 1
 const DISPATCH_LAYER_SPEAKER: int = 2
@@ -122,6 +128,10 @@ func setup(
 	_dockside_recruited_today = false
 	_dockside_stage = 0
 	_duo_dispatch_pity_count = 0
+	_story_milestone_triggered_today = false
+	_day_start_last_bucket = ""
+	_day_start_bucket_streak = 0
+	_last_closed_was_story_milestone = false
 	_clear_all_timed_modifiers()
 	_connect_bus()
 	return true
@@ -278,6 +288,8 @@ func on_day_started(day: int) -> void:
 	if safe_day != _last_auto_popup_day:
 		_last_auto_popup_day = safe_day
 		_auto_popups_today = 0
+		_story_milestone_triggered_today = false
+		_last_closed_was_story_milestone = false
 		# 跨日清空当日打开记录与派遣见闻保护域（在黎明自动事件抽取之前完成）。
 		opened_today.clear()
 		dispatch_opened_today.clear()
@@ -288,24 +300,84 @@ func on_day_started(day: int) -> void:
 		_dockside_stage = 0
 
 
-## 进入白昼自动触发入口（频道 A）：严格封顶单日自动弹窗 <= 1；
-## 优先抽取「不含 recruit_crew 效果的 milestone 卡（主线剧情日）」，无满足时直接回退抽取 day_start 池。
+func was_last_closed_story_milestone() -> bool:
+	return _last_closed_was_story_milestone
+
+
+func consume_last_closed_story_milestone() -> bool:
+	var flag: bool = _last_closed_was_story_milestone
+	_last_closed_was_story_milestone = false
+	return flag
+
+
+func get_day_start_last_bucket() -> String:
+	return _day_start_last_bucket
+
+
+func get_day_start_bucket_streak() -> int:
+	return _day_start_bucket_streak
+
+
+## 进入白昼自动触发入口（频道 A）：
+## 1) 非招募主线 milestone 拥有独立触发位（必定触发且不消耗当日 day_start 晨间配额）；
+## 2) 普通 day_start 严格封顶单日 <= 1，并经 EventPoolBalancer 双桶均衡抽选（50/50 + 防连抽）。
 func try_trigger_day_start(context: Dictionary = {}) -> Dictionary:
 	var day: int = _resolve_day(context)
 	if day > _current_day or day != _last_auto_popup_day:
 		on_day_started(day)
-	if _modal_open or _auto_popups_today >= 1:
+	if _modal_open:
 		return {}
 
 	var eval_ctx: Dictionary = _build_eval_context(day, context)
-	var chosen: Dictionary = _pick_from_pool(EventCardRegistry.POOL_MILESTONE, day, eval_ctx, "event_milestone", true)
-	if chosen.is_empty():
-		chosen = _pick_from_pool(EventCardRegistry.POOL_DAY_START, day, eval_ctx, "event_day_start")
+	if not _story_milestone_triggered_today:
+		var story_card: Dictionary = _pick_from_pool(EventCardRegistry.POOL_MILESTONE, day, eval_ctx, "event_milestone", true)
+		if not story_card.is_empty():
+			_story_milestone_triggered_today = true
+			var story_copy: Dictionary = story_card.duplicate(true)
+			story_copy["is_story_milestone"] = true
+			return _open_event(story_copy, day, eval_ctx)
+
+	if _auto_popups_today >= 1:
+		return {}
+
+	var chosen: Dictionary = _pick_balanced_day_start(day, eval_ctx)
 	if chosen.is_empty():
 		return {}
 
 	_auto_popups_today += 1
 	return _open_event(chosen, day, eval_ctx)
+
+
+func _pick_balanced_day_start(day: int, eval_ctx: Dictionary) -> Dictionary:
+	if _registry == null:
+		return {}
+	var pool_cards: Array[Dictionary] = _registry.get_cards_by_pool(EventCardRegistry.POOL_DAY_START)
+	var eligible: Array[Dictionary] = []
+	var best_priority: int = -2147483648
+	for card: Dictionary in pool_cards:
+		if not _is_card_eligible(card, day, eval_ctx):
+			continue
+		if dispatch_opened_today.has(StringName(str(card.get("id", "")))):
+			continue
+		var p: int = int(card.get("priority", 0))
+		if p > best_priority:
+			best_priority = p
+			eligible.clear()
+			eligible.append(card)
+		elif p == best_priority:
+			eligible.append(card)
+	if eligible.is_empty():
+		return {}
+	_draw_serial += 1
+	var rng: RandomNumberGenerator = create_domain_rng(_run_seed, day, "event_day_start_bal_%d" % _draw_serial)
+	var res: Dictionary = EventPoolBalancer.pick_balanced_day_start(
+		eligible, _day_start_last_bucket, _day_start_bucket_streak, rng
+	)
+	var picked: Dictionary = res.get("card", {}) as Dictionary
+	if not picked.is_empty():
+		_day_start_last_bucket = str(res.get("bucket", _day_start_last_bucket))
+		_day_start_bucket_streak = int(res.get("streak", _day_start_bucket_streak))
+	return picked
 
 
 ## 主动触发指定事件池（如 "salvage"）：按优先级与分域 Seeded RNG 抽取并打开弹窗。
@@ -373,6 +445,7 @@ func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
 
 	var resolved_event_id: StringName = _active_event_id
 	var resolved_card: Dictionary = _active_card_snapshot.duplicate(true)
+	_last_closed_was_story_milestone = bool(resolved_card.get("is_story_milestone", false))
 	_modal_open = false
 	_active_event_id = &""
 	_active_card_snapshot.clear()
@@ -387,6 +460,7 @@ func close_modal_without_option() -> void:
 	if not _modal_open:
 		return
 	var closed_id: StringName = _active_event_id
+	_last_closed_was_story_milestone = bool(_active_card_snapshot.get("is_story_milestone", false))
 	_modal_open = false
 	_active_event_id = &""
 	_active_card_snapshot.clear()
@@ -1264,6 +1338,9 @@ func export_state() -> Dictionary:
 		"dockside_candidate_ids": _name_array_to_strings(_dockside_candidate_ids),
 		"dockside_recruited_today": _dockside_recruited_today,
 		"duo_dispatch_pity_count": _duo_dispatch_pity_count,
+		"story_milestone_triggered_today": _story_milestone_triggered_today,
+		"day_start_last_bucket": _day_start_last_bucket,
+		"day_start_bucket_streak": _day_start_bucket_streak,
 	}
 
 
@@ -1291,6 +1368,10 @@ func import_state(data: Dictionary) -> void:
 	_dockside_recruited_today = false
 	_dockside_stage = 0
 	_duo_dispatch_pity_count = 0
+	_story_milestone_triggered_today = false
+	_day_start_last_bucket = ""
+	_day_start_bucket_streak = 0
+	_last_closed_was_story_milestone = false
 
 	if data.is_empty():
 		return
@@ -1335,6 +1416,9 @@ func import_state(data: Dictionary) -> void:
 	_dockside_day = maxi(int(data.get("dockside_day", 0)), 0)
 	_dockside_recruited_today = bool(data.get("dockside_recruited_today", false))
 	_duo_dispatch_pity_count = maxi(int(data.get("duo_dispatch_pity_count", 0)), 0)
+	_story_milestone_triggered_today = bool(data.get("story_milestone_triggered_today", false))
+	_day_start_last_bucket = str(data.get("day_start_last_bucket", "")).strip_edges()
+	_day_start_bucket_streak = maxi(int(data.get("day_start_bucket_streak", 0)), 0)
 	var raw_dockside: Variant = data.get("dockside_candidate_ids", [])
 	if raw_dockside is Array:
 		for item_d: Variant in (raw_dockside as Array):
@@ -1406,7 +1490,8 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 			if pref_id != "":
 				preferred_set[pref_id] = true
 	var preferred_mult: float = maxf(float(context.get("dispatch_preferred_weight_mult", 4.0)), 1.0)
-	var duo_both_mult: float = maxf(float(context.get("dispatch_duo_both_weight_mult", 3.5)), 1.0)
+	var duo_base_mult: float = maxf(float(context.get("dispatch_duo_base_weight_mult", 1.0)), 1.0)
+	var duo_both_mult: float = maxf(float(context.get("dispatch_duo_both_weight_mult", 4.5)), 1.0)
 	var pity_threshold: int = maxi(int(context.get("duo_pity_threshold", 1)), 1)
 	var card_pool_map: Dictionary = {}
 	var duo_safe: Array[Dictionary] = []
@@ -1445,7 +1530,7 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 			out.append(_decorate_dispatch_candidate(
 				card, companion_id, tier, DISPATCH_LAYER_ONBOARD,
 				str(card_pool_map.get(str(card.get("id", &"")), EventCardRegistry.POOL_DISPATCH_DUO)),
-				preferred_set, preferred_mult, duo_both_mult
+				preferred_set, preferred_mult, duo_base_mult, duo_both_mult
 			))
 
 	if not force_duo and not solo_safe.is_empty():
@@ -1457,7 +1542,7 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 			out.append(_decorate_dispatch_candidate(
 				card, companion_id, tier, solo_layer,
 				str(card_pool_map.get(str(card.get("id", &"")), EventCardRegistry.POOL_DAY_START)),
-				preferred_set, preferred_mult, duo_both_mult
+				preferred_set, preferred_mult, duo_base_mult, duo_both_mult
 			))
 
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -1511,7 +1596,8 @@ func _decorate_dispatch_candidate(
 	pool_str: String,
 	preferred_set: Dictionary,
 	preferred_mult: float,
-	duo_both_mult: float
+	duo_base_mult: float,
+	duo_full_mult: float
 ) -> Dictionary:
 	var copy: Dictionary = card.duplicate(true)
 	copy["dispatch_layer"] = chosen_layer
@@ -1523,16 +1609,12 @@ func _decorate_dispatch_candidate(
 	copy["dispatch_relation_mult"] = relation_mult
 	var pool_weight_mult: float = preferred_mult if preferred_set.has(pool_str) else 1.0
 	var dci_card: Array = card.get("dispatch_crew_ids", []) as Array
-	var both_onboard: bool = false
-	if dci_card.size() >= 2:
-		both_onboard = true
-		for member_var: Variant in dci_card:
-			var member_id: StringName = StringName(str(member_var).strip_edges())
-			if member_id != &"" and member_id != companion_id and not _is_member_onboard(member_id):
-				both_onboard = false
-				break
-	var duo_mult: float = duo_both_mult if both_onboard else 1.0
-	copy["dispatch_duo_both_onboard"] = both_onboard
+	var step_info: Dictionary = EventPoolBalancer.compute_dispatch_onboard_mult(
+		dci_card, companion_id, Callable(self, "_is_member_onboard"), duo_base_mult, duo_full_mult
+	)
+	var duo_mult: float = float(step_info.get("mult", 1.0))
+	copy["dispatch_duo_both_onboard"] = bool(step_info.get("all_onboard", false))
+	copy["dispatch_duo_onboard_ratio"] = float(step_info.get("ratio", 0.0))
 	copy["dispatch_pool"] = pool_str
 	copy["dispatch_weight"] = maxf(float(card.get("weight", 1)), 1.0) * relation_mult * pool_weight_mult * duo_mult
 	return copy
@@ -2336,7 +2418,7 @@ func open_dockside_roster(context: Dictionary = {}) -> Dictionary:
 			hint_parts.append(role_txt)
 		var aff_labels: PackedStringArray = _compute_crew_affinity_labels(target_cid, eval_ctx)
 		if not aff_labels.is_empty():
-			hint_parts.append("羁绊亲和：" + " / ".join(aff_labels))
+			hint_parts.append("可激活羁绊：" + " · ".join(aff_labels))
 		options.append({
 			"id": StringName(DOCKSIDE_OPT_PICK_PREFIX + String(cand_id)),
 			"label": label_str,

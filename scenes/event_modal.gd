@@ -889,9 +889,20 @@ func _rebuild_options(options: Array) -> void:
 		var lethal_warning: String = str(opt.get("lethal_hull_warning", "")).strip_edges()
 		if lethal_warning != "":
 			btn.text = btn.text + "  " + lethal_warning
-		_apply_option_button_style(btn, unlocked)
-		if String(opt_id) == "dispatch_confirm" or bool(opt.get("primary", false)):
-			UkiyoThemePack.apply_cinnabar_button(btn, 8.0, 4.0)
+		var payload_var: Variant = opt.get("dispatch_payload", null)
+		var tactical_route: String = str((payload_var as Dictionary).get("route", "")) if payload_var is Dictionary else ""
+		if tactical_route == "emergency":
+			if not btn.text.begins_with("【"):
+				btn.text = "【应急整备】" + btn.text
+			_apply_tactical_button_style(btn, Color("342416"), Color("D2974E"), Color("FFF2D8"))
+		elif tactical_route == "treasure":
+			if not btn.text.begins_with("【"):
+				btn.text = "【稀缺珍宝】" + btn.text
+			_apply_tactical_button_style(btn, Color("1A2F26"), Color("6AB58A"), Color("E8FAF0"))
+		else:
+			_apply_option_button_style(btn, unlocked)
+			if String(opt_id) == "dispatch_confirm" or bool(opt.get("primary", false)):
+				UkiyoThemePack.apply_cinnabar_button(btn, 8.0, 4.0)
 		if lethal_warning != "":
 			# 醒目红字：船体仅剩 1 时扣船体选项整行转朱红并保留警示后缀，仍可点击。
 			btn.add_theme_color_override("font_color", Color(1.0, 0.42, 0.34, 1.0))
@@ -900,6 +911,24 @@ func _rebuild_options(options: Array) -> void:
 		btn.pressed.connect(_on_option_pressed.bind(opt_id))
 		_options_box.add_child(btn)
 		_option_buttons[opt_id] = btn
+
+
+func _apply_tactical_button_style(btn: Button, bg: Color, border: Color, text_col: Color) -> void:
+	for state_name: String in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = bg.lightened(0.10) if state_name == "hover" else (bg.darkened(0.12) if state_name == "pressed" else bg)
+		sb.border_color = border.lightened(0.12) if state_name == "hover" else border
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(4)
+		sb.content_margin_left = 10.0
+		sb.content_margin_right = 10.0
+		sb.content_margin_top = 5.0
+		sb.content_margin_bottom = 5.0
+		btn.add_theme_stylebox_override(state_name, sb)
+	btn.add_theme_color_override("font_color", text_col)
+	btn.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 1.0, 1.0))
+	btn.add_theme_color_override("font_pressed_color", text_col)
+	btn.add_theme_color_override("font_focus_color", text_col)
 
 
 func _apply_option_button_style(btn: Button, unlocked: bool) -> void:

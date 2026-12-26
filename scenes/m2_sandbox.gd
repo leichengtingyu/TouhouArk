@@ -1325,6 +1325,23 @@ func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> vo
 	_sync_modal_pause_state()
 	_refresh_day_actions_ui()
 	_schedule_artwork_presentation()
+	# 第 28A 棒：主线节点关闭后不占当日晨间配额，安全延迟连播今日的 1 张 day_start 日常/偶遇卡。
+	if _event_system != null and _event_system.consume_last_closed_story_milestone():
+		call_deferred("_chain_day_start_after_story_milestone")
+
+
+func _chain_day_start_after_story_milestone() -> void:
+	if voyage.run_state != "running" or restoring or _event_system == null or _cycle == null:
+		return
+	if not _auto_day_events_enabled or _cycle.phase != GameCycle.Phase.DAY:
+		return
+	if _navigation_blocked or is_event_modal_open():
+		return
+	if _event_system.get_auto_popups_today() >= 1:
+		return
+	_event_system.try_trigger_day_start(build_event_context())
+	_sync_modal_pause_state()
+	_refresh_day_actions_ui()
 
 
 func _clear_salvage_context() -> void:
@@ -1683,6 +1700,8 @@ func _refresh_day_actions_ui() -> void:
 			)
 		else:
 			_hud.set_dockside_state(0)
+	if emergency_bar != null:
+		emergency_bar.refresh()
 	_refresh_gallery_visit_indicators()
 
 

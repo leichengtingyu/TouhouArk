@@ -232,7 +232,9 @@ func _parse_station(raw: Dictionary) -> Dictionary:
 				out["dispatch_preferred_pools"] = (raw_pref_pools as Array).duplicate(true)
 			out["duo_pity_threshold"] = maxi(int(raw.get("duo_pity_threshold", 1)), 1)
 			out["duo_preferred_weight_mult"] = maxf(float(raw.get("duo_preferred_weight_mult", 4.0)), 1.0)
-			out["duo_both_onboard_weight_mult"] = maxf(float(raw.get("duo_both_onboard_weight_mult", 3.5)), 1.0)
+			out["duo_base_weight_mult"] = maxf(float(raw.get("duo_base_weight_mult", 1.0)), 1.0)
+			out["duo_full_onboard_weight_mult"] = maxf(float(raw.get("duo_full_onboard_weight_mult", raw.get("duo_both_onboard_weight_mult", 4.5))), 1.0)
+			out["duo_both_onboard_weight_mult"] = out["duo_full_onboard_weight_mult"]
 			var raw_loot: Variant = raw.get("duo_tactical_loot", null)
 			if raw_loot is Dictionary and not (raw_loot as Dictionary).is_empty():
 				out["duo_tactical_loot"] = (raw_loot as Dictionary).duplicate(true)
@@ -801,7 +803,8 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 					ctx["dispatch_preferred_pools"] = [EventCardRegistry.POOL_DISPATCH_DUO]
 				ctx["duo_pity_threshold"] = maxi(int(cfg.get("duo_pity_threshold", 1)), 1)
 				ctx["dispatch_preferred_weight_mult"] = maxf(float(cfg.get("duo_preferred_weight_mult", 4.0)), 1.0)
-				ctx["dispatch_duo_both_weight_mult"] = maxf(float(cfg.get("duo_both_onboard_weight_mult", 3.5)), 1.0)
+				ctx["dispatch_duo_base_weight_mult"] = maxf(float(cfg.get("duo_base_weight_mult", 1.0)), 1.0)
+				ctx["dispatch_duo_both_weight_mult"] = maxf(float(cfg.get("duo_full_onboard_weight_mult", cfg.get("duo_both_onboard_weight_mult", 4.5))), 1.0)
 				var tactical_opts: Array[Dictionary] = _build_duo_tactical_loot_options(cfg, crew_id, tier, scrap_granted, buff_display)
 				if tactical_opts.size() >= 2:
 					ctx["duo_tactical_options"] = tactical_opts

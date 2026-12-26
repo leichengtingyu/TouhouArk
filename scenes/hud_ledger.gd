@@ -11,6 +11,7 @@ const UkiyoThemePack = preload("res://scenes/ui_theme_ukiyoe.gd")
 
 const UkiyoRichLabel = preload("res://scenes/ukiyo_rich_label.gd")
 const SpatialRulesScript = preload("res://core/artwork_spatial_rules.gd")
+const CrewInfoText = preload("res://core/crew_info_text.gd")
 
 const REFRESH_INTERVAL_SEC: float = 0.25
 const LEDGER_MARGIN_LEFT: float = 44.0
@@ -424,6 +425,8 @@ func _display_source_name(source: String) -> String:
 		var block_id: String = parts[2] if parts.size() >= 3 else ""
 		var furniture_name: String = _block_display_name(block_id)
 		return furniture_name if not furniture_name.is_empty() else "家具"
+	if src.begins_with("synergy:__cap__:"):
+		return "羁绊上限封顶"
 	if src.begins_with("synergy:"):
 		var synergy_name: String = _synergy_display_name(src.substr(8))
 		return synergy_name if not synergy_name.is_empty() else "羁绊"
@@ -893,8 +896,23 @@ func _collect_rows() -> Array[Dictionary]:
 	for b: Dictionary in syn_badges:
 		if bool(b.get("active", false)):
 			syn_active += 1
+	var syn_detail: String = "同卡仅取最高已达成档位"
+	if crew != null and crew.synergies != null and crew.synergies.has_method("get_capped_stats"):
+		var capped_map: Dictionary = crew.synergies.get_capped_stats()
+		if not capped_map.is_empty():
+			var cap_parts := PackedStringArray()
+			for c_var: Variant in capped_map.values():
+				if c_var is Dictionary:
+					var cd: Dictionary = c_var as Dictionary
+					cap_parts.append(CrewInfoText.format_modifier({
+						"stat_key": str(cd.get("stat_key", "")),
+						"op": str(cd.get("op", "ADD")),
+						"value": float(cd.get("cap", 0.0)),
+					}))
+			if not cap_parts.is_empty():
+				syn_detail += " · " + " / ".join(cap_parts) + "（羁绊加成已达上限）"
 	rows.append({"group": "船员", "index": 24, "name": "羁绊账目", "value": "激活 %d / 显示 %d" % [syn_active, syn_badges.size()],
-		"detail": "同卡仅取最高已达成档位"})
+		"detail": syn_detail})
 
 	var mounted_count: int = 0
 	if artworks != null:

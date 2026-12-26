@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "caps": {
+    "crew.repair_speed": { "op": "MULT", "limit": 0.15 },
+    "crew.move_speed": { "op": "MULT", "limit": 0.10 },
+    "crew.bail_speed": { "op": "MULT", "limit": 0.15 },
+    "crew.reset_seconds": { "op": "MULT", "limit": -0.15 },
+    "power_trip_threshold_pct": { "op": "ADD", "limit": 10.0 },
+    "power_trip_delay_seconds": { "op": "ADD", "limit": 4.0 },
+    "power_surge_trip_chance": { "op": "ADD", "limit": -0.25 },
+    "leak_inflow_rate": { "op": "MULT", "limit": -0.12 },
+    "inflow": { "op": "MULT", "limit": -0.12, "per_scope": true },
+    "pump_efficiency": { "op": "MULT", "limit": 0.15 },
+    "dawn_drain_ratio": { "op": "ADD", "limit": 0.12 },
+    "hull_damage_taken_mult": { "op": "MULT", "limit": -0.15 },
+    "hull_damage_evade_chance": { "op": "ADD", "limit": 0.12 },
+    "scrap_daily_bonus": { "op": "ADD", "limit": 5.0 },
+    "scrap_gain_mult": { "op": "MULT", "limit": 0.15 },
+    "scrap_cost_mult": { "op": "MULT", "limit": -0.12 }
+  }
+}

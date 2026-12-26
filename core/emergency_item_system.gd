@@ -273,7 +273,7 @@ func add_item(item_id: String, amount: int = 1) -> Dictionary:
 	var actual_added: int = maxi(next_count - cur, 0)
 	_inventory[clean_id] = next_count
 	var item_name: String = str(def.get("name", clean_id))
-	var msg: String = "获得应急道具：%s ×%d" % [item_name, actual_added] if actual_added > 0 else "%s 已达携带上限" % item_name
+	var msg: String = "已入库：%s ×%d（当前持有 %d 件）" % [item_name, actual_added, get_total_count()] if actual_added > 0 else "%s 已达携带上限" % item_name
 	if actual_added > 0:
 		inventory_changed.emit()
 	item_feedback.emit(msg, actual_added > 0)

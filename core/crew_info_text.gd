@@ -190,12 +190,100 @@ static func evolution_condition_text(form_spec: Dictionary, block_name_lookup: C
 	return "进化条件：" + " · ".join(parts)
 
 
+const DEFAULT_MAX_INACTIVE_SYNERGIES: int = 4
+
+
+static func _short_partner_name(partner_card: Dictionary, fallback_id: String) -> String:
+	var full: String = str(partner_card.get("name", "")).strip_edges()
+	if full != "":
+		var head: String = full.split("·")[0].strip_edges()
+		if head.length() <= 4:
+			return head
+		var tag_s: String = str(partner_card.get("short_tag", "")).strip_edges()
+		return tag_s if tag_s != "" else head.substr(0, 2)
+	return fallback_id
+
+
+## 紧凑 1–2 行角色羁绊短名排布（告别竖长小票）：
+## - 已激活羁绊置顶单行：`已激活羁绊：A · B`；
+## - 其余未激活羁绊紧跟一行：`其他羁绊：C · D(搭档)`（仅 crew_pair 括号附 1 个简短搭档名）；
+## - 未激活羁绊超过 max_inactive（默认 4）条时自动折叠为 `…等 N 项（详见羁绊栏）`。
+static func format_compact_synergy_lines(
+	card: Dictionary,
+	crew: Variant = null,
+	max_inactive: int = DEFAULT_MAX_INACTIVE_SYNERGIES
+) -> PackedStringArray:
+	var out := PackedStringArray()
+	if card.is_empty() or crew == null:
+		return out
+	var syn: SynergySystem = crew.get("synergies") as SynergySystem
+	if syn == null or syn.cards.is_empty():
+		return out
+	var crew_reg: CrewCardRegistry = crew.call("get_registry") as CrewCardRegistry if crew.has_method("get_registry") else null
+	var crew_id: String = str(card.get("id", "")).strip_edges()
+	var tags: Array = card.get("tags", []) as Array if card.get("tags", []) is Array else []
+	var active_ids: Dictionary = {}
+	for b_var: Variant in syn.badges:
+		if b_var is Dictionary and bool((b_var as Dictionary).get("active", false)):
+			active_ids[str((b_var as Dictionary).get("id", ""))] = true
+
+	var active_labels := PackedStringArray()
+	var inactive_labels := PackedStringArray()
+	var seen_syn_ids: Dictionary = {}
+	for syn_card: Dictionary in syn.cards:
+		var sid: String = str(syn_card.get("id", ""))
+		if sid == "" or seen_syn_ids.has(sid):
+			continue
+		var mtype: String = str(syn_card.get("match_type", ""))
+		var sname: String = str(syn_card.get("name", "")).strip_edges()
+		if sname == "":
+			continue
+		var matched: bool = false
+		var display_label: String = sname
+		if mtype == "crew_pair":
+			var req: Array = syn_card.get("required_crew_ids", []) as Array
+			if crew_id != "" and req.has(crew_id):
+				matched = true
+				for other_var: Variant in req:
+					var other_id: String = str(other_var).strip_edges()
+					if other_id != "" and other_id != crew_id:
+						var other_card: Dictionary = crew_reg.get_card(StringName(other_id)) if (crew_reg != null and crew_reg.has_card(StringName(other_id))) else {}
+						display_label = "%s(%s)" % [sname, _short_partner_name(other_card, other_id)]
+						break
+		elif mtype == "tag":
+			var tag_key: String = str(syn_card.get("tag", "")).strip_edges()
+			if tag_key != "" and tags.has(tag_key):
+				matched = true
+		if not matched:
+			continue
+		seen_syn_ids[sid] = true
+		if active_ids.has(sid):
+			active_labels.append(display_label)
+		else:
+			inactive_labels.append(display_label)
+
+	if not active_labels.is_empty():
+		out.append("已激活羁绊：" + " · ".join(active_labels))
+	if not inactive_labels.is_empty():
+		var prefix: String = "其他羁绊：" if not active_labels.is_empty() else "羁绊："
+		var lim: int = maxi(max_inactive, 1)
+		if inactive_labels.size() > lim:
+			var head_arr := PackedStringArray()
+			for i: int in range(lim):
+				head_arr.append(inactive_labels[i])
+			out.append(prefix + " · ".join(head_arr) + " …等 %d 项（详见羁绊栏）" % inactive_labels.size())
+		else:
+			out.append(prefix + " · ".join(inactive_labels))
+	return out
+
+
 static func build_character_tooltip(
 	card: Dictionary,
 	form_spec: Dictionary = {},
 	block_name_lookup: Callable = Callable(),
 	extra_header: String = "",
-	crew: Variant = null
+	crew: Variant = null,
+	max_inactive_synergies: int = DEFAULT_MAX_INACTIVE_SYNERGIES
 ) -> String:
 	var card_name: String = str(card.get("name", card.get("id", "")))
 	var lines := PackedStringArray()
@@ -209,6 +297,8 @@ static func build_character_tooltip(
 	lines.append(header)
 	if extra_header != "":
 		lines.append(extra_header)
+	if crew != null and not extra_header.contains("羁绊"):
+		lines.append_array(format_compact_synergy_lines(card, crew, max_inactive_synergies))
 	if form_spec.is_empty():
 		lines.append("专属进化：无")
 	else:

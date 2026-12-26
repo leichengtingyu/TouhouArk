@@ -10,6 +10,7 @@ signal use_item_requested(item_id: String)
 
 var _item_system: EmergencyItemSystem = null
 var _phase: int = GameCycle.Phase.DAY
+var _title_label: Label = null
 var _slots_row: HBoxContainer = null
 var _feedback_label: Label = null
 var _slot_buttons: Dictionary = {}
@@ -36,13 +37,13 @@ func _ready() -> void:
 	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(vbox)
 
-	var title := Label.new()
-	title.name = "EmergencyBarTitle"
-	title.text = "应急道具"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 12)
-	UkiyoThemePack.apply_dark_label(title, UkiyoThemePack.GOLD_TEXT, true)
-	vbox.add_child(title)
+	_title_label = Label.new()
+	_title_label.name = "EmergencyBarTitle"
+	_title_label.text = "应急道具"
+	_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title_label.add_theme_font_size_override("font_size", 12)
+	UkiyoThemePack.apply_dark_label(_title_label, UkiyoThemePack.GOLD_TEXT, true)
+	vbox.add_child(_title_label)
 
 	_slots_row = HBoxContainer.new()
 	_slots_row.name = "EmergencySlotsRow"
@@ -134,10 +135,11 @@ func _build_slots() -> void:
 
 		btn.tooltip_text = "%s\n%s" % [str(def.get("name", item_id)), str(def.get("description", ""))]
 		btn.pressed.connect(func() -> void:
-			use_item_requested.emit(item_id)
+			if _phase == GameCycle.Phase.NIGHT:
+				use_item_requested.emit(item_id)
 		)
 		_slots_row.add_child(btn)
-		_slot_buttons[item_id] = {"button": btn, "badge": badge}
+		_slot_buttons[item_id] = {"button": btn, "badge": badge, "def": def}
 
 
 func refresh() -> void:
@@ -145,7 +147,11 @@ func refresh() -> void:
 		hide()
 		return
 	var total: int = _item_system.get_total_count()
-	var should_show: bool = (_phase == GameCycle.Phase.NIGHT) and (total > 0)
+	var is_night: bool = (_phase == GameCycle.Phase.NIGHT)
+	var is_day: bool = (_phase == GameCycle.Phase.DAY)
+	var should_show: bool = (is_night or is_day) and (total > 0)
+	if _title_label != null:
+		_title_label.text = "应急道具" if is_night else "持有道具（入夜可用）"
 	for def: Dictionary in _item_system.get_item_definitions():
 		var item_id: String = str(def.get("id", ""))
 		if not _slot_buttons.has(item_id):
@@ -156,14 +162,22 @@ func refresh() -> void:
 		var count: int = _item_system.get_count(item_id)
 		if btn != null:
 			btn.visible = count > 0
-			btn.disabled = (count <= 0)
+			btn.disabled = (count <= 0) or (not is_night)
+			var base_tip: String = "%s\n%s" % [str(def.get("name", item_id)), str(def.get("description", ""))]
+			btn.tooltip_text = base_tip if is_night else (base_tip + "\n（入夜后可点击使用）")
 		if badge != null:
 			badge.text = "×%d" % count
 	visible = should_show
 	if should_show:
 		var min_sz: Vector2 = get_combined_minimum_size()
 		offset_right = -8.0
-		offset_bottom = -82.0
+		var target_bottom: float = -82.0
+		if is_day and get_parent() != null:
+			var day_actions: Control = get_parent().get_node_or_null("HudDayActions") as Control
+			if day_actions != null and day_actions.visible:
+				var da_h: float = maxf(day_actions.size.y, day_actions.get_combined_minimum_size().y)
+				target_bottom = day_actions.offset_bottom - da_h - 6.0
+		offset_bottom = target_bottom
 		offset_left = offset_right - min_sz.x
 		offset_top = offset_bottom - min_sz.y
 		size = min_sz
