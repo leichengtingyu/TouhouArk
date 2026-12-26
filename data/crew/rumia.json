@@ -1,0 +1,50 @@
+{
+  "id": "rumia",
+  "name": "露米娅",
+  "short_tag": "露",
+  "title": "宵暗的妖怪",
+  "role_summary": "宵暗护电·暗夜抢修",
+  "tags": [
+    "scarlet_mist",
+    "night",
+    "baka_squad"
+  ],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#ECC975",
+    "accent": "#A83D2E"
+  },
+  "art_key": "rumia",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.08,
+    "repair_rate_mult": 1.12,
+    "bail_rate_mult": 1.0,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 16,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "power_guardian",
+      "reset_speed_mult": 1.18,
+      "local_trip_threshold_bonus": 8
+    },
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "power_trip_threshold_pct",
+      "op": "ADD",
+      "value": 6
+    }
+  ],
+  "playable_captain": true,
+  "sprite_default_facing": "right"
+}

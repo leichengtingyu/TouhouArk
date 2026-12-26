@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_sunny_milk",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「晒太阳吗？我可是能把阳光折成三份的哦！」",
+      "body": "午后阳光斜照在海面上，一团小小的白影踩着木筏追上了船尾。橙金色双马尾的妖精举着一枚棱镜，把阳光折射成三道暖融融的彩带，正好落在甲板的积水上：\n「桑尼·米尔克，光之妖精！听说你们的舱底总是湿漉漉的？交给我吧——我负责把阳光折进舱里烘一烘，再把水泵哄得飞快！当然啦，报酬是一顿好吃的，还有别让船长拿网兜抓我。」",
+      "illustration_key": "evt_crew_sunny_milk_arrival",
+      "speaker_card_id": "sunny_milk",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 4
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 14
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "sunny_milk"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_sunny_milk"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_sunny_milk",
+          "label": "请她上船，有阳光的地方干活都利索",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 桑尼·米尔克登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "sunny_milk"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "桑尼把棱镜往舱口一挂，三道暖光穿过舷窗落在舱板上，连潮气都像被晒退了几分。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_sunny_milk",
+          "label": "先分她一块点心，改天再折光",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "桑尼叼着点心在空中翻了个跟头，说等太阳再高一点就来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_sunny_milk",
+          "label": "婉拒：再添一只爱恶作剧的妖精可吃不消",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_sunny_milk",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

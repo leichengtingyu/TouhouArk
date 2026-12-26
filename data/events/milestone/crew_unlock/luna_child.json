@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_luna_child",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「月亮升起来的时候……大家，可以先安静一下吗？」",
+      "body": "月光洒在海面上，一只小木筏无声无息地靠了过来。金发少女抱着膝盖坐在筏上，白色帽子下露出卷卷的发梢，连划水声都轻得像怕吵醒谁：\n「我是露娜·切路德……那个，你们船上好像一直很吵，水滴声、警报声、还有谁在叹气的声音。让我上船吧？月亮出来的时候，我可以把那些声音都压得低低的——安静下来，修补的手就不会抖了。」",
+      "illustration_key": "evt_crew_luna_child_arrival",
+      "speaker_card_id": "luna_child",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 4
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 14
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "luna_child"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_luna_child"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_luna_child",
+          "label": "请她上船，安静的环境正适合补漏",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 露娜·切路德登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "luna_child"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "露娜轻轻晃了晃手里的月牙铃，舱里的水滴声忽然变得轻柔，大家修补的动作也稳了下来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_luna_child",
+          "label": "先给她披条薄毯，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "露娜裹着薄毯坐在船尾看月亮，说等月亮再圆一点就来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_luna_child",
+          "label": "婉拒：船上已经够冷清了，不想再添静音",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_luna_child",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

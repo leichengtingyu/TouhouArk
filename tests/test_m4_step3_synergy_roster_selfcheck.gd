@@ -81,8 +81,8 @@ func _draft() -> void:
 
 func _cards() -> void:
 	var data := crew.synergies
-	check(data.cards.size() == 27 and data.labels.size() == 12, "27 cards")
-	check(data.cards.filter(func(c): return c.match_type == "crew_pair").size() == 15, "15 pairs")
+	check(data.cards.size() == 47 and data.labels.size() == 23, "47 cards")
+	check(data.cards.filter(func(c): return c.match_type == "crew_pair").size() == 24, "24 pairs")
 	var original := {
 		"reimu": [],
 		"marisa": [{"type":"wading_slip_timer","min_water_pct":30,"trigger_sec":3,"stun_sec":0.6,"cooldown_sec":4}],
@@ -239,7 +239,7 @@ func _roster() -> void:
 	for item: Dictionary in crew.synergies.badges:
 		if not bool(item.get("active", false)):
 			previews += 1
-	check(crew.synergies.badges.size() == 22 and previews == 12, "internal previews retained")
+	check(crew.synergies.badges.size() == 26 and previews == 16, "internal previews retained")
 	for id in ids:
 		check(area.encloses(strip.get_card_button(id).get_global_rect()), "contained " + str(id))
 	for region in [area, badges, strip._slots.get_global_rect()]:

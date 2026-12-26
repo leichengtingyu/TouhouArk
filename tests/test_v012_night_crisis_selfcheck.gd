@@ -90,7 +90,7 @@ func _test_a_synergy_static_reachability() -> void:
 	var crew_cards: Array = crew_res.get("cards", []) as Array
 	_check((syn_res.get("errors", []) as Array).is_empty(), "A: 羁绊 JSON 加载零错误")
 	_check((crew_res.get("errors", []) as Array).is_empty(), "A: 角色卡 JSON 加载零错误")
-	_check(syn_cards.size() == 27, "A: 羁绊总数 == 27（实际 %d）" % syn_cards.size())
+	_check(syn_cards.size() == 47, "A: 羁绊总数 == 47（实际 %d）" % syn_cards.size())
 	var crew_by_id: Dictionary = {}
 	var tag_members: Dictionary = {}
 	for card_var: Variant in crew_cards:
@@ -140,7 +140,7 @@ func _test_a_synergy_static_reachability() -> void:
 			previous = need
 			if match_type == "tag":
 				_check(need <= member_count, "A: 羁绊[%s] 需求人数=%d 实际人数=%d 成员列表=%s" % [syn_id, need, member_count, str(members)])
-	_check(tag_checked + pair_checked == 27, "A: 27 组羁绊全部覆盖（tag=%d pair=%d）" % [tag_checked, pair_checked])
+	_check(tag_checked + pair_checked == 47, "A: 47 组羁绊全部覆盖（tag=%d pair=%d）" % [tag_checked, pair_checked])
 	var yk: Dictionary = {}
 	for syn_var: Variant in syn_cards:
 		var syn: Dictionary = syn_var as Dictionary

@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_chen",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「喵——！橙闻到水味了！你们这船，是不是漏了个大洞？」",
+      "body": "一只戴着绿色帽子、身后甩着两条尾巴的猫耳少女从船舷下探出头来，鼻子动了动，三两步就跳上了甲板：\n「橙是八云家的式神，也是超——厉害的猫妖！你们船上有好多水哦，橙不太喜欢水……不过、不过橙跑得很快，补东西也很快！只要舱里干干的，橙可以帮你们把所有漏洞都补好，真的哦！」",
+      "illustration_key": "evt_crew_chen_arrival",
+      "speaker_card_id": "chen",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 8
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 20
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "chen"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_chen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_chen",
+          "label": "请她上船，猫步跑起来正好帮忙抢修",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 橙登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "chen"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "橙轻巧地在舱室里转了一圈，挑了块最干燥的角落放下铃铛灯，尾巴得意地翘了起来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_chen",
+          "label": "先给她一条小鱼干，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "橙叼着小鱼干蹲在船舷上，说等水少一点再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_chen",
+          "label": "婉拒：猫妖怕水，这船怕留不住她",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_chen",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -26,10 +26,10 @@ const T3_TIER_PNGS: Array[String] = [
 	"res://assets/sprites/blocks/fortress/fortress_kotatsu_tearoom_2x2_t3.png",
 ]
 const FONT_SHA: Dictionary = {
-	"assets/fonts/touhouark_kai_medium.ttf": "eee1dda7d1a8a2c947943c5615fbb94d6ec0756cc169a3806d11039795b46f59",
-	"assets/fonts/touhouark_serif_bold.otf": "feec784387176b690e6a80d164326b55a040c3cb6b613eeb730254e348f739b3",
-	"assets/fonts/touhouark_serif_regular.otf": "da24f5353b86200c68a3a2364f08345019aca31d1505496f0b84c07a80021cd8",
-	"assets/fonts/touhouark_serif_semibold.otf": "1b8a7751dc95869cd1abc1e5f9ddac3e01b833a591b4c6e049be75ba0752666c",
+	"assets/fonts/touhouark_kai_medium.ttf": "83373cc83978e0074ebc916c94ca2b8a76840f63cf39d38755c9e1268b5e0d63",
+	"assets/fonts/touhouark_serif_bold.otf": "98a76a383da5e5e98afa4b2b20f78bc270a7a873eb101423b4b62b791b301818",
+	"assets/fonts/touhouark_serif_regular.otf": "2b85426add557548488b57fcc9c71d4940d05f61bfda971fd992fd6c28c0adf2",
+	"assets/fonts/touhouark_serif_semibold.otf": "1337d6948206d6cb655c95c0d5ecc9719418b85edbc332988c0a295951eeeb08",
 }
 const FROZEN_SHA: Dictionary = {
 	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
@@ -105,8 +105,8 @@ func _test_assets_and_manifest() -> void:
 		_check(t2_tex != null and t2_tex.get_width() == 512 and t2_tex.get_height() == 512, "T2 PNG is exact 512x512: " + t2_path)
 		_check(FileAccess.get_sha256(t2_path) != FileAccess.get_sha256(t3_path), "T2 PNG hash differs from T3 PNG: " + t2_path)
 	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
-	_check((manifest.get("sprites", {}) as Dictionary).size() == 163, "art_manifest sprites remains 163")
-	_check((manifest.get("event_illustrations", {}) as Dictionary).size() == 301, "art_manifest event_illustrations remains 301")
+	_check((manifest.get("sprites", {}) as Dictionary).size() == 247, "art_manifest sprites == 247")
+	_check((manifest.get("event_illustrations", {}) as Dictionary).size() == 315, "art_manifest event_illustrations == 315")
 
 
 func _test_catalog_and_workshop_flag() -> void:

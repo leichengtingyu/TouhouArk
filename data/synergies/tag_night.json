@@ -1,0 +1,41 @@
+{
+  "id": "tag_night",
+  "name": "夜",
+  "match_type": "tag",
+  "tag": "night",
+  "night_only": true,
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "夜间雷暴跳闸率 −10% · 跳闸延时缓冲 +1.0s",
+      "modifiers": [
+        {
+          "stat_key": "power_surge_trip_chance",
+          "op": "ADD",
+          "value": -0.1
+        },
+        {
+          "stat_key": "power_trip_delay_seconds",
+          "op": "ADD",
+          "value": 1.0
+        }
+      ]
+    },
+    {
+      "count": 3,
+      "summary": "夜间雷暴跳闸率 −16% · 跳闸延时缓冲 +2.0s",
+      "modifiers": [
+        {
+          "stat_key": "power_surge_trip_chance",
+          "op": "ADD",
+          "value": -0.16
+        },
+        {
+          "stat_key": "power_trip_delay_seconds",
+          "op": "ADD",
+          "value": 2.0
+        }
+      ]
+    }
+  ]
+}

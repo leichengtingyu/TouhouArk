@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_star_sapphire",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「星星说，你们船底藏着一条会漏水的小路哦。」",
+      "body": "夜色刚落下来，一团柔和的星辉顺着船舷飘近。棕发少女抱着一只小小的星形罗盘，蓝色蝴蝶结在灯影里轻轻晃动：\n「我是斯塔·萨菲亚，光之三妖精里最会找东西的那个。我的星星告诉我，你们的船底有好几道细缝在偷偷冒水——让我上船吧，星光一照，哪里的水在漏、哪里的泵在偷懒，我全都看得清清楚楚！」",
+      "illustration_key": "evt_crew_star_sapphire_arrival",
+      "speaker_card_id": "star_sapphire",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 4
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 14
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "star_sapphire"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_star_sapphire"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_star_sapphire",
+          "label": "请她上船，船底的细缝正愁没人找",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -9 · 斯塔·萨菲亚登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 9
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -9
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "star_sapphire"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "斯塔把星形罗盘挂在舱顶，点点星光落在舱板上，几道不起眼的细缝立刻亮了起来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_star_sapphire",
+          "label": "先请她看一晚星图，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "斯塔在船头摊开星图，说等星星转到合适的位置再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_star_sapphire",
+          "label": "婉拒：妖精的恶作剧还是少惹为妙",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_star_sapphire",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

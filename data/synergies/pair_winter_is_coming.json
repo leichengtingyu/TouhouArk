@@ -1,0 +1,27 @@
+{
+  "id": "pair_winter_is_coming",
+  "name": "凛冬已至",
+  "match_type": "crew_pair",
+  "required_crew_ids": [
+    "cirno",
+    "letty_whiterock"
+  ],
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "破口进水 −4% · 黎明排水 +3 个百分点",
+      "modifiers": [
+        {
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.04
+        },
+        {
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.03
+        }
+      ]
+    }
+  ]
+}

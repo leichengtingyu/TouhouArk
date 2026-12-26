@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "chen_cat_paw_bell_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "橙才不怕水呢！……只是、只是脚湿了跑不快嘛。把铃铛挂这儿，舱里暖暖的，橙会跑得更快哦！",
+      "name": "猫爪铃铛灯",
+      "display_name": "猫爪铃铛灯",
+      "short_name": "猫爪铃",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "chen_cat_paw_bell_1x1",
+      "speed_multiplier": 1,
+      "color": "#C54B3F",
+      "description": "所在分舱船员移动 +10%（需橙在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "chen",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "crew",
+          "stat_key": "move_speed",
+          "op": "MULT",
+          "value": 0.1
+        }
+      ],
+      "note": "橙的猫爪铃铛灯：圆形纸灯作猫头造型，顶立一对尖猫耳，颈间红绳系一枚小铜铃，旁侧竖一支抬起的猫爪木拨杆，箱顶带绿叶纹饰，暖木雕花底座贴地，橙暖灯光，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。"
+    }
+  ]
+}

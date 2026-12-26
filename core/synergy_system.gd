@@ -123,8 +123,6 @@ func _valid(card: Dictionary) -> bool:
 				var pv: Variant = effect.get("priority")
 				if typeof(pv) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(pv)) or float(pv) != floorf(float(pv)):
 					return false
-			if card.get("scope", "ship") != "ship" and effect.stat_key != "inflow":
-				return false
 	return true
 
 
@@ -232,7 +230,8 @@ func rebuild(registry: CrewCardRegistry, ids: Array, flood: FloodSystem, physics
 			if not (eff_v is Dictionary):
 				continue
 			var sk: String = str((eff_v as Dictionary).get("stat_key", ""))
-			var cap_key: String = "%s:%s" % [b_scope, sk]
+			var cap_scope: String = b_scope if sk == "inflow" else "ship"
+			var cap_key: String = "%s:%s" % [cap_scope, sk]
 			if _capped_stats.has(cap_key) and not seen_cap_keys.has(cap_key):
 				seen_cap_keys[cap_key] = true
 				hit_caps.append((_capped_stats[cap_key] as Dictionary).duplicate(true))
@@ -248,18 +247,20 @@ func _apply(card: Dictionary, tier: Dictionary, physics: ShipPhysics, accum: Dic
 	_sources.append(source)
 	var scope: String = str(card.get("scope", "ship"))
 	for effect: Dictionary in tier.modifiers:
+		var stat_key_str: String = str(effect.stat_key)
+		var eff_scope: String = scope if stat_key_str == "inflow" else "ship"
 		var op_str: String = str(effect.op)
 		var op: int = ModifierStack.Op[op_str]
 		var priority: int = int(effect.get("priority", 0))
 		var val: float = float(effect.value)
-		var acc_key: String = "%s|%s|%s" % [scope, str(effect.stat_key), op_str]
+		var acc_key: String = "%s|%s|%s" % [eff_scope, stat_key_str, op_str]
 		if not accum.has(acc_key):
-			accum[acc_key] = {"scope": scope, "stat_key": str(effect.stat_key), "op": op_str, "raw_sum": 0.0}
+			accum[acc_key] = {"scope": eff_scope, "stat_key": stat_key_str, "op": op_str, "raw_sum": 0.0}
 		(accum[acc_key] as Dictionary)["raw_sum"] = float((accum[acc_key] as Dictionary)["raw_sum"]) + val
-		if scope == "ship":
-			_stack.set_modifier(source, effect.stat_key, op, val, -1.0, priority)
+		if eff_scope == "ship":
+			_stack.set_modifier(source, stat_key_str, op, val, -1.0, priority)
 		elif physics != null:
-			var rooms := physics.bottom if scope == "bottom" else physics.outer_edge_compartments
+			var rooms := physics.bottom if eff_scope == "bottom" else physics.outer_edge_compartments
 			for room in rooms:
 				_stack.set_modifier(source, FloodSystem.leak_inflow_rate_stat_key(room), op, val, -1.0, priority)
 				_stack.set_modifier(source, ShipPhysics.wave_key(room), op, val, -1.0, priority)

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "lyrica_prismriver_keyboard_lamp_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "哆来咪——手指动起来，漏洞就补起来啦！这盏琴灯放在这儿，修东西的节奏根本停不下来哦！",
+      "name": "彩键琴灯箱",
+      "display_name": "彩键琴灯箱",
+      "short_name": "琴键灯",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "lyrica_prismriver_keyboard_lamp_1x1",
+      "speed_multiplier": 1,
+      "color": "#BE4C41",
+      "description": "所在分舱破洞进水 -10%（需莉莉卡·普莉兹姆利巴在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "lyrica_prismriver",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.1
+        }
+      ],
+      "note": "莉莉卡·普莉兹姆利巴的彩键琴灯箱：小型立式键盘木灯箱，正面一排象牙白键与黑键，键缝间透出暖光，箱顶饰一枚绿色星星与朱红蝴蝶结，四只短木脚贴地，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。"
+    }
+  ]
+}

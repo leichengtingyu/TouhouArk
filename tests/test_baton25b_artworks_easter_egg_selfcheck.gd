@@ -132,8 +132,8 @@ func _run() -> void:
 			printerr("FROZEN SHA MISMATCH: ", rel, " got=", actual)
 			sha_ok = false
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
-	_check("8 个未解冻核心文件 SHA256 零漂移且 art_manifest sprites 保持 163",
-		sha_ok and (manifest.get("sprites", {}) as Dictionary).size() == 163)
+	_check("8 个未解冻核心文件 SHA256 零漂移且 art_manifest sprites=247",
+		sha_ok and (manifest.get("sprites", {}) as Dictionary).size() == 247)
 
 	# 5. 4 套字库对全部 artwork_cards.json 汉字零缺字
 	var art_text := FileAccess.get_file_as_string("res://data/artworks/artwork_cards.json")

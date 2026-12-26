@@ -283,11 +283,11 @@ func _group_v() -> void:
 	var reg := EventCardRegistry.new()
 	_check(reg.load_from_file() and reg.get_last_load_errors().is_empty(), "V1 全量事件注册 0 错误")
 	# 25d 授权同步：合入 25a/25c 后事件包 218 / 事件卡 319。
-	_check(reg.get_loaded_files().size() == 218 and reg.get_card_count() == 319, "V1 事件包 218 / 319 卡")
+	_check(reg.get_loaded_files().size() == 232 and reg.get_card_count() == 333, "V1 事件包 232 / 333 卡")
 	_check(reg.get_cards_by_pool("gallery_visit").size() == 11, "V1 访客池仍 11 卡")
 	var non_g_files: Array[String] = []
 	_collect_files("res://data/events", ".json", non_g_files)
-	_check(non_g_files.size() == 218, "V1 磁盘事件 JSON 共 218 个")
+	_check(non_g_files.size() == 232, "V1 磁盘事件 JSON 共 232 个")
 	var max_lines: int = 0
 	for p: String in non_g_files:
 		var lns: int = FileAccess.get_file_as_string(p).split("\n").size()
@@ -845,7 +845,11 @@ func _group_n() -> void:
 		await get_tree().process_frame
 	nav._layout_captain_choices()
 	await get_tree().process_frame
-	_check(nav._captain_options.columns == 7 and nav._captain_options.get_combined_minimum_size().y <= nav._captain_scroll.size.y + 1.0, "N 1280x720 船长网格保持 7 列无垂直滚动")
+	_check(nav._captain_options.columns == 7
+		and nav._captain_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
+		and nav._captain_scroll.vertical_scroll_mode in [ScrollContainer.SCROLL_MODE_AUTO, ScrollContainer.SCROLL_MODE_SHOW_ALWAYS, ScrollContainer.SCROLL_MODE_RESERVE]
+		and vp_contains(nav._captain_scroll),
+		"N 1280x720 船长网格保持 7 列且滚动区在视口内")
 	_check(vp_contains(nav._difficulty_row) and vp_contains(nav._prep_preview), "N 1280x720 难度区与预览在视口内")
 	get_window().size = Vector2i(768, 640)
 	for _f2: int in range(2):
@@ -1211,7 +1215,7 @@ func _group_r() -> void:
 	_collect_files("res://data/events", ".json", ev_jsons)
 	for jp: String in ev_jsons:
 		total_need_tags += rx.search_all(FileAccess.get_file_as_string(jp)).size()
-	_check(total_need_tags == 34, "R6 全库 [需...] 提示严格维持 34 条（实测 %d）" % total_need_tags)
+	_check(total_need_tags == 48, "R6 全库 [需...] 提示严格维持 48 条（实测 %d）" % total_need_tags)
 
 	var expected_sha: Dictionary = {
 		"data/artworks/artwork_cards.json": "e84bca3eb7fb31899d1f8e7af5b5c32c8c7be33af9d521a1bedcf19181059fcb",
@@ -1441,7 +1445,7 @@ func _group_c() -> void:
 		var evo_summary: String = str(spec.get("evolution_summary", "")).strip_edges()
 		if evo_summary != "" and not tip.contains(evo_summary):
 			evo_order_ok = false
-	_check(evo_checked == 21 and evo_all_ok, "C 全部 21 名角色进化设施集合与 CrewForms 现役有效口径逐一相等")
+	_check(evo_checked == 35 and evo_all_ok, "C 全部 35 名角色进化设施集合与 CrewForms 现役有效口径逐一相等")
 	_check(evo_order_ok, "C 21 名角色悬停均前置「进化条件：建成 X 即自动觉醒进化」+ 设施名 + 效果")
 
 	var nav = NavigationScript.new()
@@ -1525,7 +1529,7 @@ func _group_c() -> void:
 	var loaded_manifest: int = lib.load_from_manifest()
 	_check(loaded_manifest > 0, "C12 CrewArtLibrary 加载清单与域级立绘就绪")
 	var crew_entries: Array = CardLoader.load_card_entries("res://data/crew").get("cards", []) as Array
-	_check(crew_entries.size() == 21, "C12 数据目录共 21 张角色卡")
+	_check(crew_entries.size() == 35, "C12 数据目录共 35 张角色卡")
 	var feet_ref := Vector2(320.0, 256.0)
 	var cells_h: int = 0
 	var comp_ok_all: bool = true
@@ -1622,7 +1626,7 @@ func _group_c() -> void:
 					"after_h": snappedf(rendered_h, 0.01),
 					"comp": snappedf(comp, 0.0001),
 				}
-	_check(cells_h == 105, "C12 21 角色 × 5 姿势共 105 个运行时解析动作帧全部命中")
+	_check(cells_h == 175, "C12 35 角色 × 5 姿势共 175 个运行时解析动作帧全部命中")
 	_check(comp_ok_all, "C12 全部动作帧补偿倍率受限在 [1.0, 1.20] 且核心指标有效")
 	_check(foot_ok_all and idle_exact, "C12 105 帧脚底中心贴地一致且 idle 缩放与旧基线逐值相等")
 	_check(high_ratio_exact and named_high_ratio_seen.size() == named_high_ratio_keys.size(), "C12 全部 h_ratio>=0.88 帧（含 reimu_hammer/bail/panic 与 nitori_walk/work/bail）补偿严格等于 1.0")

@@ -105,7 +105,7 @@ func _test_build_bar_and_legacy_save() -> void:
 	_check(hud.get_special_furniture_button(&"cirno_fumo_icemaker_2x4") != null, "BAKA icemaker present in build bar")
 
 	var forms: Dictionary = crew.forms.cards
-	_check(forms.size() == 21, "21 evolution cards loaded")
+	_check(forms.size() == 35, "35 evolution cards loaded")
 	var duplicate_count: int = 0
 	for card_id: StringName in forms:
 		var visible_ids: Array[StringName] = []
@@ -272,7 +272,7 @@ func _test_captain_gallery_personal_effects() -> void:
 	await get_tree().process_frame
 	var registry: CrewCardRegistry = game.get("_crew").get_registry()
 	var cards: Array = registry.get_playable_captain_cards()
-	_check(cards.size() == 21, "21 playable captain cards")
+	_check(cards.size() == 35, "35 playable captain cards")
 	var empty_effect: int = 0
 	for card: Dictionary in cards:
 		nav._choose_captain(card.id)
@@ -286,11 +286,15 @@ func _test_captain_gallery_personal_effects() -> void:
 		if effect_text.is_empty():
 			empty_effect += 1
 			printerr("empty personal effect for ", card.id, " preview=", preview_text)
-	_check(empty_effect == 0, "all 21 captains show non-empty personal effect text")
+	_check(empty_effect == 0, "all 35 captains show non-empty personal effect text")
 	var scroll: ScrollContainer = nav._captain_scroll
 	var grid: GridContainer = nav._captain_options
 	var vp1280 := get_viewport().get_visible_rect()
-	_check(grid.get_combined_minimum_size().y <= scroll.size.y + 1.0, "1280x720 captain grid fits without vertical scrollbar")
+	_check(grid.columns == 7
+		and scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
+		and scroll.vertical_scroll_mode in [ScrollContainer.SCROLL_MODE_AUTO, ScrollContainer.SCROLL_MODE_SHOW_ALWAYS, ScrollContainer.SCROLL_MODE_RESERVE]
+		and vp1280.encloses(scroll.get_global_rect()),
+		"1280x720 captain grid uses 7 columns and scrolls inside viewport (35 cards / 5 rows)")
 	_check(vp1280.encloses(nav._prep_preview.get_global_rect()) and vp1280.encloses(nav._difficulty_row.get_global_rect()), "1280x720 preview and difficulty stay in viewport")
 	get_window().size = Vector2i(768, 640)
 	await get_tree().process_frame

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "luna_child_moon_bell_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "嘘——月亮出来的时候，连水滴都会放轻脚步。把这盏铃灯放在这儿，漏水声就吵不到大家啦。",
+      "name": "月牙静音铃灯",
+      "display_name": "月牙静音铃灯",
+      "short_name": "月铃",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "luna_child_moon_bell_1x1",
+      "speed_multiplier": 1,
+      "color": "#42322E",
+      "description": "所在分舱破洞进水 -12%（需露娜·切路德在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "luna_child",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.12
+        }
+      ],
+      "note": "露娜·切路德的月牙静音铃灯：深木弯框托着一弯淡金月牙形纸灯，月牙下以红绳垂挂三枚小银铃，乳白鼓形圆座带短脚贴地，灯心透出柔和暖光，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。"
+    }
+  ]
+}

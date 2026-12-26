@@ -76,19 +76,19 @@ func _test_core_registries_and_pck_helpers() -> void:
 	var crew_reg := CrewCardRegistry.new()
 	var crew_ok: bool = crew_reg.load_from_file()
 	var crew_count: int = crew_reg.get_card_count()
-	_check(crew_ok and crew_count == 21,
-		"21 crew cards loaded", "count=%d" % crew_count)
+	_check(crew_ok and crew_count == 35,
+		"35 crew cards loaded", "count=%d" % crew_count)
 
 	var events_res: Dictionary = CardLoader.load_card_entries("res://data/events")
 	var event_cards: Array = events_res.get("cards", [])
 	# 25d 授权同步：合入 25a/25b/25c 后 319 事件 / 133 名作（130 基础）。
-	_check((events_res.get("errors", []) as Array).is_empty() and event_cards.size() == 319,
-		"319 event cards loaded with 0 errors",
+	_check((events_res.get("errors", []) as Array).is_empty() and event_cards.size() == 333,
+		"333 event cards loaded with 0 errors",
 		"count=%d errors=%d" % [event_cards.size(), (events_res.get("errors", []) as Array).size()])
 
 	var syn := SynergySystem.new()
-	_check(syn.load_cards() and syn.cards.size() == 27,
-		"27 synergy cards loaded", "count=%d" % syn.cards.size())
+	_check(syn.load_cards() and syn.cards.size() == 47,
+		"47 synergy cards loaded", "count=%d" % syn.cards.size())
 
 	var art_reg := ArtworkCardRegistry.new()
 	var art_ok: bool = art_reg.load_from_file()

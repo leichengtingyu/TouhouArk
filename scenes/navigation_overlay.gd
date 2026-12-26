@@ -831,7 +831,7 @@ func _layout_captain_choices() -> void:
 			continue
 		visible_box_rows += 1
 		if box_child == _prep_preview:
-			fixed_height += PREVIEW_RESERVE_HEIGHT
+			fixed_height += maxf(PREVIEW_RESERVE_HEIGHT, box_child.get_combined_minimum_size().y)
 		else:
 			fixed_height += box_child.get_combined_minimum_size().y
 	var picker_fixed: float = 0.0
@@ -847,9 +847,12 @@ func _layout_captain_choices() -> void:
 	var picker_sep: float = float(_captain_picker.get_theme_constant("separation"))
 	var box_sep: float = float(_box.get_theme_constant("separation"))
 	var margins: float = float(_content_host.get_theme_constant("margin_top") + _content_host.get_theme_constant("margin_bottom"))
+	var frame_sb: StyleBox = _modal_frame.get_theme_stylebox("panel")
+	if frame_sb != null:
+		margins += frame_sb.get_margin(SIDE_TOP) + frame_sb.get_margin(SIDE_BOTTOM)
 	var separators: int = visible_box_rows + maxi(picker_visible_rows, 0)
 	var other_height: float = fixed_height + picker_fixed + float(picker_visible_rows) * picker_sep + float(separators) * box_sep
-	var max_height := maxf(CAPTAIN_CARD_SIZE.y, view_size.y - margins - other_height)
+	var max_height := maxf(CAPTAIN_CARD_SIZE.y, view_size.y - margins - other_height - 4.0)
 	_captain_scroll.custom_minimum_size = Vector2(
 		columns * stride - CAPTAIN_CARD_GAP + scrollbar_width,
 		clampf(target_height, CAPTAIN_CARD_SIZE.y, max_height))

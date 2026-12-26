@@ -1042,7 +1042,7 @@ func _test_a_group() -> void:
 	var total_need: int = 0
 	for jp2: String in ev_jsons:
 		total_need += need_rx.search_all(FileAccess.get_file_as_string(jp2)).size()
-	check("A4 全库 [需...] 提示严格维持 34 条", total_need == 34)
+	check("A4 全库 [需...] 提示严格维持 48 条（34 + 14 新登船卡）", total_need == 48)
 
 	var leaks: Array[String] = []
 	var prod_gd: Array[String] = []

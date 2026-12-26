@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "luna_child",
+      "signature_evolution": {
+        "required_block_id": "luna_child_moon_bell_1x1",
+        "evolution_name": "月影无声大静谧",
+        "evolution_summary": "月牙静音铃灯把月光化成一层静音结界：连修每层 +6%（最多 3 层 / 16 秒），所在分舱破洞进水由 -10% 加深到 -18%。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "repair_streak_haste",
+            "bonus_per_stack": 0.06,
+            "max_stacks": 3,
+            "decay_sec": 16
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.18
+          }
+        ]
+      }
+    }
+  ]
+}

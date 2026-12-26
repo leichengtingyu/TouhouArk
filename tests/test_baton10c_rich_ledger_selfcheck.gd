@@ -104,16 +104,16 @@ func _test_all_need_brackets_in_events() -> void:
 	var hints: Array[String] = []
 	var bodies: Array[String] = []
 	_collect_event_hints("res://data/events", hints, bodies)
-	check(hints.size() == 34, "found exact 34 event effect_hints with [需", "actual=%d" % hints.size())
+	check(hints.size() == 48, "found exact 48 event effect_hints with [需", "actual=%d" % hints.size())
 	var bad: int = 0
 	for h: String in hints:
 		var bb: String = UkiyoRichLabel.format_semantic_bbcode(h, &"dark")
 		if not UkiyoRichLabel.validate_bbcode_tags(bb) or UkiyoRichLabel.to_visible_text(bb) != h:
 			bad += 1
 			print("BAD HINT: ", h, " => ", bb)
-	check(bad == 0, "all 34 [需...] hints preserve visible text with valid BBCode", "bad=%d" % bad)
+	check(bad == 0, "all 48 [需...] hints preserve visible text with valid BBCode", "bad=%d" % bad)
 	# 25d 授权同步：合入 25a/25c 后事件卡总数 319。
-	check(bodies.size() == 319, "found exact 319 event bodies", "actual=%d" % bodies.size())
+	check(bodies.size() == 333, "found exact 333 event bodies", "actual=%d" % bodies.size())
 
 
 func _test_event_body_untouched() -> void:
@@ -150,7 +150,7 @@ func _test_event_body_untouched() -> void:
 			dialog.hide_modal()
 		else:
 			events.close_modal_without_option()
-	check(checked_bodies == all_cards.size() and all_cards.size() == 319, "all 319 event bodies untouched by BBCode", "checked=%d total=%d recruit_suffix=%d" % [checked_bodies, all_cards.size(), recruit_suffix_count])
+	check(checked_bodies == all_cards.size() and all_cards.size() == 333, "all 333 event bodies untouched by BBCode", "checked=%d total=%d recruit_suffix=%d" % [checked_bodies, all_cards.size(), recruit_suffix_count])
 	game.free()
 
 
@@ -285,10 +285,12 @@ func _test_prep_page_synergies_match_system() -> void:
 	var registry: CrewCardRegistry = game._crew.get_registry()
 	var syn: SynergySystem = game._crew.synergies
 	var cards: Array = registry.get_playable_captain_cards()
-	check(cards.size() == 21, "prep page checks all 21 playable captains", "actual=%d" % cards.size())
-	check(nav._captain_options.get_combined_minimum_size().y <= nav._captain_scroll.size.y + 1.0,
-		"1280x720 captain grid fits without vertical scrollbar",
-		"content=%.1f scroll=%.1f" % [nav._captain_options.get_combined_minimum_size().y, nav._captain_scroll.size.y])
+	check(cards.size() == 35, "prep page checks all 35 playable captains", "actual=%d" % cards.size())
+	check(nav._captain_scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
+		and nav._captain_scroll.vertical_scroll_mode in [ScrollContainer.SCROLL_MODE_AUTO, ScrollContainer.SCROLL_MODE_SHOW_ALWAYS, ScrollContainer.SCROLL_MODE_RESERVE]
+		and nav._captain_options.columns == 7,
+		"1280x720 captain grid uses 7 columns with vertical scroll enabled",
+		"cols=%d hmode=%d vmode=%d content=%.1f scroll=%.1f" % [nav._captain_options.columns, nav._captain_scroll.horizontal_scroll_mode, nav._captain_scroll.vertical_scroll_mode, nav._captain_options.get_combined_minimum_size().y, nav._captain_scroll.size.y])
 
 	var mismatch_count: int = 0
 	var reisen_ok: bool = false

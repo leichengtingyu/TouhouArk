@@ -1,0 +1,52 @@
+{
+  "id": "merlin_prismriver",
+  "name": "梅露兰·普莉兹姆利巴",
+  "short_tag": "梅",
+  "title": "骚灵三姐妹的次女",
+  "role_summary": "高音号手·危急号令",
+  "tags": [
+    "prismriver",
+    "perfect_cherry_blossom",
+    "sun_clamor"
+  ],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#BBBAD7",
+    "accent": "#D5A3AF"
+  },
+  "art_key": "merlin_prismriver",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.1,
+    "repair_rate_mult": 1.04,
+    "bail_rate_mult": 1.18,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 18,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "crisis_surge",
+      "repair_speed_mult": 1.14,
+      "bail_speed_mult": 1.26,
+      "flood_ratio_threshold": 0.55,
+      "trigger_on_capsize_crisis": true
+    },
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "pump_efficiency",
+      "op": "MULT",
+      "value": 0.08
+    }
+  ],
+  "playable_captain": true,
+  "sprite_default_facing": "right"
+}

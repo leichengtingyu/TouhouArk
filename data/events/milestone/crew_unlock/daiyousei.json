@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_daiyousei",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「湖面的雾要散了……请问，可以让我上船躲一躲吗？」",
+      "body": "清晨的湖雾里，一片巨大的荷叶顺着水波漂到船边。绿发少女收拢半透明的翅膀，怀里抱着一只盛满露水的小竹篮，篮沿还挂着几颗亮晶晶的水珠：\n「我是大妖精，住在雾之湖。湖水一涨，好多小妖精就找不到落脚的地方了……你们船上要是缺人清理积水，我可以帮忙！荷叶能接住漏进来的水，水泵我也知道怎么让它转得顺顺的。」",
+      "illustration_key": "evt_crew_daiyousei_arrival",
+      "speaker_card_id": "daiyousei",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 3
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 12
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "daiyousei"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_daiyousei"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_daiyousei",
+          "label": "请她上船，舱里的积水正需要人照看",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -9 · 大妖精登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 9
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -9
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "daiyousei"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "大妖精把竹篮里的露珠倒进海里，又在大舱角落撑开一片荷叶，水滴顺着叶脉乖乖滑走。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_daiyousei",
+          "label": "先让她把雾里的同伴安顿好，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "大妖精把荷叶渡给了一只迷路的小妖精，自己坐在船边，说等雾散了再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_daiyousei",
+          "label": "婉拒：船上的水已够多，不想再添湿气",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_daiyousei",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

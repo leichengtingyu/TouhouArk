@@ -1,0 +1,56 @@
+{
+  "id": "tag_baka_squad",
+  "name": "笨蛋军团",
+  "match_type": "tag",
+  "tag": "baka_squad",
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "船体闪避 +3% · 移速 +2%",
+      "modifiers": [
+        {
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.03
+        },
+        {
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.02
+        }
+      ]
+    },
+    {
+      "count": 3,
+      "summary": "船体闪避 +5% · 移速 +3%",
+      "modifiers": [
+        {
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.05
+        },
+        {
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.03
+        }
+      ]
+    },
+    {
+      "count": 4,
+      "summary": "船体闪避 +8% · 移速 +5%",
+      "modifiers": [
+        {
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.08
+        },
+        {
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.05
+        }
+      ]
+    }
+  ]
+}

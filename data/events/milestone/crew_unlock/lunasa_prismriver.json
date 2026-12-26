@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_lunasa_prismriver",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「……能让我上船吗？我的琴声，可以让水声安静一点。」",
+      "body": "夜色里传来低沉的提琴声，一艘小船载着三位少女靠近船舷。走在最前面的金发少女放下琴弓，声音像琴弦一样轻：\n「我是露娜萨·普莉兹姆利巴，骚灵三姐妹的长女。船上的水声太吵了……让我上船拉一段吧。低音落下去的时候，漏水的缝隙会收紧，电路也不会轻易跳闸。两位妹妹就在后面，她们也各有各的本事。」",
+      "illustration_key": "evt_crew_lunasa_prismriver_arrival",
+      "speaker_card_id": "lunasa_prismriver",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 7
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 18
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "lunasa_prismriver"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_lunasa_prismriver"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_lunasa_prismriver",
+          "label": "请她上船，琴声或许能镇住漏水的喧嚣",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 露娜萨·普莉兹姆利巴登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "lunasa_prismriver"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "露娜萨把琴弓搭上琴弦，低沉的旋律在舱里漾开，水声渐轻，配电箱的嗡鸣也稳了下来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_lunasa_prismriver",
+          "label": "先请三姐妹喝杯茶，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "露娜萨抱着琴盒坐在船边，说等调好音再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_lunasa_prismriver",
+          "label": "婉拒：夜里听这种曲子，总怕招来什么",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_lunasa_prismriver",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

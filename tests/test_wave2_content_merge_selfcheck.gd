@@ -83,8 +83,8 @@ func _captains() -> void:
 	var captain_view: Node = game.get_children().filter(func(child: Node) -> bool: return child.has_method("_resolve_pose")).front()
 	var cards := crew.get_registry().get_playable_captain_cards()
 	var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
-	_check(viewport.size == Vector2(1280, 720) and cards.size() == 21 and crew.forms.cards.size() == 21
-		and nav._captain_options.get_child_count() == 21, "21 crew, evolutions and captain choices at 1280×720")
+	_check(viewport.size == Vector2(1280, 720) and cards.size() == 35 and crew.forms.cards.size() == 35
+		and nav._captain_options.get_child_count() == 35, "35 crew, evolutions and captain choices at 1280×720")
 	_check(viewport.encloses(picker.get_global_rect()) and viewport.encloses(standard.get_global_rect())
 		and viewport.encloses(endless.get_global_rect()) and back != null and viewport.encloses(back.get_global_rect())
 		and picker.get_global_rect().end.y <= standard.get_global_rect().position.y, "title actions clear of the captain grid")
@@ -106,12 +106,14 @@ func _captains() -> void:
 			"captain portrait, name and tags " + str(card.id))
 		var name_font := name_lbl.get_theme_font("font") if name_lbl != null else button.get_theme_font("font")
 		var name_font_size := name_lbl.get_theme_font_size("font_size") if name_lbl != null else button.get_theme_font_size("font_size")
-		_check(picker.get_global_rect().encloses(rect) and viewport.encloses(rect)
-			and rects.all(func(other: Rect2) -> bool: return not other.intersects(rect))
+		var grid_rect := Rect2(Vector2.ZERO, nav._captain_options.size)
+		var local_rect := Rect2(button.position, button.size)
+		_check(grid_rect.encloses(local_rect) and viewport.encloses(picker.get_global_rect())
+			and rects.all(func(other: Rect2) -> bool: return not other.intersects(local_rect))
 			and name_lbl != null
 			and name_font.get_string_size(name_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_font_size).x < rect.size.x - 8,
 			"captain rectangle and text fit " + str(card.id))
-		rects.append(rect)
+		rects.append(local_rect)
 		_check(crew.forms.cards.has(card.id), "evolution loaded " + str(card.id))
 		var pose_keys := {}
 		for pose in ["idle", "run", "hammer", "panic", "bail"]:
@@ -149,7 +151,7 @@ func _events() -> void:
 	var used := {}
 	var ids := {}
 	_check(entries.errors.is_empty() and registry.get_last_load_errors().is_empty()
-		and entries.cards.size() == 27 + 65 + 7 + 125 + 11 + 4 + 80 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival + 125 Baton 7B + 11 gallery visit + 4 Baton 25a + 80 Baton 25c events, zero loader errors")
+		and entries.cards.size() == 27 + 65 + 7 + 125 + 11 + 4 + 80 + 14 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival + 125 Baton 7B + 11 gallery visit + 4 Baton 25a + 80 Baton 25c events, zero loader errors")
 	for raw: Dictionary in entries.cards:
 		var data := registry.get_card(StringName(raw.id))
 		var key: String = raw.illustration_key
@@ -167,7 +169,7 @@ func _events() -> void:
 			var vtex: Texture2D = load(vpath) as Texture2D if ResourceLoader.exists(vpath, "Texture2D") else null
 			_check(vpath != "" and manifest.event_illustrations.get(vk, "") == vpath and vtex != null and vtex.get_size() == Vector2(800, 450), "variant illustration resolves at 800×450 " + vk)
 		ids[raw.id] = true
-	_check(index.size() == 301 and index.keys().all(func(key: String) -> bool: return used.has(key))
+	_check(index.size() == 315 and index.keys().all(func(key: String) -> bool: return used.has(key))
 		and modal.get_illustration_duplicates().is_empty(), "301 used event illustrations, no orphan or duplicate key")
 	var image_files: Array[String] = []
 	EventModal._collect_image_files_recursive("res://assets/sprites/events", "", image_files)
@@ -225,7 +227,7 @@ func _traits_and_synergies() -> void:
 	_check(is_equal_approx(CrewTraits.work_rate(surge, cell, flood, &"repair", 1.0), 1.0), "Seija surge clears")
 	var synergy := SynergySystem.new()
 	var stack := flood.get_stat_modifier_stack()
-	_check(synergy.load_cards() and synergy.cards.size() == 27, "27 synergy cards load")
+	_check(synergy.load_cards() and synergy.cards.size() == 47, "47 synergy cards load")
 	for id: String in PAIRS:
 		var source := StringName("synergy:" + id)
 		var members: Array = PAIRS[id][0]
@@ -417,7 +419,7 @@ func _furniture_art_audit() -> void:
 	var signatures := CardLoader.load_card_entries(BlockCatalog.SIGNATURE_DIR)
 	var general := CardLoader.load_card_entries(BlockCatalog.GENERAL_DIR)
 	var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
-	_check(signatures.errors.is_empty() and general.errors.is_empty() and signatures.cards.size() == 21
+	_check(signatures.errors.is_empty() and general.errors.is_empty() and signatures.cards.size() == 35
 		and general.cards.size() == 7, "audit all twenty-one signature and seven general furniture cards")
 	game._economy.add_scrap(500, ScrapEconomy.REASON_EVENT)
 	game._economy.add_spirit_jade(30, ScrapEconomy.REASON_EVENT)

@@ -15,10 +15,10 @@ const FROZEN_SHA: Dictionary = {
 	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
 }
 const FONT_SHA: Dictionary = {
-	"touhouark_kai_medium.ttf": "eee1dda7d1a8a2c947943c5615fbb94d6ec0756cc169a3806d11039795b46f59",
-	"touhouark_serif_regular.otf": "da24f5353b86200c68a3a2364f08345019aca31d1505496f0b84c07a80021cd8",
-	"touhouark_serif_semibold.otf": "1b8a7751dc95869cd1abc1e5f9ddac3e01b833a591b4c6e049be75ba0752666c",
-	"touhouark_serif_bold.otf": "feec784387176b690e6a80d164326b55a040c3cb6b613eeb730254e348f739b3",
+	"touhouark_kai_medium.ttf": "83373cc83978e0074ebc916c94ca2b8a76840f63cf39d38755c9e1268b5e0d63",
+	"touhouark_serif_regular.otf": "2b85426add557548488b57fcc9c71d4940d05f61bfda971fd992fd6c28c0adf2",
+	"touhouark_serif_semibold.otf": "1337d6948206d6cb655c95c0d5ecc9719418b85edbc332988c0a295951eeeb08",
+	"touhouark_serif_bold.otf": "98a76a383da5e5e98afa4b2b20f78bc270a7a873eb101423b4b62b791b301818",
 }
 
 var _passed: int = 0
@@ -66,9 +66,9 @@ func _run() -> void:
 
 	# 2. art_manifest sprites=163 且 event_illustrations=301
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
-	_check("art_manifest.json 精灵契约保持 163 且 event_illustrations 扩至 301",
-		(manifest.get("sprites", {}) as Dictionary).size() == 163
-		and (manifest.get("event_illustrations", {}) as Dictionary).size() == 301)
+	_check("art_manifest.json sprites=247 且 event_illustrations=315",
+		(manifest.get("sprites", {}) as Dictionary).size() == 247
+		and (manifest.get("event_illustrations", {}) as Dictionary).size() == 315)
 
 	# 3. 80 张双人探查卡全部加载、无重名、不泄漏进 day_start / salvage
 	var ev_reg := EventCardRegistry.new()
@@ -166,7 +166,7 @@ func _run() -> void:
 				printerr("FONT MISSING: ", fn, " ch=", char(cp))
 				font_ok = false
 				break
-	_check("4 套字库（2744 码点）对全部 80 张双人探查文案 FontFile.has_char 零缺字", font_ok)
+	_check("4 套字库（2772 码点）对全部 80 张双人探查文案 FontFile.has_char 零缺字", font_ok)
 
 	print("BATON25C SUMMARY: passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)

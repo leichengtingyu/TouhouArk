@@ -86,7 +86,7 @@ func _run() -> void:
 func _test_character_facing() -> void:
 	print("[rc1.1 21 crew facing survey + Remilia flip]")
 	var registry := CrewCardRegistry.new()
-	_check(registry.load_from_file() and registry.get_card_count() == 21, "21 crew cards loaded")
+	_check(registry.load_from_file() and registry.get_card_count() == 35, "35 crew cards loaded")
 	var left_expected := 0
 	var fields_ok := true
 	for card: Dictionary in registry.get_all_cards():
@@ -216,7 +216,7 @@ func _test_long_names() -> void:
 		if lbl.clip_text or lbl.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS or w > btn.custom_minimum_size.x - 8.0:
 			picker_ok = false
 			picker_bad.append("%s(w=%.1f,card=%.1f)" % [lbl.text, w, btn.custom_minimum_size.x])
-	_check(picker_names.size() == 21, "picker renders 21 name labels (got %d)" % picker_names.size())
+	_check(picker_names.size() == 35, "picker renders 35 name labels (got %d)" % picker_names.size())
 	for card: Dictionary in all_cards:
 		_check(picker_names.has(str(card.name)), "picker shows full name: " + str(card.name))
 	_check(picker_ok, "all 21 picker names fit without clipping %s" % str(picker_bad.slice(0, 4)))
@@ -720,7 +720,7 @@ func _scan_player_texts(scope: String, texts: PackedStringArray) -> int:
 func _test_player_text_and_reimu_copy() -> void:
 	print("[rc1.9 player-facing text leak scan + Reimu three-surface copy]")
 	var registry := CrewCardRegistry.new()
-	_check(registry.load_from_file() and registry.get_card_count() == 21, "21 crew cards loaded for text scan")
+	_check(registry.load_from_file() and registry.get_card_count() == 35, "35 crew cards loaded for text scan")
 	var game: Node = _spawn_game(5901, true, &"marisa")
 	var crew: CrewSystem = game.get("_crew") as CrewSystem
 	var hud: SandboxHud = game.get("_hud") as SandboxHud
@@ -745,7 +745,7 @@ func _test_player_text_and_reimu_copy() -> void:
 
 	# 27 张羁绊：名称、档位摘要、数值修饰器与悬停生成行。
 	var synergy_sys := SynergySystem.new()
-	_check(synergy_sys.load_cards() and synergy_sys.cards.size() == 27, "27 synergy cards loaded for text scan")
+	_check(synergy_sys.load_cards() and synergy_sys.cards.size() == 47, "47 synergy cards loaded for text scan")
 	var synergy_texts := PackedStringArray()
 	for card: Dictionary in synergy_sys.cards:
 		synergy_texts.append(str(card.get("name", "")))
@@ -796,7 +796,7 @@ func _test_player_text_and_reimu_copy() -> void:
 	var ev_reg := EventCardRegistry.new()
 	var ev_ok: bool = ev_reg.load_from_file()
 	# 25d 授权同步：合入 25a/25c 后事件卡总数 319。
-	_check(ev_ok and ev_reg.get_card_count() == 319, "319 event cards loaded for text scan (got %d)" % ev_reg.get_card_count())
+	_check(ev_ok and ev_reg.get_card_count() == 333, "333 event cards loaded for text scan (got %d)" % ev_reg.get_card_count())
 	var event_texts := PackedStringArray()
 	var event_cards: Array[Dictionary] = ev_reg.get_all_cards()
 	for card: Dictionary in event_cards:

@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_mystia",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「夜里的船，要不要听一首安神的歌？」",
+      "body": "夜色沉下来后，一阵清亮的歌声顺着海风飘到甲板上。粉发少女撑着竹竿，把自己的小木船稳稳靠在船舷边，船头挂着的纸灯随着歌声轻轻摇晃：\n「我是米斯蒂娅·萝蕾拉，夜里唱歌的夜雀。见你们的船灯一直亮着，大家却都愁眉苦脸的——让我上船吧？恐慌的时候听我唱两句，手就不抖了；抽水泵跟着节拍转，也会更卖力哦。」",
+      "illustration_key": "evt_crew_mystia_arrival",
+      "speaker_card_id": "mystia",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 5
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 16
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "mystia"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_mystia"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_mystia",
+          "label": "请她上船，夜里正需要一首安神曲",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 米斯蒂娅·萝蕾拉登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "mystia"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "米斯蒂娅的歌声在小舱里轻轻回荡，船员们舀水的动作不知不觉跟上了节拍。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_mystia",
+          "label": "先请她喝杯热茶，改日再听歌",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "米斯蒂娅坐在船头哼着不成调的小曲，说等嗓子润开了再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_mystia",
+          "label": "婉拒：夜里的歌声，听着总让人心里发毛",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_mystia",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

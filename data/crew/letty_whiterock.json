@@ -1,0 +1,50 @@
+{
+  "id": "letty_whiterock",
+  "name": "蕾蒂·霍瓦特洛克",
+  "short_tag": "冬",
+  "title": "冬日的雪女",
+  "role_summary": "凛冬霜息·冻水缓漏",
+  "tags": [
+    "water_affinity",
+    "perfect_cherry_blossom",
+    "four_seasons"
+  ],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#B0A4C2",
+    "accent": "#4A549D"
+  },
+  "art_key": "letty_whiterock",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.0,
+    "repair_rate_mult": 1.12,
+    "bail_rate_mult": 1.04,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 18,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "dry_work_bonus",
+      "max_water_pct": 24,
+      "repair_speed_bonus": 0.26
+    },
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "leak_inflow_rate",
+      "op": "MULT",
+      "value": -0.1
+    }
+  ],
+  "playable_captain": true,
+  "sprite_default_facing": "right"
+}

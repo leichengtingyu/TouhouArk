@@ -26,10 +26,10 @@ const FROZEN_SHA: Dictionary = {
 }
 
 const FONT_SHA: Dictionary = {
-	"assets/fonts/touhouark_kai_medium.ttf": "eee1dda7d1a8a2c947943c5615fbb94d6ec0756cc169a3806d11039795b46f59",
-	"assets/fonts/touhouark_serif_bold.otf": "feec784387176b690e6a80d164326b55a040c3cb6b613eeb730254e348f739b3",
-	"assets/fonts/touhouark_serif_regular.otf": "da24f5353b86200c68a3a2364f08345019aca31d1505496f0b84c07a80021cd8",
-	"assets/fonts/touhouark_serif_semibold.otf": "1b8a7751dc95869cd1abc1e5f9ddac3e01b833a591b4c6e049be75ba0752666c",
+	"assets/fonts/touhouark_kai_medium.ttf": "83373cc83978e0074ebc916c94ca2b8a76840f63cf39d38755c9e1268b5e0d63",
+	"assets/fonts/touhouark_serif_bold.otf": "98a76a383da5e5e98afa4b2b20f78bc270a7a873eb101423b4b62b791b301818",
+	"assets/fonts/touhouark_serif_regular.otf": "2b85426add557548488b57fcc9c71d4940d05f61bfda971fd992fd6c28c0adf2",
+	"assets/fonts/touhouark_serif_semibold.otf": "1337d6948206d6cb655c95c0d5ecc9719418b85edbc332988c0a295951eeeb08",
 }
 
 var _passed: int = 0
@@ -427,13 +427,13 @@ func _test_redlines() -> void:
 	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
 	var sp_cnt: int = (manifest.get("sprites", {}) as Dictionary).size()
 	var ill_cnt: int = (manifest.get("event_illustrations", {}) as Dictionary).size()
-	_check("R3: art_manifest.json 维持 sprites=163, event_illustrations=301（实际 %d/%d）" % [sp_cnt, ill_cnt],
-		sp_cnt == 163 and ill_cnt == 301)
+	_check("R3: art_manifest.json 升级为 sprites=247, event_illustrations=315（实际 %d/%d）" % [sp_cnt, ill_cnt],
+		sp_cnt == 247 and ill_cnt == 315)
 
 	var load_res: Dictionary = CardLoader.load_card_entries("res://data/events")
 	var files_cnt: int = (load_res.get("files_loaded", []) as Array).size()
 	var cards_cnt: int = (load_res.get("cards", []) as Array).size()
-	_check("R4: data/events/ 维持 218 文件 / 319 卡（实际 %d/%d）" % [files_cnt, cards_cnt],
-		files_cnt == 218 and cards_cnt == 319)
+	_check("R4: data/events/ 升级为 232 文件 / 333 卡（实际 %d/%d）" % [files_cnt, cards_cnt],
+		files_cnt == 232 and cards_cnt == 333)
 
 	_check("R5: SaveManager.SCHEMA_VERSION 维持为 1", SaveManagerScript.SCHEMA_VERSION == 1)

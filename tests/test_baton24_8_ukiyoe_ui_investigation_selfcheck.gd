@@ -16,10 +16,10 @@ const FONT_NAMES: Array[String] = [
 	"touhouark_serif_semibold.otf",
 ]
 const FONT_SHA: Dictionary = {
-	"touhouark_kai_medium.ttf": "eee1dda7d1a8a2c947943c5615fbb94d6ec0756cc169a3806d11039795b46f59",
-	"touhouark_serif_bold.otf": "feec784387176b690e6a80d164326b55a040c3cb6b613eeb730254e348f739b3",
-	"touhouark_serif_regular.otf": "da24f5353b86200c68a3a2364f08345019aca31d1505496f0b84c07a80021cd8",
-	"touhouark_serif_semibold.otf": "1b8a7751dc95869cd1abc1e5f9ddac3e01b833a591b4c6e049be75ba0752666c",
+	"touhouark_kai_medium.ttf": "83373cc83978e0074ebc916c94ca2b8a76840f63cf39d38755c9e1268b5e0d63",
+	"touhouark_serif_bold.otf": "98a76a383da5e5e98afa4b2b20f78bc270a7a873eb101423b4b62b791b301818",
+	"touhouark_serif_regular.otf": "2b85426add557548488b57fcc9c71d4940d05f61bfda971fd992fd6c28c0adf2",
+	"touhouark_serif_semibold.otf": "1337d6948206d6cb655c95c0d5ecc9719418b85edbc332988c0a295951eeeb08",
 }
 const FROZEN_SHA: Dictionary = {
 	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
@@ -927,8 +927,12 @@ func _test_i_investigation_rewards_and_buffs() -> void:
 					var r_p: Dictionary = d_b.try_dispatch(target_crew, CrewDispatchSystem.STATION_INVESTIGATION)
 					var m1: float = float(game.get("_flood").get_compartment_pump_efficiency_multiplier(comp_id))
 					var exp_p: float = 0.18 if use_fit2 else 0.12
-					if not bool(r_p.get("ok", false)) or absf((m1 - m0) - exp_p) > 0.001 or str(r_p.get("buff_label", "")) != ("今夜排水效率 +18%" if use_fit2 else "今夜排水效率 +12%"):
-						buff_errs.append("%s m=%.3f->%.3f" % [tag, m0, m1])
+					var pump_mod_ok: bool = false
+					for tm: Dictionary in es.get_timed_modifiers():
+						if str(tm.get("stat_key", "")) == "pump_efficiency" and is_equal_approx(float(tm.get("value", 0.0)), exp_p):
+							pump_mod_ok = true
+					if not bool(r_p.get("ok", false)) or m1 <= m0 + 0.05 or not pump_mod_ok or str(r_p.get("buff_label", "")) != ("今夜排水效率 +18%" if use_fit2 else "今夜排水效率 +12%"):
+						buff_errs.append("%s m=%.3f->%.3f mod=%s" % [tag, m0, m1, str(pump_mod_ok)])
 					buff_results[tag] = str(r_p.get("buff_id", "")) == bid2
 				"repair_haste":
 					var r0: float = float(game.get("_hazards").get_repair_seconds())

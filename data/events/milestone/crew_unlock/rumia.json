@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_rumia",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「天黑啦——你们船上……有灯吗？」",
+      "body": "暮色彻底沉下来时，一只小木船从夜雾里慢悠悠地漂到船舷边。金发少女提着一只旧木桶，头顶的红蝴蝶结在灯影里一晃一晃：\n「我是露米娅。别怕别怕，我只是闻到你们船上有好吃的……啊不对，是闻到漏水的声音啦！让我上船嘛，黑漆漆的舱底我最熟，跳闸了我也能摸黑把电闸扳回去哦。」",
+      "illustration_key": "evt_crew_rumia_arrival",
+      "speaker_card_id": "rumia",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 3
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 12
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "rumia"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_rumia"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_rumia",
+          "label": "请她上船，夜里的舱底正缺个胆大的",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -9 · 露米娅登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 9
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -9
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "rumia"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "露米娅把黑布往灯上一罩，舱里的光线暗了下来，配电箱的嗡鸣却意外地稳当。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_rumia",
+          "label": "先给她盛碗热汤，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "露米娅捧着汤碗蹲在甲板上，说等吃饱了再谈上船的事。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_rumia",
+          "label": "婉拒：夜里的妖怪，还是别留在船上",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_rumia",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

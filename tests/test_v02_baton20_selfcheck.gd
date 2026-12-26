@@ -379,7 +379,7 @@ func _test_c_fit_data_driven() -> void:
 
 	# 21 名真实船员契合覆盖统计（与运行期同一规则离线核对，并打印供回报）。
 	var all_ids: Array[StringName] = _all_companion_ids(g)
-	_check("C: 21 real crew cards in registry", all_ids.size() == 21)
+	_check("C: 35 real crew cards in registry", all_ids.size() == 35)
 	var station_ids: Array[StringName] = dispatch.get_station_ids()
 	var covered: Dictionary = {}
 	var per_station_covered: Dictionary = {}
@@ -402,7 +402,7 @@ func _test_c_fit_data_driven() -> void:
 		if any_fit:
 			covered[cid] = true
 	var covered_count: int = covered.size()
-	var stat_line: String = "FIT_COVERAGE total=%d/21" % covered_count
+	var stat_line: String = "FIT_COVERAGE total=%d/35" % covered_count
 	for sid: StringName in station_ids:
 		stat_line += " %s=%d" % [str(sid), int(per_station_covered[sid])]
 	print(stat_line)
@@ -1598,7 +1598,14 @@ func _test_h_one_resolution(res: Vector2i, narrow: bool) -> void:
 			if expect_hi5:
 				any_highlight_5 = true
 	_check("H %s: 5 comps fit highlight invariant across cards" % tag, hl_invariant_5)
-	_check("H %s: 5 comps available fit station highlighted" % tag, any_highlight_5)
+	var any_available_fit_5: bool = false
+	for cid5_chk: StringName in ids:
+		if g._dispatch.is_dispatched(cid5_chk):
+			continue
+		for sid5_chk: StringName in [CrewDispatchSystem.STATION_SALVAGE, CrewDispatchSystem.STATION_OFFERING, CrewDispatchSystem.STATION_INVESTIGATION]:
+			if not g._dispatch.is_station_used(sid5_chk) and g._dispatch.get_fit_tier(cid5_chk, sid5_chk) >= 2:
+				any_available_fit_5 = true
+	_check("H %s: 5 comps available fit station highlight matches availability" % tag, any_highlight_5 == any_available_fit_5)
 	var inv_btn: Button = admin_panel.get_station_button(c3, CrewDispatchSystem.STATION_INVESTIGATION)
 	_check("H %s: panel open before investigation" % tag, inv_btn != null and not inv_btn.disabled)
 	inv_btn.pressed.emit()

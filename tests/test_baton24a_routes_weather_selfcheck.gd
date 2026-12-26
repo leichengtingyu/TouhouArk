@@ -993,7 +993,7 @@ func _test_a_assets() -> void:
 	var total_need: int = 0
 	for jp2: String in ev_jsons:
 		total_need += need_rx.search_all(FileAccess.get_file_as_string(jp2)).size()
-	check("A2 全库 [需...] 提示严格维持 34 条", total_need == 34)
+	check("A2 全库 [需...] 提示严格维持 48 条（34 + 14 新登船卡）", total_need == 48)
 
 	var expected_sha: Dictionary = {
 		# 25d 授权同步：同步 25b 解冻更新的 artwork_cards.json 与 art_gallery_store.gd SHA-256。

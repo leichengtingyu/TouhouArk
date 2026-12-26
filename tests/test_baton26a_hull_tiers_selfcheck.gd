@@ -35,10 +35,10 @@ const OPAQUE_WALL_FILES: Array[String] = [
 ]
 
 const FONT_SHA: Dictionary = {
-	"assets/fonts/touhouark_kai_medium.ttf": "eee1dda7d1a8a2c947943c5615fbb94d6ec0756cc169a3806d11039795b46f59",
-	"assets/fonts/touhouark_serif_bold.otf": "feec784387176b690e6a80d164326b55a040c3cb6b613eeb730254e348f739b3",
-	"assets/fonts/touhouark_serif_regular.otf": "da24f5353b86200c68a3a2364f08345019aca31d1505496f0b84c07a80021cd8",
-	"assets/fonts/touhouark_serif_semibold.otf": "1b8a7751dc95869cd1abc1e5f9ddac3e01b833a591b4c6e049be75ba0752666c",
+	"assets/fonts/touhouark_kai_medium.ttf": "83373cc83978e0074ebc916c94ca2b8a76840f63cf39d38755c9e1268b5e0d63",
+	"assets/fonts/touhouark_serif_bold.otf": "98a76a383da5e5e98afa4b2b20f78bc270a7a873eb101423b4b62b791b301818",
+	"assets/fonts/touhouark_serif_regular.otf": "2b85426add557548488b57fcc9c71d4940d05f61bfda971fd992fd6c28c0adf2",
+	"assets/fonts/touhouark_serif_semibold.otf": "1337d6948206d6cb655c95c0d5ecc9719418b85edbc332988c0a295951eeeb08",
 }
 
 const FROZEN_SHA: Dictionary = {
@@ -104,8 +104,8 @@ func _test_frozen_and_font_sha() -> void:
 func _test_schema_and_manifest() -> void:
 	_check(SaveManagerScript.SCHEMA_VERSION == 1, "SaveManager.SCHEMA_VERSION == 1")
 	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
-	_check((manifest.get("sprites", {}) as Dictionary).size() == 163, "art_manifest sprites == 163")
-	_check((manifest.get("event_illustrations", {}) as Dictionary).size() == 301, "art_manifest event_illustrations == 301")
+	_check((manifest.get("sprites", {}) as Dictionary).size() == 247, "art_manifest sprites == 247")
+	_check((manifest.get("event_illustrations", {}) as Dictionary).size() == 315, "art_manifest event_illustrations == 315")
 
 
 func _test_20_assets_and_imports() -> void:

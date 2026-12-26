@@ -1,0 +1,49 @@
+{
+  "id": "daiyousei",
+  "name": "大妖精",
+  "short_tag": "大",
+  "title": "雾湖的温柔妖精",
+  "role_summary": "湖精引水·温柔护舱",
+  "tags": [
+    "scarlet_mist",
+    "fairy_alliance",
+    "baka_squad"
+  ],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#A6C890",
+    "accent": "#6392BF"
+  },
+  "art_key": "daiyousei",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.04,
+    "repair_rate_mult": 1.12,
+    "bail_rate_mult": 1.08,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 16,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "compartment_pump_aura",
+      "pump_efficiency_bonus": 0.15
+    },
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "leak_inflow_rate",
+      "op": "MULT",
+      "value": -0.06
+    }
+  ],
+  "playable_captain": true,
+  "sprite_default_facing": "right"
+}

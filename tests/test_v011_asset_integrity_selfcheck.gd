@@ -223,7 +223,7 @@ func _test_content_art_coverage() -> void:
 	_check(loaded >= 160 and lib.get_domain_entry_count() >= 10, "CrewArtLibrary manifest=%d domain=%d" % [loaded, lib.get_domain_entry_count()])
 	# 1) 21 角色 5 姿势贴图全部可加载（idle/walk|run/work|hammer/panic/bail）。
 	var crew_reg := CrewCardRegistry.new()
-	_check(crew_reg.load_from_file() and crew_reg.get_card_count() == 21, "crew registry loads 21 cards")
+	_check(crew_reg.load_from_file() and crew_reg.get_card_count() == 35, "crew registry loads 35 cards")
 	var missing_crew_art: Array[String] = []
 	for card: Dictionary in crew_reg.get_all_cards():
 		var art_key: String = str(card.get("art_key", card.get("id", "")))

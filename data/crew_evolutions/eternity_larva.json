@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "eternity_larva",
+      "signature_evolution": {
+        "required_block_id": "eternity_larva_butterfly_lamp_1x1",
+        "evolution_name": "常夜凤蝶封水翼",
+        "evolution_summary": "常夜蝶翼灯展开双翼：拉尔瓦踏水不再打滑，所在分舱破洞进水由 -8% 加深到 -16%，排水效率额外 +10%。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "flood_wade_immunity"
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.16
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "pump_efficiency",
+            "op": "MULT",
+            "value": 0.1
+          }
+        ]
+      }
+    }
+  ]
+}

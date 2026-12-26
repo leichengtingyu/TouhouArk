@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_eternity_larva",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「蝴蝶说，你们船上的缝在发光呢……我可以过去看看吗？」",
+      "body": "夏夜的灯影下，一只金黄色的大蝴蝶轻轻落在船舷上，转眼化作头顶绿桂枝、赤着双脚的少女。她歪着头，翅膀上的鳞粉在灯下闪着细碎的光：\n「我是爱塔妮缇·拉尔瓦，住在常夜之森的蝶之妖精。你们的船在悄悄漏水哦——我的鳞粉落在细缝上，水就会乖乖绕路啦。而且我踩着水面也不会沉下去，哪里水深，就让我去看看嘛。」",
+      "illustration_key": "evt_crew_eternity_larva_arrival",
+      "speaker_card_id": "eternity_larva",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 6
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 18
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "eternity_larva"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_eternity_larva"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_eternity_larva",
+          "label": "请她上船，蝶翼与鳞粉正好能派上用场",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 爱塔妮缇·拉尔瓦登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "eternity_larva"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拉尔瓦轻轻扇了扇翅膀，金粉落在舱壁的细缝上，渗出来的水珠果然慢慢止住了。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_eternity_larva",
+          "label": "先请她喝口花蜜，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "拉尔瓦停在船头嗅了嗅海风，说等夜里的花香浓一点再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_eternity_larva",
+          "label": "婉拒：鳞粉虽美，过敏的船员可受不了",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_eternity_larva",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

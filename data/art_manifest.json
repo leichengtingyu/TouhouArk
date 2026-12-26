@@ -59,25 +59,39 @@
     "evt_bg_salvage_torii": "res://assets/sprites/events/generic/evt_bg_salvage_torii.png",
     "evt_bg_salvage_whirlpool": "res://assets/sprites/events/generic/evt_bg_salvage_whirlpool.png",
     "evt_crew_alice_arrival": "res://assets/sprites/events/evt_crew_alice_arrival.png",
+    "evt_crew_chen_arrival": "res://assets/sprites/events/evt_crew_chen_arrival.png",
     "evt_crew_cirno_arrival": "res://assets/sprites/events/special/evt_crew_cirno_arrival.png",
+    "evt_crew_daiyousei_arrival": "res://assets/sprites/events/evt_crew_daiyousei_arrival.png",
+    "evt_crew_eternity_larva_arrival": "res://assets/sprites/events/evt_crew_eternity_larva_arrival.png",
     "evt_crew_flandre_arrival": "res://assets/sprites/events/special/evt_crew_flandre_arrival.png",
     "evt_crew_koakuma_arrival": "res://assets/sprites/events/evt_crew_koakuma_arrival.png",
     "evt_crew_koishi_arrival": "res://assets/sprites/events/special/evt_crew_koishi_arrival.png",
+    "evt_crew_letty_whiterock_arrival": "res://assets/sprites/events/evt_crew_letty_whiterock_arrival.png",
+    "evt_crew_lily_white_arrival": "res://assets/sprites/events/evt_crew_lily_white_arrival.png",
+    "evt_crew_luna_child_arrival": "res://assets/sprites/events/evt_crew_luna_child_arrival.png",
+    "evt_crew_lunasa_prismriver_arrival": "res://assets/sprites/events/evt_crew_lunasa_prismriver_arrival.png",
+    "evt_crew_lyrica_prismriver_arrival": "res://assets/sprites/events/evt_crew_lyrica_prismriver_arrival.png",
     "evt_crew_marisa_arrival": "res://assets/sprites/events/special/evt_crew_marisa_arrival.png",
     "evt_crew_meiling_arrival": "res://assets/sprites/events/evt_crew_meiling_arrival.png",
+    "evt_crew_merlin_prismriver_arrival": "res://assets/sprites/events/evt_crew_merlin_prismriver_arrival.png",
     "evt_crew_murasa_arrival": "res://assets/sprites/events/special/evt_crew_murasa_arrival.png",
+    "evt_crew_mystia_arrival": "res://assets/sprites/events/evt_crew_mystia_arrival.png",
     "evt_crew_nitori_arrival": "res://assets/sprites/events/special/evt_crew_nitori_arrival.png",
     "evt_crew_orin_arrival": "res://assets/sprites/events/special/evt_crew_orin_arrival.png",
     "evt_crew_patchouli_arrival": "res://assets/sprites/events/evt_crew_patchouli_arrival.png",
     "evt_crew_reimu_arrival": "res://assets/sprites/events/evt_crew_reimu_arrival.png",
     "evt_crew_reisen_arrival": "res://assets/sprites/events/special/evt_crew_reisen_arrival.png",
     "evt_crew_remilia_arrival": "res://assets/sprites/events/special/evt_crew_remilia_arrival.png",
+    "evt_crew_rumia_arrival": "res://assets/sprites/events/evt_crew_rumia_arrival.png",
     "evt_crew_sakuya_arrival": "res://assets/sprites/events/evt_crew_sakuya_arrival.png",
     "evt_crew_sanae_arrival": "res://assets/sprites/events/special/evt_crew_sanae_arrival.png",
     "evt_crew_satori_arrival": "res://assets/sprites/events/special/evt_crew_satori_arrival.png",
     "evt_crew_seija_arrival": "res://assets/sprites/events/special/evt_crew_seija_arrival.png",
+    "evt_crew_star_sapphire_arrival": "res://assets/sprites/events/evt_crew_star_sapphire_arrival.png",
+    "evt_crew_sunny_milk_arrival": "res://assets/sprites/events/evt_crew_sunny_milk_arrival.png",
     "evt_crew_tewi_arrival": "res://assets/sprites/events/evt_crew_tewi_arrival.png",
     "evt_crew_utsuho_arrival": "res://assets/sprites/events/evt_crew_utsuho_arrival.png",
+    "evt_crew_wriggle_arrival": "res://assets/sprites/events/evt_crew_wriggle_arrival.png",
     "evt_crew_youmu_arrival": "res://assets/sprites/events/special/evt_crew_youmu_arrival.png",
     "evt_daily_cirno_ice": "res://assets/sprites/events/special/evt_daily_cirno_ice.png",
     "evt_daily_cirnomurasa_iceanchor": "res://assets/sprites/events/evt_daily_cirnomurasa_iceanchor.png",
@@ -2470,6 +2484,1098 @@
     },
     "tewi_lucky_chest_1x1": {
       "texture": "res://assets/sprites/blocks/signature/tewi_lucky_chest_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "chen_idle": {
+      "texture": "res://assets/sprites/crew/chen/chen_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "chen_walk": {
+      "texture": "res://assets/sprites/crew/chen/chen_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "chen_work": {
+      "texture": "res://assets/sprites/crew/chen/chen_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "chen_bail": {
+      "texture": "res://assets/sprites/crew/chen/chen_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "chen_panic": {
+      "texture": "res://assets/sprites/crew/chen/chen_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "chen_cat_paw_bell_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/chen_cat_paw_bell_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "daiyousei_idle": {
+      "texture": "res://assets/sprites/crew/daiyousei/daiyousei_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "daiyousei_walk": {
+      "texture": "res://assets/sprites/crew/daiyousei/daiyousei_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "daiyousei_work": {
+      "texture": "res://assets/sprites/crew/daiyousei/daiyousei_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "daiyousei_bail": {
+      "texture": "res://assets/sprites/crew/daiyousei/daiyousei_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "daiyousei_panic": {
+      "texture": "res://assets/sprites/crew/daiyousei/daiyousei_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "daiyousei_lotus_umbrella_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/daiyousei_lotus_umbrella_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "eternity_larva_idle": {
+      "texture": "res://assets/sprites/crew/eternity_larva/eternity_larva_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "eternity_larva_walk": {
+      "texture": "res://assets/sprites/crew/eternity_larva/eternity_larva_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "eternity_larva_work": {
+      "texture": "res://assets/sprites/crew/eternity_larva/eternity_larva_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "eternity_larva_bail": {
+      "texture": "res://assets/sprites/crew/eternity_larva/eternity_larva_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "eternity_larva_panic": {
+      "texture": "res://assets/sprites/crew/eternity_larva/eternity_larva_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "eternity_larva_butterfly_lamp_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/eternity_larva_butterfly_lamp_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "letty_whiterock_idle": {
+      "texture": "res://assets/sprites/crew/letty_whiterock/letty_whiterock_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "letty_whiterock_walk": {
+      "texture": "res://assets/sprites/crew/letty_whiterock/letty_whiterock_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "letty_whiterock_work": {
+      "texture": "res://assets/sprites/crew/letty_whiterock/letty_whiterock_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "letty_whiterock_bail": {
+      "texture": "res://assets/sprites/crew/letty_whiterock/letty_whiterock_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "letty_whiterock_panic": {
+      "texture": "res://assets/sprites/crew/letty_whiterock/letty_whiterock_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "letty_whiterock_frost_lantern_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/letty_whiterock_frost_lantern_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lily_white_idle": {
+      "texture": "res://assets/sprites/crew/lily_white/lily_white_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lily_white_walk": {
+      "texture": "res://assets/sprites/crew/lily_white/lily_white_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lily_white_work": {
+      "texture": "res://assets/sprites/crew/lily_white/lily_white_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lily_white_bail": {
+      "texture": "res://assets/sprites/crew/lily_white/lily_white_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lily_white_panic": {
+      "texture": "res://assets/sprites/crew/lily_white/lily_white_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lily_white_spring_bell_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/lily_white_spring_bell_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "luna_child_idle": {
+      "texture": "res://assets/sprites/crew/luna_child/luna_child_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "luna_child_walk": {
+      "texture": "res://assets/sprites/crew/luna_child/luna_child_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "luna_child_work": {
+      "texture": "res://assets/sprites/crew/luna_child/luna_child_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "luna_child_bail": {
+      "texture": "res://assets/sprites/crew/luna_child/luna_child_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "luna_child_panic": {
+      "texture": "res://assets/sprites/crew/luna_child/luna_child_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "luna_child_moon_bell_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/luna_child_moon_bell_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lunasa_prismriver_idle": {
+      "texture": "res://assets/sprites/crew/lunasa_prismriver/lunasa_prismriver_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lunasa_prismriver_walk": {
+      "texture": "res://assets/sprites/crew/lunasa_prismriver/lunasa_prismriver_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lunasa_prismriver_work": {
+      "texture": "res://assets/sprites/crew/lunasa_prismriver/lunasa_prismriver_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lunasa_prismriver_bail": {
+      "texture": "res://assets/sprites/crew/lunasa_prismriver/lunasa_prismriver_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lunasa_prismriver_panic": {
+      "texture": "res://assets/sprites/crew/lunasa_prismriver/lunasa_prismriver_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lunasa_prismriver_violin_lamp_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/lunasa_prismriver_violin_lamp_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lyrica_prismriver_idle": {
+      "texture": "res://assets/sprites/crew/lyrica_prismriver/lyrica_prismriver_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lyrica_prismriver_walk": {
+      "texture": "res://assets/sprites/crew/lyrica_prismriver/lyrica_prismriver_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lyrica_prismriver_work": {
+      "texture": "res://assets/sprites/crew/lyrica_prismriver/lyrica_prismriver_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lyrica_prismriver_bail": {
+      "texture": "res://assets/sprites/crew/lyrica_prismriver/lyrica_prismriver_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lyrica_prismriver_panic": {
+      "texture": "res://assets/sprites/crew/lyrica_prismriver/lyrica_prismriver_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "lyrica_prismriver_keyboard_lamp_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/lyrica_prismriver_keyboard_lamp_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "merlin_prismriver_idle": {
+      "texture": "res://assets/sprites/crew/merlin_prismriver/merlin_prismriver_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "merlin_prismriver_walk": {
+      "texture": "res://assets/sprites/crew/merlin_prismriver/merlin_prismriver_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "merlin_prismriver_work": {
+      "texture": "res://assets/sprites/crew/merlin_prismriver/merlin_prismriver_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "merlin_prismriver_bail": {
+      "texture": "res://assets/sprites/crew/merlin_prismriver/merlin_prismriver_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "merlin_prismriver_panic": {
+      "texture": "res://assets/sprites/crew/merlin_prismriver/merlin_prismriver_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "merlin_prismriver_trumpet_lamp_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/merlin_prismriver_trumpet_lamp_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "mystia_idle": {
+      "texture": "res://assets/sprites/crew/mystia/mystia_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "mystia_walk": {
+      "texture": "res://assets/sprites/crew/mystia/mystia_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "mystia_work": {
+      "texture": "res://assets/sprites/crew/mystia/mystia_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "mystia_bail": {
+      "texture": "res://assets/sprites/crew/mystia/mystia_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "mystia_panic": {
+      "texture": "res://assets/sprites/crew/mystia/mystia_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "mystia_sparrow_bell_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/mystia_sparrow_bell_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "rumia_idle": {
+      "texture": "res://assets/sprites/crew/rumia/rumia_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "rumia_walk": {
+      "texture": "res://assets/sprites/crew/rumia/rumia_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "rumia_work": {
+      "texture": "res://assets/sprites/crew/rumia/rumia_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "rumia_bail": {
+      "texture": "res://assets/sprites/crew/rumia/rumia_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "rumia_panic": {
+      "texture": "res://assets/sprites/crew/rumia/rumia_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "rumia_dark_lantern_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/rumia_dark_lantern_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "star_sapphire_idle": {
+      "texture": "res://assets/sprites/crew/star_sapphire/star_sapphire_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "star_sapphire_walk": {
+      "texture": "res://assets/sprites/crew/star_sapphire/star_sapphire_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "star_sapphire_work": {
+      "texture": "res://assets/sprites/crew/star_sapphire/star_sapphire_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "star_sapphire_bail": {
+      "texture": "res://assets/sprites/crew/star_sapphire/star_sapphire_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "star_sapphire_panic": {
+      "texture": "res://assets/sprites/crew/star_sapphire/star_sapphire_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "star_sapphire_star_compass_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/star_sapphire_star_compass_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "sunny_milk_idle": {
+      "texture": "res://assets/sprites/crew/sunny_milk/sunny_milk_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "sunny_milk_walk": {
+      "texture": "res://assets/sprites/crew/sunny_milk/sunny_milk_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "sunny_milk_work": {
+      "texture": "res://assets/sprites/crew/sunny_milk/sunny_milk_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "sunny_milk_bail": {
+      "texture": "res://assets/sprites/crew/sunny_milk/sunny_milk_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "sunny_milk_panic": {
+      "texture": "res://assets/sprites/crew/sunny_milk/sunny_milk_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "sunny_milk_prism_lamp_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/sunny_milk_prism_lamp_1x1.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "wriggle_idle": {
+      "texture": "res://assets/sprites/crew/wriggle/wriggle_idle.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "wriggle_walk": {
+      "texture": "res://assets/sprites/crew/wriggle/wriggle_walk.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "wriggle_work": {
+      "texture": "res://assets/sprites/crew/wriggle/wriggle_work.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "wriggle_bail": {
+      "texture": "res://assets/sprites/crew/wriggle/wriggle_bail.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "wriggle_panic": {
+      "texture": "res://assets/sprites/crew/wriggle/wriggle_panic.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        1,
+        1
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "wriggle_firefly_jar_1x1": {
+      "texture": "res://assets/sprites/blocks/signature/wriggle_firefly_jar_1x1.png",
       "grid_span": [
         1,
         1

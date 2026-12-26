@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "chen",
+      "signature_evolution": {
+        "required_block_id": "chen_cat_paw_bell_1x1",
+        "evolution_name": "双尾猫步疾风",
+        "evolution_summary": "猫爪铃铛灯把橙的猫步彻底放开：怕水减速由 ×0.60 放宽到 ×0.75，干燥舱室修补由 +30% 提到 +36%（25% 水位以下）——只要脚下不湿，谁都追不上她。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "water_phobia_slow",
+            "min_water_pct": 25,
+            "speed_mult": 0.75,
+            "force_panic_pose": true
+          },
+          {
+            "type": "dry_work_bonus",
+            "max_water_pct": 25,
+            "repair_speed_bonus": 0.36
+          }
+        ]
+      }
+    }
+  ]
+}

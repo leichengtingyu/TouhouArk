@@ -1,0 +1,27 @@
+{
+  "id": "pair_bug_butterfly_dance",
+  "name": "虫蝶共舞",
+  "match_type": "crew_pair",
+  "required_crew_ids": [
+    "wriggle",
+    "eternity_larva"
+  ],
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "舀水 +4% · 建造废料消耗 −3%",
+      "modifiers": [
+        {
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.04
+        },
+        {
+          "stat_key": "scrap_cost_mult",
+          "op": "MULT",
+          "value": -0.03
+        }
+      ]
+    }
+  ]
+}

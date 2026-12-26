@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_merlin_prismriver",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「喂——！你们这船漏水的动静，比我的小号还响啊！」",
+      "body": "一阵嘹亮的小号声划破夜色，淡紫发少女举着金色喇叭站在小船上，粉色帽顶的星星一颤一颤，笑得无比张扬：\n「我是梅露兰·普莉兹姆利巴，骚灵三姐妹里的二女！你们舱里的声音乱糟糟的，听得我耳朵都痒了——让我上船吹一段吧！只要号声一响，再慌的船员都会跟着节拍动起来，舀水和抢修都不会输给任何人哦！」",
+      "illustration_key": "evt_crew_merlin_prismriver_arrival",
+      "speaker_card_id": "merlin_prismriver",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 7
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 18
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "merlin_prismriver"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_merlin_prismriver"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_merlin_prismriver",
+          "label": "请她上船，正需要一声提气的号角",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 梅露兰·普莉兹姆利巴登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "merlin_prismriver"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "梅露兰跳上甲板吹响一串嘹亮的音符，船员们精神一振，连水泵都像跟着节拍加快了。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_merlin_prismriver",
+          "label": "先请她润润嗓子，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "梅露兰把小号擦得锃亮，坐在船头说等舌头不打结了再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_merlin_prismriver",
+          "label": "婉拒：这号声，怕是会把海怪都招来",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_merlin_prismriver",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

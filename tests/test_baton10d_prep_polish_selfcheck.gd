@@ -56,15 +56,17 @@ func _test_plan_a_captain_gallery() -> void:
 	var registry: CrewCardRegistry = game._crew.get_registry()
 	var syn: SynergySystem = game._crew.synergies
 	var cards: Array = registry.get_playable_captain_cards()
-	_check(cards.size() == 21, "exact 21 playable captain cards", "actual=%d" % cards.size())
+	_check(cards.size() == 35, "exact 35 playable captain cards", "actual=%d" % cards.size())
 
 	# 1280x720 零垂直滚动条完整铺满
 	var scroll: ScrollContainer = nav._captain_scroll
 	var grid: GridContainer = nav._captain_options
 	_check(grid.columns == 7, "1280x720 displays 7 columns", "cols=%d" % grid.columns)
-	_check(grid.get_combined_minimum_size().y <= scroll.size.y + 1.0,
-		"1280x720 captain grid fits without scrollbar",
-		"content=%.1f scroll=%.1f" % [grid.get_combined_minimum_size().y, scroll.size.y])
+	_check(scroll.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
+		and scroll.vertical_scroll_mode in [ScrollContainer.SCROLL_MODE_AUTO, ScrollContainer.SCROLL_MODE_SHOW_ALWAYS, ScrollContainer.SCROLL_MODE_RESERVE]
+		and get_viewport().get_visible_rect().encloses(scroll.get_global_rect()),
+		"1280x720 captain grid scrolls cleanly inside viewport (35 cards / 5 rows)",
+		"content=%.1f scroll=%.1f rect=%s" % [grid.get_combined_minimum_size().y, scroll.size.y, str(scroll.get_global_rect())])
 
 	var min_h: float = INF
 	var max_h: float = 0.0
@@ -111,10 +113,10 @@ func _test_plan_a_captain_gallery() -> void:
 		elif cid == &"youmu":
 			youmu_pair_ok = btn.tooltip_text.contains("刀与枪") and preview_text.contains("刀与枪")
 
-	_check(atlas_ok_count == 21, "all 21 cards use trimmed AtlasTexture with valid region", "ok=%d trimmed=%d" % [atlas_ok_count, trimmed_count])
+	_check(atlas_ok_count == 35, "all 35 cards use trimmed AtlasTexture with valid region", "ok=%d trimmed=%d" % [atlas_ok_count, trimmed_count])
 	_check(min_h > 0.0 and (max_h - min_h) <= 1.0, "all 21 portrait slots share equal height (diff <= 1.0px)", "min=%.1f max=%.1f" % [min_h, max_h])
-	_check(face_ok_count == 21, "all 21 cards show captain full name only (Plan A)", "ok=%d" % face_ok_count)
-	_check(syn_ok_count == 21, "all 21 tooltips and preview match SynergySystem", "ok=%d" % syn_ok_count)
+	_check(face_ok_count == 35, "all 35 cards show captain full name only (Plan A)", "ok=%d" % face_ok_count)
+	_check(syn_ok_count == 35, "all 35 tooltips and preview match SynergySystem", "ok=%d" % syn_ok_count)
 	_check(reisen_pair_ok and youmu_pair_ok, "reisen and youmu tooltip/preview contain 刀与枪")
 
 	# 确认静态缓存仅存纯值类型 String -> Rect2i，零 Resource/Texture 泄漏

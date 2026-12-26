@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "merlin_prismriver_trumpet_lamp_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "听我的号声！——大家别慌，跟着节拍把水舀出去！这盏灯亮着，水泵也会跟着吹得更有劲哦！",
+      "name": "小号喇叭音灯",
+      "display_name": "小号喇叭音灯",
+      "short_name": "号角灯",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "merlin_prismriver_trumpet_lamp_1x1",
+      "speed_multiplier": 1,
+      "color": "#D5A3AF",
+      "description": "所在分舱排水效率 +12%（需梅露兰·普莉兹姆利巴在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "merlin_prismriver",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.12
+        }
+      ],
+      "note": "梅露兰·普莉兹姆利巴的小号喇叭音灯：黄铜小号造型，喇叭口朝侧上方绽开并透出暖黄灯光，顶端立一枚蓝色星星饰件，管身系粉色缎带蝴蝶结，浅木细柱与圆底座贴地，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。"
+    }
+  ]
+}
