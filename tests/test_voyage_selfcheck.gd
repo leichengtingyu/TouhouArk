@@ -232,8 +232,9 @@ func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
 	# 第 16 棒：新船体初始 4 / 上限曲线与修船 8 费改变受创路线事件可选集，无祈福路线收敛为 8+2/9+3（受创 8/9）；有祈福路线维持 14+2/15+3。
 	# 第 24b 棒（制作人授权同步）：新增寒潮冻舱/浮木缠藻/鬼火灵潮后默认种子预报改变天气绑定打捞事件收益，无祈福路线同步为 6+2/7+3（受创 6/7）；有祈福路线维持 14+2/15+3。
 	# 25d 授权同步：25a 合入 4 张新海况专属打捞事件后默认种子打捞顺序微调，无祈福路线回到 8+2/9+3；有祈福路线维持 14+2/15+3。
-	var expected_before := 14 if prayer else 8
-	var expected_after := 15 if prayer else 9
+	# 第 27 棒同步：频道 A/B 解耦后非主线晨间自动弹窗回退 day_start 池，默认种子无祈福路线收敛为 7+2/8+3（受创 7/8）；有祈福路线维持 14+2/15+3。
+	var expected_before := 14 if prayer else 7
+	var expected_after := 15 if prayer else 8
 	check("nine-day economy before and after finale", pre_final == expected_before + (2 if perfect else 0)
 		and econ.get_spirit_jade() == expected_after + (3 if perfect else 0))
 

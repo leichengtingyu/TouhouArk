@@ -44,6 +44,11 @@ const COND_MIN_MOUNTED_ARTWORKS: String = "min_mounted_artworks"
 const COND_MIN_THEME_COUNT: String = "min_theme_count"
 const COND_HAS_GALLERY_ENV: String = "has_gallery_env"
 const COND_HAS_EXHIBITION_RESONANCE: String = "has_exhibition_resonance"
+const COND_MIN_HULL_TIER: String = "min_hull_tier"
+const COND_MAX_HULL_TIER: String = "max_hull_tier"
+const COND_VOYAGE_MODE: String = "voyage_mode"
+const COND_HAS_WORKSHOP: String = "has_workshop"
+const COND_MIN_EMERGENCY_ITEM: String = "min_emergency_item"
 
 const GALLERY_ONLY_CONDITIONS: Array[String] = [
 	COND_MIN_MOUNTED_ARTWORKS,
@@ -70,7 +75,14 @@ const ALLOWED_CONDITION_TYPES: Array[String] = [
 	COND_MIN_THEME_COUNT,
 	COND_HAS_GALLERY_ENV,
 	COND_HAS_EXHIBITION_RESONANCE,
+	COND_MIN_HULL_TIER,
+	COND_MAX_HULL_TIER,
+	COND_VOYAGE_MODE,
+	COND_HAS_WORKSHOP,
+	COND_MIN_EMERGENCY_ITEM,
 ]
+
+const ALLOWED_VOYAGE_MODES: Array[String] = ["standard", "endless"]
 
 const EFF_ADD_SCRAP: String = "add_scrap"
 const EFF_ADD_SPIRIT_JADE: String = "add_spirit_jade"
@@ -80,6 +92,7 @@ const EFF_SET_FLAG: String = "set_flag"
 const EFF_RECRUIT: String = "recruit_crew"
 const EFF_EMIT_TOAST: String = "emit_toast"
 const EFF_RECORD_GUEST_VISIT: String = "record_guest_visit"
+const EFF_ADD_EMERGENCY_ITEM: String = "add_emergency_item"
 
 const ALLOWED_EFFECT_TYPES: Array[String] = [
 	EFF_ADD_SCRAP,
@@ -90,6 +103,7 @@ const ALLOWED_EFFECT_TYPES: Array[String] = [
 	EFF_RECRUIT,
 	EFF_EMIT_TOAST,
 	EFF_RECORD_GUEST_VISIT,
+	EFF_ADD_EMERGENCY_ITEM,
 ]
 
 const GALLERY_EFFECT_WHITELIST: Array[String] = [
@@ -631,6 +645,31 @@ static func _normalize_condition_entry(owner_tag: String, entry: Variant) -> Dic
 				push_warning("EventCardRegistry: %s 的 has_exhibition_resonance rule_id 未声明" % owner_tag)
 				return {}
 			norm_params = {"rule_id": String(res_id_v).strip_edges()}
+		COND_MIN_HULL_TIER, COND_MAX_HULL_TIER:
+			var tier_v: Variant = p.get("tier", p.get("value", null))
+			if not _is_int_value(tier_v) or int(tier_v) < 1:
+				push_warning("EventCardRegistry: %s 的 %s 缺少 >= 1 整数 tier" % [owner_tag, cond_type])
+				return {}
+			norm_params = {"tier": int(tier_v)}
+		COND_VOYAGE_MODE:
+			var mode_str: String = str(p.get("mode", p.get("value", ""))).strip_edges().to_lower()
+			if not ALLOWED_VOYAGE_MODES.has(mode_str):
+				push_warning("EventCardRegistry: %s 的 voyage_mode '%s' 非法" % [owner_tag, mode_str])
+				return {}
+			norm_params = {"mode": mode_str}
+		COND_HAS_WORKSHOP:
+			var want_ws: Variant = p.get("value", true)
+			if not (want_ws is bool):
+				push_warning("EventCardRegistry: %s 的 has_workshop 的 value 必须为布尔值" % owner_tag)
+				return {}
+			norm_params = {"value": bool(want_ws)}
+		COND_MIN_EMERGENCY_ITEM:
+			var min_v: Variant = p.get("min", p.get("amount", p.get("count", p.get("value", null))))
+			if not _is_int_value(min_v) or int(min_v) < 1:
+				push_warning("EventCardRegistry: %s 的 min_emergency_item 缺少 >= 1 整数 min" % owner_tag)
+				return {}
+			var item_id_str: String = str(p.get("item_id", "")).strip_edges()
+			norm_params = {"item_id": item_id_str, "min": int(min_v)}
 
 	return {
 		"type": cond_type,
@@ -730,6 +769,13 @@ static func _normalize_effect_entry(owner_tag: String, entry: Variant, allow_zer
 				push_warning("EventCardRegistry: %s 的 record_guest_visit 需要非空 guest_key 与 display_name" % owner_tag)
 				return {}
 			norm_params = {"guest_key": String(gk_v).strip_edges(), "display_name": String(dn_v).strip_edges()}
+		EFF_ADD_EMERGENCY_ITEM:
+			var ei_id: String = str(p.get("item_id", "")).strip_edges()
+			var ei_amt: Variant = p.get("amount", p.get("value", 1))
+			if ei_id == "" or not _is_int_value(ei_amt) or int(ei_amt) < 1:
+				push_warning("EventCardRegistry: %s 的 add_emergency_item 需要非空 item_id 与正整数 amount" % owner_tag)
+				return {}
+			norm_params = {"item_id": ei_id, "amount": int(ei_amt)}
 
 	return {
 		"type": eff_type,

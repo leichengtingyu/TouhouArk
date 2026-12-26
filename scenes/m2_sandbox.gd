@@ -457,6 +457,14 @@ func _ready() -> void:
 		_hud.get_day_actions().route_choice_requested.connect(_on_route_choice_requested)
 		_hud.get_day_actions().workshop_requested.connect(_on_workshop_requested)
 	emergency_items.bind(_grid, catalog, _economy, _flood, _hazards, _cycle)
+	if _event_system != null:
+		_event_system.set_emergency_item_system(emergency_items)
+		if _view != null and _view.has_method("get_hull_tier_system"):
+			_event_system.set_hull_tier_system(_view.get_hull_tier_system())
+		if _artworks != null:
+			_event_system.set_artwork_system(_artworks)
+	if _dispatch != null and _dispatch.has_method("bind_emergency_item_system"):
+		_dispatch.bind_emergency_item_system(emergency_items)
 	workshop_modal.setup(_hud, emergency_items)
 	workshop_modal.craft_requested.connect(func(item_id: String) -> void:
 		emergency_items.craft_item(item_id)
@@ -481,6 +489,8 @@ func _ready() -> void:
 	_refresh_workshop_entry()
 	if _hud.has_signal("visitor_reception_requested") and not _hud.is_connected("visitor_reception_requested", request_gallery_visit_reception):
 		_hud.connect("visitor_reception_requested", request_gallery_visit_reception)
+	if _hud.has_signal("dockside_recruit_requested") and not _hud.is_connected("dockside_recruit_requested", request_dockside_recruitment):
+		_hud.connect("dockside_recruit_requested", request_dockside_recruitment)
 	_hud.set_difficulty(resolved_difficulty)
 
 	_refresh_highlight()
@@ -1313,6 +1323,7 @@ func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> vo
 	blueprints.flush()
 	_flush_hull_upgrade_modal_if_idle()
 	_sync_modal_pause_state()
+	_refresh_day_actions_ui()
 	_schedule_artwork_presentation()
 
 
@@ -1493,6 +1504,8 @@ func _on_companion_recruited(card_id: StringName, _display_name: String) -> void
 	_sync_companion_actors()
 	if not restoring:
 		evaluate_hull_tier_progression(true)
+		if _cycle != null and _cycle.phase == GameCycle.Phase.DAY:
+			_refresh_day_actions_ui()
 
 
 func _sync_companion_actors() -> void:
@@ -1558,9 +1571,14 @@ func is_auto_day_events_enabled() -> bool:
 	return _auto_day_events_enabled
 
 
-## 事件求值上下文：始终携带最新 day / deck_cells / 天气卡带主板 / 船员系统 / 画廊只读快照。
+## 事件求值上下文：始终携带最新 day / deck_cells / 天气卡带主板 / 船员系统 / 画廊只读快照 / 船体世代 / 航程模式 / 工坊与应急道具状态。
 func build_event_context() -> Dictionary:
 	var cur_day: int = _cycle.day_index if _cycle != null else 1
+	var hull_tier_idx: int = 1
+	if _view != null and _view.has_method("get_hull_tier_system"):
+		var ht: HullTierSystem = _view.get_hull_tier_system()
+		if ht != null:
+			hull_tier_idx = maxi(int(ht.unlocked_tier_index), 1)
 	var ctx: Dictionary = {
 		"day": cur_day,
 		"deck_cells": _get_deck_cell_count(),
@@ -1569,10 +1587,35 @@ func build_event_context() -> Dictionary:
 		"phase": _cycle.phase if _cycle != null else GameCycle.Phase.DAY,
 		"run_state": voyage.run_state,
 		"dawn_handled": _event_system != null and int(_event_system.get("_last_auto_popup_day")) == cur_day,
+		"hull_tier": hull_tier_idx,
+		"voyage_mode": voyage.voyage_mode if voyage != null else "standard",
+		"has_workshop": emergency_items.has_active_workshop() if emergency_items != null else false,
+		"emergency_items": emergency_items,
 	}
 	if _artworks != null:
 		ctx["gallery"] = _artworks.get_curation_snapshot()
 	return ctx
+
+
+## 频道 B：玩家点击白昼「舷边候船」入口按钮，打开当日候船名录（不消耗 AP，浏览零副作用）。
+func request_dockside_recruitment() -> Dictionary:
+	if voyage.run_state != "running" or _event_system == null or _cycle == null:
+		return {}
+	if _cycle.phase != GameCycle.Phase.DAY or _navigation_blocked:
+		return {}
+	if is_event_modal_open():
+		return {}
+	close_crew_dispatch_if_open()
+	var card: Dictionary = _event_system.open_dockside_roster(build_event_context())
+	_sync_modal_pause_state()
+	_refresh_day_actions_ui()
+	return card
+
+
+func get_dockside_status() -> Dictionary:
+	if _event_system == null:
+		return {}
+	return _event_system.get_dockside_status(build_event_context())
 
 
 func trigger_day_start_event() -> Dictionary:
@@ -1629,6 +1672,17 @@ func _refresh_day_actions_ui() -> void:
 		var route_open: bool = _route != null and _route.is_offer_open()
 		var route_locked: bool = _route != null and _route.is_locked()
 		_hud.refresh_day_actions(_day_ap_remaining, _day_ap_max, _prayed_today, is_event_modal_open(), dispatch_available, route_open, route_locked, _build_route_button_tooltip())
+		if _event_system != null and _cycle != null and _cycle.phase == GameCycle.Phase.DAY and voyage.run_state == "running":
+			var ds: Dictionary = _event_system.get_dockside_status(build_event_context())
+			_hud.set_dockside_state(
+				int(ds.get("candidate_count", 0)),
+				bool(ds.get("has_free_slot", true)),
+				bool(ds.get("recruited_today", false)),
+				int(ds.get("cols_to_next_slot", 0)),
+				bool(ds.get("at_max_slots", false))
+			)
+		else:
+			_hud.set_dockside_state(0)
 	_refresh_gallery_visit_indicators()
 
 
@@ -2020,6 +2074,8 @@ func _on_grid_changed() -> void:
 		_artworks.reconcile_frames(undo_restore)
 	if not restoring:
 		evaluate_hull_tier_progression(true)
+		if _cycle != null and _cycle.phase == GameCycle.Phase.DAY:
+			_refresh_day_actions_ui()
 
 
 func _on_undo_completed(_label: String) -> void:
@@ -2086,6 +2142,7 @@ func _on_artwork_acquired(artwork_id: StringName, first_global: bool) -> void:
 func _on_artwork_modal_closed() -> void:
 	_flush_hull_upgrade_modal_if_idle()
 	_sync_modal_pause_state()
+	_refresh_day_actions_ui()
 	_schedule_artwork_presentation()
 
 
@@ -2093,6 +2150,7 @@ func _on_blueprints_changed() -> void:
 	if blueprints != null and not blueprints.visible:
 		_flush_hull_upgrade_modal_if_idle()
 	_sync_modal_pause_state()
+	_refresh_day_actions_ui()
 	_schedule_artwork_presentation()
 
 

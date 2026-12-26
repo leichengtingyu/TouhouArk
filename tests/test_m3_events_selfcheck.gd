@@ -759,10 +759,12 @@ func _test_milestone_priority_and_daily_cap() -> void:
 	_check("Day 2 同天二次调用 try_trigger_day_start 严格被封顶拦截（<= 1）",
 		d2_second.is_empty() and ev_sys.get_auto_popups_today() == 1)
 
-	# Day 3：航程不复现，访客里程碑优先
+	# Day 3：航程不复现；频道 A/B 解耦后晨间自动弹窗跳过招募卡并回退 day_start，招募候补进入舷边候船名录
 	var d3_first: Dictionary = ev_sys.try_trigger_day_start({"day": 3})
-	_check("Day 3 航程不重复，访客里程碑优先",
-		not d3_first.is_empty() and d3_first.id != d2_first.id and d3_first.pool == EventCardRegistry.POOL_MILESTONE)
+	_check("Day 3 航程不重复，频道 A 跳过招募卡回退 day_start 且频道 B 有候船名单",
+		not d3_first.is_empty() and d3_first.id != d2_first.id
+		and d3_first.pool == EventCardRegistry.POOL_DAY_START
+		and not ev_sys.get_dockside_candidate_ids({"day": 3}).is_empty())
 	ev_sys.close_modal_without_option()
 	ev_sys.dispose()
 	econ.free()
@@ -1020,15 +1022,16 @@ func _test_real_sandbox_cross_day_auto_popup_and_summary_hud() -> void:
 		and econ.get_spirit_jade() == jade_before + int(jade_opt.get("jade", 0)) \
 		and hud.get_spirit_jade_text() == "奉纳玉 %d" % econ.get_spirit_jade())
 
-	# Day 2 -> Day 3 白昼：航程不复现，访客事件弹出
+	# Day 2 -> Day 3 白昼：频道 A/B 解耦后航程不复现，晨间自动弹出 day_start 日常卡，招募候补进入频道 B 舷边候船
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY
 	cycle.force_next_phase() # Day 3 DAY
 	await get_tree().process_frame
 	var d3_card: Dictionary = ev_sys.get_active_card()
-	_check("Day 3 白昼登船里程碑自动弹出且弹窗可见",
+	_check("Day 3 白昼频道 A 回退 day_start 自动弹出且频道 B 有候船名单",
 		cycle.day_index == 3 and ev_sys.is_modal_open() \
-		and str(d3_card.get("pool", "")) == EventCardRegistry.POOL_MILESTONE and modal.visible)
+		and str(d3_card.get("pool", "")) == EventCardRegistry.POOL_DAY_START \
+		and not ev_sys.get_dockside_candidate_ids({"day": 3}).is_empty() and modal.visible)
 	_check("Day 3 单日自动弹窗计数严格为 1", ev_sys.get_auto_popups_today() == 1)
 	ev_sys.close_modal_without_option()
 	await get_tree().process_frame

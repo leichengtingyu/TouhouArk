@@ -51,6 +51,28 @@ var dispatch_opened_today: Array[StringName] = []
 var _active_dispatch_reward_pending: int = 0
 var _guest_chronicle: Variant = null
 var _gallery_source: Variant = null
+var _hull_tier: Variant = null
+var _emergency_items: Variant = null
+var _artworks_ref: Variant = null
+var _weather_item_map_cache: Dictionary = {}
+var _weather_item_map_loaded: bool = false
+
+## 频道 B：舷边候船（3 选 1 招募）当日状态与阶段机。
+const DOCKSIDE_RNG_DOMAIN: String = "day_dockside_recruits"
+const DOCKSIDE_MAX_CANDIDATES: int = 3
+const DOCKSIDE_ROSTER_EVENT_ID: StringName = &"dockside_roster"
+const DOCKSIDE_OPT_LEAVE: StringName = &"dockside_leave"
+const DOCKSIDE_OPT_BACK: StringName = &"dockside_back"
+const DOCKSIDE_OPT_PICK_PREFIX: String = "dockside_pick:"
+
+var _dockside_day: int = 0
+var _dockside_candidate_ids: Array[StringName] = []
+var _dockside_recruited_today: bool = false
+var _dockside_stage: int = 0
+
+## 频道 D：双人探查方案 B 温和保底计数（默认 0，可选持久化）。
+var _duo_dispatch_pity_count: int = 0
+
 const DISPATCH_LAYER_ONBOARD: int = 1
 const DISPATCH_LAYER_SPEAKER: int = 2
 const DISPATCH_LAYER_ROSTER: int = 3
@@ -95,6 +117,11 @@ func setup(
 	opened_today.clear()
 	dispatch_opened_today.clear()
 	_active_dispatch_reward_pending = 0
+	_dockside_day = 0
+	_dockside_candidate_ids.clear()
+	_dockside_recruited_today = false
+	_dockside_stage = 0
+	_duo_dispatch_pity_count = 0
 	_clear_all_timed_modifiers()
 	_connect_bus()
 	return true
@@ -169,6 +196,32 @@ func get_guest_chronicle_store() -> Variant:
 
 func set_gallery_source(source: Variant) -> void:
 	_gallery_source = source
+	if source != null and source.has_method("add_salvage_pity"):
+		_artworks_ref = source
+
+
+func set_hull_tier_system(hull_tier: Variant) -> void:
+	_hull_tier = hull_tier
+
+
+func set_emergency_item_system(emergency_items: Variant) -> void:
+	_emergency_items = emergency_items
+
+
+func set_artwork_system(artworks: Variant) -> void:
+	_artworks_ref = artworks
+
+
+func get_duo_dispatch_pity_count() -> int:
+	return _duo_dispatch_pity_count
+
+
+func set_duo_dispatch_pity_count(val: int) -> void:
+	_duo_dispatch_pity_count = maxi(val, 0)
+
+
+func is_duo_pity_ready(threshold: int = 1) -> bool:
+	return _duo_dispatch_pity_count >= maxi(threshold, 1)
 
 
 func is_modal_open() -> bool:
@@ -228,9 +281,15 @@ func on_day_started(day: int) -> void:
 		# 跨日清空当日打开记录与派遣见闻保护域（在黎明自动事件抽取之前完成）。
 		opened_today.clear()
 		dispatch_opened_today.clear()
+	if safe_day != _dockside_day:
+		_dockside_day = 0
+		_dockside_candidate_ids.clear()
+		_dockside_recruited_today = false
+		_dockside_stage = 0
 
 
-## 进入白昼自动触发入口：严格封顶单日自动弹窗 <= 1；优先 milestone 池，无满足再抽 day_start 池。
+## 进入白昼自动触发入口（频道 A）：严格封顶单日自动弹窗 <= 1；
+## 优先抽取「不含 recruit_crew 效果的 milestone 卡（主线剧情日）」，无满足时直接回退抽取 day_start 池。
 func try_trigger_day_start(context: Dictionary = {}) -> Dictionary:
 	var day: int = _resolve_day(context)
 	if day > _current_day or day != _last_auto_popup_day:
@@ -239,7 +298,7 @@ func try_trigger_day_start(context: Dictionary = {}) -> Dictionary:
 		return {}
 
 	var eval_ctx: Dictionary = _build_eval_context(day, context)
-	var chosen: Dictionary = _pick_from_pool(EventCardRegistry.POOL_MILESTONE, day, eval_ctx, "event_milestone")
+	var chosen: Dictionary = _pick_from_pool(EventCardRegistry.POOL_MILESTONE, day, eval_ctx, "event_milestone", true)
 	if chosen.is_empty():
 		chosen = _pick_from_pool(EventCardRegistry.POOL_DAY_START, day, eval_ctx, "event_day_start")
 	if chosen.is_empty():
@@ -269,9 +328,15 @@ func trigger_pool(pool: String, context: Dictionary = {}) -> Dictionary:
 func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
 	if not _modal_open or _active_event_id == &"" or _active_card_snapshot.is_empty():
 		return false
-	# 第 20 棒：派遣轻量见闻走专用一次性格外安全结算（不执行原卡任何效果）。
-	if str(_active_card_snapshot.get("source", "")) == "dispatch":
+	# 第 20 棒：派遣轻量见闻 / 双人探查战术二选一走专用一次性安全结算（不执行原卡任何效果）。
+	var snap_source: String = str(_active_card_snapshot.get("source", ""))
+	if snap_source == "dispatch":
 		return _resolve_dispatch_story_option(option_id)
+	# 频道 B：舷边候船两段式无损浏览与正式结算。
+	if snap_source == "dockside_roster":
+		return _resolve_dockside_roster_option(option_id, context)
+	if snap_source == "dockside_candidate":
+		return _resolve_dockside_candidate_option(option_id, context)
 
 	var eval_ctx: Dictionary = _build_eval_context(_current_day, context)
 	var target_opt: Dictionary = {}
@@ -326,10 +391,11 @@ func close_modal_without_option() -> void:
 	_active_event_id = &""
 	_active_card_snapshot.clear()
 	_active_dispatch_reward_pending = 0
+	_dockside_stage = 0
 	EventBus.event_modal_closed.emit(closed_id, &"")
 
 
-## 派遣轻量见闻确认项：只通过 "dispatch" 原因发放一次 story_scrap 并正常关闭模态，防重复点击重复发奖。
+## 派遣轻量见闻 / 双人探查战术二选一确认项：原子关闭并一次性发放选定战利品，严防重复点击双结算。
 func _resolve_dispatch_story_option(option_id: StringName) -> bool:
 	var target_opt: Dictionary = {}
 	var raw_opts: Variant = _active_card_snapshot.get("options", [])
@@ -343,7 +409,7 @@ func _resolve_dispatch_story_option(option_id: StringName) -> bool:
 				break
 	if target_opt.is_empty() or not bool(target_opt.get("unlocked", true)):
 		return false
-	# 先原子关闭弹窗并清空待发奖励，再发放一次废料，确保二击 / 重入不再发奖。
+	# 先原子关闭弹窗并清空待发奖励，再发放一次奖励，确保二击 / 重入不再发奖。
 	var resolved_event_id: StringName = _active_event_id
 	var resolved_card: Dictionary = _active_card_snapshot.duplicate(true)
 	var reward: int = maxi(_active_dispatch_reward_pending, 0)
@@ -351,8 +417,36 @@ func _resolve_dispatch_story_option(option_id: StringName) -> bool:
 	_modal_open = false
 	_active_event_id = &""
 	_active_card_snapshot.clear()
-	if reward > 0 and _economy != null:
+
+	var payload_var: Variant = target_opt.get("dispatch_payload", null)
+	if payload_var is Dictionary and not (payload_var as Dictionary).is_empty():
+		var payload: Dictionary = payload_var as Dictionary
+		var p_scrap: int = maxi(int(payload.get("scrap", 0)), 0)
+		var p_jade: int = maxi(int(payload.get("spirit_jade", 0)), 0)
+		var p_hull: int = maxi(int(payload.get("hull_heal", 0)), 0)
+		var p_item_id: String = str(payload.get("emergency_item_id", "")).strip_edges()
+		var p_item_amt: int = maxi(int(payload.get("emergency_item_amount", 0)), 0)
+		var p_art_pity: int = maxi(int(payload.get("artwork_pity", 0)), 0)
+		if p_scrap > 0 and _economy != null:
+			_economy.add_scrap(p_scrap, ScrapEconomy.REASON_DISPATCH)
+		if p_jade > 0 and _economy != null:
+			_economy.add_spirit_jade(p_jade, ScrapEconomy.REASON_DISPATCH)
+		if p_hull > 0 and _hazards != null and _hazards.has_method("modify_hull"):
+			var cur_h: int = int(_hazards.get_hull())
+			var max_h: int = int(_hazards.get_hull_max())
+			if cur_h < max_h:
+				_hazards.modify_hull(mini(p_hull, max_h - cur_h), &"dispatch", {"event_id": String(resolved_event_id), "option_id": String(option_id)})
+		if p_item_id != "" and p_item_amt > 0 and _emergency_items != null and _emergency_items.has_method("add_item"):
+			var item_res: Dictionary = _emergency_items.call("add_item", p_item_id, p_item_amt)
+			var item_msg: String = str(item_res.get("reason", "")).strip_edges()
+			if item_msg != "":
+				EventBus.event_toast.emit(item_msg, resolved_event_id)
+		if p_art_pity > 0 and _artworks_ref != null and _artworks_ref.has_method("add_salvage_pity"):
+			_artworks_ref.call("add_salvage_pity", p_art_pity)
+		resolved_card["resolved_dispatch_payload"] = payload.duplicate(true)
+	elif reward > 0 and _economy != null:
 		_economy.add_scrap(reward, ScrapEconomy.REASON_DISPATCH)
+
 	EventBus.event_option_resolved.emit(resolved_event_id, option_id, resolved_card)
 	EventBus.event_modal_closed.emit(resolved_event_id, option_id)
 	return true
@@ -456,7 +550,62 @@ func evaluate_condition(cond: Dictionary, context: Dictionary) -> bool:
 				if str(item2) == res_rule_id:
 					return true
 			return false
+		EventCardRegistry.COND_MIN_HULL_TIER:
+			return _context_hull_tier(context) >= int(params.get("tier", 1))
+		EventCardRegistry.COND_MAX_HULL_TIER:
+			return _context_hull_tier(context) <= int(params.get("tier", 1))
+		EventCardRegistry.COND_VOYAGE_MODE:
+			return _context_voyage_mode(context) == str(params.get("mode", "")).strip_edges().to_lower()
+		EventCardRegistry.COND_HAS_WORKSHOP:
+			return _context_has_workshop(context) == bool(params.get("value", true))
+		EventCardRegistry.COND_MIN_EMERGENCY_ITEM:
+			var req_min: int = maxi(int(params.get("min", 1)), 1)
+			var item_id: String = str(params.get("item_id", "")).strip_edges()
+			return _context_emergency_item_count(item_id, context) >= req_min
 	return false
+
+
+func _context_hull_tier(context: Dictionary) -> int:
+	if context.has("hull_tier"):
+		return maxi(int(context["hull_tier"]), 1)
+	if _hull_tier != null:
+		return maxi(int(_hull_tier.get("unlocked_tier_index")), 1)
+	return 1
+
+
+func _context_voyage_mode(context: Dictionary) -> String:
+	if context.has("voyage_mode"):
+		return str(context["voyage_mode"]).strip_edges().to_lower()
+	var w_ref: WeatherSystem = context.get("weather", _weather) as WeatherSystem
+	if w_ref != null and w_ref.has_method("get_voyage_mode"):
+		return str(w_ref.get_voyage_mode()).strip_edges().to_lower()
+	return "standard"
+
+
+func _context_has_workshop(context: Dictionary) -> bool:
+	if context.has("has_workshop"):
+		return bool(context["has_workshop"])
+	var eis: Variant = context.get("emergency_items", _emergency_items)
+	if eis != null and eis.has_method("has_active_workshop"):
+		return bool(eis.call("has_active_workshop"))
+	return false
+
+
+func _context_emergency_item_count(item_id: String, context: Dictionary) -> int:
+	if context.has("emergency_item_counts") and context["emergency_item_counts"] is Dictionary:
+		var counts: Dictionary = context["emergency_item_counts"] as Dictionary
+		if item_id == "":
+			var total: int = 0
+			for v: Variant in counts.values():
+				total += maxi(int(v), 0)
+			return total
+		return maxi(int(counts.get(item_id, 0)), 0)
+	var eis: Variant = context.get("emergency_items", _emergency_items)
+	if eis == null:
+		return 0
+	if item_id == "":
+		return int(eis.call("get_total_count")) if eis.has_method("get_total_count") else 0
+	return int(eis.call("get_count", item_id)) if eis.has_method("get_count") else 0
 
 
 static func _context_gallery_dict(context: Dictionary) -> Dictionary:
@@ -494,9 +643,13 @@ func _build_eval_context(day: int, overrides: Dictionary) -> Dictionary:
 			gallery_dict = (snap as Dictionary).duplicate(true)
 	if not gallery_dict.is_empty():
 		ctx["gallery"] = gallery_dict
-	for pass_key: String in ["phase", "dawn_handled", "modal_conflict", "modal_open", "run_state"]:
+	for pass_key: String in ["phase", "dawn_handled", "modal_conflict", "modal_open", "run_state", "hull_tier", "voyage_mode", "has_workshop", "emergency_items", "emergency_item_counts"]:
 		if overrides.has(pass_key):
 			ctx[pass_key] = overrides[pass_key]
+	if not ctx.has("hull_tier") and _hull_tier != null:
+		ctx["hull_tier"] = maxi(int(_hull_tier.get("unlocked_tier_index")), 1)
+	if not ctx.has("emergency_items") and _emergency_items != null:
+		ctx["emergency_items"] = _emergency_items
 	return ctx
 
 
@@ -518,18 +671,25 @@ func _context_forecast_has_chip(target_chip: String, context: Dictionary, target
 	var weather_ref: WeatherSystem = context.get("weather", _weather) as WeatherSystem
 	if weather_ref == null:
 		return false
-	var card: Dictionary = weather_ref.get_forecast_card()
-	if card.is_empty():
-		card = weather_ref.get_active_card()
-	if card.is_empty():
-		return false
-	for chip_var: Variant in card.get("chips", []) as Array:
-		if chip_var is Dictionary and str((chip_var as Dictionary).get("type", "")) == target_chip:
-			if target_chip_kind == "":
-				return true
-			var cp: Variant = (chip_var as Dictionary).get("params", {})
-			if cp is Dictionary and str((cp as Dictionary).get("kind", "")).strip_edges() == target_chip_kind:
-				return true
+	var cards_to_check: Array[Dictionary] = []
+	if weather_ref.has_method("get_forecast_effective_cards"):
+		cards_to_check = weather_ref.get_forecast_effective_cards()
+	if cards_to_check.is_empty() and weather_ref.has_method("get_active_effective_cards"):
+		cards_to_check = weather_ref.get_active_effective_cards()
+	if cards_to_check.is_empty():
+		var fallback_card: Dictionary = weather_ref.get_forecast_card()
+		if fallback_card.is_empty():
+			fallback_card = weather_ref.get_active_card()
+		if not fallback_card.is_empty():
+			cards_to_check.append(fallback_card)
+	for card: Dictionary in cards_to_check:
+		for chip_var: Variant in card.get("chips", []) as Array:
+			if chip_var is Dictionary and str((chip_var as Dictionary).get("type", "")) == target_chip:
+				if target_chip_kind == "":
+					return true
+				var cp: Variant = (chip_var as Dictionary).get("params", {})
+				if cp is Dictionary and str((cp as Dictionary).get("kind", "")).strip_edges() == target_chip_kind:
+					return true
 	return false
 
 
@@ -581,13 +741,50 @@ func _is_card_eligible(card: Dictionary, day: int, eval_ctx: Dictionary) -> bool
 	return evaluate_conditions(card.get("conditions", []) as Array, eval_ctx)
 
 
-func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: String) -> Dictionary:
+static func _card_has_recruit_effect(card: Dictionary) -> bool:
+	var raw_opts: Variant = card.get("options", [])
+	if not (raw_opts is Array):
+		return false
+	for opt_var: Variant in (raw_opts as Array):
+		if not (opt_var is Dictionary):
+			continue
+		var raw_effs: Variant = (opt_var as Dictionary).get("effects", [])
+		if not (raw_effs is Array):
+			continue
+		for eff_var: Variant in (raw_effs as Array):
+			if eff_var is Dictionary and str((eff_var as Dictionary).get("type", "")) == EventCardRegistry.EFF_RECRUIT:
+				return true
+	return false
+
+
+static func _get_card_recruit_crew_id(card: Dictionary) -> StringName:
+	var raw_opts: Variant = card.get("options", [])
+	if not (raw_opts is Array):
+		return &""
+	for opt_var: Variant in (raw_opts as Array):
+		if not (opt_var is Dictionary):
+			continue
+		var raw_effs: Variant = (opt_var as Dictionary).get("effects", [])
+		if not (raw_effs is Array):
+			continue
+		for eff_var: Variant in (raw_effs as Array):
+			if eff_var is Dictionary and str((eff_var as Dictionary).get("type", "")) == EventCardRegistry.EFF_RECRUIT:
+				var p: Dictionary = (eff_var as Dictionary).get("params", {}) as Dictionary
+				var cid: String = str(p.get("card_id", "")).strip_edges()
+				if cid != "":
+					return StringName(cid)
+	return &""
+
+
+func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: String, exclude_recruit: bool = false) -> Dictionary:
 	if _registry == null:
 		return {}
 	var pool_cards: Array[Dictionary] = _registry.get_cards_by_pool(pool)
 	var eligible: Array[Dictionary] = []
 	var best_priority: int = -2147483648
 	for card: Dictionary in pool_cards:
+		if exclude_recruit and _card_has_recruit_effect(card):
+			continue
 		if not _is_card_eligible(card, day, eval_ctx):
 			continue
 		# 普通抽取额外排除派遣见闻保护域（保护未来 cooldown_days == 0 的新卡）；普通事件间保持既有语义。
@@ -654,6 +851,22 @@ func _lock_reason(chip: Dictionary, context: Dictionary) -> String:
 			return "展厅环境未达成"
 		EventCardRegistry.COND_HAS_EXHIBITION_RESONANCE:
 			return "同层联展未达成"
+		EventCardRegistry.COND_MIN_HULL_TIER:
+			return "需第 %d 世代船体" % int(p.get("tier", 1))
+		EventCardRegistry.COND_MAX_HULL_TIER:
+			return "仅限第 %d 世代及以下" % int(p.get("tier", 1))
+		EventCardRegistry.COND_VOYAGE_MODE:
+			return "当前航程模式不符"
+		EventCardRegistry.COND_HAS_WORKSHOP:
+			return "需建成蒸汽工坊" if bool(p.get("value", true)) else "未建工坊方可触发"
+		EventCardRegistry.COND_MIN_EMERGENCY_ITEM:
+			var req_i: String = str(p.get("item_id", "")).strip_edges()
+			var req_n: int = maxi(int(p.get("min", 1)), 1)
+			if req_i != "" and _emergency_items != null and _emergency_items.has_method("get_item_def"):
+				var idef: Dictionary = _emergency_items.call("get_item_def", req_i)
+				var iname: String = str(idef.get("name", "应急道具"))
+				return "需持有 %s × %d" % [iname, req_n]
+			return "需持有应急道具 × %d" % req_n
 	return ""
 
 
@@ -809,6 +1022,62 @@ func _execute_effect(eff: Dictionary, event_id_str: String, opt_id_str: String, 
 		EventCardRegistry.EFF_RECORD_GUEST_VISIT:
 			if _guest_chronicle != null and is_instance_valid(_guest_chronicle) and _guest_chronicle.has_method("record_visit"):
 				_guest_chronicle.call("record_visit", str(params.get("guest_key", "")), str(params.get("display_name", "")))
+		EventCardRegistry.EFF_ADD_EMERGENCY_ITEM:
+			if _emergency_items != null and _emergency_items.has_method("add_item"):
+				var raw_item_id: String = str(params.get("item_id", "")).strip_edges()
+				var resolved_id: String = resolve_forecast_matched_item_id() if raw_item_id == "forecast_match" else raw_item_id
+				var amount: int = maxi(int(params.get("amount", 1)), 1)
+				var res: Dictionary = _emergency_items.call("add_item", resolved_id, amount)
+				var toast_msg: String = str(res.get("reason", "")).strip_edges()
+				if toast_msg != "":
+					EventBus.event_toast.emit(toast_msg, StringName(event_id_str))
+
+
+func _ensure_weather_item_map() -> Dictionary:
+	if not _weather_item_map_loaded:
+		_weather_item_map_loaded = true
+		_weather_item_map_cache.clear()
+		var cfg: Dictionary = ConfigLoader.load_dict("res://data/dispatch_config.json")
+		var raw_stations: Variant = cfg.get("stations", [])
+		if raw_stations is Array:
+			for st_var: Variant in (raw_stations as Array):
+				if st_var is Dictionary:
+					var dtl: Variant = (st_var as Dictionary).get("duo_tactical_loot", null)
+					if dtl is Dictionary:
+						var wmap: Variant = (dtl as Dictionary).get("weather_item_map", null)
+						if wmap is Dictionary:
+							_weather_item_map_cache = (wmap as Dictionary).duplicate(true)
+							break
+	return _weather_item_map_cache
+
+
+## 纯数据驱动：根据今夜全部预报/生效天气卡的芯片类型与 dispatch_config.json 的映射表匹配最对口应急道具 ID。
+func resolve_forecast_matched_item_id(weather_item_map_override: Dictionary = {}) -> String:
+	var wmap: Dictionary = weather_item_map_override if not weather_item_map_override.is_empty() else _ensure_weather_item_map()
+	if wmap.is_empty():
+		return ""
+	var cards_to_check: Array[Dictionary] = []
+	if _weather != null:
+		if _weather.has_method("get_forecast_effective_cards"):
+			cards_to_check = _weather.get_forecast_effective_cards()
+		if cards_to_check.is_empty() and _weather.has_method("get_active_effective_cards"):
+			cards_to_check = _weather.get_active_effective_cards()
+		if cards_to_check.is_empty():
+			var c: Dictionary = _weather.get_forecast_card()
+			if c.is_empty():
+				c = _weather.get_active_card()
+			if not c.is_empty():
+				cards_to_check.append(c)
+	for card: Dictionary in cards_to_check:
+		for chip_var: Variant in (card.get("chips", []) as Array):
+			if not (chip_var is Dictionary):
+				continue
+			var ctype: String = str((chip_var as Dictionary).get("type", "")).strip_edges()
+			if ctype != "" and ctype != "default" and wmap.has(ctype):
+				var mapped: String = str(wmap[ctype]).strip_edges()
+				if mapped != "":
+					return mapped
+	return str(wmap.get("default", "")).strip_edges()
 
 
 ## 通用状态/事件效果入口：登记一条带持续天数的临时修饰器并立即生效。
@@ -991,6 +1260,10 @@ func export_state() -> Dictionary:
 		"timed_modifiers": _timed_modifiers.duplicate(true),
 		"opened_today": _name_array_to_strings(opened_today),
 		"dispatch_opened_today": _name_array_to_strings(dispatch_opened_today),
+		"dockside_day": _dockside_day,
+		"dockside_candidate_ids": _name_array_to_strings(_dockside_candidate_ids),
+		"dockside_recruited_today": _dockside_recruited_today,
+		"duo_dispatch_pity_count": _duo_dispatch_pity_count,
 	}
 
 
@@ -1013,6 +1286,11 @@ func import_state(data: Dictionary) -> void:
 	opened_today.clear()
 	dispatch_opened_today.clear()
 	_active_dispatch_reward_pending = 0
+	_dockside_day = 0
+	_dockside_candidate_ids.clear()
+	_dockside_recruited_today = false
+	_dockside_stage = 0
+	_duo_dispatch_pity_count = 0
 
 	if data.is_empty():
 		return
@@ -1052,6 +1330,17 @@ func import_state(data: Dictionary) -> void:
 			var dispatch_str: String = str(item).strip_edges()
 			if dispatch_str != "" and not dispatch_opened_today.has(StringName(dispatch_str)):
 				dispatch_opened_today.append(StringName(dispatch_str))
+
+	# v0.5 可选字段：旧档缺失时自动保持安全默认值。
+	_dockside_day = maxi(int(data.get("dockside_day", 0)), 0)
+	_dockside_recruited_today = bool(data.get("dockside_recruited_today", false))
+	_duo_dispatch_pity_count = maxi(int(data.get("duo_dispatch_pity_count", 0)), 0)
+	var raw_dockside: Variant = data.get("dockside_candidate_ids", [])
+	if raw_dockside is Array:
+		for item_d: Variant in (raw_dockside as Array):
+			var d_str: String = str(item_d).strip_edges()
+			if d_str != "" and not _dockside_candidate_ids.has(StringName(d_str)):
+				_dockside_candidate_ids.append(StringName(d_str))
 
 	var raw_mods: Variant = data.get("timed_modifiers", [])
 	if raw_mods is Array:
@@ -1118,8 +1407,10 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 				preferred_set[pref_id] = true
 	var preferred_mult: float = maxf(float(context.get("dispatch_preferred_weight_mult", 4.0)), 1.0)
 	var duo_both_mult: float = maxf(float(context.get("dispatch_duo_both_weight_mult", 3.5)), 1.0)
+	var pity_threshold: int = maxi(int(context.get("duo_pity_threshold", 1)), 1)
 	var card_pool_map: Dictionary = {}
-	var safe_cards: Array[Dictionary] = []
+	var duo_safe: Array[Dictionary] = []
+	var solo_safe: Array[Dictionary] = []
 	var companion_str: String = String(companion_id)
 	for pid: StringName in pool_ids:
 		for card: Dictionary in _registry.get_cards_by_pool(StringName(pid)):
@@ -1131,21 +1422,68 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 			if not dci.is_empty() and not dci.has(companion_str):
 				continue
 			if _is_dispatch_safe_card(card, day, eval_ctx):
-				safe_cards.append(card)
-				card_pool_map[cid_key] = String(pid)
-	if safe_cards.is_empty() and pool_ids != [EventCardRegistry.POOL_DAY_START]:
-		pool_ids = [EventCardRegistry.POOL_DAY_START]
+				var pid_str: String = String(pid)
+				card_pool_map[cid_key] = pid_str
+				if pid_str == EventCardRegistry.POOL_DISPATCH_DUO:
+					duo_safe.append(card)
+				else:
+					solo_safe.append(card)
+	if duo_safe.is_empty() and solo_safe.is_empty() and pool_ids != [EventCardRegistry.POOL_DAY_START]:
 		for card: Dictionary in _registry.get_cards_by_pool(EventCardRegistry.POOL_DAY_START):
 			if _is_dispatch_safe_card(card, day, eval_ctx):
-				safe_cards.append(card)
+				solo_safe.append(card)
 				card_pool_map[str(card.get("id", &""))] = String(EventCardRegistry.POOL_DAY_START)
-	if safe_cards.is_empty():
+	if duo_safe.is_empty() and solo_safe.is_empty():
 		return out
+
+	var tier: int = int(context.get("fit_tier", 0))
+	var force_duo: bool = (not duo_safe.is_empty()) and (_duo_dispatch_pity_count >= pity_threshold)
+
+	if not duo_safe.is_empty():
+		var duo_selected: Array[Dictionary] = _select_dispatch_pool_tier(duo_safe, companion_id)
+		for card: Dictionary in duo_selected:
+			out.append(_decorate_dispatch_candidate(
+				card, companion_id, tier, DISPATCH_LAYER_ONBOARD,
+				str(card_pool_map.get(str(card.get("id", &"")), EventCardRegistry.POOL_DISPATCH_DUO)),
+				preferred_set, preferred_mult, duo_both_mult
+			))
+
+	if not force_duo and not solo_safe.is_empty():
+		var solo_res: Dictionary = _select_dispatch_solo_layer_and_tier(solo_safe, companion_id)
+		var solo_layer: int = int(solo_res.get("layer", DISPATCH_LAYER_GENERIC))
+		var solo_selected: Array = solo_res.get("cards", []) as Array
+		for card_var: Variant in solo_selected:
+			var card: Dictionary = card_var as Dictionary
+			out.append(_decorate_dispatch_candidate(
+				card, companion_id, tier, solo_layer,
+				str(card_pool_map.get(str(card.get("id", &"")), EventCardRegistry.POOL_DAY_START)),
+				preferred_set, preferred_mult, duo_both_mult
+			))
+
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return String(a.get("id", &"")) < String(b.get("id", &"")))
+	return out
+
+
+func _select_dispatch_pool_tier(cards: Array[Dictionary], _companion_id: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if cards.is_empty():
+		return out
+	var best_priority: int = -2147483648
+	for card: Dictionary in cards:
+		best_priority = maxi(best_priority, int(card.get("priority", 0)))
+	for card: Dictionary in cards:
+		if int(card.get("priority", 0)) == best_priority:
+			out.append(card)
+	return out
+
+
+func _select_dispatch_solo_layer_and_tier(cards: Array[Dictionary], companion_id: StringName) -> Dictionary:
 	var layers: Array = [[], [], [], []]
-	for card: Dictionary in safe_cards:
+	for card: Dictionary in cards:
 		var layer: int = _classify_dispatch_layer(card, companion_id)
 		(layers[clampi(layer - 1, 0, 3)] as Array).append(card)
-	var chosen_layer: int = 0
+	var chosen_layer: int = DISPATCH_LAYER_GENERIC
 	var chosen: Array = []
 	for i: int in range(4):
 		if not (layers[i] as Array).is_empty():
@@ -1153,42 +1491,67 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 			chosen = layers[i] as Array
 			break
 	if chosen.is_empty():
-		return out
+		return {"layer": chosen_layer, "cards": []}
 	var best_priority: int = -2147483648
-	for card: Dictionary in chosen:
-		best_priority = maxi(best_priority, int(card.get("priority", 0)))
-	var tier: int = int(context.get("fit_tier", 0))
-	for card: Dictionary in chosen:
-		if int(card.get("priority", 0)) != best_priority:
+	for card_var: Variant in chosen:
+		best_priority = maxi(best_priority, int((card_var as Dictionary).get("priority", 0)))
+	var filtered: Array = []
+	for card_var2: Variant in chosen:
+		var c: Dictionary = card_var2 as Dictionary
+		if int(c.get("priority", 0)) == best_priority:
+			filtered.append(c)
+	return {"layer": chosen_layer, "cards": filtered}
+
+
+func _decorate_dispatch_candidate(
+	card: Dictionary,
+	companion_id: StringName,
+	tier: int,
+	chosen_layer: int,
+	pool_str: String,
+	preferred_set: Dictionary,
+	preferred_mult: float,
+	duo_both_mult: float
+) -> Dictionary:
+	var copy: Dictionary = card.duplicate(true)
+	copy["dispatch_layer"] = chosen_layer
+	var related: bool = _is_card_personal_to(card, companion_id)
+	var relation_mult: float = 1.0
+	if related:
+		relation_mult = 3.0 if tier >= 3 else 2.0
+	copy["dispatch_relation"] = related
+	copy["dispatch_relation_mult"] = relation_mult
+	var pool_weight_mult: float = preferred_mult if preferred_set.has(pool_str) else 1.0
+	var dci_card: Array = card.get("dispatch_crew_ids", []) as Array
+	var both_onboard: bool = false
+	if dci_card.size() >= 2:
+		both_onboard = true
+		for member_var: Variant in dci_card:
+			var member_id: StringName = StringName(str(member_var).strip_edges())
+			if member_id != &"" and member_id != companion_id and not _is_member_onboard(member_id):
+				both_onboard = false
+				break
+	var duo_mult: float = duo_both_mult if both_onboard else 1.0
+	copy["dispatch_duo_both_onboard"] = both_onboard
+	copy["dispatch_pool"] = pool_str
+	copy["dispatch_weight"] = maxf(float(card.get("weight", 1)), 1.0) * relation_mult * pool_weight_mult * duo_mult
+	return copy
+
+
+## 只读查询：指定同伴今日是否存在至少 1 张合法可用的双人探查卡（供 UI 保底就绪提示判定）。
+func has_duo_dispatch_candidates(companion_id: StringName, context: Dictionary = {}) -> bool:
+	if _registry == null or companion_id == &"":
+		return false
+	var day: int = _resolve_day(context)
+	var eval_ctx: Dictionary = _build_eval_context(day, context)
+	var companion_str: String = String(companion_id)
+	for card: Dictionary in _registry.get_cards_by_pool(EventCardRegistry.POOL_DISPATCH_DUO):
+		var dci: Array = card.get("dispatch_crew_ids", []) as Array
+		if not dci.is_empty() and not dci.has(companion_str):
 			continue
-		var copy: Dictionary = card.duplicate(true)
-		copy["dispatch_layer"] = chosen_layer
-		var related: bool = _is_card_personal_to(card, companion_id)
-		var relation_mult: float = 1.0
-		if related:
-			relation_mult = 3.0 if tier >= 3 else 2.0
-		copy["dispatch_relation"] = related
-		copy["dispatch_relation_mult"] = relation_mult
-		var pool_weight_mult: float = 1.0
-		if preferred_set.has(str(card_pool_map.get(str(card.get("id", &"")), ""))):
-			pool_weight_mult = preferred_mult
-		var dci_card: Array = card.get("dispatch_crew_ids", []) as Array
-		var both_onboard: bool = false
-		if dci_card.size() >= 2:
-			both_onboard = true
-			for member_var: Variant in dci_card:
-				var member_id: StringName = StringName(str(member_var).strip_edges())
-				if member_id != &"" and member_id != companion_id and not _is_member_onboard(member_id):
-					both_onboard = false
-					break
-		var duo_mult: float = duo_both_mult if both_onboard else 1.0
-		copy["dispatch_duo_both_onboard"] = both_onboard
-		copy["dispatch_pool"] = str(card_pool_map.get(str(card.get("id", &"")), ""))
-		copy["dispatch_weight"] = maxf(float(card.get("weight", 1)), 1.0) * relation_mult * pool_weight_mult * duo_mult
-		out.append(copy)
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return String(a.get("id", &"")) < String(b.get("id", &"")))
-	return out
+		if _is_dispatch_safe_card(card, day, eval_ctx):
+			return true
+	return false
 
 
 func _is_dispatch_safe_card(card: Dictionary, day: int, eval_ctx: Dictionary) -> bool:
@@ -1338,6 +1701,11 @@ func trigger_dispatch_story(
 	var candidates: Array[Dictionary] = get_dispatch_candidates(companion_id, context)
 	if candidates.is_empty():
 		return {"status": "fallback", "event_id": &"", "card": {}}
+	var has_duo_available: bool = false
+	for c_check: Dictionary in candidates:
+		if str(c_check.get("dispatch_pool", c_check.get("pool", ""))) == EventCardRegistry.POOL_DISPATCH_DUO:
+			has_duo_available = true
+			break
 	var chosen: Dictionary = {}
 	if candidates.size() == 1:
 		chosen = candidates[0]
@@ -1357,6 +1725,8 @@ func trigger_dispatch_story(
 				break
 		if chosen.is_empty():
 			chosen = candidates[candidates.size() - 1]
+	var chosen_pool: String = str(chosen.get("dispatch_pool", chosen.get("pool", "")))
+	var is_duo_card: bool = chosen_pool == EventCardRegistry.POOL_DISPATCH_DUO
 	var snap: Dictionary = chosen.duplicate(true)
 	snap.erase("dispatch_layer")
 	snap.erase("dispatch_relation")
@@ -1368,6 +1738,7 @@ func trigger_dispatch_story(
 	var reward: int = maxi(story_scrap, 0)
 	var confirm_label: String = ("记下这段见闻（废料 +%d）" % reward) if reward > 0 else "记下这段见闻"
 	snap["source"] = "dispatch"
+	snap["is_duo_dispatch"] = is_duo_card
 	# 第 24.8 棒：派遣确认弹窗展示实得废料与随机增益摘要（只写快照，原卡正文/字段不变）。
 	var dispatch_reward_text: String = str(context.get("dispatch_reward_text", "")).strip_edges()
 	if dispatch_reward_text != "":
@@ -1378,17 +1749,27 @@ func trigger_dispatch_story(
 		ill_path_override = str(chosen.get("dispatch_illustration_path", chosen.get("illustration_path", ""))).strip_edges()
 	if ill_path_override != "":
 		snap["illustration_path"] = ill_path_override
-	snap["options"] = [{
-		"id": DISPATCH_CONFIRM_OPTION_ID,
-		"label": confirm_label,
-		"effect_hint": "",
-		"conditions": [],
-		"hide_if_locked": false,
-		"unlocked": true,
-		"visible": true,
-		"lock_reason": "",
-		"effects": [],
-	}]
+	var raw_tactical_opts: Variant = context.get("duo_tactical_options", null)
+	if is_duo_card and raw_tactical_opts is Array and (raw_tactical_opts as Array).size() >= 2:
+		snap["options"] = (raw_tactical_opts as Array).duplicate(true)
+		_active_dispatch_reward_pending = 0
+	else:
+		snap["options"] = [{
+			"id": DISPATCH_CONFIRM_OPTION_ID,
+			"label": confirm_label,
+			"effect_hint": "",
+			"conditions": [],
+			"hide_if_locked": false,
+			"unlocked": true,
+			"visible": true,
+			"lock_reason": "",
+			"effects": [],
+		}]
+		_active_dispatch_reward_pending = reward
+	if is_duo_card:
+		_duo_dispatch_pity_count = 0
+	elif has_duo_available:
+		_duo_dispatch_pity_count += 1
 	if not opened_today.has(card_id):
 		opened_today.append(card_id)
 	if not dispatch_opened_today.has(card_id):
@@ -1398,11 +1779,10 @@ func trigger_dispatch_story(
 		_cooldown_until_day[String(card_id)] = maxi(day, _current_day) + cd_days
 	_active_event_id = card_id
 	_active_card_snapshot = snap.duplicate(true)
-	_active_dispatch_reward_pending = reward
 	_modal_open = true
 	EventBus.event_triggered.emit(_active_event_id, snap.duplicate(true))
 	EventBus.event_modal_opened.emit(_active_event_id, snap.duplicate(true))
-	return {"status": "opened", "event_id": card_id, "card": snap.duplicate(true)}
+	return {"status": "opened", "event_id": card_id, "card": snap.duplicate(true), "is_duo": is_duo_card}
 
 
 # —— 画廊访客独立接待入口（不占自动弹窗、不进派遣/打捞链、不递增 _draw_serial） ——
@@ -1669,3 +2049,481 @@ static func _gallery_phase_ok(eval_ctx: Dictionary) -> bool:
 	if text.is_valid_int():
 		return int(text) == GameCycle.Phase.DAY
 	return false
+
+
+# —— 频道 B：舷边候船（3 选 1 招募）后端抽选、亲和计算与两段式无损浏览 ——
+
+
+func get_dockside_stage() -> int:
+	return _dockside_stage
+
+
+func is_dockside_recruited_today() -> bool:
+	return _dockside_recruited_today
+
+
+func get_dockside_candidate_ids(context: Dictionary = {}) -> Array[StringName]:
+	var day: int = _resolve_day(context)
+	if day > _current_day or day != _last_auto_popup_day:
+		on_day_started(day)
+	var eval_ctx: Dictionary = _build_eval_context(day, context)
+	ensure_dockside_recruits(day, eval_ctx)
+	return _dockside_candidate_ids.duplicate()
+
+
+## 确保当日候船名单已生成并锁存；同一天内重复调用绝不重抽。
+func ensure_dockside_recruits(day: int, eval_ctx: Dictionary) -> Array[StringName]:
+	var safe_day: int = maxi(day, 1)
+	if _dockside_day == safe_day:
+		return _dockside_candidate_ids.duplicate()
+	_dockside_day = safe_day
+	_dockside_candidate_ids.clear()
+	_dockside_recruited_today = false
+	if _registry == null:
+		return _dockside_candidate_ids.duplicate()
+
+	var eligible: Array[Dictionary] = []
+	for card: Dictionary in _registry.get_cards_by_pool(EventCardRegistry.POOL_MILESTONE):
+		if not _card_has_recruit_effect(card):
+			continue
+		if dispatch_opened_today.has(StringName(str(card.get("id", "")))):
+			continue
+		if not _is_card_eligible(card, safe_day, eval_ctx):
+			continue
+		eligible.append(card)
+	if eligible.is_empty():
+		return _dockside_candidate_ids.duplicate()
+
+	eligible.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var pa: int = int(a.get("priority", 0))
+		var pb: int = int(b.get("priority", 0))
+		if pa != pb:
+			return pa > pb
+		return String(a.get("id", &"")) < String(b.get("id", &"")))
+
+	if eligible.size() <= DOCKSIDE_MAX_CANDIDATES:
+		for card: Dictionary in eligible:
+			_dockside_candidate_ids.append(StringName(str(card.get("id", ""))))
+		return _dockside_candidate_ids.duplicate()
+
+	var rng: RandomNumberGenerator = create_domain_rng(_run_seed, safe_day, DOCKSIDE_RNG_DOMAIN)
+	var selected: Array[Dictionary] = []
+	var remaining: Array[Dictionary] = eligible.duplicate()
+
+	# 1) 高优保席（不垄断清场）：存在多个 priority 档位时，最高档按权重至多占 1 席。
+	var max_prio: int = -2147483648
+	var min_prio: int = 2147483647
+	for c: Dictionary in remaining:
+		var p: int = int(c.get("priority", 0))
+		max_prio = maxi(max_prio, p)
+		min_prio = mini(min_prio, p)
+	if max_prio > min_prio:
+		var top_tier: Array[Dictionary] = []
+		for c2: Dictionary in remaining:
+			if int(c2.get("priority", 0)) == max_prio:
+				top_tier.append(c2)
+		var picked_top: Dictionary = _weighted_pick_card(top_tier, rng)
+		if not picked_top.is_empty():
+			selected.append(picked_top)
+			_erase_card_by_id(remaining, StringName(str(picked_top.get("id", ""))))
+
+	# 2) 1 席阵营/羁绊亲和：若已选席位尚无亲和候选，则从剩余亲和候选中按权重抽 1 席。
+	var has_affinity: bool = false
+	for sc: Dictionary in selected:
+		if _is_card_affinity_match(sc, eval_ctx):
+			has_affinity = true
+			break
+	if not has_affinity and selected.size() < DOCKSIDE_MAX_CANDIDATES:
+		var affinity_pool: Array[Dictionary] = []
+		for rc: Dictionary in remaining:
+			if _is_card_affinity_match(rc, eval_ctx):
+				affinity_pool.append(rc)
+		if not affinity_pool.is_empty():
+			var picked_aff: Dictionary = _weighted_pick_card(affinity_pool, rng)
+			if not picked_aff.is_empty():
+				selected.append(picked_aff)
+				_erase_card_by_id(remaining, StringName(str(picked_aff.get("id", ""))))
+
+	# 3) 常规补齐：其余席位从剩余未入选池按权重不放回抽满至 3 席。
+	while selected.size() < DOCKSIDE_MAX_CANDIDATES and not remaining.is_empty():
+		var picked_reg: Dictionary = _weighted_pick_card(remaining, rng)
+		if picked_reg.is_empty():
+			break
+		selected.append(picked_reg)
+		_erase_card_by_id(remaining, StringName(str(picked_reg.get("id", ""))))
+
+	for sel_c: Dictionary in selected:
+		_dockside_candidate_ids.append(StringName(str(sel_c.get("id", ""))))
+	return _dockside_candidate_ids.duplicate()
+
+
+static func _weighted_pick_card(cards: Array[Dictionary], rng: RandomNumberGenerator) -> Dictionary:
+	if cards.is_empty():
+		return {}
+	if cards.size() == 1:
+		return cards[0]
+	var total_w: int = 0
+	for c: Dictionary in cards:
+		total_w += maxi(int(c.get("weight", 1)), 1)
+	var roll: int = rng.randi_range(1, maxi(total_w, 1))
+	var acc: int = 0
+	for c2: Dictionary in cards:
+		acc += maxi(int(c2.get("weight", 1)), 1)
+		if acc >= roll:
+			return c2
+	return cards[cards.size() - 1]
+
+
+static func _erase_card_by_id(cards: Array[Dictionary], target_id: StringName) -> void:
+	for i: int in range(cards.size() - 1, -1, -1):
+		if StringName(str(cards[i].get("id", ""))) == target_id:
+			cards.remove_at(i)
+			return
+
+
+func _get_onboard_crew_ids(roster: CrewSystem) -> Array[String]:
+	var ids: Array[String] = []
+	if roster == null:
+		return ids
+	var cap: StringName = roster.get_captain_id()
+	if cap != &"":
+		ids.append(String(cap))
+	for comp: CrewSystem.CompanionState in roster.get_companions():
+		if comp != null and comp.card_id != &"" and not ids.has(String(comp.card_id)):
+			ids.append(String(comp.card_id))
+	return ids
+
+
+func _compute_crew_affinity_labels(target_crew_id: StringName, eval_ctx: Dictionary) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	var roster: CrewSystem = eval_ctx.get("crew", _crew) as CrewSystem
+	if roster == null or target_crew_id == &"":
+		return out
+	var crew_reg: CrewCardRegistry = roster.get_registry()
+	if crew_reg == null or not crew_reg.has_card(target_crew_id):
+		return out
+	var target_card: Dictionary = crew_reg.get_card(target_crew_id)
+	var target_str: String = String(target_crew_id)
+	var target_tags: Array = target_card.get("tags", []) as Array if target_card.get("tags", []) is Array else []
+	var onboard_ids: Array[String] = _get_onboard_crew_ids(roster)
+	if onboard_ids.is_empty():
+		return out
+	var onboard_tags: Dictionary = {}
+	for oid: String in onboard_ids:
+		var ocard: Dictionary = crew_reg.get_card(StringName(oid))
+		var otags: Variant = ocard.get("tags", [])
+		if otags is Array:
+			for tv: Variant in (otags as Array):
+				var ts: String = str(tv).strip_edges()
+				if ts != "":
+					onboard_tags[ts] = true
+	var syn: SynergySystem = roster.synergies
+	if syn != null:
+		for syn_card: Dictionary in syn.cards:
+			var mtype: String = str(syn_card.get("match_type", ""))
+			var sname: String = str(syn_card.get("name", "")).strip_edges()
+			if mtype == "crew_pair":
+				var req: Array = syn_card.get("required_crew_ids", []) as Array
+				if req.has(target_str):
+					for oid2: String in onboard_ids:
+						if oid2 != target_str and req.has(oid2):
+							if sname != "" and not out.has(sname):
+								out.append(sname)
+							break
+			elif mtype == "tag":
+				var tag_k: String = str(syn_card.get("tag", "")).strip_edges()
+				if tag_k != "" and target_tags.has(tag_k) and onboard_tags.has(tag_k):
+					if sname != "" and not out.has(sname):
+						out.append(sname)
+	# 兜底：若共享非空 tag 但未命中已加载羁绊名，仍记录共享标签以保证亲和判定准确。
+	if out.is_empty():
+		for tv2: Variant in target_tags:
+			var ts2: String = str(tv2).strip_edges()
+			if ts2 != "" and onboard_tags.has(ts2):
+				out.append(ts2)
+				break
+	return out
+
+
+func _is_card_affinity_match(card: Dictionary, eval_ctx: Dictionary) -> bool:
+	var target_crew_id: StringName = _get_card_recruit_crew_id(card)
+	if target_crew_id == &"":
+		return false
+	return not _compute_crew_affinity_labels(target_crew_id, eval_ctx).is_empty()
+
+
+func _compute_dockside_slot_info(eval_ctx: Dictionary) -> Dictionary:
+	var roster: CrewSystem = eval_ctx.get("crew", _crew) as CrewSystem
+	if roster == null:
+		return {"has_free_slot": true, "free_slots": 1, "cols_to_next_slot": 0, "at_max_slots": false}
+	var free_slots: int = roster.get_free_crew_slots()
+	var unlocked: int = roster.get_unlocked_crew_slots()
+	var max_slots: int = roster.get_max_crew_slots()
+	var next_cols: int = roster.get_next_slot_threshold_columns(unlocked)
+	var cur_cols: int = roster.deck_columns()
+	var at_max: bool = (unlocked >= max_slots) or (next_cols <= 0)
+	var diff_cols: int = 0 if (free_slots > 0 or at_max) else maxi(next_cols - cur_cols, 1)
+	return {
+		"has_free_slot": free_slots > 0,
+		"free_slots": free_slots,
+		"cols_to_next_slot": diff_cols,
+		"at_max_slots": at_max,
+	}
+
+
+## 只读查询：当日舷边候船完整状态（供 HUD 入口按钮、文案及测试读取）。
+func get_dockside_status(context: Dictionary = {}) -> Dictionary:
+	var day: int = _resolve_day(context)
+	if day > _current_day or day != _last_auto_popup_day:
+		on_day_started(day)
+	var eval_ctx: Dictionary = _build_eval_context(day, context)
+	var cands: Array[StringName] = ensure_dockside_recruits(day, eval_ctx)
+	var slot_info: Dictionary = _compute_dockside_slot_info(eval_ctx)
+	var cand_strs: Array[String] = _name_array_to_strings(cands)
+	return {
+		"day": day,
+		"candidate_ids": cand_strs,
+		"candidate_count": cand_strs.size(),
+		"available": not cand_strs.is_empty(),
+		"recruited_today": _dockside_recruited_today,
+		"has_free_slot": bool(slot_info["has_free_slot"]),
+		"free_slots": int(slot_info["free_slots"]),
+		"cols_to_next_slot": int(slot_info["cols_to_next_slot"]),
+		"at_max_slots": bool(slot_info["at_max_slots"]),
+	}
+
+
+## 打开舷边候船第一段：候船名录页（零副作用，不记冷却、不写旗标、不耗配额）。
+func open_dockside_roster(context: Dictionary = {}) -> Dictionary:
+	if voyage_frozen or _registry == null:
+		return {}
+	if _modal_open and _dockside_stage == 0:
+		return {}
+	var day: int = _resolve_day(context)
+	if day > _current_day or day != _last_auto_popup_day:
+		on_day_started(day)
+	var eval_ctx: Dictionary = _build_eval_context(day, context)
+	var cands: Array[StringName] = ensure_dockside_recruits(day, eval_ctx)
+	if cands.is_empty():
+		return {}
+	var slot_info: Dictionary = _compute_dockside_slot_info(eval_ctx)
+	var body_lines: PackedStringArray = PackedStringArray()
+	if not bool(slot_info["has_free_slot"]):
+		if bool(slot_info["at_max_slots"]):
+			body_lines.append("当前编制已达上限，仍可先行结识来访同伴。")
+		else:
+			body_lines.append("当前编制已满（再扩建 %d 列甲板即可解锁下一席）。" % int(slot_info["cols_to_next_slot"]))
+	if _dockside_recruited_today:
+		body_lines.append("今日已迎入一位同伴，其余候船同伴可先查看，明日再邀。")
+	if body_lines.is_empty():
+		body_lines.append("今日有 %d 位同伴在舷边候船，择一登门详谈（查看不消耗机会）：" % cands.size())
+
+	var roster: CrewSystem = eval_ctx.get("crew", _crew) as CrewSystem
+	var crew_reg: CrewCardRegistry = roster.get_registry() if roster != null else null
+	var options: Array[Dictionary] = []
+	for cand_id: StringName in cands:
+		if not _registry.has_card(cand_id):
+			continue
+		var card: Dictionary = _registry.get_card(cand_id)
+		var target_cid: StringName = _get_card_recruit_crew_id(card)
+		var crew_card: Dictionary = crew_reg.get_card(target_cid) if (crew_reg != null and target_cid != &"") else {}
+		var full_name: String = str(crew_card.get("name", card.get("title", String(cand_id)))).strip_edges()
+		var title_txt: String = str(crew_card.get("title", "")).strip_edges()
+		var role_txt: String = str(crew_card.get("role_summary", "")).strip_edges()
+		var label_str: String = full_name if title_txt == "" else ("%s · %s" % [full_name, title_txt])
+		var hint_parts: PackedStringArray = PackedStringArray()
+		if role_txt != "":
+			hint_parts.append(role_txt)
+		var aff_labels: PackedStringArray = _compute_crew_affinity_labels(target_cid, eval_ctx)
+		if not aff_labels.is_empty():
+			hint_parts.append("羁绊亲和：" + " / ".join(aff_labels))
+		options.append({
+			"id": StringName(DOCKSIDE_OPT_PICK_PREFIX + String(cand_id)),
+			"label": label_str,
+			"effect_hint": "  ·  ".join(hint_parts),
+			"conditions": [],
+			"hide_if_locked": false,
+			"unlocked": true,
+			"visible": true,
+			"lock_reason": "",
+			"effects": [],
+			"dockside_card_id": String(cand_id),
+			"dockside_crew_id": String(target_cid),
+		})
+
+	options.append({
+		"id": DOCKSIDE_OPT_LEAVE,
+		"label": "暂先离开",
+		"effect_hint": "",
+		"conditions": [],
+		"hide_if_locked": false,
+		"unlocked": true,
+		"visible": true,
+		"lock_reason": "",
+		"effects": [],
+	})
+
+	var snap: Dictionary = {
+		"id": DOCKSIDE_ROSTER_EVENT_ID,
+		"pool": EventCardRegistry.POOL_MILESTONE,
+		"source": "dockside_roster",
+		"dockside_stage": 1,
+		"title": "舷边候船名录",
+		"body": "\n".join(body_lines),
+		"illustration_key": "",
+		"speaker_card_id": "",
+		"options": options,
+	}
+	_active_event_id = DOCKSIDE_ROSTER_EVENT_ID
+	_active_card_snapshot = snap.duplicate(true)
+	_active_dispatch_reward_pending = 0
+	_dockside_stage = 1
+	_modal_open = true
+	EventBus.event_modal_opened.emit(_active_event_id, snap.duplicate(true))
+	return snap
+
+
+## 进入舷边候船第二段：单人 800×450 登船 CG 剧情页（零冷却/零旗标，可无损返回名录页）。
+func open_dockside_candidate(card_id: StringName, context: Dictionary = {}) -> Dictionary:
+	if voyage_frozen or _registry == null or not _registry.has_card(card_id):
+		return {}
+	if not _dockside_candidate_ids.has(card_id):
+		return {}
+	var day: int = _resolve_day(context)
+	var eval_ctx: Dictionary = _build_eval_context(day, context)
+	var slot_info: Dictionary = _compute_dockside_slot_info(eval_ctx)
+	var card: Dictionary = _registry.get_card(card_id)
+	var evaluated: Dictionary = card.duplicate(true)
+	evaluated["source"] = "dockside_candidate"
+	evaluated["dockside_stage"] = 2
+	evaluated["dockside_card_id"] = String(card_id)
+
+	var eval_opts: Array[Dictionary] = []
+	for opt_var: Variant in (evaluated.get("options", []) as Array):
+		if not (opt_var is Dictionary):
+			continue
+		var opt: Dictionary = (opt_var as Dictionary).duplicate(true)
+		var is_recruit_opt: bool = false
+		for eff_v: Variant in (opt.get("effects", []) as Array):
+			if eff_v is Dictionary and str((eff_v as Dictionary).get("type", "")) == EventCardRegistry.EFF_RECRUIT:
+				is_recruit_opt = true
+				break
+		var reasons := PackedStringArray()
+		var internal := false
+		var missing_slot_only: bool = false
+		for chip: Dictionary in opt.get("conditions", []):
+			if evaluate_condition(chip, eval_ctx):
+				continue
+			if str(chip.get("type", "")) == EventCardRegistry.COND_FREE_SLOT:
+				missing_slot_only = true
+				continue
+			var reason := _lock_reason(chip, eval_ctx)
+			if reason.is_empty():
+				internal = true
+			else:
+				reasons.append("[%s]" % reason)
+		var unlocked: bool = reasons.is_empty() and not internal and not missing_slot_only
+		if is_recruit_opt and _dockside_recruited_today:
+			unlocked = false
+			opt["label"] = str(opt.get("label", "")) + "（今日已迎客）"
+		elif is_recruit_opt and (missing_slot_only or not bool(slot_info["has_free_slot"])):
+			unlocked = false
+			if bool(slot_info["at_max_slots"]):
+				opt["label"] = str(opt.get("label", "")) + "（编制已达上限）"
+			else:
+				opt["label"] = str(opt.get("label", "")) + ("（编制已满，再扩建 %d 列甲板可招募）" % int(slot_info["cols_to_next_slot"]))
+		opt["unlocked"] = unlocked
+		opt["visible"] = true if is_recruit_opt else (unlocked or (not internal and not bool(opt.get("hide_if_locked", false))))
+		opt["lock_reason"] = " ".join(reasons)
+		eval_opts.append(opt)
+
+	eval_opts.append({
+		"id": DOCKSIDE_OPT_BACK,
+		"label": "返回候船名录",
+		"effect_hint": "",
+		"conditions": [],
+		"hide_if_locked": false,
+		"unlocked": true,
+		"visible": true,
+		"lock_reason": "",
+		"effects": [],
+	})
+	evaluated["options"] = eval_opts
+
+	_active_event_id = card_id
+	_active_card_snapshot = evaluated.duplicate(true)
+	_active_dispatch_reward_pending = 0
+	_dockside_stage = 2
+	_modal_open = true
+	EventBus.event_modal_opened.emit(_active_event_id, evaluated.duplicate(true))
+	return evaluated
+
+
+func _resolve_dockside_roster_option(option_id: StringName, context: Dictionary) -> bool:
+	if option_id == DOCKSIDE_OPT_LEAVE:
+		close_modal_without_option()
+		return true
+	var opt_str: String = String(option_id)
+	if opt_str.begins_with(DOCKSIDE_OPT_PICK_PREFIX):
+		var cand_id: StringName = StringName(opt_str.trim_prefix(DOCKSIDE_OPT_PICK_PREFIX))
+		return not open_dockside_candidate(cand_id, context).is_empty()
+	return false
+
+
+func _resolve_dockside_candidate_option(option_id: StringName, context: Dictionary) -> bool:
+	if option_id == DOCKSIDE_OPT_BACK:
+		return not open_dockside_roster(context).is_empty()
+
+	var eval_ctx: Dictionary = _build_eval_context(_current_day, context)
+	var target_opt: Dictionary = {}
+	for opt_var: Variant in (_active_card_snapshot.get("options", []) as Array):
+		if opt_var is Dictionary and StringName(str((opt_var as Dictionary).get("id", ""))) == option_id:
+			target_opt = opt_var as Dictionary
+			break
+	if target_opt.is_empty() or not bool(target_opt.get("unlocked", true)):
+		return false
+	if not evaluate_conditions(target_opt.get("conditions", []) as Array, eval_ctx):
+		return false
+
+	var effects: Array = target_opt.get("effects", []) as Array
+	var has_recruit: bool = false
+	for effect: Dictionary in effects:
+		if effect.type == EventCardRegistry.EFF_RECRUIT:
+			has_recruit = true
+			if _dockside_recruited_today:
+				return false
+			if _crew == null or not _crew.can_recruit_companion(StringName(effect.params.card_id)):
+				return false
+
+	var event_id_str: String = String(_active_event_id)
+	var opt_id_str: String = String(option_id)
+	for eff_idx: int in range(effects.size()):
+		var eff_var: Variant = effects[eff_idx]
+		if eff_var is Dictionary:
+			_execute_effect(eff_var as Dictionary, event_id_str, opt_id_str, eff_idx)
+			if voyage_frozen:
+				close_modal_without_option()
+				return true
+
+	# 仅在正式结算业务选项后记入冷却、已触发唯一卡、当日记录并移出当日候船名单。
+	if bool(_active_card_snapshot.get("unique_per_run", false)) and not _triggered_unique_ids.has(event_id_str):
+		_triggered_unique_ids.append(event_id_str)
+	var cd_days: int = int(_active_card_snapshot.get("cooldown_days", 0))
+	if cd_days > 0:
+		_cooldown_until_day[event_id_str] = _current_day + cd_days
+	if not opened_today.has(_active_event_id):
+		opened_today.append(_active_event_id)
+	_dockside_candidate_ids.erase(_active_event_id)
+	if has_recruit:
+		_dockside_recruited_today = true
+
+	var resolved_event_id: StringName = _active_event_id
+	var resolved_card: Dictionary = _active_card_snapshot.duplicate(true)
+	_modal_open = false
+	_active_event_id = &""
+	_active_card_snapshot.clear()
+	_dockside_stage = 0
+
+	EventBus.event_option_resolved.emit(resolved_event_id, option_id, resolved_card)
+	EventBus.event_modal_closed.emit(resolved_event_id, option_id)
+	return true

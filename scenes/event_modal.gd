@@ -549,10 +549,19 @@ func _refresh_text_theme_colors() -> void:
 
 
 func _render_card(card_data: Dictionary) -> void:
+	var src_tag: String = str(card_data.get("source", ""))
 	if _source_badge != null:
-		var is_dispatch_source: bool = str(card_data.get("source", "")) == "dispatch"
-		_source_badge.visible = is_dispatch_source
-		_source_badge.text = "派遣异闻" if is_dispatch_source else ""
+		if src_tag == "dispatch":
+			_source_badge.visible = true
+			_source_badge.text = "双人探查" if bool(card_data.get("is_duo_dispatch", false)) else "派遣异闻"
+		elif src_tag == "dockside_roster" or src_tag == "dockside_candidate":
+			_source_badge.visible = true
+			_source_badge.text = "舷边候船"
+		else:
+			_source_badge.visible = false
+			_source_badge.text = ""
+	if _illustration_frame != null:
+		_illustration_frame.visible = (src_tag != "dockside_roster")
 	if _stage_label != null:
 		var stage_text: String = str(card_data.get("stage_label", "")).strip_edges()
 		_stage_label.text = stage_text

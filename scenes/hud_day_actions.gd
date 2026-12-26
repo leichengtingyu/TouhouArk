@@ -18,6 +18,8 @@ signal dispatch_requested
 signal route_choice_requested
 ## 第 26b 棒：白昼蒸汽工坊锻造入口按钮。
 signal workshop_requested
+## 第 27 棒：频道 B 舷边候船（3 选 1 招募）入口按钮（不消耗 AP）。
+signal dockside_requested
 
 const COLOR_NORMAL: Color = Color(0.95, 0.92, 0.85, 1.0)
 const COLOR_MUTED: Color = Color(0.75, 0.72, 0.66, 0.92)
@@ -30,7 +32,13 @@ var _dispatch_button: Button = null
 var _reception_button: Button = null
 var _route_button: Button = null
 var _workshop_button: Button = null
+var _dockside_button: Button = null
 var _workshop_available: bool = false
+var _dockside_candidate_count: int = 0
+var _dockside_has_free_slot: bool = true
+var _dockside_recruited_today: bool = false
+var _dockside_cols_to_next: int = 0
+var _dockside_at_max_slots: bool = false
 var _visitor_reception_available: bool = false
 var _route_available: bool = false
 var _route_locked: bool = false
@@ -133,6 +141,16 @@ func _ready() -> void:
 			workshop_requested.emit()
 	)
 	btn_row.add_child(_workshop_button)
+
+	_dockside_button = _make_action_button("舷边候船", "DocksideRecruitButton", Color(0.28, 0.22, 0.36, 1.0))
+	_dockside_button.custom_minimum_size = Vector2(96.0, 24.0)
+	_dockside_button.tooltip_text = "查看今日舷边候船名录（不消耗 AP，查看无消耗）"
+	_dockside_button.visible = false
+	_dockside_button.pressed.connect(func() -> void:
+		if not _dockside_button.disabled and _dockside_button.visible:
+			dockside_requested.emit()
+	)
+	btn_row.add_child(_dockside_button)
 
 	_reception_button = _make_action_button("有客来访 · 接待访客", "VisitorReceptionButton", Color(0.46, 0.14, 0.10, 1.0))
 	_reception_button.tooltip_text = "接待来访贵宾（不消耗 AP）\n同主题两幅成展，三幅成盛展"
@@ -269,6 +287,26 @@ func _apply_state(update_root_visibility: bool = true) -> void:
 		_workshop_button.visible = _workshop_available and _phase == GameCycle.Phase.DAY and not _modal_open
 		_workshop_button.disabled = false
 		_ensure_children_ignore_mouse(_workshop_button)
+	if _dockside_button != null:
+		_dockside_button.visible = _dockside_candidate_count > 0 and _phase == GameCycle.Phase.DAY and not _modal_open
+		# 满编时依然保持可点，绝不禁用按钮。
+		_dockside_button.disabled = false
+		if _dockside_recruited_today:
+			_dockside_button.text = "舷边候船 · 已迎客"
+			_dockside_button.tooltip_text = "今日已迎入一位同伴，点击可继续查看其余候船同伴（不消耗 AP）"
+			UkiyoThemePack.apply_wood_button(_dockside_button, 12.0, 4.0)
+		elif not _dockside_has_free_slot:
+			_dockside_button.text = "舷边候船 · 满编"
+			if _dockside_at_max_slots:
+				_dockside_button.tooltip_text = "当前编制已达上限，仍可点击查看今日候船名录（不消耗 AP）"
+			else:
+				_dockside_button.tooltip_text = "当前编制已满（再扩建 %d 列甲板即可解锁下一席），仍可点击查看今日候船名录（不消耗 AP）" % maxi(_dockside_cols_to_next, 1)
+			UkiyoThemePack.apply_wood_button(_dockside_button, 12.0, 4.0)
+		else:
+			_dockside_button.text = "舷边候船 (%d)" % _dockside_candidate_count
+			_dockside_button.tooltip_text = "今日有 %d 位同伴在舷边候船，点击查看名录并择一招募（不消耗 AP）" % _dockside_candidate_count
+			UkiyoThemePack.apply_cinnabar_button(_dockside_button, 12.0, 4.0)
+		_ensure_children_ignore_mouse(_dockside_button)
 	var min_sz: Vector2 = get_combined_minimum_size()
 	offset_right = -8.0
 	offset_bottom = -82.0
@@ -303,6 +341,29 @@ func get_route_button() -> Button:
 
 func get_workshop_button() -> Button:
 	return _workshop_button
+
+
+func get_dockside_button() -> Button:
+	return _dockside_button
+
+
+func set_dockside_state(
+	candidate_count: int,
+	has_free_slot: bool = true,
+	recruited_today: bool = false,
+	cols_to_next_slot: int = 0,
+	at_max_slots: bool = false
+) -> void:
+	_dockside_candidate_count = maxi(candidate_count, 0)
+	_dockside_has_free_slot = has_free_slot
+	_dockside_recruited_today = recruited_today
+	_dockside_cols_to_next = maxi(cols_to_next_slot, 0)
+	_dockside_at_max_slots = at_max_slots
+	_apply_state(false)
+
+
+func is_dockside_entry_visible() -> bool:
+	return _dockside_button != null and _dockside_button.visible
 
 
 func set_workshop_available(available: bool) -> void:

@@ -97,6 +97,8 @@ signal undo_requested
 ## HUD 顶栏「名作图鉴」按钮被点击（由场景决定打开条件，仅运行中且未被阻塞时打开）。
 signal artwork_gallery_requested
 signal visitor_reception_requested
+## 第 27 棒：白昼「舷边候船」3 选 1 招募入口按钮。
+signal dockside_recruit_requested
 ## 顶部「? 图解」玩法图解弹窗开合状态（场景据此暂停模拟/拦截底层点击）。
 signal gameplay_guide_toggled(open: bool)
 ## 第 20 棒：白昼船员派遣条开合 / 派遣请求（HUD 只转发，由沙盒校验并结算）。
@@ -2753,6 +2755,7 @@ func _build_day_actions() -> void:
 	add_child(_day_actions)
 	_day_actions.dispatch_requested.connect(_on_day_actions_dispatch_requested)
 	_day_actions.reception_requested.connect(func() -> void: visitor_reception_requested.emit())
+	_day_actions.dockside_requested.connect(func() -> void: dockside_recruit_requested.emit())
 
 
 func get_day_actions() -> HudDayActions:
@@ -2762,6 +2765,17 @@ func get_day_actions() -> HudDayActions:
 func set_day_visitor_reception_available(available: bool) -> void:
 	if _day_actions != null:
 		_day_actions.set_visitor_reception_available(available)
+
+
+func set_dockside_state(
+	candidate_count: int,
+	has_free_slot: bool = true,
+	recruited_today: bool = false,
+	cols_to_next_slot: int = 0,
+	at_max_slots: bool = false
+) -> void:
+	if _day_actions != null:
+		_day_actions.set_dockside_state(candidate_count, has_free_slot, recruited_today, cols_to_next_slot, at_max_slots)
 
 
 func refresh_day_actions(

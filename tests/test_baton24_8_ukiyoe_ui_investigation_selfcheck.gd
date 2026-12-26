@@ -846,14 +846,18 @@ func _test_i_investigation_rewards_and_buffs() -> void:
 			if bool(res.get("opened_event", false)):
 				if int(eco.get_scrap()) != bal0:
 					defer_violations += 1
-				if int(modal.call("get_option_button_count")) != 1:
+				var active_snap: Dictionary = es.get_active_card()
+				var is_duo_story: bool = bool(active_snap.get("is_duo_dispatch", false))
+				var expected_btn_cnt: int = 2 if is_duo_story else 1
+				if int(modal.call("get_option_button_count")) != expected_btn_cnt:
 					summary_violations.append("modal_opt_count")
-				var cb: Button = modal.call("get_option_button", &"dispatch_confirm")
+				var target_opt_id: StringName = &"duo_loot_emergency" if is_duo_story else &"dispatch_confirm"
+				var cb: Button = modal.call("get_option_button", target_opt_id)
 				if cb == null or not cb.text.contains(str(int(res.get("scrap", -1)))):
 					summary_violations.append("btn_text:%s" % (cb.text if cb != null else "null"))
 				if str(modal.call("get_dispatch_reward_text")) != str(res.get("reward_summary", "")) or not str(modal.call("get_dispatch_reward_text")).contains("异闻增益"):
 					summary_violations.append("modal_reward_lbl:%s" % str(modal.call("get_dispatch_reward_text")))
-				es.resolve_option(&"dispatch_confirm")
+				es.resolve_option(target_opt_id)
 				if int(eco.get_scrap()) != bal0 + int(res.get("scrap", 0)):
 					defer_violations += 1
 			elif bool(res.get("fallback", false)):
@@ -966,7 +970,8 @@ func _test_i_investigation_rewards_and_buffs() -> void:
 					if h1 != h0 + 1 or not bool(r_h1.get("ok", false)):
 						buff_errs.append("%s heal %d->%d" % [tag, h0, h1])
 					if es.is_modal_open():
-						es.resolve_option(&"dispatch_confirm")
+						var opt_h1: StringName = &"duo_loot_emergency" if bool(es.get_active_card().get("is_duo_dispatch", false)) else &"dispatch_confirm"
+						es.resolve_option(opt_h1)
 					var d_full := CrewDispatchSystem.new()
 					d_full.setup(game.get("_crew"), eco, es, 999, custom_cfg)
 					d_full.begin_day(1)
@@ -978,7 +983,8 @@ func _test_i_investigation_rewards_and_buffs() -> void:
 					if int(r_h2.get("scrap", 0)) != r_scrap + ov_got or ov_got != exp_ov:
 						buff_errs.append("%s overflow=%d exp=%d" % [tag, ov_got, exp_ov])
 					if es.is_modal_open():
-						es.resolve_option(&"dispatch_confirm")
+						var opt_h1: StringName = &"duo_loot_emergency" if bool(es.get_active_card().get("is_duo_dispatch", false)) else &"dispatch_confirm"
+						es.resolve_option(opt_h1)
 					game.get("_hazards").set("_hull", int(game.get("_hazards").get_hull_max()))
 					buff_results[tag] = true
 				"art_clue":
@@ -990,7 +996,8 @@ func _test_i_investigation_rewards_and_buffs() -> void:
 						buff_errs.append("%s pity %d->%d exp=%d" % [tag, pity0, pity1, exp_pity])
 					buff_results[tag] = str(r_art.get("buff_id", "")) == bid2
 			if es.is_modal_open():
-				es.resolve_option(&"dispatch_confirm")
+				var opt_end: StringName = &"duo_loot_emergency" if bool(es.get_active_card().get("is_duo_dispatch", false)) else &"dispatch_confirm"
+				es.resolve_option(opt_end)
 	game.get("_event_system").call("_clear_all_timed_modifiers")
 	_check("I7 6 类随机 Buff 在普通(+base)与契合(fit)两档均真实落效（含满血转废料与保底加点）",
 		buff_errs.is_empty() and buff_results.size() == 12, str(buff_errs.slice(0, 8)))

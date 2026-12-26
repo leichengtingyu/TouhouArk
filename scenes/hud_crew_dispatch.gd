@@ -668,6 +668,8 @@ func _update_card_visuals() -> void:
 				var probe_tip: String = "探查可看同伴日常插图，确认见闻得波动废料与随机今夜增益"
 				if _has_probe_candidates(crew_id):
 					probe_tip += "\n今日有可探查的见闻"
+				if _is_duo_pity_ready_for(crew_id):
+					probe_tip += "\n双人探查保底已就绪：本次必出双人异闻与战术二选一"
 				btn.tooltip_text += "\n" + probe_tip
 		entry["fit_highlight"] = highlight_map
 
@@ -703,11 +705,40 @@ func has_any_probe_candidates() -> bool:
 	return false
 
 
+func _is_duo_pity_ready_for(crew_id: StringName) -> bool:
+	if _dispatch == null or _crew_system == null or crew_id == &"":
+		return false
+	if not _dispatch.is_duo_pity_ready():
+		return false
+	var es: EventSystem = _dispatch.get("_event_system") as EventSystem
+	if es == null or not es.has_method("has_duo_dispatch_candidates"):
+		return false
+	var ctx: Dictionary = {}
+	if _dispatch.context_provider.is_valid():
+		var provided: Variant = _dispatch.context_provider.call()
+		if provided is Dictionary:
+			ctx = (provided as Dictionary).duplicate(true)
+	ctx["day"] = _dispatch.get_day()
+	ctx["crew_id"] = String(crew_id)
+	return es.has_duo_dispatch_candidates(crew_id, ctx)
+
+
+func has_any_duo_pity_ready() -> bool:
+	if _dispatch == null or _crew_system == null or not _dispatch.is_duo_pity_ready():
+		return false
+	for comp: CrewSystem.CompanionState in _crew_system.get_companions():
+		if _is_duo_pity_ready_for(comp.card_id):
+			return true
+	return false
+
+
 func refresh_probe_hint() -> void:
 	if _station_guide_label == null:
 		return
 	_station_guide_label.text = "探查工位说明：探查可看同伴日常插图，确认见闻得波动废料与随机今夜增益"
-	if has_any_probe_candidates():
+	if has_any_duo_pity_ready():
+		_station_guide_label.text += " · 双人探查保底已就绪"
+	elif has_any_probe_candidates():
 		_station_guide_label.text += " · 今日有可探查的见闻"
 
 
