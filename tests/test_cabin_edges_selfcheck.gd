@@ -149,6 +149,10 @@ func _test_furniture(cards: Dictionary) -> void:
 	ctl.select_block(&"crate_1x1")
 	_check("承载家具时禁止拆板", ctl.place_at(upper_right) and ops.check_floor_toggle(upper_right) == &"move_furniture")
 	ctl.remove_at(upper_right)
+	# 扩出 2F 两侧内嵌舷窗外沿（3 列、6 列），使 4..5 列为无舷窗内侧舱位，测试 2×4 跨层切板。
+	ops.apply_expand_deck(0, 3)
+	ops.apply_build_upper_deck(1, 3)
+	ops.apply_build_upper_deck(1, 6)
 	ctl.select_block(&"fixture_tall")
 	_check("无特殊 ID 的跨层家具自动切两块板", ctl.place_at(Vector2i(4, 8)) and grid.open_floors.has(UPPER) and grid.open_floors.has(upper_right) and not view.has_floor_beam_at(UPPER) and not view.has_floor_beam_at(upper_right))
 	_check("穿越中禁止补板", ops.check_floor_toggle(UPPER) == &"crossing_floor")

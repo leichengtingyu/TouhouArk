@@ -97,34 +97,13 @@
 					"conditions": [],
 					"hide_if_locked": false,
 					"effects": [
-						{
-							"type": "modify_hull",
-							"params": {
-								"delta": -1
-							}
-						},
-						{
-							"type": "add_spirit_jade",
-							"params": {
-								"amount": 1
-							}
-						},
+						{"type": "modify_hull", "params": {"delta": -1}},
+						{"type": "add_spirit_jade", "params": {"amount": 1}},
 						{
 							"type": "add_temp_modifier",
-							"params": {
-								"target": "hazard",
-								"stat_key": "repair_seconds",
-								"op": "ADD",
-								"value": 0.35,
-								"duration_days": 1
-							}
+							"params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.35, "duration_days": 1}
 						},
-						{
-							"type": "emit_toast",
-							"params": {
-								"message": "雾中摸回旧玉佩：奉纳玉 +1，船体耐久 -1，今夜修补耗时 +0.35s"
-							}
-						}
+						{"type": "emit_toast", "params": {"message": "雾中摸回旧玉佩：奉纳玉 +1，船体耐久 -1，今夜修补耗时 +0.35s"}}
 					]
 				}
 			]

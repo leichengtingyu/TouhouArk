@@ -494,7 +494,7 @@ func _test_d_pump_efficiency_aura() -> void:
 	_check(cirno_actor.is_bubble_visible() and cirno_actor.is_pump_aura_feedback_visible(), "D: 选中状态清晰可见 泵-25%")
 	cirno_actor.set_selected(false)
 	# —— 进化：建造 BAKA 制冷器触发霜融水暖，−25% 翻转为 +5% ——
-	for column: int in [7, 6, 5, 4]:
+	for column: int in [7, 6, 5, 4, 3]:
 		ops.apply_build_upper_deck(1, column)
 	EventBus.grid_changed.emit()
 	ctl.set_phase(GameCycle.Phase.DAY)

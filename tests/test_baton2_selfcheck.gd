@@ -166,11 +166,14 @@ func _draft_and_trim() -> void:
 	ctl._update_preview_at_cell(top)
 	_check(game._view._preview.get_rect().end.y == (top.y + 2) * grid.cell_size - CabinEdgesView.FLOOR_SURFACE_INSET,
 		"1×2 preview ends at floor beam surface")
-	_check(ctl.place_at(top) and not ops.get_window_cells().has(top), "column hides its porthole")
-	var post: BlockVisual = game._view._visuals[grid.get_occupant_id_at(top)]
+	# v0.4 保护 2F+ 外缘内嵌舷窗：4F 单列舷窗格拒绝龙骨柱；1F 舱位正常建造并校验尺寸/层级。
+	_check(not ctl.place_at(top) and FurnitureSpace.check(grid, ops, top, ctl.definition_for(POST)) == &"porthole",
+		"4F outer inset porthole blocks column overlap")
+	_check(ctl.place_at(FOOT), "column builds on clear 1F cell")
+	var post: BlockVisual = game._view._visuals[grid.get_occupant_id_at(FOOT)]
 	_check(is_equal_approx(post.ornament.extent.x / grid.cell_size, 0.86) and post.ornament.extent.y == 128.0
 		and post.ornament.z_index == Z_LAYER.STRUCTURE_BACK, "column width, height and layer")
-	_check(ctl.remove_at(top), "remove column")
+	_check(ctl.remove_at(FOOT), "remove column")
 	_check(ops.apply_build_ladder(top) and ops.get_window_cells().has(top), "ladder leaves glass visible")
 	EventBus.grid_changed.emit()
 	for room in flood.get_compartments():
@@ -216,7 +219,9 @@ func _exclusive() -> void:
 	var file := slot.read()
 	_check(file.error == OK and game.import_state(file.state) and grid.permanent_run_exclusive_locks.get(a.exclusive_group, "") == String(a.id) and not grid.is_exclusive_locked(b), "legacy lock loads without blocking active card")
 	DirAccess.remove_absolute(path)
-	_check(game.import_state(fresh) and ctl._try_build_upper_deck(UPPER + Vector2i.RIGHT), "independent run can build the other choice")
+	_check(game.import_state(fresh) and ops.apply_expand_deck(0, 3) and ctl._try_build_upper_deck(UPPER + Vector2i.LEFT)
+		and ctl._try_build_upper_deck(UPPER + Vector2i.RIGHT) and ctl._try_build_upper_deck(UPPER + Vector2i(2, 0)),
+		"independent run can build the other choice")
 	_select(ICEMAKER)
 	EventBus.player_cell_changed.emit(Vector2i(6, 8))
 	_check(ctl.place_at(FOOT) and grid.is_exclusive_locked(a), "building the 2×4 choice locks the 1×1 choice")

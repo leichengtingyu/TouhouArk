@@ -321,7 +321,7 @@ func _test_manifest_and_sprites() -> void:
 	var loaded: int = lib.load_from_manifest()
 	_check("CrewArtLibrary loads all 163 manifest sprites without duplicate warnings",
 		loaded == 163 and lib.get_entry_count() == 163 and lib.get_duplicate_warnings().is_empty())
-	_check("domain index holds 13 entries (12 legacy + art_frame_2x1 redrawn frame)", lib.get_domain_entry_count() == 13)
+	_check("domain index holds 25 entries (12 legacy + art_frame_2x1 + 12 fortress sprites)", lib.get_domain_entry_count() == 25)
 	for id: String in NEW_IDS:
 		for pose: String in POSES:
 			var key := "%s_%s" % [id, pose]

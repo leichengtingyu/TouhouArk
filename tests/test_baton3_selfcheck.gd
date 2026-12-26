@@ -310,7 +310,7 @@ func _test_visual_polish() -> void:
 	var low_window: Vector2i = Vector2i(3, 7)
 	var dry_origin: Vector2 = sea.glass.material.get_shader_parameter("cabin_origin")
 	var dry_wave: Vector4 = sea.glass.material.get_shader_parameter("porthole_wave")
-	var dry_center: Vector2 = dry_origin + (Vector2(low_window) + Vector2(0.5, 0.5)) * float(cell_size)
+	var dry_center: Vector2 = dry_origin + (Vector2(low_window) + Vector2(0.5, 0.5 + float(grid.top_extent))) * float(cell_size)
 	var porthole_radius: float = float(cell_size) * 0.31
 	_check(float(dry_wave.y) > dry_center.y + porthole_radius * 0.8, "dry low porthole shows sky (sea surface below window)")
 	var dry_camera_y: float = g._camera.position.y
@@ -321,7 +321,7 @@ func _test_visual_polish() -> void:
 	_check_sea_ceiling(g, "multi-layer")
 	var full_origin: Vector2 = sea.glass.material.get_shader_parameter("cabin_origin")
 	var full_wave: Vector4 = sea.glass.material.get_shader_parameter("porthole_wave")
-	var full_center: Vector2 = full_origin + (Vector2(low_window) + Vector2(0.5, 0.5)) * float(cell_size)
+	var full_center: Vector2 = full_origin + (Vector2(low_window) + Vector2(0.5, 0.5 + float(grid.top_extent))) * float(cell_size)
 	_check(is_equal_approx(sea.lift, tower_sink) and tower_sink >= 128.0, "full flooding reaches capped multi-layer draft sink")
 	_check(float(full_wave.y) < full_center.y - porthole_radius * 0.25, "flooded low porthole shows mostly/full dark sea")
 	_check(float(full_wave.y) < float(dry_wave.y) + 0.01, "porthole water baseline stays bound to real descent")
@@ -1094,16 +1094,16 @@ func _test_structural_support() -> void:
 	var support_weight: float = float(rules.get("supported_hole_weight", 0.85))
 
 	# 1~3 层天然免检。
-	for x in [4, 5, 6]:
+	for x in [4, 5, 6, 7]:
 		_check(ops.apply_build_upper_deck(1, x), "build second-floor column %d" % x)
 	_check(not physics.has_structural_shortfall(), "floors 0~1 are exempt from support checks")
 	var deck1: M2DeckOps.DeckInfo = ops.get_decks()[1]
 	var deck2: M2DeckOps.DeckInfo = ops.get_decks()[2]
 	var deck3: M2DeckOps.DeckInfo = ops.get_decks()[3]
-	for x in [4, 5, 6]:
+	for x in [4, 5, 6, 7]:
 		_check(ops.apply_build_upper_deck(2, x), "build third-floor column %d" % x)
 	_check(not physics.has_structural_shortfall() and not physics.is_floor_undersupported(2)
-		and is_zero_approx(physics.get_required_support(2)), "3F with 3 columns and no supports stays exempt (no shortfall)")
+		and is_zero_approx(physics.get_required_support(2)), "3F with 4 columns and no supports stays exempt (no shortfall)")
 	for x in [4, 5, 6, 7]:
 		_check(ops.apply_build_upper_deck(3, x), "build fourth-floor column %d" % x)
 	_check(physics.is_floor_undersupported(3) and physics.get_required_support(3) == 4.0 * per_column
@@ -1126,9 +1126,9 @@ func _test_structural_support() -> void:
 	_check(ctl.get_preview_state(Vector2i(8, deck3.floor_row)).state != BuildController.PreviewState.BAD,
 		"soft constraint does not block expansion")
 
-	# 在 3F 补 1 根龙骨柱（支撑 3 < 4F 需求 4）仍欠支；再补第 2 根（累计 6 >= 4）欠支解除并切到 0.85x 稳固抗性。
-	var support_cell := Vector2i(4, deck2.floor_row)
-	var support_cell_2 := Vector2i(5, deck2.floor_row)
+	# 在 3F 内侧无舷窗列（5、6 列）补 1 根龙骨柱（支撑 3 < 4F 需求 4）仍欠支；再补第 2 根（累计 6 >= 4）欠支解除并切到 0.85x 稳固抗性。
+	var support_cell := Vector2i(5, deck2.floor_row)
+	var support_cell_2 := Vector2i(6, deck2.floor_row)
 	ctl.set_mode(BuildController.BuildMode.FURNITURE)
 	_check(ctl.select_block(&"keel_pillar_1x2"), "select support pillar card")
 	_check(ctl.place_at(support_cell), "place first support pillar on 3F below the fourth floor")
@@ -2079,6 +2079,9 @@ func _rgba_distance(a: Color, b: Color) -> float:
 ## 第 9B：船首/船尾外挂接缝列的实测不透明底缘映射回世界坐标后，与龙骨底缘（Row 0 脚下 + KEEL_HEIGHT，64px 格即 Y=600）纵向误差 ≤ 2px。
 func _test_ornament_seam_alignment() -> void:
 	var g: Node = _spawn_game()
+	g._view.hull_tiers.unlocked_tier_index = 2
+	g._view.hull_tiers.set_visual_tier("t2_wood")
+	g._view.refresh_hull_tier(false, true)
 	var hull: Node = g.hull
 	var grid: GridModel = g._grid
 	var cell: float = float(grid.cell_size)

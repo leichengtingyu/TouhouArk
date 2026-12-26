@@ -852,6 +852,7 @@ func _place_twin_via_controller(g: Node, avoid_origin: Vector2i = Vector2i(-1, -
 func _s17_legacy_pump_refund() -> void:
 	var g: Node = preload("res://scenes/m2_sandbox.tscn").instantiate()
 	add_child(g)
+	g._view.hull_tiers.unlocked_tier_index = 2
 	g._economy.add_scrap(5000, &"test_s17_grant")
 	var twin_occ := _place_twin_via_controller(g)
 	var paid_new := int(twin_occ.paid_scrap) if twin_occ != null else -99
@@ -997,6 +998,7 @@ func _s20_save_roundtrip_and_ui_text() -> void:
 	var g: Node = preload("res://scenes/m2_sandbox.tscn").instantiate()
 	add_child(g)
 	await get_tree().process_frame
+	g._view.hull_tiers.unlocked_tier_index = 2
 	# 搭 4 舱各 1 双联（D=8 > 6）-> 怒海夜激活分流
 	var ops: M2DeckOps = g._ops
 	var bottom_cols: Array[int] = ops.get_built_columns(0)
@@ -1081,6 +1083,7 @@ func _s20_save_roundtrip_and_ui_text() -> void:
 	var g2: Node = preload("res://scenes/m2_sandbox.tscn").instantiate()
 	add_child(g2)
 	await get_tree().process_frame
+	g2._view.hull_tiers.unlocked_tier_index = 2
 	g2._economy.add_scrap(5000, &"s20_prev_grant")
 	var ctl2: BuildController = g2._controller
 	var ops2: M2DeckOps = g2._ops
@@ -1742,6 +1745,7 @@ func _s20_4f_soft_warning_nonblocking() -> void:
 	add_child(g)
 	await get_tree().process_frame
 	g.set_process(false)
+	g._view.hull_tiers.unlocked_tier_index = 2
 	g._economy.add_scrap(20000, &"s20_4f_grant")
 	_expand_sandbox_hull(g, 12, 3)
 	var ops: M2DeckOps = g._ops

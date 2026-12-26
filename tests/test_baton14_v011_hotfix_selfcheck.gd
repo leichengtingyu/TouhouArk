@@ -168,9 +168,9 @@ func _test_navigator_passage() -> void:
 	econ.add_spirit_jade(50, ScrapEconomy.REASON_EVENT)
 	crew.unlock_all_slots()
 	_check(crew.recruit_companion(&"cirno"), "cirno onboard for icemaker")
-	for column: int in [7, 6, 5, 4]:
-		ops.apply_build_upper_deck(1, column)
 	_expand_bottom(game)
+	for column: int in [7, 6, 5, 4, 3]:
+		ops.apply_build_upper_deck(1, column)
 	EventBus.grid_changed.emit()
 	var base := Vector2i(4, 8)
 	ctl.set_mode(BuildController.BuildMode.FURNITURE)

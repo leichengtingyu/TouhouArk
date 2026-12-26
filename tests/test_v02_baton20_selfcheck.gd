@@ -1763,11 +1763,18 @@ func _find_child_of_type(root: Node, type_name: String) -> Node:
 func _left_drawer_entries_visible(hud) -> bool:
 	if hud == null or hud.drawer == null or not hud.drawer.visible or not hud.drawer.is_visible_in_tree():
 		return false
+	var t: Button = hud.get_build_menu_toggle_button()
+	if t == null or not t.visible or not t.is_visible_in_tree() or t.get_global_rect().size.y <= 0.0:
+		return false
+	if not hud.drawer.expanded:
+		return true
 	var e: Button = hud.get_energy_entry_button()
+	var f: Button = hud.get_build_tab_button("fortress")
 	var c: Button = hud.get_crew_entry_button()
-	return e != null and c != null and e.visible and c.visible \
-		and e.is_visible_in_tree() and c.is_visible_in_tree() \
-		and e.get_global_rect().size.y > 0.0 and c.get_global_rect().size.y > 0.0
+	return e != null and f != null and c != null \
+		and e.visible and f.visible and c.visible \
+		and e.is_visible_in_tree() and f.is_visible_in_tree() and c.is_visible_in_tree() \
+		and e.get_global_rect().size.y > 0.0 and f.get_global_rect().size.y > 0.0 and c.get_global_rect().size.y > 0.0
 
 
 func _test_i_left_drawer_visibility() -> void:

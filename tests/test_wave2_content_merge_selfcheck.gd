@@ -370,8 +370,8 @@ func _furniture() -> void:
 	_check(is_equal_approx(post.size.x, grid.cell_size * 0.86) and post.size.y == 2 * grid.cell_size and post.end.y == expected.end.y - CabinEdgesView.FLOOR_SURFACE_INSET,
 		"single story pillar")
 	_check(ctl.remove_at(ceiling), "remove pillar through head cell")
-	_check(ops.apply_build_upper_deck(2, 12) and ops.apply_build_ladder(Vector2i(12, 5))
-		and ops.apply_build_upper_deck(2, 11) and ops.apply_build_upper_deck(2, 10), "third deck supports fictional 2×2 fixture")
+	_check(ops.apply_build_upper_deck(1, 9) and ops.apply_build_upper_deck(2, 12) and ops.apply_build_ladder(Vector2i(12, 5))
+		and ops.apply_build_upper_deck(2, 11) and ops.apply_build_upper_deck(2, 10) and ops.apply_build_upper_deck(2, 9), "third deck supports fictional 2×2 fixture")
 	ctl.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl.select_block(cross.id)
 	_check(ctl.get_preview_state(MID).origin == TOP + Vector2i.UP and ctl.get_preview_state(MID).size == Vector2i(2, 4)

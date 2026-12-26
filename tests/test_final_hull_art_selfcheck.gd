@@ -117,24 +117,28 @@ func _test_furniture() -> void:
 	var cabinet := BlockCatalog.get_definition(cards, &"flandre_crystal_cabinet_2x2")
 	var pillar := BlockCatalog.get_definition(cards, &"keel_pillar_1x2")
 	_check(fridge.size == Vector2i(2, 4) and fridge.occupied_size() == Vector2i(2, 4), "2×4 cabinet has two supported deck rows")
-	_check(FurnitureSpace.check(_grid, _ops, BASE, fridge) == GridModel.REASON_OK, "fridge fits below an inset window")
+	# v0.4 保护 2F+ 外缘内嵌舷窗：BASE(4,8) 顶部覆盖 (4,5) 舷窗被拒绝；内缩至无舷窗内侧列 (5,8) 正常放置。
+	_check(FurnitureSpace.check(_grid, _ops, BASE, fridge) == &"porthole", "2×4 cabinet respects 2F inset porthole protection")
+	var inner_base := BASE + Vector2i.RIGHT
+	var inner_upper := UPPER + Vector2i.RIGHT
+	_check(FurnitureSpace.check(_grid, _ops, inner_base, fridge) == GridModel.REASON_OK, "fridge fits on interior columns clear of inset windows")
 	_check(FurnitureSpace.check(_grid, _ops, BASE + Vector2i.UP, pillar) == GridModel.REASON_OK, "pillar fits one deck")
 	_check(FurnitureSpace.check(_grid, _ops, BASE + Vector2i.UP, rack) == GridModel.REASON_OK, "rack fits one cabin")
 	_check(FurnitureSpace.check(_grid, _ops, BASE + Vector2i.UP, cabinet) == GridModel.REASON_OK, "crystal cabinet fits one two-column cabin")
-	var id := _grid.place_occupant(BASE, fridge.occupied_size(), true, 0.0, fridge.id, fridge.slot_layer, [], _ops.furniture_step(fridge))
+	var id := _grid.place_occupant(inner_base, fridge.occupied_size(), true, 0.0, fridge.id, fridge.slot_layer, [], _ops.furniture_step(fridge))
 	_check(id > 0, "fridge produces one grid occupant")
 	if id <= 0:
 		return
-	var feet := [BASE, BASE + Vector2i.RIGHT, UPPER, UPPER + Vector2i.RIGHT]
+	var feet := [inner_base, inner_base + Vector2i.RIGHT, inner_upper, inner_upper + Vector2i.RIGHT]
 	for cell: Vector2i in feet:
 		_check(_grid.get_occupant_id_at(cell) == id, "fridge shares one ID across the four supported cells")
 	var wall := BlockCatalog._parse({"id": "fixture_wall", "wall_mounted": true, "slot_layer": "wall_mount"})
-	_check(FurnitureSpace.check(_grid, _ops, BASE + Vector2i.UP, wall) == GridModel.REASON_OCCUPIED, "full cabinet rectangle blocks overlapping wall furniture")
+	_check(FurnitureSpace.check(_grid, _ops, inner_base + Vector2i.UP, wall) == GridModel.REASON_OCCUPIED, "full cabinet rectangle blocks overlapping wall furniture")
 	_view.add_block_visual(_grid.get_occupant(id), fridge)
 	var visual: BlockVisual = _view._visuals[id]
 	var ornament: Node2D = visual.ornament
 	var rect := Rect2(visual.position + ornament.position, ornament.extent)
-	_check(rect.size == Vector2(2, 4) * _grid.cell_size and rect.end.y == (BASE.y + 1) * _grid.cell_size
+	_check(rect.size == Vector2(2, 4) * _grid.cell_size and rect.end.y == (inner_base.y + 1) * _grid.cell_size
 		and ornament.z_index == Z_LAYER.FURNITURE, "fridge is anchored and drawn as an uninterrupted 2×4 sprite")
 
 

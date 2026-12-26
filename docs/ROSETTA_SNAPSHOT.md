@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`77c564c`
-- 完整哈希：`77c564cb057d39fa6432149e9fb11ef1a60c1f7e`
-- 提交时间：`2026-12-26 12:53:42 +0800`
-- 提交说明：feat(baton26b): 10 fortress facilities, T2/T3 room skin swap, workshop & 4 emergency items, cantilever dual-support & sea-edge crane, 3-tab build drawer
+- 当前 commit 短哈希：`6d638da`
+- 完整哈希：`6d638dabdcf958b9baba164f37496d2df9d4f937`
+- 提交时间：`2026-12-26 14:55:04 +0800`
+- 提交说明：polish(baton26c): side-view wave wall & shallow whirlpool, edge-fade shader, behind-hull sea_mid layering
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.3.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.3.0`（creatordate=`2026-12-25 23:00:09 +0800`，tag 对象短哈希=`af81216`）
 - HEAD 指向的 tag：（无）

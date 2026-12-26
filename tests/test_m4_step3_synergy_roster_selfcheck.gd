@@ -364,6 +364,7 @@ func _place(id: StringName, cell: Vector2i) -> bool:
 
 
 func _interlock() -> void:
+	game._view.hull_tiers.unlocked_tier_index = 2
 	for x in range(8, 31):
 		ops.apply_expand_deck(0, x)
 	check(ops.apply_build_partition(Vector2i(20,8)), "remote rooms")

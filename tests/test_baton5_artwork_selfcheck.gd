@@ -1444,45 +1444,45 @@ func _test_trait_overlap_blocking() -> void:
 		and art_c.get_artwork_holder(STARLIGHT_ID) == restored_under \
 		and is_equal_approx(flood_c.local_stat(Vector2i(2, 7), "crew.move_speed", 1.0), 1.10),
 		"A68 撤销后恢复原装饰框 ID、渲染矩形、挂画归属与 +10% 移速 Buff")
-	# A69 拆舱清理：2F 壁挂框随最外侧舱壁拆除同步清理画框与 Buff，撤销可恢复
+	# A69 拆舱清理：1F 外侧无内嵌舷窗墙面 (8,7)-(9,7) 壁挂框随最外侧 9 列舱壁拆除同步清理画框与 Buff，撤销可恢复
 	ctl_c.set_mode(BuildController.BuildMode.FURNITURE)
 	ctl_c.select_block(FRAME_ID)
-	_check(ctl_c.place_at(Vector2i(5, 5)) and grid_c.get_occupant_id_at(Vector2i(5, 5)) > 0 \
-		and grid_c.get_occupant_id_at(Vector2i(5, 5)) == grid_c.get_occupant_id_at(Vector2i(6, 5)),
-		"A69 前置：2F 5..6 列空白墙面挂第 2 座装饰框（覆盖最外侧 6 列）")
-	var frame_side_id: int = grid_c.get_occupant_id_at(Vector2i(5, 5))
+	_check(ctl_c.place_at(Vector2i(8, 7)) and grid_c.get_occupant_id_at(Vector2i(8, 7)) > 0 \
+		and grid_c.get_occupant_id_at(Vector2i(8, 7)) == grid_c.get_occupant_id_at(Vector2i(9, 7)),
+		"A69 前置：1F 8..9 列空白墙面挂第 2 座装饰框（覆盖最外侧 9 列）")
+	var frame_side_id: int = grid_c.get_occupant_id_at(Vector2i(8, 7))
 	flood_c.rebuild_topology()
-	var comp_side: FloodSystem.Compartment = flood_c.get_compartment_at(Vector2i(5, 5))
+	var comp_side: FloodSystem.Compartment = flood_c.get_compartment_at(Vector2i(8, 7))
 	var side_baseline: float = flood_c.get_compartment_pump_efficiency_multiplier(comp_side.id)
 	var mount_side: Dictionary = art_c.try_mount(frame_side_id, LUOSHEN_ID)
 	_check(bool(mount_side.get("ok", false)) \
 		and is_equal_approx(flood_c.get_compartment_pump_efficiency_multiplier(comp_side.id), side_baseline * 1.15) \
 		and overlay_c.get_frame_count() == 2,
-		"A69 前置：2F 壁挂框挂入《洛神赋图》，泵效倍率 +15% 且渲染层收录 2 座")
+		"A69 前置：1F 壁挂框挂入《洛神赋图》，泵效倍率 +15% 且渲染层收录 2 座")
 	ctl_c.set_mode(BuildController.BuildMode.REMOVE)
-	_check(ctl_c.remove_at(Vector2i(6, 6)) \
-		and not ops_c.get_built_columns(1).has(6) \
-		and grid_c.get_occupant_id_at(Vector2i(5, 5)) == GridModel.NO_OCCUPANT \
-		and grid_c.get_occupant_id_at(Vector2i(6, 5)) == GridModel.NO_OCCUPANT \
+	_check(ctl_c.remove_at(Vector2i(9, 8)) \
+		and not ops_c.get_built_columns(0).has(9) \
+		and grid_c.get_occupant_id_at(Vector2i(8, 7)) == GridModel.NO_OCCUPANT \
+		and grid_c.get_occupant_id_at(Vector2i(9, 7)) == GridModel.NO_OCCUPANT \
 		and overlay_c.get_frame_count() == 1 and overlay_c.get_frame_entry(frame_side_id).is_empty() \
 		and art_c.get_mounted_artwork(frame_side_id) == &"" \
 		and art_c.get_artwork_holder(LUOSHEN_ID) == GridModel.NO_OCCUPANT,
-		"A69 拆除 2F 最外侧 6 列舱壁时同步清理整座跨列装饰框与渲染条目/挂画归属")
-	var comp_side_after: FloodSystem.Compartment = flood_c.get_compartment_at(Vector2i(5, 5))
+		"A69 拆除 1F 最外侧 9 列舱壁时同步清理整座跨列装饰框与渲染条目/挂画归属")
+	var comp_side_after: FloodSystem.Compartment = flood_c.get_compartment_at(Vector2i(8, 7))
 	_check(comp_side_after != null \
 		and is_equal_approx(flood_c.get_compartment_pump_efficiency_multiplier(comp_side_after.id), side_baseline) \
 		and is_equal_approx(flood_c.local_stat(Vector2i(2, 7), "crew.move_speed", 1.0), 1.10),
 		"A69 拆舱同步清理挂画 Buff：泵效 +15% 消失且另一座框的移速 Buff 不受影响")
 	_check(ctl_c.request_undo(), "A69 Ctrl+Z 撤销拆舱")
-	var restored_side: int = grid_c.get_occupant_id_at(Vector2i(5, 5))
-	var comp_side_restored: FloodSystem.Compartment = flood_c.get_compartment_at(Vector2i(5, 5))
-	_check(ops_c.get_built_columns(1).has(6) and restored_side == frame_side_id \
-		and grid_c.get_occupant_id_at(Vector2i(6, 5)) == frame_side_id \
+	var restored_side: int = grid_c.get_occupant_id_at(Vector2i(8, 7))
+	var comp_side_restored: FloodSystem.Compartment = flood_c.get_compartment_at(Vector2i(8, 7))
+	_check(ops_c.get_built_columns(0).has(9) and restored_side == frame_side_id \
+		and grid_c.get_occupant_id_at(Vector2i(9, 7)) == frame_side_id \
 		and overlay_c.get_frame_count() == 2 \
 		and art_c.get_mounted_artwork(restored_side) == LUOSHEN_ID \
 		and comp_side_restored != null \
 		and is_equal_approx(flood_c.get_compartment_pump_efficiency_multiplier(comp_side_restored.id), side_baseline * 1.15),
-		"A69 撤销拆舱后恢复 6 列舱壁、原装饰框 ID、渲染条目、挂画归属与 +15% 泵效 Buff")
+		"A69 撤销拆舱后恢复 9 列舱壁、原装饰框 ID、渲染条目、挂画归属与 +15% 泵效 Buff")
 	# A69 通行：船长与船员仍可穿过 1F 纯壁挂装饰框所在 2 格下方甲板
 	var path_c: Array[Vector2i] = CrewNavigator.find_path(grid_c, ops_c, Vector2i(5, 8), Vector2i(2, 8))
 	_check(path_c == [Vector2i(5, 8), Vector2i(4, 8), Vector2i(3, 8), Vector2i(2, 8)] \

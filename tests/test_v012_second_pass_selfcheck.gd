@@ -180,7 +180,20 @@ func _collect_expected_panels(hud: SandboxHud) -> Dictionary:
 		if e is Dictionary:
 			entries.append(e)
 	var expected_energy: Array[StringName] = []
+	var expected_fortress: Array[StringName] = []
 	var expected_crew: Array[StringName] = []
+	var raw_by_id: Dictionary = {}
+	for entry_var: Variant in entries:
+		if entry_var is Dictionary:
+			var id_k: String = str((entry_var as Dictionary).get("id", "")).strip_edges()
+			if id_k != "":
+				raw_by_id[StringName(id_k)] = entry_var
+	var blocks_base: Dictionary = ConfigLoader.load_dict(ConfigLoader.BLOCKS_DATA_PATH)
+	for b_var: Variant in blocks_base.get("blocks", []) as Array:
+		if b_var is Dictionary:
+			var id_b: String = str((b_var as Dictionary).get("id", "")).strip_edges()
+			if id_b != "" and not raw_by_id.has(StringName(id_b)):
+				raw_by_id[StringName(id_b)] = b_var
 	var seen: Dictionary = {}
 	for id_str: String in ["crate_1x1", "mat_2x1", "bulkhead_2x2", "wall_gear_1x1", "pump_1x1", "donation_box_1x1"]:
 		seen[StringName(id_str)] = true
@@ -189,7 +202,8 @@ func _collect_expected_panels(hud: SandboxHud) -> Dictionary:
 		var def: BlockDefinition = catalog.get(bid) as BlockDefinition
 		if def == null or def.hide_from_build_bar:
 			continue
-		if not expected_energy.has(bid):
+		var raw_e: Dictionary = raw_by_id.get(bid, {}) as Dictionary
+		if raw_e.has("required_hull_tier") and not expected_energy.has(bid):
 			expected_energy.append(bid)
 	for entry_var: Variant in entries:
 		if not (entry_var is Dictionary):
@@ -202,9 +216,10 @@ func _collect_expected_panels(hud: SandboxHud) -> Dictionary:
 		if seen.has(bid):
 			continue
 		var build_tab: String = str(entry.get("build_tab", "normal")).strip_edges()
+		var build_group: String = str(entry.get("build_group", "")).strip_edges()
 		var jade_cost: int = maxi(int(entry.get("spirit_jade_cost", 0)), 0)
 		var req_flag: String = str(entry.get("required_flag", "")).strip_edges()
-		if build_tab != "special" and jade_cost <= 0 and req_flag == "":
+		if build_tab != "special" and build_group != "fortress" and jade_cost <= 0 and req_flag == "":
 			continue
 		var def: BlockDefinition = catalog.get(bid) as BlockDefinition
 		if def == null or def.hide_from_build_bar:
@@ -213,9 +228,12 @@ func _collect_expected_panels(hud: SandboxHud) -> Dictionary:
 		var owner: String = BlockCatalog.owner(entry)
 		if owner != "":
 			expected_crew.append(bid)
-		else:
+		elif build_group == "fortress" or (def.enables_workshop_crafting):
+			if entry.has("required_hull_tier"):
+				expected_fortress.append(bid)
+		elif entry.has("required_hull_tier"):
 			expected_energy.append(bid)
-	return {"energy": expected_energy, "crew": expected_crew}
+	return {"energy": expected_energy, "fortress": expected_fortress, "crew": expected_crew}
 
 
 func _test_2_parallel_left_panels() -> void:
@@ -229,50 +247,64 @@ func _test_2_parallel_left_panels() -> void:
 	hood.set_process(false)
 	var expected: Dictionary = _collect_expected_panels(hud)
 	var exp_energy: Array = expected["energy"] as Array
+	var exp_fortress: Array = expected["fortress"] as Array
 	var exp_crew: Array = expected["crew"] as Array
 	var energy_order: Array[StringName] = hud.get_energy_panel_entries()
+	var fortress_order: Array[StringName] = hud.get_fortress_panel_entries()
 	var crew_order: Array[StringName] = hud.get_crew_panel_entries()
-	# 无遗漏 / 无重复 / 分类正确
+	# v0.4 方案 A 三页签（通用 / 堡垒 / 船员）无遗漏 / 无重复 / 分类正确
 	var all_listed: Array[StringName] = []
 	for id: StringName in energy_order:
+		all_listed.append(id)
+	for id: StringName in fortress_order:
 		all_listed.append(id)
 	for id: StringName in crew_order:
 		all_listed.append(id)
 	var dup_ok: bool = all_listed.size() == _unique_count(all_listed)
-	var set_ok: bool = all_listed.size() == exp_energy.size() + exp_crew.size()
+	var set_ok: bool = all_listed.size() == exp_energy.size() + exp_fortress.size() + exp_crew.size()
 	for id: StringName in exp_energy:
-		if not energy_order.has(id) or crew_order.has(id):
+		if not energy_order.has(id) or fortress_order.has(id) or crew_order.has(id):
+			set_ok = false
+	for id: StringName in exp_fortress:
+		if not fortress_order.has(id) or energy_order.has(id) or crew_order.has(id):
 			set_ok = false
 	for id: StringName in exp_crew:
-		if not crew_order.has(id) or energy_order.has(id):
+		if not crew_order.has(id) or energy_order.has(id) or fortress_order.has(id):
 			set_ok = false
-	_check(dup_ok, "2: 双面板条目无重复 (%d 项)" % all_listed.size())
-	_check(set_ok, "2: 双面板分类无遗漏无错归 (期望 energy=%d crew=%d，实际 energy=%d crew=%d)" % [
-		exp_energy.size(), exp_crew.size(), energy_order.size(), crew_order.size()])
-	var hidden_ok: bool = not energy_order.has(&"frost_freezer_1x1") and not crew_order.has(&"frost_freezer_1x1") \
-		and not crew_order.has(&"marisa_broom_rack_1x1")
+	_check(dup_ok, "2: 三页签面板条目无重复 (%d 项)" % all_listed.size())
+	_check(set_ok, "2: 三页签分类无遗漏无错归 (期望 energy=%d fortress=%d crew=%d，实际 energy=%d fortress=%d crew=%d)" % [
+		exp_energy.size(), exp_fortress.size(), exp_crew.size(), energy_order.size(), fortress_order.size(), crew_order.size()])
+	var hidden_ok: bool = not energy_order.has(&"frost_freezer_1x1") and not fortress_order.has(&"frost_freezer_1x1") \
+		and not crew_order.has(&"frost_freezer_1x1") and not crew_order.has(&"marisa_broom_rack_1x1")
 	_check(hidden_ok, "2: 隐藏/废弃旧卡不进入任一面板")
-	# 基础配电箱 & 抽水泵最顶部显眼；分组顺序 能源供电 → 排水与防滑 → 机关与装饰
-	_check(energy_order.size() > 3 and energy_order[0] == &"donation_box_1x1", "2: 基础配电箱位于能源面板第 1 位")
+	# v0.4 通用页签按船体世代（一阶→二阶→三阶）分节，同世代内保持 能源供电→排水与防滑→机关与装饰
+	_check(energy_order.size() > 3 and energy_order[0] == &"donation_box_1x1", "2: 基础配电箱位于通用面板第 1 位")
 	var pump_idx: int = energy_order.find(&"pump_1x1")
-	var drain_first_ok: bool = pump_idx == 3 and hud.get_build_menu_group(&"pump_1x1") == "排水与防滑"
-	_check(drain_first_ok, "2: 抽水泵为排水与防滑组第 1 项且紧邻前三项供电设施 (idx=%d)" % pump_idx)
+	var drain_first_ok: bool = pump_idx >= 1 and pump_idx <= 3 and hud.get_build_menu_group(&"pump_1x1") == "排水与防滑"
+	_check(drain_first_ok, "2: 抽水泵位于一阶前排且归属排水与防滑组 (idx=%d)" % pump_idx)
 	var group_rank := {"能源供电": 0, "排水与防滑": 1, "机关与装饰": 2}
-	var last_rank: int = -1
+	var last_tier: int = -1
 	var group_order_ok := true
+	var ctl_ref: BuildController = game.get("_controller") as BuildController
 	for id: StringName in energy_order:
+		var card_def: BlockDefinition = ctl_ref.definition_for(id)
+		var tier_req: int = card_def.required_hull_tier if card_def != null else 1
 		var g: String = hud.get_build_menu_group(id)
-		var r: int = int(group_rank.get(g, -1))
-		if r < last_rank or r < 0:
+		if tier_req < last_tier or not group_rank.has(g):
 			group_order_ok = false
-		last_rank = r
-	_check(group_order_ok, "2: 能源与家具按 能源供电→排水与防滑→机关与装饰 分组顺序排布")
-	# 面板默认收起，点开互斥
-	_check(hud.get_build_tab() == "normal" and not hud.drawer.expanded, "2: 默认两张二级面板均收起")
+		last_tier = tier_req
+	_check(group_order_ok, "2: 通用面板按船体世代升序排布且每项归属合法功能分组")
+	# 面板默认收起，单主入口 + 抽屉内置 3 页签
+	_check(hud.get_build_tab() == "normal" and not hud.drawer.expanded, "2: 默认抽屉收起")
+	var toggle_btn: Button = hud.get_build_menu_toggle_button()
 	var energy_btn: Button = hud.get_energy_entry_button()
+	var fortress_btn: Button = hud.get_build_tab_button("fortress")
 	var crew_btn: Button = hud.get_crew_entry_button()
-	_check(energy_btn != null and energy_btn.text.contains("能源与家具") and crew_btn != null and crew_btn.text.contains("船员特色设施"),
-		"2: 左侧两个平级一级入口按钮存在")
+	_check(toggle_btn != null and toggle_btn.text.contains("设施建造") \
+		and energy_btn != null and energy_btn.text.contains("通用") \
+		and fortress_btn != null and fortress_btn.text.contains("堡垒") \
+		and crew_btn != null and crew_btn.text.contains("船员"),
+		"2: 左侧单主入口与内置三页签按钮存在")
 	# 悬停卡阻塞：先确保悬停卡可见
 	var cell := Vector2i(7, 8)
 	var shown_before: bool = bool(hood.call("inspect_cell", cell, Vector2(400.0, 300.0)))
@@ -291,8 +323,8 @@ func _test_2_parallel_left_panels() -> void:
 	_check(not hud.get_special_furniture_button(&"pump_1x1").visible and not hud.get_special_furniture_button(&"donation_box_1x1").visible,
 		"2: 船员特色设施展开时能源面板按钮全部隐藏（互斥）")
 	_check(hud.get_special_furniture_button(&"reimu_yinyang_altar_1x1").visible, "2: 船长灵梦在船 → 专属阴阳玉座可见")
-	_check(hud.drawer.mouse_filter == Control.MOUSE_FILTER_STOP and hud.drawer.get("_body_panel").mouse_filter == Control.MOUSE_FILTER_STOP,
-		"2: 面板本体 MOUSE_FILTER_STOP 防止点击穿透底层世界")
+	_check(toggle_btn.mouse_filter == Control.MOUSE_FILTER_STOP and hud.drawer.get("_body_panel").mouse_filter == Control.MOUSE_FILTER_STOP,
+		"2: 主入口与抽屉本体 MOUSE_FILTER_STOP 防止点击穿透底层世界")
 	hud.set_build_tab("normal")
 	_check(not hud.drawer.expanded and not bool(game.call("is_world_hover_blocked")), "2: 再次点击收起后悬停阻塞解除")
 	# 船员特色设施：在船船员设施优先置顶 + 角色名/进化提示

@@ -52,7 +52,7 @@ func _test_domain_sprites_and_block_visual() -> void:
 	var manifest := ConfigLoader.load_dict(CrewArtLibrary.ART_MANIFEST_PATH)
 	_check("加载所有显式贴图且无重名覆盖告警",
 		manifest_count == manifest.sprites.size() and lib.get_entry_count() == manifest_count and lib.get_duplicate_warnings().is_empty())
-	_check("域级目录索引通用家具和早期里程碑贴图（12 项 + 装饰画框 art_frame_2x1）", lib.get_domain_entry_count() == 13)
+	_check("域级目录索引通用家具、早期里程碑与堡垒设施贴图（12 项 + art_frame_2x1 + 12 张堡垒贴图）", lib.get_domain_entry_count() == 25)
 
 	var expected_keys: Array[String] = [
 		"big_fat_fish_pot", "palanquin_anchor", "seawater_filter", "shrine_bell",

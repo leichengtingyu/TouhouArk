@@ -391,9 +391,9 @@ func _test_icemaker_and_broken_ladder() -> void:
     var grid: GridModel = game.get("_grid") as GridModel
     var ops: M2DeckOps = game.get("_ops") as M2DeckOps
     var hazards: HazardManager = game.get("_hazards") as HazardManager
-    for col: int in [4, 5, 6, 7]:
+    for col: int in [3, 4, 5, 6, 7]:
         ops.apply_build_upper_deck(1, col, false)
-    for col: int in [4, 5, 6]:
+    for col: int in [3, 4, 5, 6]:
         ops.apply_build_upper_deck(2, col, false)
     var ladder1: bool = ops.apply_build_ladder(Vector2i(6, 7), -1)
     var ladder2: bool = ops.apply_build_ladder(Vector2i(6, 5), -1)

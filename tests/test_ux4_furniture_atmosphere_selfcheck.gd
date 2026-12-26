@@ -42,6 +42,7 @@ func _run() -> void:
 	ops = game._ops
 	flood = game._flood
 	game._economy.add_scrap(5000, ScrapEconomy.REASON_EVENT)
+	game._view.hull_tiers.unlocked_tier_index = 2
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_catalog()

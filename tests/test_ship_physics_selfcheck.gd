@@ -259,18 +259,18 @@ func _undersupport_leak_channel() -> void:
 	check(dup_n == 1 and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "重复拓扑重建与 update_water 修饰器幂等不叠加（仅 1 条）")
 	var rate_short: float = flood.get_compartment_effective_leak_inflow_rate(room4f.id, leak_cell)
 
-	# 补 1 根龙骨柱（3F 地板支撑 3 < 4F 需求 4）仍欠支；补第 2 根（累计 6 >= 4）欠支立即解除且修饰器归零。
+	# 在 3F 内侧无舷窗列（5、6 列）补 1 根龙骨柱（支撑 3 < 4F 需求 4）仍欠支；补第 2 根（累计 6 >= 4）欠支立即解除且修饰器归零。
 	var d2: M2DeckOps.DeckInfo = ops.get_decks()[2]
-	var placed_p1: int = grid_place_pillar(g, Vector2i(4, d2.floor_row))
+	var placed_p1: int = grid_place_pillar(g, Vector2i(5, d2.floor_row))
 	check(placed_p1 > 0 and p.is_floor_undersupported(3) and stack.has_modifier(src, fkey), "补首根龙骨柱后支撑 3 < 需求 4 仍欠支且 +25% 保留")
-	var placed_p2: int = grid_place_pillar(g, Vector2i(5, d2.floor_row))
+	var placed_p2: int = grid_place_pillar(g, Vector2i(6, d2.floor_row))
 	check(placed_p2 > 0 and not p.is_floor_undersupported(3) and not stack.has_modifier(src, fkey) and is_equal_approx(stack.evaluate(1.0, fkey), 1.0), "补足第 2 根龙骨柱后欠支解除且 leak_inflow_rate@deck:3 立即归零（无残留来源）")
 	var rate_fixed: float = flood.get_compartment_effective_leak_inflow_rate(room4f.id, leak_cell)
 	check(rate_fixed > 0.0 and absf(rate_short - rate_fixed * 1.25) <= 0.0005, "欠支实际漏速相对补柱后精确为 1.25 倍（%.4f vs %.4f）" % [rate_short, rate_fixed])
 
 	# 移除龙骨柱恢复欠支 -> 读档往返保持 +25% 且不重复；再读入已补柱快照不残留欠支修饰器。
+	grid_remove_at(g, Vector2i(6, d2.floor_row))
 	grid_remove_at(g, Vector2i(5, d2.floor_row))
-	grid_remove_at(g, Vector2i(4, d2.floor_row))
 	flood.rebuild_topology()
 	check(p.is_floor_undersupported(3) and is_equal_approx(stack.evaluate(1.0, fkey), 1.25), "拆柱后欠支 +25% 恢复")
 	var snap_short: Dictionary = g.export_state()
@@ -295,8 +295,8 @@ func _undersupport_leak_channel() -> void:
 	add_child(g_fresh)
 	g_fresh.set_process(false)
 	g_fresh.set_physics_process(false)
-	placed_p1 = grid_place_pillar(g, Vector2i(4, d2.floor_row))
-	placed_p2 = grid_place_pillar(g, Vector2i(5, d2.floor_row))
+	placed_p1 = grid_place_pillar(g, Vector2i(5, d2.floor_row))
+	placed_p2 = grid_place_pillar(g, Vector2i(6, d2.floor_row))
 	flood.rebuild_topology()
 	var snap_fixed: Dictionary = g.export_state()
 	var fixed_ok: bool = g_fresh.import_state(snap_fixed)
