@@ -362,6 +362,8 @@ func _ready() -> void:
 	_weather_atmosphere_overlay.setup(_grid, _ops, _player)
 	weather_vfx_layer.name = "WeatherVfxLayer"
 	add_child(weather_vfx_layer)
+	# 置于 GridView 之前，确保同为 z=2 的 sky_back / sea_mid 严格绘制在船头/船尾 HULL_BACK(2) 与船舱(4) 之后。
+	move_child(weather_vfx_layer, _view.get_index())
 	weather_vfx_layer.setup(_grid, _ops, _weather, _cycle)
 	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
