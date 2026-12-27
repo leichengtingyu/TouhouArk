@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## v0.1.1-rc1 只读资源完整性 / 导出配置自检：
 ## 1. 扫描 data/*.json 与 core/entities/scenes *.gd 中全部 res:// 资源引用（设施/角色/名作/UI 贴图）；
 ## 2. 磁盘存在性 + 精确大小写比对 + 每张图片 .import 完整性与 source_file/path 校验；
@@ -223,7 +224,7 @@ func _test_content_art_coverage() -> void:
 	_check(loaded >= 160 and lib.get_domain_entry_count() >= 10, "CrewArtLibrary manifest=%d domain=%d" % [loaded, lib.get_domain_entry_count()])
 	# 1) 21 角色 5 姿势贴图全部可加载（idle/walk|run/work|hammer/panic/bail）。
 	var crew_reg := CrewCardRegistry.new()
-	_check(crew_reg.load_from_file() and crew_reg.get_card_count() == 21, "crew registry loads 21 cards")
+	_check(crew_reg.load_from_file() and crew_reg.get_card_count() == Baseline.count("crews"), "crew registry loads 35 cards")
 	var missing_crew_art: Array[String] = []
 	for card: Dictionary in crew_reg.get_all_cards():
 		var art_key: String = str(card.get("art_key", card.get("id", "")))

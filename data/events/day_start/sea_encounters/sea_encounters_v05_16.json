@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_sunny_mirage_glare",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "日光蜃景恶作剧",
+      "body": "刺眼日光把前方海面折成一座金碧辉煌的假岛，桑尼躲在光幕后偷笑，直到我们识破倒影她才挥着手蹦出来。",
+      "illustration_key": "evt_sea_sunny_mirage_glare",
+      "speaker_card_id": "sunny_milk",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "sunny_milk"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞走假岛背后真正的浮木",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借着日光把甲板接缝烘干",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "迫使她拿出一小袋备料作赔偿",
+          "effect_hint": "废料 +12，今夜跳闸门槛 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 12}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_wriggle_firefly_beacon",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "流萤航标夜航",
+      "body": "成千上万点萤火聚成一座悬在浪尖的翡翠灯塔，莉格露指挥虫群排出箭头，热心提醒我们绕开前方那片暗流漩涡。",
+      "illustration_key": "evt_sea_wriggle_firefly_beacon",
+      "speaker_card_id": "wriggle",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "wriggle"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡起灯塔下方漂过的木条",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "趁萤火引路加快修补节奏",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "用废料换她指引一条平安水路",
+          "effect_hint": "废料 -10，今夜进水速率 -10%，今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.1, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_alice_koakuma_doll_lighthouse",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "人偶小灯塔",
+      "body": "爱丽丝把几只小人偶叠成袖珍灯塔，小恶魔捧着书本替塔顶添光，Q版的小灯火在夜浪上晃得煞是可爱。",
+      "illustration_key": "evt_enc_alice_koakuma_doll_lighthouse",
+      "speaker_card_id": "alice",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "alice"}}, {"type": "crew_not_onboard", "params": {"card_id": "koakuma"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起灯塔底座滑落的铜件",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "依微光理顺今夜甲板动线",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出料请她替船灯重新稳压",
+          "effect_hint": "废料 -10，今夜跳闸门槛 +12%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_chen_driftwood_fish",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "浮木截鱼猫",
+      "body": "一大堆缠藻浮木漂过船侧，橙却像发现宝藏似的蹲在木头上扑腾小鱼，结果被黏糊糊的水草缠住了尾巴尖。",
+      "illustration_key": "evt_enc_chen_driftwood_fish",
+      "speaker_card_id": "chen",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "chen"}}, {"type": "forecast_has_chip", "params": {"chip_type": "periodic_pump_impairment"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "顺手捞回她解下来的干木",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "清理水草顺带疏通水泵入水口",
+          "effect_hint": "今夜泵效 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顶着泵阻把整堆浮木拖上船",
+          "effect_hint": "废料 +13，今夜泵效 -6%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": -0.06, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_chen_orin_fishing_junk",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "双猫捞废大作战",
+      "body": "橙和阿燐蹲在一条摇摇晃晃的小舢板上比拼谁捞的铁罐更多，结果捞上来一堆破铜烂铁外加半只漏风旧靴。",
+      "illustration_key": "evt_enc_chen_orin_fishing_junk",
+      "speaker_card_id": "chen",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "chen"}}, {"type": "crew_not_onboard", "params": {"card_id": "orin"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "挑走能用的铜片和铁钉",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "借她们打捞绳索顺手绑紧船舷",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒险从她俩手底抢走重铁箱",
+          "effect_hint": "废料 +14，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

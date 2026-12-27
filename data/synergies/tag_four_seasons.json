@@ -1,0 +1,41 @@
+{
+  "id": "tag_four_seasons",
+  "name": "四季",
+  "match_type": "tag",
+  "tag": "four_seasons",
+  "scope": "outer",
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "外缘浪压进水 −4% · 日结算回收 +1 废料",
+      "modifiers": [
+        {
+          "stat_key": "inflow",
+          "op": "MULT",
+          "value": -0.04
+        },
+        {
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "count": 3,
+      "summary": "外缘浪压进水 −7% · 日结算回收 +2 废料",
+      "modifiers": [
+        {
+          "stat_key": "inflow",
+          "op": "MULT",
+          "value": -0.07
+        },
+        {
+          "stat_key": "scrap_daily_bonus",
+          "op": "ADD",
+          "value": 2
+        }
+      ]
+    }
+  ]
+}

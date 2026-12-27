@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_aesthetic_seija_rumia_mystia_firefly_night",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "倒影萤夜舟",
+      "body": "夜幕与海影被正邪轻轻掀翻半寸，露米娅在黑雾球边晃着胳膊，米斯蒂娅提灯轻唱，引来满海萤光绕着船舷飞旋。",
+      "illustration_key": "evt_sea_aesthetic_seija_rumia_mystia_firefly_night",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "seija"}}, {"type": "crew_not_onboard", "params": {"card_id": "rumia"}}, {"type": "crew_not_onboard", "params": {"card_id": "mystia"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起浮在萤光里的木屑铜片",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借夜莺歌声稳住夜间巡查",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "任由正邪颠倒航向去捡暗财",
+          "effect_hint": "废料 +16，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 16}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_baka_squad_iceberg",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 36,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "冰山小队远征",
+      "body": "五位妖精与小妖怪挤在同一座漂流冰山上乘风破浪，琪露诺高举冰剑自封舰长，大妖精急得连连挥手提醒避开咱们的船首。",
+      "illustration_key": "evt_sea_group_baka_squad_iceberg",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "rumia"}}, {"type": "crew_not_onboard", "params": {"card_id": "cirno"}}, {"type": "crew_not_onboard", "params": {"card_id": "daiyousei"}}, {"type": "crew_not_onboard", "params": {"card_id": "wriggle"}}, {"type": "crew_not_onboard", "params": {"card_id": "mystia"}}, {"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起从冰山滑落的备用木板",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "借冰面练手削整修补木楔",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "用废料换她们的防寒炭火盆",
+          "effect_hint": "废料 -12，回暖炭火盆 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "thaw_brazier", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_chireiden_lava_raft",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "地灵殿浮木筏",
+      "body": "赤红余烬在木筏边腾起白烟，阿空以核热烘干湿浪，阿燐推着猫车分装铁块，觉和恋则站在前头静观我们的航线。",
+      "illustration_key": "evt_sea_group_chireiden_lava_raft",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "orin"}}, {"type": "crew_not_onboard", "params": {"card_id": "satori"}}, {"type": "crew_not_onboard", "params": {"card_id": "koishi"}}, {"type": "crew_not_onboard", "params": {"card_id": "utsuho"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收走猫车边多余的废铁片",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "b",
+          "label": "借她们散出的余温稳住泵房",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒着炽热浪雾拖回重型钢材",
+          "effect_hint": "废料 +18，今夜跳闸门槛 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 18}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -10, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_eientei_rabbits_boat",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "永远亭满载舟",
+      "body": "一只装满药箱与萝卜的小舟在巨浪间上下颠簸，铃仙咬牙划桨稳住舵向，因幡帝却翘脚高举胡萝卜招呼我们上前交易。",
+      "illustration_key": "evt_sea_group_eientei_rabbits_boat",
+      "speaker_card_id": "reisen",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reisen"}}, {"type": "crew_not_onboard", "params": {"card_id": "tewi"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "顺手买走散落的绑箱麻绳",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "照铃仙教的节拍护住船舷",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "花废料买一管速干堵漏膏",
+          "effect_hint": "废料 -11，速干堵漏膏 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 11}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -11}}, {"type": "add_emergency_item", "params": {"item_id": "quick_patch_putty", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_fairy_wars_sea_skirmish",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 36,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "妖精海上演习",
+      "body": "冰晶与日芒在半空轰然对撞，琪露诺和三月精把整片海域当成演习场，水花与光球四下飞溅，差点波及我们的帆索。",
+      "illustration_key": "evt_sea_group_fairy_wars_sea_skirmish",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "cirno"}}, {"type": "crew_not_onboard", "params": {"card_id": "sunny_milk"}}, {"type": "crew_not_onboard", "params": {"card_id": "star_sapphire"}}, {"type": "crew_not_onboard", "params": {"card_id": "luna_child"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡起漂在水面的演习浮标",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "趁混乱加固一遍甲板接缝",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "硬闯光幕抢捞掉落的精良零件",
+          "effect_hint": "废料 +15，今夜进水速率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 15}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.1, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

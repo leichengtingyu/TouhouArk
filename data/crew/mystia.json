@@ -1,0 +1,51 @@
+{
+  "id": "mystia",
+  "name": "米斯蒂娅·萝蕾拉",
+  "short_tag": "米",
+  "title": "夜雀之歌姬",
+  "role_summary": "夜雀定音·危急鼓舞",
+  "tags": [
+    "night",
+    "baka_squad"
+  ],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#DF9699",
+    "accent": "#8A5261"
+  },
+  "art_key": "mystia",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.1,
+    "repair_rate_mult": 1.02,
+    "bail_rate_mult": 1.14,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 18,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "crisis_surge",
+      "repair_speed_mult": 1.16,
+      "bail_speed_mult": 1.22,
+      "flood_ratio_threshold": 0.5,
+      "trigger_on_capsize_crisis": true
+    },
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "pump_efficiency",
+      "op": "MULT",
+      "value": 0.1
+    }
+  ],
+  "playable_captain": true,
+  "sprite_default_facing": "right"
+}

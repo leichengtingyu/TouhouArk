@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "solo_lyrica_crow_nest_dj",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "高处的节拍",
+      "body": "莉莉卡把轻快的节拍送到高处观察台，轮班的人能听见清楚的号声。乐器必须稳稳固定。",
+      "illustration_key": "evt_solo_lyrica_crow_nest_dj",
+      "speaker_card_id": "lyrica_prismriver",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lyrica_prismriver"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起旧绳",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "配合节拍巡查",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固观察台",
+          "effect_hint": "船体等级 T3；废料 -8；今夜修补耗时 -0.5 秒；今夜泵效 +12%",
+          "conditions": [{"type": "min_hull_tier", "params": {"tier": 3}}, {"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_lyrica_storm_synth",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "雷声中的曲调",
+      "body": "莉莉卡在雷声里试了几个音，发现船上线路发出的异响值得留意。风雨来前先查清供电。",
+      "illustration_key": "evt_solo_lyrica_storm_synth",
+      "speaker_card_id": "lyrica_prismriver",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lyrica_prismriver"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "归拢余件",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "雷暴前检查电路",
+          "effect_hint": "今夜跳闸门槛 +12%",
+          "conditions": [{"type": "forecast_has_chip", "params": {"chip_type": "periodic_power_surge"}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 12, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "备好保险丝",
+          "effect_hint": "废料 -12；铜芯保险丝 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "copper_fuse", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_merlin_morning_reveille",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "早起的号声",
+      "body": "梅露兰准时吹起号声，提醒早班准备工作。号音响过以后，大家可以照清单逐项开工。",
+      "illustration_key": "evt_solo_merlin_morning_reveille",
+      "speaker_card_id": "merlin_prismriver",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "merlin_prismriver"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起旧铃绳",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习快速集合",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修整警铃架",
+          "effect_hint": "废料 -4；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 4}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -4}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_merlin_whale_duet",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "海上的回声",
+      "body": "梅露兰朝远处的海面吹响长音，水下传来悠长的回声。观察台要为记录这些声音留好位置。",
+      "illustration_key": "evt_solo_merlin_whale_duet",
+      "speaker_card_id": "merlin_prismriver",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "merlin_prismriver"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收闲木",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习辨认回声",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修好观察栏",
+          "effect_hint": "废料 -8；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_mystia_crow_nest_concert",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "高处的歌",
+      "body": "米斯蒂娅在观察台边轻唱，曲子顺着风流到船后。歌声不能盖过值班时的警号。",
+      "illustration_key": "evt_solo_mystia_crow_nest_concert",
+      "speaker_card_id": "mystia",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "mystia"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起旧谱",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "安排检查节拍",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固台边栏",
+          "effect_hint": "船体等级 T2；废料 -10；今夜修补耗时 -0.5 秒；今夜泵效 +12%",
+          "conditions": [{"type": "min_hull_tier", "params": {"tier": 2}}, {"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

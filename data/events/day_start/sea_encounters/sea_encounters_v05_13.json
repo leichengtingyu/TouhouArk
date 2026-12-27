@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_solo_orin_drift_cart",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "浪上独轮猫车",
+      "body": "火焰猫燐居然踩着浮板推起了她的独轮车，车斗里装满打捞来的旧铜铁与青火，一边吆喝一边稳稳冲过浪谷。",
+      "illustration_key": "evt_sea_solo_orin_drift_cart",
+      "speaker_card_id": "orin",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "orin"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "用旧木板换走她车底的小零件",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "趁青火明亮理清底舱修补顺序",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "花废料请她替我们理顺急修顺序",
+          "effect_hint": "废料 -10，今夜修补耗时 -0.5 秒，今夜泵效 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_satori_mirror_sea",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "心镜无波海",
+      "body": "海风骤歇，水面化作一片倒映人心的澄明之镜，古明地觉赤足踏过镜面停在船前，轻轻提醒我们留神心底最怕的那道缝。",
+      "illustration_key": "evt_sea_solo_satori_mirror_sea",
+      "speaker_card_id": "satori",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "satori"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起镜海悄然托上的碎木",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "照她点出的隐患提前减缓进水",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料请她帮忙预判今夜险处",
+          "effect_hint": "废料 -12，今夜进水速率 -10%，今夜跳闸门槛 +10%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.1, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_seija_inverted_horizon",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "倒悬海平线",
+      "body": "天地在瞬息间倒转了一半，浪花在头顶翻滚而星群沉在船底，鬼人正邪双臂环胸倒立在半空，挑衅地看我们敢不敢顺势掌舵。",
+      "illustration_key": "evt_sea_solo_seija_inverted_horizon",
+      "speaker_card_id": "seija",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "seija"}}, {"type": "voyage_mode", "params": {"mode": "endless"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "趁乱摸走倒飞上来的杂铁",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "逆着习惯排查出隐蔽的跳闸点",
+          "effect_hint": "今夜跳闸门槛 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顺她的规矩冒险倒拖整筐重货",
+          "effect_hint": "废料 +18，今夜进水速率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 18}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_chen_water_phobia_buoy",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "抱紧浮标的橙",
+      "body": "一只橘红浮标在浪里剧烈晃动，橙四爪死死抱住顶环炸起猫毛，连耳朵都贴在头上，一边叫苦一边盯着我们抛出的绳圈。",
+      "illustration_key": "evt_sea_chen_water_phobia_buoy",
+      "speaker_card_id": "chen",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "chen"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "先捞起浮标旁漂着的旧渔网",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "安抚她并顺便把船舷绳扣绑紧",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒浪把浮标和底部压铁一并拖回",
+          "effect_hint": "废料 +13，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_daiyousei_sunbeam_driftwood",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "光斑浮木纠葛",
+      "body": "缠满湿藻的浮木堆挡住前方水路，一束温暖阳光恰巧穿过云隙落在上面，大妖精正费力把缠成死结的水草一段段拨开。",
+      "illustration_key": "evt_sea_daiyousei_sunbeam_driftwood",
+      "speaker_card_id": "daiyousei",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "daiyousei"}}, {"type": "forecast_has_chip", "params": {"chip_type": "periodic_pump_impairment"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "顺手捞回她解开的干木料",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "借着清理航道提高今夜泵效",
+          "effect_hint": "今夜泵效 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料替泵口加装简易防藻网",
+          "effect_hint": "废料 -12，速干堵漏膏 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "quick_patch_putty", "amount": 1}}]
+        }
+      ]
+    }
+  ]
+}

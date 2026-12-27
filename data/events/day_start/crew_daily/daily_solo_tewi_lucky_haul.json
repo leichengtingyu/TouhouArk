@@ -9,7 +9,7 @@
       "unique_per_run": false,
       "cooldown_days": 4,
       "title": "胡萝卜空钓满载而归",
-      "body": "因幡帝赤脚坐在船舷边，用一根胡萝卜当饵，竟钓上来一整串捆扎好的优质浮木。她晃着白兔耳得意地邀功，还顺手在木串上打了个据说能招好运的吉利结。",
+      "body": "船舷边架着一根胡萝卜当饵的空钓竿，竟然真钓上来一整串捆扎好的优质浮木。木串上还打着一个据说能招好运的吉利结，看得人不禁怀疑运气是不是也能当鱼饵。",
       "illustration_key": "evt_daily_solo_tewi_lucky_haul",
       "speaker_card_id": "tewi",
       "conditions": [
@@ -23,7 +23,7 @@
       "options": [
         {
           "id": "opt_1",
-          "label": "直接按价收走她钓上来的优质浮木",
+          "label": "把钓上来的优质浮木直接收进仓库",
           "effect_hint": "废料 +18",
           "conditions": [],
           "hide_if_locked": false,
@@ -37,7 +37,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "直接按价收走她钓上来的优质浮木：废料 +18"
+                "message": "把钓上来的优质浮木直接收进仓库：废料 +18"
               }
             }
           ]
@@ -65,7 +65,7 @@
         },
         {
           "id": "opt_3",
-          "label": "用废料向她讨个吉利结",
+          "label": "费点废料重新打紧这个吉利结",
           "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s",
           "conditions": [
             {
@@ -96,7 +96,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "用废料向她讨个吉利结：废料 -6，今夜全船修补耗时 -0.20s"
+                "message": "费点废料重新打紧这个吉利结：废料 -6，今夜全船修补耗时 -0.20s"
               }
             }
           ]

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "star_sapphire",
+      "signature_evolution": {
+        "required_block_id": "star_sapphire_star_compass_1x1",
+        "evolution_name": "星图引航大探漏阵",
+        "evolution_summary": "星光罗盘探漏灯把星图铺满分舱：破洞进水由 -10% 加深到 -16%，所在分舱排水效率由 +8% 提到 +12%——每一道暗缝都逃不过星光。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.16
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "pump_efficiency",
+            "op": "MULT",
+            "value": 0.12
+          }
+        ]
+      }
+    }
+  ]
+}

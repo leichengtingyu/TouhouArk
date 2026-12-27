@@ -1,0 +1,40 @@
+{
+  "id": "tag_star_spirit",
+  "name": "星之灵",
+  "match_type": "tag",
+  "tag": "star_spirit",
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "废料获取 +4% · 移速 +2%",
+      "modifiers": [
+        {
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.04
+        },
+        {
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.02
+        }
+      ]
+    },
+    {
+      "count": 3,
+      "summary": "废料获取 +8% · 移速 +4%",
+      "modifiers": [
+        {
+          "stat_key": "scrap_gain_mult",
+          "op": "MULT",
+          "value": 0.08
+        },
+        {
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.04
+        }
+      ]
+    }
+  ]
+}

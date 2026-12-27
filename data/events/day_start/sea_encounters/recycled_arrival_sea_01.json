@@ -1,0 +1,340 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_recycled_marisa",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 30,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "海上的借条",
+      "body": "魔理沙骑着扫帚追上船，指着浪里的货袋说，帮我捞一把，里面的东西先借你们用！",
+      "illustration_key": "evt_recycled_marisa_arrival",
+      "speaker_card_id": "marisa",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "marisa"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "take",
+          "label": "留下袋上的铜扣",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "learn",
+          "label": "换一把修船工具",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "trade",
+          "label": "冒着风浪拖回整袋",
+          "effect_hint": "废料 +14，今夜跳闸门槛 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 14
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "power_trip_threshold_pct",
+                "op": "ADD",
+                "value": -10,
+                "duration_days": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sea_recycled_reisen",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "月兔的信号",
+      "body": "铃仙站在小艇上举起药瓶，远处的船影一分为二。她说闭上一只眼，别跟着假船走。",
+      "illustration_key": "evt_recycled_reisen_arrival",
+      "speaker_card_id": "reisen",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "reisen"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "take",
+          "label": "收起真船留下的木片",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 5
+              }
+            }
+          ]
+        },
+        {
+          "id": "learn",
+          "label": "请她指点水泵的节拍",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.08,
+                "duration_days": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "trade",
+          "label": "买下防灾药箱",
+          "effect_hint": "废料 -11，按预报获得应急道具 1 件",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 11
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -11
+              }
+            },
+            {
+              "type": "add_emergency_item",
+              "params": {
+                "item_id": "forecast_match",
+                "amount": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sea_recycled_youmu",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "半灵试水",
+      "body": "妖梦把刀横在小舟前，半灵绕着一段浮木打转。她愿意替我们斩开挡路的乱木。",
+      "illustration_key": "evt_recycled_youmu_arrival",
+      "speaker_card_id": "youmu",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "youmu"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "take",
+          "label": "取走短木",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ]
+        },
+        {
+          "id": "learn",
+          "label": "请她削好补板",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "trade",
+          "label": "出钱加固船底",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 14
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -14
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sea_recycled_satori",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "心里的价钱",
+      "body": "觉守着灯火坐在小船上，还没开口就报出了我们心里想出的价钱。看来得换个谈法。",
+      "illustration_key": "evt_recycled_satori_arrival",
+      "speaker_card_id": "satori",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "satori"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "take",
+          "label": "换几片旧铁",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 7
+              }
+            }
+          ]
+        },
+        {
+          "id": "learn",
+          "label": "请她找出跳闸的原因",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "power_trip_threshold_pct",
+                "op": "ADD",
+                "value": 8,
+                "duration_days": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "trade",
+          "label": "买下她备好的救急包",
+          "effect_hint": "废料 -10，按预报获得应急道具 1 件",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "add_emergency_item",
+              "params": {
+                "item_id": "forecast_match",
+                "amount": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

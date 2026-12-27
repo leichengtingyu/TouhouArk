@@ -187,7 +187,7 @@ func _dropdown(menu: OptionButton, caption: String) -> void:
 	label.modulate = Color("96b8d4")
 	_body.add_child(label)
 	menu.fit_to_longest_item = false
-	menu.clip_text = false
+	menu.clip_text = true
 	menu.add_theme_font_size_override("font_size", 12)
 	menu.focus_mode = Control.FOCUS_NONE
 	_body.add_child(menu)
@@ -203,6 +203,8 @@ func _fill(menu: OptionButton, cards: Array[Dictionary]) -> void:
 		if menu == _crew_list and (id == _crew.get_captain_id() or not card.role_tags.has(CrewCardRegistry.ROLE_COMPANION)):
 			continue
 		var caption := str(card.title) if menu == _event_list else str(card.name)
+		if menu == _event_list and caption.length() > 19:
+			caption = caption.left(18) + "…"
 		menu.add_item(caption)
 		menu.set_item_metadata(menu.item_count - 1, id)
 		if menu == _weather_list and id == _host.next_weather:

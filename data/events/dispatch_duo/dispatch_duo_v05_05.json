@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_star_nitori_sonar_radar",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "水下的脚步",
+      "body": "斯塔说船下有东西在动，荷取的探测器却说没有。她关掉机器，那东西立刻游了上来。",
+      "illustration_key": "evt_duo_star_nitori_sonar_radar",
+      "speaker_card_id": "star_sapphire",
+      "dispatch_crew_ids": [
+        "star_sapphire",
+        "nitori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "水下的脚步：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "水下的脚步：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_sunny_marisa_prism_laser",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "借一道光",
+      "body": "桑尼把日光折进魔理沙的八卦炉。试射只留下一条细线，正好穿过远岸石门上的小孔。",
+      "illustration_key": "evt_duo_sunny_marisa_prism_laser",
+      "speaker_card_id": "sunny_milk",
+      "dispatch_crew_ids": [
+        "sunny_milk",
+        "marisa"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借一道光：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借一道光：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_wriggle_alice_firefly_stage",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "会飞的舞台",
+      "body": "爱丽丝派人偶在破船上演戏，莉格露让萤火虫跟着谢幕。黑暗里竟有一排灯也弯下了腰。",
+      "illustration_key": "evt_duo_wriggle_alice_firefly_stage",
+      "speaker_card_id": "wriggle",
+      "dispatch_crew_ids": [
+        "wriggle",
+        "alice"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "会飞的舞台：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "会飞的舞台：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_chen_koakuma_yarn_archive",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "线团的去处",
+      "body": "橙追着毛线滚进水上书库，小恶魔拉住线头。等她把线收回来，另一头系着失踪的书目。",
+      "illustration_key": "evt_duo_chen_koakuma_yarn_archive",
+      "speaker_card_id": "chen",
+      "dispatch_crew_ids": [
+        "chen",
+        "koakuma"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "线团的去处：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "线团的去处：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_daiyousei_sakuya_herb_tea_service",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "一杯试药",
+      "body": "大妖精把岸上采来的草分成两份。咲夜泡了两杯茶，一杯隔了半天，一杯才刚沏好，颜色果然不同。",
+      "illustration_key": "evt_duo_daiyousei_sakuya_herb_tea_service",
+      "speaker_card_id": "daiyousei",
+      "dispatch_crew_ids": [
+        "daiyousei",
+        "sakuya"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "一杯试药：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "一杯试药：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

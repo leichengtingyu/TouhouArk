@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_group_prismriver_ghost_concert",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 37,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "骚灵灵潮奏乐",
+      "body": "青蓝灵潮翻涌之际，普莉兹姆利巴三姐妹的甲板乐队破雾而来，提琴、小号与键盘交织成能压住暗流低吼的镇魂曲。",
+      "illustration_key": "evt_sea_group_prismriver_ghost_concert",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "merlin_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "lyrica_prismriver"}}, {"type": "forecast_has_chip", "params": {"chip_type": "tide_draft_pressure"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收起被琴声引上来的浮木",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "合着镇魂节拍稳住底舱排水",
+          "effect_hint": "今夜泵效 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "点播加场曲目但甲板受潮加重",
+          "effect_hint": "废料 +14，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_sdm_crimson_gondola",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 39,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "红魔馆凤舟行",
+      "body": "一艘雕花长舟承载着红魔馆众人缓缓驶过晚霞，蕾米莉亚品茶，帕秋莉翻书，咲夜端盘，美铃摇橹，芙兰探身戏水。",
+      "illustration_key": "evt_sea_group_sdm_crimson_gondola",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "remilia"}}, {"type": "crew_not_onboard", "params": {"card_id": "sakuya"}}, {"type": "crew_not_onboard", "params": {"card_id": "flandre"}}, {"type": "crew_not_onboard", "params": {"card_id": "patchouli"}}, {"type": "crew_not_onboard", "params": {"card_id": "meiling"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "接收咲夜随手整理出的旧器物",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "b",
+          "label": "请教长舟的防漏龙骨结构",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "备下重金向红魔馆讨一枚奉纳玉",
+          "effect_hint": "废料 -24，奉纳玉 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 24}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -24}}, {"type": "add_spirit_jade", "params": {"amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_seasonal_fairies_tide",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 36,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "四季妖精潮会",
+      "body": "雪沫、樱雾与夏蝶在浪谷中绕成彩环，蕾蒂、莉莉白、拉尔瓦与大妖精并肩乘潮而过，让船上四季的钟摆仿佛同时敲响。",
+      "illustration_key": "evt_sea_group_seasonal_fairies_tide",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "letty_whiterock"}}, {"type": "crew_not_onboard", "params": {"card_id": "lily_white"}}, {"type": "crew_not_onboard", "params": {"card_id": "eternity_larva"}}, {"type": "crew_not_onboard", "params": {"card_id": "daiyousei"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收集随花浪漂来的枯枝木料",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "顺应风向调整水泵进水口",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出料买下她们的四季稳船包",
+          "effect_hint": "废料 -13，今夜进水速率 -10%，今夜泵效 +10%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 13}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.1, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_three_fairies_mirage_raft",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "三月精蜃楼筏",
+      "body": "桑尼挥出虹光，露娜隐去桨声，斯塔指向海平线尽头。三只妖精合搭的小筏时隐时现，像是故意逗着我们绕圈。",
+      "illustration_key": "evt_sea_group_three_fairies_mirage_raft",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "sunny_milk"}}, {"type": "crew_not_onboard", "params": {"card_id": "star_sapphire"}}, {"type": "crew_not_onboard", "params": {"card_id": "luna_child"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "顺着折射光找到漂流木桶",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借露娜消声的空档稳住线路",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "拆穿她们的恶作剧换取双倍赔礼",
+          "effect_hint": "废料 +14，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_aquatic_salvage_crew",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "深海打捞联合",
+      "body": "村纱拎着船锚探向暗流，荷取操纵吊臂拉起沉重宝箱，早苗则在水雾中念诵祝词替铁索避开暗礁缠绕。",
+      "illustration_key": "evt_sea_group_aquatic_salvage_crew",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "murasa"}}, {"type": "crew_not_onboard", "params": {"card_id": "nitori"}}, {"type": "crew_not_onboard", "params": {"card_id": "sanae"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "分得一小袋挂钩带出的铜屑",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "照她们的打捞规程提高泵效",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "合资分走一罐速干堵漏膏",
+          "effect_hint": "废料 -12，速干堵漏膏 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "quick_patch_putty", "amount": 1}}]
+        }
+      ]
+    }
+  ]
+}

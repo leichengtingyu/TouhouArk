@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "lunasa_prismriver",
+      "signature_evolution": {
+        "required_block_id": "lunasa_prismriver_violin_lamp_1x1",
+        "evolution_name": "寂静弦月安魂曲",
+        "evolution_summary": "月弦提琴灯架拉起低沉的夜曲：所在分舱破洞进水由 -12% 加深到 -18%，跳闸阈值由 +8 提到 +12 个百分点——水声与警报都跟着慢了下来。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.18
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "power_trip_threshold_pct",
+            "op": "ADD",
+            "value": 12
+          }
+        ]
+      }
+    }
+  ]
+}

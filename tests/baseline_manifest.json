@@ -1,0 +1,109 @@
+{
+  "counts": {
+    "crews": 35,
+    "evolutions": 35,
+    "synergies": 47,
+    "crew_pair": 24,
+    "tag": 23,
+    "events_files": 302,
+    "non_gallery_files": 299,
+    "events_cards": 676,
+    "non_gallery_cards": 665,
+    "day_start": 358,
+    "dispatch_duo": 183,
+    "gallery_visit": 11,
+    "milestone": 38,
+    "salvage": 86,
+    "artworks": 133,
+    "base_artworks": 130,
+    "classical_art": 50,
+    "film_tv": 47,
+    "video_game": 33,
+    "manifest_sprites": 247,
+    "manifest_event_illustrations": 658,
+    "manifest_guest_portraits": 5,
+    "save_schema_version": 1,
+    "need_hints": 50
+  },
+  "frozen_files": {
+    "core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
+    "core/crew_traits.gd": "f800d9c9e1ae8f6296bd0dd8b0fbc1e8250e0493538dd654e706a96218b94810",
+    "entities/hazards/hazard_manager.gd": "4dafa6b38bd7483f44b63cb366418f131189ac39220349134d7e82b770b623da",
+    "core/scrap_economy.gd": "9952209c321aef44259e843243ef220bf67a757bc1c20322d4631103376df97a",
+    "core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
+    "core/artwork_modifier_bridge.gd": "04b431aad36c1bc7956e0d23f4935df4de8eecf619583769c9cc6c7bb5df1e98",
+    "core/artwork_spatial_rules.gd": "24494f16de7abcf6d50c398d01ab2ec5ffab6690eeae62c691cf6b400f39875c",
+    "data/artworks/artwork_cards.json": "a694c78f522ba0ba248b426dc92028db379c8b678998fe637001b7890143e385",
+    "data/artworks/artwork_spatial_rules.json": "c45d1470ab72719677dac6c07f6be7841d53a069400f915828084baabc9c4d6f",
+    "data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310"
+  },
+  "fonts": {
+    "assets/fonts/touhouark_kai_medium.ttf": {
+      "sha256": "18e70552ee223c411df8a5499d8fcd4ff2aa3d55be118d20f4a6ed32504ecae1",
+      "cmap": 2848
+    },
+    "assets/fonts/touhouark_serif_bold.otf": {
+      "sha256": "bded7a0192ad65f6e6abf6edbaca2f84f4090610974552b2d80dcd239be5adde",
+      "cmap": 2848
+    },
+    "assets/fonts/touhouark_serif_regular.otf": {
+      "sha256": "ed3a9b0547cf4e68ce22959c5750349ad7e38aa72d82ffce2c230b073b923fda",
+      "cmap": 2848
+    },
+    "assets/fonts/touhouark_serif_semibold.otf": {
+      "sha256": "3fe03b3ca2ce232ce18ba1402813e49949fd2b6670bb8100d64e75f90e7c5c2b",
+      "cmap": 2848
+    }
+  },
+  "fast_suite": [
+    "res://tests/test_global_integrity_selfcheck.tscn",
+    "res://tests/test_core_selfcheck.tscn",
+    "res://tests/test_build_selfcheck.tscn",
+    "res://tests/test_night_selfcheck.tscn",
+    "res://tests/test_formal_save_selfcheck.tscn",
+    "res://tests/test_baton29b_ship_daily_strategy_b_selfcheck.tscn",
+    "res://tests/test_m4_step3_synergy_roster_selfcheck.tscn",
+    "res://tests/test_v011_asset_integrity_selfcheck.tscn",
+    "res://tests/test_baton26b_fortress_workshop_selfcheck.tscn",
+    "res://tests/test_baton27_v05_event_skeleton_selfcheck.tscn",
+    "res://tests/test_baton28a_v05_polish_and_caps_selfcheck.tscn",
+    "res://tests/test_baton29c_sea_encounters_and_fonts_selfcheck.tscn"
+  ],
+  "crew_ids": [
+    "alice",
+    "chen",
+    "cirno",
+    "daiyousei",
+    "eternity_larva",
+    "flandre",
+    "koakuma",
+    "koishi",
+    "letty_whiterock",
+    "lily_white",
+    "luna_child",
+    "lunasa_prismriver",
+    "lyrica_prismriver",
+    "marisa",
+    "meiling",
+    "merlin_prismriver",
+    "murasa",
+    "mystia",
+    "nitori",
+    "orin",
+    "patchouli",
+    "reimu",
+    "reisen",
+    "remilia",
+    "rumia",
+    "sakuya",
+    "sanae",
+    "satori",
+    "seija",
+    "star_sapphire",
+    "sunny_milk",
+    "tewi",
+    "utsuho",
+    "wriggle",
+    "youmu"
+  ]
+}

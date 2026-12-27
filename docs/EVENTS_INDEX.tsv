@@ -1,13 +1,13 @@
 id	标题	阶段/类型	触发条件摘要	选项数量	主要效果摘要
 daily_cirno_ice_seal	⑨号“速冻封缝”大作战	day_start/crew_daily	crew_onboard(card_id=cirno)	3	1) 今夜破洞进水速率 -16% · 今夜全船泵效 -12%（冻住水管）；2) 废料 +3；3) 废料 -6 · 船体耐久 +1
 daily_flandre_prism_lamp	底舱里的水晶翼舞厅	day_start/crew_daily	crew_onboard(card_id=flandre)	3	1) 废料 -4 · 今夜破洞进水速率 -12%；2) 废料 +8；3) 今夜跳闸阈值 +10% · 今夜修补耗时 -0.25s
-daily_group_inverted_ball	倒悬舞会	day_start/crew_daily	crew_onboard(card_id=seija) & crew_onboard(card_id=koishi) & crew_onboard(card_id=flandre) & crew_onboard(card_id=koakuma)	4	1) 灵玉 +2；2) 船体耐久 +1；3) 今夜全船修补耗时 -0.20s；4) 废料 -6 · 今夜全船排水效率 +12%
-daily_group_komeiji_sunset_tea	地灵殿的落日茶桌	day_start/crew_daily	crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & crew_onboard(card_id=orin) & crew_onboard(card_id=utsuho) & flag_not_set(flag=komeiji_sunset_tea_seen)	4	1) 灵玉 +2；2) 废料 -6 · 今夜全船修补耗时 -0.20s；3) 今夜破洞进水速率 -12%；4) 灵玉 +3
-daily_group_komeiji_sunset_tea_b	地灵殿的落日茶桌	day_start/crew_daily	crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & crew_onboard(card_id=orin) & crew_onboard(card_id=utsuho) & flag_not_set(flag=komeiji_sunset_tea_seen)	4	1) 灵玉 +2；2) 废料 -6 · 今夜全船修补耗时 -0.20s；3) 今夜破洞进水速率 -12%；4) 灵玉 +3
+daily_group_inverted_ball	倒悬舞会	day_start/crew_daily	crew_onboard(card_id=seija) & crew_onboard(card_id=koishi) & crew_onboard(card_id=flandre) & crew_onboard(card_id=koakuma)	4	1) 奉纳玉 +2；2) 船体耐久 +1；3) 今夜全船修补耗时 -0.20s；4) 废料 -6 · 今夜全船排水效率 +12%
+daily_group_komeiji_sunset_tea	地灵殿的落日茶桌	day_start/crew_daily	crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & crew_onboard(card_id=orin) & crew_onboard(card_id=utsuho) & flag_not_set(flag=komeiji_sunset_tea_seen)	4	1) 奉纳玉 +2；2) 废料 -6 · 今夜全船修补耗时 -0.20s；3) 今夜破洞进水速率 -12%；4) 奉纳玉 +3
+daily_group_komeiji_sunset_tea_b	地灵殿的落日茶桌	day_start/crew_daily	crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & crew_onboard(card_id=orin) & crew_onboard(card_id=utsuho) & flag_not_set(flag=komeiji_sunset_tea_seen)	4	1) 奉纳玉 +2；2) 废料 -6 · 今夜全船修补耗时 -0.20s；3) 今夜破洞进水速率 -12%；4) 奉纳玉 +3
 daily_group_leak_rescue	一层漏水，两层救场	day_start/crew_daily	crew_onboard(card_id=reimu) & crew_onboard(card_id=marisa) & crew_onboard(card_id=alice) & crew_onboard(card_id=patchouli)	4	1) 今夜破洞进水速率 -15%；2) 废料 +15 · 船体耐久 -1；3) 废料 -6 · 今夜全船修补耗时 -0.20s；4) 船体耐久 +1
-daily_group_manman_drift	自机组的馒馒来	day_start/crew_daily	min_day(day=3)	4	1) 船体耐久 +1；2) 灵玉 +2；3) 废料 +12；4) 废料 -6 · 今夜全船修补耗时 -0.20s
-daily_group_mist_wrong_boat	雾里认错船	day_start/crew_daily	crew_onboard(card_id=reisen) & crew_onboard(card_id=tewi) & crew_onboard(card_id=youmu) & crew_onboard(card_id=cirno)	4	1) 废料 -6 · 今夜破洞进水速率 -12%；2) 船体耐久 +1；3) 废料 +12；4) 灵玉 +3
-daily_group_raise_sail	抢风升帆	day_start/crew_daily	crew_onboard(card_id=murasa) & crew_onboard(card_id=sanae) & crew_onboard(card_id=nitori) & crew_onboard(card_id=meiling)	4	1) 今夜全船排水效率 +12%；2) 灵玉 +2；3) 今夜全船修补耗时 -0.20s；4) 船体耐久 +1
+daily_group_manman_drift	自机组的馒馒来	day_start/crew_daily	min_day(day=3)	4	1) 船体耐久 +1；2) 奉纳玉 +2；3) 废料 +12；4) 废料 -6 · 今夜全船修补耗时 -0.20s
+daily_group_mist_wrong_boat	雾里认错船	day_start/crew_daily	crew_onboard(card_id=reisen) & crew_onboard(card_id=tewi) & crew_onboard(card_id=youmu) & crew_onboard(card_id=cirno)	4	1) 废料 -6 · 今夜破洞进水速率 -12%；2) 船体耐久 +1；3) 废料 +12；4) 奉纳玉 +3
+daily_group_raise_sail	抢风升帆	day_start/crew_daily	crew_onboard(card_id=murasa) & crew_onboard(card_id=sanae) & crew_onboard(card_id=nitori) & crew_onboard(card_id=meiling)	4	1) 今夜全船排水效率 +12%；2) 奉纳玉 +2；3) 今夜全船修补耗时 -0.20s；4) 船体耐久 +1
 daily_group_scarlet_nightpatrol	红魔馆夜巡	day_start/crew_daily	crew_onboard(card_id=remilia) & crew_onboard(card_id=sakuya) & crew_onboard(card_id=meiling) & crew_onboard(card_id=patchouli) & crew_onboard(card_id=koakuma) & crew_onboard(card_id=flandre) & flag_not_set(flag=scarlet_nightpatrol_seen)	4	1) 今夜全船排水效率 +12%；2) 今夜破洞进水速率 -12%；3) 船体耐久 +1；4) 废料 +12 · 船体耐久 -1
 daily_group_scarlet_nightpatrol_b	红魔馆夜巡	day_start/crew_daily	crew_onboard(card_id=remilia) & crew_onboard(card_id=sakuya) & crew_onboard(card_id=meiling) & crew_onboard(card_id=patchouli) & crew_onboard(card_id=koakuma) & crew_onboard(card_id=flandre) & flag_not_set(flag=scarlet_nightpatrol_seen)	4	1) 今夜全船排水效率 +12%；2) 今夜破洞进水速率 -12%；3) 船体耐久 +1；4) 废料 +12 · 船体耐久 -1
 daily_koishi_hat_stowaway	帽子先生的口袋	day_start/crew_daily	crew_onboard(card_id=koishi)	3	1) 废料 +7；2) 奉纳玉 -1 · 废料 +12 · 今夜排水效率 +14%；3) 废料 +8
@@ -75,12 +75,12 @@ daily_satori_koishi_deck	晨甲板上的扶帽与巡检	day_start/crew_daily	cre
 daily_satori_mind_read	室内拖鞋与觉之瞳的读心预警	day_start/crew_daily	crew_onboard(card_id=satori)	3	1) 废料 -5 · 今夜全船跳闸阈值 +12.0%；2) 废料 +4；3) 今夜全船修补耗时 -0.30s · 今夜全船泵效 -8%
 daily_seija_reverse_mod	天邪鬼的“反着接”改装	day_start/crew_daily	crew_onboard(card_id=seija)	3	1) 废料 -6 · 船体耐久 +1；2) 今夜全船跳闸阈值 +18.0% · 今夜全船泵效 -12%；3) 废料 +4
 daily_solo_alice_night_mending	挑灯人偶缝帆夜	day_start/crew_daily	crew_onboard(card_id=alice)	3	1) 废料 -8 · 船体耐久 +2 · 今夜全船修补耗时 -0.20s；2) 废料 +16；3) 今夜破洞进水速率 -12%
-daily_solo_cirno_arithmetic	⑨的算术教室	day_start/crew_daily	crew_onboard(card_id=cirno) & min_day(day=3)	4	1) 今夜全船排水效率 +15%；2) 船体耐久 +1；3) 灵玉 +2；4) 废料 -6 · 今夜全船修补耗时 -0.20s
+daily_solo_cirno_arithmetic	⑨的算术教室	day_start/crew_daily	crew_onboard(card_id=cirno) & min_day(day=3)	4	1) 今夜全船排水效率 +15%；2) 船体耐久 +1；3) 奉纳玉 +2；4) 废料 -6 · 今夜全船修补耗时 -0.20s
 daily_solo_flandre_prism_lamp	彩晶夜航折射灯	day_start/crew_daily	crew_onboard(card_id=flandre)	3	1) 废料 -6 · 今夜全船修补耗时 -0.35s；2) 船体耐久 +2；3) 废料 +16
 daily_solo_koakuma_inventory	摇晃货舱大盘点	day_start/crew_daily	crew_onboard(card_id=koakuma)	3	1) 废料 +18；2) 船体耐久 +2；3) 今夜全船排水效率 +10%
 daily_solo_koishi_fishing	无钩空线海钓	day_start/crew_daily	crew_onboard(card_id=koishi)	3	1) 废料 +18；2) 船体耐久 +1；3) 今夜全船排水效率 +12%
-daily_solo_marisa_goodapple	GOOD APPLE：会发光的苹果	day_start/crew_daily	crew_onboard(card_id=marisa) & min_day(day=3) & flag_not_set(flag=goodapple_seen)	4	1) 灵玉 +2；2) 废料 +14；3) 今夜破洞进水速率 -12%；4) 废料 -6 · 今夜全船修补耗时 -0.20s
-daily_solo_marisa_goodapple_b	GOOD APPLE：会发光的苹果	day_start/crew_daily	crew_onboard(card_id=marisa) & min_day(day=3) & flag_not_set(flag=goodapple_seen)	4	1) 灵玉 +2；2) 废料 +14；3) 今夜破洞进水速率 -12%；4) 废料 -6 · 今夜全船修补耗时 -0.20s
+daily_solo_marisa_goodapple	GOOD APPLE：会发光的苹果	day_start/crew_daily	crew_onboard(card_id=marisa) & min_day(day=3) & flag_not_set(flag=goodapple_seen)	4	1) 奉纳玉 +2；2) 废料 +14；3) 今夜破洞进水速率 -12%；4) 废料 -6 · 今夜全船修补耗时 -0.20s
+daily_solo_marisa_goodapple_b	GOOD APPLE：会发光的苹果	day_start/crew_daily	crew_onboard(card_id=marisa) & min_day(day=3) & flag_not_set(flag=goodapple_seen)	4	1) 奉纳玉 +2；2) 废料 +14；3) 今夜破洞进水速率 -12%；4) 废料 -6 · 今夜全船修补耗时 -0.20s
 daily_solo_marisa_rare_event	极低概率出现的稀有事件	day_start/crew_daily	crew_onboard(card_id=marisa) & min_day(day=3)	4	1) 船体耐久 +1；2) 今夜破洞进水速率 -12%；3) 废料 +16；4) 废料 -8 · 今夜全船排水效率 +15%
 daily_solo_meiling_gate_nap	舱门倚柱打盹	day_start/crew_daily	crew_onboard(card_id=meiling)	3	1) 今夜破洞进水速率 -15%；2) 废料 +16；3) 船体耐久 +1
 daily_solo_okuu_sun_drying	小太阳暴晒晾衣日	day_start/crew_daily	crew_onboard(card_id=utsuho)	3	1) 船体耐久 -1 · 今夜全船排水效率 +25%；2) 废料 +16；3) 船体耐久 +1
@@ -116,9 +116,249 @@ day_nitori_cucumber_overclock	河童的“黄瓜液冷”水泵改造	day_start/
 day_tide_brought_sea_mist_dew	随潮而来的海雾露水	day_start/core	无（常驻可抽）	3	1) 废料 +3；2) 废料 -4 · 今夜全船跳闸阈值 +10.0%；3) 今夜全船修补耗时 -0.30s · 今夜全船跳闸阈值 -6.0%
 easter_quartet_banquet_a	星夜彩绘亭的红魔×地灵大宴	day_start/core	crew_onboard(card_id=remilia) & crew_onboard(card_id=flandre) & crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & flag_not_set(flag=easter_scarlet_komeiji_banquet_seen)	3	1) 3 天内全船修补耗时 -0.35s · 3 天内全船泵效 +14%；2) 3 天内破洞进水速率 -10% · 3 天内全船跳闸阈值 +12.0%；3) 废料 +14 · 奉纳玉 +1
 easter_quartet_banquet_b	彩绘穹顶下的“贴贴”与隔桌碰杯	day_start/core	crew_onboard(card_id=remilia) & crew_onboard(card_id=flandre) & crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & flag_not_set(flag=easter_scarlet_komeiji_banquet_seen)	3	1) 3 天内全船修补耗时 -0.40s · 3 天内全船泵效 +12%；2) 奉纳玉 +1 · 2 天内全船跳闸阈值 +15.0% · 2 天内破洞进水速率 -10%；3) 废料 +16 · 船体耐久 +1
+sea_aesthetic_daiyousei_cirno_larva_ice_blossom	冰花蝶霜遇	day_start/sea_encounters	crew_not_onboard(card_id=daiyousei) & crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=eternity_larva) & forecast_has_chip(chip_type=cold_deck_slip)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -11，回暖炭火盆 +1
+sea_aesthetic_letty_lily_star_seasons	星辉四季潮	day_start/sea_encounters	crew_not_onboard(card_id=letty_whiterock) & crew_not_onboard(card_id=lily_white) & crew_not_onboard(card_id=star_sapphire)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 -13，今夜泵效 +12%，今夜修补耗时 -0.25 秒
+sea_aesthetic_luna_sunny_merlin_twilight_concert	暮光三曜乐	day_start/sea_encounters	crew_not_onboard(card_id=luna_child) & crew_not_onboard(card_id=sunny_milk) & crew_not_onboard(card_id=merlin_prismriver)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 +15，今夜修补耗时 +0.25 秒
+sea_aesthetic_lyrica_koishi_flandre_starlight_trio	星屑狂想舟	day_start/sea_encounters	crew_not_onboard(card_id=lyrica_prismriver) & crew_not_onboard(card_id=koishi) & crew_not_onboard(card_id=flandre)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -12，铜芯保险丝 +1
+sea_aesthetic_marisa_alice_starlight_voyage	星海双影渡	day_start/sea_encounters	crew_not_onboard(card_id=marisa) & crew_not_onboard(card_id=alice)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +14，今夜跳闸门槛 -10%
+sea_aesthetic_meiling_youmu_dawn_mist	晨雾刀拳影	day_start/sea_encounters	crew_not_onboard(card_id=meiling) & crew_not_onboard(card_id=youmu) & forecast_has_chip(chip_type=crew_vision_limit)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 +15，今夜跳闸门槛 -10%
+sea_aesthetic_murasa_okuu_nitori_aurora_voyage	极光铁甲行	day_start/sea_encounters	crew_not_onboard(card_id=murasa) & crew_not_onboard(card_id=utsuho) & crew_not_onboard(card_id=nitori) & voyage_mode(mode=endless)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -14，按预报获得应急道具 1 件，今夜泵效 +10%
+sea_aesthetic_orin_sakuya_satori_remilia_crimson_barge	红宵四影舫	day_start/sea_encounters	crew_not_onboard(card_id=orin) & crew_not_onboard(card_id=sakuya) & crew_not_onboard(card_id=satori) & crew_not_onboard(card_id=remilia) & min_hull_tier(tier=2)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -15，船体 +1
+sea_aesthetic_patchouli_koakuma_candle_barge	烛影书舟行	day_start/sea_encounters	crew_not_onboard(card_id=patchouli) & crew_not_onboard(card_id=koakuma)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 -14，船体 +1
+sea_aesthetic_reimu_sanae_dawn_shrine	晓色双社舟	day_start/sea_encounters	crew_not_onboard(card_id=reimu) & crew_not_onboard(card_id=sanae)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -13，镇浪御守符 +1
+sea_aesthetic_reisen_lunasa_silver_violin	银波孤琴声	day_start/sea_encounters	crew_not_onboard(card_id=reisen) & crew_not_onboard(card_id=lunasa_prismriver)	3	1) 废料 +4；2) 今夜泵效 +8%；3) 废料 +12，今夜进水速率 +8%
+sea_aesthetic_reisen_tewi_silver_moon	银月兔影船	day_start/sea_encounters	crew_not_onboard(card_id=reisen) & crew_not_onboard(card_id=tewi)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 -12，按预报获得应急道具 1 件
+sea_aesthetic_remilia_sakuya_crimson_tide	绯潮茶席舟	day_start/sea_encounters	crew_not_onboard(card_id=remilia) & crew_not_onboard(card_id=sakuya)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -16，船体 +1，今夜泵效 +8%
+sea_aesthetic_satori_koishi_mirror_dusk	暮镜心澜舟	day_start/sea_encounters	crew_not_onboard(card_id=satori) & crew_not_onboard(card_id=koishi)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 -22，奉纳玉 +1
+sea_aesthetic_seija_rumia_mystia_firefly_night	倒影萤夜舟	day_start/sea_encounters	crew_not_onboard(card_id=seija) & crew_not_onboard(card_id=rumia) & crew_not_onboard(card_id=mystia)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +16，今夜修补耗时 +0.25 秒
+sea_aesthetic_youmu_lunasa_sakura_ferry	落樱弦渡舟	day_start/sea_encounters	crew_not_onboard(card_id=youmu) & crew_not_onboard(card_id=lunasa_prismriver)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 +13，今夜进水速率 +10%
+sea_chen_water_phobia_buoy	抱紧浮标的橙	day_start/sea_encounters	crew_not_onboard(card_id=chen)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 +13，今夜修补耗时 +0.25 秒
+sea_daiyousei_sunbeam_driftwood	光斑浮木纠葛	day_start/sea_encounters	crew_not_onboard(card_id=daiyousei) & forecast_has_chip(chip_type=periodic_pump_impairment)	3	1) 废料 +6；2) 今夜泵效 +10%；3) 废料 -12，速干堵漏膏 +1
+sea_enc_alice_koakuma_doll_lighthouse	人偶小灯塔	day_start/sea_encounters	crew_not_onboard(card_id=alice) & crew_not_onboard(card_id=koakuma)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -10，今夜跳闸门槛 +12%
+sea_enc_chen_driftwood_fish	浮木截鱼猫	day_start/sea_encounters	crew_not_onboard(card_id=chen) & forecast_has_chip(chip_type=periodic_pump_impairment)	3	1) 废料 +5；2) 今夜泵效 +10%；3) 废料 +13，今夜泵效 -6%
+sea_enc_chen_orin_fishing_junk	双猫捞废大作战	day_start/sea_encounters	crew_not_onboard(card_id=chen) & crew_not_onboard(card_id=orin)	3	1) 废料 +6；2) 今夜进水速率 -8%；3) 废料 +14，今夜修补耗时 +0.25 秒
+sea_enc_cirno_iceberg_throne	迷你冰山王座	day_start/sea_encounters	crew_not_onboard(card_id=cirno) & forecast_has_chip(chip_type=periodic_pump_impairment)	3	1) 废料 +4；2) 今夜泵效 +8%；3) 废料 -10，今夜泵效 +12%，今夜修补耗时 -0.25 秒
+sea_enc_daiyousei_cirno_letty_frost_arch	三妖精霜门拱	day_start/sea_encounters	crew_not_onboard(card_id=daiyousei) & crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=letty_whiterock) & forecast_has_chip(chip_type=cold_deck_slip)	3	1) 废料 +6；2) 今夜进水速率 -8%；3) 废料 +15，今夜修补耗时 +0.25 秒
+sea_enc_daiyousei_lotus_raft	莲叶小筏送茶	day_start/sea_encounters	crew_not_onboard(card_id=daiyousei)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 -14，船体 +1
+sea_enc_flandre_koakuma_crystal_grotto	彩晶海洞探宝	day_start/sea_encounters	crew_not_onboard(card_id=flandre) & crew_not_onboard(card_id=koakuma)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 +16，今夜进水速率 +10%
+sea_enc_koishi_invisible_rowboat	隐形划桨小舟	day_start/sea_encounters	crew_not_onboard(card_id=koishi)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -14，船体 +1
+sea_enc_larva_sunbeam_wave	蝶翼迎浪闪光	day_start/sea_encounters	crew_not_onboard(card_id=eternity_larva)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 +13，今夜进水速率 +8%
+sea_enc_letty_ice_floe	团子蕾蒂冰盘	day_start/sea_encounters	crew_not_onboard(card_id=letty_whiterock)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -10，今夜泵效 +12%，今夜进水速率 -6%
+sea_enc_lily_larva_petal_island	花瓣蝶屿相遇	day_start/sea_encounters	crew_not_onboard(card_id=lily_white) & crew_not_onboard(card_id=eternity_larva)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 +13，今夜修补耗时 +0.25 秒
+sea_enc_lily_sakura_squall	樱吹雪雷暴船	day_start/sea_encounters	crew_not_onboard(card_id=lily_white) & forecast_has_chip(chip_type=periodic_power_surge)	3	1) 废料 +6；2) 今夜跳闸门槛 +10%；3) 废料 -10，今夜跳闸门槛 +12%
+sea_enc_luna_crescent_skiff	新月弯舟独坐	day_start/sea_encounters	crew_not_onboard(card_id=luna_child)	3	1) 废料 +4；2) 今夜跳闸门槛 +8%；3) 废料 +12，今夜进水速率 +8%
+sea_enc_lunasa_mist_violin	雾中独琴小舟	day_start/sea_encounters	crew_not_onboard(card_id=lunasa_prismriver) & forecast_has_chip(chip_type=crew_vision_limit)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 +14，今夜修补耗时 +0.25 秒
+sea_enc_lunasa_reisen_moonlit_buoy	月标双影听风	day_start/sea_encounters	crew_not_onboard(card_id=lunasa_prismriver) & crew_not_onboard(card_id=reisen)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -11，今夜泵效 +12%，今夜跳闸门槛 +8%
+sea_enc_lyrica_koishi_drifting_piano	漂流钢琴二重	day_start/sea_encounters	crew_not_onboard(card_id=lyrica_prismriver) & crew_not_onboard(card_id=koishi)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 +14，今夜跳闸门槛 -8%
+sea_enc_lyrica_wave_keys	浪键跳跃合弦	day_start/sea_encounters	crew_not_onboard(card_id=lyrica_prismriver)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 +13，今夜进水速率 +8%
+sea_enc_marisa_comet_broom	迷你彗星扫帚	day_start/sea_encounters	crew_not_onboard(card_id=marisa)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +13，今夜跳闸门槛 -8%
+sea_enc_meiling_patchouli_tea_pavilion_raft	浮筏茶亭小憩	day_start/sea_encounters	crew_not_onboard(card_id=meiling) & crew_not_onboard(card_id=patchouli)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 -14，船体 +1
+sea_enc_merlin_cloud_trumpet	云朵小号晨奏	day_start/sea_encounters	crew_not_onboard(card_id=merlin_prismriver)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +12，今夜跳闸门槛 -8%
+sea_enc_merlin_flandre_starburst_wave	星爆巨浪二重	day_start/sea_encounters	crew_not_onboard(card_id=merlin_prismriver) & crew_not_onboard(card_id=flandre)	3	1) 废料 +6；2) 今夜跳闸门槛 +8%；3) 废料 -10，今夜修补耗时 -0.5 秒，今夜进水速率 -6%
+sea_enc_murasa_ghost_anchor	Q版幽锚浮现	day_start/sea_encounters	crew_not_onboard(card_id=murasa)	3	1) 废料 +6；2) 今夜泵效 +10%；3) 废料 -14，船体 +1
+sea_enc_murasa_nitori_salvage_crane	吊臂铁锚拼船	day_start/sea_encounters	crew_not_onboard(card_id=murasa) & crew_not_onboard(card_id=nitori)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 -14，船体 +1
+sea_enc_mystia_lantern_skiff	提灯雀舟轻啼	day_start/sea_encounters	crew_not_onboard(card_id=mystia)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +13，今夜进水速率 +8%
+sea_enc_mystia_marisa_nitori_night_market_boat	海上夜市三摊主	day_start/sea_encounters	crew_not_onboard(card_id=mystia) & crew_not_onboard(card_id=marisa) & crew_not_onboard(card_id=nitori) & min_hull_tier(tier=2)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -11，今夜跳闸门槛 +12%，今夜修补耗时 -0.25 秒
+sea_enc_nitori_kappa_sub	小号黄瓜潜艇	day_start/sea_encounters	crew_not_onboard(card_id=nitori)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -10，今夜泵效 +12%，今夜跳闸门槛 +8%
+sea_enc_okuu_sanae_solar_waterspout	烈阳水龙卷阵	day_start/sea_encounters	crew_not_onboard(card_id=utsuho) & crew_not_onboard(card_id=sanae) & forecast_has_chip(chip_type=periodic_hazard_burst)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 +17，今夜进水速率 +12%
+sea_enc_patchouli_alice_floating_library	袖珍书阁漂浮	day_start/sea_encounters	crew_not_onboard(card_id=patchouli) & crew_not_onboard(card_id=alice)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 +14，今夜修补耗时 +0.25 秒
+sea_enc_prismriver_fog_concert_boat	雾夜骚灵乐艇	day_start/sea_encounters	crew_not_onboard(card_id=lunasa_prismriver) & crew_not_onboard(card_id=merlin_prismriver) & crew_not_onboard(card_id=lyrica_prismriver) & forecast_has_chip(chip_type=crew_vision_limit)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -12，今夜进水速率 -10%，今夜修补耗时 -0.5 秒
+sea_enc_reimu_daiyousei_lily_wriggle_dawn_arch	拂晓彩拱迎船	day_start/sea_encounters	crew_not_onboard(card_id=reimu) & crew_not_onboard(card_id=daiyousei) & crew_not_onboard(card_id=lily_white) & crew_not_onboard(card_id=wriggle) & min_hull_tier(tier=2)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -14，船体 +1
+sea_enc_reimu_sanae_twin_shrine_boats	双社竞渡小舟	day_start/sea_encounters	crew_not_onboard(card_id=reimu) & crew_not_onboard(card_id=sanae)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 +14，今夜进水速率 +8%
+sea_enc_reimu_sea_torii	迷你海上鸟居	day_start/sea_encounters	crew_not_onboard(card_id=reimu)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 -15，船体 +1
+sea_enc_reisen_tewi_moon_tide	月兔踏浪采珠	day_start/sea_encounters	crew_not_onboard(card_id=reisen) & crew_not_onboard(card_id=tewi)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 -10，今夜泵效 +12%，今夜跳闸门槛 +8%
+sea_enc_remilia_okuu_eclipse_sea	日蚀绯曜海	day_start/sea_encounters	crew_not_onboard(card_id=remilia) & crew_not_onboard(card_id=utsuho) & voyage_mode(mode=endless)	3	1) 废料 +7；2) 今夜泵效 +10%；3) 废料 -24，奉纳玉 +1
+sea_enc_remilia_sakuya_crimson_barge	Q版绯红短舫	day_start/sea_encounters	crew_not_onboard(card_id=remilia) & crew_not_onboard(card_id=sakuya)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -14，船体 +1
+sea_enc_rumia_fog_buoy	迷雾浮标捉迷藏	day_start/sea_encounters	crew_not_onboard(card_id=rumia)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 +14，今夜修补耗时 +0.25 秒
+sea_enc_rumia_mystia_wriggle_night_buoy	夜雾浮灯三小只	day_start/sea_encounters	crew_not_onboard(card_id=rumia) & crew_not_onboard(card_id=mystia) & crew_not_onboard(card_id=wriggle)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 +14，今夜跳闸门槛 -8%
+sea_enc_sakuya_youmu_silver_mist	银雾双刃擦舷	day_start/sea_encounters	crew_not_onboard(card_id=sakuya) & crew_not_onboard(card_id=youmu)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 +15，今夜进水速率 +8%
+sea_enc_satori_luna_silent_sea_mirror	静海双镜低语	day_start/sea_encounters	crew_not_onboard(card_id=satori) & crew_not_onboard(card_id=luna_child)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 +13，今夜跳闸门槛 -8%
+sea_enc_satori_orin_lantern_barge	提灯驳船夜渡	day_start/sea_encounters	crew_not_onboard(card_id=satori) & crew_not_onboard(card_id=orin)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -10，今夜进水速率 -10%，今夜修补耗时 -0.25 秒
+sea_enc_seija_marisa_inverted_ship	倒船竞速风波	day_start/sea_encounters	crew_not_onboard(card_id=seija) & crew_not_onboard(card_id=marisa)	3	1) 废料 +6；2) 今夜跳闸门槛 +8%；3) 废料 +15，今夜进水速率 +10%
+sea_enc_seija_star_upside_down_horizon	颠倒星海双影	day_start/sea_encounters	crew_not_onboard(card_id=seija) & crew_not_onboard(card_id=star_sapphire)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 +14，今夜修补耗时 +0.25 秒
+sea_enc_star_meteor_horizon	流星海角守望	day_start/sea_encounters	crew_not_onboard(card_id=star_sapphire)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 +13，今夜跳闸门槛 -8%
+sea_enc_sunny_luna_star_rainbow_reef	彩虹暗礁三重警	day_start/sea_encounters	crew_not_onboard(card_id=sunny_milk) & crew_not_onboard(card_id=luna_child) & crew_not_onboard(card_id=star_sapphire) & forecast_has_chip(chip_type=hazard_target_bias)	3	1) 废料 +6；2) 今夜进水速率 -10%；3) 废料 -11，速干堵漏膏 +1
+sea_enc_sunny_mirage_arch	虹光海拱快闪	day_start/sea_encounters	crew_not_onboard(card_id=sunny_milk)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +13，今夜进水速率 +8%
+sea_enc_tewi_chen_lucky_treasure_barrel	幸运行李桶追逐	day_start/sea_encounters	crew_not_onboard(card_id=tewi) & crew_not_onboard(card_id=chen)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 +14，今夜修补耗时 +0.25 秒
+sea_enc_wriggle_firefly_reef	萤火绕礁预警	day_start/sea_encounters	crew_not_onboard(card_id=wriggle) & forecast_has_chip(chip_type=hazard_target_bias)	3	1) 废料 +5；2) 今夜进水速率 -10%；3) 废料 -10，今夜进水速率 -10%，今夜泵效 +10%
+sea_enc_youmu_meiling_mist_dojo_raft	雾中浮排练功场	day_start/sea_encounters	crew_not_onboard(card_id=youmu) & crew_not_onboard(card_id=meiling)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 +14，今夜进水速率 +8%
+sea_group_aquatic_salvage_crew	深海打捞联合	day_start/sea_encounters	crew_not_onboard(card_id=murasa) & crew_not_onboard(card_id=nitori) & crew_not_onboard(card_id=sanae) & min_hull_tier(tier=2)	3	1) 废料 +7；2) 今夜泵效 +8%；3) 废料 -12，速干堵漏膏 +1
+sea_group_baka_squad_iceberg	冰山小队远征	day_start/sea_encounters	crew_not_onboard(card_id=rumia) & crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=daiyousei) & crew_not_onboard(card_id=wriggle) & crew_not_onboard(card_id=mystia) & forecast_has_chip(chip_type=cold_deck_slip)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -12，回暖炭火盆 +1
+sea_group_blade_guards_sparring	刀剑拳脚水上阵	day_start/sea_encounters	crew_not_onboard(card_id=youmu) & crew_not_onboard(card_id=sakuya) & crew_not_onboard(card_id=meiling) & min_hull_tier(tier=2)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -15，船体 +1
+sea_group_cat_duo_fishing_frenzy	双猫冰鱼大丰收	day_start/sea_encounters	crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=daiyousei) & crew_not_onboard(card_id=chen) & crew_not_onboard(card_id=orin) & min_hull_tier(tier=2)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 +14，今夜进水速率 +8%
+sea_group_chaos_pranksters_flip	捣蛋三人翻船局	day_start/sea_encounters	crew_not_onboard(card_id=seija) & crew_not_onboard(card_id=tewi) & crew_not_onboard(card_id=koishi) & min_hull_tier(tier=2)	3	1) 废料 +6；2) 今夜进水速率 -8%；3) 废料 +16，今夜跳闸门槛 -10%
+sea_group_chireiden_eientei_tea	地灵永远海上茶	day_start/sea_encounters	crew_not_onboard(card_id=satori) & crew_not_onboard(card_id=koishi) & crew_not_onboard(card_id=tewi) & crew_not_onboard(card_id=reisen) & min_hull_tier(tier=2)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 -12，今夜进水速率 -10%，今夜跳闸门槛 +10%
+sea_group_chireiden_lava_raft	地灵殿浮木筏	day_start/sea_encounters	crew_not_onboard(card_id=orin) & crew_not_onboard(card_id=satori) & crew_not_onboard(card_id=koishi) & crew_not_onboard(card_id=utsuho) & min_hull_tier(tier=2)	3	1) 废料 +8；2) 今夜泵效 +8%；3) 废料 +18，今夜跳闸门槛 -10%
+sea_group_eientei_rabbits_boat	永远亭满载舟	day_start/sea_encounters	crew_not_onboard(card_id=reisen) & crew_not_onboard(card_id=tewi)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 -11，速干堵漏膏 +1
+sea_group_fairy_wars_sea_skirmish	妖精海上演习	day_start/sea_encounters	crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=sunny_milk) & crew_not_onboard(card_id=star_sapphire) & crew_not_onboard(card_id=luna_child) & min_hull_tier(tier=2)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 +15，今夜进水速率 +10%
+sea_group_ghost_captain_convoy	幽灵船长护航队	day_start/sea_encounters	crew_not_onboard(card_id=murasa) & crew_not_onboard(card_id=merlin_prismriver) & crew_not_onboard(card_id=lyrica_prismriver) & crew_not_onboard(card_id=mystia) & forecast_has_chip(chip_type=tide_draft_pressure)	3	1) 废料 +7；2) 今夜泵效 +10%；3) 废料 -14，船体 +1
+sea_group_incident_resolvers_patrol	异变巡海三人组	day_start/sea_encounters	crew_not_onboard(card_id=reimu) & crew_not_onboard(card_id=marisa) & crew_not_onboard(card_id=sanae) & min_hull_tier(tier=2)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -13，镇浪御守符 +1
+sea_group_kappa_paddlewheel_test	河童明轮试航记	day_start/sea_encounters	crew_not_onboard(card_id=wriggle) & crew_not_onboard(card_id=marisa) & crew_not_onboard(card_id=sunny_milk) & crew_not_onboard(card_id=nitori) & min_hull_tier(tier=2)	3	1) 废料 +7；2) 今夜泵效 +8%；3) 废料 -12，铜芯保险丝 +1
+sea_group_library_sea_relocation	书库海上大搬家	day_start/sea_encounters	crew_not_onboard(card_id=patchouli) & crew_not_onboard(card_id=seija) & crew_not_onboard(card_id=koakuma) & crew_not_onboard(card_id=alice) & min_hull_tier(tier=2)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 +15，今夜跳闸门槛 -8%
+sea_group_magicians_floating_library	海上流动大书库	day_start/sea_encounters	crew_not_onboard(card_id=patchouli) & crew_not_onboard(card_id=alice) & crew_not_onboard(card_id=koakuma) & crew_not_onboard(card_id=marisa) & min_hull_tier(tier=2)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 -12，铜芯保险丝 +1
+sea_group_moon_trio_lunar_serenade	月影小夜三重奏	day_start/sea_encounters	crew_not_onboard(card_id=lunasa_prismriver) & crew_not_onboard(card_id=reisen) & crew_not_onboard(card_id=luna_child)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 +13，今夜修补耗时 +0.25 秒
+sea_group_nocturnal_yokai_drift	夜行屋台漂流船	day_start/sea_encounters	crew_not_onboard(card_id=rumia) & crew_not_onboard(card_id=mystia) & crew_not_onboard(card_id=wriggle)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -10，今夜修补耗时 -0.5 秒，今夜跳闸门槛 +8%
+sea_group_prismriver_ghost_concert	骚灵灵潮奏乐	day_start/sea_encounters	crew_not_onboard(card_id=lunasa_prismriver) & crew_not_onboard(card_id=merlin_prismriver) & crew_not_onboard(card_id=lyrica_prismriver) & forecast_has_chip(chip_type=tide_draft_pressure)	3	1) 废料 +6；2) 今夜泵效 +10%；3) 废料 +14，今夜进水速率 +8%
+sea_group_scarlet_nether_moonview	绯冥赤月画舫	day_start/sea_encounters	crew_not_onboard(card_id=lunasa_prismriver) & crew_not_onboard(card_id=youmu) & crew_not_onboard(card_id=remilia) & crew_not_onboard(card_id=flandre) & voyage_mode(mode=endless)	3	1) 废料 +8；2) 今夜进水速率 -8%；3) 废料 -24，奉纳玉 +1
+sea_group_sdm_crimson_gondola	红魔馆凤舟行	day_start/sea_encounters	crew_not_onboard(card_id=remilia) & crew_not_onboard(card_id=sakuya) & crew_not_onboard(card_id=flandre) & crew_not_onboard(card_id=patchouli) & crew_not_onboard(card_id=meiling) & min_hull_tier(tier=2)	3	1) 废料 +8；2) 今夜进水速率 -8%；3) 废料 -24，奉纳玉 +1
+sea_group_seasonal_fairies_tide	四季妖精潮会	day_start/sea_encounters	crew_not_onboard(card_id=letty_whiterock) & crew_not_onboard(card_id=lily_white) & crew_not_onboard(card_id=eternity_larva) & crew_not_onboard(card_id=daiyousei) & min_hull_tier(tier=2)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 -13，今夜进水速率 -10%，今夜泵效 +10%
+sea_group_six_heroines_radial_raft	六杰星环浮筏	day_start/sea_encounters	crew_not_onboard(card_id=sakuya) & crew_not_onboard(card_id=youmu) & crew_not_onboard(card_id=sanae) & crew_not_onboard(card_id=marisa) & crew_not_onboard(card_id=reimu) & crew_not_onboard(card_id=reisen) & voyage_mode(mode=endless)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -16，船体 +1，今夜跳闸门槛 +8%
+sea_group_star_trio_starlight_jam	星光即兴合奏舟	day_start/sea_encounters	crew_not_onboard(card_id=marisa) & crew_not_onboard(card_id=lyrica_prismriver) & crew_not_onboard(card_id=star_sapphire)	3	1) 废料 +6；2) 今夜跳闸门槛 +8%；3) 废料 +14，今夜跳闸门槛 -8%
+sea_group_sun_moon_star_sextet	日月星六重奏舰	day_start/sea_encounters	crew_not_onboard(card_id=lunasa_prismriver) & crew_not_onboard(card_id=luna_child) & crew_not_onboard(card_id=merlin_prismriver) & crew_not_onboard(card_id=sunny_milk) & crew_not_onboard(card_id=lyrica_prismriver) & crew_not_onboard(card_id=star_sapphire) & voyage_mode(mode=endless)	3	1) 废料 +8；2) 今夜泵效 +10%；3) 废料 -25，奉纳玉 +1
+sea_group_sun_trio_solar_fanfare	烈阳三重奏号角	day_start/sea_encounters	crew_not_onboard(card_id=sunny_milk) & crew_not_onboard(card_id=merlin_prismriver) & crew_not_onboard(card_id=utsuho) & voyage_mode(mode=endless)	3	1) 废料 +7；2) 今夜跳闸门槛 +10%；3) 废料 +17，今夜跳闸门槛 -10%
+sea_group_three_fairies_mirage_raft	三月精蜃楼筏	day_start/sea_encounters	crew_not_onboard(card_id=sunny_milk) & crew_not_onboard(card_id=star_sapphire) & crew_not_onboard(card_id=luna_child)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 +14，今夜修补耗时 +0.25 秒
+sea_group_winter_spring_tug	冬春浪线拉锯战	day_start/sea_encounters	crew_not_onboard(card_id=letty_whiterock) & crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=lily_white) & crew_not_onboard(card_id=eternity_larva) & forecast_has_chip(chip_type=cold_deck_slip)	3	1) 废料 +6；2) 今夜泵效 +10%；3) 废料 -11，回暖炭火盆 +1
+sea_larva_midsummer_bloom_island	盛夏花岛微光	day_start/sea_encounters	crew_not_onboard(card_id=eternity_larva)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +13，今夜泵效 -6%
+sea_letty_drift_ice_floe	孤冰顺潮而行	day_start/sea_encounters	crew_not_onboard(card_id=letty_whiterock) & forecast_has_chip(chip_type=cold_deck_slip)	3	1) 废料 +5；2) 今夜泵效 +10%；3) 废料 -11，回暖炭火盆 +1
+sea_lily_spring_squall_horizon	春雷海面报讯	day_start/sea_encounters	crew_not_onboard(card_id=lily_white) & forecast_has_chip(chip_type=periodic_power_surge)	3	1) 废料 +6；2) 今夜跳闸门槛 +10%；3) 废料 +15，今夜跳闸门槛 -10%
+sea_luna_silent_umbrella_raft	无声伞筏漂游	day_start/sea_encounters	crew_not_onboard(card_id=luna_child)	3	1) 废料 +4；2) 今夜泵效 +8%；3) 废料 +12，今夜修补耗时 +0.25 秒
+sea_lunasa_ghost_wreck_violin	沉船幽琴独奏	day_start/sea_encounters	crew_not_onboard(card_id=lunasa_prismriver) & forecast_has_chip(chip_type=tide_draft_pressure)	3	1) 废料 +6；2) 今夜进水速率 -8%；3) 废料 -14，船体 +1
+sea_lyrica_floating_synth_buoy	浮标合成电音	day_start/sea_encounters	crew_not_onboard(card_id=lyrica_prismriver)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +13，今夜跳闸门槛 -8%
+sea_merlin_golden_wave_trumpet	金浪号角破潮	day_start/sea_encounters	crew_not_onboard(card_id=merlin_prismriver) & forecast_has_chip(chip_type=periodic_hazard_burst)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -13，镇浪御守符 +1
+sea_mystia_foggy_boat_song	迷雾夜莺船歌	day_start/sea_encounters	crew_not_onboard(card_id=mystia) & forecast_has_chip(chip_type=crew_vision_limit)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -14，船体 +1
+sea_recycled_flandre	夜空的破口	day_start/sea_encounters	crew_not_onboard(card_id=flandre)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -14，船体 +1
+sea_recycled_koishi	无人认领的小船	day_start/sea_encounters	crew_not_onboard(card_id=koishi)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -20，奉纳玉 +1
+sea_recycled_marisa	海上的借条	day_start/sea_encounters	crew_not_onboard(card_id=marisa)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 +14，今夜跳闸门槛 -10%
+sea_recycled_murasa	借锚一用	day_start/sea_encounters	crew_not_onboard(card_id=murasa)	3	1) 废料 +8；2) 今夜跳闸门槛 +8%；3) 废料 +18，今夜跳闸门槛 -10%
+sea_recycled_nitori	河童的水上小店	day_start/sea_encounters	crew_not_onboard(card_id=nitori)	3	1) 废料 +4；2) 今夜泵效 +8%；3) 废料 -11，按预报获得应急道具 1 件
+sea_recycled_orin	鬼火送货	day_start/sea_encounters	crew_not_onboard(card_id=orin)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -11，按预报获得应急道具 1 件
+sea_recycled_reisen	月兔的信号	day_start/sea_encounters	crew_not_onboard(card_id=reisen)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -11，按预报获得应急道具 1 件
+sea_recycled_remilia	红月下的赌约	day_start/sea_encounters	crew_not_onboard(card_id=remilia)	3	1) 废料 +4；2) 今夜跳闸门槛 +8%；3) 废料 +16，今夜跳闸门槛 -10%
+sea_recycled_sanae	风祝的回礼	day_start/sea_encounters	crew_not_onboard(card_id=sanae)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -12，按预报获得应急道具 1 件
+sea_recycled_satori	心里的价钱	day_start/sea_encounters	crew_not_onboard(card_id=satori)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -10，按预报获得应急道具 1 件
+sea_recycled_youmu	半灵试水	day_start/sea_encounters	crew_not_onboard(card_id=youmu)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -14，船体 +1
+sea_rumia_dark_sphere_drift	黑球漂流小憩	day_start/sea_encounters	crew_not_onboard(card_id=rumia)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 +14，今夜修补耗时 +0.25 秒
+sea_solo_alice_doll_armada	人偶小舰队	day_start/sea_encounters	crew_not_onboard(card_id=alice)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -14，船体 +1
+sea_solo_cirno_ice_fortress	最强海上冰堡	day_start/sea_encounters	crew_not_onboard(card_id=cirno)	3	1) 废料 +4；2) 今夜进水速率 -8%；3) 废料 -11，回暖炭火盆 +1
+sea_solo_flandre_prism_sea	七彩棱镜海	day_start/sea_encounters	crew_not_onboard(card_id=flandre)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +14，今夜进水速率 +10%
+sea_solo_koakuma_drift_books	落海散书页	day_start/sea_encounters	crew_not_onboard(card_id=koakuma)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 +13，今夜进水速率 +8%
+sea_solo_koishi_sea_jellyfish	水母浮梦舟	day_start/sea_encounters	crew_not_onboard(card_id=koishi)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -15，船体 +1
+sea_solo_marisa_comet_skim	彗星掠海面	day_start/sea_encounters	crew_not_onboard(card_id=marisa)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 +13，今夜修补耗时 +0.25 秒
+sea_solo_meiling_dawn_taiji	朝霞太极浪	day_start/sea_encounters	crew_not_onboard(card_id=meiling)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 +13，今夜修补耗时 +0.25 秒
+sea_solo_murasa_phantom_anchor	幽锚镇深潮	day_start/sea_encounters	crew_not_onboard(card_id=murasa) & forecast_has_chip(chip_type=tide_draft_pressure)	3	1) 废料 +6；2) 今夜泵效 +10%；3) 废料 -14，船体 +1
+sea_solo_nitori_kappa_sub	河童潜艇初浮	day_start/sea_encounters	crew_not_onboard(card_id=nitori)	3	1) 废料 +6；2) 今夜跳闸门槛 +8%；3) 废料 -12，铜芯保险丝 +1
+sea_solo_okuu_solar_beacon	烈阳礁灯塔	day_start/sea_encounters	crew_not_onboard(card_id=utsuho)	3	1) 废料 +6；2) 今夜跳闸门槛 +8%；3) 废料 +15，今夜跳闸门槛 -10%
+sea_solo_orin_drift_cart	浪上独轮猫车	day_start/sea_encounters	crew_not_onboard(card_id=orin)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -10，今夜修补耗时 -0.5 秒，今夜泵效 +8%
+sea_solo_patchouli_grimoire_raft	魔导筏静读	day_start/sea_encounters	crew_not_onboard(card_id=patchouli)	3	1) 废料 +4；2) 今夜泵效 +8%；3) 废料 -10，今夜跳闸门槛 +12%
+sea_solo_reimu_drifting_torii	漂流鸟居影	day_start/sea_encounters	crew_not_onboard(card_id=reimu)	3	1) 废料 +6；2) 今夜进水速率 -8%；3) 废料 -13，镇浪御守符 +1
+sea_solo_reisen_lunar_mirage	月雾海市影	day_start/sea_encounters	crew_not_onboard(card_id=reisen)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -12，今夜泵效 +12%，今夜跳闸门槛 +10%
+sea_solo_remilia_crimson_parasol	绯伞映晚潮	day_start/sea_encounters	crew_not_onboard(card_id=remilia)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -15，船体 +1
+sea_solo_sakuya_frozen_wave	凝时冰浪壁	day_start/sea_encounters	crew_not_onboard(card_id=sakuya) & forecast_has_chip(chip_type=cold_deck_slip)	3	1) 废料 +5；2) 今夜泵效 +10%；3) 废料 -14，船体 +1
+sea_solo_sanae_parting_sea	劈海祝词风	day_start/sea_encounters	crew_not_onboard(card_id=sanae)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 +15，今夜进水速率 +10%
+sea_solo_satori_mirror_sea	心镜无波海	day_start/sea_encounters	crew_not_onboard(card_id=satori)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 -12，今夜进水速率 -10%，今夜跳闸门槛 +10%
+sea_solo_seija_inverted_horizon	倒悬海平线	day_start/sea_encounters	crew_not_onboard(card_id=seija) & voyage_mode(mode=endless)	3	1) 废料 +6；2) 今夜跳闸门槛 +10%；3) 废料 +18，今夜进水速率 +12%
+sea_solo_tewi_lucky_barrel	幸运木桶漂	day_start/sea_encounters	crew_not_onboard(card_id=tewi)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 +14，今夜修补耗时 +0.25 秒
+sea_solo_youmu_mist_blade	斩雾一刀航	day_start/sea_encounters	crew_not_onboard(card_id=youmu) & forecast_has_chip(chip_type=crew_vision_limit)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +14，今夜跳闸门槛 -8%
+sea_star_starlight_radar	星光雷达测影	day_start/sea_encounters	crew_not_onboard(card_id=star_sapphire)	3	1) 废料 +6；2) 今夜进水速率 -8%；3) 废料 +15，今夜进水速率 +10%
+sea_sunny_mirage_glare	日光蜃景恶作剧	day_start/sea_encounters	crew_not_onboard(card_id=sunny_milk)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 +12，今夜跳闸门槛 -8%
+sea_wriggle_firefly_beacon	流萤航标夜航	day_start/sea_encounters	crew_not_onboard(card_id=wriggle)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -10，今夜进水速率 -10%，今夜修补耗时 -0.25 秒
+ship_chen_cirno_fish_ice	冻鱼成堆	day_start/crew_daily_v05	crew_onboard(card_id=chen) & crew_onboard(card_id=cirno)	3	1) 废料 +6；2) 今夜泵效 +12%；3) 废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_chen_okuu_murasa_helm_lesson	试试船舵	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["chen", "utsuho", "murasa"], min=2)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_chen_orin_patchouli_yarn_chaos	线团风暴	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["chen", "orin", "patchouli"], min=2)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_chen_orin_rumia_fish_feast	鱼宴	day_start/crew_daily_v05	crew_onboard(card_id=chen) & crew_onboard(card_id=orin) & crew_onboard(card_id=rumia)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T2；废料 -8；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+ship_chen_reimu_catnip_shrine	香草小社	day_start/crew_daily_v05	crew_onboard(card_id=chen) & crew_onboard(card_id=reimu)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -22；奉纳玉 +1
+ship_chen_sakuya_fish_market	鱼市账本	day_start/crew_daily_v05	crew_onboard(card_id=chen) & crew_onboard(card_id=sakuya)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -4；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_daiyousei_alice_koakuma_sail_mending	补帆的针	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["daiyousei", "alice", "koakuma"], min=2)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -4；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_daiyousei_cirno_letty_icebox_supply	冰箱开张	day_start/crew_daily_v05	crew_onboard(card_id=daiyousei) & crew_onboard(card_id=cirno) & crew_onboard(card_id=letty_whiterock)	3	1) 废料 +6；2) 今夜泵效 +12%；3) 废料 -12；回暖炭火盆 +1
+ship_daiyousei_lily_larva_rainbow_deck	彩色甲板	day_start/crew_daily_v05	crew_onboard(card_id=daiyousei) & crew_onboard(card_id=lily_white) & crew_onboard(card_id=eternity_larva)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T2；废料 -8；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+ship_daiyousei_orin_deck_lanterns	夜灯保养	day_start/crew_daily_v05	crew_onboard(card_id=daiyousei) & crew_onboard(card_id=orin)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -12；铜芯保险丝 +1
+ship_daiyousei_reimu_broom_help	扫帚帮忙	day_start/crew_daily_v05	crew_onboard(card_id=daiyousei) & crew_onboard(card_id=reimu)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；船体 +1
+ship_daiyousei_rumia_hair_ribbon	红色发带	day_start/crew_daily_v05	crew_onboard(card_id=daiyousei) & crew_onboard(card_id=rumia)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_daiyousei_sanae_tea_harvest	收茶	day_start/crew_daily_v05	crew_onboard(card_id=daiyousei) & crew_onboard(card_id=sanae)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_larva_alice_wing_embroidery	翅上的花纹	day_start/crew_daily_v05	crew_onboard(card_id=eternity_larva) & crew_onboard(card_id=alice)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；速干堵漏膏 +1
+ship_larva_flandre_stained_glass	彩窗	day_start/crew_daily_v05	crew_onboard(card_id=eternity_larva) & crew_onboard(card_id=flandre)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T2；废料 -8；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+ship_larva_patchouli_pressed_flower	书页小花	day_start/crew_daily_v05	crew_onboard(card_id=eternity_larva) & crew_onboard(card_id=patchouli)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_larva_wriggle_sanae_deck_garden	甲板小田	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["eternity_larva", "wriggle", "sanae"], min=2)	3	1) 废料 +4；2) 今夜泵效 +8%；3) 船体等级 T2；废料 -8；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+ship_larva_youmu_butterfly_sword	蝶舞与剑	day_start/crew_daily_v05	crew_onboard(card_id=eternity_larva) & crew_onboard(card_id=youmu)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_letty_koakuma_book_drying	晾干的书	day_start/crew_daily_v05	crew_onboard(card_id=letty_whiterock) & crew_onboard(card_id=koakuma)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -10；回暖炭火盆 +1
+ship_letty_murasa_iceberg_lookout	冰山观察	day_start/crew_daily_v05	crew_onboard(card_id=letty_whiterock) & crew_onboard(card_id=murasa)	3	1) 废料 +6；2) 今夜泵效 +12%；3) 废料 -12；回暖炭火盆 +1
+ship_letty_patchouli_alice_winter_knitting	冬夜针线	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["letty_whiterock", "patchouli", "alice"], min=2)	3	1) 废料 +7；2) 今夜泵效 +12%；3) 废料 -8；回暖炭火盆 +1
+ship_letty_remilia_iced_wine	凉酒	day_start/crew_daily_v05	crew_onboard(card_id=letty_whiterock) & crew_onboard(card_id=remilia)	3	1) 废料 +8；2) 今夜泵效 +8%；3) 废料 -8；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_letty_sanae_snow_frog	雪中青蛙	day_start/crew_daily_v05	crew_onboard(card_id=letty_whiterock) & crew_onboard(card_id=sanae)	3	1) 废料 +4；2) 今夜泵效 +12%；3) 废料 -12；回暖炭火盆 +1
+ship_lily_alice_flower_crown	花环	day_start/crew_daily_v05	crew_onboard(card_id=lily_white) & crew_onboard(card_id=alice)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；船体 +1
+ship_lily_cirno_youmu_snow_vs_sakura	雪与春	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["lily_white", "cirno", "youmu"], min=2)	3	1) 废料 +6；2) 今夜泵效 +12%；3) 废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_lily_larva_reimu_spring_deck	春日值班	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["lily_white", "eternity_larva", "reimu"], min=2)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T2；废料 -6；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+ship_lily_meiling_spring_stretch	春日伸展	day_start/crew_daily_v05	crew_onboard(card_id=lily_white) & crew_onboard(card_id=meiling)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_lily_reisen_petal_sneeze	花粉与耳朵	day_start/crew_daily_v05	crew_onboard(card_id=lily_white) & crew_onboard(card_id=reisen)	3	1) 废料 +8；2) 今夜泵效 +8%；3) 废料 -4；今夜跳闸门槛 +16%
+ship_lily_satori_tea_petals	茶里花瓣	day_start/crew_daily_v05	crew_onboard(card_id=lily_white) & crew_onboard(card_id=satori)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -10；船体 +1
+ship_luna_meiling_quiet_nap	安静小睡	day_start/crew_daily_v05	crew_onboard(card_id=luna_child) & crew_onboard(card_id=meiling)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_luna_reisen_tea_leaves	茶叶声	day_start/crew_daily_v05	crew_onboard(card_id=luna_child) & crew_onboard(card_id=reisen)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 -6；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_luna_satori_quiet_coffee	安静的热饮	day_start/crew_daily_v05	crew_onboard(card_id=luna_child) & crew_onboard(card_id=satori)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜跳闸门槛 +16%
+ship_luna_star_marisa_stargazing_deck	星空笔记	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["luna_child", "star_sapphire", "marisa"], min=2)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -12；船体 +1
+ship_lunasa_merlin_lyrica_teatime	三姐妹茶会	day_start/crew_daily_v05	crew_onboard(card_id=lunasa_prismriver) & crew_onboard(card_id=merlin_prismriver) & crew_onboard(card_id=lyrica_prismriver)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T2；废料 -6；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+ship_lunasa_murasa_anchor_shanty	起锚歌	day_start/crew_daily_v05	crew_onboard(card_id=lunasa_prismriver) & crew_onboard(card_id=murasa)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_lunasa_patchouli_lullaby	安眠曲	day_start/crew_daily_v05	crew_onboard(card_id=lunasa_prismriver) & crew_onboard(card_id=patchouli)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜跳闸门槛 +16%
+ship_lunasa_satori_remilia_rainy_tea	雨下的茶桌	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["lunasa_prismriver", "satori", "remilia"], min=2)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -8；今夜跳闸门槛 +16%
+ship_lunasa_youmu_blade_tuning	刀和琴	day_start/crew_daily_v05	crew_onboard(card_id=lunasa_prismriver) & crew_onboard(card_id=youmu)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；船体 +1
+ship_lyrica_koishi_flandre_hammock_jam	吊床上的曲子	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["lyrica_prismriver", "koishi", "flandre"], min=2)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T2；废料 -6；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+ship_lyrica_nitori_synth_gears	齿轮小曲	day_start/crew_daily_v05	crew_onboard(card_id=lyrica_prismriver) & crew_onboard(card_id=nitori)	3	1) 废料 +8；2) 今夜跳闸门槛 +8%；3) 废料 -10；铜芯保险丝 +1
+ship_lyrica_seija_upside_down_keys	倒置琴键	day_start/crew_daily_v05	crew_onboard(card_id=lyrica_prismriver) & crew_onboard(card_id=seija)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_lyrica_tewi_lucky_jingle	幸运小调	day_start/crew_daily_v05	crew_onboard(card_id=lyrica_prismriver) & crew_onboard(card_id=tewi)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -4；今夜跳闸门槛 +16%
+ship_merlin_cirno_snow_fanfare	雪中的号角	day_start/crew_daily_v05	crew_onboard(card_id=merlin_prismriver) & crew_onboard(card_id=cirno)	3	1) 废料 +6；2) 今夜泵效 +12%；3) 废料 -10；船体 +1
+ship_merlin_meiling_wake_up_trumpet	晨起号角	day_start/crew_daily_v05	crew_onboard(card_id=merlin_prismriver) & crew_onboard(card_id=meiling)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -10；船体 +1
+ship_merlin_okuu_loud_alarm	响亮的警铃	day_start/crew_daily_v05	crew_onboard(card_id=merlin_prismriver) & crew_onboard(card_id=utsuho)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -12；铜芯保险丝 +1
+ship_merlin_tewi_festival_march	节日步调	day_start/crew_daily_v05	crew_onboard(card_id=merlin_prismriver) & crew_onboard(card_id=tewi)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_mystia_chen_grilled_mackerel	烤鱼午餐	day_start/crew_daily_v05	crew_onboard(card_id=mystia) & crew_onboard(card_id=chen)	3	1) 废料 +4；2) 今夜泵效 +8%；3) 废料 -6；今夜跳闸门槛 +16%
+ship_mystia_koakuma_snack_delivery	送餐	day_start/crew_daily_v05	crew_onboard(card_id=mystia) & crew_onboard(card_id=koakuma)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -12；船体 +1
+ship_mystia_lily_luna_morning_chorus	晨唱	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["mystia", "lily_white", "luna_child"], min=2)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_mystia_marisa_campfire_song	炉火旁的歌	day_start/crew_daily_v05	crew_onboard(card_id=mystia) & crew_onboard(card_id=marisa)	3	1) 废料 +6；2) 今夜跳闸门槛 +8%；3) 废料 -8；铜芯保险丝 +1
+ship_mystia_reisen_earplug_concert	耳塞试唱	day_start/crew_daily_v05	crew_onboard(card_id=mystia) & crew_onboard(card_id=reisen)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_mystia_rumia_youmu_galley_skewer	厨房串烧	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["mystia", "rumia", "youmu"], min=2)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_mystia_wriggle_letty_lantern_night	冷夜萤灯	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["mystia", "wriggle", "letty_whiterock"], min=2)	3	1) 废料 +8；2) 今夜泵效 +8%；3) 废料 -8；今夜跳闸门槛 +16%
+ship_prismriver_marisa_deck_jam	甲板合奏	day_start/crew_daily_v05	crew_onboard(card_id=lunasa_prismriver) & crew_onboard(card_id=merlin_prismriver) & crew_onboard(card_id=lyrica_prismriver) & crew_onboard(card_id=marisa)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T3；废料 -6；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+ship_prismriver_mystia_deck_band	甲板乐队	day_start/crew_daily_v05	crew_onboard(card_id=lunasa_prismriver) & crew_onboard(card_id=merlin_prismriver) & crew_onboard(card_id=lyrica_prismriver) & crew_onboard(card_id=mystia)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T3；废料 -6；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+ship_rumia_flandre_sakuya_midnight_snack	夜里的点心	day_start/crew_daily_v05	crew_onboard(card_id=rumia) & crew_onboard(card_id=flandre) & crew_onboard(card_id=sakuya)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_rumia_flandre_shadow_puppets	影子小戏	day_start/crew_daily_v05	crew_onboard(card_id=rumia) & crew_onboard(card_id=flandre)	3	1) 废料 +6；2) 今夜跳闸门槛 +8%；3) 废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_rumia_reimu_lantern_hide	找灯笼	day_start/crew_daily_v05	crew_onboard(card_id=rumia) & crew_onboard(card_id=reimu)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -18；奉纳玉 +1
+ship_rumia_seija_chen_upside_down_mess	倒着摆的东西	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["rumia", "seija", "chen"], min=2)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_rumia_wriggle_midnight_watch	夜班分工	day_start/crew_daily_v05	crew_onboard(card_id=rumia) & crew_onboard(card_id=wriggle)	3	1) 废料 +8；2) 今夜跳闸门槛 +8%；3) 废料 -10；铜芯保险丝 +1
+ship_star_koishi_hide_and_seek	藏在身边	day_start/crew_daily_v05	crew_onboard(card_id=star_sapphire) & crew_onboard(card_id=koishi)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_star_nitori_compass_tinker	罗盘试验	day_start/crew_daily_v05	crew_onboard(card_id=star_sapphire) & crew_onboard(card_id=nitori)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 -8；铜芯保险丝 +1
+ship_star_reisen_tewi_radar_prank	望远的游戏	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["star_sapphire", "reisen", "tewi"], min=2)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -4；今夜跳闸门槛 +16%
+ship_star_sakuya_silver_polish	银光	day_start/crew_daily_v05	crew_onboard(card_id=star_sapphire) & crew_onboard(card_id=sakuya)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜跳闸门槛 +16%
+ship_sunny_koishi_sunbeam_nap	日光小睡	day_start/crew_daily_v05	crew_onboard(card_id=sunny_milk) & crew_onboard(card_id=koishi)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -12；船体 +1
+ship_sunny_luna_star_chart_picnic	三妖精的星图	day_start/crew_daily_v05	crew_onboard(card_id=sunny_milk) & crew_onboard(card_id=luna_child) & crew_onboard(card_id=star_sapphire)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T2；废料 -6；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+ship_sunny_marisa_mirror_beam	明亮的镜片	day_start/crew_daily_v05	crew_onboard(card_id=sunny_milk) & crew_onboard(card_id=marisa)	3	1) 废料 +4；2) 今夜跳闸门槛 +8%；3) 废料 -10；铜芯保险丝 +1
+ship_sunny_okuu_murasa_boiler_laundry	热汽洗衣	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["sunny_milk", "utsuho", "murasa"], min=2)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -10；回暖炭火盆 +1
+ship_sunny_remilia_parasol_duel	阳伞比试	day_start/crew_daily_v05	crew_onboard(card_id=sunny_milk) & crew_onboard(card_id=remilia)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜跳闸门槛 +16%
+ship_sunny_tewi_seija_prank_blueprint	玩笑计划	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["sunny_milk", "tewi", "seija"], min=2)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -18；奉纳玉 +1
+ship_three_fairies_sakuya_cookie_heist	点心失踪案	day_start/crew_daily_v05	crew_onboard(card_id=sunny_milk) & crew_onboard(card_id=luna_child) & crew_onboard(card_id=star_sapphire) & crew_onboard(card_id=sakuya)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜跳闸门槛 +16%
+ship_wriggle_larva_koishi_butterfly_lanterns	虫灯与蝶	day_start/crew_daily_v05	min_crew_onboard_from(card_ids=["wriggle", "eternity_larva", "koishi"], min=2)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+ship_wriggle_marisa_bug_jar	虫子的瓶子	day_start/crew_daily_v05	crew_onboard(card_id=wriggle) & crew_onboard(card_id=marisa)	3	1) 废料 +8；2) 今夜泵效 +8%；3) 废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+ship_wriggle_nitori_firefly_lantern	萤光灯	day_start/crew_daily_v05	crew_onboard(card_id=wriggle) & crew_onboard(card_id=nitori)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -12；铜芯保险丝 +1
+ship_wriggle_orin_beetle_race	甲板赛跑	day_start/crew_daily_v05	crew_onboard(card_id=wriggle) & crew_onboard(card_id=orin)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -4；今夜跳闸门槛 +16%
+ship_wriggle_sanae_firefly_wish	愿望灯	day_start/crew_daily_v05	crew_onboard(card_id=wriggle) & crew_onboard(card_id=sanae)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 -20；奉纳玉 +1
+solo_chen_fish_bucket_heist	鱼箱清点	day_start/crew_daily_v05	crew_onboard(card_id=chen)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+solo_chen_helm_wheel_spin	舵轮试转	day_start/crew_daily_v05	crew_onboard(card_id=chen)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+solo_daiyousei_deck_garden	甲板花盆	day_start/crew_daily_v05	crew_onboard(card_id=daiyousei)	3	1) 废料 +8；2) 今夜泵效 +8%；3) 废料 -6；今夜跳闸门槛 +16%
+solo_daiyousei_laundry_breeze	晒衣风	day_start/crew_daily_v05	crew_onboard(card_id=daiyousei)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -12；船体 +1
+solo_larva_honey_barrel_feast	蜜桶	day_start/crew_daily_v05	crew_onboard(card_id=eternity_larva)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -4；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+solo_larva_rigging_sunbath	绳索间的阳光	day_start/crew_daily_v05	crew_onboard(card_id=eternity_larva)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+solo_letty_frost_window_art	窗上的冰花	day_start/crew_daily_v05	crew_onboard(card_id=letty_whiterock)	3	1) 废料 +7；2) 今夜泵效 +8%；3) 废料 -8；今夜跳闸门槛 +16%
+solo_letty_icebox_cellar	冷藏小舱	day_start/crew_daily_v05	crew_onboard(card_id=letty_whiterock)	3	1) 废料 +8；2) 今夜泵效 +8%；3) 废料 -8；船体 +1
+solo_lily_figurehead_spring	船首迎春	day_start/crew_daily_v05	crew_onboard(card_id=lily_white)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+solo_lily_sakura_tea_deck	花茶时间	day_start/crew_daily_v05	crew_onboard(card_id=lily_white)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+solo_luna_midnight_coffee	夜里的热饮	day_start/crew_daily_v05	crew_onboard(card_id=luna_child)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 -4；今夜跳闸门槛 +16%
+solo_luna_storm_reading_nook	风雨下的书桌	day_start/crew_daily_v05	crew_onboard(card_id=luna_child)	3	1) 废料 +7；2) 今夜跳闸门槛 +12%；3) 废料 -10；铜芯保险丝 +1
+solo_lunasa_moonlit_bow	月下琴音	day_start/crew_daily_v05	crew_onboard(card_id=lunasa_prismriver)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+solo_lunasa_violin_tuning_cabin	舱内调弦	day_start/crew_daily_v05	crew_onboard(card_id=lunasa_prismriver)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+solo_lyrica_crow_nest_dj	高处的节拍	day_start/crew_daily_v05	crew_onboard(card_id=lyrica_prismriver)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T3；废料 -8；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+solo_lyrica_storm_synth	雷声中的曲调	day_start/crew_daily_v05	crew_onboard(card_id=lyrica_prismriver)	3	1) 废料 +6；2) 今夜跳闸门槛 +12%；3) 废料 -12；铜芯保险丝 +1
+solo_merlin_morning_reveille	早起的号声	day_start/crew_daily_v05	crew_onboard(card_id=merlin_prismriver)	3	1) 废料 +7；2) 今夜修补耗时 -0.25 秒；3) 废料 -4；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+solo_merlin_whale_duet	海上的回声	day_start/crew_daily_v05	crew_onboard(card_id=merlin_prismriver)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+solo_mystia_crow_nest_concert	高处的歌	day_start/crew_daily_v05	crew_onboard(card_id=mystia)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 船体等级 T2；废料 -10；今夜修补耗时 -0.5 秒；今夜泵效 +12%
+solo_mystia_galley_yakitori	船上烤串	day_start/crew_daily_v05	crew_onboard(card_id=mystia)	3	1) 废料 +5；2) 今夜泵效 +8%；3) 废料 -8；船体 +1
+solo_rumia_blind_mast_bump	黑暗中的桅杆	day_start/crew_daily_v05	crew_onboard(card_id=rumia)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+solo_rumia_lantern_nap	灯旁小睡	day_start/crew_daily_v05	crew_onboard(card_id=rumia)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+solo_star_glass_bottle_stars	瓶中的星星	day_start/crew_daily_v05	crew_onboard(card_id=star_sapphire)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -4；今夜跳闸门槛 +16%
+solo_star_navigation_chart	航海图上的星	day_start/crew_daily_v05	crew_onboard(card_id=star_sapphire)	3	1) 废料 +4；2) 今夜修补耗时 -0.25 秒；3) 废料 -10；船体 +1
+solo_sunny_sail_shadow_puppet	帆上的影子	day_start/crew_daily_v05	crew_onboard(card_id=sunny_milk)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%
+solo_sunny_sunbeam_lookout	日光观察	day_start/crew_daily_v05	crew_onboard(card_id=sunny_milk)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -6；今夜泵效 +16%；今夜修补耗时 -0.25 秒
+solo_wriggle_firefly_compass	萤火罗盘	day_start/crew_daily_v05	crew_onboard(card_id=wriggle)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -6；今夜跳闸门槛 +16%
+solo_wriggle_timber_beetle_inspection	木料中的虫	day_start/crew_daily_v05	crew_onboard(card_id=wriggle)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -12；船体 +1
 special_quartet_sunset_tea	落日海面的四小只茶会	day_start/core	crew_onboard(card_id=remilia) & crew_onboard(card_id=flandre) & crew_onboard(card_id=satori) & crew_onboard(card_id=koishi)	2	1) 奉纳玉 +2 · 2 天内修补耗时 -0.40s · 2 天内破洞进水速率 -12%；2) 废料 +14 · 2 天内排水效率 +14%
 enc_cirno_ice_delivery	贴脸突袭的冰砖外卖	salvage/crew_encounters	crew_not_onboard(card_id=cirno)	3	1) 废料 +7；2) 今夜破洞进水速率 -16% · 今夜全船泵效 -10%；3) 船体 -1 · 废料 +13（高收益硬代价）
-enc_duo_cirno_okuu_steamraft	冰火双排漂流记	salvage/crew_encounters	crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=utsuho)	3	1) 废料 -7 · 今夜全船排水效率 +10%；2) 废料 +20 · 船体耐久 -2；3) 废料 -6 · 今夜破洞进水速率 -20%
+enc_duo_cirno_okuu_steamraft	冰火双排漂流记	salvage/crew_encounters	crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=utsuho)	3	1) [需持有废料 >= 10] 废料 -7 · 今夜全船排水效率 +10%；2) 废料 +20 · 船体耐久 -2；3) 废料 -6 · 今夜破洞进水速率 -20%
 enc_duo_koakuma_orin_catboat	书山独轮双体船	salvage/crew_encounters	crew_not_onboard(card_id=koakuma) & crew_not_onboard(card_id=orin)	3	1) 废料 -10 · 船体耐久 +2 · 奉纳玉 +1；2) 废料 +22 · 船体耐久 -2；3) 废料 -6 · 今夜全船排水效率 +10%
 enc_duo_koishi_flandre	海面上的“拆船与捉迷藏”派对	salvage/crew_encounters	crew_not_onboard(card_id=koishi) & crew_not_onboard(card_id=flandre)	3	1) 废料 +10；2) 船体 -1 · 废料 +16（高收益硬代价）；3) 废料 -5 · 2 天内破洞进水速率 -12% · 2 天内全船修补耗时 -0.25s
 enc_duo_marisa_nitori_sub	漏水潜水钟	salvage/crew_encounters	crew_not_onboard(card_id=marisa) & crew_not_onboard(card_id=nitori)	3	1) 废料 -12 · 奉纳玉 +1 · 今夜全船排水效率 +30%；2) 废料 +22 · 船体耐久 -2；3) 船体耐久 -1 · 今夜全船排水效率 +25%
@@ -176,7 +416,7 @@ salvage_kourindou_blind_box	香霖堂的“绝密防水盲盒”	salvage/core	mi
 salvage_library_waterproof_case	漂流的紫金书匣	salvage/core	无（常驻可抽）	3	1) 废料 +6 · 今夜跳闸阈值 +10% · 今夜修补耗时 -0.25s；2) 废料 +12；3) 废料 +7
 salvage_moriya_sea_branch_flyer	守矢神社“海上分社”加盟传单	salvage/core	min_day(day=4)	3	1) 废料 -6 · 2 天内全船跳闸阈值 +16.0%；2) 2 天内全船跳闸阈值 +14.0% · 废料 +5（需早苗在船）；3) 废料 +11
 salvage_murasa_ladle	“能把舀子借我一下吗？”	salvage/core	crew_not_onboard(card_id=murasa) & min_day(day=2)	3	1) 今夜破洞进水速率 -15% · 废料 +4；2) 奉纳玉 +1 · 今夜破洞进水速率 +15%；3) 废料 +8
-salvage_myouren_bronze_bell	半沉的青铜梵钟	salvage/core	无（常驻可抽）	3	1) 今夜破洞进水速率 -16%；2) 废料 +9；3) 废料 +3 · 今夜排水效率 +12%
+salvage_myouren_bronze_bell	半沉的青铜梵钟	salvage/core	无（常驻可抽）	3	1) [需持有奉纳玉 >= 1] 今夜破洞进水速率 -16%；2) 废料 +9；3) 废料 +3 · 今夜排水效率 +12%
 salvage_orin_burning_cat_cart_wheel	冒着蓝火的漂流「猫车轮」	salvage/core	crew_not_onboard(card_id=orin)	3	1) 废料 +7；2) 废料 -3 · 今夜全船修补耗时 -0.35s；3) 废料 -6 · 船体耐久 +1
 salvage_red_or_blue_gate	“选红门还是蓝门？”的劣质漂流瓶	salvage/core	min_day(day=2)	3	1) 船体 -1 · 废料 +16（高收益硬代价）；2) 2 天内破洞进水速率 -12%；3) 废料 +9
 salvage_red_tub	红澡盆与“破墙启动”！	salvage/core	min_day(day=2)	3	1) 今夜泵效 +12% · 废料 +10；2) 废料 +9；3) [需已记下滤芯联动] 废料 +12 · 奉纳玉 +1
@@ -206,25 +446,39 @@ weather_typhoon_chime_eye	台风眼里的一小片晴天	salvage/core	forecast_h
 milestone_abyss_before_battle	深海异变海域：方舟决战前夜	milestone/core	min_day(day=9)	3	1) 废料 +16；2) 奉纳玉 +1（单局唯一节点）；3) 船体耐久 +2 · 2 天内全船跳闸阈值 +12.0%
 milestone_day2_voyage	航程里程碑：雾海初航整备	milestone/core	min_day(day=2)	3	1) 废料 +12；2) 奉纳玉 +1；3) 船体 +1 · 今夜破洞进水速率 -10%
 milestone_recruit_alice	「人偶们说，这艘船需要一位手巧的裁缝。」	milestone/crew_unlock	min_day(day=5) & min_deck_cells(cells=18) & crew_not_onboard(card_id=alice) & flag_not_set(flag=declined_alice)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 爱丽丝·玛格特罗伊德登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_chen	「喵——！橙闻到水味了！你们这船，是不是漏了个大洞？」	milestone/crew_unlock	min_day(day=8) & min_deck_cells(cells=20) & crew_not_onboard(card_id=chen) & flag_not_set(flag=declined_chen)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 橙登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_cirno	“这片海的漏水归最强冰精冻住了！”	milestone/crew_unlock	crew_not_onboard(card_id=cirno) & flag_not_set(flag=declined_cirno) & min_day(day=3)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -4 · 琪露诺登船（最低废料启动门槛）；2) 无资源消耗，3 天后可再次造访；3) 废料 +4 · 今夜破洞进水速率 -12% · 本局不再造访
+milestone_recruit_daiyousei	「湖面的雾要散了……请问，可以让我上船躲一躲吗？」	milestone/crew_unlock	min_day(day=3) & min_deck_cells(cells=12) & crew_not_onboard(card_id=daiyousei) & flag_not_set(flag=declined_daiyousei)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -9 · 大妖精登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_eternity_larva	「蝴蝶说，你们船上的缝在发光呢……我可以过去看看吗？」	milestone/crew_unlock	min_day(day=6) & min_deck_cells(cells=18) & crew_not_onboard(card_id=eternity_larva) & flag_not_set(flag=declined_eternity_larva)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 爱塔妮缇·拉尔瓦登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_flandre	「这艘船……可以让我捏一下吗？」	milestone/crew_unlock	min_day(day=6) & min_deck_cells(cells=18) & crew_not_onboard(card_id=flandre) & flag_not_set(flag=declined_flandre)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 芙兰朵露登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_koakuma	「书我搬来了！要补哪里尽管说！」	milestone/crew_unlock	min_day(day=6) & min_deck_cells(cells=18) & crew_not_onboard(card_id=koakuma) & flag_not_set(flag=declined_koakuma)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -8 · 小恶魔登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_koishi	不知何时已经坐在甲板上的妹妹	milestone/crew_unlock	min_day(day=5) & min_deck_cells(cells=18) & crew_not_onboard(card_id=koishi) & flag_not_set(flag=declined_koishi)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -9 · 古明地恋登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_letty_whiterock	「哎呀，这船漏得可真厉害……要我帮忙把水冻住吗？」	milestone/crew_unlock	min_day(day=8) & min_deck_cells(cells=20) & crew_not_onboard(card_id=letty_whiterock) & flag_not_set(flag=declined_letty_whiterock)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 蕾蒂·霍瓦特洛克登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_lily_white	「春天来啦——！你们这艘船，是不是也该晒晒太阳了？」	milestone/crew_unlock	min_day(day=5) & min_deck_cells(cells=16) & crew_not_onboard(card_id=lily_white) & flag_not_set(flag=declined_lily_white)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -9 · 莉莉白登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_luna_child	「月亮升起来的时候……大家，可以先安静一下吗？」	milestone/crew_unlock	min_day(day=4) & min_deck_cells(cells=14) & crew_not_onboard(card_id=luna_child) & flag_not_set(flag=declined_luna_child)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 露娜·切路德登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_lunasa_prismriver	「……能让我上船吗？我的琴声，可以让水声安静一点。」	milestone/crew_unlock	min_day(day=7) & min_deck_cells(cells=18) & crew_not_onboard(card_id=lunasa_prismriver) & flag_not_set(flag=declined_lunasa_prismriver)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 露娜萨·普莉兹姆利巴登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_lyrica_prismriver	「键盘声停不下来？那就别停嘛——修补也是！」	milestone/crew_unlock	min_day(day=7) & min_deck_cells(cells=18) & crew_not_onboard(card_id=lyrica_prismriver) & flag_not_set(flag=declined_lyrica_prismriver)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 莉莉卡·普莉兹姆利巴登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_marisa	“借个地方躲雨，顺便帮你们敲两锤子！”	milestone/crew_unlock	crew_not_onboard(card_id=marisa) & flag_not_set(flag=declined_marisa) & min_day(day=3) & min_deck_cells(cells=12)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -8 · 雾雨魔理沙登船（极速跑图 / 深水无垫易打滑）；2) 无资源消耗，3 天后可再次造访；3) 废料 +9 · 今夜修补耗时 -0.25s · 本局不再造访
 milestone_recruit_meiling	「桥要塌了——先过我这一关。」	milestone/crew_unlock	min_day(day=5) & min_deck_cells(cells=16) & crew_not_onboard(card_id=meiling) & flag_not_set(flag=declined_meiling)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -9 · 红美铃登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_merlin_prismriver	「喂——！你们这船漏水的动静，比我的小号还响啊！」	milestone/crew_unlock	min_day(day=7) & min_deck_cells(cells=18) & crew_not_onboard(card_id=merlin_prismriver) & flag_not_set(flag=declined_merlin_prismriver)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 梅露兰·普莉兹姆利巴登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_murasa	“这艘船吃水线不错——缺个掌舵船长吗？”	milestone/crew_unlock	crew_not_onboard(card_id=murasa) & flag_not_set(flag=declined_murasa) & min_day(day=8) & min_deck_cells(cells=30)	3	1) [需空余编制] 奉纳玉 -2 · 废料 -12 · 村纱水蜜登船；2) 无资源消耗，4 天后可再次造访；3) 2 天内破洞进水速率 -12% · 船体 +1 · 本局不再造访
+milestone_recruit_mystia	「夜里的船，要不要听一首安神的歌？」	milestone/crew_unlock	min_day(day=5) & min_deck_cells(cells=16) & crew_not_onboard(card_id=mystia) & flag_not_set(flag=declined_mystia)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 米斯蒂娅·萝蕾拉登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_nitori	“这艘船的水泵归河童工业承包了！”	milestone/crew_unlock	crew_not_onboard(card_id=nitori) & flag_not_set(flag=declined_nitori) & min_day(day=3) & min_block_count(block_id=pump_1x1, count=1)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -8 · 河城荷取登船（同舱泵效 +25% / 手修略慢）；2) 无资源消耗，3 天后可再次造访；3) 废料 -4 · 2 天内全船泵效 +12% · 本局不再造访
 milestone_recruit_orin	「这船要出事了吧？猫车先上！」	milestone/crew_unlock	min_day(day=5) & min_deck_cells(cells=16) & crew_not_onboard(card_id=orin) & flag_not_set(flag=declined_orin)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -9 · 火焰猫燐登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_patchouli	「图书馆闭馆了，来你们船上借个位置。」	milestone/crew_unlock	min_day(day=8) & min_deck_cells(cells=20) & crew_not_onboard(card_id=patchouli) & flag_not_set(flag=declined_patchouli)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -12 · 帕秋莉·诺蕾姬登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_reimu	“只要包吃包住有香火钱，这船我就罩了！”	milestone/crew_unlock	crew_not_onboard(card_id=reimu) & flag_not_set(flag=declined_reimu) & min_day(day=5) & min_deck_cells(cells=20)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 博丽灵梦登船；2) 无资源消耗，3 天后可再次造访；3) 废料 -6 · 2 天内跳闸阈值 +12.0% · 船体 +1 · 本局不再造访
 milestone_recruit_reisen	“永远亭药师，前来应聘！”	milestone/crew_unlock	min_day(day=3) & min_deck_cells(cells=12) & crew_not_onboard(card_id=reisen) & flag_not_set(flag=declined_reisen)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -9 · 铃仙登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_remilia	“在命运的指引下，本小姐决定征用这艘船的顶层”	milestone/crew_unlock	crew_not_onboard(card_id=remilia) & flag_not_set(flag=declined_remilia) & min_day(day=7) & min_deck_cells(cells=26)	3	1) [需空余编制] 奉纳玉 -2 · 废料 -14 · 蕾米莉亚登船；2) 无资源消耗，4 天后可再次造访；3) 废料 +10 · 船体 +1 · 本局不再造访
+milestone_recruit_rumia	「天黑啦——你们船上……有灯吗？」	milestone/crew_unlock	min_day(day=3) & min_deck_cells(cells=12) & crew_not_onboard(card_id=rumia) & flag_not_set(flag=declined_rumia)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -9 · 露米娅登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_sakuya	「晚餐之前，这艘船的污渍会被清理干净。」	milestone/crew_unlock	min_day(day=6) & min_deck_cells(cells=18) & crew_not_onboard(card_id=sakuya) & flag_not_set(flag=declined_sakuya)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 十六夜咲夜登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_sanae	“守矢神社海上分社，营业！”	milestone/crew_unlock	min_day(day=5) & min_deck_cells(cells=18) & crew_not_onboard(card_id=sanae) & flag_not_set(flag=declined_sanae)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 东风谷早苗登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_satori	“你心里最怕的那处漏水，我早就看见了。”	milestone/crew_unlock	crew_not_onboard(card_id=satori) & flag_not_set(flag=declined_satori) & min_day(day=5) & min_deck_cells(cells=20)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 古明地觉登船；2) 无资源消耗，3 天后可再次造访；3) 废料 +3 · 本局不再造访
 milestone_recruit_seija	“谅你也不敢上这艘破船。”	milestone/crew_unlock	min_day(day=5) & min_deck_cells(cells=18) & crew_not_onboard(card_id=seija) & flag_not_set(flag=declined_seija)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 鬼人正邪登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_star_sapphire	「星星说，你们船底藏着一条会漏水的小路哦。」	milestone/crew_unlock	min_day(day=4) & min_deck_cells(cells=14) & crew_not_onboard(card_id=star_sapphire) & flag_not_set(flag=declined_star_sapphire)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -9 · 斯塔·萨菲亚登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_sunny_milk	「晒太阳吗？我可是能把阳光折成三份的哦！」	milestone/crew_unlock	min_day(day=4) & min_deck_cells(cells=14) & crew_not_onboard(card_id=sunny_milk) & flag_not_set(flag=declined_sunny_milk)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 桑尼·米尔克登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_tewi	「踩着鲨鱼来的，船上缺不缺运气？」	milestone/crew_unlock	min_day(day=10) & min_deck_cells(cells=22) & crew_not_onboard(card_id=tewi) & flag_not_set(flag=declined_tewi)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 因幡帝登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_utsuho	「核融合的‘空’，来帮你们烧干积水！」	milestone/crew_unlock	min_day(day=6) & min_deck_cells(cells=18) & crew_not_onboard(card_id=utsuho) & flag_not_set(flag=declined_utsuho)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 灵乌路空登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
+milestone_recruit_wriggle	「萤火虫说，你们船上有好多补不完的洞。」	milestone/crew_unlock	min_day(day=4) & min_deck_cells(cells=14) & crew_not_onboard(card_id=wriggle) & flag_not_set(flag=declined_wriggle)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -10 · 莉格露·奈特巴格登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_recruit_youmu	“白玉楼庭师，前来报到。”	milestone/crew_unlock	min_day(day=3) & min_deck_cells(cells=12) & crew_not_onboard(card_id=youmu) & flag_not_set(flag=declined_youmu)	3	1) [需空余编制] 奉纳玉 -1 · 废料 -8 · 魂魄妖梦登船；2) 无资源消耗，3 天后可再次造访；3) 本局不再造访（无任何资源收益）
 milestone_stormbelt_outer_sea	驶入风暴带：外海整备令	milestone/core	min_day(day=5)	3	1) 废料 +14；2) 奉纳玉 +1（单局唯一节点）；3) 船体耐久 +1 · 2 天内全船修补耗时 -0.30s
 gallery_visit_byakuren_human_stage	人间一席灯	gallery_visit/core	min_day(day=5) & min_theme_count(theme_id=human_stage, count=2)	2	1) 今夜跳闸阈值 +12；2) 废料 +6 · 策展线索
@@ -239,12 +493,20 @@ gallery_visit_sakuya_grand	第三杯茶的位置	gallery_visit/core	min_day(day=
 gallery_visit_yukari_dream	画框另一侧	gallery_visit/core	min_day(day=5) & min_theme_count(theme_id=dream, count=2)	2	1) 今夜排水效率 +15%；2) 废料 +6 · 策展线索
 gallery_visit_yuyuko_bonds	未说完的别话	gallery_visit/core	min_day(day=5) & min_theme_count(theme_id=bonds, count=2)	2	1) 今夜黎明排水比 +15%；2) 废料 +6 · 策展线索
 dispatch_duo_alice_cirno_ice_dolls	霜花雕出来的替班人偶	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_alice_flandre_crystal_sewing	水晶的针脚	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_alice_koakuma_puppet_reader	围成一圈听书的小人偶	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_alice_murasa_puppet_mutiny	甲板夜班的人偶小起义	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_alice_remilia_puppet_queen	封王为王的掌上木偶剧	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_alice_sakuya_puppet_clock	随着怀表走步的小人偶	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_alice_tewi_puppet_rabbit_hunt	追着兔子布偶满舱跑	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_alice_utsuho_sun_stage	照亮整座戏台的掌中太阳	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_chen_koakuma_yarn_archive	线团的去处	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_chen_meiling_kungfu_lesson	落脚的功夫	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_chen_nitori_fish_drone	钓猫的机关	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_chen_orin_dry_barrel_fish	怕水的鱼	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_chen_reimu_catnip_shrine	猫草的香火	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_chen_remilia_red_yarn	红线的尽头	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_chen_sakuya_fish_prep	鱼骨头的地图	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_cirno_koakuma_frozen_archive	被冻成冰砖的借阅目录	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_cirno_marisa_ice_broom	绑着冰柱的扫帚涡轮	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_cirno_meiling_frozen_practice	滑冰场风格的甲板早操	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
@@ -252,10 +514,18 @@ dispatch_duo_cirno_orin_ice_lantern	冷热交织的奇怪冰火灯笼	dispatch_d
 dispatch_duo_cirno_reisen_frozen_moon	结霜窗口外的歪兔影	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_cirno_remilia_ice_umbrella	缀着冰花的红白阳伞	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_cirno_satori_ice_mind	冰封成晶体的简单心事	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_daiyousei_alice_doll_tea	人偶的茶会	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_daiyousei_cirno_frozen_bucket	一桶海底	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_daiyousei_murasa_anchor_polish	锚上的名字	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_daiyousei_patchouli_herb_bookmark	药草书签	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_daiyousei_reisen_herb_tea	药草的背面	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_daiyousei_sakuya_herb_tea_service	一杯试药	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_daiyousei_youmu_flower_sword	花下留情	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_flandre_koakuma_library_tower	堆到梁顶的夜读高塔	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_flandre_murasa_anchor_shadow	在水面拉长的大铁锚怪影	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_flandre_patchouli_exploding_footnote	写着「千万别碰」的小注脚	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_flandre_reisen_mirror_illusion	镜廊里多出来的第十二道影	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_flandre_sakuya_tea_splash	茶水落地以前	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_flandre_tewi_lucky_crystal	能当幸运骰子的七色棱晶	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_koakuma_murasa_catalog_anchor	夹进书页里的迷你船锚	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_koakuma_reimu_overdue_talisman	超期未还的防潮御札	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
@@ -267,10 +537,51 @@ dispatch_duo_koishi_nitori_invisible_fish	声呐里看不见的奇鱼	dispatch_d
 dispatch_duo_koishi_patchouli_invisible_reader	自己翻页的旧航海书	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_koishi_remilia_empty_seat	茶桌上多摆的第五把椅子	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_koishi_sakuya_extra_place	明明刚擦干净的第四副餐具	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_koishi_sanae_unseen_miracle	没人看见的奇迹	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_koishi_youmu_ghost_balloon	系着细线的半灵气球	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_larva_koishi_butterfly_chase	追谁的蝶	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_larva_marisa_scale_jar	瓶里的鳞粉	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_larva_okuu_sun_butterfly	逐日的蝶	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_larva_sanae_pollen_miracle	金色的风	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_larva_tewi_nectar_trap	甜味的陷阱	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_larva_youmu_garden_trim	留一条花路	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_letty_lily_winter_vs_spring	春冬交界	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_letty_meiling_ice_sculpt_kungfu	冰里的拳路	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_letty_okuu_snow_sun	雪中的火口	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_letty_orin_ice_sled	冰车下坡	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_letty_patchouli_cool_tea	冰茶看潮	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_letty_remilia_winter_tea	冬日红茶	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_letty_sakuya_ice_sculpture	冰上的刻度	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lily_cirno_snowball_petals	春天的雪球	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lily_flandre_flower_crown	给石像的花冠	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lily_meiling_spring_stretch	伸手可及	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lily_nitori_spring_sprinkler	春雨试放	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lily_sanae_spring_blessing	迟到的春天	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lily_satori_spring_report	春天的报告	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_luna_alice_quiet_sewing	静静补帆	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_luna_koishi_invisible_bump	无声相撞	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_luna_murasa_anchor_nap	锚边的安静	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_luna_patchouli_quiet_reading	无声的警报	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_luna_sakuya_coffee_heist	消失的苦味	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_luna_seija_upside_coffee	倒着喝的苦茶	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_luna_tewi_pitfall_trip	听不见的陷阱	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lunasa_koishi_silent_violin	没有听众的琴	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lunasa_lyrica_secret_duet	隔水的二重奏	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lunasa_merlin_tempo_clash	谁抢了拍子	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lunasa_murasa_foghorn_duet	雾中应答	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lunasa_patchouli_quiet_violin	只拉给书听	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lunasa_reimu_calm_tea	茶凉之前	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lunasa_youmu_melancholy_slice	斩不断的低音	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lyrica_koakuma_sheet_music	会逃的曲谱	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lyrica_marisa_spark_synth	雷光的音色	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lyrica_okuu_nuclear_beat	火的节拍	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lyrica_orin_scrap_percussion	空箱的音色	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lyrica_reimu_busking_box	听曲的价钱	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_lyrica_seija_upside_down_duet	反着弹的路标	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_marisa_murasa_broom_oar	扫帚改制出来的临时木桨	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_marisa_reisen_illusion_books	翻开就跳出光点的怪奇书	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_marisa_remilia_scarlet_telescope	望远镜里的绯红海平线	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_marisa_satori_secret_collection	借来的秘密	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_marisa_tewi_carrot_compass	指着胡萝卜的奇特罗盘	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_marisa_utsuho_star_chart	亮到让人睁不开眼的星图	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_meiling_murasa_anchor_tug	铁锚链上的夜间拔河赛	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
@@ -279,9 +590,21 @@ dispatch_duo_meiling_patchouli_book_workout	拿大部头魔导书练举重	dispa
 dispatch_duo_meiling_reimu_offering_training	用香钱箱练习的扎马步	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_meiling_tewi_carrot_qi	用胡萝卜当木桩的奇怪特训	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_meiling_youmu_ghost_qi	用气功轻弹回去的迷路半灵	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_merlin_flandre_manic_jam	少一个拍子	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_merlin_nitori_brass_megaphone	传声试验	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_merlin_okuu_furnace_fanfare	开炉的号声	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_merlin_orin_scrap_jazz	废铁的合奏	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_merlin_reimu_loud_wake	叫醒神明	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_merlin_satori_too_loud_mind	心里的小号	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_murasa_patchouli_weather_book	写满浪纹涂鸦的海况笔记	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_murasa_satori_memory_ship	漂浮在桌面上的微型记忆船	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_murasa_tewi_lucky_float	涂满彩漆的好运救生圈	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_mystia_flandre_midnight_song	白昼的夜曲	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_mystia_marisa_mushroom_grill	烤蘑菇的烟	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_mystia_murasa_sea_shanty	船歌领航	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_mystia_reisen_earplug_concert	耳塞外的歌声	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_mystia_satori_soothing_ballad	忘了词的歌	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_mystia_youmu_sashimi_showdown	一刀两吃	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_nitori_koakuma_paper_wave	会自己翻涌的折叠纸浪花	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_nitori_orin_wheelbarrow_upgrade	装上水车轮的小猫推车	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_nitori_patchouli_water_spell_meter	符文与齿轮合测的水位计	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
@@ -300,6 +623,7 @@ dispatch_duo_reimu_patchouli_popup_shrine	叠进书页里的迷你小神社	disp
 dispatch_duo_reimu_reisen_double_offering	双倍份量的夜班祈愿箱	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_reimu_sakuya_tea_time_toll	红茶时间与过路香钱	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_reimu_satori_honest_donation	藏不住心意的奉纳木匣	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_reimu_utsuho_sun_offering	给太阳的赛钱	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_reimu_youmu_ghost_ticket	半灵也要买一张夜航票	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_reisen_sanae_wave_forecast	兔耳与风符的联合海况预报	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_reisen_seija_inverted_reflection	倒映在镜面里的反方向船舱	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
@@ -307,14 +631,47 @@ dispatch_duo_reisen_youmu_moon_ghost	月影与半灵的交错步法	dispatch_duo
 dispatch_duo_remilia_sanae_weather_negotiation	风神与红月的今晚约定	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_remilia_seija_inverted_throne	头朝下也能坐稳的靠背椅	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_remilia_youmu_ghost_servant	红茶与半灵的优雅夜班	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_rin_utsuho_ghost_lantern	找路的鬼火	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_rumia_cirno_brain_freeze	一口凉透	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_rumia_koakuma_midnight_snack	半夜才开的书	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_rumia_meiling_nap_stack	门前的午睡	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_rumia_murasa_anchor_fog	雾里的黑点	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_rumia_mystia_midnight_grill	白天的夜市	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_rumia_remilia_parasol_shade	一把大黑伞	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_rumia_sanae_shadow_puppets	影子里的神明	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_sakuya_murasa_frozen_sea	定格在浪尖的银刀光	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_sakuya_satori_time_mind	不用开口也能对齐的怀表	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_sakuya_tewi_luck_time	指针跟着好运乱跳的怀表	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_sanae_alice_doll_holiday	戴上蝴蝶结的小人偶假日	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_sanae_flandre_wave_puzzle	拼凑不齐的怪诞海浪拼图	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_sanae_satori_faith_detector	信仰的方向	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_sanae_seija_reverse_miracle	倒过来的风	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_sanae_tewi_miracle_lottery	海上的头奖	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_satori_seija_reverse_mind	反着念出来的心声账本	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_satori_utsuho_forgotten_instruction	记不清哪一步的夜班提醒	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_seija_tewi_coin_flip	永远反着落的幸运硬币	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_seija_utsuho_gravity_sun	往下升的太阳	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_seija_youmu_reverse_sheath	反着扣起来的旧刀鞘	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_star_alice_starlight_dolls	会走的星星	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_star_flandre_crystal_prism	水晶看海	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_star_marisa_telescope_race	谁先看到岸	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_star_nitori_sonar_radar	水下的脚步	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_star_reisen_ear_radar	兔耳听风	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_star_satori_mind_vs_radar	心声与水声	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_star_youmu_starlight_pruning	星光剪枝	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_sunny_cirno_melting_snowman	雪人指路	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_sunny_marisa_prism_laser	借一道光	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_sunny_reimu_coin_mirage	海上的赛钱	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_sunny_sakuya_cookie_heist	会少的干粮	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_sunny_seija_upside_mirror	镜里的出口	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_sunny_star_prank_blueprint	看不见的暗号	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_sunny_tewi_pitfall_refraction	弯曲的小路	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_tewi_youmu_lucky_ricecake	会滚到脚边的好运年糕	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
 dispatch_duo_utsuho_youmu_glowing_radish	夜里微微发光的菜头灯	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_wriggle_alice_firefly_stage	会飞的舞台	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_wriggle_koakuma_bookworm_rescue	书里的住客	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_wriggle_larva_bug_parade	虫群的渡船	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_wriggle_nitori_beetle_mech	铁甲虫试跑	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_wriggle_orin_night_lantern_patrol	两色巡灯	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_wriggle_sanae_bug_shrine	虫子的参道	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻
+dispatch_duo_wriggle_tewi_pitfall_beetles	甲虫带路	dispatch_duo/core	无（常驻可抽）	2	1) 见闻入档；2) 结束见闻

@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_aesthetic_remilia_sakuya_crimson_tide",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "绯潮茶席舟",
+      "body": "暗红晚潮将小舟托上浪峰，蕾米莉亚摇着茶杯睨视海平线，咲夜已稳稳接住所有飞溅的银匙与水珠。",
+      "illustration_key": "evt_sea_aesthetic_remilia_sakuya_crimson_tide",
+      "speaker_card_id": "remilia",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "remilia"}}, {"type": "crew_not_onboard", "params": {"card_id": "sakuya"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收走漂来的红木茶箱余板",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "观摩咲夜收束浪花的速度",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料设席换取她们的整夜庇护",
+          "effect_hint": "废料 -16，船体 +1，今夜泵效 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 16}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -16}}, {"type": "modify_hull", "params": {"delta": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_satori_koishi_mirror_dusk",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "暮镜心澜舟",
+      "body": "夕阳将海面熨作铜镜，觉低头抚过船舷倒影，恋则探身捞起看不见的水波，两姐妹在静谧里仿佛隔着一层薄雾。",
+      "illustration_key": "evt_sea_aesthetic_satori_koishi_mirror_dusk",
+      "speaker_card_id": "satori",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "satori"}}, {"type": "crew_not_onboard", "params": {"card_id": "koishi"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起镜面水波送来的浮铁",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "照着觉的提示理顺接线",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "献上厚重备料换取一颗奉纳玉",
+          "effect_hint": "废料 -22，奉纳玉 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 22}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -22}}, {"type": "add_spirit_jade", "params": {"amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_youmu_lunasa_sakura_ferry",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "落樱弦渡舟",
+      "body": "幽暗花瓣随潮漂过，露娜萨在船头拉起低沉的大提琴，妖梦循着节拍一刀斩开缠住渡舟的暗流乱草。",
+      "illustration_key": "evt_sea_aesthetic_youmu_lunasa_sakura_ferry",
+      "speaker_card_id": "youmu",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "youmu"}}, {"type": "crew_not_onboard", "params": {"card_id": "lunasa_prismriver"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起斩断的可用硬木",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "合着琴音磨快今夜修补手艺",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "乘势抢割暗礁边的高价旧件",
+          "effect_hint": "废料 +13，今夜进水速率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.1, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_daiyousei_cirno_larva_ice_blossom",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "冰花蝶霜遇",
+      "body": "寒雾把浪尖冻成剔透花瓣，琪露诺得意地踩着冰棱跃过船头，大妖精急着托稳浮冰，拉尔瓦的蝶翼在霜风里洒出细粉。",
+      "illustration_key": "evt_sea_aesthetic_daiyousei_cirno_larva_ice_blossom",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "daiyousei"}}, {"type": "crew_not_onboard", "params": {"card_id": "cirno"}}, {"type": "crew_not_onboard", "params": {"card_id": "eternity_larva"}}, {"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收集冻碎的浮木碎片",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "趁寒潮前替甲板铺好防滑草席",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出料换一盆暖舱炭火盆",
+          "effect_hint": "废料 -11，回暖炭火盆 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 11}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -11}}, {"type": "add_emergency_item", "params": {"item_id": "thaw_brazier", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_luna_sunny_merlin_twilight_concert",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "暮光三曜乐",
+      "body": "暮色刚漫过云层，梅露兰的小号在船尾掀起金浪，桑尼借折射光织出彩虹幕布，露娜忙着消去多余杂音让旋律清晰。",
+      "illustration_key": "evt_sea_aesthetic_luna_sunny_merlin_twilight_concert",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "luna_child"}}, {"type": "crew_not_onboard", "params": {"card_id": "sunny_milk"}}, {"type": "crew_not_onboard", "params": {"card_id": "merlin_prismriver"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起乐队丢落的铜扣零件",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "循着清亮号声振作泵房节奏",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒雨撑起舞台赚取演出打赏",
+          "effect_hint": "废料 +15，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 15}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

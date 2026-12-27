@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "ship_daiyousei_sanae_tea_harvest",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "收茶",
+      "body": "早苗带着大妖精把晒好的茶叶收进舱内。茶箱虽轻，挪开以后却发现水从箱底流过。",
+      "illustration_key": "evt_ship_daiyousei_sanae_tea_harvest",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "daiyousei"}}, {"type": "crew_onboard", "params": {"card_id": "sanae"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好空箱",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "清理水道",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修整茶架",
+          "effect_hint": "废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_larva_alice_wing_embroidery",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "翅上的花纹",
+      "body": "爱丽丝给拉尔瓦比着翅膀上的花纹做针线样子，布边慢慢排成整齐的图案。",
+      "illustration_key": "evt_ship_larva_alice_wing_embroidery",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "eternity_larva"}}, {"type": "crew_onboard", "params": {"card_id": "alice"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起余布",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "试验补帆针法",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "准备修补膏",
+          "effect_hint": "废料 -8；速干堵漏膏 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_emergency_item", "params": {"item_id": "quick_patch_putty", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_larva_flandre_stained_glass",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "彩窗",
+      "body": "拉尔瓦看着芙兰翅膀上的彩光，想把窗边也装点得明亮一点。必须先保证窗框不会被风吹落。",
+      "illustration_key": "evt_ship_larva_flandre_stained_glass",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "eternity_larva"}}, {"type": "crew_onboard", "params": {"card_id": "flandre"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好碎片",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "检查窗框",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "换上备用窗料",
+          "effect_hint": "船体等级 T2；废料 -8；今夜修补耗时 -0.5 秒；今夜泵效 +12%",
+          "conditions": [{"type": "min_hull_tier", "params": {"tier": 2}}, {"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_larva_patchouli_pressed_flower",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "书页小花",
+      "body": "帕秋莉把拉尔瓦带来的花压进书页，桌角的纸片被分门别类放好。",
+      "illustration_key": "evt_ship_larva_patchouli_pressed_flower",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "eternity_larva"}}, {"type": "crew_onboard", "params": {"card_id": "patchouli"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起废纸",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "整理修理记录",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修好书架",
+          "effect_hint": "废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_larva_youmu_butterfly_sword",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "蝶舞与剑",
+      "body": "妖梦认真练剑，拉尔瓦在安全的地方绕着飞舞。两位把闪避与脚步练习安排在甲板空处。",
+      "illustration_key": "evt_ship_larva_youmu_butterfly_sword",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "eternity_larva"}}, {"type": "crew_onboard", "params": {"card_id": "youmu"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好练习木",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习灵活步法",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固练习栏",
+          "effect_hint": "废料 -6；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

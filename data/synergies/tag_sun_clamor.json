@@ -1,0 +1,40 @@
+{
+  "id": "tag_sun_clamor",
+  "name": "日之喧",
+  "match_type": "tag",
+  "tag": "sun_clamor",
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "泵效 +5% · 黎明排水 +4 个百分点",
+      "modifiers": [
+        {
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.05
+        },
+        {
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.04
+        }
+      ]
+    },
+    {
+      "count": 3,
+      "summary": "泵效 +9% · 黎明排水 +7 个百分点",
+      "modifiers": [
+        {
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.09
+        },
+        {
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.07
+        }
+      ]
+    }
+  ]
+}

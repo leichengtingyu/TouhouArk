@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "rumia",
+      "signature_evolution": {
+        "required_block_id": "rumia_dark_lantern_1x1",
+        "evolution_name": "宵暗永夜回路",
+        "evolution_summary": "宵暗遮光提灯把露米娅的夜之结界铺满分舱：断电复位提速至 ×1.32，所在分舱跳闸阈值再抬到 +12，并额外抬升 10 个百分点——停电的舱室，她摸黑也能点亮。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "power_guardian",
+            "reset_speed_mult": 1.32,
+            "local_trip_threshold_bonus": 12
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "power_trip_threshold_pct",
+            "op": "ADD",
+            "value": 10
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "wriggle",
+      "signature_evolution": {
+        "required_block_id": "wriggle_firefly_jar_1x1",
+        "evolution_name": "百万虫群补漏夜",
+        "evolution_summary": "萤火虫笼补漏灯点亮整舱萤火：所在分舱破洞进水由 -10% 加深到 -18%，连修每层 +6%（最多 3 层 / 14 秒）——每一道细缝都逃不过虫群的眼睛。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.18
+          },
+          {
+            "type": "repair_streak_haste",
+            "bonus_per_stack": 0.06,
+            "max_stacks": 3,
+            "decay_sec": 14
+          }
+        ]
+      }
+    }
+  ]
+}

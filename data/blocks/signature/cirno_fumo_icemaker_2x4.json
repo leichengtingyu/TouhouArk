@@ -20,7 +20,7 @@
       "art_key": "cirno_fumo_icemaker_2x4",
       "speed_multiplier": 0,
       "color": "#8FD4E6",
-      "description": "全船抽水效率 +15% · 所在分舱跳闸阈值 +15 个百分点（需琪露诺在船，每船限 1 座）",
+      "description": "全船抽水效率 +15% · 所在分舱跳闸阈值 +15 个百分点（需琪露诺在船，每船限 1 座；与凝霜冰柜本局互斥，首次建成即锁定路线）",
       "cost": 24,
       "spirit_jade_cost": 2,
       "max_per_ship": 1,

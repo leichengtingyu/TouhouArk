@@ -1,0 +1,40 @@
+{
+  "id": "tag_prismriver",
+  "name": "骚灵乐团",
+  "match_type": "tag",
+  "tag": "prismriver",
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "泵效 +5% · 黎明排水 +4 个百分点",
+      "modifiers": [
+        {
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.05
+        },
+        {
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.04
+        }
+      ]
+    },
+    {
+      "count": 3,
+      "summary": "泵效 +10% · 黎明排水 +8 个百分点",
+      "modifiers": [
+        {
+          "stat_key": "pump_efficiency",
+          "op": "MULT",
+          "value": 0.1
+        },
+        {
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.08
+        }
+      ]
+    }
+  ]
+}

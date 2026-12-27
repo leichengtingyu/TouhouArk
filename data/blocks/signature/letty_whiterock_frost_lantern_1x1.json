@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "letty_whiterock_frost_lantern_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "冬天的风一吹，水自己就安静下来了。把这盏霜灯放在这儿，舱里再多裂缝也渗不进多少水哦。",
+      "name": "寒霜冰晶灯座",
+      "display_name": "寒霜冰晶灯座",
+      "short_name": "霜灯",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "letty_whiterock_frost_lantern_1x1",
+      "speed_multiplier": 1,
+      "color": "#4A549D",
+      "description": "所在分舱破洞进水 -12%（需蕾蒂·霍瓦特洛克在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "letty_whiterock",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.12
+        }
+      ],
+      "note": "蕾蒂·霍瓦特洛克的寒霜冰晶灯座：六角冰晶灯体透出淡蓝白霜色，灯心藏一簇暖琥珀光，灯盖垂着短冰凌、顶端饰雪花雕件，落霜圆木底座带短脚贴地，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。"
+    }
+  ]
+}

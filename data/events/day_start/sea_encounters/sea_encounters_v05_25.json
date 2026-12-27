@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_enc_sunny_luna_star_rainbow_reef",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 37,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "彩虹暗礁三重警",
+      "body": "锋利暗礁在浅水底下泛着寒光，三月精合力架起一座七彩光拱标出险线：桑尼补光、露娜收声、斯塔盯紧礁尖。",
+      "illustration_key": "evt_enc_sunny_luna_star_rainbow_reef",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "sunny_milk"}}, {"type": "crew_not_onboard", "params": {"card_id": "luna_child"}}, {"type": "crew_not_onboard", "params": {"card_id": "star_sapphire"}}, {"type": "forecast_has_chip", "params": {"chip_type": "hazard_target_bias"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "绕行拾起礁缘漂过的旧船板",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "避开底礁锋口减缓今夜漏速",
+          "effect_hint": "今夜进水速率 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料采购一罐速干堵漏膏防破",
+          "effect_hint": "废料 -11，速干堵漏膏 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 11}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -11}}, {"type": "add_emergency_item", "params": {"item_id": "quick_patch_putty", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_sunny_mirage_arch",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 30,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "虹光海拱快闪",
+      "body": "一道耀眼彩虹拱桥凭空跃出海面，桑尼站在拱顶叉腰得意大笑，结果一阵微风就把半边彩拱吹歪了。",
+      "illustration_key": "evt_enc_sunny_mirage_arch",
+      "speaker_card_id": "sunny_milk",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "sunny_milk"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡起彩拱消散后露出的浮木",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "趁阳光灿烂加快修补作业",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "借光幕掩护偷偷搬走远侧木箱",
+          "effect_hint": "废料 +13，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_tewi_chen_lucky_treasure_barrel",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "幸运行李桶追逐",
+      "body": "一只晃晃悠悠的木桶被浪推着打转，因幡帝信誓旦旦里面装着金币，橙则紧盯着桶缝里飘出来的一丝小鱼味。",
+      "illustration_key": "evt_enc_tewi_chen_lucky_treasure_barrel",
+      "speaker_card_id": "tewi",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "tewi"}}, {"type": "crew_not_onboard", "params": {"card_id": "chen"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起桶外脱落的厚铁箍",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借好彩头提高今夜泵效",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "赌一把买下桶底全部杂物",
+          "effect_hint": "废料 +14，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_wriggle_firefly_reef",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "萤火绕礁预警",
+      "body": "尖锐暗礁潜伏在黑水之下，莉格露放飞满群萤火虫贴着礁石盘旋，把每处刮底的危险轮廓照得一清二楚。",
+      "illustration_key": "evt_enc_wriggle_firefly_reef",
+      "speaker_card_id": "wriggle",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "wriggle"}}, {"type": "forecast_has_chip", "params": {"chip_type": "hazard_target_bias"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起被萤火照见的浮木板",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "依萤光绕行减缓底舱渗水",
+          "effect_hint": "今夜进水速率 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料请莉格露指挥萤群护底",
+          "effect_hint": "废料 -10，今夜进水速率 -10%，今夜泵效 +10%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.1, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_youmu_meiling_mist_dojo_raft",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "雾中浮排练功场",
+      "body": "两块拼起的木排被白雾严严包裹，妖梦与美铃一刀一掌打得热火朝天，连雾气都跟着他们的呼喝一开一合。",
+      "illustration_key": "evt_enc_youmu_meiling_mist_dojo_raft",
+      "speaker_card_id": "youmu",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "youmu"}}, {"type": "crew_not_onboard", "params": {"card_id": "meiling"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起被气浪震落木排边的木条",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "观摩练功节拍提升抢修速度",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒雾靠近讨走厚实备用船材",
+          "effect_hint": "废料 +14，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

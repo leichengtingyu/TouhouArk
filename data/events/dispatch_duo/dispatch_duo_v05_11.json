@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_rumia_cirno_brain_freeze",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "一口凉透",
+      "body": "露米娅一口咬下琪露诺冻好的试吃品，捂着头指向远处。那里竟浮着一整座同样颜色的冰山。",
+      "illustration_key": "evt_duo_rumia_cirno_brain_freeze",
+      "speaker_card_id": "rumia",
+      "dispatch_crew_ids": [
+        "rumia",
+        "cirno"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "一口凉透：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "一口凉透：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_star_satori_mind_vs_radar",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "心声与水声",
+      "body": "斯塔说沉船里还有人在走动，觉却听不见心声。打开船门，一排发条人偶还在巡夜。",
+      "illustration_key": "evt_duo_star_satori_mind_vs_radar",
+      "speaker_card_id": "star_sapphire",
+      "dispatch_crew_ids": [
+        "star_sapphire",
+        "satori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "心声与水声：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "心声与水声：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_sunny_reimu_coin_mirage",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "海上的赛钱",
+      "body": "桑尼把一枚钱的影子铺满浅水，灵梦却直奔最暗的一块。真东西可不会跟着太阳跑。",
+      "illustration_key": "evt_duo_sunny_reimu_coin_mirage",
+      "speaker_card_id": "sunny_milk",
+      "dispatch_crew_ids": [
+        "sunny_milk",
+        "reimu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "海上的赛钱：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "海上的赛钱：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_daiyousei_reisen_herb_tea",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "药草的背面",
+      "body": "铃仙请大妖精挑出能泡茶的叶子。她把叶子一片片翻过来，背面都沾着同一种红泥，药田就在附近。",
+      "illustration_key": "evt_duo_daiyousei_reisen_herb_tea",
+      "speaker_card_id": "daiyousei",
+      "dispatch_crew_ids": [
+        "daiyousei",
+        "reisen"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "药草的背面：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "药草的背面：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_larva_youmu_garden_trim",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "留一条花路",
+      "body": "妖梦正要修开通往岛心的小路，拉尔瓦连忙护住一枝花。枝下藏着去年的界石。",
+      "illustration_key": "evt_duo_larva_youmu_garden_trim",
+      "speaker_card_id": "eternity_larva",
+      "dispatch_crew_ids": [
+        "eternity_larva",
+        "youmu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "留一条花路：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "留一条花路：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

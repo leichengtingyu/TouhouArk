@@ -1,0 +1,52 @@
+{
+  "id": "luna_child",
+  "name": "露娜·切路德",
+  "short_tag": "娜",
+  "title": "月影的静音妖精",
+  "role_summary": "月影静修·无声补漏",
+  "tags": [
+    "three_fairies",
+    "fairy_alliance",
+    "moon_stillness",
+    "shrine_residents"
+  ],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#DDB17F",
+    "accent": "#42322E"
+  },
+  "art_key": "luna_child",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.08,
+    "repair_rate_mult": 1.14,
+    "bail_rate_mult": 0.96,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 18,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "repair_streak_haste",
+      "bonus_per_stack": 0.05,
+      "max_stacks": 3,
+      "decay_sec": 14
+    },
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "leak_inflow_rate",
+      "op": "MULT",
+      "value": -0.1
+    }
+  ],
+  "playable_captain": true,
+  "sprite_default_facing": "right"
+}

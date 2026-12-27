@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_enc_lunasa_mist_violin",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "雾中独琴小舟",
+      "body": "厚重白雾遮得前后不见人影，唯独一艘幽暗小舟飘来悠扬的提琴声，露娜萨凭着音色在雾墙里精准避开了暗流。",
+      "illustration_key": "evt_enc_lunasa_mist_violin",
+      "speaker_card_id": "lunasa_prismriver",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "forecast_has_chip", "params": {"chip_type": "crew_vision_limit"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起小舟顺手拨开的漂木",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "照琴音强弱辨清今夜船位",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顶着浓雾摸索捞回失落铁箱",
+          "effect_hint": "废料 +14，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_lunasa_reisen_moonlit_buoy",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "月标双影听风",
+      "body": "一只系着小灯的浮标在波光里轻摇，露娜萨靠在浮标旁调弦，铃仙竖着兔耳倾听远处风向，两人默契得一言不发。",
+      "illustration_key": "evt_enc_lunasa_reisen_moonlit_buoy",
+      "speaker_card_id": "lunasa_prismriver",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "reisen"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "取走浮标边换下的旧铁环",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "依双人风向校准水泵阀口",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出料请两人一同稳住夜间泵线",
+          "effect_hint": "废料 -11，今夜泵效 +12%，今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 11}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -11}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_lyrica_koishi_drifting_piano",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "漂流钢琴二重",
+      "body": "一架旧式立式钢琴竟被扎在浮排上乘浪漂流，莉莉卡站在凳子上欢快乱弹，恋则盘腿坐在琴盖上晃悠着小帽子。",
+      "illustration_key": "evt_enc_lyrica_koishi_drifting_piano",
+      "speaker_card_id": "lyrica_prismriver",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lyrica_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "koishi"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起琴箱散出来的黄铜合页",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "听着滑稽曲调加快抢修手速",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "抢拆浮排底下沉重的铸铁架",
+          "effect_hint": "废料 +14，今夜跳闸门槛 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_lyrica_wave_keys",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "浪键跳跃合弦",
+      "body": "莉莉卡的小键盘浮在浪尖蹦跳，每朵拍打下来的白浪都被她弹成清脆高音，浪花竟然顺着拍子一点点平缓下去。",
+      "illustration_key": "evt_enc_lyrica_wave_keys",
+      "speaker_card_id": "lyrica_prismriver",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lyrica_prismriver"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收起浪头送来的木板碎屑",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "合着清脆拍子稳住水泵节律",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "趁她兴起猛捞浪谷里的漂箱",
+          "effect_hint": "废料 +13，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_marisa_comet_broom",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "迷你彗星扫帚",
+      "body": "Q版魔理沙抱着比身子还长的扫帚冲浪而来，帽檐被风吹得翻起，身后拖拽着一串噼啪作响的金黄色星屑泡沫。",
+      "illustration_key": "evt_enc_marisa_comet_broom",
+      "speaker_card_id": "marisa",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "marisa"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起她撒落海面的小铜扣",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "趁星屑照亮检点一遍修补具",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "跟她飙船抢下前方那袋重料",
+          "effect_hint": "废料 +13，今夜跳闸门槛 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -8, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

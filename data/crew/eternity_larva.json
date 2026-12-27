@@ -1,0 +1,47 @@
+{
+  "id": "eternity_larva",
+  "name": "爱塔妮缇·拉尔瓦",
+  "short_tag": "蝶",
+  "title": "常夜的蝶之妖精",
+  "role_summary": "蝶翼浮水·鳞粉封缝",
+  "tags": [
+    "fairy_alliance",
+    "four_seasons"
+  ],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#88BAD2",
+    "accent": "#86A459"
+  },
+  "art_key": "eternity_larva",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.12,
+    "repair_rate_mult": 1.1,
+    "bail_rate_mult": 0.98,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 18,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "flood_wade_immunity"
+    },
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "leak_inflow_rate",
+      "op": "MULT",
+      "value": -0.08
+    }
+  ],
+  "playable_captain": true,
+  "sprite_default_facing": "right"
+}

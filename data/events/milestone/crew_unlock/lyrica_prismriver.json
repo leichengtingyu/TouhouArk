@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_lyrica_prismriver",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「键盘声停不下来？那就别停嘛——修补也是！」",
+      "body": "轻快的键盘声从船舷下飘上来，棕发少女不知什么时候已经蹲在栏杆上，红色帽子上还别着一片绿叶，冲下面探头探脑的船员眨眨眼：\n「我是莉莉卡·普莉兹姆利巴，骚灵三姐妹里最小的那个！看你们补漏补得手忙脚乱的，太慢啦！让我上船弹一段快的，手指跟着节拍动起来，连修十块木板都不会喘气哦！」",
+      "illustration_key": "evt_crew_lyrica_prismriver_arrival",
+      "speaker_card_id": "lyrica_prismriver",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 7
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 18
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "lyrica_prismriver"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_lyrica_prismriver"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_lyrica_prismriver",
+          "label": "请她上船，快节奏的修补正合时宜",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 莉莉卡·普莉兹姆利巴登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "lyrica_prismriver"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "莉莉卡的手指在琴键上一滑，轻快的旋律串了起来，船员们补漏的动作不知不觉快了一拍。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_lyrica_prismriver",
+          "label": "先请她吃块点心，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "莉莉卡抱着琴盒晃着腿，说等想好下一首曲子再来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_lyrica_prismriver",
+          "label": "婉拒：这船上已经够吵了，别再添键盘声",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_lyrica_prismriver",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

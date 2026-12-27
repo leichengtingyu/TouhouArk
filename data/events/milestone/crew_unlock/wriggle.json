@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_wriggle",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「萤火虫说，你们船上有好多补不完的洞。」",
+      "body": "夏夜的海面忽然亮起一小片流动的萤光。短绿发少女站在一截浮木排上，两根弯弯的触角在夜风里轻轻晃动，身后红里黑面的披风猎猎作响：\n「莉格露·奈特巴格，操纵虫子的妖怪。别紧张，我的萤火虫只是来报信的——它们说你们的船底藏了不少细缝。让我上船吧，虫群最会钻缝补漏，夜里也能把每一道裂缝照得清清楚楚。」",
+      "illustration_key": "evt_crew_wriggle_arrival",
+      "speaker_card_id": "wriggle",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 4
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 14
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "wriggle"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_wriggle"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_wriggle",
+          "label": "请她上船，虫群补漏听着就靠谱",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 莉格露·奈特巴格登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "wriggle"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "莉格露抬手一挥，萤火虫成群钻进舱缝，细小的裂口很快被虫丝和木屑堵得严严实实。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_wriggle",
+          "label": "先请她观察一晚，看看虫群愿不愿意留下",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "莉格露把萤火虫赶回灯罐里，坐在浮木排上说要先问问虫群的意见。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_wriggle",
+          "label": "婉拒：满舱虫子实在让人头皮发麻",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_wriggle",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

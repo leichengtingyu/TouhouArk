@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_enc_prismriver_fog_concert_boat",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 37,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "雾夜骚灵乐艇",
+      "body": "浓白大雾几乎吞没桅杆，前方却飘来一阵欢快的合奏声，三姐妹的小乐艇亮起暖灯，用音乐帮迷雾中的船只校准方向。",
+      "illustration_key": "evt_enc_prismriver_fog_concert_boat",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "merlin_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "lyrica_prismriver"}}, {"type": "forecast_has_chip", "params": {"chip_type": "crew_vision_limit"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "跟着乐声捞回卡在暗处的木箱",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "依旋律间隔重新整理值班节奏",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出料邀她们引航至浓雾外缘",
+          "effect_hint": "废料 -12，今夜进水速率 -10%，今夜修补耗时 -0.5 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.1, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_reimu_daiyousei_lily_wriggle_dawn_arch",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 37,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "拂晓彩拱迎船",
+      "body": "朝霞把一道浮花彩门映成粉金色，灵梦慵懒地靠在柱旁，大妖精、莉莉白与莉格露围着花拱忙前忙后迎接过往帆影。",
+      "illustration_key": "evt_enc_reimu_daiyousei_lily_wriggle_dawn_arch",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reimu"}}, {"type": "crew_not_onboard", "params": {"card_id": "daiyousei"}}, {"type": "crew_not_onboard", "params": {"card_id": "lily_white"}}, {"type": "crew_not_onboard", "params": {"card_id": "wriggle"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "接过顺朝浪送来的干净木料",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "迎着晨光检点一遍电闸线路",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "添一笔香火请灵梦护持今夜船体",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_reimu_sanae_twin_shrine_boats",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "双社竞渡小舟",
+      "body": "博丽与守矢两艘迷你社舟正肩并肩拼命划桨，灵梦和早苗谁都不肯让谁半寸，溅出的水花都带上了淡淡灵光。",
+      "illustration_key": "evt_enc_reimu_sanae_twin_shrine_boats",
+      "speaker_card_id": "reimu",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reimu"}}, {"type": "crew_not_onboard", "params": {"card_id": "sanae"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起竞渡途中甩掉的空木桶",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "借着灵光顺手校好水泵节奏",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "押注获胜方趁势赢取双份废料",
+          "effect_hint": "废料 +14，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_reimu_sea_torii",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "迷你海上鸟居",
+      "body": "一座齐腰高的小巧鸟居独自浮在碧波里，灵梦歪坐在横梁上晃荡着红白木屐，朝我们丢来一张写着“祝航路平安”的皱符。",
+      "illustration_key": "evt_enc_reimu_sea_torii",
+      "speaker_card_id": "reimu",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reimu"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起挂在木屐边的几枚旧钱",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "将皱符贴稳在舱门减缓渗水",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "诚心塞进大把废料祈得庇护",
+          "effect_hint": "废料 -15，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 15}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -15}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_reisen_tewi_moon_tide",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "月兔踏浪采珠",
+      "body": "潮水映着大大的满月，铃仙提灯照看水面起伏，因幡帝卷起裤脚在浅浪里猛刨，嘴里念叨着肯定能摸出幸运木匣。",
+      "illustration_key": "evt_enc_reisen_tewi_moon_tide",
+      "speaker_card_id": "reisen",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reisen"}}, {"type": "crew_not_onboard", "params": {"card_id": "tewi"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞走帝随手甩出来的空竹筒",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "听铃仙叮嘱稳住配电箱阈值",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "付料买下帝的稳压旧药丸",
+          "effect_hint": "废料 -10，今夜泵效 +12%，今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

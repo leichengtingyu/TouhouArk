@@ -192,7 +192,8 @@ var _night_contributions: Dictionary = {}
 ## 全航程全部同伴累计实际舀水排出体积（vol/格），随船员快照持久化，读档按值恢复不重放累加。
 var total_bail_vol_run: float = 0.0
 var _day_patrol_serial: int = 0
-var _assignment_paths: Dictionary = {}
+var _assignment_maps: Dictionary = {}
+var _assignment_active := false
 var _bail_candidates: Dictionary = {}
 var _command_sys = null
 var _weather = null
@@ -1271,10 +1272,11 @@ func _day_has_work() -> bool:
 ## 白昼无任务：同伴在可达舱室间轻度巡舱，沿用现有寻路/移动与防扎堆规则。
 func _advance_day_patrol(delta: float) -> void:
 	var claimed: Dictionary = {}
+	var maps: Dictionary = {}
 	for comp: CompanionState in _companions:
 		if not comp.path.is_empty() or comp.patrol_wait > 0.0:
 			continue
-		var path := _pick_day_patrol_path(comp, claimed)
+		var path := _pick_day_patrol_path(comp, claimed, maps)
 		if not path.is_empty():
 			var target: Vector2i = path.back()
 			claimed[target] = true
@@ -1303,7 +1305,7 @@ func _advance_day_patrol_step(delta: float) -> void:
 
 
 ## 按巡舱序列可复现地抽样，复用已验证的路线。
-func _pick_day_patrol_path(comp: CompanionState, claimed: Dictionary) -> Array[Vector2i]:
+func _pick_day_patrol_path(comp: CompanionState, claimed: Dictionary, maps: Dictionary) -> Array[Vector2i]:
 	if _grid == null or _ops == null or comp == null:
 		return []
 	var occupied: Dictionary = claimed.duplicate()
@@ -1337,7 +1339,7 @@ func _pick_day_patrol_path(comp: CompanionState, claimed: Dictionary) -> Array[V
 	for _sample in mini(DAY_PATROL_SAMPLE_SIZE, candidates.size()):
 		var index := rng.rand_weighted(weights)
 		weights[index] = 0.0
-		var path := CrewNavigator.find_path(_grid, _ops, comp.cell, candidates[index], edges)
+		var path := CrewNavigator.cached_distance_map(maps, _grid, _ops, comp.cell, edges).path_to_any([candidates[index]])
 		if path.size() >= 2:
 			return path
 	return []
@@ -1461,14 +1463,17 @@ func _assign_tasks_fallback(
 					assigned = _try_assign_hazard(comp, Vector2i(-1, -1), claimed_hazards, true, true)
 		if not assigned:
 			_assign_standby(comp, claimed_standby, portal_routes_changed)
-	_assignment_paths.clear()
+	_assignment_maps.clear()
 
 
 func _assign_tasks(portal_routes_changed := false) -> void:
+	_assignment_maps.clear()
+	_assignment_active = true
 	_command_retarget_pending = false
 	if _phase == GameCycle.Phase.NIGHT and _command_sys != null and _command_sys.is_active():
 		_command_sys.assign_tasks(portal_routes_changed)
-		_assignment_paths.clear()
+		_assignment_maps.clear()
+		_assignment_active = false
 		return
 	var auto_bail_threshold: float = 0.001 if _phase == GameCycle.Phase.DAY else AUTO_BAIL_THRESHOLD
 	var player_hazard_cell: Vector2i = Vector2i(-1, -1)
@@ -1538,15 +1543,17 @@ func _assign_tasks(portal_routes_changed := false) -> void:
 
 		if not assigned:
 			_assign_standby(comp, claimed_standby, portal_routes_changed)
-	_assignment_paths.clear()
+	_assignment_maps.clear()
+	_assignment_active = false
 
 
-func _assignment_path(from: Vector2i, targets: Array[Vector2i], edges: Dictionary) -> Array[Vector2i]:
-	# 同一轮内传送门只有启用与冷却两套边，站位集合与拓扑固定。
-	var key := [from, targets, not edges.is_empty()]
-	if not _assignment_paths.has(key):
-		_assignment_paths[key] = CrewNavigator.find_path_to_any(_grid, _ops, from, targets, edges)
-	return _assignment_paths[key]
+func _assignment_path(from: Vector2i, targets: Array[Vector2i], edges: Dictionary,
+		local_maps: Variant = null) -> Array[Vector2i]:
+	if local_maps != null:
+		return CrewNavigator.cached_distance_map(local_maps, _grid, _ops, from, edges).path_to_any(targets)
+	if not _assignment_active:
+		return CrewNavigator.find_path_to_any(_grid, _ops, from, targets, edges)
+	return CrewNavigator.cached_distance_map(_assignment_maps, _grid, _ops, from, edges).path_to_any(targets)
 
 
 func _portal_edges(comp: CompanionState) -> Dictionary:

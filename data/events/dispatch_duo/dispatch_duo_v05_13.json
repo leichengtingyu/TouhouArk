@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_star_marisa_telescope_race",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "谁先看到岸",
+      "body": "魔理沙抢过望远镜找海岸，斯塔闭着眼指向船尾。原来她们找的岛一直在跟着船走。",
+      "illustration_key": "evt_duo_star_marisa_telescope_race",
+      "speaker_card_id": "star_sapphire",
+      "dispatch_crew_ids": [
+        "star_sapphire",
+        "marisa"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "谁先看到岸：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "谁先看到岸：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_sunny_sakuya_cookie_heist",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "会少的干粮",
+      "body": "桑尼在外勤补给点藏起一块饼干，咲夜数了数，少了两块。两人循着碎屑找到了偷粮的小妖怪。",
+      "illustration_key": "evt_duo_sunny_sakuya_cookie_heist",
+      "speaker_card_id": "sunny_milk",
+      "dispatch_crew_ids": [
+        "sunny_milk",
+        "sakuya"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "会少的干粮：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "会少的干粮：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_wriggle_sanae_bug_shrine",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "虫子的参道",
+      "body": "早苗在小岛上立起鸟居，莉格露请萤火虫排成两行。最先来参拜的却是一只青蛙。",
+      "illustration_key": "evt_duo_wriggle_sanae_bug_shrine",
+      "speaker_card_id": "wriggle",
+      "dispatch_crew_ids": [
+        "wriggle",
+        "sanae"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "虫子的参道：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "虫子的参道：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_chen_remilia_red_yarn",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "红线的尽头",
+      "body": "蕾米莉亚说命运会把她们引到宝箱前。橙拉了拉爪上的红线，箱子果然从水里升了起来。",
+      "illustration_key": "evt_duo_chen_remilia_red_yarn",
+      "speaker_card_id": "chen",
+      "dispatch_crew_ids": [
+        "chen",
+        "remilia"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "红线的尽头：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "红线的尽头：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_daiyousei_alice_doll_tea",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "人偶的茶会",
+      "body": "爱丽丝派人偶去荒岛试探，大妖精替它们摆好茶杯。回来时多了一只杯子，茶还热着。",
+      "illustration_key": "evt_duo_daiyousei_alice_doll_tea",
+      "speaker_card_id": "daiyousei",
+      "dispatch_crew_ids": [
+        "daiyousei",
+        "alice"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "人偶的茶会：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "人偶的茶会：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

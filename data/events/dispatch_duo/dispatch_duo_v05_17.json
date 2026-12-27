@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_rumia_koakuma_midnight_snack",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "半夜才开的书",
+      "body": "正午搜查漂流书库，小恶魔说食谱要到半夜才肯开口。露米娅遮住天光，书里立刻传出点菜声。",
+      "illustration_key": "evt_duo_rumia_koakuma_midnight_snack",
+      "speaker_card_id": "rumia",
+      "dispatch_crew_ids": [
+        "rumia",
+        "koakuma"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "半夜才开的书：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "半夜才开的书：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_star_flandre_crystal_prism",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "水晶看海",
+      "body": "斯塔借芙兰翅上的水晶分开日光。七道光落在海面，第八道却照出了水下的小窗。",
+      "illustration_key": "evt_duo_star_flandre_crystal_prism",
+      "speaker_card_id": "star_sapphire",
+      "dispatch_crew_ids": [
+        "star_sapphire",
+        "flandre"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "水晶看海：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "水晶看海：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_wriggle_nitori_beetle_mech",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "铁甲虫试跑",
+      "body": "荷取造了只铁甲虫去钻石缝，莉格露派真甲虫带路。回来时两只都背满了亮晶晶的细沙。",
+      "illustration_key": "evt_duo_wriggle_nitori_beetle_mech",
+      "speaker_card_id": "wriggle",
+      "dispatch_crew_ids": [
+        "wriggle",
+        "nitori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "铁甲虫试跑：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "铁甲虫试跑：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_daiyousei_patchouli_herb_bookmark",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "药草书签",
+      "body": "大妖精把岛上采的叶子夹进书页，帕秋莉一翻书就皱起眉。每页都是同一种草，只有气味不同。",
+      "illustration_key": "evt_duo_daiyousei_patchouli_herb_bookmark",
+      "speaker_card_id": "daiyousei",
+      "dispatch_crew_ids": [
+        "daiyousei",
+        "patchouli"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "药草书签：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "药草书签：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_larva_okuu_sun_butterfly",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "逐日的蝶",
+      "body": "空托起小太阳照亮山谷，拉尔瓦的蝶群却全飞向阴影。那边的岩壁后还藏着一片花田。",
+      "illustration_key": "evt_duo_larva_okuu_sun_butterfly",
+      "speaker_card_id": "eternity_larva",
+      "dispatch_crew_ids": [
+        "eternity_larva",
+        "utsuho"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "逐日的蝶：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "逐日的蝶：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

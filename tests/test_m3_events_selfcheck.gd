@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## M3 Step 2a 专项无头自检：双货币底座 + 通用声明式事件引擎 + sim_dt 冻结与输入优先级栈 + P 社事件弹窗 UI。
 ##
 ## 用法：godot --headless --path <项目目录> res://tests/test_m3_events_selfcheck.tscn
@@ -125,7 +126,7 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	var reg: EventCardRegistry = EventCardRegistry.new()
 	_check("成功加载 res://data/events 目录卡包", reg.load_from_file())
 	_check("目录树共加载 218 个主题包且全量正式卡为 319 张",
-		reg.get_loaded_files().size() == 218 and reg.get_card_count() == 319 and reg.get_last_load_errors().is_empty())
+		reg.get_loaded_files().size() == Baseline.count("events_files") and reg.get_card_count() == Baseline.count("events_cards") and reg.get_last_load_errors().is_empty())
 
 	var seen_pools: Dictionary = {}
 	var all_valid: bool = true
@@ -749,20 +750,26 @@ func _test_milestone_priority_and_daily_cap() -> void:
 	_check("Day 1 同天二次调用 try_trigger_day_start 严格被封顶拦截（<= 1）",
 		d1_second.is_empty() and ev_sys.get_auto_popups_today() == 1)
 
-	# Day 2：milestone(min_day=2, priority=100) 压过 day_start
+	# Day 2：主线节点 milestone(min_day=2, priority=100) 必定触发且不消耗当日 day_start 晨间配额
 	var d2_first: Dictionary = ev_sys.try_trigger_day_start({"day": 2})
 	_check("Day 2 优先抽取 milestone 压过 day_start",
 		not d2_first.is_empty() and str(d2_first.get("pool", "")) == EventCardRegistry.POOL_MILESTONE)
 	ev_sys.resolve_option((d2_first["options"][0] as Dictionary)["id"] as StringName)
 
 	var d2_second: Dictionary = ev_sys.try_trigger_day_start({"day": 2})
-	_check("Day 2 同天二次调用 try_trigger_day_start 严格被封顶拦截（<= 1）",
-		d2_second.is_empty() and ev_sys.get_auto_popups_today() == 1)
+	_check("Day 2 主线节点不占晨间位：二次调用正常连播 day_start 且配额记为 1",
+		not d2_second.is_empty() and str(d2_second.get("pool", "")) == EventCardRegistry.POOL_DAY_START and ev_sys.get_auto_popups_today() == 1)
+	ev_sys.close_modal_without_option()
+	var d2_third: Dictionary = ev_sys.try_trigger_day_start({"day": 2})
+	_check("Day 2 主线+晨间均弹出后三次调用严格被封顶拦截（<= 1）",
+		d2_third.is_empty() and ev_sys.get_auto_popups_today() == 1)
 
-	# Day 3：航程不复现，访客里程碑优先
+	# Day 3：航程不复现；频道 A/B 解耦后晨间自动弹窗跳过招募卡并回退 day_start，招募候补进入舷边候船名录
 	var d3_first: Dictionary = ev_sys.try_trigger_day_start({"day": 3})
-	_check("Day 3 航程不重复，访客里程碑优先",
-		not d3_first.is_empty() and d3_first.id != d2_first.id and d3_first.pool == EventCardRegistry.POOL_MILESTONE)
+	_check("Day 3 航程不重复，频道 A 跳过招募卡回退 day_start 且频道 B 有候船名单",
+		not d3_first.is_empty() and d3_first.id != d2_first.id
+		and d3_first.pool == EventCardRegistry.POOL_DAY_START
+		and not ev_sys.get_dockside_candidate_ids({"day": 3}).is_empty())
 	ev_sys.close_modal_without_option()
 	ev_sys.dispose()
 	econ.free()
@@ -1014,21 +1021,26 @@ func _test_real_sandbox_cross_day_auto_popup_and_summary_hud() -> void:
 	if opt_btn != null:
 		opt_btn.pressed.emit()
 	await get_tree().process_frame
+	# 第 28A 棒同步：D2 主线节点关闭后自动延迟连播今日 day_start 卡，关闭连播卡后 sim_dt 恢复 0.5。
+	if ev_sys.is_modal_open() and str(ev_sys.get_active_card().get("pool", "")) == EventCardRegistry.POOL_DAY_START:
+		ev_sys.close_modal_without_option()
+		await get_tree().process_frame
 	_check("点击选项后弹窗关闭、sim_dt 恢复且奉纳玉正确增加",
 		not ev_sys.is_modal_open() and not modal.visible \
 		and is_equal_approx(float(sandbox.call("get_effective_sim_dt", 0.5)), 0.5) \
 		and econ.get_spirit_jade() == jade_before + int(jade_opt.get("jade", 0)) \
 		and hud.get_spirit_jade_text() == "奉纳玉 %d" % econ.get_spirit_jade())
 
-	# Day 2 -> Day 3 白昼：航程不复现，访客事件弹出
+	# Day 2 -> Day 3 白昼：频道 A/B 解耦后航程不复现，晨间自动弹出 day_start 日常卡，招募候补进入频道 B 舷边候船
 	cycle.force_next_phase() # NIGHT
 	cycle.force_next_phase() # SUMMARY
 	cycle.force_next_phase() # Day 3 DAY
 	await get_tree().process_frame
 	var d3_card: Dictionary = ev_sys.get_active_card()
-	_check("Day 3 白昼登船里程碑自动弹出且弹窗可见",
+	_check("Day 3 白昼频道 A 回退 day_start 自动弹出且频道 B 有候船名单",
 		cycle.day_index == 3 and ev_sys.is_modal_open() \
-		and str(d3_card.get("pool", "")) == EventCardRegistry.POOL_MILESTONE and modal.visible)
+		and str(d3_card.get("pool", "")) == EventCardRegistry.POOL_DAY_START \
+		and not ev_sys.get_dockside_candidate_ids({"day": 3}).is_empty() and modal.visible)
 	_check("Day 3 单日自动弹窗计数严格为 1", ev_sys.get_auto_popups_today() == 1)
 	ev_sys.close_modal_without_option()
 	await get_tree().process_frame
@@ -1451,7 +1463,7 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 	crew_reg.load_from_file()
 	modal.bind_crew_registry(crew_reg)
 	var index: Dictionary = modal.rebuild_illustration_index()
-	var valid_layers: Array[String] = ["generic", "weather", "special", "dispatch_duo"]
+	var valid_layers: Array[String] = ["generic", "weather", "special", "dispatch_duo", "recycled", "ship_daily_v05", "sea_encounters_v05"]
 	var explicit_art := ConfigLoader.get_dict(ConfigLoader.load_dict("res://data/art_manifest.json"), "event_illustrations")
 	var all_indexed_art_ok := true
 	for key: String in index:
@@ -1461,8 +1473,8 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 		if (not valid_layers.has(layer) and explicit_art.get(key) != path) or texture == null:
 			printerr("插图分层或加载错误: %s" % path)
 			all_indexed_art_ok = false
-	_check("301 张插图均来自分层目录或显式登记、可加载且零未声明重名",
-		index.size() == 301 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
+	_check("658 张插图均来自分层目录或显式登记、可加载且零未声明重名",
+		index.size() == Baseline.count("manifest_event_illustrations") and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
 
 	var seen_layers: Dictionary = {}
 	var all_art_ok: bool = true
@@ -1482,15 +1494,15 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 			seen_layers["weather"] = true
 		elif ipath.contains("/special/"):
 			seen_layers["special"] = true
-	_check("319 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
+	_check("676 张事件卡全部解析到非空 Texture2D 且覆盖 generic/weather/special 三层",
 		all_art_ok and seen_layers.has("generic") and seen_layers.has("weather") and seen_layers.has("special"))
 	var ref_keys: Array[String] = reg.get_all_referenced_illustration_keys()
 	var declared_keys: Array = explicit_art.keys()
 	declared_keys.sort()
-	_check("get_all_referenced_illustration_keys 同时收集主图与差分并与 301 清单键集合一致",
-		ref_keys.size() == 301 and ref_keys == declared_keys and ref_keys == _sorted_strings(ref_keys))
+	_check("get_all_referenced_illustration_keys 同时收集主图与差分并与 658 清单键集合一致",
+		ref_keys.size() == Baseline.count("manifest_event_illustrations") and ref_keys == declared_keys and ref_keys == _sorted_strings(ref_keys))
 	var gp_declared: Dictionary = ConfigLoader.get_dict(ConfigLoader.load_dict("res://data/art_manifest.json"), "guest_portraits")
-	var gp_ok: bool = gp_declared.size() == 5
+	var gp_ok: bool = gp_declared.size() == Baseline.count("manifest_guest_portraits")
 	for gpk: Variant in gp_declared.keys():
 		var gpp: String = str(gp_declared[gpk])
 		var gpt: Texture2D = ResourceLoader.load(gpp) as Texture2D if ResourceLoader.exists(gpp, "Texture2D") else null
@@ -1563,8 +1575,8 @@ func _test_step3a_ssr_fish_and_meme_synergy() -> void:
 		var cd: Dictionary = c_var as Dictionary
 		if str(cd.get("type", "")) == "min_day":
 			fish_min_day = int((cd.get("params", {}) as Dictionary).get("day", 0))
-	_check("Step3a: salvage_big_fat_fish 权重为 2、unique_per_run=true、min_day=3",
-		int(fish_card.get("weight", 0)) == 2 and bool(fish_card.get("unique_per_run", false)) and fish_min_day == 3)
+	_check("Step3a: salvage_big_fat_fish 权重为 10、unique_per_run=true、min_day=3",
+		int(fish_card.get("weight", 0)) == 10 and bool(fish_card.get("unique_per_run", false)) and fish_min_day == 3)
 
 	# 废料不足时 feed_white_rice 锁定
 	econ.spend_scrap(econ.get_scrap(), ScrapEconomy.REASON_BUILD)
@@ -1918,7 +1930,7 @@ func _test_recruit_cards() -> void:
 			and crew.has_recruited(member) and econ.get_spirit_jade() == 2 - price)
 		tested += 1
 		sandbox.free()
-	_check("二十一位访客逐卡实测", tested == 21)
+	_check("三十五位访客逐卡实测", tested == Baseline.count("crews"))
 
 	var sandbox: Node = _spawn_sandbox()
 	var crew: CrewSystem = sandbox.get("_crew")

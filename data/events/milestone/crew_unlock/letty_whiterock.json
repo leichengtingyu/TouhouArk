@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "milestone_recruit_letty_whiterock",
+      "pool": "milestone",
+      "priority": 80,
+      "weight": 100,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "title": "「哎呀，这船漏得可真厉害……要我帮忙把水冻住吗？」",
+      "body": "海面上飘来一阵细雪，紫发少女裹着白色披肩，踩着薄薄的冰霜从浪尖上走来，语气懒洋洋的：\n「我是蕾蒂·霍瓦特洛克，冬天的妖怪。你们船上的水汽太重啦，再这样下去，木头都要泡软了。让我上船吧——我不喜欢水，但把漏水的地方冻得慢一点，让舱里干爽些，我还是做得到的。」",
+      "illustration_key": "evt_crew_letty_whiterock_arrival",
+      "speaker_card_id": "letty_whiterock",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": {
+            "day": 8
+          }
+        },
+        {
+          "type": "min_deck_cells",
+          "params": {
+            "cells": 20
+          }
+        },
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "letty_whiterock"
+          }
+        },
+        {
+          "type": "flag_not_set",
+          "params": {
+            "flag": "declined_letty_whiterock"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "recruit_letty_whiterock",
+          "label": "请她上船，让冬天替船舱止一止潮气",
+          "effect_hint": "[需空余编制] 奉纳玉 -1 · 废料 -10 · 蕾蒂·霍瓦特洛克登船",
+          "conditions": [
+            {
+              "type": "has_free_crew_slot",
+              "params": {}
+            },
+            {
+              "type": "min_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            },
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 10
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": -1
+              }
+            },
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -10
+              }
+            },
+            {
+              "type": "recruit_crew",
+              "params": {
+                "card_id": "letty_whiterock"
+              }
+            },
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "蕾蒂轻轻呼出一口白气，舱壁上的水珠很快凝成薄霜，渗水的速度肉眼可见地慢了下来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "defer_letty_whiterock",
+          "label": "先给她递上一杯热茶，过几天再说",
+          "effect_hint": "无资源消耗，3 天后可再次造访",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "蕾蒂捧着热茶缩在背风处，说等寒潮再近一些就来。"
+              }
+            }
+          ]
+        },
+        {
+          "id": "decline_letty_whiterock",
+          "label": "婉拒：冬天已经够难熬了，不想再添寒气",
+          "effect_hint": "本局不再造访（无任何资源收益）",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "set_flag",
+              "params": {
+                "flag": "declined_letty_whiterock",
+                "value": true
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "merlin_prismriver",
+      "signature_evolution": {
+        "required_block_id": "merlin_prismriver_trumpet_lamp_1x1",
+        "evolution_name": "高亢号令破浪进行曲",
+        "evolution_summary": "小号喇叭音灯吹响进行曲：危急时抢修 +22% / 舀水 +34%（水位 48% 或濒临倾覆即奏响），所在分舱排水效率由 +8% 提到 +14%。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "crisis_surge",
+            "repair_speed_mult": 1.22,
+            "bail_speed_mult": 1.34,
+            "flood_ratio_threshold": 0.48,
+            "trigger_on_capsize_crisis": true
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "pump_efficiency",
+            "op": "MULT",
+            "value": 0.14
+          }
+        ]
+      }
+    }
+  ]
+}

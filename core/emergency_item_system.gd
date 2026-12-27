@@ -259,6 +259,27 @@ func clear_night_ward() -> void:
 	_ward_active = false
 
 
+## 直接发放成品应急道具（事件芯片 add_emergency_item / 双人探查战术战利品通用，遵守 max_stack 上限，未知 ID 安全告警不崩溃）。
+func add_item(item_id: String, amount: int = 1) -> Dictionary:
+	var clean_id: String = item_id.strip_edges()
+	var def: Dictionary = get_item_def(clean_id)
+	if def.is_empty():
+		push_warning("EmergencyItemSystem: 未知应急道具 ID '%s'，已跳过发放" % clean_id)
+		return {"ok": false, "reason": "未知道具", "item_id": clean_id, "added": 0, "count": 0}
+	var add_n: int = maxi(amount, 1)
+	var cur: int = get_count(clean_id)
+	var max_stack: int = maxi(int(def.get("max_stack", 3)), 1)
+	var next_count: int = mini(cur + add_n, max_stack)
+	var actual_added: int = maxi(next_count - cur, 0)
+	_inventory[clean_id] = next_count
+	var item_name: String = str(def.get("name", clean_id))
+	var msg: String = "已入库：%s ×%d（当前持有 %d 件）" % [item_name, actual_added, get_total_count()] if actual_added > 0 else "%s 已达携带上限" % item_name
+	if actual_added > 0:
+		inventory_changed.emit()
+	item_feedback.emit(msg, actual_added > 0)
+	return {"ok": true, "reason": msg, "item_id": clean_id, "item_name": item_name, "added": actual_added, "count": next_count}
+
+
 ## F1 调试面板用：一键发放全套应急道具（遵守 max_stack 上限）。
 func grant_debug_pack(amount: int = 1) -> void:
 	var add_n: int = maxi(amount, 1)

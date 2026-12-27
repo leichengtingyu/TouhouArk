@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "sunny_milk",
+      "signature_evolution": {
+        "required_block_id": "sunny_milk_prism_lamp_1x1",
+        "evolution_name": "三色虹光折射阵",
+        "evolution_summary": "棱镜折光灯铺开三色虹光：干燥舱室里修补 +32%（24% 水位以下），连修每层 +7%（最多 3 层 / 14 秒），所在分舱排水再 +12%——阳光晒到哪里，哪里就干得快。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "dry_work_bonus",
+            "max_water_pct": 24,
+            "repair_speed_bonus": 0.32
+          },
+          {
+            "type": "repair_streak_haste",
+            "bonus_per_stack": 0.07,
+            "max_stacks": 3,
+            "decay_sec": 14
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "pump_efficiency",
+            "op": "MULT",
+            "value": 0.12
+          }
+        ]
+      }
+    }
+  ]
+}

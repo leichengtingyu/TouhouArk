@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## M2 Step 3a 专项自检：安全区镜头缩放（CameraRig）、双模式视角、鼠标精准拾取与背景防露边。
 ##
 ## 用法：godot --headless --path <项目目录> res://tests/test_m2_step3_selfcheck.tscn
@@ -1042,11 +1043,11 @@ func _test_crew_card_registry_and_virtual_card() -> void:
 		sandbox.free()
 		return
 
-	_check("data/crew/ 成功加载 21 张标准角色卡", registry.get_card_count() == 21)
+	_check("data/crew/ 成功加载 35 张标准角色卡", registry.get_card_count() == Baseline.count("crews"))
 	var default_captain: Dictionary = registry.get_default_captain_card()
 	_check("默认自机卡正确识别为 reimu（非底层硬编码）", default_captain.get("id", &"") == &"reimu")
 	var recruitables: Array[Dictionary] = registry.get_recruitable_companion_cards()
-	_check("可招募角色目录包含 21 张标准同伴卡", recruitables.size() == 21)
+	_check("可招募角色目录包含 35 张标准同伴卡", recruitables.size() == Baseline.count("crews"))
 	_check("初始甲板列数基线为 4", crew.get_initial_deck_columns() == 4 and crew.get_net_expanded_columns() == 0)
 
 	# 动态注入虚构测试卡 test_fairy（零代码改动）

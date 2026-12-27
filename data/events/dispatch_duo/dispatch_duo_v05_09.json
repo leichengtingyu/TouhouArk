@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_rumia_remilia_parasol_shade",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "一把大黑伞",
+      "body": "蕾米莉亚出航忘带阳伞，露米娅主动替她遮光。两人一路走到灯塔里，才发现天还没亮。",
+      "illustration_key": "evt_duo_rumia_remilia_parasol_shade",
+      "speaker_card_id": "rumia",
+      "dispatch_crew_ids": [
+        "rumia",
+        "remilia"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "一把大黑伞：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "一把大黑伞：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_sunny_star_prank_blueprint",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "看不见的暗号",
+      "body": "桑尼把小艇藏进日光，斯塔负责盯着来船。等了半天，斯塔才问，你把我们的信号旗也藏了吧。",
+      "illustration_key": "evt_duo_sunny_star_prank_blueprint",
+      "speaker_card_id": "sunny_milk",
+      "dispatch_crew_ids": [
+        "sunny_milk",
+        "star_sapphire"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "看不见的暗号：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "看不见的暗号：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_wriggle_larva_bug_parade",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "虫群的渡船",
+      "body": "莉格露带着虫群离开涨水的草地，拉尔瓦铺开大叶子。最后一位乘客慢慢爬来，原来是只小小的毛虫。",
+      "illustration_key": "evt_duo_wriggle_larva_bug_parade",
+      "speaker_card_id": "wriggle",
+      "dispatch_crew_ids": [
+        "wriggle",
+        "eternity_larva"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "虫群的渡船：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "虫群的渡船：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_chen_nitori_fish_drone",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "钓猫的机关",
+      "body": "荷取放出会自己找鱼的铁鱼，橙一路追到浅水。铁鱼交回的第一份收获是两只湿透的鞋。",
+      "illustration_key": "evt_duo_chen_nitori_fish_drone",
+      "speaker_card_id": "chen",
+      "dispatch_crew_ids": [
+        "chen",
+        "nitori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "钓猫的机关：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "钓猫的机关：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_larva_marisa_scale_jar",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "瓶里的鳞粉",
+      "body": "魔理沙拿着瓶子追采鳞粉，拉尔瓦却让她先等一等。日光一转，空瓶里显出一条彩色的风向线。",
+      "illustration_key": "evt_duo_larva_marisa_scale_jar",
+      "speaker_card_id": "eternity_larva",
+      "dispatch_crew_ids": [
+        "eternity_larva",
+        "marisa"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "瓶里的鳞粉：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "瓶里的鳞粉：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

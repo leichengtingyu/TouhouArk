@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 
 const GAME := preload("res://scenes/m2_sandbox.tscn")
 const PANEL := &"remote_power_interlock_1x1"
@@ -81,8 +82,8 @@ func _draft() -> void:
 
 func _cards() -> void:
 	var data := crew.synergies
-	check(data.cards.size() == 27 and data.labels.size() == 12, "27 cards")
-	check(data.cards.filter(func(c): return c.match_type == "crew_pair").size() == 15, "15 pairs")
+	check(data.cards.size() == Baseline.count("synergies") and data.labels.size() == Baseline.count("tag"), "47 cards")
+	check(data.cards.filter(func(c): return c.match_type == "crew_pair").size() == Baseline.count("crew_pair"), "24 pairs")
 	var original := {
 		"reimu": [],
 		"marisa": [{"type":"wading_slip_timer","min_water_pct":30,"trigger_sec":3,"stun_sec":0.6,"cooldown_sec":4}],
@@ -239,7 +240,7 @@ func _roster() -> void:
 	for item: Dictionary in crew.synergies.badges:
 		if not bool(item.get("active", false)):
 			previews += 1
-	check(crew.synergies.badges.size() == 22 and previews == 12, "internal previews retained")
+	check(crew.synergies.badges.size() == 26 and previews == 16, "internal previews retained")
 	for id in ids:
 		check(area.encloses(strip.get_card_button(id).get_global_rect()), "contained " + str(id))
 	for region in [area, badges, strip._slots.get_global_rect()]:
@@ -294,7 +295,8 @@ func _fiction() -> void:
 	DirAccess.remove_absolute(path + ".json")
 	crew.import_state({"captain_id":"probe_a"})
 	check(crew.synergies.badges.size() == 1 and _stat(&"crew.move_speed") == 1, "unknown asleep and tag dedup")
-	check(crew.recruit_companion(&"probe_b") and _stat(&"crew.move_speed") == 1.25, "fiction buff")
+	# 第 28A 棒同步：data/synergy_caps.json 对 crew.move_speed (MULT) 羁绊层封顶 +0.10（+0.25 钳位至 1.10）。
+	check(crew.recruit_companion(&"probe_b") and is_equal_approx(_stat(&"crew.move_speed"), 1.10) and crew.synergies.is_stat_capped("crew.move_speed"), "fiction buff")
 	check(_badge("浮冰 2/2") != null and _badge("休眠") == null, "fiction badge")
 	check(crew.dismiss_companion(&"probe_b") and _stat(&"crew.move_speed") == 1, "fiction cleanup")
 

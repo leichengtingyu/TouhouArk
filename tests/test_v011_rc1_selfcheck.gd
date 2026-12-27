@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## v0.1.1-rc1 公开测试前收口综合自检：
 ## 1. 21 角色朝向普查（蕾米莉亚默认朝左数据卡+翻转逻辑）与船长/同伴实测；
 ## 2. 21 角色长名称 UI 全量校验（夜结战报 MVP / 选人界面 / 队员栏 / 招募进化弹窗）；
@@ -86,7 +87,7 @@ func _run() -> void:
 func _test_character_facing() -> void:
 	print("[rc1.1 21 crew facing survey + Remilia flip]")
 	var registry := CrewCardRegistry.new()
-	_check(registry.load_from_file() and registry.get_card_count() == 21, "21 crew cards loaded")
+	_check(registry.load_from_file() and registry.get_card_count() == Baseline.count("crews"), "35 crew cards loaded")
 	var left_expected := 0
 	var fields_ok := true
 	for card: Dictionary in registry.get_all_cards():
@@ -95,13 +96,13 @@ func _test_character_facing() -> void:
 		if not ["left", "right"].has(facing):
 			fields_ok = false
 		var inverted: bool = CrewArtLibrary.card_needs_inverted_flip(card)
-		if id == "remilia":
-			_check(facing == "left" and inverted, "remilia declares sprite_default_facing=left -> inverted flip")
+		if id in ["remilia", "daiyousei"]:
+			_check(facing == "left" and inverted, id + " declares sprite_default_facing=left -> inverted flip")
 			left_expected += 1
 		else:
 			_check(facing == "right" and not inverted, "%s keeps normal right-facing flip logic" % id)
-	_check(fields_ok, "all 21 cards carry explicit sprite_default_facing field")
-	_check(left_expected == 1, "exactly one reversed-default character (remilia) in 21 roster")
+	_check(fields_ok, "all 35 cards carry explicit sprite_default_facing field")
+	_check(left_expected == 2, "two reversed defaults in 35 roster")
 
 	# 同伴实测：remilia 右行 flip_h=true（因原始朝左），左行 flip_h=false；nitori 反之。
 	var game: Node = _spawn_game(5101)
@@ -216,7 +217,7 @@ func _test_long_names() -> void:
 		if lbl.clip_text or lbl.text_overrun_behavior == TextServer.OVERRUN_TRIM_ELLIPSIS or w > btn.custom_minimum_size.x - 8.0:
 			picker_ok = false
 			picker_bad.append("%s(w=%.1f,card=%.1f)" % [lbl.text, w, btn.custom_minimum_size.x])
-	_check(picker_names.size() == 21, "picker renders 21 name labels (got %d)" % picker_names.size())
+	_check(picker_names.size() == Baseline.count("crews"), "picker renders 35 name labels (got %d)" % picker_names.size())
 	for card: Dictionary in all_cards:
 		_check(picker_names.has(str(card.name)), "picker shows full name: " + str(card.name))
 	_check(picker_ok, "all 21 picker names fit without clipping %s" % str(picker_bad.slice(0, 4)))
@@ -720,7 +721,7 @@ func _scan_player_texts(scope: String, texts: PackedStringArray) -> int:
 func _test_player_text_and_reimu_copy() -> void:
 	print("[rc1.9 player-facing text leak scan + Reimu three-surface copy]")
 	var registry := CrewCardRegistry.new()
-	_check(registry.load_from_file() and registry.get_card_count() == 21, "21 crew cards loaded for text scan")
+	_check(registry.load_from_file() and registry.get_card_count() == Baseline.count("crews"), "35 crew cards loaded for text scan")
 	var game: Node = _spawn_game(5901, true, &"marisa")
 	var crew: CrewSystem = game.get("_crew") as CrewSystem
 	var hud: SandboxHud = game.get("_hud") as SandboxHud
@@ -745,7 +746,7 @@ func _test_player_text_and_reimu_copy() -> void:
 
 	# 27 张羁绊：名称、档位摘要、数值修饰器与悬停生成行。
 	var synergy_sys := SynergySystem.new()
-	_check(synergy_sys.load_cards() and synergy_sys.cards.size() == 27, "27 synergy cards loaded for text scan")
+	_check(synergy_sys.load_cards() and synergy_sys.cards.size() == Baseline.count("synergies"), "47 synergy cards loaded for text scan")
 	var synergy_texts := PackedStringArray()
 	for card: Dictionary in synergy_sys.cards:
 		synergy_texts.append(str(card.get("name", "")))
@@ -796,7 +797,7 @@ func _test_player_text_and_reimu_copy() -> void:
 	var ev_reg := EventCardRegistry.new()
 	var ev_ok: bool = ev_reg.load_from_file()
 	# 25d 授权同步：合入 25a/25c 后事件卡总数 319。
-	_check(ev_ok and ev_reg.get_card_count() == 319, "319 event cards loaded for text scan (got %d)" % ev_reg.get_card_count())
+	_check(ev_ok and ev_reg.get_card_count() == Baseline.count("events_cards"), "676 event cards loaded for text scan (got %d)" % ev_reg.get_card_count())
 	var event_texts := PackedStringArray()
 	var event_cards: Array[Dictionary] = ev_reg.get_all_cards()
 	for card: Dictionary in event_cards:
@@ -1137,4 +1138,3 @@ func _test_build_cap_state_and_power_hover_dedupe() -> void:
 		print("    - " + line)
 	print("  breaker hover body: " + breaker_body.replace("\n", " | "))
 	game.free()
-

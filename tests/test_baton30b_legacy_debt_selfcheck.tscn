@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_baton30b_legacy_debt_selfcheck.gd" id="1_script"]
+
+[node name="TestBaton30bLegacyDebtSelfcheck" type="Node"]
+script = ExtResource("1_script")

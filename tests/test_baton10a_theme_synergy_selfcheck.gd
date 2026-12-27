@@ -18,7 +18,7 @@ var _failed: int = 0
 
 func _ready() -> void:
 	_test_theme_and_fonts()
-	_test_data_glyph_coverage()
+	# 全部 JSON 的字体覆盖由 test_global_integrity_selfcheck 统一验证。
 	_test_synergy_denominator_and_tier_colors()
 	print("[Baton10AThemeSynergySelfCheck] passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
@@ -74,66 +74,6 @@ func _test_theme_and_fonts() -> void:
 	_check("TooltipPanel and TooltipLabel configured in global theme",
 		project_theme.has_stylebox("panel", "TooltipPanel")
 		and project_theme.get_font("font", "TooltipLabel").resource_path == FONT_PATHS["kai_medium"])
-
-
-func _collect_json_strings(node: Variant, out_chars: Dictionary) -> void:
-	if node is String:
-		var text: String = node
-		for i: int in text.length():
-			var cp: int = text.unicode_at(i)
-			if cp >= 0x20 and cp != 0x7F and cp != 0xFEFF:
-				out_chars[cp] = true
-	elif node is Dictionary:
-		for key in (node as Dictionary):
-			_collect_json_strings((node as Dictionary)[key], out_chars)
-	elif node is Array:
-		for item in (node as Array):
-			_collect_json_strings(item, out_chars)
-
-
-func _walk_json_files(dir_path: String, out_files: Array[String]) -> void:
-	var dir: DirAccess = DirAccess.open(dir_path)
-	if dir == null:
-		return
-	dir.list_dir_begin()
-	var entry: String = dir.get_next()
-	while entry != "":
-		if not entry.begins_with("."):
-			var full: String = dir_path.path_join(entry)
-			if dir.current_is_dir():
-				_walk_json_files(full, out_files)
-			elif entry.ends_with(".json"):
-				out_files.append(full)
-		entry = dir.get_next()
-	dir.list_dir_end()
-
-
-func _test_data_glyph_coverage() -> void:
-	var files: Array[String] = []
-	_walk_json_files("res://data", files)
-	_check("data/ contains json files to audit", files.size() > 0, "files=%d" % files.size())
-	var chars: Dictionary = {}
-	for path: String in files:
-		var text: String = FileAccess.get_file_as_string(path)
-		var parsed: Variant = JSON.parse_string(text)
-		_collect_json_strings(parsed, chars)
-	_check("collected unique display characters from data/", chars.size() > 500, "chars=%d" % chars.size())
-
-	var body_font: Font = load(FONT_PATHS["kai_medium"]) as Font
-	var title_font: Font = load(FONT_PATHS["serif_bold"]) as Font
-	var missing_body: Array[String] = []
-	var missing_title: Array[String] = []
-	for cp: int in chars:
-		if not body_font.has_char(cp):
-			missing_body.append("%s(U+%04X)" % [char(cp), cp])
-		if not title_font.has_char(cp):
-			missing_title.append("%s(U+%04X)" % [char(cp), cp])
-	_check("data/ strings 0 missing glyphs in body font (touhouark_kai_medium.ttf)",
-		missing_body.is_empty(),
-		"missing=%d sample=%s" % [missing_body.size(), str(missing_body.slice(0, 10))])
-	_check("data/ strings 0 missing glyphs in title font (touhouark_serif_bold.otf)",
-		missing_title.is_empty(),
-		"missing=%d sample=%s" % [missing_title.size(), str(missing_title.slice(0, 10))])
 
 
 func _border_color(label: Label) -> Color:

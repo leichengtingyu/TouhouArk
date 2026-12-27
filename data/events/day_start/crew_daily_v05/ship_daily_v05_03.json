@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "ship_lunasa_satori_remilia_rainy_tea",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "雨下的茶桌",
+      "body": "露娜萨、觉、蕾米三位中两位在船便能张罗茶桌，另一位若在附近也可来坐坐。屋外雨声不断，茶桌旁却难得安静。",
+      "illustration_key": "evt_ship_lunasa_satori_remilia_rainy_tea",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["lunasa_prismriver", "satori", "remilia"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收旧茶盘",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "趁静检查水管",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固避雨桌",
+          "effect_hint": "废料 -8；今夜跳闸门槛 +16%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 16, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_lyrica_koishi_flandre_hammock_jam",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "吊床上的曲子",
+      "body": "莉莉卡、恋、芙兰只要两位在船便可把吊床腾出来，另一位若刚好来访也能加入。摇晃的绳和乱跳的音符一起惹出笑声。",
+      "illustration_key": "evt_ship_lyrica_koishi_flandre_hammock_jam",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["lyrica_prismriver", "koishi", "flandre"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好闲绳",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "重新系牢床绳",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固床架",
+          "effect_hint": "船体等级 T2；废料 -6；今夜修补耗时 -0.5 秒；今夜泵效 +12%",
+          "conditions": [{"type": "min_hull_tier", "params": {"tier": 2}}, {"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_mystia_lily_luna_morning_chorus",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "晨唱",
+      "body": "米斯蒂娅、莉莉白、露娜三位中两位在船可先开口，另一位若碰巧来访也能同唱。晨唱声刚好遮住了修船的响动。",
+      "illustration_key": "evt_ship_mystia_lily_luna_morning_chorus",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["mystia", "lily_white", "luna_child"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好废木",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "让修理依节拍进行",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修整甲板一角",
+          "effect_hint": "废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_rumia_seija_chen_upside_down_mess",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "倒着摆的东西",
+      "body": "露米娅、正邪、橙中的两位在船即可整理杂物，第三位若正好路过也能帮忙。那些倒着放的箱子看着可笑，却真能堵住路。",
+      "illustration_key": "evt_ship_rumia_seija_chen_upside_down_mess",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["rumia", "seija", "chen"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收空箱",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "重新标清上下",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "重做储物架",
+          "effect_hint": "废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_star_reisen_tewi_radar_prank",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "望远的游戏",
+      "body": "斯塔、铃仙、帝中的两位先试着分辨远处的动静，第三位若在停靠时来访也可出题。游戏归游戏，值班记录可不能作假。",
+      "illustration_key": "evt_ship_star_reisen_tewi_radar_prank",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["star_sapphire", "reisen", "tewi"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "归拢旧纸",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "校对信号",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "准备备用灯",
+          "effect_hint": "废料 -4；今夜跳闸门槛 +16%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 4}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -4}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 16, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

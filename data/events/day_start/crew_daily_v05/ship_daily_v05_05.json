@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "ship_chen_sakuya_fish_market",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "鱼市账本",
+      "body": "咲夜按份分鱼，橙总能从箱角找到漏掉的一条。两人把船上的存货写成清单。",
+      "illustration_key": "evt_ship_chen_sakuya_fish_market",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "chen"}}, {"type": "crew_onboard", "params": {"card_id": "sakuya"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起空箱",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "按份整理食仓",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修理储藏架",
+          "effect_hint": "废料 -4；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 4}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -4}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_daiyousei_lily_larva_rainbow_deck",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 42,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "彩色甲板",
+      "body": "大妖精、莉莉白、拉尔瓦把花与彩带铺到甲板边。三位妖精笑得开心，不过航行的路仍要腾出来。",
+      "illustration_key": "evt_ship_daiyousei_lily_larva_rainbow_deck",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "daiyousei"}}, {"type": "crew_onboard", "params": {"card_id": "lily_white"}}, {"type": "crew_onboard", "params": {"card_id": "eternity_larva"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好余带",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "整理索道",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固花栏",
+          "effect_hint": "船体等级 T2；废料 -8；今夜修补耗时 -0.5 秒；今夜泵效 +12%",
+          "conditions": [{"type": "min_hull_tier", "params": {"tier": 2}}, {"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_daiyousei_orin_deck_lanterns",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "夜灯保养",
+      "body": "大妖精扶住灯杆，阿燐清点旧灯。两人把常走的甲板边照得亮亮的。",
+      "illustration_key": "evt_ship_daiyousei_orin_deck_lanterns",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "daiyousei"}}, {"type": "crew_onboard", "params": {"card_id": "orin"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "拆下旧灯架",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "排查跳闸隐患",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "换好备用保险丝",
+          "effect_hint": "废料 -12；铜芯保险丝 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "copper_fuse", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_daiyousei_reimu_broom_help",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "扫帚帮忙",
+      "body": "灵梦扫着甲板，大妖精帮忙移开水桶。两人正好发现木板边藏着一处松动的接头。",
+      "illustration_key": "evt_ship_daiyousei_reimu_broom_help",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "daiyousei"}}, {"type": "crew_onboard", "params": {"card_id": "reimu"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收集废木",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习快速修补",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修好接头",
+          "effect_hint": "废料 -8；船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_daiyousei_rumia_hair_ribbon",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "红色发带",
+      "body": "大妖精替露米娅整理松开的红带，两人也顺手重新系好舷边的旧绳。",
+      "illustration_key": "evt_ship_daiyousei_rumia_hair_ribbon",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "daiyousei"}}, {"type": "crew_onboard", "params": {"card_id": "rumia"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收短绳",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "检查绳结",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固栏杆",
+          "effect_hint": "废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

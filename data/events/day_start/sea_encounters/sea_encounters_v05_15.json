@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_lyrica_floating_synth_buoy",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "浮标合成电音",
+      "body": "莉莉卡把便携键盘架在摇晃的航标浮台上，每按一个和弦就激起一串彩色水柱，热情招呼我们用船钟给她打拍子。",
+      "illustration_key": "evt_sea_lyrica_floating_synth_buoy",
+      "speaker_card_id": "lyrica_prismriver",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lyrica_prismriver"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "顺手捡走被音浪拍来的铁片",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "依着轻快节拍提升抢修节奏",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顶着过载噪音借来她的高能零件",
+          "effect_hint": "废料 +13，今夜跳闸门槛 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_merlin_golden_wave_trumpet",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "金浪号角破潮",
+      "body": "连环巨浪卷起白沫压向舷窗，梅露兰深吸一口气吹响金色小号，洪亮号声竟硬生生在浪墙上振开一道金色缺口。",
+      "illustration_key": "evt_sea_merlin_golden_wave_trumpet",
+      "speaker_card_id": "merlin_prismriver",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "merlin_prismriver"}}, {"type": "forecast_has_chip", "params": {"chip_type": "periodic_hazard_burst"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起浪退后留在舷边的浮料",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "趁浪势一顿抢先加固窗框",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出料换取一枚应急镇浪护符",
+          "effect_hint": "废料 -13，镇浪御守符 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 13}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -13}}, {"type": "add_emergency_item", "params": {"item_id": "wave_ward_talisman", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_mystia_foggy_boat_song",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "迷雾夜莺船歌",
+      "body": "白雾锁住四周海面，不见天星也不见灯塔，唯独米斯蒂娅的清亮船歌在雾里盘旋，为迷失方向的我们引出一条安全水路。",
+      "illustration_key": "evt_sea_mystia_foggy_boat_song",
+      "speaker_card_id": "mystia",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "mystia"}}, {"type": "forecast_has_chip", "params": {"chip_type": "crew_vision_limit"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "顺歌声捞回雾中卡住的木箱",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "照歌声距离稳住值班配合",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料请她稳固一处关键窗框",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_rumia_dark_sphere_drift",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 30,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "黑球漂流小憩",
+      "body": "一团圆滚滚的漆黑球体随浪打转，里面传来露米娅含糊的哈欠声。她伸出小手挥了两下，问我们船上有没有热乎点心。",
+      "illustration_key": "evt_sea_rumia_dark_sphere_drift",
+      "speaker_card_id": "rumia",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "rumia"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起黑球旁擦过的小木片",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "绕开阴影顺便检点船舷灯具",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "摸黑探入阴影边缘掏出沉铁",
+          "effect_hint": "废料 +14，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_star_starlight_radar",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "星光雷达测影",
+      "body": "斯塔闭目悬浮在半空感应远近灵压，随后伸手连续点向三个方向，准确报出了隐藏在暗涌里的漂流货与暗礁位置。",
+      "illustration_key": "evt_sea_star_starlight_radar",
+      "speaker_card_id": "star_sapphire",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "star_sapphire"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "按她所指拾起最近的货板",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "避开暗礁方向减轻今夜进水",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顺着最危险标记强捞沉重箱",
+          "effect_hint": "废料 +15，今夜进水速率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 15}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.1, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

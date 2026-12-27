@@ -1,0 +1,56 @@
+{
+  "id": "tag_perfect_cherry_blossom",
+  "name": "东方妖妖梦",
+  "match_type": "tag",
+  "tag": "perfect_cherry_blossom",
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "船体耐久损耗 −3% · 黎明排水 +3 个百分点",
+      "modifiers": [
+        {
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.03
+        },
+        {
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.03
+        }
+      ]
+    },
+    {
+      "count": 3,
+      "summary": "船体耐久损耗 −6% · 黎明排水 +5 个百分点",
+      "modifiers": [
+        {
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.06
+        },
+        {
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.05
+        }
+      ]
+    },
+    {
+      "count": 4,
+      "summary": "船体耐久损耗 −9% · 黎明排水 +8 个百分点",
+      "modifiers": [
+        {
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.09
+        },
+        {
+          "stat_key": "dawn_drain_ratio",
+          "op": "ADD",
+          "value": 0.08
+        }
+      ]
+    }
+  ]
+}

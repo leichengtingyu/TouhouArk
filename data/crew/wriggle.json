@@ -1,0 +1,50 @@
+{
+  "id": "wriggle",
+  "name": "莉格露·奈特巴格",
+  "short_tag": "莉",
+  "title": "宵夜的虫之妖怪",
+  "role_summary": "虫群补漏·萤火守夜",
+  "tags": [
+    "night",
+    "baka_squad"
+  ],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#638C7A",
+    "accent": "#902E29"
+  },
+  "art_key": "wriggle",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.08,
+    "repair_rate_mult": 1.16,
+    "bail_rate_mult": 0.92,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 18,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "compartment_stat_aura",
+      "target": "flood",
+      "stat_key": "leak_inflow_rate",
+      "op": "MULT",
+      "value": -0.1
+    },
+    {
+      "type": "repair_streak_haste",
+      "bonus_per_stack": 0.05,
+      "max_stacks": 3,
+      "decay_sec": 14
+    }
+  ],
+  "playable_captain": true,
+  "sprite_default_facing": "right"
+}

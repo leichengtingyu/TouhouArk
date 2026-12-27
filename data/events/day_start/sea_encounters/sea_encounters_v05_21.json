@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_enc_mystia_lantern_skiff",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "提灯雀舟轻啼",
+      "body": "米斯蒂娅的独木小舟挂满橘红纸灯，暖光照着水面泛起金鳞，她挥动小翅膀哼着轻快调子邀我们靠边避风。",
+      "illustration_key": "evt_enc_mystia_lantern_skiff",
+      "speaker_card_id": "mystia",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "mystia"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收走旧灯笼架上的铜丝",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借着暖光修整手边的抢修具",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "趁夜色静好冒险打捞外侧箱",
+          "effect_hint": "废料 +13，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_mystia_marisa_nitori_night_market_boat",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 37,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "海上夜市三摊主",
+      "body": "一只宽扁大木船被挂满彩灯：米斯蒂娅卖烤串，魔理沙摆杂货摊，荷取推销神奇小工具，整片海域顿时热闹得像庙会。",
+      "illustration_key": "evt_enc_mystia_marisa_nitori_night_market_boat",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "mystia"}}, {"type": "crew_not_onboard", "params": {"card_id": "marisa"}}, {"type": "crew_not_onboard", "params": {"card_id": "nitori"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "逛一圈捡走摊位边的废木条",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "向荷取请教一招稳压小窍门",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "掏出废料采购一套夜航稳灯具",
+          "effect_hint": "废料 -11，今夜跳闸门槛 +12%，今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 11}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -11}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 12, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_nitori_kappa_sub",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "小号黄瓜潜艇",
+      "body": "一条胖乎乎的迷你潜水艇吐着泡泡浮上水面，荷取从圆形舱盖探出半个脑袋，手里举着黄瓜和小螺丝刀热情推销。",
+      "illustration_key": "evt_enc_nitori_kappa_sub",
+      "speaker_card_id": "nitori",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "nitori"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收下她换出来的旧橡胶密封圈",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "跟着她的手势提高今夜泵效",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料购入一具简易稳压阀",
+          "effect_hint": "废料 -10，今夜泵效 +12%，今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_okuu_sanae_solar_waterspout",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 36,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "烈阳水龙卷阵",
+      "body": "海面上骤然卷起一道冲天水龙卷，早苗急忙摇动御币引开涡流，阿空却兴冲冲举起核棒给水柱镶上一圈炽烈金边。",
+      "illustration_key": "evt_enc_okuu_sanae_solar_waterspout",
+      "speaker_card_id": "utsuho",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "utsuho"}}, {"type": "crew_not_onboard", "params": {"card_id": "sanae"}}, {"type": "forecast_has_chip", "params": {"chip_type": "periodic_hazard_burst"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起水柱甩回船侧的漂木",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "借她们牵制涡流趁机加固舱壁",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒着多点齐袭险象打捞卷起货",
+          "effect_hint": "废料 +17，今夜进水速率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 17}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_patchouli_alice_floating_library",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "袖珍书阁漂浮",
+      "body": "两排迷你书架被绳索捆在宽筏上随波晃动，帕秋莉稳坐软垫读卷，爱丽丝指挥小人偶替受潮书角逐页扇风。",
+      "illustration_key": "evt_enc_patchouli_alice_floating_library",
+      "speaker_card_id": "patchouli",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "patchouli"}}, {"type": "crew_not_onboard", "params": {"card_id": "alice"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "接住筏边滑落的金属书角",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "抄录一页防潮诀窍降低进水",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顶着晃浪把落水书箱搬回甲板",
+          "effect_hint": "废料 +14，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

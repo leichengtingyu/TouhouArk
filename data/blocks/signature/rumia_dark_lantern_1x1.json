@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "rumia_dark_lantern_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "嘿嘿，天黑下来才看得清电路哪儿在闪嘛。这盏灯挂这儿，跳闸就别想吓到我们了。",
+      "name": "宵暗遮光提灯",
+      "display_name": "宵暗遮光提灯",
+      "short_name": "宵暗灯",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "rumia_dark_lantern_1x1",
+      "speed_multiplier": 1,
+      "color": "#A83D2E",
+      "description": "所在分舱跳闸阈值 +12 个百分点（需露米娅在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "rumia",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "power_trip_threshold_pct",
+          "op": "ADD",
+          "value": 12
+        }
+      ],
+      "note": "露米娅的宵暗遮光提灯：圆形和纸提灯被黑色破边斗篷布半掩，顶部系一枚朱红大蝴蝶结，灯缝中透出一道暖金光；深色漆木圆座带短脚，底座贴地，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。"
+    }
+  ]
+}

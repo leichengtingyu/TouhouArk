@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## M3 Step 3b 专项无头自检：域级贴图索引 + 建造栏双页签 + 6 件特殊家具 + 3 名新同伴与 4 枚通用词条芯片。
 ##
 ## 用法：godot --headless --path <项目目录> res://tests/test_m3_domain_content_selfcheck.tscn
@@ -140,7 +141,7 @@ func _test_domain_crew_poses(lib: CrewArtLibrary) -> void:
 			_check("域级船员姿势 %s 解析并显示原图" % key,
 				lib.has_entry(key) and actor.is_art_shown() and actor.get_art_pose_key() == key)
 		actor.free()
-	_check("船员目录的十八套域级立绘均已检验", loaded and checked == 18)
+	_check("船员目录的三十二套域级立绘均已检验", loaded and checked == 32)
 
 
 # —— 2. 建造栏双页签、图标/Tooltip、暖金提示点与防点击失效守卫 ——
@@ -298,7 +299,7 @@ func _test_crew_migration_recruitment_and_full_strip() -> void:
 
 	var reg: CrewCardRegistry = CrewCardRegistry.new()
 	_check("CrewCardRegistry 从 res://data/crew 加载 21 张角色卡且零错误",
-		reg.load_from_file() and reg.get_loaded_files().size() == 21 and reg.get_card_count() == 21 and reg.get_last_load_errors().is_empty())
+		reg.load_from_file() and reg.get_loaded_files().size() == Baseline.count("crews") and reg.get_card_count() == Baseline.count("crews") and reg.get_last_load_errors().is_empty())
 
 	var sandbox: Node = _spawn_sandbox()
 	if sandbox == null:

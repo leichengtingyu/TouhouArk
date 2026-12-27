@@ -1,18 +1,10 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 24.5 棒专项自检：3F 开楼板梯子根治 × 立体高阁红利 × 前景浓雾/灵潮/灾难压强重塑。
 
 const SANDBOX: PackedScene = preload("res://scenes/m2_sandbox.tscn")
 const WeatherAtmoScript = preload("res://scenes/weather_atmosphere_overlay.gd")
-const UNTOUCHED_FROZEN_SHA: Dictionary = {
-	# 25d 授权同步：同步 25b 解冻更新的 artwork_cards.json 与 art_gallery_store.gd SHA-256。
-	"data/artworks/artwork_cards.json": "69eb2802f0f816151e6e7339788a0c8a4563addfd7fc366af32eaf8919300477",
-	"data/artworks/artwork_spatial_rules.json": "b660109e48821b8d3d65ec5d51b7b640edd776040876af0a22848bf1e08ccc0b",
-	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-	"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
-	"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
-	"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
+var UNTOUCHED_FROZEN_SHA: Dictionary = Baseline.hashes()
 
 var _passed: int = 0
 var _failed: int = 0

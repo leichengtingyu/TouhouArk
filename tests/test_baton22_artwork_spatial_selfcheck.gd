@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 22 棒专项自检：名作×船舱空间联动、展厅受淹暂失迟滞、空间/共鸣隔离、持久隔离与 UI/字体清欠。
 ## 契约六组原 100 例保留并补强，另增 E11/U21/U22/U23/U24/U25/U26 共 107 例。
 
@@ -1162,7 +1163,7 @@ func _run_s_group() -> void:
 	# S01 99 卡全分类解析
 	_run_case("S01", func() -> void:
 		# 25d 授权同步：合入 25b 后注册表恰好 133 卡。
-		_expect(_registry.get_card_count() == 133 and _registry.get_all_ids().size() == 133, "S01 注册表恰好 133 卡")
+		_expect(_registry.get_card_count() == Baseline.count("artworks") and _registry.get_all_ids().size() == Baseline.count("artworks"), "S01 注册表恰好 133 卡")
 		var ok_all: bool = true
 		for cid: StringName in _registry.get_all_ids():
 			var card: Dictionary = _registry.get_card(cid)
@@ -2985,7 +2986,7 @@ func _run_u_group() -> void:
 	get_window().size = Vector2i(1280, 720)
 	await get_tree().process_frame
 
-	# U19 全仓四字库 0 缺字（FontFile.load_dynamic_font 直读原始字体，扫描全部 JSON + 生产 GD 字符串字面量）
+	# U19 四字库直读加载
 	_run_case("U19", func() -> void:
 		var font_names: Array[String] = ["touhouark_kai_medium.ttf", "touhouark_serif_regular.otf", "touhouark_serif_semibold.otf", "touhouark_serif_bold.otf"]
 		var fonts: Array[FontFile] = []
@@ -2994,39 +2995,7 @@ func _run_u_group() -> void:
 			var err: int = ff.load_dynamic_font(ProjectSettings.globalize_path("res://assets/fonts/" + fn))
 			_expect(err == OK, "U19 字体加载成功 %s" % fn)
 			fonts.append(ff)
-		var chars: Dictionary = {}
-		var json_files: Array[String] = []
-		_collect_files("res://data", ".json", json_files)
-		for p: String in json_files:
-			var txt: String = FileAccess.get_file_as_string(p)
-			for i: int in range(txt.length()):
-				var code: int = txt.unicode_at(i)
-				if code >= 32 and code != 127:
-					chars[code] = true
-		var gd_files: Array[String] = []
-		for dir_p: String in ["res://core", "res://scenes", "res://entities"]:
-			_collect_files(dir_p, ".gd", gd_files)
-		for p: String in gd_files:
-			var lits: Array[String] = _extract_gd_literals(FileAccess.get_file_as_string(p))
-			for s: String in lits:
-				for i: int in range(s.length()):
-					var code: int = s.unicode_at(i)
-					if code >= 32 and code != 127:
-						chars[code] = true
-		var missing_report: Dictionary = {}
-		var all_clean: bool = true
-		for fi: int in range(fonts.size()):
-			var miss: Array[String] = []
-			for code_var: Variant in chars.keys():
-				var c: int = int(code_var)
-				if not fonts[fi].has_char(c):
-					miss.append(String.chr(c))
-			miss.sort()
-			missing_report[font_names[fi]] = miss
-			if not miss.is_empty():
-				all_clean = false
-		print("B22_FONT_SCAN chars=%d missing=%s" % [chars.size(), JSON.stringify(missing_report)])
-		_expect(all_clean, "U19 四套字体全仓生产字面量与 JSON 缺字集合全部为 []: %s" % JSON.stringify(missing_report))
+		# 全仓字形覆盖由 test_global_integrity_selfcheck 统一验证。
 	)
 
 	# U20 清欠文案已生效且指定 UI 文件字符串字面量不含 11 个禁用缺字
@@ -3521,23 +3490,6 @@ func modal_cleanup(g: Node, ledger: Control) -> void:
 		if ledger != null:
 			ledger.call("set_expanded", false)
 		_free_sandbox(g)
-
-
-func _collect_files(dir_path: String, suffix: String, out: Array[String]) -> void:
-	var d: DirAccess = DirAccess.open(dir_path)
-	if d == null:
-		return
-	d.list_dir_begin()
-	var entry: String = d.get_next()
-	while entry != "":
-		if entry != "." and entry != ".." and not entry.begins_with("."):
-			var full: String = dir_path.path_join(entry)
-			if d.current_is_dir():
-				_collect_files(full, suffix, out)
-			elif entry.ends_with(suffix):
-				out.append(full)
-		entry = d.get_next()
-	d.list_dir_end()
 
 
 func _extract_gd_literals(text: String) -> Array[String]:

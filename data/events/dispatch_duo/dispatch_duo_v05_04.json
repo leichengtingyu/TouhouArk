@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_luna_sakuya_coffee_heist",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "消失的苦味",
+      "body": "露娜消去杯子碰响的声音，想偷喝外勤用的苦茶。咲夜早在停住的时间里给她换成了牛奶。",
+      "illustration_key": "evt_duo_luna_sakuya_coffee_heist",
+      "speaker_card_id": "luna_child",
+      "dispatch_crew_ids": [
+        "luna_child",
+        "sakuya"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "消失的苦味：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "消失的苦味：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lunasa_youmu_melancholy_slice",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "斩不断的低音",
+      "body": "露娜萨朝雾里拉出长音，妖梦挥刀斩开回声。远处还有一声没断，那边藏着一面石壁。",
+      "illustration_key": "evt_duo_lunasa_youmu_melancholy_slice",
+      "speaker_card_id": "lunasa_prismriver",
+      "dispatch_crew_ids": [
+        "lunasa_prismriver",
+        "youmu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "斩不断的低音：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "斩不断的低音：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lyrica_seija_upside_down_duet",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "反着弹的路标",
+      "body": "莉莉卡拾到一页泡过水的曲谱。正邪把它倒过来，黑点恰好排成了附近几座小岛。",
+      "illustration_key": "evt_duo_lyrica_seija_upside_down_duet",
+      "speaker_card_id": "lyrica_prismriver",
+      "dispatch_crew_ids": [
+        "lyrica_prismriver",
+        "seija"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "反着弹的路标：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "反着弹的路标：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_merlin_flandre_manic_jam",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "少一个拍子",
+      "body": "梅露兰对着废塔吹响小号，芙兰跟着拍手。最后一拍塔顶没响，她收住了手，里面有人。",
+      "illustration_key": "evt_duo_merlin_flandre_manic_jam",
+      "speaker_card_id": "merlin_prismriver",
+      "dispatch_crew_ids": [
+        "merlin_prismriver",
+        "flandre"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "少一个拍子：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "少一个拍子：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_rumia_mystia_midnight_grill",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "白天的夜市",
+      "body": "露米娅张开黑暗，米斯蒂娅在探路艇上点起烤鱼的火。才过正午，夜里才开的水上市集竟亮了灯。",
+      "illustration_key": "evt_duo_rumia_mystia_midnight_grill",
+      "speaker_card_id": "rumia",
+      "dispatch_crew_ids": [
+        "rumia",
+        "mystia"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "白天的夜市：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "白天的夜市：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

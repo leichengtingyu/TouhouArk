@@ -122,7 +122,7 @@
         {
           "id": "reisen_reads_the_omikuji",
           "label": "让铃仙用兔符占一卦",
-          "effect_hint": "灵玉 +3",
+          "effect_hint": "奉纳玉 +3",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -135,7 +135,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "铃仙用兔符占了一卦：卦象转好，灵玉 +3"
+                "message": "铃仙用兔符占了一卦：卦象转好，奉纳玉 +3"
               }
             }
           ]

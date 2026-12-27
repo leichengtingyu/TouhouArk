@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_aesthetic_letty_lily_star_seasons",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "星辉四季潮",
+      "body": "寒雪与樱瓣在水面交错打旋，蕾蒂按着霜浪，莉莉白追逐早风，斯塔举起星盘报出潮汐转折的刻痕。",
+      "illustration_key": "evt_sea_aesthetic_letty_lily_star_seasons",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "letty_whiterock"}}, {"type": "crew_not_onboard", "params": {"card_id": "lily_white"}}, {"type": "crew_not_onboard", "params": {"card_id": "star_sapphire"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起浮在分界线上的木板",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "按星盘校准今夜排水节拍",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出料换取寒暖两用的备包",
+          "effect_hint": "废料 -13，今夜泵效 +12%，今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 13}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_marisa_alice_starlight_voyage",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "星海双影渡",
+      "body": "两道星芒掠过桅杆顶，魔理沙驾着扫帚曳出银尾，爱丽丝放出一队提灯人偶，沿着浪脊为我们标记暗流。",
+      "illustration_key": "evt_sea_aesthetic_marisa_alice_starlight_voyage",
+      "speaker_card_id": "marisa",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "marisa"}}, {"type": "crew_not_onboard", "params": {"card_id": "alice"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起人偶遗落的铜件",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "记下人偶引路的避险节拍",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顶着魔力乱流拖回星屑箱",
+          "effect_hint": "废料 +14，今夜跳闸门槛 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -10, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_patchouli_koakuma_candle_barge",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "烛影书舟行",
+      "body": "一叶驳船点满防风蜡烛缓缓擦舷，帕秋莉护住防潮古卷，小恶魔忙着将渗水的书匣挪向高处。",
+      "illustration_key": "evt_sea_aesthetic_patchouli_koakuma_candle_barge",
+      "speaker_card_id": "patchouli",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "patchouli"}}, {"type": "crew_not_onboard", "params": {"card_id": "koakuma"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收下她俩换下来的蜡封木箱",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "讨教防潮封线的手法",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "付料借抄防水咒文并补船舷",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_reimu_sanae_dawn_shrine",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "晓色双社舟",
+      "body": "破晓金雾中两座浮木鸟居并肩漂过，灵梦与早苗各自摇动御币，风声里一时分不清是博丽的铃还是守矢的祝词。",
+      "illustration_key": "evt_sea_aesthetic_reimu_sanae_dawn_shrine",
+      "speaker_card_id": "reimu",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reimu"}}, {"type": "crew_not_onboard", "params": {"card_id": "sanae"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "接过顺流漂来的香火铜片",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "请两位稳住船首电路与气场",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "备下厚礼求得一枚镇浪护符",
+          "effect_hint": "废料 -13，镇浪御守符 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 13}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -13}}, {"type": "add_emergency_item", "params": {"item_id": "wave_ward_talisman", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_reisen_tewi_silver_moon",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "银月兔影船",
+      "body": "碎银般的月波上，铃仙正端着药钵稳住船身，因幡帝却趴在船头数浪花里闪烁的幸运气泡，一高一低晃出双影。",
+      "illustration_key": "evt_sea_aesthetic_reisen_tewi_silver_moon",
+      "speaker_card_id": "reisen",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reisen"}}, {"type": "crew_not_onboard", "params": {"card_id": "tewi"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "顺手捞起她俩抛下的空木桶",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "依铃仙手势调好水泵频率",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出资赌一把帝的盲盒货袋",
+          "effect_hint": "废料 -12，按预报获得应急道具 1 件",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "forecast_match", "amount": 1}}]
+        }
+      ]
+    }
+  ]
+}

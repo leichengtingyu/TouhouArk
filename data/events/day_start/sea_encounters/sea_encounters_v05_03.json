@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_aesthetic_lyrica_koishi_flandre_starlight_trio",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "星屑狂想舟",
+      "body": "莉莉卡的键盘滑过海面激起碎星，恋踩着看不见的浪阶跳上跳下，芙兰朵露七彩的翼晶把整片夜海照成万花筒。",
+      "illustration_key": "evt_sea_aesthetic_lyrica_koishi_flandre_starlight_trio",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lyrica_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "koishi"}}, {"type": "crew_not_onboard", "params": {"card_id": "flandre"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾走被晶光震落的金属碎块",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "顺着琴声稳住电压起伏",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "高价换回一枚耐压保险丝",
+          "effect_hint": "废料 -12，铜芯保险丝 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "copper_fuse", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_meiling_youmu_dawn_mist",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "晨雾刀拳影",
+      "body": "浓白海雾几乎遮住船首，红美铃踏着太极步拨开寒气，妖梦双刀轻挥劈出一条能看清前路的水廊。",
+      "illustration_key": "evt_sea_aesthetic_meiling_youmu_dawn_mist",
+      "speaker_card_id": "meiling",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "meiling"}}, {"type": "crew_not_onboard", "params": {"card_id": "youmu"}}, {"type": "forecast_has_chip", "params": {"chip_type": "crew_vision_limit"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起水廊边漂来的船板",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "照她俩的步法校准值班站位",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "闯入浓雾深处打捞沉箱",
+          "effect_hint": "废料 +15，今夜跳闸门槛 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 15}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -10, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_murasa_okuu_nitori_aurora_voyage",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 39,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "极光铁甲行",
+      "body": "苍翠极光垂落深海，村纱稳握木舵劈开暗涌，阿空以烈日熔核暖亮甲板，荷取则在舰桥旁兴奋记录每一道极光电流。",
+      "illustration_key": "evt_sea_aesthetic_murasa_okuu_nitori_aurora_voyage",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "murasa"}}, {"type": "crew_not_onboard", "params": {"card_id": "utsuho"}}, {"type": "crew_not_onboard", "params": {"card_id": "nitori"}}, {"type": "voyage_mode", "params": {"mode": "endless"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收下她俩汰换的黄铜螺钉",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "借熔核余温烘乾潮湿泵线",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "趁极光跃动交换双份备件",
+          "effect_hint": "废料 -14，按预报获得应急道具 1 件，今夜泵效 +10%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "add_emergency_item", "params": {"item_id": "forecast_match", "amount": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_orin_sakuya_satori_remilia_crimson_barge",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 37,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "红宵四影舫",
+      "body": "一艘绯灯高悬的长舫划开夜潮，蕾米莉亚与觉相对品茶，咲夜替灯盏添油，阿燐则在船尾收拢飘来的幽蓝鬼火。",
+      "illustration_key": "evt_sea_aesthetic_orin_sakuya_satori_remilia_crimson_barge",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "orin"}}, {"type": "crew_not_onboard", "params": {"card_id": "sakuya"}}, {"type": "crew_not_onboard", "params": {"card_id": "satori"}}, {"type": "crew_not_onboard", "params": {"card_id": "remilia"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "取走长舫外缘挂着的旧铁片",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "依茶席规矩整顿甲板动线",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "付料请她们为船体施以加护",
+          "effect_hint": "废料 -15，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 15}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -15}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_aesthetic_reisen_lunasa_silver_violin",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "银波孤琴声",
+      "body": "月色落成细丝缠住船帆，露娜萨独奏的提琴声与铃仙的波长悄然共振，远近喧嚣的浪吼顿时收敛成柔和的拍子。",
+      "illustration_key": "evt_sea_aesthetic_reisen_lunasa_silver_violin",
+      "speaker_card_id": "reisen",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reisen"}}, {"type": "crew_not_onboard", "params": {"card_id": "lunasa_prismriver"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收起被琴声震松的绳索杂件",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "b",
+          "label": "趁心神安宁校定水泵阀口",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顶着余震收拢海面漂浮零件",
+          "effect_hint": "废料 +12，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 12}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

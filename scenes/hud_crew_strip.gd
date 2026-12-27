@@ -667,7 +667,7 @@ func _refresh_card_visuals() -> void:
 				var assignment: Dictionary = _dispatch.get_assignment_for(comp.card_id)
 				char_tip += "\n今日执勤（已派）：%s（保留原职责切换）" % _dispatch.describe_assignment(assignment)
 			btn.tooltip_text = "" if _tooltip_suppressed else (char_tip + "\n左键点击切换职责")
-			btn.tooltip_max_width = 400.0
+			btn.tooltip_max_width = 410.0
 
 
 func _resolve_portrait_texture(comp: CrewSystem.CompanionState) -> Texture2D:

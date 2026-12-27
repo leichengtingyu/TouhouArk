@@ -1,0 +1,27 @@
+{
+  "id": "pair_i_am_a_cat",
+  "name": "我是猫",
+  "match_type": "crew_pair",
+  "required_crew_ids": [
+    "orin",
+    "chen"
+  ],
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "船体闪避 +4% · 舀水 +4%",
+      "modifiers": [
+        {
+          "stat_key": "hull_damage_evade_chance",
+          "op": "ADD",
+          "value": 0.04
+        },
+        {
+          "stat_key": "crew.bail_speed",
+          "op": "MULT",
+          "value": 0.04
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "id": "sunny_milk",
+  "name": "桑尼·米尔克",
+  "short_tag": "桑",
+  "title": "日之光妖精",
+  "role_summary": "折光疾修·日光烘干",
+  "tags": [
+    "three_fairies",
+    "fairy_alliance",
+    "sun_clamor",
+    "shrine_residents"
+  ],
+  "role_tags": [
+    "companion"
+  ],
+  "is_default_captain": false,
+  "palette": {
+    "primary": "#E8AC69",
+    "accent": "#CA5343"
+  },
+  "art_key": "sunny_milk",
+  "visual_scale": 0.96,
+  "stats": {
+    "move_speed_mult": 1.18,
+    "repair_rate_mult": 1.06,
+    "bail_rate_mult": 1.0,
+    "breaker_reset_sec": 2.4
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 18,
+    "unlock_required_block": "",
+    "unlock_requires_any_milestone": false
+  },
+  "traits": [
+    {
+      "type": "dry_work_bonus",
+      "max_water_pct": 22,
+      "repair_speed_bonus": 0.24
+    },
+    {
+      "type": "repair_streak_haste",
+      "bonus_per_stack": 0.05,
+      "max_stacks": 3,
+      "decay_sec": 12
+    }
+  ],
+  "playable_captain": true,
+  "sprite_default_facing": "right"
+}

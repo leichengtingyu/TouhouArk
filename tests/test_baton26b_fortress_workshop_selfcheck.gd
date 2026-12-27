@@ -1,4 +1,5 @@
 extends Node2D
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 26b 棒专项自检：蒸汽工坊 × 10 件海上堡垒设施 × 4 枚夜间应急消耗道具。
 
 const SaveManager = preload("res://core/save_manager.gd")
@@ -25,24 +26,8 @@ const T3_TIER_PNGS: Array[String] = [
 	"res://assets/sprites/blocks/fortress/fortress_steam_workshop_2x2_t3.png",
 	"res://assets/sprites/blocks/fortress/fortress_kotatsu_tearoom_2x2_t3.png",
 ]
-const FONT_SHA: Dictionary = {
-	"assets/fonts/touhouark_kai_medium.ttf": "eee1dda7d1a8a2c947943c5615fbb94d6ec0756cc169a3806d11039795b46f59",
-	"assets/fonts/touhouark_serif_bold.otf": "feec784387176b690e6a80d164326b55a040c3cb6b613eeb730254e348f739b3",
-	"assets/fonts/touhouark_serif_regular.otf": "da24f5353b86200c68a3a2364f08345019aca31d1505496f0b84c07a80021cd8",
-	"assets/fonts/touhouark_serif_semibold.otf": "1b8a7751dc95869cd1abc1e5f9ddac3e01b833a591b4c6e049be75ba0752666c",
-}
-const FROZEN_SHA: Dictionary = {
-	"core/flood_system.gd": "84c58bbd45739798ce8caa44fec7f97d5b008cff0c378aeedc528d143e3dde65",
-	"core/crew_traits.gd": "4a0b3884a6a38a2557e70b4db25cda2888ccb769c18e18531d053422e064b7a9",
-	"entities/hazards/hazard_manager.gd": "e3dfb313746afa5e313e13eec0e1af926b9b67d2c18f839e99ace81d23906c00",
-	"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-	"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
-	"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
-	"data/artworks/artwork_cards.json": "69eb2802f0f816151e6e7339788a0c8a4563addfd7fc366af32eaf8919300477",
-	"data/artworks/artwork_spatial_rules.json": "b660109e48821b8d3d65ec5d51b7b640edd776040876af0a22848bf1e08ccc0b",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
+var FONT_SHA: Dictionary = Baseline.hashes(true)
+var FROZEN_SHA: Dictionary = Baseline.hashes()
 const ITEM_PNGS: Array[String] = [
 	"res://assets/sprites/items/emergency/item_copper_fuse.png",
 	"res://assets/sprites/items/emergency/item_quick_patch_putty.png",
@@ -105,8 +90,8 @@ func _test_assets_and_manifest() -> void:
 		_check(t2_tex != null and t2_tex.get_width() == 512 and t2_tex.get_height() == 512, "T2 PNG is exact 512x512: " + t2_path)
 		_check(FileAccess.get_sha256(t2_path) != FileAccess.get_sha256(t3_path), "T2 PNG hash differs from T3 PNG: " + t2_path)
 	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
-	_check((manifest.get("sprites", {}) as Dictionary).size() == 163, "art_manifest sprites remains 163")
-	_check((manifest.get("event_illustrations", {}) as Dictionary).size() == 301, "art_manifest event_illustrations remains 301")
+	_check((manifest.get("sprites", {}) as Dictionary).size() == Baseline.count("manifest_sprites"), "art_manifest sprites == 247")
+	_check((manifest.get("event_illustrations", {}) as Dictionary).size() == Baseline.count("manifest_event_illustrations"), "art_manifest event_illustrations == 658")
 
 
 func _test_catalog_and_workshop_flag() -> void:
@@ -131,7 +116,7 @@ func _test_catalog_and_workshop_flag() -> void:
 				workshop_count += 1
 	_check(fortress_count == 10, "exact 10 fortress blocks loaded, got=%d" % fortress_count)
 	_check(workshop_count >= 1, "at least 1 fortress block sets enables_workshop_crafting=true")
-	_check(SaveManager.SCHEMA_VERSION == 1, "SaveManager.SCHEMA_VERSION == 1")
+	_check(SaveManager.SCHEMA_VERSION == Baseline.count("save_schema_version"), "SaveManager.SCHEMA_VERSION == 1")
 
 
 func _test_live_loop_save_and_ui() -> void:
@@ -192,7 +177,10 @@ func _test_live_loop_save_and_ui() -> void:
 	var bar: HudEmergencyBar = scene.emergency_bar
 	var modal: WorkshopCraftModal = scene.workshop_modal
 	_check(modal != null and modal.z_index >= 115, "WorkshopCraftModal z_index >= 115")
-	_check(bar != null and not bar.visible, "HudEmergencyBar hidden in DAY")
+	# 第 28A 棒同步：白昼持有应急道具时只读可见（按钮禁用、不可消耗），0 持有时隐藏。
+	_check(bar != null and bar.visible, "HudEmergencyBar visible read-only in DAY when holding items")
+	var day_btn: Button = bar.get_slot_button("copper_fuse")
+	_check(day_btn != null and day_btn.visible and day_btn.disabled, "HudEmergencyBar DAY slot read-only disabled")
 
 	# Save / Load round-trip and legacy save compatibility
 	var saved: Dictionary = scene.export_state()

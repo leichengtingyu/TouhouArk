@@ -59,6 +59,38 @@
       "source_pools": [
         "day_start"
       ],
+      "dispatch_preferred_pools": [
+        "dispatch_duo"
+      ],
+      "duo_pity_threshold": 1,
+      "duo_preferred_weight_mult": 4.0,
+      "duo_base_weight_mult": 1.0,
+      "duo_full_onboard_weight_mult": 4.5,
+      "duo_both_onboard_weight_mult": 4.5,
+      "duo_tactical_loot": {
+        "weather_item_map": {
+          "periodic_power_surge": "copper_fuse",
+          "periodic_hazard_burst": "wave_ward_talisman",
+          "cold_deck_slip": "thaw_brazier",
+          "default": "quick_patch_putty"
+        },
+        "route_a": {
+          "id": "duo_loot_emergency",
+          "title": "应急整备",
+          "item_amount": 1
+        },
+        "route_b": {
+          "id": "duo_loot_treasure",
+          "title": "稀缺珍宝",
+          "jade_chance": 0.45,
+          "fit_jade_chance": 0.65,
+          "jade_amount": 1,
+          "hull_heal_amount": 1,
+          "bonus_scrap": 4,
+          "fit_bonus_scrap": 6,
+          "artwork_pity_amount": 1
+        }
+      },
       "story_scrap": 5,
       "fit_story_scrap": 7,
       "fallback_scrap": 5,

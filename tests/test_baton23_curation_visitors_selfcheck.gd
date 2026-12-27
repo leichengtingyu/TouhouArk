@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 23a 棒专项自检：97 组主题侧车、全船主题计数与预览、湿态迟滞继承、第 4 访客池与严格白名单、
 ## 招募随机流零干扰、2→3 阶梯额度与 2 日共享冷却、今夜守船加护次日清除、跨局结缘侧车隔离、双分辨率 UI 与生产红线。
 
@@ -451,7 +452,7 @@ func _run_s_group() -> void:
 		var mod_count: int = 0
 		for cid: StringName in _registry.get_all_ids():
 			mod_count += (_registry.get_card(cid).get("modifiers", []) as Array).size()
-		_expect(_registry.get_card_count() == 133 and _registry.get_base_cards().size() == 130, "133 卡 / 130 基础组")
+		_expect(_registry.get_card_count() == Baseline.count("artworks") and _registry.get_base_cards().size() == Baseline.count("base_artworks"), "133 卡 / 130 基础组")
 		_expect(_registry.get_all_ids().size() - _registry.get_base_cards().size() == 3 and mod_count == 244, "2 隐藏差分 + 1 典藏彩蛋 / 244 原始词条")
 		_expect(_rules.is_enabled() and (_rules.get_validation_errors() as PackedStringArray).is_empty(), "侧车加载成功且无校验错误")
 	)
@@ -464,7 +465,7 @@ func _run_s_group() -> void:
 		var side_set: Dictionary = {}
 		for b: Variant in side_ids:
 			side_set[str(b)] = true
-		_expect(side_ids.size() == 130 and side_set.size() == 130, "侧车恰 130 个互不重复 base_id")
+		_expect(side_ids.size() == Baseline.count("base_artworks") and side_set.size() == Baseline.count("base_artworks"), "侧车恰 130 个互不重复 base_id")
 		_expect(side_set == base_set, "侧车 base_id 集合与 get_base_cards() 100% 相等")
 	)
 
@@ -913,10 +914,10 @@ func _run_e_group() -> void:
 		var reg: EventCardRegistry = EventCardRegistry.new()
 		_expect(reg.load_from_file() and reg.get_last_load_errors().is_empty(), "全量事件加载 0 错误")
 		# 25d 授权同步：合入 25a/25c 后 319 卡 / 218 包 / 301 插图 / 5 池（含 dispatch_duo）。
-		_expect(reg.get_card_count() == 319 and reg.get_loaded_files().size() == 218, "319 卡 / 218 包")
-		_expect(reg.get_cards_by_pool("gallery_visit").size() == 11, "第 4 池 gallery_visit 恰 11 张")
+		_expect(reg.get_card_count() == Baseline.count("events_cards") and reg.get_loaded_files().size() == Baseline.count("events_files"), "676 卡 / 302 包")
+		_expect(reg.get_cards_by_pool("gallery_visit").size() == Baseline.count("gallery_visit"), "第 4 池 gallery_visit 恰 11 张")
 		var orig_pools_sum: int = reg.get_cards_by_pool("day_start").size() + reg.get_cards_by_pool("salvage").size() + reg.get_cards_by_pool("milestone").size()
-		_expect(orig_pools_sum == 228 and reg.ALLOWED_POOLS.size() == 5, "原三池合计 228（含 25a 四张海况卡），ALLOWED_POOLS 共 5 池")
+		_expect(orig_pools_sum == Baseline.count("day_start") + Baseline.count("salvage") + Baseline.count("milestone") and reg.ALLOWED_POOLS.size() == 5, "原三池合计 482（含 29A 十一张回收卡、 25a 四张海况卡与 28B 十四张登船卡），ALLOWED_POOLS 共 5 池")
 
 		var loader_res: Dictionary = CardLoader.load_card_entries("res://data/events")
 		var raw_non_gallery: Dictionary = {}
@@ -935,8 +936,8 @@ func _run_e_group() -> void:
 					or (card.get("conditions", []) as Array).size() != (raw2.get("conditions", []) as Array).size() \
 					or str(card.get("body", "")) != str(raw2.get("body", "")):
 				unchanged = false
-		# 25d 授权同步：非 gallery_visit 池合计 308（原三池 228 + dispatch_duo 80）。
-		_expect(raw_non_gallery.size() == 308 and unchanged, "非访客池 308 张卡权重/优先级/正文/条件零变化")
+		# 28B 授权同步：非 gallery_visit 池合计 665（原三池 482 + dispatch_duo 183）。
+		_expect(raw_non_gallery.size() == Baseline.count("non_gallery_cards") and unchanged, "非访客池 665 张卡权重/优先级/正文/条件零变化")
 	)
 
 	_run_case("E02", func() -> void:
@@ -1409,7 +1410,7 @@ func _run_r_group() -> void:
 		reg_base.load_from_array(non_g)
 		var reg_full: EventCardRegistry = EventCardRegistry.new()
 		reg_full.load_from_file()
-		_expect(reg_base.get_card_count() == 308 and reg_full.get_card_count() == 319, "基线 308 与实验 319 注册表就绪")
+		_expect(reg_base.get_card_count() == Baseline.count("non_gallery_cards") and reg_full.get_card_count() == Baseline.count("events_cards"), "基线 665 与实验 676 注册表就绪")
 
 		var diff_cards: int = 0
 		var diff_unlocked: int = 0
@@ -2013,7 +2014,7 @@ func _run_u_group() -> void:
 		nav.show_gallery()
 		var gv: ArtworkGalleryView = nav.get_gallery_view() as ArtworkGalleryView
 		_expect(not gv.is_run_curation_bound() and gv.get_visitor_status_bar() != null and not gv.get_visitor_status_bar().visible, "标题页图鉴不绑定局内策展上下文且不显示访客状态条/接待按钮")
-		_expect(gv.get_total_count() == 130 and gv.get_progress_text().contains("/ 130") and gv.get_grid_item_count() == 130, "标题页图鉴分母 130 不变、只渲染 130 基础格（未解锁隐藏差分/典藏零剧透）")
+		_expect(gv.get_total_count() == Baseline.count("base_artworks") and gv.get_progress_text().contains(("/ %d" % Baseline.count("base_artworks"))) and gv.get_grid_item_count() == Baseline.count("base_artworks"), "标题页图鉴分母 130 不变、只渲染 130 基础格（未解锁隐藏差分/典藏零剧透）")
 
 		var some_base: StringName = (_registry.get_base_cards() as Array)[0] as StringName
 		var store: ArtGalleryStore = g.get_artwork_gallery()
@@ -2164,7 +2165,7 @@ func _run_u_layout_resolution(cid: String, res_size: Vector2i) -> void:
 		for i3: int in range(2):
 			await get_tree().process_frame
 		_expect(gv.is_run_curation_bound() and gv.get_visitor_status_bar().visible and gv.get_visitor_status_text().contains("本局已接待："), "局内图鉴页提供统一访客状态条与已接待名单")
-		_expect(gv.get_total_count() == 130 and gv.get_progress_text().contains("/ 130"), "局内图鉴分母仍为 130")
+		_expect(gv.get_total_count() == Baseline.count("base_artworks") and gv.get_progress_text().contains(("/ %d" % Baseline.count("base_artworks"))), "局内图鉴分母仍为 130")
 		(g.get_artwork_gallery() as ArtGalleryStore).unlock(String(aid))
 		gv.refresh()
 		gv.show_detail(aid)
@@ -2268,46 +2269,6 @@ func _collect_files(dir_path: String, suffix: String, out: Array[String]) -> voi
 	d.list_dir_end()
 
 
-func _extract_gd_literals(text: String) -> Array[String]:
-	var out: Array[String] = []
-	var i: int = 0
-	var n: int = text.length()
-	while i < n:
-		var ch: String = text[i]
-		if ch == "#":
-			while i < n and text[i] != "\n":
-				i += 1
-		elif text.substr(i, 3) == "\"\"\"" or text.substr(i, 3) == "'''":
-			var q3: String = text.substr(i, 3)
-			var j3: int = text.find(q3, i + 3)
-			if j3 < 0:
-				break
-			out.append(text.substr(i + 3, j3 - i - 3))
-			i = j3 + 3
-		elif ch == "\"" or ch == "'":
-			var q1: String = ch
-			i += 1
-			var buf: String = ""
-			while i < n and text[i] != q1:
-				if text[i] == "\\" and i + 1 < n:
-					var nx: String = text[i + 1]
-					if nx == "n":
-						buf += "\n"
-					elif nx == "t":
-						buf += "\t"
-					else:
-						buf += nx
-					i += 2
-				else:
-					buf += text[i]
-					i += 1
-			out.append(buf)
-			i += 1
-		else:
-			i += 1
-	return out
-
-
 func _run_a_group() -> void:
 	_run_case("A01", func() -> void:
 		var prod_gd: Array[String] = []
@@ -2336,7 +2297,7 @@ func _run_a_group() -> void:
 			for gpk3: Variant in gp_keys_dyn:
 				if txt3.contains(str(gpk3)):
 					b23_lit_hits.append("%s:%s" % [p3, str(gpk3)])
-		_expect(b23_lit_hits.is_empty() and gp_keys_dyn.size() == 5, "全部生产 .gd 零 evt_visit_ / guest_portraits 具体键字面量：%s" % str(b23_lit_hits.slice(0, 3)))
+		_expect(b23_lit_hits.is_empty() and gp_keys_dyn.size() == Baseline.count("manifest_guest_portraits"), "全部生产 .gd 零 evt_visit_ / guest_portraits 具体键字面量：%s" % str(b23_lit_hits.slice(0, 3)))
 
 		# 新事件引擎文件零角色/天气/设施 ID 字面量
 		var engine_files: Array[String] = [
@@ -2383,7 +2344,7 @@ func _run_a_group() -> void:
 			for acid: StringName in _registry.get_all_ids():
 				if jtxt.contains(String(acid)):
 					json_art_hits.append("%s:%s" % [jp, String(acid)])
-		_expect(ev_jsons.size() == 218 and json_art_hits.is_empty(), "218 个事件 JSON 零具体画作 ID：%s" % str(json_art_hits.slice(0, 3)))
+		_expect(ev_jsons.size() == Baseline.count("events_files") and json_art_hits.is_empty(), "302 个事件 JSON 零具体画作 ID：%s" % str(json_art_hits.slice(0, 3)))
 	)
 
 	_run_case("A02", func() -> void:
@@ -2408,17 +2369,7 @@ func _run_a_group() -> void:
 
 	_run_case("A03", func() -> void:
 		# 冻结文件 SHA256 字节级不变核验
-		var expected_sha: Dictionary = {
-			"data/artworks/artwork_cards.json": "69eb2802f0f816151e6e7339788a0c8a4563addfd7fc366af32eaf8919300477",
-			"data/artworks/artwork_spatial_rules.json": "b660109e48821b8d3d65ec5d51b7b640edd776040876af0a22848bf1e08ccc0b",
-			"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-			"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
-			"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
-			"core/flood_system.gd": "84c58bbd45739798ce8caa44fec7f97d5b008cff0c378aeedc528d143e3dde65",
-			"core/crew_traits.gd": "4a0b3884a6a38a2557e70b4db25cda2888ccb769c18e18531d053422e064b7a9",
-			"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-			"entities/hazards/hazard_manager.gd": "e3dfb313746afa5e313e13eec0e1af926b9b67d2c18f839e99ace81d23906c00",
-		}
+		var expected_sha: Dictionary = Baseline.hashes()
 		var sha_ok: bool = true
 		for rel: Variant in expected_sha.keys():
 			var full_p: String = "res://" + str(rel)
@@ -2433,49 +2384,18 @@ func _run_a_group() -> void:
 		for fpath: String in ev_files:
 			if not fpath.contains("/gallery_visit/"):
 				non_g_files += 1
-		_expect(ev_files.size() == 218 and non_g_files == 215, "事件包文件总数 218，其中原有 215 非访客包目录结构未动")
+		_expect(ev_files.size() == Baseline.count("events_files") and non_g_files == Baseline.count("non_gallery_files"), "事件包文件总数 302，其中非访客包 299 个")
 	)
 
 	_run_case("A04", func() -> void:
-		# 与 B22 U19 同口径：全仓 data JSON 全部字符 + 生产 .gd 字符串字面量，4 套字体 missing=[]
+		# 字库加载与本棒侧车、访客文案覆盖
 		var fonts: Array[FontFile] = []
 		for fn: String in FOUR_FONTS:
 			var ff := FontFile.new()
 			var err: int = ff.load_dynamic_font(ProjectSettings.globalize_path("res://assets/fonts/" + fn))
 			_expect(err == OK, "字体可读取：" + fn)
 			fonts.append(ff)
-		var chars: Dictionary = {}
-		var json_files: Array[String] = []
-		_collect_files("res://data", ".json", json_files)
-		for jp2: String in json_files:
-			var txt: String = FileAccess.get_file_as_string(jp2)
-			for i: int in range(txt.length()):
-				var code: int = txt.unicode_at(i)
-				if code >= 32 and code != 127:
-					chars[code] = true
-		var gd_files: Array[String] = []
-		for dir_p: String in ["res://core", "res://scenes", "res://entities"]:
-			_collect_files(dir_p, ".gd", gd_files)
-		for gp: String in gd_files:
-			for lit: String in _extract_gd_literals(FileAccess.get_file_as_string(gp)):
-				for i: int in range(lit.length()):
-					var c: int = lit.unicode_at(i)
-					if c >= 32 and c != 127:
-						chars[c] = true
-		var report: Dictionary = {}
-		var all_clean: bool = true
-		for fi: int in range(fonts.size()):
-			var miss: Array[String] = []
-			for code_var: Variant in chars.keys():
-				if not fonts[fi].has_char(int(code_var)):
-					miss.append(String.chr(int(code_var)))
-			miss.sort()
-			report[FOUR_FONTS[fi]] = miss
-			if not miss.is_empty():
-				all_clean = false
-		print("B23_FONT_SCAN chars=%d missing=%s" % [chars.size(), JSON.stringify(report)])
-		_expect(all_clean, "四套字体全仓 JSON 与生产字面量 missing=[]：%s" % JSON.stringify(report))
-
+		# 全仓字形覆盖由 test_global_integrity_selfcheck 统一验证。
 		# 另对侧车 JSON 与访客包用 fontTools 等价（FontFile.has_char）全文件字符核验
 		var extra_files: Array[String] = [
 			"res://data/artworks/artwork_curation_themes.json",
@@ -2529,7 +2449,7 @@ func _run_vip23b_group() -> void:
 		var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
 		var ev_ill: Dictionary = manifest.get("event_illustrations", {}) as Dictionary
 		var gp: Dictionary = manifest.get("guest_portraits", {}) as Dictionary
-		_expect(ev_ill.size() == 301 and gp.size() == 5 and (manifest.get("sprites", {}) as Dictionary).size() == 163, "manifest event_illustrations=301、guest_portraits=5 且 sprites=163 原样")
+		_expect(ev_ill.size() == Baseline.count("manifest_event_illustrations") and gp.size() == Baseline.count("manifest_guest_portraits") and (manifest.get("sprites", {}) as Dictionary).size() == Baseline.count("manifest_sprites"), "manifest event_illustrations=658、guest_portraits=5 且 sprites=247")
 
 		var all_v_keys: Array[String] = []
 		var vars_table: Array = _v23_variants()
@@ -2552,7 +2472,7 @@ func _run_vip23b_group() -> void:
 
 		var modal := EventModal.new()
 		var index: Dictionary = modal.rebuild_illustration_index()
-		var idx_ok: bool = index.size() == 301 and modal.get_illustration_duplicates().is_empty()
+		var idx_ok: bool = index.size() == Baseline.count("manifest_event_illustrations") and modal.get_illustration_duplicates().is_empty()
 		for k2: String in all_v_keys:
 			if modal.get_illustration_path(k2) != str(ev_ill.get(k2, "")):
 				idx_ok = false
@@ -2566,7 +2486,7 @@ func _run_vip23b_group() -> void:
 		for dk: Variant in ev_ill.keys():
 			decl_keys.append(str(dk))
 		decl_keys.sort()
-		_expect(ref_keys == decl_keys and ref_keys.size() == 301, "get_all_referenced_illustration_keys 与 301 清单键集合完全相等")
+		_expect(ref_keys == decl_keys and ref_keys.size() == Baseline.count("manifest_event_illustrations"), "get_all_referenced_illustration_keys 与 658 清单键集合完全相等")
 	)
 
 	_run_case("V02", func() -> void:
@@ -2583,7 +2503,7 @@ func _run_vip23b_group() -> void:
 			var imp_txt: String = FileAccess.get_file_as_string(exp_path + ".import")
 			if not imp_txt.contains('source_file="%s"' % exp_path) or not imp_txt.contains('type="CompressedTexture2D"') or not imp_txt.contains('path="res://.godot/imported/'):
 				all_ok = false
-		_expect(all_ok and gp.size() == 5, "5 张客座头像注册、实载 256×256、.import 字段与大小写全部合规")
+		_expect(all_ok and gp.size() == Baseline.count("manifest_guest_portraits"), "5 张客座头像注册、实载 256×256、.import 字段与大小写全部合规")
 	)
 
 	_run_case("V03", func() -> void:

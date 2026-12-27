@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "ship_sunny_okuu_murasa_boiler_laundry",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "热汽洗衣",
+      "body": "桑尼、阿空、村纱中两位在船即可安排洗衣，第三位若在附近也能来帮忙。热汽与日光都好用，只是衣绳绝不能横过走道。",
+      "illustration_key": "evt_ship_sunny_okuu_murasa_boiler_laundry",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["sunny_milk", "utsuho", "murasa"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起旧衣杆",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "疏通排水",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "准备回暖用品",
+          "effect_hint": "废料 -10；回暖炭火盆 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_emergency_item", "params": {"item_id": "thaw_brazier", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_chen_cirno_fish_ice",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "冻鱼成堆",
+      "body": "橙望着琪露诺冻住的一排鱼，认真数了三遍，还是舍不得移开眼睛。食仓需要留一格给晚饭。",
+      "illustration_key": "evt_ship_chen_cirno_fish_ice",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "chen"}}, {"type": "crew_onboard", "params": {"card_id": "cirno"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "归拢鱼箱",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "寒潮前清理积冰",
+          "effect_hint": "今夜泵效 +12%",
+          "conditions": [{"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "整理冷藏台",
+          "effect_hint": "废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_chen_okuu_murasa_helm_lesson",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "试试船舵",
+      "body": "橙、阿空、村纱的两位在船便可开一堂掌舵课，另一位若在附近也能上船看一看。谁能让船慢慢转个弯，谁就过关。",
+      "illustration_key": "evt_ship_chen_okuu_murasa_helm_lesson",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["chen", "utsuho", "murasa"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起旧绳",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "查验舵机",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "换掉磨损零件",
+          "effect_hint": "废料 -6；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_chen_orin_rumia_fish_feast",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 42,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "鱼宴",
+      "body": "橙、阿燐和露米娅围在厨房门边，三位都说鱼香得不得了。忙着做饭也得留够夜班人的份。",
+      "illustration_key": "evt_ship_chen_orin_rumia_fish_feast",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "chen"}}, {"type": "crew_onboard", "params": {"card_id": "orin"}}, {"type": "crew_onboard", "params": {"card_id": "rumia"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "整理鱼箱",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "安排分餐",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固炉台",
+          "effect_hint": "船体等级 T2；废料 -8；今夜修补耗时 -0.5 秒；今夜泵效 +12%",
+          "conditions": [{"type": "min_hull_tier", "params": {"tier": 2}}, {"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_chen_reimu_catnip_shrine",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "香草小社",
+      "body": "橙盯着灵梦在舷边整理的一小束草，差点把供桌当成自己的床。今日要把船上的小社收收好，给船务留出地方。",
+      "illustration_key": "evt_ship_chen_reimu_catnip_shrine",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "chen"}}, {"type": "crew_onboard", "params": {"card_id": "reimu"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起散落木片",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "整理小社周围",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "献上供物",
+          "effect_hint": "废料 -22；奉纳玉 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 22}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -22}}, {"type": "add_spirit_jade", "params": {"amount": 1}}]
+        }
+      ]
+    }
+  ]
+}

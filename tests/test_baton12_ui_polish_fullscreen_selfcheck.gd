@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 12 棒专项无头自检（零全局 class_name）：
 ## 1. 极性感知增益/减益染色 + 关键锚点 [b] 加粗 + validate_bbcode_tags() 闭合与 to_visible_text() 零丢字（含 34 条 [需...]）；
 ## 2. assets/ui/touhou_ark_theme.tres 中 RichTextLabel.bold_font 与 UkiyoRichLabel 实例均绑定 touhouark_serif_bold.otf；
@@ -188,13 +189,13 @@ func _collect_need_hints(dir_path: String, out_hints: Array[String]) -> void:
 func _test_need_brackets_zero_loss() -> void:
 	var hints: Array[String] = []
 	_collect_need_hints("res://data/events", hints)
-	_check(hints.size() == 34, "found all 34 [需...] hints", "actual=%d" % hints.size())
+	_check(hints.size() == Baseline.count("need_hints"), "found all [需...] hints", "actual=%d" % hints.size())
 	var bad: int = 0
 	for h: String in hints:
 		var bb: String = UkiyoRichLabel.format_semantic_bbcode(h, &"dark")
 		if not UkiyoRichLabel.validate_bbcode_tags(bb) or UkiyoRichLabel.to_visible_text(bb) != h:
 			bad += 1
-	_check(bad == 0, "all 34 [需...] hints valid BBCode and zero-loss visible text", "bad=%d" % bad)
+	_check(bad == 0, "all 48 [需...] hints valid BBCode and zero-loss visible text", "bad=%d" % bad)
 
 
 func _test_all_synergy_tooltips_colored() -> void:

@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_solo_tewi_lucky_barrel",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "幸运木桶漂",
+      "body": "因幡帝骑在一只刷着金漆的木桶上随波晃悠，拍着桶盖信誓旦旦地宣布：打开它，绝对能赚个盆满钵满。",
+      "illustration_key": "evt_sea_solo_tewi_lucky_barrel",
+      "speaker_card_id": "tewi",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "tewi"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "只捡桶外缠着的几段好绳",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借她的好彩头稳住今夜电路",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "赌一把买下桶底封存的货包",
+          "effect_hint": "废料 +14，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_youmu_mist_blade",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "斩雾一刀航",
+      "body": "白茫茫的海雾几乎吞没桅顶，妖梦在船前屏息凝神，剑锋一闪将厚雾劈开半里清亮水域。",
+      "illustration_key": "evt_sea_solo_youmu_mist_blade",
+      "speaker_card_id": "youmu",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "youmu"}}, {"type": "forecast_has_chip", "params": {"chip_type": "crew_vision_limit"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起雾后露出的漂流木料",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "照她斩开的视线校正抢修灯",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "闯进雾墙尽头打捞无主木箱",
+          "effect_hint": "废料 +14，今夜跳闸门槛 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_alice_doll_armada",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "人偶小舰队",
+      "body": "数十个微缩木偶划着核桃壳船排成严整队列从船底掠过，爱丽丝立在后方轻抖丝线，将航道上的杂物尽数拨开。",
+      "illustration_key": "evt_sea_solo_alice_doll_armada",
+      "speaker_card_id": "alice",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "alice"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "回收舰队清理出的碎铁",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "请人偶帮手提前压好修补木楔",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "付料请人偶群连夜加固底舱",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_cirno_ice_fortress",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "最强海上冰堡",
+      "body": "琪露诺把几座浮冰摞成歪歪扭扭的城堡，骄傲地插上冰旗高喊“这片海归最强管啦”，话音未落堡角就晃掉了两块。",
+      "illustration_key": "evt_sea_solo_cirno_ice_fortress",
+      "speaker_card_id": "cirno",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "cirno"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收走冰堡边崩落的木桩",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "b",
+          "label": "趁寒风凝结加固湿舱防滑",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "用废料换她打包一盆冷暖炭",
+          "effect_hint": "废料 -11，回暖炭火盆 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 11}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -11}}, {"type": "add_emergency_item", "params": {"item_id": "thaw_brazier", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_koakuma_drift_books",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 30,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "落海散书页",
+      "body": "几摞泡肿的账册与书匣在海面浮沉，小恶魔抱着怀里勉强抢出的古籍喘气，朝我们求助能不能借张网子打捞。",
+      "illustration_key": "evt_sea_solo_koakuma_drift_books",
+      "speaker_card_id": "koakuma",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "koakuma"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起沾着海盐的铜制书扣",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "烘干书页顺带学一招省力排水",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒雨追捞漂远的厚重书匣",
+          "effect_hint": "废料 +13，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

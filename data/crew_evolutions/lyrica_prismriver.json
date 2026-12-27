@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "lyrica_prismriver",
+      "signature_evolution": {
+        "required_block_id": "lyrica_prismriver_keyboard_lamp_1x1",
+        "evolution_name": "疾走键盘即兴曲",
+        "evolution_summary": "彩键琴灯箱弹出停不下来的快板：连修每层 +7%（最多 3 层 / 14 秒），所在分舱破洞进水由 -6% 加深到 -12%。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "repair_streak_haste",
+            "bonus_per_stack": 0.07,
+            "max_stacks": 3,
+            "decay_sec": 14
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "leak_inflow_rate",
+            "op": "MULT",
+            "value": -0.12
+          }
+        ]
+      }
+    }
+  ]
+}

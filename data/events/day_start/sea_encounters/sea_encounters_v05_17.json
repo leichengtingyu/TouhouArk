@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_enc_cirno_iceberg_throne",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "迷你冰山王座",
+      "body": "小巧的琪露诺在尖尖的浮冰上摆出一张冰雕王座，晃着短腿自称“冰海之主”，旁边还插着根歪掉的木勺当权杖。",
+      "illustration_key": "evt_enc_cirno_iceberg_throne",
+      "speaker_card_id": "cirno",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "cirno"}}, {"type": "forecast_has_chip", "params": {"chip_type": "periodic_pump_impairment"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾走飘出王座旁的浮木片",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "b",
+          "label": "借寒风替水泵散热提效",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料请她把船灯烧得更暖更稳",
+          "effect_hint": "废料 -10，今夜泵效 +12%，今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_daiyousei_cirno_letty_frost_arch",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 36,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "三妖精霜门拱",
+      "body": "寒气把浪花冻作一座晶莹拱门，蕾蒂在顶端撒霜，琪露诺蹦着举旗，大妖精在门下招手催我们赶快趁冻稳滑过去。",
+      "illustration_key": "evt_enc_daiyousei_cirno_letty_frost_arch",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "daiyousei"}}, {"type": "crew_not_onboard", "params": {"card_id": "cirno"}}, {"type": "crew_not_onboard", "params": {"card_id": "letty_whiterock"}}, {"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "敲下拱门边松脱的旧木条",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "借霜气稳固今夜底舱防漏",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒寒停靠回收拱顶封存箱",
+          "effect_hint": "废料 +15，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 15}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_daiyousei_lotus_raft",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "莲叶小筏送茶",
+      "body": "大妖精坐在碧绿的荷叶木筏上轻轻划桨，篮子里整齐叠着干净布巾与几块修船木楔，冲着我们露出了温柔笑容。",
+      "illustration_key": "evt_enc_daiyousei_lotus_raft",
+      "speaker_card_id": "daiyousei",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "daiyousei"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收下她备好的余木木楔",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借干净布巾拭去配电箱水汽",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出料请她替咱压稳一处漏缝",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_flandre_koakuma_crystal_grotto",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "彩晶海洞探宝",
+      "body": "小舟滑过一片泛光的浮石拱洞，芙兰朵露扒在岩沿盯着七彩反光发呆，小恶魔紧张地拉紧绳子生怕她一兴奋拍碎拱顶。",
+      "illustration_key": "evt_enc_flandre_koakuma_crystal_grotto",
+      "speaker_card_id": "flandre",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "flandre"}}, {"type": "crew_not_onboard", "params": {"card_id": "koakuma"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡起洞口震落的碎石与铁片",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "趁光线明亮仔细修整甲板",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒着塌方风险深入掏走亮矿",
+          "effect_hint": "废料 +16，今夜进水速率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 16}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.1, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_koishi_invisible_rowboat",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "隐形划桨小舟",
+      "body": "海面上莫名冒出两道整齐的桨痕，走近才发现古明地恋正哼着小调独坐空荡荡的透明船影里，挥手邀我们猜她在哪边。",
+      "illustration_key": "evt_enc_koishi_invisible_rowboat",
+      "speaker_card_id": "koishi",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "koishi"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起桨痕带出来的漂浮小件",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "跟着她的轻快心情加速修补",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "付料请她帮咱遮稳一晚薄舷",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    }
+  ]
+}

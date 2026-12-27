@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "star_sapphire_star_compass_1x1",
+      "passable": true,
+      "blocks_water": false,
+      "unlock_quote": "星星会告诉我水从哪儿溜进来哦。把罗盘灯挂在这儿，每一道细缝都藏不住啦！",
+      "name": "星光罗盘探漏灯",
+      "display_name": "星光罗盘探漏灯",
+      "short_name": "星光罗盘",
+      "category": "special",
+      "build_tab": "special",
+      "size": [
+        1,
+        1
+      ],
+      "art_key": "star_sapphire_star_compass_1x1",
+      "speed_multiplier": 1,
+      "color": "#585E8F",
+      "description": "所在分舱破洞进水 -12%（需斯塔·萨菲亚在船，每船限 1 座）",
+      "cost": 12,
+      "spirit_jade_cost": 1,
+      "max_per_ship": 1,
+      "required_crew_onboard": "star_sapphire",
+      "required_flag": "",
+      "passive_modifiers": [
+        {
+          "scope": "compartment",
+          "target": "flood",
+          "stat_key": "leak_inflow_rate",
+          "op": "MULT",
+          "value": -0.12
+        }
+      ],
+      "note": "斯塔·萨菲亚的星光罗盘探漏灯：五角黄铜星形灯框内悬一枚泛淡蓝微光的星晶，星框下挂小银星坠饰，底部嵌一面只带指针与刻线的圆形罗盘盘面；短弯脚深漆木座贴地，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。"
+    }
+  ]
+}

@@ -1,27 +1,35 @@
 {
-	"id": "reimu",
-	"name": "博丽灵梦",
-	"short_tag": "灵",
-	"role_summary": "均衡抢修·快速合闸",
-	"tags": ["playable_cast", "shrine_miko", "scarlet_mist"],
-	"role_tags": ["captain_eligible", "companion"],
-	"is_default_captain": true,
-	"palette": {
-		"primary": "#D94A4A",
-		"accent": "#FFF2D6"
-	},
-	"art_key": "reimu",
-	"sprite_default_facing": "right",
-	"visual_scale": 1.0,
-	"stats": {
-		"move_speed_mult": 1.0,
-		"repair_rate_mult": 1.0,
-		"bail_rate_mult": 1.0,
-		"breaker_reset_sec": 1.2
-	},
-	"recruit_rule": {
-		"type": "milestone_rule",
-		"unlock_deck_cells": 20
-	},
-	"traits": []
+  "id": "reimu",
+  "name": "博丽灵梦",
+  "short_tag": "灵",
+  "role_summary": "均衡抢修·快速合闸",
+  "tags": [
+    "playable_cast",
+    "shrine_miko",
+    "scarlet_mist",
+    "shrine_residents"
+  ],
+  "role_tags": [
+    "captain_eligible",
+    "companion"
+  ],
+  "is_default_captain": true,
+  "palette": {
+    "primary": "#D94A4A",
+    "accent": "#FFF2D6"
+  },
+  "art_key": "reimu",
+  "sprite_default_facing": "right",
+  "visual_scale": 1.0,
+  "stats": {
+    "move_speed_mult": 1.0,
+    "repair_rate_mult": 1.0,
+    "bail_rate_mult": 1.0,
+    "breaker_reset_sec": 1.2
+  },
+  "recruit_rule": {
+    "type": "milestone_rule",
+    "unlock_deck_cells": 20
+  },
+  "traits": []
 }

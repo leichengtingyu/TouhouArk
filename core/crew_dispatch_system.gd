@@ -34,6 +34,7 @@ var _crew: CrewSystem = null
 var _economy: ScrapEconomy = null
 var _event_system: EventSystem = null
 var _artworks: ArtworkSystem = null
+var _emergency_items: Variant = null
 var _run_seed: int = 0
 
 var _day: int = 1
@@ -89,6 +90,21 @@ func set_run_seed(p_run_seed: int) -> void:
 
 func bind_artwork_system(artworks: ArtworkSystem) -> void:
 	_artworks = artworks
+
+
+func bind_emergency_item_system(emergency_items: Variant) -> void:
+	_emergency_items = emergency_items
+
+
+func get_duo_pity_threshold() -> int:
+	var cfg: Dictionary = _station_by_id.get(STATION_INVESTIGATION, {}) as Dictionary
+	return maxi(int(cfg.get("duo_pity_threshold", 1)), 1)
+
+
+func is_duo_pity_ready() -> bool:
+	if _event_system == null:
+		return false
+	return _event_system.is_duo_pity_ready(get_duo_pity_threshold())
 
 
 ## 派遣废料天数阶梯缩放：D1–D4 保持 ×1.0，D5–D8 ×1.4，D9+ ×1.8。
@@ -211,8 +227,17 @@ func _parse_station(raw: Dictionary) -> Dictionary:
 			out["fit_scrap_min"] = fs_min
 			out["fit_scrap_max"] = fs_max
 			out["investigation_buff_pool"] = _parse_investigation_buff_pool(raw.get("investigation_buff_pool", []))
-			if raw.get("dispatch_preferred_pools", []) is Array:
-				out["dispatch_preferred_pools"] = (raw.get("dispatch_preferred_pools", []) as Array).duplicate(true)
+			var raw_pref_pools: Variant = raw.get("dispatch_preferred_pools", null)
+			if raw_pref_pools is Array and not (raw_pref_pools as Array).is_empty():
+				out["dispatch_preferred_pools"] = (raw_pref_pools as Array).duplicate(true)
+			out["duo_pity_threshold"] = maxi(int(raw.get("duo_pity_threshold", 1)), 1)
+			out["duo_preferred_weight_mult"] = maxf(float(raw.get("duo_preferred_weight_mult", 4.0)), 1.0)
+			out["duo_base_weight_mult"] = maxf(float(raw.get("duo_base_weight_mult", 1.0)), 1.0)
+			out["duo_full_onboard_weight_mult"] = maxf(float(raw.get("duo_full_onboard_weight_mult", raw.get("duo_both_onboard_weight_mult", 4.5))), 1.0)
+			out["duo_both_onboard_weight_mult"] = out["duo_full_onboard_weight_mult"]
+			var raw_loot: Variant = raw.get("duo_tactical_loot", null)
+			if raw_loot is Dictionary and not (raw_loot as Dictionary).is_empty():
+				out["duo_tactical_loot"] = (raw_loot as Dictionary).duplicate(true)
 			if raw.has("dispatch_illustration_path"):
 				out["dispatch_illustration_path"] = str(raw.get("dispatch_illustration_path", ""))
 			var pools: Array[StringName] = []
@@ -768,13 +793,21 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 				ctx["dispatch_reward_text"] = reward_summary
 				ctx["dispatch_buff_id"] = buff_id_str
 				ctx["dispatch_buff_label"] = buff_display
-				# 第 25 棒双人插图挂点：默认纳入 dispatch_duo 专属池并优先倾斜，再回退 day_start；工位配置或 context_provider 可覆盖。
+				# 第 25/27 棒双人探查挂点：显式纳入 dispatch_duo 与 day_start，透传配置化偏好池与方案 B 保底参数。
 				if not ctx.has("dispatch_pool_ids"):
 					ctx["dispatch_pool_ids"] = [EventCardRegistry.POOL_DISPATCH_DUO, EventCardRegistry.POOL_DAY_START]
-				if cfg.has("dispatch_preferred_pools"):
-					ctx["dispatch_preferred_pools"] = cfg.get("dispatch_preferred_pools")
+				var pref_pools: Variant = cfg.get("dispatch_preferred_pools", null)
+				if pref_pools is Array and not (pref_pools as Array).is_empty():
+					ctx["dispatch_preferred_pools"] = (pref_pools as Array).duplicate(true)
 				elif not ctx.has("dispatch_preferred_pools"):
 					ctx["dispatch_preferred_pools"] = [EventCardRegistry.POOL_DISPATCH_DUO]
+				ctx["duo_pity_threshold"] = maxi(int(cfg.get("duo_pity_threshold", 1)), 1)
+				ctx["dispatch_preferred_weight_mult"] = maxf(float(cfg.get("duo_preferred_weight_mult", 4.0)), 1.0)
+				ctx["dispatch_duo_base_weight_mult"] = maxf(float(cfg.get("duo_base_weight_mult", 1.0)), 1.0)
+				ctx["dispatch_duo_both_weight_mult"] = maxf(float(cfg.get("duo_full_onboard_weight_mult", cfg.get("duo_both_onboard_weight_mult", 4.5))), 1.0)
+				var tactical_opts: Array[Dictionary] = _build_duo_tactical_loot_options(cfg, crew_id, tier, scrap_granted, buff_display)
+				if tactical_opts.size() >= 2:
+					ctx["duo_tactical_options"] = tactical_opts
 				if str(cfg.get("dispatch_illustration_path", "")).strip_edges() != "" and not ctx.has("dispatch_illustration_path"):
 					ctx["dispatch_illustration_path"] = str(cfg.get("dispatch_illustration_path", ""))
 				var rng_story: RandomNumberGenerator = EventSystem.create_domain_rng(
@@ -847,6 +880,103 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 	for meta_key2: Variant in investigation_meta.keys():
 		result[meta_key2] = investigation_meta[meta_key2]
 	return result
+
+
+## 做法 2：纯数据驱动生成双人探查 2 选 1 战术战利品按钮（路线 A 应急整备 / 路线 B 稀缺珍宝或名作线索）。
+func _build_duo_tactical_loot_options(
+	cfg: Dictionary,
+	crew_id: StringName,
+	fit_tier: int,
+	base_scrap: int,
+	buff_display: String
+) -> Array[Dictionary]:
+	var loot_cfg: Dictionary = cfg.get("duo_tactical_loot", {}) as Dictionary
+	if loot_cfg.is_empty():
+		return []
+	var wmap: Dictionary = loot_cfg.get("weather_item_map", {}) as Dictionary
+	var route_a: Dictionary = loot_cfg.get("route_a", {}) as Dictionary
+	var route_b: Dictionary = loot_cfg.get("route_b", {}) as Dictionary
+	var buff_suffix: String = (" · 附带：%s" % buff_display) if buff_display != "" else ""
+
+	# 路线 A：基础废料 + 1 件对口今夜海况的成品应急道具
+	var matched_item_id: String = ""
+	if _event_system != null and _event_system.has_method("resolve_forecast_matched_item_id"):
+		matched_item_id = _event_system.resolve_forecast_matched_item_id(wmap)
+	else:
+		matched_item_id = str(wmap.get("default", "")).strip_edges()
+	var item_amt: int = maxi(int(route_a.get("item_amount", 1)), 1)
+	var item_name: String = matched_item_id
+	if matched_item_id != "" and _emergency_items != null and _emergency_items.has_method("get_item_def"):
+		var idef: Dictionary = _emergency_items.call("get_item_def", matched_item_id)
+		item_name = str(idef.get("name", matched_item_id))
+	var opt_a_id: StringName = StringName(str(route_a.get("id", "duo_loot_emergency")))
+	var opt_a_title: String = str(route_a.get("title", "应急整备"))
+	var opt_a_hint: String = "废料 +%d · %s ×%d%s" % [base_scrap, item_name, item_amt, buff_suffix]
+	var opt_a: Dictionary = {
+		"id": opt_a_id,
+		"label": "%s（获取对口应急道具）" % opt_a_title,
+		"effect_hint": opt_a_hint,
+		"conditions": [],
+		"hide_if_locked": false,
+		"unlocked": true,
+		"visible": true,
+		"lock_reason": "",
+		"effects": [],
+		"primary": true,
+		"dispatch_payload": {
+			"route": "emergency",
+			"scrap": base_scrap,
+			"emergency_item_id": matched_item_id,
+			"emergency_item_amount": item_amt,
+		},
+	}
+
+	# 路线 B：按分域确定性 RNG + 契合度产出奉纳玉，或残血补船体/加码废料 + 名作打捞保底 +1
+	var rng_b: RandomNumberGenerator = EventSystem.create_domain_rng(
+		_run_seed, _day, "dispatch_duo_loot_b:%s" % String(crew_id)
+	)
+	var jade_chance: float = clampf(
+		float(route_b.get("fit_jade_chance", 0.65) if fit_tier >= 2 else route_b.get("jade_chance", 0.45)),
+		0.0, 1.0
+	)
+	var jade_amt: int = maxi(int(route_b.get("jade_amount", 1)), 1)
+	var art_pity: int = maxi(int(route_b.get("artwork_pity_amount", 1)), 1)
+	var hull_heal: int = maxi(int(route_b.get("hull_heal_amount", 1)), 1)
+	var bonus_scrap: int = maxi(int(route_b.get("fit_bonus_scrap", 6) if fit_tier >= 2 else route_b.get("bonus_scrap", 4)), 0)
+	var opt_b_id: StringName = StringName(str(route_b.get("id", "duo_loot_treasure")))
+	var opt_b_title: String = str(route_b.get("title", "稀缺珍宝"))
+	var payload_b: Dictionary = {"route": "treasure", "scrap": base_scrap}
+	var opt_b_label: String = ""
+	var opt_b_hint: String = ""
+	if rng_b.randf() < jade_chance:
+		payload_b["spirit_jade"] = jade_amt
+		opt_b_label = "%s（收下奉纳玉）" % opt_b_title
+		opt_b_hint = "废料 +%d · 奉纳玉 +%d%s" % [base_scrap, jade_amt, buff_suffix]
+	else:
+		var hull_damaged: bool = _event_system != null and _event_system.has_method("is_hull_patch_overflow") and not _event_system.is_hull_patch_overflow()
+		payload_b["artwork_pity"] = art_pity
+		if hull_damaged:
+			payload_b["hull_heal"] = hull_heal
+			opt_b_label = "%s（修船与名作线索）" % opt_b_title
+			opt_b_hint = "废料 +%d · 船体 +%d · 名作保底 +%d%s" % [base_scrap, hull_heal, art_pity, buff_suffix]
+		else:
+			payload_b["scrap"] = base_scrap + bonus_scrap
+			opt_b_label = "%s（珍宝与名作线索）" % opt_b_title
+			opt_b_hint = "废料 +%d · 名作保底 +%d%s" % [base_scrap + bonus_scrap, art_pity, buff_suffix]
+	var opt_b: Dictionary = {
+		"id": opt_b_id,
+		"label": opt_b_label,
+		"effect_hint": opt_b_hint,
+		"conditions": [],
+		"hide_if_locked": false,
+		"unlocked": true,
+		"visible": true,
+		"lock_reason": "",
+		"effects": [],
+		"primary": false,
+		"dispatch_payload": payload_b,
+	}
+	return [opt_a, opt_b]
 
 
 func _pick_investigation_buff(cfg: Dictionary, crew_id: StringName, station_id: StringName) -> Dictionary:

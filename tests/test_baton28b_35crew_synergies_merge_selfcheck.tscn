@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_baton28b_35crew_synergies_merge_selfcheck.gd" id="1"]
+
+[node name="TestBaton28b35CrewSynergiesMergeSelfcheck" type="Node"]
+script = ExtResource("1")

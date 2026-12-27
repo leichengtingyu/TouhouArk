@@ -1,0 +1,28 @@
+{
+  "id": "pair_half_phantom_melancholy",
+  "name": "半人半灵的忧郁",
+  "match_type": "crew_pair",
+  "required_crew_ids": [
+    "lunasa_prismriver",
+    "youmu"
+  ],
+  "scope": "bottom",
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "底舱进水 −4% · 船体耐久损耗 −3%",
+      "modifiers": [
+        {
+          "stat_key": "inflow",
+          "op": "MULT",
+          "value": -0.04
+        },
+        {
+          "stat_key": "hull_damage_taken_mult",
+          "op": "MULT",
+          "value": -0.03
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "lily_white",
+      "signature_evolution": {
+        "required_block_id": "lily_white_spring_bell_1x1",
+        "evolution_name": "报春花开万物资生",
+        "evolution_summary": "报春花铃灯唤来一整舱的春意：同舱水泵增效由 +16% 提到 +24%，干燥舱室修补由 +24% 提到 +32%（24% 水位以下）。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "compartment_pump_aura",
+            "pump_efficiency_bonus": 0.24
+          },
+          {
+            "type": "dry_work_bonus",
+            "max_water_pct": 24,
+            "repair_speed_bonus": 0.32
+          }
+        ]
+      }
+    }
+  ]
+}

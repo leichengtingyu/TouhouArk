@@ -17,7 +17,7 @@
         {
           "id": "ring_the_bell",
           "label": "恭敬敲响梵钟，祈求今夜风平浪静",
-          "effect_hint": "今夜破洞进水速率 -16%",
+          "effect_hint": "[需持有奉纳玉 >= 1] 今夜破洞进水速率 -16%",
           "conditions": [
             {
               "type": "min_spirit_jade",

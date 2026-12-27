@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "ship_lily_alice_flower_crown",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "花环",
+      "body": "莉莉白把鲜花放在爱丽丝手边，爱丽丝耐心把花环编好。余下的细绳还能补修小物。",
+      "illustration_key": "evt_ship_lily_alice_flower_crown",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lily_white"}}, {"type": "crew_onboard", "params": {"card_id": "alice"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "归拢细绳",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习修补",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修整花架",
+          "effect_hint": "废料 -8；船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_lily_cirno_youmu_snow_vs_sakura",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "雪与春",
+      "body": "莉莉白、琪露诺、妖梦中的两位在船先整理甲板，第三位若在附近也可上船来玩。雪与花落得满地都是，得留出一条好走的路。",
+      "illustration_key": "evt_ship_lily_cirno_youmu_snow_vs_sakura",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["lily_white", "cirno", "youmu"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起空筐",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "寒潮前清理冰面",
+          "effect_hint": "今夜泵效 +12%",
+          "conditions": [{"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固栏边",
+          "effect_hint": "废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_lily_meiling_spring_stretch",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "春日伸展",
+      "body": "莉莉白把春意带到甲板，美铃带着大家活动手脚。每天出工之前都能做这套伸展。",
+      "illustration_key": "evt_ship_lily_meiling_spring_stretch",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lily_white"}}, {"type": "crew_onboard", "params": {"card_id": "meiling"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起闲置木板",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习出工动作",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修整练习区",
+          "effect_hint": "废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_lily_reisen_petal_sneeze",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "花粉与耳朵",
+      "body": "莉莉白送来一束花，铃仙忍不住打了个喷嚏。两位最后决定把花盆放在不挡风的舱边。",
+      "illustration_key": "evt_ship_lily_reisen_petal_sneeze",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lily_white"}}, {"type": "crew_onboard", "params": {"card_id": "reisen"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起空罐",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "清理通风处",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固花盆架",
+          "effect_hint": "废料 -4；今夜跳闸门槛 +16%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 4}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -4}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 16, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_lily_satori_tea_petals",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "茶里花瓣",
+      "body": "莉莉白在觉的杯旁放下花瓣，觉安静地整理日常茶具。看似闲坐，今日的工作表已经列好。",
+      "illustration_key": "evt_ship_lily_satori_tea_petals",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lily_white"}}, {"type": "crew_onboard", "params": {"card_id": "satori"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收空茶盒",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "查对修理安排",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "整修茶桌",
+          "effect_hint": "废料 -10；船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    }
+  ]
+}

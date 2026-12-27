@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "ship_wriggle_sanae_firefly_wish",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "愿望灯",
+      "body": "莉格露把虫光聚在早苗的祈愿处，点点光亮映在水面。两位把夜班灯的位置安排妥当。",
+      "illustration_key": "evt_ship_wriggle_sanae_firefly_wish",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "wriggle"}}, {"type": "crew_onboard", "params": {"card_id": "sanae"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收旧灯壳",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "查验夜灯",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "备好供物",
+          "effect_hint": "废料 -20；奉纳玉 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 20}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -20}}, {"type": "add_spirit_jade", "params": {"amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_chen_fish_bucket_heist",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "鱼箱清点",
+      "body": "橙负责清点今日的鱼箱。鱼香从箱缝里飘出来，登记完毕以前，晚饭的份额必须留好。",
+      "illustration_key": "evt_solo_chen_fish_bucket_heist",
+      "speaker_card_id": "chen",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "chen"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起空鱼箱",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "重新清点存货",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "整修食仓",
+          "effect_hint": "废料 -8；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_chen_helm_wheel_spin",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "舵轮试转",
+      "body": "橙在舵轮旁反复试着轻轻一推，转动得快了反而难以控制。掌舵的练习需要一个稳当的支点。",
+      "illustration_key": "evt_solo_chen_helm_wheel_spin",
+      "speaker_card_id": "chen",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "chen"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起旧固定绳",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "检查舵机",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修好支架",
+          "effect_hint": "废料 -6；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_daiyousei_deck_garden",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "甲板花盆",
+      "body": "大妖精照看舷边的花盆，清晨的水珠在叶上闪动。花盆的位置要重新安排，免得阻碍巡查。",
+      "illustration_key": "evt_solo_daiyousei_deck_garden",
+      "speaker_card_id": "daiyousei",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "daiyousei"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "归拢空盆",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "整理排水",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固花架",
+          "effect_hint": "废料 -6；今夜跳闸门槛 +16%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 16, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_daiyousei_laundry_breeze",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "晒衣风",
+      "body": "大妖精把衣物挂好，风吹得布轻轻摆动。晒衣的绳应当避开通行和修理的位置。",
+      "illustration_key": "evt_solo_daiyousei_laundry_breeze",
+      "speaker_card_id": "daiyousei",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "daiyousei"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起短衣绳",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习系牢绳结",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修整衣架",
+          "effect_hint": "废料 -12；船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    }
+  ]
+}

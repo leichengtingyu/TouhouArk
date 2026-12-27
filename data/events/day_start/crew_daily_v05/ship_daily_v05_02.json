@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "ship_prismriver_marisa_deck_jam",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 42,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "甲板合奏",
+      "body": "骚灵三姐妹摆好乐器，魔理沙搬来一堆会发光的零件。合奏的节拍竟和船上敲打修理的声音对上了。",
+      "illustration_key": "evt_ship_prismriver_marisa_deck_jam",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "crew_onboard", "params": {"card_id": "merlin_prismriver"}}, {"type": "crew_onboard", "params": {"card_id": "lyrica_prismriver"}}, {"type": "crew_onboard", "params": {"card_id": "marisa"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收旧琴架",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "按节拍查漏",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固演奏台",
+          "effect_hint": "船体等级 T3；废料 -6；今夜修补耗时 -0.5 秒；今夜泵效 +12%",
+          "conditions": [{"type": "min_hull_tier", "params": {"tier": 3}}, {"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_three_fairies_sakuya_cookie_heist",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 42,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "点心失踪案",
+      "body": "三月精围着空盘争论，咲夜已经把下一盘点心放得稳稳当当。偷吃归偷吃，厨房的清点账不能乱。",
+      "illustration_key": "evt_ship_three_fairies_sakuya_cookie_heist",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "sunny_milk"}}, {"type": "crew_onboard", "params": {"card_id": "luna_child"}}, {"type": "crew_onboard", "params": {"card_id": "star_sapphire"}}, {"type": "crew_onboard", "params": {"card_id": "sakuya"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "清查空食盒",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习快速归位",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "订下厨房守则",
+          "effect_hint": "废料 -6；今夜跳闸门槛 +16%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 16, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_wriggle_nitori_firefly_lantern",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "萤光灯",
+      "body": "莉格露引来的虫光照着荷取的小灯，灯罩里不必再点油。忙了一上午，终于有一盏能挂上走道。",
+      "illustration_key": "evt_ship_wriggle_nitori_firefly_lantern",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "wriggle"}}, {"type": "crew_onboard", "params": {"card_id": "nitori"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起旧灯壳",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "试用照明",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "做一份备用零件",
+          "effect_hint": "废料 -12；铜芯保险丝 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "copper_fuse", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_daiyousei_alice_koakuma_sail_mending",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "补帆的针",
+      "body": "大妖精、爱丽丝、小恶魔中两位在船便可张开帆布，第三位若正好经过也可过来帮忙。针线虽有各自的法子，最终都要缝到同一处。",
+      "illustration_key": "evt_ship_daiyousei_alice_koakuma_sail_mending",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["daiyousei", "alice", "koakuma"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好碎布",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习快补",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "换上修补材料",
+          "effect_hint": "废料 -4；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 4}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -4}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_larva_wriggle_sanae_deck_garden",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "甲板小田",
+      "body": "拉尔瓦、莉格露、早苗中的两位能先照料花盆，第三位若在停船时来访也有活做。小虫和草叶都挤到通道边，得重新排一排。",
+      "illustration_key": "evt_ship_larva_wriggle_sanae_deck_garden",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["eternity_larva", "wriggle", "sanae"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "整理空盆",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "清理水道",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "搭稳种植架",
+          "effect_hint": "船体等级 T2；废料 -8；今夜修补耗时 -0.5 秒；今夜泵效 +12%",
+          "conditions": [{"type": "min_hull_tier", "params": {"tier": 2}}, {"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

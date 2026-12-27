@@ -1,0 +1,27 @@
+{
+  "id": "pair_third_generation",
+  "name": "第三代人",
+  "match_type": "crew_pair",
+  "required_crew_ids": [
+    "chen",
+    "youmu"
+  ],
+  "tiers": [
+    {
+      "count": 2,
+      "summary": "移速 +2% · 抢修 +2%",
+      "modifiers": [
+        {
+          "stat_key": "crew.move_speed",
+          "op": "MULT",
+          "value": 0.02
+        },
+        {
+          "stat_key": "crew.repair_speed",
+          "op": "MULT",
+          "value": 0.02
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 8 棒专项自检：48 幅名作全量入卡、结构化隐藏原作折叠区、方案 A 隐藏彩蛋格、
 ## 46 基础池 + 差分掷骰 + 单局同组互斥、第 6 棒 11 条新通道挂框/卸框实机验真。
 ## 所有图鉴存储一律隔离在 OS.get_temp_dir() 子目录，绝不读写玩家的 user://art_gallery.json。
@@ -182,7 +183,7 @@ func _test_registry_and_textures() -> void:
 	var reg: ArtworkCardRegistry = _new_registry_fixture()
 	_check(reg.get_validation_errors().is_empty(), "A01 99 张名作卡带无校验错误")
 	# 25d 授权同步：合入 25b 后共 133 张启用卡（130 基础：50 / 47 / 33，+ 2 隐藏差分 + 1 典藏）。
-	_check(reg.get_card_count() == 133 and reg.get_enabled_ids().size() == 133, "A01 133 张名作全部加载并启用")
+	_check(reg.get_card_count() == Baseline.count("artworks") and reg.get_enabled_ids().size() == Baseline.count("artworks"), "A01 133 张名作全部加载并启用")
 	var ids: Array[StringName] = reg.get_all_ids()
 	var seen: Dictionary = {}
 	var dup_ok: bool = true
@@ -190,7 +191,7 @@ func _test_registry_and_textures() -> void:
 		if seen.has(cid):
 			dup_ok = false
 		seen[cid] = true
-	_check(ids.size() == 133 and dup_ok, "A02 133 个名作 ID 无重复")
+	_check(ids.size() == Baseline.count("artworks") and dup_ok, "A02 133 个名作 ID 无重复")
 	var bases: Array = reg.get_base_cards()
 	var cat_counts: Dictionary = {"classical_art": 0, "film_tv": 0, "video_game": 0}
 	for bid_var: Variant in bases:
@@ -202,9 +203,9 @@ func _test_registry_and_textures() -> void:
 	for cid: StringName in ids:
 		if reg.is_variant(cid):
 			variants.append(cid)
-	_check(bases.size() == 130 and variants.size() == 2, "A03 130 张基础名作 + 2 张隐藏差分")
-	_check(int(cat_counts["classical_art"]) == 50 and int(cat_counts["film_tv"]) == 47 \
-		and int(cat_counts["video_game"]) == 33, "A03 三类基础数精确 50 / 47 / 33")
+	_check(bases.size() == Baseline.count("base_artworks") and variants.size() == 2, "A03 130 张基础名作 + 2 张隐藏差分")
+	_check(int(cat_counts["classical_art"]) == Baseline.count("classical_art") and int(cat_counts["film_tv"]) == Baseline.count("film_tv") \
+		and int(cat_counts["video_game"]) == Baseline.count("video_game"), "A03 三类基础数精确 50 / 47 / 33")
 	var textures_ok: bool = true
 	var image_binding_ok: bool = true
 	var fields_ok: bool = true
@@ -346,7 +347,7 @@ func _test_salvage_probability_and_exclusion() -> void:
 	var reg: ArtworkCardRegistry = _new_registry_fixture()
 	var probe: ArtworkSystem = _new_sys(reg, null, null, null, null, 1)
 	var remaining: Array[StringName] = probe.get_remaining_ids()
-	var pool_base_only: bool = remaining.size() == 130
+	var pool_base_only: bool = remaining.size() == Baseline.count("base_artworks")
 	for cid: StringName in remaining:
 		if reg.is_variant(cid) or not reg.is_enabled(cid):
 			pool_base_only = false
@@ -460,7 +461,7 @@ func _test_salvage_probability_and_exclusion() -> void:
 	}, 777)
 	var rem_after_variant: Array[StringName] = state_sys.get_remaining_ids()
 	# 25d 授权同步：130 基础 + 2 隐藏差分（分类 50 / 47 / 33）。
-	_check(rem_after_variant.size() == 129 and not rem_after_variant.has(SHINE_BASE) \
+	_check(rem_after_variant.size() == Baseline.count("base_artworks") - 1 and not rem_after_variant.has(SHINE_BASE) \
 		and not rem_after_variant.has(SHINE_AXE),
 		"C05 本局已拥有差分后，同组基础卡被排除出候选池（基础池 97 → 96）")
 	var full_sys: ArtworkSystem = _new_sys(reg, null, null, null, null, 20260808)
@@ -470,7 +471,7 @@ func _test_salvage_probability_and_exclusion() -> void:
 		guard += 1
 	var both_owned: bool = (full_sys.owns(SON_BASE) and full_sys.owns(SON_ALT)) \
 		or (full_sys.owns(SHINE_BASE) and full_sys.owns(SHINE_AXE))
-	_check(full_sys.get_remaining_ids().is_empty() and full_sys.get_owned_ids().size() == 130 and not both_owned,
+	_check(full_sys.get_remaining_ids().is_empty() and full_sys.get_owned_ids().size() == Baseline.count("base_artworks") and not both_owned,
 		"C05 单局抽空 97 组基础：绝不同时产出本体与差分")
 
 
@@ -505,10 +506,10 @@ func _test_gallery_plan_a_ui() -> void:
 		and view.get_category_button(ArtworkGalleryView.CATEGORY_ALL) != null \
 		and view.get_category_button(ArtworkGalleryView.CATEGORY_ALL).text == "全部",
 		"D01 图鉴打开默认停留在「全部」页签")
-	_check(view.get_total_count() == 130 and view.get_unlocked_count() == 0 \
-		and view.get_hidden_unlocked_count() == 0 and view.get_progress_text() == "已解锁 0 / 130",
+	_check(view.get_total_count() == Baseline.count("base_artworks") and view.get_unlocked_count() == 0 \
+		and view.get_hidden_unlocked_count() == 0 and view.get_progress_text() == ("已解锁 0 / %d" % Baseline.count("base_artworks")),
 		"D02 未解锁差分：分母 130、进度「已解锁 0 / 130」")
-	var all_locked_base: bool = view.get_grid_item_count() == 130
+	var all_locked_base: bool = view.get_grid_item_count() == Baseline.count("base_artworks")
 	for i: int in range(view.get_grid_item_count()):
 		var item: Dictionary = view.get_grid_item_by_index(i)
 		if str(item.get("status", "")) != "locked" or bool(item.get("is_variant", true)):
@@ -517,24 +518,24 @@ func _test_gallery_plan_a_ui() -> void:
 		and view.get_grid_item(SHINE_AXE).is_empty(),
 		"D03 未解锁差分不渲染灰影：网格仅 97 格基础占位且无任何差分条目")
 	view.select_category(ArtworkCardRegistry.CATEGORY_CLASSICAL)
-	_check(view.get_total_count() == 50 and view.get_grid_item_count() == 50 \
-		and view.get_progress_text() == "已解锁 0 / 50",
+	_check(view.get_total_count() == Baseline.count("classical_art") and view.get_grid_item_count() == Baseline.count("classical_art") \
+		and view.get_progress_text() == ("已解锁 0 / %d" % Baseline.count("classical_art")),
 		"D04 艺术名作分类：分母 50、进度「已解锁 0 / 50」、网格 50 格")
 	view.select_category(ArtworkCardRegistry.CATEGORY_FILM_TV)
-	_check(view.get_total_count() == 47 and view.get_grid_item_count() == 47 \
-		and view.get_progress_text() == "已解锁 0 / 47",
+	_check(view.get_total_count() == Baseline.count("film_tv") and view.get_grid_item_count() == Baseline.count("film_tv") \
+		and view.get_progress_text() == ("已解锁 0 / %d" % Baseline.count("film_tv")),
 		"D04 影视漫画分类：分母 47、进度「已解锁 0 / 47」、网格 47 格")
 	view.select_category(ArtworkCardRegistry.CATEGORY_VIDEO_GAME)
-	_check(view.get_total_count() == 33 and view.get_grid_item_count() == 33 \
-		and view.get_progress_text() == "已解锁 0 / 33",
+	_check(view.get_total_count() == Baseline.count("video_game") and view.get_grid_item_count() == Baseline.count("video_game") \
+		and view.get_progress_text() == ("已解锁 0 / %d" % Baseline.count("video_game")),
 		"D04 电子游戏分类：分母 33、进度「已解锁 0 / 33」、网格 33 格")
 	# 解锁第一张隐藏差分（闪芙 axe）
 	store.unlock(String(SHINE_AXE))
 	await get_tree().process_frame
 	view.select_category(ArtworkGalleryView.CATEGORY_ALL)
-	_check(view.get_grid_item_count() == 131 and view.get_hidden_unlocked_count() == 1 \
+	_check(view.get_grid_item_count() == Baseline.count("base_artworks") + 1 and view.get_hidden_unlocked_count() == 1 \
 		and view.get_unlocked_count() == 0 \
-		and view.get_progress_text() == "已解锁 0 / 130（含隐藏彩蛋 +1）",
+		and view.get_progress_text() == ("已解锁 0 / %d（含隐藏彩蛋 +1）" % Baseline.count("base_artworks")),
 		"D05 解锁 1 张隐藏差分后「全部」：131 格、进度「已解锁 0 / 130（含隐藏彩蛋 +1）」")
 	var axe_item: Dictionary = view.get_grid_item(SHINE_AXE)
 	var axe_btn: Button = axe_item.get("button", null) as Button
@@ -548,12 +549,12 @@ func _test_gallery_plan_a_ui() -> void:
 		and axe_btn != null and not axe_btn.disabled,
 		"D06 已解锁差分格：金色「彩蛋差分」角标、可点击")
 	view.select_category(ArtworkCardRegistry.CATEGORY_FILM_TV)
-	_check(view.get_grid_item_count() == 48 \
-		and view.get_progress_text() == "已解锁 0 / 47（含隐藏彩蛋 +1）" \
+	_check(view.get_grid_item_count() == Baseline.count("film_tv") + 1 \
+		and view.get_progress_text() == ("已解锁 0 / %d（含隐藏彩蛋 +1）" % Baseline.count("film_tv")) \
 		and not view.get_grid_item(SHINE_AXE).is_empty() and view.get_grid_item(SON_ALT).is_empty(),
 		"D07 影视漫画分类：解锁差分后 25 格、进度「已解锁 0 / 24（含隐藏彩蛋 +1）」")
 	view.select_category(ArtworkCardRegistry.CATEGORY_CLASSICAL)
-	_check(view.get_grid_item_count() == 50 and view.get_progress_text() == "已解锁 0 / 50" \
+	_check(view.get_grid_item_count() == Baseline.count("classical_art") and view.get_progress_text() == ("已解锁 0 / %d" % Baseline.count("classical_art")) \
 		and view.get_grid_item(SON_ALT).is_empty(),
 		"D07 艺术名作分类不受其他组差分影响：仍 50 格、进度「已解锁 0 / 50」")
 	# 解锁第二张差分 + 两张基础卡，验证基础/差分计数分离
@@ -562,14 +563,14 @@ func _test_gallery_plan_a_ui() -> void:
 	store.unlock("art_the_milkmaid")
 	await get_tree().process_frame
 	view.select_category(ArtworkGalleryView.CATEGORY_ALL)
-	_check(view.get_grid_item_count() == 132 and view.get_unlocked_count() == 2 \
+	_check(view.get_grid_item_count() == Baseline.count("base_artworks") + 2 and view.get_unlocked_count() == 2 \
 		and view.get_hidden_unlocked_count() == 2 \
-		and view.get_progress_text() == "已解锁 2 / 130（含隐藏彩蛋 +2）",
+		and view.get_progress_text() == ("已解锁 2 / %d（含隐藏彩蛋 +2）" % Baseline.count("base_artworks")),
 		"D08 解锁 2 基础 + 2 差分：「全部」132 格、进度「已解锁 2 / 130（含隐藏彩蛋 +2）」")
 	view.select_category(ArtworkCardRegistry.CATEGORY_CLASSICAL)
 	_check(view.get_unlocked_count() == 2 and view.get_hidden_unlocked_count() == 1 \
-		and view.get_grid_item_count() == 51 \
-		and view.get_progress_text() == "已解锁 2 / 50（含隐藏彩蛋 +1）",
+		and view.get_grid_item_count() == Baseline.count("classical_art") + 1 \
+		and view.get_progress_text() == ("已解锁 2 / %d（含隐藏彩蛋 +1）" % Baseline.count("classical_art")),
 		"D08 艺术名作分类：51 格、进度「已解锁 2 / 50（含隐藏彩蛋 +1）」")
 	# 点击差分格进入详情
 	view.select_category(ArtworkGalleryView.CATEGORY_ALL)
@@ -593,7 +594,7 @@ func _test_gallery_plan_a_ui() -> void:
 			if child is Control and not child.is_queued_for_deletion():
 				grid_children.append(child as Control)
 	var view_size: Vector2 = view.size
-	var layout_ok: bool = grid_children.size() == 132 and view_size.x >= 1279.0 and view_size.y >= 719.0
+	var layout_ok: bool = grid_children.size() == Baseline.count("base_artworks") + 2 and view_size.x >= 1279.0 and view_size.y >= 719.0
 	for i: int in range(grid_children.size()):
 		var rect_i: Rect2 = grid_children[i].get_global_rect()
 		if rect_i.size.x <= 0.0 or rect_i.size.y <= 0.0 \
@@ -603,12 +604,12 @@ func _test_gallery_plan_a_ui() -> void:
 			var rect_j: Rect2 = grid_children[j].get_global_rect()
 			if rect_i.intersects(rect_j) and rect_i.intersection(rect_j).get_area() > 1.0:
 				layout_ok = false
-	_check(layout_ok, "D10 1280×720 下 48 格网格横向无越界、卡片互不重叠")
+	_check(layout_ok, "D10 1280×720 下全图鉴网格横向无越界、卡片互不重叠")
 	var scroll_ok: bool = scroll != null and grid != null \
 		and grid.size.x <= scroll.size.x + 1.0 \
 		and grid.size.y > scroll.size.y \
 		and scroll.get_v_scroll_bar().max_value > scroll.size.y
-	_check(scroll_ok, "D11 48 格网格纵向可滚动（内容高度大于视口且滚动条生效）")
+	_check(scroll_ok, "D11 全图鉴网格纵向可滚动（内容高度大于视口且滚动条生效）")
 	root.queue_free()
 	await get_tree().process_frame
 

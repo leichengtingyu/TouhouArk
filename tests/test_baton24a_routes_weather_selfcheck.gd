@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 24a 棒专项：白昼航线抉择 × 浓雾迷航/涡流齐袭 × 移速/修速封顶护栏 × 字库与冻结红线。
 
 const SANDBOX: PackedScene = preload("res://scenes/m2_sandbox.tscn")
@@ -771,7 +772,7 @@ func _test_r_routes() -> void:
 
 	# 5) 存读档往返与旧档兼容（在再生成沙盒前完成，避免全局 phase_changed 串扰）
 	var snap: Dictionary = g.export_state()
-	check("R16 正式存档导出含 route 字段且 SCHEMA_VERSION 保持 1", snap.has("route") and preload("res://core/save_manager.gd").SCHEMA_VERSION == 1)
+	check("R16 正式存档导出含 route 字段且 SCHEMA_VERSION 保持 1", snap.has("route") and preload("res://core/save_manager.gd").SCHEMA_VERSION == Baseline.count("save_schema_version"))
 	var expect_pending: Dictionary = route_sys.get_pending_dawn_reward()
 	var g2 := _spawn(24012)
 	var imp_ok: bool = g2.import_state(snap)
@@ -906,46 +907,6 @@ func _collect_files(dir_path: String, suffix: String, out: Array[String]) -> voi
 	d.list_dir_end()
 
 
-func _extract_gd_literals(text: String) -> Array[String]:
-	var out: Array[String] = []
-	var i: int = 0
-	var n: int = text.length()
-	while i < n:
-		var ch: String = text[i]
-		if ch == "#":
-			while i < n and text[i] != "\n":
-				i += 1
-		elif text.substr(i, 3) == "\"\"\"" or text.substr(i, 3) == "'''":
-			var q3: String = text.substr(i, 3)
-			var j3: int = text.find(q3, i + 3)
-			if j3 < 0:
-				break
-			out.append(text.substr(i + 3, j3 - i - 3))
-			i = j3 + 3
-		elif ch == "\"" or ch == "'":
-			var q1: String = ch
-			i += 1
-			var buf: String = ""
-			while i < n and text[i] != q1:
-				if text[i] == "\\" and i + 1 < n:
-					var nx: String = text[i + 1]
-					if nx == "n":
-						buf += "\n"
-					elif nx == "t":
-						buf += "\t"
-					else:
-						buf += nx
-					i += 2
-				else:
-					buf += text[i]
-					i += 1
-			out.append(buf)
-			i += 1
-		else:
-			i += 1
-	return out
-
-
 func _test_a_assets() -> void:
 	print("[A 资产与字库]")
 	var fonts: Array[FontFile] = []
@@ -954,37 +915,8 @@ func _test_a_assets() -> void:
 		var err: int = ff.load_dynamic_font(ProjectSettings.globalize_path("res://assets/fonts/" + fn))
 		if err == OK:
 			fonts.append(ff)
-	var chars: Dictionary = {}
-	var json_files: Array[String] = []
-	_collect_files("res://data", ".json", json_files)
-	for jp: String in json_files:
-		var txt: String = FileAccess.get_file_as_string(jp)
-		for i: int in range(txt.length()):
-			var code: int = txt.unicode_at(i)
-			if code >= 32 and code != 127:
-				chars[code] = true
-	var gd_files: Array[String] = []
-	for dir_p: String in ["res://core", "res://scenes", "res://entities"]:
-		_collect_files(dir_p, ".gd", gd_files)
-	for gp: String in gd_files:
-		for lit: String in _extract_gd_literals(FileAccess.get_file_as_string(gp)):
-			for i2: int in range(lit.length()):
-				var code2: int = lit.unicode_at(i2)
-				if code2 >= 32 and code2 != 127:
-					chars[code2] = true
-	var missing_report: Dictionary = {}
-	var all_clean: bool = fonts.size() == 4
-	for fi: int in range(fonts.size()):
-		var miss: Array[String] = []
-		for code_var: Variant in chars.keys():
-			if not fonts[fi].has_char(int(code_var)):
-				miss.append(String.chr(int(code_var)))
-		miss.sort()
-		missing_report[FONT_NAMES[fi]] = miss
-		if not miss.is_empty():
-			all_clean = false
-	print("B24A_FONT_SCAN chars=%d missing=%s" % [chars.size(), JSON.stringify(missing_report)])
-	check("A1 4 套字库全仓 JSON 与生产 GD 字面量 missing=[]", all_clean)
+	# 全仓字形覆盖由 test_global_integrity_selfcheck 统一验证。
+	check("本棒 4 套字体均可加载", fonts.size() == 4)
 
 	var need_rx := RegEx.new()
 	need_rx.compile("\\[需[^\\]]*\\]")
@@ -993,20 +925,9 @@ func _test_a_assets() -> void:
 	var total_need: int = 0
 	for jp2: String in ev_jsons:
 		total_need += need_rx.search_all(FileAccess.get_file_as_string(jp2)).size()
-	check("A2 全库 [需...] 提示严格维持 34 条", total_need == 34)
+	check("A2 全库 [需...] 提示总量符合基线", total_need == Baseline.count("need_hints"))
 
-	var expected_sha: Dictionary = {
-		# 25d 授权同步：同步 25b 解冻更新的 artwork_cards.json 与 art_gallery_store.gd SHA-256。
-		"data/artworks/artwork_cards.json": "69eb2802f0f816151e6e7339788a0c8a4563addfd7fc366af32eaf8919300477",
-		"data/artworks/artwork_spatial_rules.json": "b660109e48821b8d3d65ec5d51b7b640edd776040876af0a22848bf1e08ccc0b",
-		"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-		"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
-		"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
-		"core/flood_system.gd": "84c58bbd45739798ce8caa44fec7f97d5b008cff0c378aeedc528d143e3dde65",
-		"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-		"entities/hazards/hazard_manager.gd": "e3dfb313746afa5e313e13eec0e1af926b9b67d2c18f839e99ace81d23906c00",
-		"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-	}
+	var expected_sha: Dictionary = Baseline.hashes()
 	var sha_ok: bool = true
 	for rel: Variant in expected_sha.keys():
 		if FileAccess.get_sha256("res://" + str(rel)) != str(expected_sha[rel]):

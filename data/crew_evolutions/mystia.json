@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "card_id": "mystia",
+      "signature_evolution": {
+        "required_block_id": "mystia_sparrow_bell_1x1",
+        "evolution_name": "夜雀镇魂曲",
+        "evolution_summary": "夜雀报时音铃灯把歌声化作定音鼓点：危急时抢修 +24% / 舀水 +32%（水位 45% 或濒临倾覆即奏响），所在分舱排水 +16%——再慌的舱室，也会跟着节拍安静下来。",
+        "remove_trait_types": [],
+        "add_or_replace_traits": [
+          {
+            "type": "crisis_surge",
+            "repair_speed_mult": 1.24,
+            "bail_speed_mult": 1.32,
+            "flood_ratio_threshold": 0.45,
+            "trigger_on_capsize_crisis": true
+          },
+          {
+            "type": "compartment_stat_aura",
+            "target": "flood",
+            "stat_key": "pump_efficiency",
+            "op": "MULT",
+            "value": 0.16
+          }
+        ]
+      }
+    }
+  ]
+}

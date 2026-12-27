@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 24b 棒专项自检：三张新天气卡（寒潮冻舱/浮木缠藻/鬼火灵潮）× 水泵软故障维护 × 复合夜互斥保护。
 
 const SANDBOX: PackedScene = preload("res://scenes/m2_sandbox.tscn")
@@ -15,16 +16,7 @@ const FONT_NAMES: Array[String] = [
 	"touhouark_kai_medium.ttf", "touhouark_serif_regular.otf",
 	"touhouark_serif_semibold.otf", "touhouark_serif_bold.otf",
 ]
-const FROZEN_SHA: Dictionary = {
-	"data/artworks/artwork_cards.json": "69eb2802f0f816151e6e7339788a0c8a4563addfd7fc366af32eaf8919300477",
-	"data/artworks/artwork_spatial_rules.json": "b660109e48821b8d3d65ec5d51b7b640edd776040876af0a22848bf1e08ccc0b",
-	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-	"core/artwork_modifier_bridge.gd": "9cb8696d85988a163b23353a2aef587dd7dc5651feec1e82e1809916783fe3c2",
-	"core/artwork_spatial_rules.gd": "bd389f8aac36871b093292baa56de955855d65852a808f23f6563ed78033811b",
-	"core/scrap_economy.gd": "3a7589ca318331ad90ee539a886975e065ef0017ead3aed8c1b166f5d7b99fd8",
-	"entities/hazards/hazard_manager.gd": "e3dfb313746afa5e313e13eec0e1af926b9b67d2c18f839e99ace81d23906c00",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
+var FROZEN_SHA: Dictionary = Baseline.hashes()
 
 var _passed: int = 0
 var _failed: int = 0
@@ -932,46 +924,6 @@ func _collect_files(dir_path: String, suffix: String, out: Array[String]) -> voi
 	d.list_dir_end()
 
 
-func _extract_gd_literals(text: String) -> Array[String]:
-	var out: Array[String] = []
-	var i: int = 0
-	var n: int = text.length()
-	while i < n:
-		var ch: String = text[i]
-		if ch == "#":
-			while i < n and text[i] != "\n":
-				i += 1
-		elif text.substr(i, 3) == "\"\"\"" or text.substr(i, 3) == "'''":
-			var q3: String = text.substr(i, 3)
-			var j3: int = text.find(q3, i + 3)
-			if j3 < 0:
-				break
-			out.append(text.substr(i + 3, j3 - i - 3))
-			i = j3 + 3
-		elif ch == "\"" or ch == "'":
-			var q1: String = ch
-			i += 1
-			var buf: String = ""
-			while i < n and text[i] != q1:
-				if text[i] == "\\" and i + 1 < n:
-					var nx: String = text[i + 1]
-					if nx == "n":
-						buf += "\n"
-					elif nx == "t":
-						buf += "\t"
-					else:
-						buf += nx
-					i += 2
-				else:
-					buf += text[i]
-					i += 1
-			out.append(buf)
-			i += 1
-		else:
-			i += 1
-	return out
-
-
 func _test_a_group() -> void:
 	print("[A 账本、冻结与字库]")
 	var g: Node = _spawn(24131)
@@ -1003,37 +955,8 @@ func _test_a_group() -> void:
 		var err: int = ff.load_dynamic_font(ProjectSettings.globalize_path("res://assets/fonts/" + fn))
 		if err == OK:
 			fonts.append(ff)
-	var chars: Dictionary = {}
-	var json_files: Array[String] = []
-	_collect_files("res://data", ".json", json_files)
-	for jp: String in json_files:
-		var txt: String = FileAccess.get_file_as_string(jp)
-		for i: int in range(txt.length()):
-			var code: int = txt.unicode_at(i)
-			if code >= 32 and code != 127:
-				chars[code] = true
-	var gd_files: Array[String] = []
-	for dir_p: String in ["res://core", "res://scenes", "res://entities"]:
-		_collect_files(dir_p, ".gd", gd_files)
-	for gp: String in gd_files:
-		for lit: String in _extract_gd_literals(FileAccess.get_file_as_string(gp)):
-			for i2: int in range(lit.length()):
-				var code2: int = lit.unicode_at(i2)
-				if code2 >= 32 and code2 != 127:
-					chars[code2] = true
-	var missing_report: Dictionary = {}
-	var all_clean: bool = fonts.size() == 4
-	for fi: int in range(fonts.size()):
-		var miss: Array[String] = []
-		for code_var: Variant in chars.keys():
-			if not fonts[fi].has_char(int(code_var)):
-				miss.append(String.chr(int(code_var)))
-		miss.sort()
-		missing_report[FONT_NAMES[fi]] = miss
-		if not miss.is_empty():
-			all_clean = false
-	print("B24B_FONT_SCAN chars=%d missing=%s" % [chars.size(), JSON.stringify(missing_report)])
-	check("A3 四字库 FontFile.has_char 全仓 JSON + 生产 GD 字面量 missing=[]", all_clean)
+	# 全仓字形覆盖由 test_global_integrity_selfcheck 统一验证。
+	check("本棒 4 套字体均可加载", fonts.size() == 4)
 
 	var need_rx := RegEx.new()
 	need_rx.compile("\\[需[^\\]]*\\]")
@@ -1042,7 +965,7 @@ func _test_a_group() -> void:
 	var total_need: int = 0
 	for jp2: String in ev_jsons:
 		total_need += need_rx.search_all(FileAccess.get_file_as_string(jp2)).size()
-	check("A4 全库 [需...] 提示严格维持 34 条", total_need == 34)
+	check("A4 全库 [需...] 提示总量符合基线", total_need == Baseline.count("need_hints"))
 
 	var leaks: Array[String] = []
 	var prod_gd: Array[String] = []

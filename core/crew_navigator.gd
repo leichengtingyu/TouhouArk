@@ -208,6 +208,140 @@ static func _find_weighted_path(
 	return []
 
 
+## Single-source query for one unchanged topology. Resume the frontier on demand;
+## a complete map is also available for callers that need all reachable cells.
+## Discovery order (BFS) / settlement order (weighted) is the original tie-break.
+class DistanceMap:
+	var origin: Vector2i
+	var costs: Dictionary = {}
+	var parent: Dictionary = {}
+	var rank: Dictionary = {}
+	var _grid: GridModel
+	var _ops: M2DeckOps
+	var _edges: Dictionary
+	var _blocked: Dictionary
+	var _ignore: int
+	var _pending: Array[Vector2i] = []
+	var _head := 0
+	var _max_nodes := 0
+
+	func _init(grid: GridModel, ops: M2DeckOps, from: Vector2i, edges: Dictionary,
+			blocked: Dictionary, ignore: int) -> void:
+		_grid = grid
+		_ops = ops
+		origin = from
+		_edges = edges
+		_blocked = blocked
+		_ignore = ignore
+		if not CrewNavigator.can_stand(grid, ops, from, blocked, ignore):
+			return
+		_pending.append(from)
+		costs[from] = 0.0
+		if edges.is_empty():
+			rank[from] = 0
+			var full := grid.get_full_bounds()
+			_max_nodes = maxi(full.size.x * full.size.y * 2, 64)
+
+	func _advance(targets: Dictionary) -> void:
+		if _edges.is_empty():
+			while _head < _pending.size() and _head < _max_nodes:
+				var current := _pending[_head]
+				_head += 1
+				var hit := false
+				for nxt in CrewNavigator.get_neighbors(_grid, _ops, current, _blocked, _ignore):
+					if rank.has(nxt):
+						continue
+					rank[nxt] = rank.size()
+					costs[nxt] = costs[current] + 1.0
+					parent[nxt] = current
+					_pending.append(nxt)
+					hit = hit or targets.has(nxt)
+				# Finish this neighbor list before pausing so later queries resume
+				# at exactly the same frontier as an uninterrupted BFS.
+				if hit:
+					return
+		else:
+			while not _pending.is_empty():
+				var best := 0
+				for i in range(1, _pending.size()):
+					if costs[_pending[i]] < costs[_pending[best]]:
+						best = i
+				var current := _pending[best]
+				_pending.remove_at(best)
+				rank[current] = rank.size()
+				var neighbors := CrewNavigator.get_neighbors(_grid, _ops, current, _blocked, _ignore)
+				var walking_count := neighbors.size()
+				var portal: Dictionary = _edges.get(current, {})
+				if not portal.is_empty() and CrewNavigator.can_stand(_grid, _ops, portal.exit, _blocked, _ignore):
+					neighbors.append(portal.exit)
+				for i in neighbors.size():
+					var nxt := neighbors[i]
+					var cost: float = costs[current] + (1.0 if i < walking_count else float(portal.cost))
+					if cost >= float(costs.get(nxt, INF)):
+						continue
+					if not costs.has(nxt):
+						_pending.append(nxt)
+					costs[nxt] = cost
+					parent[nxt] = current
+				if targets.has(current):
+					return
+
+	func finish() -> void:
+		_advance({})
+
+	func reconstruct_path(target: Vector2i) -> Array[Vector2i]:
+		if not rank.has(target):
+			return []
+		return CrewNavigator._reconstruct_path(parent, origin, target)
+
+	func _first_ranked(targets: Dictionary) -> Array[Vector2i]:
+		var best_rank := rank.size()
+		var best := origin
+		for target: Vector2i in targets:
+			var order: int = rank.get(target, best_rank)
+			if order < best_rank:
+				best_rank = order
+				best = target
+		if best_rank < rank.size():
+			return reconstruct_path(best)
+		return []
+
+	func path_to_any(targets: Array[Vector2i]) -> Array[Vector2i]:
+		if costs.is_empty() or targets.is_empty():
+			return []
+		var target_set := {}
+		for target in targets:
+			if CrewNavigator.can_stand(_grid, _ops, target, _blocked, _ignore):
+				target_set[target] = true
+		if target_set.is_empty():
+			return []
+		if target_set.has(origin):
+			return [origin]
+		var path := _first_ranked(target_set)
+		if not path.is_empty():
+			return path
+		_advance(target_set)
+		return _first_ranked(target_set)
+
+
+static func build_distance_map(grid: GridModel, ops: M2DeckOps, origin: Vector2i,
+		portal_edges: Dictionary = {}, blocked_cells: Dictionary = {},
+		ignore_occupant_id: int = GridModel.NO_OCCUPANT, complete := true) -> DistanceMap:
+	var map := DistanceMap.new(grid, ops, origin, portal_edges, blocked_cells, ignore_occupant_id)
+	if complete:
+		map.finish()
+	return map
+
+
+## Caller owns the dictionary and must discard it before topology can change.
+static func cached_distance_map(cache: Dictionary, grid: GridModel, ops: M2DeckOps,
+		origin: Vector2i, edges: Dictionary = {}) -> DistanceMap:
+	var key := [origin, edges]
+	if not cache.has(key):
+		cache[key] = build_distance_map(grid, ops, origin, edges, {}, GridModel.NO_OCCUPANT, false)
+	return cache[key]
+
+
 static func path_cost(grid: GridModel, ops: M2DeckOps, path: Array[Vector2i], edges: Dictionary) -> float:
 	var cost := float(path.size() - 1)
 	if edges.is_empty():

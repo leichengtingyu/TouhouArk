@@ -48,7 +48,7 @@
         {
           "id": "pretend_not_to_see",
           "label": "装作没看见，把点心推过去",
-          "effect_hint": "灵玉 +2",
+          "effect_hint": "奉纳玉 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -61,7 +61,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "装作没看见并送上点心：恋的谢礼，灵玉 +2"
+                "message": "装作没看见并送上点心：恋的谢礼，奉纳玉 +2"
               }
             },
             {
@@ -153,7 +153,7 @@
         {
           "id": "put_the_cup_back",
           "label": "把被挪走的茶杯悄悄摆回原位",
-          "effect_hint": "灵玉 +3",
+          "effect_hint": "奉纳玉 +3",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -166,7 +166,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "把茶杯摆回原位：觉在桌下悄悄塞来三枚灵玉，灵玉 +3"
+                "message": "把茶杯摆回原位：觉在桌下悄悄塞来三枚奉纳玉，奉纳玉 +3"
               }
             },
             {

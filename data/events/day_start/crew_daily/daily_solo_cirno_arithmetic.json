@@ -9,7 +9,7 @@
       "unique_per_run": true,
       "cooldown_days": 0,
       "title": "⑨的算术教室",
-      "body": "琪露诺不知从哪儿搬来一整排木桶，在甲板上码成讲台，自己举着算盘权当黑板；浪头一个接一个拍上船舷，算盘珠子却噼里啪啦地自己乱跳。一只青蛙被冻进冰块，成了这堂课唯一的范例——她坚持说九以下的数字不需要教。",
+      "body": "甲板上不知何时码起一整排木桶当讲台，算盘权当黑板；浪头一个接一个拍上船舷，算盘珠子却噼里啪啦地自己乱跳。一只青蛙被冻进冰块，成了这堂课唯一的范例——据说九以下的数字根本不需要教。",
       "illustration_key": "evt_daily_solo_cirno_arithmetic",
       "speaker_card_id": "cirno",
       "conditions": [
@@ -29,7 +29,7 @@
       "options": [
         {
           "id": "cirno_freezes_the_abacus",
-          "label": "让琪露诺用冰把算盘珠子冻住",
+          "label": "用冰把算盘珠子冻住",
           "effect_hint": "今夜全船排水效率 +15%",
           "conditions": [],
           "hide_if_locked": false,
@@ -47,7 +47,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "琪露诺把算盘珠子冻成一条线：舱底积水顺着冰缝排走，今夜全船排水效率 +15%"
+                "message": "算盘珠子被冻成一条线：舱底积水顺着冰缝排走，今夜全船排水效率 +15%"
               }
             }
           ]
@@ -76,7 +76,7 @@
         {
           "id": "frogs_as_textbook",
           "label": "把冻住的青蛙改写成范例教材",
-          "effect_hint": "灵玉 +2",
+          "effect_hint": "奉纳玉 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -89,14 +89,14 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "冻青蛙成了唯一范例教材：灵玉 +2"
+                "message": "冻青蛙成了唯一范例教材：奉纳玉 +2"
               }
             }
           ]
         },
         {
           "id": "ice_patch_the_hull",
-          "label": "借琪露诺的冰给舱壁补一层",
+          "label": "凝一层薄冰给舱壁补漏",
           "effect_hint": "废料 -6 · 今夜全船修补耗时 -0.20s",
           "conditions": [
             {
@@ -127,7 +127,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "借琪露诺的冰给舱壁补一层：废料 -6，今夜全船修补耗时 -0.20s"
+                "message": "凝一层薄冰给舱壁补漏：废料 -6，今夜全船修补耗时 -0.20s"
               }
             }
           ]

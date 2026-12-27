@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 11 棒专项自检：名作池 48 -> 99 扩容（+51 新增，97 基础 + 2 隐藏差分）、
 ## 51 条拍板标题逐字核验、3 幅重绘换图贴图加载、长标题排版防爆与图鉴全量渲染。
 
@@ -98,7 +99,7 @@ const EXPECTED_NEW_TITLES: Dictionary = {
 	"art_dances_with_wolves": "双袜与四足",
 	"art_ice_age": "Cirno Times",
 	"art_kung_fu_hustle": "博丽的女房东",
-	"art_city_hunter": "赏金猎人",
+	"art_city_hunter": "城市猎人",
 	"art_modern_times": "流水线",
 	"art_the_godfather": "话事人",
 	"art_ghosts_before_breakfast": "瞧！她先出去了",
@@ -160,8 +161,8 @@ func _test_registry_and_51_new_cards() -> void:
 	var loaded: bool = reg.load_from_file()
 	_check(loaded and reg.get_validation_errors().is_empty(), "registry loads 99 cards with 0 validation errors", str(reg.get_validation_errors()))
 	# 25d 授权同步：合入 25b 后共 133 张启用名作（130 基础 + 2 隐藏差分 + 1 全收集典藏）。
-	_check(reg.get_card_count() == 133 and reg.get_enabled_ids().size() == 133, "total 133 enabled artworks", "count=%d enabled=%d" % [reg.get_card_count(), reg.get_enabled_ids().size()])
-	_check(reg.get_base_cards().size() == 130, "base gallery denominator is 130 (133 minus 2 hidden variants and 1 completion reward)", "base=%d" % reg.get_base_cards().size())
+	_check(reg.get_card_count() == Baseline.count("artworks") and reg.get_enabled_ids().size() == Baseline.count("artworks"), "total 133 enabled artworks", "count=%d enabled=%d" % [reg.get_card_count(), reg.get_enabled_ids().size()])
+	_check(reg.get_base_cards().size() == Baseline.count("base_artworks"), "base gallery denominator is 130 (133 minus 2 hidden variants and 1 completion reward)", "base=%d" % reg.get_base_cards().size())
 
 	var all_ids: Array[StringName] = reg.get_all_ids()
 	var seen: Dictionary = {}
@@ -170,7 +171,7 @@ func _test_registry_and_51_new_cards() -> void:
 		if seen.has(cid):
 			unique_ok = false
 		seen[cid] = true
-	_check(unique_ok and seen.size() == 133, "all 133 artwork IDs are unique")
+	_check(unique_ok and seen.size() == Baseline.count("artworks"), "all 133 artwork IDs are unique")
 
 	# Verify exact 51 new IDs and category counts
 	_check(NEW_CLASSICAL_IDS.size() == 19 and NEW_FILM_IDS.size() == 15 and NEW_VIDEO_IDS.size() == 17 and EXPECTED_NEW_TITLES.size() == 51, "new inventory split is 19 + 15 + 17 = 51")
@@ -296,9 +297,9 @@ func _test_gallery_full_99_render() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	# 25d 授权同步：130 基础 + 2 隐藏差分（《闭馆之后》在荣誉展位单独展示）。
-	_check(view.is_open() and view.get_grid_item_count() == 132 \
-		and view.get_unlocked_count() == 130 and view.get_hidden_unlocked_count() == 2 \
-		and view.get_progress_text() == "已解锁 130 / 130（含隐藏彩蛋 +2）",
+	_check(view.is_open() and view.get_grid_item_count() == Baseline.count("base_artworks") + 2 \
+		and view.get_unlocked_count() == Baseline.count("base_artworks") and view.get_hidden_unlocked_count() == 2 \
+		and view.get_progress_text() == ("已解锁 %d / %d（含隐藏彩蛋 +2）" % [Baseline.count("base_artworks"), Baseline.count("base_artworks")]),
 		"gallery renders all 132 unlocked cards cleanly (130 base + 2 hidden variants)",
 		"items=%d text=%s" % [view.get_grid_item_count(), view.get_progress_text()])
 

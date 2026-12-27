@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 《TouhouArk》v0.2 第二拍（第 20 棒）专项自检：白昼船员派遣系统（A–H 组）。
 ## 用法：godot --headless --path <项目目录> res://tests/test_v02_baton20_selfcheck.tscn
 
@@ -379,7 +380,7 @@ func _test_c_fit_data_driven() -> void:
 
 	# 21 名真实船员契合覆盖统计（与运行期同一规则离线核对，并打印供回报）。
 	var all_ids: Array[StringName] = _all_companion_ids(g)
-	_check("C: 21 real crew cards in registry", all_ids.size() == 21)
+	_check("C: 35 real crew cards in registry", all_ids.size() == Baseline.count("crews"))
 	var station_ids: Array[StringName] = dispatch.get_station_ids()
 	var covered: Dictionary = {}
 	var per_station_covered: Dictionary = {}
@@ -402,7 +403,7 @@ func _test_c_fit_data_driven() -> void:
 		if any_fit:
 			covered[cid] = true
 	var covered_count: int = covered.size()
-	var stat_line: String = "FIT_COVERAGE total=%d/21" % covered_count
+	var stat_line: String = "FIT_COVERAGE total=%d/35" % covered_count
 	for sid: StringName in station_ids:
 		stat_line += " %s=%d" % [str(sid), int(per_station_covered[sid])]
 	print(stat_line)
@@ -654,20 +655,28 @@ func _test_d_events_dispatch_story() -> void:
 	_check("D: snapshot body matches original",
 		str(snap.get("body_text", snap.get("body", ""))) == str(orig.get("body_text", orig.get("body", ""))))
 	var opts: Array = snap.get("options", []) as Array
-	_check("D: snapshot has exactly 1 confirm option", opts.size() == 1)
+	var is_duo_story: bool = bool(snap.get("is_duo_dispatch", false))
+	var expected_opt_cnt: int = 2 if is_duo_story else 1
+	var target_opt_id: StringName = &"duo_loot_emergency" if is_duo_story else &"dispatch_confirm"
+	_check("D: snapshot has expected option count (1 solo or 2 duo tactical)", opts.size() == expected_opt_cnt)
 	var inv_scrap: int = int(res.get("scrap", -1))
 	var inv_rolled: int = int(res.get("rolled_scrap", -1))
 	var inv_lo: int = int(res.get("scrap_min", -1))
 	var inv_hi: int = int(res.get("scrap_max", -1))
 	var inv_buff_label: String = str(res.get("buff_label", ""))
-	if opts.size() == 1:
+	if opts.size() == expected_opt_cnt:
 		var opt: Dictionary = opts[0] as Dictionary
-		_check("D: confirm option id dispatch_confirm", str(opt.get("id", "")) == "dispatch_confirm")
-		_check("D: confirm label reflects rolled investigation reward in range",
-			inv_rolled >= inv_lo and inv_rolled <= inv_hi
-			and str(opt.get("label", "")) == "记下这段见闻（废料 +%d）" % inv_scrap)
-		_check("D: confirm option has no implementation hint",
-			str(opt.get("effect_hint", "")).strip_edges() == "")
+		_check("D: primary option id matches contract", str(opt.get("id", "")) == String(target_opt_id))
+		if is_duo_story:
+			_check("D: duo tactical option reflects rolled investigation reward in range",
+				inv_rolled >= inv_lo and inv_rolled <= inv_hi
+				and str(opt.get("effect_hint", "")).contains("废料 +%d" % inv_scrap))
+		else:
+			_check("D: confirm label reflects rolled investigation reward in range",
+				inv_rolled >= inv_lo and inv_rolled <= inv_hi
+				and str(opt.get("label", "")) == "记下这段见闻（废料 +%d）" % inv_scrap)
+			_check("D: confirm option has no implementation hint",
+				str(opt.get("effect_hint", "")).strip_edges() == "")
 		_check("D: confirm option has no effects", (opt.get("effects", []) as Array).is_empty())
 		_check("D: confirm option has no conditions", (opt.get("conditions", []) as Array).is_empty())
 	_check("D: light reward deferred until confirm", g._economy.get_scrap() == before_scrap)
@@ -683,22 +692,27 @@ func _test_d_events_dispatch_story() -> void:
 	var modal = g._hud.get_event_modal()
 	_check("D: event modal visible", modal.is_modal_visible())
 	_check("D: modal dispatch badge visible", modal.is_dispatch_source_badge_visible())
-	_check("D: modal dispatch badge text is 派遣异闻", modal.get_source_badge_text() == "派遣异闻")
-	# 单确认按钮可点击结算。
-	var confirm_btn: Button = modal.get_option_button(&"dispatch_confirm")
+	var expected_badge: String = "双人探查" if is_duo_story else "派遣异闻"
+	_check("D: modal dispatch badge text matches source", modal.get_source_badge_text() == expected_badge)
+	# 确认/战术按钮可点击结算。
+	var confirm_btn: Button = modal.get_option_button(target_opt_id)
 	_check("D: modal confirm button exists", confirm_btn != null)
-	_check("D: modal confirm button uses natural copy", confirm_btn != null
-		and confirm_btn.text == "记下这段见闻（废料 +%d）" % inv_scrap)
+	if is_duo_story:
+		_check("D: modal confirm button uses natural copy", confirm_btn != null
+			and confirm_btn.text.contains("废料 +%d" % inv_scrap))
+	else:
+		_check("D: modal confirm button uses natural copy", confirm_btn != null
+			and confirm_btn.text == "记下这段见闻（废料 +%d）" % inv_scrap)
 	_check("D: modal reward summary contains scrap and buff",
 		inv_buff_label == "" or str(modal.get_dispatch_reward_text()).contains(inv_buff_label))
-	_check("D: modal has one option button", modal.get_option_button_count() == 1)
+	_check("D: modal has expected option button count", modal.get_option_button_count() == expected_opt_cnt)
 	var cb = confirm_btn
 	if cb != null:
 		cb.pressed.emit()
 	_check("D: confirm grants rolled scrap", g._economy.get_scrap() == before_scrap + inv_scrap)
 	_check("D: modal closed after confirm", not events.is_modal_open() and not modal.is_modal_visible())
 	_check("D: double confirm does nothing",
-		not events.resolve_option(&"dispatch_confirm") and g._economy.get_scrap() == before_scrap + inv_scrap)
+		not events.resolve_option(target_opt_id) and g._economy.get_scrap() == before_scrap + inv_scrap)
 	_check("D: original card high rewards not executed", events.get_flags() == before_flags
 		and g._crew.get_companion_count() == before_crew_count)
 	_check("D: auto popups still untouched after confirm", int(events.get_auto_popups_today()) == before_auto)
@@ -833,7 +847,8 @@ func _test_e_economy_and_determinism() -> void:
 	var res_i: Dictionary = d.try_dispatch(ids[2], CrewDispatchSystem.STATION_INVESTIGATION)
 	_check("E: investigation ok", bool(res_i.get("ok", false)))
 	if bool(res_i.get("opened_event", false)):
-		g._event_system.resolve_option(&"dispatch_confirm")
+		var opt_e: StringName = &"duo_loot_emergency" if bool(g._event_system.get_active_card().get("is_duo_dispatch", false)) else &"dispatch_confirm"
+		g._event_system.resolve_option(opt_e)
 	_check("E: daily scrap <= 24", d.get_today_total_scrap() <= CrewDispatchSystem.DAILY_SCRAP_CAP)
 	_check("E: daily jade <= 1", d.get_today_total_jade() <= CrewDispatchSystem.DAILY_JADE_CAP)
 	if d.get_today_total_jade() >= 1:
@@ -1071,7 +1086,8 @@ func _test_f_input_undo_isolation() -> void:
 		_check("F: event modal open blocks main button", _press_main_button(hud_ev)
 			and int(g_ev._cycle.phase) == int(GameCycle.Phase.DAY))
 		if g_ev._event_system.is_modal_open():
-			g_ev._event_system.resolve_option(&"dispatch_confirm")
+			var opt_f: StringName = &"duo_loot_emergency" if bool(g_ev._event_system.get_active_card().get("is_duo_dispatch", false)) else &"dispatch_confirm"
+			g_ev._event_system.resolve_option(opt_f)
 			if g_ev._event_system.is_modal_open():
 				g_ev._event_system.close_modal_without_option()
 	else:
@@ -1125,7 +1141,7 @@ func _crate_at(grid, occ_id: int, cell: Vector2i) -> bool:
 
 
 func _test_g_save_and_cross_day() -> void:
-	_check("G: SaveManager schema stays 1", SAVE_MANAGER.SCHEMA_VERSION == 1)
+	_check("G: SaveManager schema stays 1", SAVE_MANAGER.SCHEMA_VERSION == Baseline.count("save_schema_version"))
 	var g := await _spawn_game(false, true)
 	var ids: Array[StringName] = _recruit_until(g, 3)
 	var d: CrewDispatchSystem = g._dispatch
@@ -1583,7 +1599,14 @@ func _test_h_one_resolution(res: Vector2i, narrow: bool) -> void:
 			if expect_hi5:
 				any_highlight_5 = true
 	_check("H %s: 5 comps fit highlight invariant across cards" % tag, hl_invariant_5)
-	_check("H %s: 5 comps available fit station highlighted" % tag, any_highlight_5)
+	var any_available_fit_5: bool = false
+	for cid5_chk: StringName in ids:
+		if g._dispatch.is_dispatched(cid5_chk):
+			continue
+		for sid5_chk: StringName in [CrewDispatchSystem.STATION_SALVAGE, CrewDispatchSystem.STATION_OFFERING, CrewDispatchSystem.STATION_INVESTIGATION]:
+			if not g._dispatch.is_station_used(sid5_chk) and g._dispatch.get_fit_tier(cid5_chk, sid5_chk) >= 2:
+				any_available_fit_5 = true
+	_check("H %s: 5 comps available fit station highlight matches availability" % tag, any_highlight_5 == any_available_fit_5)
 	var inv_btn: Button = admin_panel.get_station_button(c3, CrewDispatchSystem.STATION_INVESTIGATION)
 	_check("H %s: panel open before investigation" % tag, inv_btn != null and not inv_btn.disabled)
 	inv_btn.pressed.emit()
@@ -1592,18 +1615,25 @@ func _test_h_one_resolution(res: Vector2i, narrow: bool) -> void:
 	# 探查可能弹出事件模态（派遣条自动关闭、角标「派遣异闻」）或抽干兜底（条保持打开）。
 	if g._event_system.is_modal_open():
 		var modal = hud.get_event_modal()
+		var h_duo: bool = bool(g._event_system.get_active_card().get("is_duo_dispatch", false))
+		var h_badge: String = "双人探查" if h_duo else "派遣异闻"
+		var h_opt_cnt: int = 2 if h_duo else 1
+		var h_opt_id: StringName = &"duo_loot_emergency" if h_duo else &"dispatch_confirm"
 		_check("H %s: story modal visible" % tag, modal.is_modal_visible())
-		_check("H %s: story modal badge 派遣异闻" % tag,
-			modal.is_dispatch_source_badge_visible() and modal.get_source_badge_text() == "派遣异闻")
-		_check("H %s: story modal single confirm" % tag, modal.get_option_button_count() == 1)
+		_check("H %s: story modal badge matches source" % tag,
+			modal.is_dispatch_source_badge_visible() and modal.get_source_badge_text() == h_badge)
+		_check("H %s: story modal option count matches contract" % tag, modal.get_option_button_count() == h_opt_cnt)
 		_check("H %s: dispatch bar closed under modal" % tag, not admin_panel.is_open())
 		_check("H %s: modal blocks force night" % tag, _press_main_button(hud)
 			and int(g._cycle.phase) == int(GameCycle.Phase.DAY))
-		var cb2: Button = modal.get_option_button(&"dispatch_confirm")
+		var cb2: Button = modal.get_option_button(h_opt_id)
 		if cb2 != null:
-			var scrap_pat := RegEx.new()
-			scrap_pat.compile("^记下这段见闻（废料 \\+\\d+）$")
-			_check("H %s: story confirm natural copy" % tag, scrap_pat.search(cb2.text) != null)
+			if h_duo:
+				_check("H %s: story confirm natural copy" % tag, cb2.text.contains("废料 +"))
+			else:
+				var scrap_pat := RegEx.new()
+				scrap_pat.compile("^记下这段见闻（废料 \\+\\d+）$")
+				_check("H %s: story confirm natural copy" % tag, scrap_pat.search(cb2.text) != null)
 			cb2.pressed.emit()
 		await get_tree().process_frame
 		_check("H %s: modal closed after confirm" % tag, not g._event_system.is_modal_open()
@@ -1817,7 +1847,8 @@ func _test_i_left_drawer_visibility() -> void:
 		var story_open: bool = g._event_system.is_modal_open() and modal.is_modal_visible()
 		_check("I: dispatch investigation story modal opened", story_open)
 		if story_open:
-			var cb: Button = modal.get_option_button(&"dispatch_confirm")
+			var i_opt_id: StringName = &"duo_loot_emergency" if bool(g._event_system.get_active_card().get("is_duo_dispatch", false)) else &"dispatch_confirm"
+			var cb: Button = modal.get_option_button(i_opt_id)
 			if cb != null:
 				cb.pressed.emit()
 			else:

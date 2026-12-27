@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 24.6b 棒自检：船上角色探查提档 × 随机选项事件天数阶梯缩放 × 低性价比风险项加厚。
 ##
 ## 覆盖：
@@ -113,7 +114,7 @@ func _test_group_e_event_scaling_and_buffs() -> void:
 
 
 func _test_group_a_invariants() -> void:
-	_check("A: SaveManager.SCHEMA_VERSION == 1", SaveManagerScript.SCHEMA_VERSION == 1)
+	_check("A: SaveManager.SCHEMA_VERSION == 1", SaveManagerScript.SCHEMA_VERSION == Baseline.count("save_schema_version"))
 
 
 func _find_positive_scrap(path: String, option_id: String) -> int:
