@@ -748,7 +748,7 @@ func _stands_for_task(task: Dictionary) -> Array[Vector2i]:
 	return []
 
 
-func _options_for(comp, tasks: Array[Dictionary], is_power: bool) -> Array[Dictionary]:
+func _options_for(comp, tasks: Array[Dictionary], is_power: bool, maps: Variant = null) -> Array[Dictionary]:
 	var opts: Array[Dictionary] = []
 	var edges: Dictionary = _crew._portal_edges(comp)
 	var member_stance: String = _crew.get_member_effective_stance(String(comp.card_id))
@@ -756,7 +756,7 @@ func _options_for(comp, tasks: Array[Dictionary], is_power: bool) -> Array[Dicti
 		var stands := _stands_for_task(task)
 		if stands.is_empty():
 			continue
-		var path: Array[Vector2i] = _crew._assignment_path(comp.cell, stands, edges)
+		var path: Array[Vector2i] = _crew._assignment_path(comp.cell, stands, edges, maps)
 		if path.is_empty():
 			continue
 		var stand_cell: Vector2i = path[path.size() - 1]
@@ -964,6 +964,7 @@ func _validate_imminent_external_handlers(items: Array, prot: Dictionary) -> boo
 
 
 func _compute_plan(spec: Dictionary, _preview: bool) -> Dictionary:
+	var maps: Variant = {} if _preview else null
 	var out := {"items": [], "resolved_power_source": spec.get("power_source", Vector2i(-1, -1)), "protected_info": {}, "imminent_external_ok": true}
 	var prot := _compute_protected_info()
 	out["protected_info"] = prot
@@ -998,7 +999,7 @@ func _compute_plan(spec: Dictionary, _preview: bool) -> Dictionary:
 	for comp in all_comps:
 		if (prot["ids"] as Dictionary).has(String(comp.card_id)):
 			continue
-		var raw_opts := _options_for(comp, tasks, is_power)
+		var raw_opts := _options_for(comp, tasks, is_power, maps)
 		var opts: Array[Dictionary] = []
 		for opt_v: Variant in raw_opts:
 			var od: Dictionary = opt_v as Dictionary

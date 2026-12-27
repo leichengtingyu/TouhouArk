@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`4ce9bf1`
-- 完整哈希：`4ce9bf15efd3c89dbd811147d6ec58f283de14b9`
-- 提交时间：`2026-12-27 16:19:33 +0800`
-- 提交说明：chore(baton30a): swap 198s m3_events for 5s baton29b in fast_suite (<1m fast lane)
+- 当前 commit 短哈希：`2ba2d90`
+- 完整哈希：`2ba2d90fed4945a0dca089bdd15e4ca5101a01bb`
+- 提交时间：`2026-12-27 20:10:07 +0800`
+- 提交说明：chore(baton30c): add v0.5 read-only balance & performance sandbox audit
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.4.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.4.0`（creatordate=`2026-12-26 16:06:37 +0800`，tag 对象短哈希=`943f63d`）
 - HEAD 指向的 tag：（无）
@@ -22,7 +22,7 @@
 | 配置项 | 值 |
 | --- | --- |
 | `application/config/name` | TouhouArk |
-| `application/config/version` | 0.2.0 |
+| `application/config/version` | 0.5.0 |
 | `application/run/main_scene` | res://scenes/m2_sandbox.tscn |
 | `application/config/features` | PackedStringArray("4.7") |
 | Autoload `EventBus` | `*res://core/event_bus.gd` |
@@ -54,8 +54,8 @@
 | `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 302 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 133 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 84 个 test_*.tscn；84 个 .tscn 总计 |
-| `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 8 个文件（生成前） |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 85 个 test_*.tscn；86 个 .tscn 总计 |
+| `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 10 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
 ### 1.4 `export_presets.cfg` 过滤规则
@@ -294,7 +294,7 @@
 - `core/crew_dispatch_system.gd` — `CrewDispatchSystem` — 第 20 棒：白昼船员派遣系统（独立领域模块）。 职责： - 读取 data/dispatch_config.json（槽位阶梯 / 三工位参数 / 契合规则配置）； - 按「当前在船实例 comp.card」实时计算契合度（实时响应进化 / 退化）；… — 入口: setup, set_run_seed, export_state, import_state, is_config_valid, get_run_seed, get_duo_pity_threshold, is_duo_pity_ready（+37 个其余公开函数未列）
 - `core/crew_forms.gd` — `CrewForms` — Rebuild from registry cards, never from a previously evolved card. — 入口: load_cards, compose, restore_choice, available, required_blocks
 - `core/crew_info_text.gd` — `无 class_name` — 角色/羁绊悬停文案统一生成器（纯静态、零节点依赖、零角色硬编码）。 供选人界面、局内队员栏、世界设备悬停卡与羁绊徽章共用，保证同一数据真源。 — 入口: build_character_tooltip, format_modifier, describe_trait, describe_traits, format_compact_synergy_lines, no_trait_description, evolution_active_block_ids, evolution_condition_text（+1 个其余公开函数未列）
-- `core/crew_navigator.gd` — `CrewNavigator` — 确定性网格寻路（常规 BFS，含快捷边时按等效步数求最短路径）。 相邻判定供玩家与船员共用。固定按左、右、上、下扩展。 船员的接缝规则与水路独立。 判断指定格是否允许角色站立。 ignore_occupant_id（第 19 棒）：搬移落点校验时忽略正在搬移的自身实例（默认 NO_OCCUPANT 不忽略）。 — 入口: find_path, find_path_to_any, find_nearest_standable_cell, can_stand, is_ladder_cell, is_open_ladder_foot, is_open_ladder_cap, is_walkable_support（+7 个其余公开函数未列）
+- `core/crew_navigator.gd` — `CrewNavigator` — 确定性网格寻路（常规 BFS，含快捷边时按等效步数求最短路径）。 相邻判定供玩家与船员共用。固定按左、右、上、下扩展。 船员的接缝规则与水路独立。 判断指定格是否允许角色站立。 ignore_occupant_id（第 19 棒）：搬移落点校验时忽略正在搬移的自身实例（默认 NO_OCCUPANT 不忽略）。 — 入口: find_path, find_path_to_any, build_distance_map, find_nearest_standable_cell, can_stand, is_ladder_cell, is_open_ladder_foot, is_open_ladder_cap（+9 个其余公开函数未列）
 - `core/crew_system.gd` — `CrewSystem` — 完全数据驱动的角色招募、三档协同指令、词条芯片调度与黎明战报核心（零视图依赖、零角色硬编码）。 职责边界： - 读取 CrewCardRegistry 提供的标准角色卡（默认自机 + 可招募同伴池），严禁硬编码具体角色 ID； - 甲板只决定槽位，事件确认后显式招募。… — 入口: setup, set_captain_scale_mult_modifier, remove_captain_scale_mult_modifier, clear_member_command_state, configure_emergency_commands, set_compound_command_mode, set_command_external_warnings_provider, clear_emergency_commands（+76 个其余公开函数未列）
 - `core/crew_traits.gd` — `CrewTraits` — 通用参数化词条芯片执行引擎（零具体角色硬编码、零视图依赖、零随机数）。 职责边界： - 按数据卡 traits 数组中的 `type + 参数` 驱动差异化能力，任意角色卡与自机卡均可自由组合挂载； - 光环按舱迁移，打滑和连修按模拟秒推进，危急爆发与护电专精按实际作业求值。… — 入口: normalize_trait_entry, create_runtime, sync_pump_aura, clear_pump_aura, clear_transient_slip_state, consume_stun_time, step_stationary_time, step_moving_segment（+18 个其余公开函数未列）
 - `core/deck_layout.gd` — `DeckLayout` — M1 静态布局和扩建船共用自底向上的 Row 与梯子覆盖层。 — 入口: build, get_upper_deck_row, get_lower_deck_row, get_ground_rows, get_ladder_column, get_ladder_row, get_window_cells
@@ -384,9 +384,9 @@
 | `gallery_visit/core` | 11 |
 | `dispatch_duo/core` | 183 |
 
-## 8. 测试清单（`tests/test_*.tscn`，84 个）
+## 8. 测试清单（`tests/test_*.tscn`，85 个）
 
-脚本枚举：`tests/test_*.tscn` = 84 个；`tests/*.tscn` 总计 = 84 个；非 `test_` 前缀的诊断场景 = 无。
+脚本枚举：`tests/test_*.tscn` = 85 个；`tests/*.tscn` 总计 = 86 个；非 `test_` 前缀的诊断场景 = `diag_v05_balance_sandbox.tscn`。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -431,6 +431,7 @@
 | `tests/test_baton29c_sea_encounters_and_fonts_selfcheck.tscn` | `tests/test_baton29c_sea_encounters_and_fonts_selfcheck.gd` | 存在 |
 | `tests/test_baton2_selfcheck.tscn` | `tests/test_baton2_selfcheck.gd` | 存在 |
 | `tests/test_baton30b_legacy_debt_selfcheck.tscn` | `tests/test_baton30b_legacy_debt_selfcheck.gd` | 存在 |
+| `tests/test_baton30d_path_cache_and_version_selfcheck.tscn` | `tests/test_baton30d_path_cache_and_version_selfcheck.gd` | 存在 |
 | `tests/test_baton3_selfcheck.tscn` | `tests/test_baton3_selfcheck.gd` | 存在 |
 | `tests/test_baton4_selfcheck.tscn` | `tests/test_baton4_selfcheck.gd` | 存在 |
 | `tests/test_baton5_artwork_selfcheck.tscn` | `tests/test_baton5_artwork_selfcheck.gd` | 存在 |
@@ -485,7 +486,7 @@
 | 设施 | 63 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, fortress=10, signature=35 |
 | 事件 | 676 | 302 个 JSON；重复 id 0 条 |
 | 图鉴 | 133 | enabled 133；webp 133；manifest 133 |
-| 测试场景 | 84 | `tests/test_*.tscn` 枚举 |
+| 测试场景 | 85 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 
