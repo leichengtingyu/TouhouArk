@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 27 棒专项自检：事件四频道重构（频道 A/B 解耦 + 舷边候船 3 选 1）、
 ## 频道 D 双人探查方案 B 保底 + 做法 2 战术二选一（含 T1/T2 无工坊应急道具可用）、
 ## v0.4 事件新条件/新效果芯片与红线零漂移门禁。
@@ -6,25 +7,9 @@ extends Node
 const M2_SANDBOX_SCENE: PackedScene = preload("res://scenes/m2_sandbox.tscn")
 const SaveManagerScript = preload("res://core/save_manager.gd")
 
-const FROZEN_SHA: Dictionary = {
-	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
-	"core/crew_traits.gd": "f800d9c9e1ae8f6296bd0dd8b0fbc1e8250e0493538dd654e706a96218b94810",
-	"entities/hazards/hazard_manager.gd": "4dafa6b38bd7483f44b63cb366418f131189ac39220349134d7e82b770b623da",
-	"core/scrap_economy.gd": "9952209c321aef44259e843243ef220bf67a757bc1c20322d4631103376df97a",
-	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-	"core/artwork_modifier_bridge.gd": "04b431aad36c1bc7956e0d23f4935df4de8eecf619583769c9cc6c7bb5df1e98",
-	"core/artwork_spatial_rules.gd": "24494f16de7abcf6d50c398d01ab2ec5ffab6690eeae62c691cf6b400f39875c",
-	"data/artworks/artwork_cards.json": "e84bca3eb7fb31899d1f8e7af5b5c32c8c7be33af9d521a1bedcf19181059fcb",
-	"data/artworks/artwork_spatial_rules.json": "c45d1470ab72719677dac6c07f6be7841d53a069400f915828084baabc9c4d6f",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
+var FROZEN_SHA: Dictionary = Baseline.hashes()
 
-const FONT_SHA: Dictionary = {
-	"assets/fonts/touhouark_kai_medium.ttf": "a0bcca945b6303c15ebf448499692642ecb8fec92b993eb923662bdd1904e8fc",
-	"assets/fonts/touhouark_serif_bold.otf": "35ed48a1bf37bb7c99890e48a51bf03d02f4bc27130eb33b1aaf917f8d55fb29",
-	"assets/fonts/touhouark_serif_regular.otf": "8fed10e29a8550ba3911d2037c3378e807531417b2b5c34805dd473cef596d8b",
-	"assets/fonts/touhouark_serif_semibold.otf": "85d64139053788600e06e8fb9e6138e42c970c1b0c3440b029835a2d7da7c94e",
-}
+var FONT_SHA: Dictionary = Baseline.hashes(true)
 
 var _passed: int = 0
 var _failed: int = 0
@@ -241,7 +226,7 @@ func _test_dockside_full_crew_ux_and_save_compat() -> void:
 		and not es.get_dockside_candidate_ids(g.build_event_context()).has(first_cid))
 
 	# 存档兼容：SCHEMA_VERSION == 1；旧档缺新字段无损读取；新字段完整还原
-	_check("S1: SaveManager.SCHEMA_VERSION 严格维持为 1", SaveManagerScript.SCHEMA_VERSION == 1)
+	_check("S1: SaveManager.SCHEMA_VERSION 严格维持为 1", SaveManagerScript.SCHEMA_VERSION == Baseline.count("save_schema_version"))
 	es.set_duo_dispatch_pity_count(1)
 	var saved_state: Dictionary = es.export_state()
 	var legacy_state: Dictionary = saved_state.duplicate(true)
@@ -500,11 +485,11 @@ func _test_redlines() -> void:
 	var sp_cnt: int = (manifest.get("sprites", {}) as Dictionary).size()
 	var ill_cnt: int = (manifest.get("event_illustrations", {}) as Dictionary).size()
 	_check("R3: art_manifest.json 升级为 sprites=247, event_illustrations=658（实际 %d/%d）" % [sp_cnt, ill_cnt],
-		sp_cnt == 247 and ill_cnt == 658)
+		sp_cnt == Baseline.count("manifest_sprites") and ill_cnt == Baseline.count("manifest_event_illustrations"))
 
 	# 4) data/events/ 维持 218 文件 / 319 卡
 	var load_res: Dictionary = CardLoader.load_card_entries("res://data/events")
 	var files_cnt: int = (load_res.get("files_loaded", []) as Array).size()
 	var cards_cnt: int = (load_res.get("cards", []) as Array).size()
 	_check("R4: data/events/ 升级为 302 文件 / 676 卡（实际 %d/%d）" % [files_cnt, cards_cnt],
-		files_cnt == 302 and cards_cnt == 676)
+		files_cnt == Baseline.count("events_files") and cards_cnt == Baseline.count("events_cards"))

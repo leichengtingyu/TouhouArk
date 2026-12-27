@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 《TouhouArk》v0.2 第二拍（第 20 棒）专项自检：白昼船员派遣系统（A–H 组）。
 ## 用法：godot --headless --path <项目目录> res://tests/test_v02_baton20_selfcheck.tscn
 
@@ -379,7 +380,7 @@ func _test_c_fit_data_driven() -> void:
 
 	# 21 名真实船员契合覆盖统计（与运行期同一规则离线核对，并打印供回报）。
 	var all_ids: Array[StringName] = _all_companion_ids(g)
-	_check("C: 35 real crew cards in registry", all_ids.size() == 35)
+	_check("C: 35 real crew cards in registry", all_ids.size() == Baseline.count("crews"))
 	var station_ids: Array[StringName] = dispatch.get_station_ids()
 	var covered: Dictionary = {}
 	var per_station_covered: Dictionary = {}
@@ -1140,7 +1141,7 @@ func _crate_at(grid, occ_id: int, cell: Vector2i) -> bool:
 
 
 func _test_g_save_and_cross_day() -> void:
-	_check("G: SaveManager schema stays 1", SAVE_MANAGER.SCHEMA_VERSION == 1)
+	_check("G: SaveManager schema stays 1", SAVE_MANAGER.SCHEMA_VERSION == Baseline.count("save_schema_version"))
 	var g := await _spawn_game(false, true)
 	var ids: Array[StringName] = _recruit_until(g, 3)
 	var d: CrewDispatchSystem = g._dispatch

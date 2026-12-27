@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 6C 棒专项无头自检：
 ## 27 羁绊重构（改名 5 / 新阵营 5 / 新双人 9）+ 蕾米莉亚全名 + `playable_cast` 收口
 ## + 未合流 7 名新人羁绊休眠不报错不进 HUD 预览
@@ -8,11 +9,6 @@ extends Node
 ## 用法：godot --headless --path <项目目录> res://tests/test_baton6c_synergy_refactor_selfcheck.tscn
 
 const GAME := preload("res://scenes/m2_sandbox.tscn")
-const ALL_CREW := ["alice", "chen", "cirno", "daiyousei", "eternity_larva", "flandre", "koakuma", "koishi",
-	"letty_whiterock", "lily_white", "luna_child", "lunasa_prismriver", "lyrica_prismriver", "marisa",
-	"meiling", "merlin_prismriver", "murasa", "mystia", "nitori", "orin", "patchouli", "reimu",
-	"reisen", "remilia", "rumia", "sakuya", "sanae", "satori", "seija", "star_sapphire", "sunny_milk",
-	"tewi", "utsuho", "wriggle", "youmu"]
 const RENAMED := {
 	"pair_reimari": "最初主角",
 	"pair_reiremi": "红雾与巫女",
@@ -100,7 +96,7 @@ func _test_cards_audit() -> void:
 	var raw_cards: Array = entries.cards
 	var tag_count: int = raw_cards.filter(func(c): return c.match_type == "tag").size()
 	var pair_count: int = raw_cards.filter(func(c): return c.match_type == "crew_pair").size()
-	_check("47 synergy cards on disk = 23 tag + 24 crew_pair", raw_cards.size() == 47 and tag_count == 23 and pair_count == 24)
+	_check("47 synergy cards on disk = 23 tag + 24 crew_pair", raw_cards.size() == Baseline.count("synergies") and tag_count == Baseline.count("tag") and pair_count == Baseline.count("crew_pair"))
 
 	var synergy := SynergySystem.new()
 	var seen_ids := {}
@@ -128,13 +124,13 @@ func _test_cards_audit() -> void:
 					stats_ok = false
 				tier_stats[effect.stat_key] = true
 	_check("no duplicate card IDs", ids_ok)
-	_check("23 distinct tag match keys", tags_ok and seen_tags.size() == 23)
+	_check("23 distinct tag match keys", tags_ok and seen_tags.size() == Baseline.count("tag"))
 	_check("no duplicate stat_key inside any single tier", stats_ok)
 	_check("every raw card passes _valid()", valid_ok)
 
 	var loaded: bool = synergy.load_cards()
 	_check("SynergySystem loads all 27 cards with nothing silently dropped",
-		loaded and synergy.cards.size() == 47 and synergy.labels.size() == 23)
+		loaded and synergy.cards.size() == Baseline.count("synergies") and synergy.labels.size() == Baseline.count("tag"))
 	_check("all 5 renamed cards keep their ids with new names",
 		RENAMED.keys().all(func(cid: String) -> bool:
 			return by_id.has(cid) and str(by_id[cid].name) == RENAMED[cid]))
@@ -179,7 +175,7 @@ func _test_crew_names_and_tags() -> void:
 	_check("remilia.json carries full name 蕾米莉亚·斯卡雷特",
 		str(remilia_raw.get("id", "")) == "remilia" and str(remilia_raw.get("name", "")) == "蕾米莉亚·斯卡雷特")
 	var registry := CrewCardRegistry.new()
-	_check("crew registry loads 35 active cards", registry.load_from_file() and registry.get_card_count() == 35)
+	_check("crew registry loads 35 active cards", registry.load_from_file() and registry.get_card_count() == Baseline.count("crews"))
 	_check("registry exposes full Remilia name", str(registry.get_card(&"remilia").get("name", "")) == "蕾米莉亚·斯卡雷特")
 	var cast_ids: Array = []
 	for card: Dictionary in registry.get_all_cards():
@@ -253,7 +249,7 @@ func _test_hud_badges_and_dormant_newcomers() -> void:
 	for c: Dictionary in _crew.synergies.cards:
 		raw[str(c.id)] = c
 	_check("all 21 crew cards are merged into data/crew",
-		ALL_CREW.size() == 35 and ALL_CREW.all(func(id: String) -> bool: return registry.has_card(StringName(id))))
+		Baseline.crew_ids().size() == Baseline.count("crews") and Baseline.crew_ids().all(func(id: String) -> bool: return registry.has_card(StringName(id))))
 	var unresolved: Array[String] = []
 	for cid: String in raw:
 		var card_raw: Dictionary = raw[cid] as Dictionary
@@ -265,12 +261,12 @@ func _test_hud_badges_and_dormant_newcomers() -> void:
 			if not registry.get_all_cards().any(func(c: Dictionary) -> bool: return (c.tags as Array).has(tag_name)):
 				unresolved.append(cid)
 	_check("all 27 synergy cards resolve against merged crew (zero dormant for missing members)",
-		raw.size() == 47 and unresolved.is_empty() and (raw["pair_reisanae"].required_crew_ids as Array).all(func(id: String) -> bool: return registry.has_card(StringName(id))))
+		raw.size() == Baseline.count("synergies") and unresolved.is_empty() and (raw["pair_reisanae"].required_crew_ids as Array).all(func(id: String) -> bool: return registry.has_card(StringName(id))))
 	var full := SynergySystem.new()
-	_check("full synergy table loads for 35-crew activation audit", full.load_cards() and full.cards.size() == 47)
-	full.rebuild(registry, ALL_CREW, _flood, null, false)
+	_check("full synergy table loads for 35-crew activation audit", full.load_cards() and full.cards.size() == Baseline.count("synergies"))
+	full.rebuild(registry, Baseline.crew_ids(), _flood, null, false)
 	_check("full 21-crew roster activates every one of the 27 cards",
-		full.badges.size() == 47 and full.badges.all(func(item: Dictionary) -> bool: return bool(item.get("active", false))))
+		full.badges.size() == Baseline.count("synergies") and full.badges.all(func(item: Dictionary) -> bool: return bool(item.get("active", false))))
 	full.clear_effects()
 
 	_check("reimu alone: internal preview 1/2 kept but HUD hides previews",
@@ -416,14 +412,14 @@ func _rng_state_for_roll_at_least(threshold: float) -> int:
 func _test_new_stat_keys_live() -> void:
 	print("[6C.4 新 stat_key 在 Flood / Hazard / Scrap / Weather 的真实生效值]")
 	var registry := CrewCardRegistry.new()
-	_check("full 35-card crew registry loads for live stat probes", registry.load_from_file() and registry.get_card_count() == 35)
+	_check("full 35-card crew registry loads for live stat probes", registry.load_from_file() and registry.get_card_count() == Baseline.count("crews"))
 
 	# ① power_trip_delay_seconds：pair_reisanae（reisen + sanae → +0.8s）真实延后跳闸。
 	var wa: Dictionary = _build_world(true)
 	var fa: FloodSystem = wa.flood as FloodSystem
 	var sa := _synergy_on(registry, ["reisen", "sanae"], fa)
 	_check("pair_reisanae registers power_trip_delay_seconds = 0.8",
-		sa.cards.size() == 47 and is_equal_approx(fa.local_stat(Vector2i(7, 8), "power_trip_delay_seconds", 0.0), 0.8)
+		sa.cards.size() == Baseline.count("synergies") and is_equal_approx(fa.local_stat(Vector2i(7, 8), "power_trip_delay_seconds", 0.0), 0.8)
 		and is_equal_approx(fa._power_trip_delay_seconds_at(Vector2i(7, 8)), 0.8))
 	fa.set_phase(GameCycle.Phase.NIGHT)
 	fa.set_level_at(Vector2i(5, 8), 70.0)

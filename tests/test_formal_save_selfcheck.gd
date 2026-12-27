@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 
 const SANDBOX := preload("res://scenes/m2_sandbox.tscn")
 const SaveManager = preload("res://core/save_manager.gd")
@@ -176,7 +177,7 @@ func _probe_round_trip(g: Node) -> void:
 	ctl.select_block(&"reimu_yinyang_altar_1x1")
 	_check("place signature and evolve captain", ctl.place_at(cell) and crew.get_captain_card().get("form_id", "") != "")
 	crew.unlock_all_slots()
-	_check("thirty-five available cards and three recruited companions", crew.get_registry().get_all_cards().size() == 35
+	_check("thirty-five available cards and three recruited companions", crew.get_registry().get_all_cards().size() == Baseline.count("crews")
 		and crew.recruit_companion(&"marisa") and crew.recruit_companion(&"sanae") and crew.recruit_companion(&"nitori"))
 	c.force_next_phase()
 	c.advance(c.time_left)

@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 7A 棒专项无头自检：7 名新角色完全体 + 7 件满血专武 + 11 项审定覆盖图合流。
 ##
 ## 覆盖范围：
@@ -15,11 +16,6 @@ extends Node
 const GAME := preload("res://scenes/m2_sandbox.tscn")
 
 const NEW_IDS: Array[String] = ["alice", "koakuma", "meiling", "patchouli", "sakuya", "tewi", "utsuho"]
-const ALL_CREW: Array[String] = ["alice", "chen", "cirno", "daiyousei", "eternity_larva", "flandre", "koakuma", "koishi",
-	"letty_whiterock", "lily_white", "luna_child", "lunasa_prismriver", "lyrica_prismriver", "marisa",
-	"meiling", "merlin_prismriver", "murasa", "mystia", "nitori", "orin", "patchouli", "reimu",
-	"reisen", "remilia", "rumia", "sakuya", "sanae", "satori", "seija", "star_sapphire", "sunny_milk",
-	"tewi", "utsuho", "wriggle", "youmu"]
 const POSES: Array[String] = ["idle", "walk", "work", "panic", "bail"]
 const WEAPON_ORDER: Array[String] = ["meiling", "sakuya", "alice", "utsuho", "patchouli", "koakuma", "tewi"]
 const WEAPON_BLOCK := {
@@ -201,9 +197,9 @@ func _test_crew_cards_and_tags() -> void:
 	var registry := CrewCardRegistry.new()
 	var loaded: bool = registry.load_from_file()
 	_check("crew registry loads 21 cards from res://data/crew with zero errors",
-		loaded and registry.get_loaded_files().size() == 35 and registry.get_card_count() == 35
+		loaded and registry.get_loaded_files().size() == Baseline.count("crews") and registry.get_card_count() == Baseline.count("crews")
 		and registry.get_last_load_errors().is_empty())
-	for id: String in ALL_CREW:
+	for id: String in Baseline.crew_ids():
 		_check("crew card exists: " + id, registry.has_card(StringName(id)))
 	for id: String in NEW_IDS:
 		var card: Dictionary = registry.get_card(StringName(id))
@@ -235,8 +231,8 @@ func _test_evolution_cards() -> void:
 	print("[7A.2 21 份进化卡加载 + 7 份新进化 summary 与满血专武一致]")
 	var forms := CrewForms.new()
 	_check("CrewForms loads and validates all 21 evolution cards",
-		forms.load_cards("res://data/crew_evolutions") and forms.cards.size() == 35)
-	for id: String in ALL_CREW:
+		forms.load_cards("res://data/crew_evolutions") and forms.cards.size() == Baseline.count("evolutions"))
+	for id: String in Baseline.crew_ids():
 		_check("evolution card exists: " + id, forms.cards.has(StringName(id)))
 	for id: String in NEW_IDS:
 		var spec: Dictionary = forms.cards.get(StringName(id), {}) as Dictionary
@@ -260,14 +256,14 @@ func _test_arrival_cards() -> void:
 	var registry := EventCardRegistry.new()
 	# 25d 授权同步：合入 25a/25c 后 218 包 / 319 卡 / 301 插图。
 	_check("event registry loads 218 packs / 319 cards with zero errors",
-		registry.load_from_file() and registry.get_loaded_files().size() == 302
-		and registry.get_card_count() == 676 and registry.get_last_load_errors().is_empty())
+		registry.load_from_file() and registry.get_loaded_files().size() == Baseline.count("events_files")
+		and registry.get_card_count() == Baseline.count("events_cards") and registry.get_last_load_errors().is_empty())
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
 	var modal := EventModal.new()
 	add_child(modal)
 	modal.setup()
 	var index: Dictionary = modal.rebuild_illustration_index()
-	_check("illustration index has 658 unique entries", index.size() == 658
+	_check("illustration index has 658 unique entries", index.size() == Baseline.count("manifest_event_illustrations")
 		and modal.get_illustration_duplicates().is_empty())
 	for id: String in NEW_IDS:
 		var pack_path := "res://data/events/milestone/crew_unlock/%s.json" % id
@@ -316,12 +312,12 @@ func _arrival_shape_ok(card: Dictionary, id: String) -> bool:
 func _test_manifest_and_sprites() -> void:
 	print("[7A.4 art_manifest 163 sprites / 217 illustrations / 35 五态 + 7 专武贴图]")
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
-	_check("manifest sprites count 247 (163 + 70 crew + 14 weapons)", manifest.sprites.size() == 247)
-	_check("manifest event_illustrations count 658 (+14 new arrivals)", manifest.event_illustrations.size() == 658)
+	_check("manifest sprites count 247 (163 + 70 crew + 14 weapons)", manifest.sprites.size() == Baseline.count("manifest_sprites"))
+	_check("manifest event_illustrations count 658 (+14 new arrivals)", manifest.event_illustrations.size() == Baseline.count("manifest_event_illustrations"))
 	var lib := CrewArtLibrary.new()
 	var loaded: int = lib.load_from_manifest()
 	_check("CrewArtLibrary loads all 163 manifest sprites without duplicate warnings",
-		loaded == 247 and lib.get_entry_count() == 247 and lib.get_duplicate_warnings().is_empty())
+		loaded == Baseline.count("manifest_sprites") and lib.get_entry_count() == Baseline.count("manifest_sprites") and lib.get_duplicate_warnings().is_empty())
 	_check("domain index holds 25 entries (12 legacy + art_frame_2x1 + 12 fortress sprites)", lib.get_domain_entry_count() == 25)
 	for id: String in NEW_IDS:
 		for pose: String in POSES:
@@ -357,7 +353,7 @@ func _test_manifest_and_sprites() -> void:
 func _test_signature_cards() -> void:
 	print("[7A.5 21 张专武卡 + 7 件满血 passive_modifiers / description 核验]")
 	var entries := CardLoader.load_card_entries(BlockCatalog.SIGNATURE_DIR)
-	_check("signature dir loads 35 cards with zero errors", entries.errors.is_empty() and entries.cards.size() == 35)
+	_check("signature dir loads 35 cards with zero errors", entries.errors.is_empty() and entries.cards.size() == Baseline.count("crews"))
 	var cfg: Dictionary = ConfigLoader.load_dict("res://data/m2_config.json")
 	var data: Dictionary = BlockCatalog.furniture_data()
 	var extras: Array = (cfg.get("blocks_extra", []) as Array).duplicate()
@@ -497,14 +493,14 @@ func _test_weapons_live() -> void:
 func _test_synergy_activation() -> void:
 	var registry: CrewCardRegistry = _crew.get_registry()
 	var synergy := SynergySystem.new()
-	_check("47 synergy cards load", synergy.load_cards() and synergy.cards.size() == 47 and synergy.labels.size() == 23)
-	synergy.rebuild(registry, ALL_CREW, _flood, _ops.physics, true)
+	_check("47 synergy cards load", synergy.load_cards() and synergy.cards.size() == Baseline.count("synergies") and synergy.labels.size() == Baseline.count("tag"))
+	synergy.rebuild(registry, Baseline.crew_ids(), _flood, _ops.physics, true)
 	var inactive: Array[String] = []
 	for item: Dictionary in synergy.badges:
 		if not bool(item.get("active", false)):
 			inactive.append(str(item.get("id", "")))
 	_check("all 27 synergies are active and matchable with the merged 21-crew roster (dormant: %s)" % str(inactive),
-		synergy.badges.size() == 47 and inactive.is_empty())
+		synergy.badges.size() == Baseline.count("synergies") and inactive.is_empty())
 	synergy.clear_effects()
 	_flood.mark_power_distribution_dirty()
 	_flood.flush_power_distribution_if_dirty()

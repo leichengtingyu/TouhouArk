@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 25a 棒专项自检：3 张核心大 CG × 4 张新海况专属打捞事件 × 3 张远景奇观与暴风夜天象 × 冻结/硬编码卫生。
 
 const SANDBOX: PackedScene = preload("res://scenes/m2_sandbox.tscn")
@@ -47,17 +48,7 @@ const NEW_EVENT_SPECS: Array[Dictionary] = [
 	},
 ]
 
-const FROZEN_SHA: Dictionary = {
-	"data/artworks/artwork_cards.json": "e84bca3eb7fb31899d1f8e7af5b5c32c8c7be33af9d521a1bedcf19181059fcb",
-	"data/artworks/artwork_spatial_rules.json": "c45d1470ab72719677dac6c07f6be7841d53a069400f915828084baabc9c4d6f",
-	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-	"core/artwork_modifier_bridge.gd": "04b431aad36c1bc7956e0d23f4935df4de8eecf619583769c9cc6c7bb5df1e98",
-	"core/artwork_spatial_rules.gd": "24494f16de7abcf6d50c398d01ab2ec5ffab6690eeae62c691cf6b400f39875c",
-	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
-	"core/scrap_economy.gd": "9952209c321aef44259e843243ef220bf67a757bc1c20322d4631103376df97a",
-	"entities/hazards/hazard_manager.gd": "4dafa6b38bd7483f44b63cb366418f131189ac39220349134d7e82b770b623da",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
+var FROZEN_SHA: Dictionary = Baseline.hashes()
 
 const WEATHER_IDS_FOR_LEAK_CHECK: Array[String] = [
 	"dense_fog", "cold_snap", "driftwood_algae", "ghost_tide",
@@ -98,8 +89,8 @@ func _run() -> void:
 	# 2. art_manifest 163 精灵硬契约保持不变，event_illustrations = 221
 	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
 	_check("art_manifest.json sprites=247 且 event_illustrations=658",
-		(manifest.get("sprites", {}) as Dictionary).size() == 247
-		and (manifest.get("event_illustrations", {}) as Dictionary).size() == 658)
+		(manifest.get("sprites", {}) as Dictionary).size() == Baseline.count("manifest_sprites")
+		and (manifest.get("event_illustrations", {}) as Dictionary).size() == Baseline.count("manifest_event_illustrations"))
 
 	# 3. 冻结文件 SHA 零漂移
 	var sha_ok := true

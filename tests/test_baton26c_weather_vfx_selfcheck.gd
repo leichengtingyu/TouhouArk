@@ -1,4 +1,5 @@
 extends Node2D
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 26c 棒专项自检：8 类浮世绘灾难 / 海况 VFX 视觉升级（纯数据驱动分层渲染 × 动态演出 × F1 预览）。
 
 const SaveManager = preload("res://core/save_manager.gd")
@@ -18,25 +19,9 @@ const VFX_PNGS: Array[String] = [
 	"res://assets/sprites/vfx/weather/vfx_whirlpool_vortex.png",
 ]
 
-const FONT_SHA: Dictionary = {
-	"assets/fonts/touhouark_kai_medium.ttf": "a0bcca945b6303c15ebf448499692642ecb8fec92b993eb923662bdd1904e8fc",
-	"assets/fonts/touhouark_serif_bold.otf": "35ed48a1bf37bb7c99890e48a51bf03d02f4bc27130eb33b1aaf917f8d55fb29",
-	"assets/fonts/touhouark_serif_regular.otf": "8fed10e29a8550ba3911d2037c3378e807531417b2b5c34805dd473cef596d8b",
-	"assets/fonts/touhouark_serif_semibold.otf": "85d64139053788600e06e8fb9e6138e42c970c1b0c3440b029835a2d7da7c94e",
-}
+var FONT_SHA: Dictionary = Baseline.hashes(true)
 
-const FROZEN_SHA: Dictionary = {
-	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
-	"core/crew_traits.gd": "f800d9c9e1ae8f6296bd0dd8b0fbc1e8250e0493538dd654e706a96218b94810",
-	"entities/hazards/hazard_manager.gd": "4dafa6b38bd7483f44b63cb366418f131189ac39220349134d7e82b770b623da",
-	"core/scrap_economy.gd": "9952209c321aef44259e843243ef220bf67a757bc1c20322d4631103376df97a",
-	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-	"core/artwork_modifier_bridge.gd": "04b431aad36c1bc7956e0d23f4935df4de8eecf619583769c9cc6c7bb5df1e98",
-	"core/artwork_spatial_rules.gd": "24494f16de7abcf6d50c398d01ab2ec5ffab6690eeae62c691cf6b400f39875c",
-	"data/artworks/artwork_cards.json": "e84bca3eb7fb31899d1f8e7af5b5c32c8c7be33af9d521a1bedcf19181059fcb",
-	"data/artworks/artwork_spatial_rules.json": "c45d1470ab72719677dac6c07f6be7841d53a069400f915828084baabc9c4d6f",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
+var FROZEN_SHA: Dictionary = Baseline.hashes()
 
 var _passed: int = 0
 var _failed: int = 0
@@ -70,9 +55,9 @@ func _test_frozen_manifest_and_schema() -> void:
 		var p: String = "res://" + rel
 		_check(FileAccess.file_exists(p) and FileAccess.get_sha256(p) == str(FONT_SHA[rel]), "font SHA256 unchanged: " + rel)
 	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
-	_check((manifest.get("sprites", {}) as Dictionary).size() == 247, "art_manifest sprites == 247")
-	_check((manifest.get("event_illustrations", {}) as Dictionary).size() == 658, "art_manifest event_illustrations == 658")
-	_check(SaveManager.SCHEMA_VERSION == 1, "SaveManager.SCHEMA_VERSION == 1")
+	_check((manifest.get("sprites", {}) as Dictionary).size() == Baseline.count("manifest_sprites"), "art_manifest sprites == 247")
+	_check((manifest.get("event_illustrations", {}) as Dictionary).size() == Baseline.count("manifest_event_illustrations"), "art_manifest event_illustrations == 658")
+	_check(SaveManager.SCHEMA_VERSION == Baseline.count("save_schema_version"), "SaveManager.SCHEMA_VERSION == 1")
 
 
 func _test_assets_and_config_bindings() -> void:

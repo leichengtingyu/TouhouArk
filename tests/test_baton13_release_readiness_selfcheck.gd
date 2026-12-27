@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 13 棒发布工程就绪无头自检（零全局 class_name）：
 ## 1. F1 测试面板 Release 门控（is_debug_panel_allowed 三分支纯函数校验）；
 ## 2. 封面页 Page.COVER 存在纯 ASCII `v0.2.0` 版本号角标，在 1280x720 与 768x640 下不遮挡左侧按钮，切入 Page.TITLE 后自动隐藏；
@@ -76,25 +77,25 @@ func _test_core_registries_and_pck_helpers() -> void:
 	var crew_reg := CrewCardRegistry.new()
 	var crew_ok: bool = crew_reg.load_from_file()
 	var crew_count: int = crew_reg.get_card_count()
-	_check(crew_ok and crew_count == 35,
+	_check(crew_ok and crew_count == Baseline.count("crews"),
 		"35 crew cards loaded", "count=%d" % crew_count)
 
 	var events_res: Dictionary = CardLoader.load_card_entries("res://data/events")
 	var event_cards: Array = events_res.get("cards", [])
 	# 25d 授权同步：合入 25a/25b/25c 后 319 事件 / 133 名作（130 基础）。
-	_check((events_res.get("errors", []) as Array).is_empty() and event_cards.size() == 676,
+	_check((events_res.get("errors", []) as Array).is_empty() and event_cards.size() == Baseline.count("events_cards"),
 		"676 event cards loaded with 0 errors",
 		"count=%d errors=%d" % [event_cards.size(), (events_res.get("errors", []) as Array).size()])
 
 	var syn := SynergySystem.new()
-	_check(syn.load_cards() and syn.cards.size() == 47,
+	_check(syn.load_cards() and syn.cards.size() == Baseline.count("synergies"),
 		"47 synergy cards loaded", "count=%d" % syn.cards.size())
 
 	var art_reg := ArtworkCardRegistry.new()
 	var art_ok: bool = art_reg.load_from_file()
 	var total_art: int = art_reg.get_all_ids().size()
 	var base_art: int = art_reg.get_base_cards().size()
-	_check(art_ok and total_art == 133 and base_art == 130,
+	_check(art_ok and total_art == Baseline.count("artworks") and base_art == Baseline.count("base_artworks"),
 		"133 artworks (130 base gallery entries) loaded", "total=%d base=%d" % [total_art, base_art])
 
 	_check(EventModalScript._normalize_pck_entry_name("evt_demo.webp.import") == "evt_demo.webp",

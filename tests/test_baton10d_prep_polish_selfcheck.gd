@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 10D 棒专项无头自检：
 ## 1. 方案 A 选船长页 21 张卡片：立绘槽 TextureRect 均使用裁剪后 AtlasTexture（region 宽高 > 0）且 21 人立绘高度一致（最大差 <= 1.0px）；
 ## 2. 21 张卡片表面仅显示角色全名（不含羁绊堆砌），Tooltip 与底部出航船况预览区 100% 覆盖 SynergySystem 羁绊（含“刀与枪”）；
@@ -56,7 +57,7 @@ func _test_plan_a_captain_gallery() -> void:
 	var registry: CrewCardRegistry = game._crew.get_registry()
 	var syn: SynergySystem = game._crew.synergies
 	var cards: Array = registry.get_playable_captain_cards()
-	_check(cards.size() == 35, "exact 35 playable captain cards", "actual=%d" % cards.size())
+	_check(cards.size() == Baseline.count("crews"), "exact 35 playable captain cards", "actual=%d" % cards.size())
 
 	# 1280x720 零垂直滚动条完整铺满
 	var scroll: ScrollContainer = nav._captain_scroll
@@ -113,10 +114,10 @@ func _test_plan_a_captain_gallery() -> void:
 		elif cid == &"youmu":
 			youmu_pair_ok = btn.tooltip_text.contains("刀与枪") and preview_text.contains("刀与枪")
 
-	_check(atlas_ok_count == 35, "all 35 cards use trimmed AtlasTexture with valid region", "ok=%d trimmed=%d" % [atlas_ok_count, trimmed_count])
+	_check(atlas_ok_count == Baseline.count("crews"), "all 35 cards use trimmed AtlasTexture with valid region", "ok=%d trimmed=%d" % [atlas_ok_count, trimmed_count])
 	_check(min_h > 0.0 and (max_h - min_h) <= 1.0, "all 21 portrait slots share equal height (diff <= 1.0px)", "min=%.1f max=%.1f" % [min_h, max_h])
-	_check(face_ok_count == 35, "all 35 cards show captain full name only (Plan A)", "ok=%d" % face_ok_count)
-	_check(syn_ok_count == 35, "all 35 tooltips and preview match SynergySystem", "ok=%d" % syn_ok_count)
+	_check(face_ok_count == Baseline.count("crews"), "all 35 cards show captain full name only (Plan A)", "ok=%d" % face_ok_count)
+	_check(syn_ok_count == Baseline.count("crews"), "all 35 tooltips and preview match SynergySystem", "ok=%d" % syn_ok_count)
 	_check(reisen_pair_ok and youmu_pair_ok, "reisen and youmu tooltip/preview contain 刀与枪")
 
 	# 确认静态缓存仅存纯值类型 String -> Rect2i，零 Resource/Texture 泄漏
@@ -166,7 +167,7 @@ func _test_artwork_category_labels_and_48_titles() -> void:
 	_check(reg.load_from_file(), "artwork registry loads cleanly")
 	var all_ids: Array[StringName] = reg.get_all_ids()
 	# 25d 授权同步：合入 25b 后名作总数 133。
-	var titles_ok: bool = all_ids.size() == 133 and reg.get_card_count() == 133
+	var titles_ok: bool = all_ids.size() == Baseline.count("artworks") and reg.get_card_count() == Baseline.count("artworks")
 	var expected_cat_labels := {"艺术名作": true, "影视漫画": true, "电子游戏": true}
 	var categories_ok: bool = true
 	for cid: StringName in all_ids:

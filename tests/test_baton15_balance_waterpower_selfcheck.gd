@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 
 const FloodSystemScript = preload("res://core/flood_system.gd")
 const HazardManagerScript = preload("res://entities/hazards/hazard_manager.gd")
@@ -260,7 +261,7 @@ func _test_event_cleanup_integrity() -> void:
 	registry.load_from_file()
 	var cards: Array = registry.get_all_cards()
 	# 25d 授权同步：合入 25a/25c 后总卡数 319，卖血换玉共 13 条（含 25a 浓雾/鬼火 2 条）。
-	_check(cards.size() == 676, "T4: expected 676 event cards, got %d" % cards.size())
+	_check(cards.size() == Baseline.count("events_cards"), "T4: expected 676 event cards, got %d" % cards.size())
 
 	var old_hull_count: int = 0
 	var leak_add_count: int = 0

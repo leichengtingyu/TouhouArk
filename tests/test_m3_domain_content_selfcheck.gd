@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## M3 Step 3b 专项无头自检：域级贴图索引 + 建造栏双页签 + 6 件特殊家具 + 3 名新同伴与 4 枚通用词条芯片。
 ##
 ## 用法：godot --headless --path <项目目录> res://tests/test_m3_domain_content_selfcheck.tscn
@@ -298,7 +299,7 @@ func _test_crew_migration_recruitment_and_full_strip() -> void:
 
 	var reg: CrewCardRegistry = CrewCardRegistry.new()
 	_check("CrewCardRegistry 从 res://data/crew 加载 21 张角色卡且零错误",
-		reg.load_from_file() and reg.get_loaded_files().size() == 35 and reg.get_card_count() == 35 and reg.get_last_load_errors().is_empty())
+		reg.load_from_file() and reg.get_loaded_files().size() == Baseline.count("crews") and reg.get_card_count() == Baseline.count("crews") and reg.get_last_load_errors().is_empty())
 
 	var sandbox: Node = _spawn_sandbox()
 	if sandbox == null:

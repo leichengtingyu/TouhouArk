@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 24.7 棒专项自检（第 69 套）：3F 梯子与立体建造根治 × 灾难暗坑与 D9 终局收口 × 数据卫生修复。
 ## 分组：
 ## - L: 3F 实心地板可手动/寻路上下、单列 3F 塔、梯子快捷键 L 解耦、配电箱/水泵与竖梯自由共存、无梯封板不可穿板、
@@ -10,21 +11,8 @@ extends Node
 
 const SANDBOX: PackedScene = preload("res://scenes/m2_sandbox.tscn")
 const SaveManagerScript = preload("res://core/save_manager.gd")
-const UNTOUCHED_FROZEN_SHA: Dictionary = {
-	"core/crew_traits.gd": "f800d9c9e1ae8f6296bd0dd8b0fbc1e8250e0493538dd654e706a96218b94810",
-	"core/scrap_economy.gd": "9952209c321aef44259e843243ef220bf67a757bc1c20322d4631103376df97a",
-	# 25d 授权同步：同步 25b 解冻更新的 artwork_cards.json 与 art_gallery_store.gd SHA-256。
-	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-	"core/artwork_modifier_bridge.gd": "04b431aad36c1bc7956e0d23f4935df4de8eecf619583769c9cc6c7bb5df1e98",
-	"core/artwork_spatial_rules.gd": "24494f16de7abcf6d50c398d01ab2ec5ffab6690eeae62c691cf6b400f39875c",
-	"data/artworks/artwork_cards.json": "e84bca3eb7fb31899d1f8e7af5b5c32c8c7be33af9d521a1bedcf19181059fcb",
-	"data/artworks/artwork_spatial_rules.json": "c45d1470ab72719677dac6c07f6be7841d53a069400f915828084baabc9c4d6f",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
-const CHANGED_CORE_SHA: Dictionary = {
-	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
-	"entities/hazards/hazard_manager.gd": "4dafa6b38bd7483f44b63cb366418f131189ac39220349134d7e82b770b623da",
-}
+var UNTOUCHED_FROZEN_SHA: Dictionary = Baseline.frozen_subset(["core/crew_traits.gd", "core/scrap_economy.gd", "core/art_gallery_store.gd", "core/artwork_modifier_bridge.gd", "core/artwork_spatial_rules.gd", "data/artworks/artwork_cards.json", "data/artworks/artwork_spatial_rules.json", "data/events/salvage/touhou_satori.json"])
+var CHANGED_CORE_SHA: Dictionary = Baseline.frozen_subset(["core/flood_system.gd", "entities/hazards/hazard_manager.gd"])
 
 var _passed: int = 0
 var _failed: int = 0
@@ -1286,7 +1274,7 @@ func _test_a_frozen_and_contracts() -> void:
 			changed_ok = false
 			changed_detail += "%s=%s " % [path2, sha2]
 	check("A2 flood_system.gd 未改动、hazard_manager.gd 最新小写 SHA-256 与门禁一致", changed_ok, changed_detail)
-	check("A3 SaveManager.SCHEMA_VERSION 保持 1", int(SaveManagerScript.SCHEMA_VERSION) == 1)
+	check("A3 SaveManager.SCHEMA_VERSION 保持 1", int(SaveManagerScript.SCHEMA_VERSION) == Baseline.count("save_schema_version"))
 	# 生产 .gd 零新增天气 ID 字面量
 	# 新增天气 ID 字面量零残留（thunderstorm 仅允许存在于既有旧代码白名单；天气主板/注册器/航线核心仍全量扫描 9 张卡）
 	var new_weather_ids: Array[String] = [

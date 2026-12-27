@@ -1,25 +1,10 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 25c 棒专项自检：183 张双人怪诞/夜间探查插图 × 183 张 dispatch_duo 事件卡 × 双人在船加权 × 冻结/字库零漂移。
 
 const DUO_DIR: String = "res://assets/sprites/events/dispatch_duo"
-const FROZEN_SHA: Dictionary = {
-	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
-	"core/crew_traits.gd": "f800d9c9e1ae8f6296bd0dd8b0fbc1e8250e0493538dd654e706a96218b94810",
-	"entities/hazards/hazard_manager.gd": "4dafa6b38bd7483f44b63cb366418f131189ac39220349134d7e82b770b623da",
-	"core/scrap_economy.gd": "9952209c321aef44259e843243ef220bf67a757bc1c20322d4631103376df97a",
-	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-	"core/artwork_modifier_bridge.gd": "04b431aad36c1bc7956e0d23f4935df4de8eecf619583769c9cc6c7bb5df1e98",
-	"core/artwork_spatial_rules.gd": "24494f16de7abcf6d50c398d01ab2ec5ffab6690eeae62c691cf6b400f39875c",
-	"data/artworks/artwork_cards.json": "e84bca3eb7fb31899d1f8e7af5b5c32c8c7be33af9d521a1bedcf19181059fcb",
-	"data/artworks/artwork_spatial_rules.json": "c45d1470ab72719677dac6c07f6be7841d53a069400f915828084baabc9c4d6f",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
-const FONT_SHA: Dictionary = {
-	"touhouark_kai_medium.ttf": "a0bcca945b6303c15ebf448499692642ecb8fec92b993eb923662bdd1904e8fc",
-	"touhouark_serif_regular.otf": "8fed10e29a8550ba3911d2037c3378e807531417b2b5c34805dd473cef596d8b",
-	"touhouark_serif_semibold.otf": "85d64139053788600e06e8fb9e6138e42c970c1b0c3440b029835a2d7da7c94e",
-	"touhouark_serif_bold.otf": "35ed48a1bf37bb7c99890e48a51bf03d02f4bc27130eb33b1aaf917f8d55fb29",
-}
+var FROZEN_SHA: Dictionary = Baseline.hashes()
+var FONT_SHA: Dictionary = Baseline.hashes(true, true)
 
 var _passed: int = 0
 var _failed: int = 0
@@ -55,15 +40,15 @@ func _run() -> void:
 		if not FileAccess.file_exists(full + ".import") or not (ResourceLoader.load(full) is Texture2D):
 			printerr("Invalid texture: ", full)
 			art_ok = false
-	_check("183 张探查 PNG/WebP 递归加载", art_ok and paths.size() == 183)
+	_check("183 张探查 PNG/WebP 递归加载", art_ok and paths.size() == Baseline.count("dispatch_duo"))
 	var roster := CrewCardRegistry.new()
 	_check("船员表加载", roster.load_from_file())
 
 	# 2. art_manifest sprites=163 且 event_illustrations=301
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
 	_check("art_manifest.json sprites=247 且 event_illustrations=658",
-		(manifest.get("sprites", {}) as Dictionary).size() == 247
-		and (manifest.get("event_illustrations", {}) as Dictionary).size() == 658)
+		(manifest.get("sprites", {}) as Dictionary).size() == Baseline.count("manifest_sprites")
+		and (manifest.get("event_illustrations", {}) as Dictionary).size() == Baseline.count("manifest_event_illustrations"))
 
 	# 3. 183 张双人探查卡全部加载、无重名、不泄漏进 day_start / salvage
 	var ev_reg := EventCardRegistry.new()
@@ -73,7 +58,7 @@ func _run() -> void:
 	add_child(modal)
 	modal.setup()
 	var seen_keys := {}
-	var cards_ok := duo_cards.size() == 183 and ev_reg.get_last_load_errors().is_empty()
+	var cards_ok := duo_cards.size() == Baseline.count("dispatch_duo") and ev_reg.get_last_load_errors().is_empty()
 	for card: Dictionary in duo_cards:
 		var ikey := str(card.get("illustration_key", ""))
 		var ipath := modal.get_illustration_path(ikey)

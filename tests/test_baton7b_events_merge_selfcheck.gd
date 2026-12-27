@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 7B 棒专项自检（只读）：125 张 Wave 2 纯新增事件卡与插图合流、登船文案与插图画面对齐、
 ## 名作展示分类显示名，以及 5 项高危禁覆文件指纹。全程不写盘、不实例化沙盒。
 
@@ -113,8 +114,8 @@ func _cards_and_art() -> void:
 	var loaded: bool = _registry.load_from_file()
 	var cards: Array = _registry.get_all_cards()
 	# 25d 授权同步：合入 25a/25c 后 218 包 / 319 卡 / 301 插图，允许 25a 新海况打捞图 1344×756。
-	_check(loaded and _registry.get_loaded_files().size() == 302 and _registry.get_card_count() == 676
-		and _registry.get_last_load_errors().is_empty() and cards.size() == 676,
+	_check(loaded and _registry.get_loaded_files().size() == Baseline.count("events_files") and _registry.get_card_count() == Baseline.count("events_cards")
+		and _registry.get_last_load_errors().is_empty() and cards.size() == Baseline.count("events_cards"),
 		"全量事件卡：218 个主题包 / 319 张卡加载 0 报错")
 	var ids: Dictionary = {}
 	var key_use: Dictionary = {}
@@ -127,16 +128,16 @@ func _cards_and_art() -> void:
 	for card_id in ids.keys():
 		if str(card_id).is_empty() or int(ids[card_id]) != 1:
 			duplicate_ids.append(str(card_id))
-	_check(ids.size() == 676 and duplicate_ids.is_empty(),
+	_check(ids.size() == Baseline.count("events_cards") and duplicate_ids.is_empty(),
 		"319 张事件卡 0 重复 ID、0 空 ID " + str(duplicate_ids.slice(0, 5)))
 
 	var modal: EventModal = EventModal.new()
 	var index: Dictionary = modal.rebuild_illustration_index()
-	_check(index.size() == 658 and modal.get_illustration_duplicates().is_empty(),
+	_check(index.size() == Baseline.count("manifest_event_illustrations") and modal.get_illustration_duplicates().is_empty(),
 		"事件插图索引：301 个键、0 重名告警")
 	var manifest: Dictionary = ConfigLoader.load_dict(ART_MANIFEST_PATH)
 	var declared: Dictionary = ConfigLoader.get_dict(manifest, "event_illustrations")
-	_check(declared.size() == 658 and declared.size() == index.size(),
+	_check(declared.size() == Baseline.count("manifest_event_illustrations") and declared.size() == index.size(),
 		"art_manifest 事件插图段 301 键且与索引等量")
 
 	var broken: Array[String] = []

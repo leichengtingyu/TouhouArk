@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`77be661`
-- 完整哈希：`77be66187d606026e0c14e414e3d886c92175814`
-- 提交时间：`2026-12-26 21:40:34 +0800`
-- 提交说明：feat(baton28b): merge 14 new crew (35 total), 20 synergies (47 total), 3 revised event arts & rebuild subset fonts
+- 当前 commit 短哈希：`89092fd`
+- 完整哈希：`89092fd1f239b4179cc775a9dd35afac28a596cc`
+- 提交时间：`2026-12-27 14:39:24 +0800`
+- 提交说明：feat(baton29): merge 343 v0.5 events as WebP, rebuild final fonts & complete legacy debt audit
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.4.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.4.0`（creatordate=`2026-12-26 16:06:37 +0800`，tag 对象短哈希=`943f63d`）
 - HEAD 指向的 tag：（无）
@@ -50,12 +50,12 @@
 | `data/crew/` | 角色卡（一角一卡） | 35 文件 |
 | `data/crew_evolutions/` | 专属设施进化卡 | 35 文件 |
 | `data/synergies/` | 羁绊卡（crew_pair / tag） | 47 文件 |
-| `data/blocks/` | 设施/结构卡带目录（general / signature / edges） | 55 个 .json（general 7 / signature 35 / edges 3） |
+| `data/blocks/` | 设施/结构卡带目录（general / fortress / signature / edges） | 55 个 .json（general 7 / fortress 10 / signature 35 / edges 3） |
 | `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 302 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 133 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 82 个 test_*.tscn；82 个 .tscn 总计 |
-| `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 7 个文件（生成前） |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 83 个 test_*.tscn；83 个 .tscn 总计 |
+| `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 8 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
 ### 1.4 `export_presets.cfg` 过滤规则
@@ -166,14 +166,14 @@
 | `tag_water_affinity` | 水与冰之灵 | 琪露诺（cirno）、蕾蒂·霍瓦特洛克（letty_whiterock）、村纱水蜜（murasa）、河城荷取（nitori）<br>成员数: 4 | `match_type=tag`；`tag=water_affinity` | — | count=2｜泵效、舀水效率 +5%｜modifiers: pump_efficiency MULT 0.05；crew.bail_speed MULT 0.05<br>count=3｜泵效、舀水效率 +8%｜modifiers: pump_efficiency MULT 0.08；crew.bail_speed MULT 0.08 |
 | `tag_youkai_mountain` | 妖怪之山 | 河城荷取（nitori）、东风谷早苗（sanae）<br>成员数: 2 | `match_type=tag`；`tag=youkai_mountain` | {"scope": "outer"} | count=2｜外缘舱浪压进水 −4%｜modifiers: inflow MULT -0.04 |
 
-## 4. 设施定义总表（53 项）
+## 4. 设施定义总表（63 项）
 
 装配口径（镜像 `entities/blocks/block_catalog.gd` 与 `scenes/m2_sandbox.gd`）：
 1. `data/blocks_data.json#blocks`（3 项；应用 `data/m2_config.json#blocks` 的显示名/槽位层/原子词条等覆盖）；
 2. `data/m2_config.json#blocks_extra`；
-3. `data/blocks_data.json#milestone_blocks` + `data/blocks/general/*.json` + `data/blocks/signature/*.json`（由 `BlockCatalog.furniture_data()` 经 `CardLoader` 按相对路径字典序扫描；general 全部收录并置 `build_tab=special`，signature 仅收录声明归属船员的卡并置 `build_tab=special`）。
+3. `data/blocks_data.json#milestone_blocks` + `data/blocks/general/*.json` + `data/blocks/fortress/*.json` + `data/blocks/signature/*.json`（由 `BlockCatalog.furniture_data()` 经 `CardLoader` 按相对路径字典序扫描；general 和 fortress 全部收录并置 `build_tab=special`，signature 仅收录声明归属船员的卡并置 `build_tab=special`）。
 
-- 来源分布：blocks=3；blocks_extra=3；milestone=5；general=7；signature=35。
+- 来源分布：blocks=3；blocks_extra=3；milestone=5；general=7；fortress=10；signature=35。
 - 结构接缝卡带 `data/blocks/edges/*.json`（3 张：`deck_floor_h` / `platform_h` / `thin_bulkhead_v`）不是家具设施，未计入本表，由 `BlockCatalog.load_edges()` 单独加载。
 - 建造费用：优先取卡带 `cost`；未声明时回退 `m2_config.build.furniture[id]`（表内标注来源）；`max_per_ship` 未声明而存在 `max_count` 时按 `BuildController.register_block_meta` 口径并列显示。
 - 核心规则/标签列：列出有效机制字段（未声明的 `weight_class`/`speed_multiplier`/`slot_layer` 按 `BlockDefinition` 默认标注）、`traits`、门槛/锁定字段、`passive_modifiers` 精确值、`description`/`note`、其余非视觉字段与来源；纯视觉/风味字段（`color`、`motif`、`art_key`、`state_art`、`outline_glow`、`art_width_ratio`、`art_contrast`、`unlock_quote`）不在此列重复。
@@ -198,6 +198,16 @@
 | `lightning_vane_mast_1x1` | 避雷风向桅<br>短名: 风向桅 | 1×1 | 废料 14（卡带 cost） | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["roof", "cantilever"], weight=2, open_sky_only=true<br>traits(标签): []<br>规则: build_tab="special"<br>被动(passive_modifiers): power_trip_threshold_pct ADD 12{scope="ship", target="flood"}<br>说明(description): 露天 · 全船跳闸阈值 +12 个百分点<br>其他字段: required_hull_tier=2<br>来源: data/blocks/general/lightning_vane_mast_1x1.json |
 | `outrigger_pontoon_1x1` | 外挂防浪浮筒<br>短名: 防浪浮筒 | 1×1 | 废料 12（卡带 cost） | 2 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["external_mount"], weight=1, buoyancy_bonus=14, span_stress_reduction=0.08<br>traits(标签): []<br>规则: build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 两侧外缘 · 浮力 +14 · 浪压 −0.08<br>其他字段: required_hull_tier=2<br>来源: data/blocks/general/outrigger_pontoon_1x1.json |
 | `remote_power_interlock_1x1` | 远程配电联锁盘<br>短名: 联锁盘 | 1×1 | 废料 18（卡带 cost） | 2（max_count=2，max_per_ship 未声明） | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1.0（BlockDefinition 默认）, slot_layer=floor_solid（BlockDefinition 默认）, wall_mounted=true, weight=1<br>traits(标签): []<br>规则: interlock_reset_scope="ship", build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 墙挂 · 在盘前或故障电源处合闸，全船同步复电。可与地面设备同格。<br>其他字段: required_hull_tier=2<br>来源: data/blocks/general/remote_power_interlock_1x1.json |
+| `fortress_auto_breaker_1x1` | 自动断路匣<br>短名: 断路匣 | 1×1 | 废料 28（卡带 cost） | 2 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1.0（BlockDefinition 默认）, slot_layer=floor_solid（BlockDefinition 默认）, wall_mounted=true, weight=2<br>traits(标签): ["fortress"]<br>规则: interlock_reset_scope="ship", build_tab="special"<br>被动(passive_modifiers): power_trip_threshold_pct ADD 15{scope="ship", target="flood"}；power_trip_delay_seconds ADD 3.0{scope="ship", target="flood"}<br>说明(description): 墙挂 · 跳闸阈值 +15 点 · 延时缓冲 +3 秒 · 可全船复电<br>备注(note): 双瓷瓶发条断路铁匣，能延缓过载跳闸并支持全船远程同步合闸。<br>其他字段: required_hull_tier=2, build_group="fortress"<br>来源: data/blocks/fortress/fortress_auto_breaker_1x1.json |
+| `fortress_auto_patcher_1x1` | 自动补漏机<br>短名: 补漏机 | 1×1 | 废料 36（卡带 cost） | 2 | 耗电 -1（power_draw=1） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, weight=4<br>traits(标签): ["fortress"]<br>规则: build_tab="special"<br>被动(passive_modifiers): leak_inflow_rate MULT -0.15{scope="ship", target="flood"}；hull_damage_taken_mult MULT -0.05{scope="ship", target="flood"}<br>说明(description): 室内 · 破洞进水 −15% · 全船承伤 −5% · 用电 1<br>备注(note): 悬有御符的发条机械臂修补柜，实时压紧舱壁缝隙并缓解破洞涌水。<br>其他字段: required_hull_tier=3, build_group="fortress"<br>来源: data/blocks/fortress/fortress_auto_patcher_1x1.json |
+| `fortress_heavy_steam_pump_2x1` | 重型蒸汽泵<br>短名: 蒸汽泵 | 2×1 | 废料 48（卡带 cost） | 2 | 耗电 -2（power_draw=2）；pump_rate_mult=2.6 | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, weight=10<br>traits(标签): ["fortress", "powered_pump"]<br>规则: build_tab="special"<br>被动(passive_modifiers): pump_efficiency MULT 0.10{scope="floor", floor_radius=0, target="flood"}<br>说明(description): 双格重工 · 排水 ×2.6 · 同层泵效 +10% · 用电 2<br>备注(note): 铸铁飞轮与卧式黄铜汽缸组成的重型抽水机组，专为多层大船急排而生。<br>其他字段: required_hull_tier=3, build_group="fortress"<br>来源: data/blocks/fortress/fortress_heavy_steam_pump_2x1.json |
+| `fortress_ironclad_ram_1x1` | 铁甲撞角<br>短名: 铁甲撞角 | 1×1 | 废料 32（卡带 cost） | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["external_mount"], weight=4, buoyancy_bonus=6, span_stress_reduction=0.12<br>traits(标签): ["fortress"]<br>规则: build_tab="special"<br>被动(passive_modifiers): hull_damage_taken_mult MULT -0.10{scope="ship", target="flood"}<br>说明(description): 底层外缘挂载 · 全船承伤 −10% · 浪压 −0.12 · 浮力 +6<br>备注(note): 外包铁甲的楔形撞角，束以注连绳与纸垂，削减迎面浪击与船体损伤。<br>其他字段: required_hull_tier=3, build_group="fortress", external_mount_floor=0<br>来源: data/blocks/fortress/fortress_ironclad_ram_1x1.json |
+| `fortress_ironclad_shutter_1x1` | 铁甲防浪闸<br>短名: 防浪闸 | 1×1 | 废料 26（卡带 cost） | 4 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=true, weight_class="heavy", speed_multiplier=0.9, slot_layer=floor_solid（BlockDefinition 默认）, weight=5<br>traits(标签): ["fortress"]<br>规则: build_tab="special"<br>被动(passive_modifiers): leak_inflow_rate MULT -0.12{scope="compartment", target="flood"}；hull_damage_taken_mult MULT -0.03{scope="ship", target="flood"}<br>说明(description): 室内 · 阻水不堵人 · 分舱进水 −12% · 承伤 −3%<br>备注(note): 配黄铜手轮的厚钢水密闸门，稳固舱壁阻隔积水而不妨碍船员通行。<br>其他字段: required_hull_tier=2, build_group="fortress"<br>来源: data/blocks/fortress/fortress_ironclad_shutter_1x1.json |
+| `fortress_kotatsu_tearoom_2x2` | 暖桌茶室<br>短名: 暖桌茶室 | 2×2 | 废料 52（卡带 cost） | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, weight=7, full_cell_art=true, structure_back=true<br>traits(标签): ["fortress"]<br>规则: build_tab="special"<br>被动(passive_modifiers): dawn_drain_ratio MULT 0.15{scope="ship", target="flood"}；power_trip_threshold_pct ADD 12{scope="floor", floor_radius=0, target="flood"}<br>说明(description): 满高舱室 · 黎明排水 +15% · 同层跳闸阈值 +12 点<br>备注(note): 纸灯暖桌、挂轴茶柜齐备的木造满高茶室，整备士气并烘干周边舱板。<br>其他字段: required_hull_tier=2, build_group="fortress", clears_internal_h_edges=true, tier_texture_paths={"t3_ironclad": "res://assets/sprites/blocks/fortress/fortress_kotatsu_tearoom_2x2_t3.png"}<br>来源: data/blocks/fortress/fortress_kotatsu_tearoom_2x2.json |
+| `fortress_salvage_crane_1x2` | 打捞起吊机<br>短名: 起吊机 | 1×2 | 废料 38（卡带 cost） | —（未声明 max_per_ship / max_count） | 耗电 -2（power_draw=2） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["roof", "cantilever"], weight=6<br>traits(标签): ["fortress"]<br>规则: build_tab="special"<br>被动(passive_modifiers): 无（未声明）<br>说明(description): 每层最外临海格 · 耗电 2 · 通电度过黑夜后黎明打捞 +10 废料<br>备注(note): 高大木架黄铜绞盘吊臂，仅限架设于每层最外侧临海格（挑台或最外露台）朝向外海作业，通电度过黑夜后于黎明打捞漂流废料。<br>其他字段: required_hull_tier=2, build_group="fortress", night_salvage_scrap=10, night_salvage_requires_power=true, outermost_sea_edge_only=true, face_outward_on_cantilever=true, default_facing="left"<br>来源: data/blocks/fortress/fortress_salvage_crane_1x2.json |
+| `fortress_searchlight_tower_1x2` | 探照灯望楼<br>短名: 探照望楼 | 1×2 | 废料 34（卡带 cost） | 1 | 耗电 -1（power_draw=1） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["roof", "cantilever"], weight=3, open_sky_only=true<br>traits(标签): ["fortress"]<br>规则: build_tab="special"<br>被动(passive_modifiers): power_trip_threshold_pct ADD 10{scope="ship", target="flood"}；hull_damage_taken_mult MULT -0.05{scope="ship", target="flood"}<br>说明(description): 露天高架 · 跳闸阈值 +10 点 · 承伤 −5% · 用电 1<br>备注(note): 社殿飞檐顶的高架探照望楼，提前照亮暗礁与浪头并稳固全船配电耐受。<br>其他字段: required_hull_tier=2, build_group="fortress"<br>来源: data/blocks/fortress/fortress_searchlight_tower_1x2.json |
+| `fortress_steam_chimney_1x2` | 蒸汽排烟囱<br>短名: 排烟囱 | 1×2 | 废料 40（卡带 cost） | 2 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, placement_zone=["roof", "cantilever"], weight=5, open_sky_only=true<br>traits(标签): ["fortress"]<br>规则: build_tab="special"<br>被动(passive_modifiers): pump_efficiency MULT 0.08{scope="ship", target="flood"}；dawn_drain_ratio MULT 0.12{scope="ship", target="flood"}<br>说明(description): 露天高架 · 泵效 +8% · 黎明排水比 +12%<br>备注(note): 铆接黄铜锅炉与铁制排烟筒，借余压提升全船蒸汽抽水与蒸干效率。<br>其他字段: required_hull_tier=3, build_group="fortress"<br>来源: data/blocks/fortress/fortress_steam_chimney_1x2.json |
+| `fortress_steam_workshop_2x2` | 蒸汽工坊<br>短名: 蒸汽工坊 | 2×2 | 废料 56（卡带 cost） | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, weight=8, full_cell_art=true, structure_back=true<br>traits(标签): ["fortress", "steam_workshop"]<br>规则: build_tab="special"<br>被动(passive_modifiers): pump_efficiency MULT 0.08{scope="ship", target="flood"}<br>说明(description): 满高核心舱室 · 解锁白昼锻造应急道具 · 全船泵效 +8%<br>备注(note): 吊链、铁台与工具墙齐备的满高蒸汽工坊，建成后白昼可锻造夜间应急道具。<br>其他字段: required_hull_tier=3, build_group="fortress", enables_workshop_crafting=true, clears_internal_h_edges=true, tier_texture_paths={"t3_ironclad": "res://assets/sprites/blocks/fortress/fortress_steam_workshop_2x2_t3.png"}<br>来源: data/blocks/fortress/fortress_steam_workshop_2x2.json |
 | `alice_doll_rack_1x2` | 七色傀儡工坊架<br>短名: 工坊架 | 1×2 | 废料 14（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="alice", required_flag="", build_tab="special", category="special"<br>被动(passive_modifiers): repair_seconds MULT -0.2{scope="floor", floor_radius=0, target="hazard"}；leak_inflow_rate MULT -0.15{scope="floor", floor_radius=0, target="flood"}；pump_efficiency MULT 0.1{scope="floor", floor_radius=0, target="flood", condition={"type": "same_floor_trait_count_gte", "trait": "powered_pump", "min": 2}}；scrap_cost_mult MULT -0.15{scope="ship", target="flood"}<br>说明(description): 所在楼层修补耗时 -20% · 破洞进水 -15% · 同层至少装有 2 台抽水泵时泵效 +10%（同层两个分舱各建 1 台，抽水时需通电） · 全船建造废料消耗 -15%（需爱丽丝在船，每船限 1 座）<br>备注(note): 爱丽丝的七色傀儡工坊架：暖胡桃木三层开放式高柜，顶层站着两只金发蓝瞳迷你木偶（一穿粉红结蓝裙、一穿暖红裙配米黄围裙），中层横杆串着红蓝暖金墨绿四色线卷与一枚黄铜小滑轮，垂下几根浅金细丝线，底层是两只带黄铜锁扣的暗红木抽屉与斜靠的黑色皮面锁扣魔导书，底部宽厚木底座水平贴地。1×2 瘦高造型，每船限造 1 座。<br>来源: data/blocks/signature/alice_doll_rack_1x2.json |
 | `chen_cat_paw_bell_1x1` | 猫爪铃铛灯<br>短名: 猫爪铃 | 1×1 | 废料 12（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="chen", required_flag="", build_tab="special", category="special"<br>被动(passive_modifiers): move_speed MULT 0.1{scope="compartment", target="crew"}<br>说明(description): 所在分舱船员移动 +10%（需橙在船，每船限 1 座）<br>备注(note): 橙的猫爪铃铛灯：圆形纸灯作猫头造型，顶立一对尖猫耳，颈间红绳系一枚小铜铃，旁侧竖一支抬起的猫爪木拨杆，箱顶带绿叶纹饰，暖木雕花底座贴地，橙暖灯光，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。<br>来源: data/blocks/signature/chen_cat_paw_bell_1x1.json |
 | `cirno_fumo_icemaker_2x4` | BAKA 制冷器（跨层 Fumo 制冷机组）<br>name: BAKA 制冷器；短名: 制冷器 | 2×4 | 废料 24（卡带 cost）；奉纳玉 2 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=0, slot_layer=floor_solid（BlockDefinition 默认）, span_decks=true, deck_span=2<br>traits(标签): []<br>规则: required_crew_onboard="cirno", required_flag="", exclusive_group="ice_core_specialty", exclusive_lock_mode="permanent_run", build_tab="special", category="special"<br>被动(passive_modifiers): pump_efficiency MULT 0.15{scope="ship", target="flood"}；power_trip_threshold_pct ADD 15{scope="compartment", target="flood"}<br>说明(description): 全船抽水效率 +15% · 所在分舱跳闸阈值 +15 个百分点（需琪露诺在船，每船限 1 座）<br>来源: data/blocks/signature/cirno_fumo_icemaker_2x4.json |
@@ -374,9 +384,9 @@
 | `gallery_visit/core` | 11 |
 | `dispatch_duo/core` | 183 |
 
-## 8. 测试清单（`tests/test_*.tscn`，82 个）
+## 8. 测试清单（`tests/test_*.tscn`，83 个）
 
-脚本枚举：`tests/test_*.tscn` = 82 个；`tests/*.tscn` 总计 = 82 个；非 `test_` 前缀的诊断场景 = 无。
+脚本枚举：`tests/test_*.tscn` = 83 个；`tests/*.tscn` 总计 = 83 个；非 `test_` 前缀的诊断场景 = 无。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -435,6 +445,7 @@
 | `tests/test_core_selfcheck.tscn` | `tests/test_core_selfcheck.gd` | 存在 |
 | `tests/test_final_hull_art_selfcheck.tscn` | `tests/test_final_hull_art_selfcheck.gd` | 存在 |
 | `tests/test_formal_save_selfcheck.tscn` | `tests/test_formal_save_selfcheck.gd` | 存在 |
+| `tests/test_global_integrity_selfcheck.tscn` | `tests/test_global_integrity_selfcheck.gd` | 存在 |
 | `tests/test_m1_e2e_smoke.tscn` | `tests/test_m1_e2e_smoke.gd` | 存在 |
 | `tests/test_m2_step1_selfcheck.tscn` | `tests/test_m2_step1_selfcheck.gd` | 存在 |
 | `tests/test_m2_step2_selfcheck.tscn` | `tests/test_m2_step2_selfcheck.gd` | 存在 |
@@ -470,10 +481,10 @@
 | 角色 | 35 | 与 `data/crew/*.json` 文件枚举一致（35 个文件） |
 | 角色进化 | 35 | 与 35 名角色一一对应 |
 | 羁绊 | 47 | 与 `data/synergies/*.json` 文件枚举一致（47 个文件） |
-| 设施 | 53 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, signature=35 |
+| 设施 | 63 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, fortress=10, signature=35 |
 | 事件 | 676 | 302 个 JSON；重复 id 0 条 |
 | 图鉴 | 133 | enabled 133；webp 133；manifest 133 |
-| 测试场景 | 82 | `tests/test_*.tscn` 枚举 |
+| 测试场景 | 83 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 

@@ -320,24 +320,26 @@ def build_facilities():
     initial_seen |= {str(x.get("id", "")) for x in blocks_data.get("milestone_blocks", [])}
     initial_seen |= {str(x.get("id", "")) for x in m2.get("blocks_extra", [])}
 
-    # 4) general 目录（全部扫描）
-    general_entries, general_files, general_errors = load_card_entries(DATA / "blocks" / "general")
-    errors.extend(f"[general] {e}" for e in general_errors)
-    for entry, rel in general_entries:
-        if not isinstance(entry, dict):
-            continue
-        fid = str(entry.get("id", "")).strip()
-        if not fid or fid in initial_seen:
-            errors.append(f"[general] 非法或重复设施 id '{fid}' ({rel})")
-            continue
-        e = copy.deepcopy(entry)
-        e["id"] = fid
-        e["build_tab"] = "special"
-        e["general"] = True
-        if "motif" not in e:
-            e["motif"] = "plaque"
-        initial_seen.add(fid)
-        extras.append((e, f"data/blocks/general/{rel}", "general"))
+    # 与 BlockCatalog.furniture_data 一致，先通用，再堡垒，再专武。
+    group_counts = {}
+    for group in ("general", "fortress"):
+        entries, files, group_errors = load_card_entries(DATA / "blocks" / group)
+        group_counts[group] = len(files)
+        errors.extend(f"[{group}] {err}" for err in group_errors)
+        for entry, rel in entries:
+            if not isinstance(entry, dict):
+                continue
+            fid = str(entry.get("id", "")).strip()
+            if not fid or fid in initial_seen:
+                errors.append(f"[{group}] 非法或重复设施 id '{fid}' ({rel})")
+                continue
+            e = copy.deepcopy(entry)
+            e.update(id=fid, build_tab="special", general=True)
+            e.setdefault("motif", "plaque")
+            if group == "fortress":
+                e.setdefault("build_group", "fortress")
+            initial_seen.add(fid)
+            extras.append((e, f"data/blocks/{group}/{rel}", group))
 
     # 5) signature 目录（必须归属船员）
     sig_entries, sig_files, sig_errors = load_card_entries(DATA / "blocks" / "signature")
@@ -386,7 +388,7 @@ def build_facilities():
         "blocks": len(blocks_data.get("blocks", [])),
         "milestone": len(blocks_data.get("milestone_blocks", [])),
         "blocks_extra": len(m2.get("blocks_extra", [])),
-        "general": len(general_files),
+        **group_counts,
         "signature": len(sig_files),
     }
 
@@ -723,7 +725,7 @@ def main():
     full_hash, err2 = git_output(["rev-parse", "HEAD"])
     commit_info, err3 = git_output(["log", "-1", "--format=%ci%n%s"])
     describe_tag, err4 = git_output(["describe", "--tags", "--abbrev=0"])
-    head_tags_raw, err5 = git_output(["tag", "--points-at", "HEAD"])
+    head_tags_raw, err5 = git_output(["for-each-ref", "--points-at=HEAD", "--format=%(refname:strip=2)", "refs/tags"])
     tag_refs_raw, err6 = git_output([
         "for-each-ref", "--sort=-creatordate",
         "--format=%(refname:short)|%(creatordate:iso8601)|%(objectname:short)",
@@ -890,7 +892,7 @@ def main():
         [B("data/crew/"), "角色卡（一角一卡）", f"{data_crew_count} 文件"],
         [B("data/crew_evolutions/"), "专属设施进化卡", f"{data_evo_count} 文件"],
         [B("data/synergies/"), "羁绊卡（crew_pair / tag）", f"{data_syn_count} 文件"],
-        [B("data/blocks/"), "设施/结构卡带目录（general / signature / edges）", f"{data_block_files} 个 .json（general {facility_source_files['general']} / signature {facility_source_files['signature']} / edges {count_files(DATA / 'blocks' / 'edges', '*.json')}）"],
+        [B("data/blocks/"), "设施/结构卡带目录（general / fortress / signature / edges）", f"{data_block_files} 个 .json（general {facility_source_files['general']} / fortress {facility_source_files['fortress']} / signature {facility_source_files['signature']} / edges {count_files(DATA / 'blocks' / 'edges', '*.json')}）"],
         [B("data/events/"), "事件卡带（day_start / salvage / milestone / gallery_visit 分层）", f"{event_json_count} 个 .json"],
         [B("data/artworks/artwork_cards.json"), "收藏名作图鉴卡带唯一真源", "1 文件"],
         [B("assets/artworks/"), f"名作图像资产与 {B('artworks_manifest.json')}", f"{len(webp_files)} 个 .webp"],
@@ -1045,7 +1047,7 @@ def main():
     L.append(f"装配口径（镜像 {B('entities/blocks/block_catalog.gd')} 与 {B('scenes/m2_sandbox.gd')}）：")
     L.append(f"1. {B('data/blocks_data.json#blocks')}（{len([f for f in facilities if f['kind'] == 'blocks'])} 项；应用 {B('data/m2_config.json#blocks')} 的显示名/槽位层/原子词条等覆盖）；")
     L.append(f"2. {B('data/m2_config.json#blocks_extra')}；")
-    L.append(f"3. {B('data/blocks_data.json#milestone_blocks')} + {B('data/blocks/general/*.json')} + {B('data/blocks/signature/*.json')}（由 {B('BlockCatalog.furniture_data()')} 经 {B('CardLoader')} 按相对路径字典序扫描；general 全部收录并置 {B('build_tab=special')}，signature 仅收录声明归属船员的卡并置 {B('build_tab=special')}）。")
+    L.append(f"3. {B('data/blocks_data.json#milestone_blocks')} + {B('data/blocks/general/*.json')} + {B('data/blocks/fortress/*.json')} + {B('data/blocks/signature/*.json')}（由 {B('BlockCatalog.furniture_data()')} 经 {B('CardLoader')} 按相对路径字典序扫描；general 和 fortress 全部收录并置 {B('build_tab=special')}，signature 仅收录声明归属船员的卡并置 {B('build_tab=special')}）。")
     L.append("")
     src_counts = {}
     for f in facilities:
@@ -1270,7 +1272,9 @@ def main():
             tsv_clean(event_effect_summary(ev)),
         ]
         tsv_lines.append("\t".join(row))
-    OUT_TSV.write_text("\n".join(tsv_lines) + "\n", encoding="utf-8", newline="\n")
+    tsv_bytes = ("\n".join(tsv_lines) + "\n").encode("utf-8")
+    if not OUT_TSV.exists() or OUT_TSV.read_bytes() != tsv_bytes:
+        OUT_TSV.write_bytes(tsv_bytes)
 
     # ---- section 8: tests ----
     L.append(f"## 8. 测试清单（{B('tests/test_*.tscn')}，{len(tests_tscn)} 个）")

@@ -140,7 +140,7 @@ func _ready() -> void:
 
 func _run() -> void:
 	var crew := CrewCardRegistry.new()
-	_check("35 crew", crew.load_from_file() and crew.get_card_count() == 35)
+	_check("35 crew", crew.load_from_file() and crew.get_card_count() == Baseline.count("crews"))
 	var covered := {}
 	for member in crew.get_all_cards():
 		var id := str(member.id)
@@ -150,12 +150,12 @@ func _run() -> void:
 		covered[id] = false
 
 	var reg := EventCardRegistry.new()
-	_check("clean registry", reg.load_from_file() and reg.get_last_load_errors().is_empty() and reg.get_card_count() == 676 and reg.get_loaded_files().size() == 302)
+	_check("clean registry", reg.load_from_file() and reg.get_last_load_errors().is_empty() and reg.get_card_count() == Baseline.count("events_cards") and reg.get_loaded_files().size() == Baseline.count("events_files"))
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
 	var art: Dictionary = manifest.event_illustrations
 	var keys := art.keys()
 	keys.sort()
-	_check("exact references", keys.size() == 658 and keys == reg.get_all_referenced_illustration_keys())
+	_check("exact references", keys.size() == Baseline.count("manifest_event_illustrations") and keys == reg.get_all_referenced_illustration_keys())
 	_check("22 PNG", ARRIVALS.size() == 22)
 	for rel: String in ARRIVALS:
 		var path := "res://" + rel
@@ -205,6 +205,6 @@ func _run() -> void:
 	_test_fonts_and_redlines()
 	for path in FOUR_FONTS:
 		var font := FontFile.new()
-		_check(path, font.load_dynamic_font(ProjectSettings.globalize_path(path)) == OK and font.get_supported_chars().length() == 2839)
+		_check(path, font.load_dynamic_font(ProjectSettings.globalize_path(path)) == OK and font.get_supported_chars().length() == Baseline.cmap(path))
 	print("Baton29A passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)

@@ -1,4 +1,5 @@
 extends Node2D
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 24.6a 棒自检（第 67 套）：早苗扶正 × 真浓雾/寒潮/浮木/鬼火/复合激化 × 四字灾难名/梯子投影/报错/预警框。
 ## 分组：
 ## - S: 早苗基础/进化数值与特性
@@ -9,21 +10,8 @@ extends Node2D
 const GAME: PackedScene = preload("res://scenes/m2_sandbox.tscn")
 const WeatherAtmoScript = preload("res://scenes/weather_atmosphere_overlay.gd")
 const SaveManagerScript = preload("res://core/save_manager.gd")
-const CHANGED_CORE_SHA: Dictionary = {
-	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
-	"entities/hazards/hazard_manager.gd": "4dafa6b38bd7483f44b63cb366418f131189ac39220349134d7e82b770b623da",
-}
-const UNTOUCHED_FROZEN_SHA: Dictionary = {
-	# 25d 授权同步：同步 25b 解冻更新的 artwork_cards.json 与 art_gallery_store.gd SHA-256。
-	"data/artworks/artwork_cards.json": "e84bca3eb7fb31899d1f8e7af5b5c32c8c7be33af9d521a1bedcf19181059fcb",
-	"data/artworks/artwork_spatial_rules.json": "c45d1470ab72719677dac6c07f6be7841d53a069400f915828084baabc9c4d6f",
-	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-	"core/artwork_modifier_bridge.gd": "04b431aad36c1bc7956e0d23f4935df4de8eecf619583769c9cc6c7bb5df1e98",
-	"core/artwork_spatial_rules.gd": "24494f16de7abcf6d50c398d01ab2ec5ffab6690eeae62c691cf6b400f39875c",
-	"core/crew_traits.gd": "f800d9c9e1ae8f6296bd0dd8b0fbc1e8250e0493538dd654e706a96218b94810",
-	"core/scrap_economy.gd": "9952209c321aef44259e843243ef220bf67a757bc1c20322d4631103376df97a",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
+var CHANGED_CORE_SHA: Dictionary = Baseline.frozen_subset(["core/flood_system.gd", "entities/hazards/hazard_manager.gd"])
+var UNTOUCHED_FROZEN_SHA: Dictionary = Baseline.frozen_subset(["data/artworks/artwork_cards.json", "data/artworks/artwork_spatial_rules.json", "core/art_gallery_store.gd", "core/artwork_modifier_bridge.gd", "core/artwork_spatial_rules.gd", "core/crew_traits.gd", "core/scrap_economy.gd", "data/events/salvage/touhou_satori.json"])
 
 var _passed: int = 0
 var _failed: int = 0
@@ -194,7 +182,7 @@ func _test_source_audit() -> void:
 				bad_hit = "%s:%s" % [path, fid]
 				break
 	check("A1 天气核心与氛围层零天气 ID 硬编码", clean, bad_hit)
-	check("A2 SaveManager.SCHEMA_VERSION 保持 1", SaveManagerScript.SCHEMA_VERSION == 1)
+	check("A2 SaveManager.SCHEMA_VERSION 保持 1", SaveManagerScript.SCHEMA_VERSION == Baseline.count("save_schema_version"))
 	var changed_ok := true
 	var changed_detail := ""
 	for rel: String in CHANGED_CORE_SHA.keys():

@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 25b 棒专项自检：33 张新常规名作 × 全收集隐藏彩蛋《闭馆之后》× 8 未解冻核心文件 SHA × 字库零缺字。
 
 const NEW_REGULAR_IDS: Array[String] = [
@@ -16,16 +17,7 @@ const NEW_REGULAR_IDS: Array[String] = [
 
 const EASTER_EGG_ID: StringName = &"art_after_closing"
 
-const UNTOUCHED_FROZEN_SHA: Dictionary = {
-	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
-	"core/crew_traits.gd": "f800d9c9e1ae8f6296bd0dd8b0fbc1e8250e0493538dd654e706a96218b94810",
-	"entities/hazards/hazard_manager.gd": "4dafa6b38bd7483f44b63cb366418f131189ac39220349134d7e82b770b623da",
-	"core/scrap_economy.gd": "9952209c321aef44259e843243ef220bf67a757bc1c20322d4631103376df97a",
-	"core/artwork_modifier_bridge.gd": "04b431aad36c1bc7956e0d23f4935df4de8eecf619583769c9cc6c7bb5df1e98",
-	"core/artwork_spatial_rules.gd": "24494f16de7abcf6d50c398d01ab2ec5ffab6690eeae62c691cf6b400f39875c",
-	"data/artworks/artwork_spatial_rules.json": "c45d1470ab72719677dac6c07f6be7841d53a069400f915828084baabc9c4d6f",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
+var UNTOUCHED_FROZEN_SHA: Dictionary = Baseline.hashes()
 
 const FONT_PATHS: Array[String] = [
 	"res://assets/fonts/touhouark_kai_medium.ttf",
@@ -59,8 +51,8 @@ func _run() -> void:
 	var loaded := reg.load_from_file()
 	_check("注册表加载成功且零校验错误（133 卡 / 130 基础 / 2 差分 / 1 典藏彩蛋）",
 		loaded and reg.get_validation_errors().is_empty()
-		and reg.get_card_count() == 133
-		and reg.get_base_cards().size() == 130
+		and reg.get_card_count() == Baseline.count("artworks")
+		and reg.get_base_cards().size() == Baseline.count("base_artworks")
 		and reg.get_hidden_completion_reward_ids() == [EASTER_EGG_ID])
 
 	# 1. 34 张新增 WebP 存在、有 .import 且 ResourceLoader 可加载
@@ -82,7 +74,7 @@ func _run() -> void:
 	var store := ArtGalleryStore.new(tmp_path)
 	sys.setup(reg, store, null, null, null, 20261225)
 	var rem: Array[StringName] = sys.get_remaining_ids()
-	var pool_ok := rem.size() == 130 and not rem.has(EASTER_EGG_ID)
+	var pool_ok := rem.size() == Baseline.count("base_artworks") and not rem.has(EASTER_EGG_ID)
 	for aid: String in NEW_REGULAR_IDS:
 		if not rem.has(StringName(aid)):
 			pool_ok = false
@@ -94,8 +86,8 @@ func _run() -> void:
 	gv.setup(reg, store)
 	gv.open()
 	var hidden_before := (not store.is_unlocked(String(EASTER_EGG_ID))) \
-		and gv.get_total_count() == 130 \
-		and gv.get_grid_item_count() == 130 \
+		and gv.get_total_count() == Baseline.count("base_artworks") \
+		and gv.get_grid_item_count() == Baseline.count("base_artworks") \
 		and not gv.is_completion_banner_visible()
 	_check("未全收集前分母为 130，无《闭馆之后》占位或荣誉展位（零剧透）", hidden_before)
 
@@ -133,7 +125,7 @@ func _run() -> void:
 			sha_ok = false
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
 	_check("8 个未解冻核心文件 SHA256 零漂移且 art_manifest sprites=247",
-		sha_ok and (manifest.get("sprites", {}) as Dictionary).size() == 247)
+		sha_ok and (manifest.get("sprites", {}) as Dictionary).size() == Baseline.count("manifest_sprites"))
 
 	# 5. 4 套字库对全部 artwork_cards.json 汉字零缺字
 	var art_text := FileAccess.get_file_as_string("res://data/artworks/artwork_cards.json")

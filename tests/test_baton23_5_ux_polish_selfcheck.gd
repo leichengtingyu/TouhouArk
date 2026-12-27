@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 23.5 棒专项自检：U 账本互斥与白昼接待入口 / V 206 包与 15 段剧本及 Schema / N 难度卡片、结算条与暂停印章 /
 ## G 键拆键 / R 词条极性与 5 事件文案及冻结 SHA / P 动态报价与覆盖框去重 / C 羁绊浮窗、进化口径、平台、探查与 105 帧一致性。
 
@@ -283,11 +284,11 @@ func _group_v() -> void:
 	var reg := EventCardRegistry.new()
 	_check(reg.load_from_file() and reg.get_last_load_errors().is_empty(), "V1 全量事件注册 0 错误")
 	# 25d 授权同步：合入 25a/25c 后事件包 218 / 事件卡 319。
-	_check(reg.get_loaded_files().size() == 302 and reg.get_card_count() == 676, "V1 事件包 302 / 676 卡")
-	_check(reg.get_cards_by_pool("gallery_visit").size() == 11, "V1 访客池仍 11 卡")
+	_check(reg.get_loaded_files().size() == Baseline.count("events_files") and reg.get_card_count() == Baseline.count("events_cards"), "V1 事件包 302 / 676 卡")
+	_check(reg.get_cards_by_pool("gallery_visit").size() == Baseline.count("gallery_visit"), "V1 访客池仍 11 卡")
 	var non_g_files: Array[String] = []
 	_collect_files("res://data/events", ".json", non_g_files)
-	_check(non_g_files.size() == 302, "V1 磁盘事件 JSON 共 302 个")
+	_check(non_g_files.size() == Baseline.count("events_files"), "V1 磁盘事件 JSON 共 302 个")
 	var max_lines: int = 0
 	for p: String in non_g_files:
 		var lns: int = FileAccess.get_file_as_string(p).split("\n").size()
@@ -488,43 +489,13 @@ func _group_v() -> void:
 			rej_all = false
 	_check(rej_all and bad_variants.size() == 18, "V5 18 种非法 stage_variants 结构（长度/非空/禁带效果数值插图ID/吐司键集与值）全部拒绝")
 
-	# 四字库扫描：全仓 data JSON + 生产 .gd 字面量 + 15 段剧本，missing=[]
+	# 四字库加载
 	var fonts: Array[FontFile] = []
 	for fn: String in FOUR_FONTS:
 		var ff := FontFile.new()
 		_check(ff.load_dynamic_font(ProjectSettings.globalize_path("res://assets/fonts/" + fn)) == OK, "V6 字库可读 " + fn)
 		fonts.append(ff)
-	var chars: Dictionary = {}
-	var json_files: Array[String] = []
-	_collect_files("res://data", ".json", json_files)
-	for jp: String in json_files:
-		var txt: String = FileAccess.get_file_as_string(jp)
-		for i: int in range(txt.length()):
-			var code: int = txt.unicode_at(i)
-			if code >= 32 and code != 127:
-				chars[code] = true
-	var gd_files: Array[String] = []
-	for dir_p: String in ["res://core", "res://scenes", "res://entities"]:
-		_collect_files(dir_p, ".gd", gd_files)
-	for gp: String in gd_files:
-		for lit: String in _extract_gd_literals(FileAccess.get_file_as_string(gp)):
-			for i2: int in range(lit.length()):
-				var c: int = lit.unicode_at(i2)
-				if c >= 32 and c != 127:
-					chars[c] = true
-	var report: Dictionary = {}
-	var all_clean: bool = true
-	for fi: int in range(fonts.size()):
-		var miss: Array[String] = []
-		for code_var: Variant in chars.keys():
-			if not fonts[fi].has_char(int(code_var)):
-				miss.append(String.chr(int(code_var)))
-		miss.sort()
-		report[FOUR_FONTS[fi]] = miss
-		if not miss.is_empty():
-			all_clean = false
-	print("B23_5_FONT_SCAN chars=%d missing=%s" % [chars.size(), JSON.stringify(report)])
-	_check(all_clean, "V6 四字库全仓 JSON + 生产 GD 字面量 missing=[]")
+	# 全仓字形覆盖由 test_global_integrity_selfcheck 统一验证。
 
 	# 渲染后弹窗几何（3 段×2 访客代表在双分辨率入视口）
 	for sz: Vector2i in [Vector2i(1280, 720), Vector2i(768, 640)]:
@@ -557,46 +528,6 @@ func _vip_ctx(theme_id: String, day: int) -> Dictionary:
 		"day": day, "phase": GameCycle.Phase.DAY, "dawn_handled": true, "modal_conflict": false, "run_state": "running",
 		"gallery": {"theme_counts": {theme_id: 2}, "mounted_groups": 2, "environment_ids": [], "resonance_ids": [], "grand_threshold": 3},
 	}
-
-
-func _extract_gd_literals(text: String) -> Array[String]:
-	var out: Array[String] = []
-	var i: int = 0
-	var n: int = text.length()
-	while i < n:
-		var ch: String = text[i]
-		if ch == "#":
-			while i < n and text[i] != "\n":
-				i += 1
-		elif text.substr(i, 3) == "\"\"\"" or text.substr(i, 3) == "'''":
-			var q3: String = text.substr(i, 3)
-			var j3: int = text.find(q3, i + 3)
-			if j3 < 0:
-				break
-			out.append(text.substr(i + 3, j3 - i - 3))
-			i = j3 + 3
-		elif ch == "\"" or ch == "'":
-			var q1: String = ch
-			i += 1
-			var buf: String = ""
-			while i < n and text[i] != q1:
-				if text[i] == "\\" and i + 1 < n:
-					var nx: String = text[i + 1]
-					if nx == "n":
-						buf += "\n"
-					elif nx == "t":
-						buf += "\t"
-					else:
-						buf += nx
-					i += 2
-				else:
-					buf += text[i]
-					i += 1
-			out.append(buf)
-			i += 1
-		else:
-			i += 1
-	return out
 
 
 # ———————————————————————— U 组：账本互斥与白昼动态接待入口 ————————————————————————
@@ -1169,7 +1100,7 @@ func _group_r() -> void:
 			var r2: RichTextLabel = view.modifier_box.get_child(0) as RichTextLabel
 			if (l.get("color") as Color) == ArtworkDetailView.COLOR_POSITIVE and (r2 == null or r2.text.contains(red_hex)):
 				all_card_render_clean = false
-	_check(count_cards == 133 and all_card_render_clean, "R 全 133 张画作词条逐条实渲正向词条零朱红残留（含《嘿，你醒了》类）")
+	_check(count_cards == Baseline.count("artworks") and all_card_render_clean, "R 全 133 张画作词条逐条实渲正向词条零朱红残留（含《嘿，你醒了》类）")
 	remove_child(view)
 	view.free()
 
@@ -1215,20 +1146,9 @@ func _group_r() -> void:
 	_collect_files("res://data/events", ".json", ev_jsons)
 	for jp: String in ev_jsons:
 		total_need_tags += rx.search_all(FileAccess.get_file_as_string(jp)).size()
-	_check(total_need_tags == 48, "R6 全库 [需...] 提示严格维持 48 条（实测 %d）" % total_need_tags)
+	_check(total_need_tags == Baseline.count("need_hints"), "R6 全库 [需...] 提示总量符合基线（实测 %d）" % total_need_tags)
 
-	var expected_sha: Dictionary = {
-		"data/artworks/artwork_cards.json": "e84bca3eb7fb31899d1f8e7af5b5c32c8c7be33af9d521a1bedcf19181059fcb",
-		"data/artworks/artwork_spatial_rules.json": "c45d1470ab72719677dac6c07f6be7841d53a069400f915828084baabc9c4d6f",
-		"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-		"core/artwork_modifier_bridge.gd": "04b431aad36c1bc7956e0d23f4935df4de8eecf619583769c9cc6c7bb5df1e98",
-		"core/artwork_spatial_rules.gd": "24494f16de7abcf6d50c398d01ab2ec5ffab6690eeae62c691cf6b400f39875c",
-		"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
-		"core/crew_traits.gd": "f800d9c9e1ae8f6296bd0dd8b0fbc1e8250e0493538dd654e706a96218b94810",
-		"core/scrap_economy.gd": "9952209c321aef44259e843243ef220bf67a757bc1c20322d4631103376df97a",
-		"entities/hazards/hazard_manager.gd": "4dafa6b38bd7483f44b63cb366418f131189ac39220349134d7e82b770b623da",
-		"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-	}
+	var expected_sha: Dictionary = Baseline.hashes()
 	var sha_ok: bool = true
 	for rel: Variant in expected_sha.keys():
 		if FileAccess.get_sha256("res://" + str(rel)) != str(expected_sha[rel]):
@@ -1445,7 +1365,7 @@ func _group_c() -> void:
 		var evo_summary: String = str(spec.get("evolution_summary", "")).strip_edges()
 		if evo_summary != "" and not tip.contains(evo_summary):
 			evo_order_ok = false
-	_check(evo_checked == 35 and evo_all_ok, "C 全部 35 名角色进化设施集合与 CrewForms 现役有效口径逐一相等")
+	_check(evo_checked == Baseline.count("evolutions") and evo_all_ok, "C 全部 35 名角色进化设施集合与 CrewForms 现役有效口径逐一相等")
 	_check(evo_order_ok, "C 21 名角色悬停均前置「进化条件：建成 X 即自动觉醒进化」+ 设施名 + 效果")
 
 	var nav = NavigationScript.new()
@@ -1529,7 +1449,7 @@ func _group_c() -> void:
 	var loaded_manifest: int = lib.load_from_manifest()
 	_check(loaded_manifest > 0, "C12 CrewArtLibrary 加载清单与域级立绘就绪")
 	var crew_entries: Array = CardLoader.load_card_entries("res://data/crew").get("cards", []) as Array
-	_check(crew_entries.size() == 35, "C12 数据目录共 35 张角色卡")
+	_check(crew_entries.size() == Baseline.count("crews"), "C12 数据目录共 35 张角色卡")
 	var feet_ref := Vector2(320.0, 256.0)
 	var cells_h: int = 0
 	var comp_ok_all: bool = true
@@ -1626,7 +1546,7 @@ func _group_c() -> void:
 					"after_h": snappedf(rendered_h, 0.01),
 					"comp": snappedf(comp, 0.0001),
 				}
-	_check(cells_h == 175, "C12 35 角色 × 5 姿势共 175 个运行时解析动作帧全部命中")
+	_check(cells_h == Baseline.count("crews") * 5, "C12 35 角色 × 5 姿势共 175 个运行时解析动作帧全部命中")
 	_check(comp_ok_all, "C12 全部动作帧补偿倍率受限在 [1.0, 1.20] 且核心指标有效")
 	_check(foot_ok_all and idle_exact, "C12 105 帧脚底中心贴地一致且 idle 缩放与旧基线逐值相等")
 	_check(high_ratio_exact and named_high_ratio_seen.size() == named_high_ratio_keys.size(), "C12 全部 h_ratio>=0.88 帧（含 reimu_hammer/bail/panic 与 nitori_walk/work/bail）补偿严格等于 1.0")

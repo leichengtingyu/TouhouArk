@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## M3 美术接入专项自检（v2 规格：纠正版尺寸表 + 背景 / 龙骨封边 / 梯子拼接 / 动态状态）。
 ##
 ## 用法：godot --headless --path <项目目录> res://tests/test_m3_art_selfcheck.tscn
@@ -150,7 +151,7 @@ func _test_manifest() -> void:
 	var manifest: Dictionary = ConfigLoader.load_dict(ART_MANIFEST_PATH)
 	_check("美术清单可读", not manifest.is_empty())
 	var sprites: Dictionary = manifest.get("sprites", {}) as Dictionary
-	_check("清单含升级专武并撤去三张纸窗", sprites.size() == 247)
+	_check("清单含升级专武并撤去三张纸窗", sprites.size() == Baseline.count("manifest_sprites"))
 	var loaded: int = 0
 	for key: Variant in sprites.keys():
 		var entry: Dictionary = sprites[key] as Dictionary

@@ -117,14 +117,14 @@ func _ready() -> void:
 
 func _run() -> void:
 	var crew_reg := CrewCardRegistry.new()
-	_check("35 crew registry", crew_reg.load_from_file() and crew_reg.get_card_count() == 35)
+	_check("35 crew registry", crew_reg.load_from_file() and crew_reg.get_card_count() == Baseline.count("crews"))
 	var reg := EventCardRegistry.new()
-	_check("302 files, 676 cards", reg.load_from_file() and reg.get_last_load_errors().is_empty() and reg.get_loaded_files().size() == 302 and reg.get_card_count() == 676)
-	_check("358 day_start, 183 dispatch", reg.get_cards_by_pool("day_start").size() == 358 and reg.get_cards_by_pool("dispatch_duo").size() == 183)
+	_check("302 files, 676 cards", reg.load_from_file() and reg.get_last_load_errors().is_empty() and reg.get_loaded_files().size() == Baseline.count("events_files") and reg.get_card_count() == Baseline.count("events_cards"))
+	_check("358 day_start, 183 dispatch", reg.get_cards_by_pool("day_start").size() == Baseline.count("day_start") and reg.get_cards_by_pool("dispatch_duo").size() == Baseline.count("dispatch_duo"))
 	var art: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json").event_illustrations
 	var keys := art.keys()
 	keys.sort()
-	_check("658 exact reference keys", keys.size() == 658 and keys == reg.get_all_referenced_illustration_keys())
+	_check("658 exact reference keys", keys.size() == Baseline.count("manifest_event_illustrations") and keys == reg.get_all_referenced_illustration_keys())
 	var seen := {}
 	for card in reg.get_all_cards():
 		_check("unique " + str(card.id), not seen.has(card.id))
@@ -189,7 +189,7 @@ func _run() -> void:
 	_test_fonts_and_redlines()
 	for path in FOUR_FONTS:
 		var font := FontFile.new()
-		_check(path, font.load_dynamic_font(ProjectSettings.globalize_path(path)) == OK and font.get_supported_chars().length() == 2839)
+		_check(path, font.load_dynamic_font(ProjectSettings.globalize_path(path)) == OK and font.get_supported_chars().length() == Baseline.cmap(path))
 	print("Baton29B passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
 
@@ -263,6 +263,5 @@ func _test_strategy() -> void:
 	engine.close_modal_without_option()
 	snap.erase("seen_day_start_ids")
 	engine.import_state(snap)
-	_check("old save missing key defaults safely", engine.export_state().seen_day_start_ids.is_empty() and engine.export_state().day_start_last_bucket == snap.day_start_last_bucket and SaveManagerScript.SCHEMA_VERSION == 1)
+	_check("old save missing key defaults safely", engine.export_state().seen_day_start_ids.is_empty() and engine.export_state().day_start_last_bucket == snap.day_start_last_bucket and SaveManagerScript.SCHEMA_VERSION == Baseline.count("save_schema_version"))
 	engine.dispose()
-

@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## M3 Step 2a 专项无头自检：双货币底座 + 通用声明式事件引擎 + sim_dt 冻结与输入优先级栈 + P 社事件弹窗 UI。
 ##
 ## 用法：godot --headless --path <项目目录> res://tests/test_m3_events_selfcheck.tscn
@@ -125,7 +126,7 @@ func _test_schema_validation_and_fault_tolerance() -> void:
 	var reg: EventCardRegistry = EventCardRegistry.new()
 	_check("成功加载 res://data/events 目录卡包", reg.load_from_file())
 	_check("目录树共加载 218 个主题包且全量正式卡为 319 张",
-		reg.get_loaded_files().size() == 302 and reg.get_card_count() == 676 and reg.get_last_load_errors().is_empty())
+		reg.get_loaded_files().size() == Baseline.count("events_files") and reg.get_card_count() == Baseline.count("events_cards") and reg.get_last_load_errors().is_empty())
 
 	var seen_pools: Dictionary = {}
 	var all_valid: bool = true
@@ -1473,7 +1474,7 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 			printerr("插图分层或加载错误: %s" % path)
 			all_indexed_art_ok = false
 	_check("658 张插图均来自分层目录或显式登记、可加载且零未声明重名",
-		index.size() == 658 and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
+		index.size() == Baseline.count("manifest_event_illustrations") and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
 
 	var seen_layers: Dictionary = {}
 	var all_art_ok: bool = true
@@ -1499,9 +1500,9 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 	var declared_keys: Array = explicit_art.keys()
 	declared_keys.sort()
 	_check("get_all_referenced_illustration_keys 同时收集主图与差分并与 658 清单键集合一致",
-		ref_keys.size() == 658 and ref_keys == declared_keys and ref_keys == _sorted_strings(ref_keys))
+		ref_keys.size() == Baseline.count("manifest_event_illustrations") and ref_keys == declared_keys and ref_keys == _sorted_strings(ref_keys))
 	var gp_declared: Dictionary = ConfigLoader.get_dict(ConfigLoader.load_dict("res://data/art_manifest.json"), "guest_portraits")
-	var gp_ok: bool = gp_declared.size() == 5
+	var gp_ok: bool = gp_declared.size() == Baseline.count("manifest_guest_portraits")
 	for gpk: Variant in gp_declared.keys():
 		var gpp: String = str(gp_declared[gpk])
 		var gpt: Texture2D = ResourceLoader.load(gpp) as Texture2D if ResourceLoader.exists(gpp, "Texture2D") else null
@@ -1929,7 +1930,7 @@ func _test_recruit_cards() -> void:
 			and crew.has_recruited(member) and econ.get_spirit_jade() == 2 - price)
 		tested += 1
 		sandbox.free()
-	_check("三十五位访客逐卡实测", tested == 35)
+	_check("三十五位访客逐卡实测", tested == Baseline.count("crews"))
 
 	var sandbox: Node = _spawn_sandbox()
 	var crew: CrewSystem = sandbox.get("_crew")

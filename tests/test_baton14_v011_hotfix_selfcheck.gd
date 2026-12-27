@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 14 棒 v0.1.1 热修专项自检：
 ## 1. 建造栏屏蔽废弃旧双卡：琪露诺仅暴露 cirno_fumo_icemaker_2x4；21 名船员无重复可见进化卡；
 ## 2. 含旧 ID frost_freezer_1x1 与旧专属锁的模拟存档片段可正常解析，不触发/锁死琪露诺进化；
@@ -105,7 +106,7 @@ func _test_build_bar_and_legacy_save() -> void:
 	_check(hud.get_special_furniture_button(&"cirno_fumo_icemaker_2x4") != null, "BAKA icemaker present in build bar")
 
 	var forms: Dictionary = crew.forms.cards
-	_check(forms.size() == 35, "35 evolution cards loaded")
+	_check(forms.size() == Baseline.count("evolutions"), "35 evolution cards loaded")
 	var duplicate_count: int = 0
 	for card_id: StringName in forms:
 		var visible_ids: Array[StringName] = []
@@ -272,7 +273,7 @@ func _test_captain_gallery_personal_effects() -> void:
 	await get_tree().process_frame
 	var registry: CrewCardRegistry = game.get("_crew").get_registry()
 	var cards: Array = registry.get_playable_captain_cards()
-	_check(cards.size() == 35, "35 playable captain cards")
+	_check(cards.size() == Baseline.count("crews"), "35 playable captain cards")
 	var empty_effect: int = 0
 	for card: Dictionary in cards:
 		nav._choose_captain(card.id)

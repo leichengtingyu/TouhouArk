@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 
 const GAME := preload("res://scenes/m2_sandbox.tscn")
 const PANEL := &"remote_power_interlock_1x1"
@@ -81,8 +82,8 @@ func _draft() -> void:
 
 func _cards() -> void:
 	var data := crew.synergies
-	check(data.cards.size() == 47 and data.labels.size() == 23, "47 cards")
-	check(data.cards.filter(func(c): return c.match_type == "crew_pair").size() == 24, "24 pairs")
+	check(data.cards.size() == Baseline.count("synergies") and data.labels.size() == Baseline.count("tag"), "47 cards")
+	check(data.cards.filter(func(c): return c.match_type == "crew_pair").size() == Baseline.count("crew_pair"), "24 pairs")
 	var original := {
 		"reimu": [],
 		"marisa": [{"type":"wading_slip_timer","min_water_pct":30,"trigger_sec":3,"stun_sec":0.6,"cooldown_sec":4}],

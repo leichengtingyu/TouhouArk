@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 10B 棒专项无头自检：实景方舟两幕动态封面 + 21 全员可选船长 + 真实封面立绘 + 专武中文名 + 设置页与图鉴往返。
 
 const SANDBOX := preload("res://scenes/m2_sandbox.tscn")
@@ -84,8 +85,8 @@ func _run() -> void:
 		nav._page == nav.Page.TITLE and nav.is_title() and not nav.is_cover()
 		and not nav._cover_gradient.visible and not game._hud.visible)
 	_check("Act 2 displays all 21 playable captains in 7 columns",
-		game._crew.get_registry().get_playable_captain_cards().size() == 35
-		and nav._captain_options.get_child_count() == 35
+		game._crew.get_registry().get_playable_captain_cards().size() == Baseline.count("crews")
+		and nav._captain_options.get_child_count() == Baseline.count("crews")
 		and nav._captain_options.columns == 7
 		and _button(nav, "Captain_cirno") != null and _button(nav, "Captain_remilia") != null
 		and _button(nav, "Captain_nitori") != null)

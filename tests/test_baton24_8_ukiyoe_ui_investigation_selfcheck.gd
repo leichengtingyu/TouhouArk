@@ -1,4 +1,5 @@
 extends Node
+const Baseline = preload("res://tests/baseline_helper.gd")
 ## 第 24.8 棒专项自检（第 70 套）：浮世绘 UI 换肤与全键位木牌键帽 + 异闻探查波动废料与随机 Buff + 冻结/字库红线。
 ##
 ## U 组：10 张 PNG 存在/Alpha/加载；九宫格与按钮/键帽/图标工厂与缓存；HUD 杉木底、事件/航线/派遣弹窗宣纸底；
@@ -15,24 +16,8 @@ const FONT_NAMES: Array[String] = [
 	"touhouark_serif_regular.otf",
 	"touhouark_serif_semibold.otf",
 ]
-const FONT_SHA: Dictionary = {
-	"touhouark_kai_medium.ttf": "a0bcca945b6303c15ebf448499692642ecb8fec92b993eb923662bdd1904e8fc",
-	"touhouark_serif_bold.otf": "35ed48a1bf37bb7c99890e48a51bf03d02f4bc27130eb33b1aaf917f8d55fb29",
-	"touhouark_serif_regular.otf": "8fed10e29a8550ba3911d2037c3378e807531417b2b5c34805dd473cef596d8b",
-	"touhouark_serif_semibold.otf": "85d64139053788600e06e8fb9e6138e42c970c1b0c3440b029835a2d7da7c94e",
-}
-const FROZEN_SHA: Dictionary = {
-	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
-	"core/crew_traits.gd": "f800d9c9e1ae8f6296bd0dd8b0fbc1e8250e0493538dd654e706a96218b94810",
-	"entities/hazards/hazard_manager.gd": "4dafa6b38bd7483f44b63cb366418f131189ac39220349134d7e82b770b623da",
-	"core/scrap_economy.gd": "9952209c321aef44259e843243ef220bf67a757bc1c20322d4631103376df97a",
-	"core/art_gallery_store.gd": "9d24aa552ed0d88bad870d46b1aafe1a8a81fe30877573c5c1f04df7552b5815",
-	"core/artwork_modifier_bridge.gd": "04b431aad36c1bc7956e0d23f4935df4de8eecf619583769c9cc6c7bb5df1e98",
-	"core/artwork_spatial_rules.gd": "24494f16de7abcf6d50c398d01ab2ec5ffab6690eeae62c691cf6b400f39875c",
-	"data/artworks/artwork_cards.json": "e84bca3eb7fb31899d1f8e7af5b5c32c8c7be33af9d521a1bedcf19181059fcb",
-	"data/artworks/artwork_spatial_rules.json": "c45d1470ab72719677dac6c07f6be7841d53a069400f915828084baabc9c4d6f",
-	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
-}
+var FONT_SHA: Dictionary = Baseline.hashes(true, true)
+var FROZEN_SHA: Dictionary = Baseline.hashes()
 const UI_PNG_NAMES: Array[String] = [
 	"ui_panel_cedar_hud.png",
 	"ui_panel_washi_modal.png",
@@ -1063,7 +1048,7 @@ func _test_a_frozen_and_fonts() -> void:
 		if not FileAccess.file_exists(p) or FileAccess.get_sha256(p) != str(FROZEN_SHA[rel]):
 			sha_bad.append(rel)
 	_check("A1 全部 10 个核心/冻结文件 SHA256 零漂移", sha_bad.is_empty(), str(sha_bad))
-	_check("A2 SaveManager.SCHEMA_VERSION == 1", int(SaveManagerScript.SCHEMA_VERSION) == 1)
+	_check("A2 SaveManager.SCHEMA_VERSION == 1", int(SaveManagerScript.SCHEMA_VERSION) == Baseline.count("save_schema_version"))
 
 	var font_bytes_ok: bool = true
 	var fonts: Array[FontFile] = []
@@ -1079,37 +1064,7 @@ func _test_a_frozen_and_fonts() -> void:
 			font_bytes_ok = false
 	_check("A3 4 套字体文件 SHA256 与基线一致且均可加载 FontFile", font_bytes_ok and fonts.size() == 4)
 
-	var chars: Dictionary = {}
-	var json_files: Array[String] = []
-	_collect_files("res://data", ".json", json_files)
-	for jp: String in json_files:
-		var txt: String = FileAccess.get_file_as_string(jp)
-		for i: int in range(txt.length()):
-			var code: int = txt.unicode_at(i)
-			if code >= 32 and code != 127:
-				chars[code] = true
-	var gd_files: Array[String] = []
-	for dir_p: String in ["res://core", "res://scenes", "res://entities"]:
-		_collect_files(dir_p, ".gd", gd_files)
-	for gp: String in gd_files:
-		for lit: String in _extract_gd_literals(FileAccess.get_file_as_string(gp)):
-			for i2: int in range(lit.length()):
-				var code2: int = lit.unicode_at(i2)
-				if code2 >= 32 and code2 != 127:
-					chars[code2] = true
-	var missing_report: Dictionary = {}
-	var all_clean: bool = fonts.size() == 4
-	for fi: int in range(fonts.size()):
-		var miss: Array[String] = []
-		for code_var: Variant in chars.keys():
-			if not fonts[fi].has_char(int(code_var)):
-				miss.append(String.chr(int(code_var)))
-		miss.sort()
-		missing_report[FONT_NAMES[fi]] = miss
-		if not miss.is_empty():
-			all_clean = false
-	print("B24_8_FONT_SCAN chars=%d missing=%s" % [chars.size(), JSON.stringify(missing_report)])
-	_check("A4 四字库 FontFile.has_char 全仓 JSON + 生产 GD 字面量 missing=[]", all_clean, JSON.stringify(missing_report))
+	# 全仓字形覆盖由 test_global_integrity_selfcheck 统一验证。
 
 	# 零新增天气 ID 硬编码（新改核心/主题脚本与派遣配置不含任何天气卡 ID 字面量）
 	var weather_cfg: Dictionary = ConfigLoader.load_dict("res://data/weather_cards.json")
@@ -1129,60 +1084,3 @@ func _test_a_frozen_and_fonts() -> void:
 			if body.contains(wid):
 				weather_hardcode.append(src_path + ":" + wid)
 	_check("A5 新增/修改探查与主题代码零天气 ID 硬编码", weather_hardcode.is_empty(), str(weather_hardcode))
-
-
-func _collect_files(dir_path: String, suffix: String, out: Array[String]) -> void:
-	var d: DirAccess = DirAccess.open(dir_path)
-	if d == null:
-		return
-	d.list_dir_begin()
-	var name: String = d.get_next()
-	while name != "":
-		if not name.begins_with("."):
-			var full: String = dir_path.path_join(name)
-			if d.current_is_dir():
-				_collect_files(full, suffix, out)
-			elif name.ends_with(suffix):
-				out.append(full)
-		name = d.get_next()
-	d.list_dir_end()
-
-
-func _extract_gd_literals(text: String) -> Array[String]:
-	var out: Array[String] = []
-	var i: int = 0
-	var n: int = text.length()
-	while i < n:
-		var ch: String = text[i]
-		if ch == "#":
-			while i < n and text[i] != "\n":
-				i += 1
-		elif text.substr(i, 3) == "\"\"\"" or text.substr(i, 3) == "'''":
-			var q3: String = text.substr(i, 3)
-			var j3: int = text.find(q3, i + 3)
-			if j3 < 0:
-				break
-			out.append(text.substr(i + 3, j3 - i - 3))
-			i = j3 + 3
-		elif ch == "\"" or ch == "'":
-			var q1: String = ch
-			i += 1
-			var buf: String = ""
-			while i < n and text[i] != q1:
-				if text[i] == "\\" and i + 1 < n:
-					var nx: String = text[i + 1]
-					if nx == "n":
-						buf += "\n"
-					elif nx == "t":
-						buf += "\t"
-					else:
-						buf += nx
-					i += 2
-				else:
-					buf += text[i]
-					i += 1
-			out.append(buf)
-			i += 1
-		else:
-			i += 1
-	return out

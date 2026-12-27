@@ -7,7 +7,6 @@ extends "res://tests/test_baton28b_35crew_synergies_merge_selfcheck.gd"
 ## 5) 4 套终版子集字体（2839 码点）全仓 FontFile.has_char missing==[]；
 ## 6) 10 个核心冻结文件 LF SHA256 逐字节零漂移，SaveManager.SCHEMA_VERSION == 1。
 
-const EXPECTED_GLYPH_COUNT: int = 2839
 const SEA_PACK_COUNT: int = 25
 const SEA_CARD_COUNT: int = 125
 const BAD_TOKENS: Array[String] = ["TODO", "FIXME", "DEBUG", "占位", "待补", "测试", "Baton", "v0.5", "placeholder", "WIP"]
@@ -33,20 +32,20 @@ func _ready() -> void:
 
 func _run() -> void:
 	var crew_reg := CrewCardRegistry.new()
-	_check("35 crew registry loaded", crew_reg.load_from_file() and crew_reg.get_card_count() == 35)
+	_check("35 crew registry loaded", crew_reg.load_from_file() and crew_reg.get_card_count() == Baseline.count("crews"))
 
 	var ev_reg := EventCardRegistry.new()
 	_check("302 packs / 676 cards loaded cleanly",
 		ev_reg.load_from_file()
 		and ev_reg.get_last_load_errors().is_empty()
-		and ev_reg.get_loaded_files().size() == 302
-		and ev_reg.get_card_count() == 676)
+		and ev_reg.get_loaded_files().size() == Baseline.count("events_files")
+		and ev_reg.get_card_count() == Baseline.count("events_cards"))
 	_check("pool counts: day_start=358 salvage=86 milestone=38 gallery_visit=11 dispatch_duo=183",
-		ev_reg.get_cards_by_pool("day_start").size() == 358
-		and ev_reg.get_cards_by_pool("salvage").size() == 86
-		and ev_reg.get_cards_by_pool("milestone").size() == 38
-		and ev_reg.get_cards_by_pool("gallery_visit").size() == 11
-		and ev_reg.get_cards_by_pool("dispatch_duo").size() == 183)
+		ev_reg.get_cards_by_pool("day_start").size() == Baseline.count("day_start")
+		and ev_reg.get_cards_by_pool("salvage").size() == Baseline.count("salvage")
+		and ev_reg.get_cards_by_pool("milestone").size() == Baseline.count("milestone")
+		and ev_reg.get_cards_by_pool("gallery_visit").size() == Baseline.count("gallery_visit")
+		and ev_reg.get_cards_by_pool("dispatch_duo").size() == Baseline.count("dispatch_duo"))
 
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
 	var ev_ill: Dictionary = manifest.get("event_illustrations", {}) as Dictionary
@@ -54,11 +53,11 @@ func _run() -> void:
 	var decl_keys: Array = ev_ill.keys()
 	decl_keys.sort()
 	_check("manifest sprites=247 event_illustrations=658 guest_portraits=5",
-		(manifest.get("sprites", {}) as Dictionary).size() == 247
-		and ev_ill.size() == 658
-		and (manifest.get("guest_portraits", {}) as Dictionary).size() == 5)
+		(manifest.get("sprites", {}) as Dictionary).size() == Baseline.count("manifest_sprites")
+		and ev_ill.size() == Baseline.count("manifest_event_illustrations")
+		and (manifest.get("guest_portraits", {}) as Dictionary).size() == Baseline.count("manifest_guest_portraits"))
 	_check("referenced illustration keys 1:1 equal manifest (658)",
-		ref_keys.size() == 658 and ref_keys == decl_keys)
+		ref_keys.size() == Baseline.count("manifest_event_illustrations") and ref_keys == decl_keys)
 
 	# Validate 25 new sea encounter packs and 125 WebP images
 	var roster := CrewSystem.new()
@@ -227,15 +226,15 @@ func _run() -> void:
 
 	engine.dispose()
 
-	# Reuse Baton 28B full-repo font glyph scan & 10 frozen files + SCHEMA_VERSION check
+	# Reuse Baton 28B font loading & 10 frozen files + SCHEMA_VERSION check
 	_test_fonts_and_redlines()
 	var cmap_ok := true
 	for path: String in FOUR_FONTS:
 		var ff := FontFile.new()
-		if ff.load_dynamic_font(ProjectSettings.globalize_path(path)) != OK or ff.get_supported_chars().length() != EXPECTED_GLYPH_COUNT:
+		if ff.load_dynamic_font(ProjectSettings.globalize_path(path)) != OK or ff.get_supported_chars().length() != Baseline.cmap(path):
 			printerr("FONT CMAP MISMATCH: ", path, " len=", ff.get_supported_chars().length())
 			cmap_ok = false
-	_check("4 final subset fonts all load with exact %d codepoints" % EXPECTED_GLYPH_COUNT, cmap_ok)
+	_check("4 final subset fonts have baseline cmap sizes", cmap_ok)
 
 	print("BATON29C SUMMARY: passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
