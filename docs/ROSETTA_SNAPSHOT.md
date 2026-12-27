@@ -8,10 +8,10 @@
 
 ### 1.1 当前 Git 版本
 
-- 当前 commit 短哈希：`89092fd`
-- 完整哈希：`89092fd1f239b4179cc775a9dd35afac28a596cc`
-- 提交时间：`2026-12-27 14:39:24 +0800`
-- 提交说明：feat(baton29): merge 343 v0.5 events as WebP, rebuild final fonts & complete legacy debt audit
+- 当前 commit 短哈希：`4ce9bf1`
+- 完整哈希：`4ce9bf15efd3c89dbd811147d6ec58f283de14b9`
+- 提交时间：`2026-12-27 16:19:33 +0800`
+- 提交说明：chore(baton30a): swap 198s m3_events for 5s baton29b in fast_suite (<1m fast lane)
 - 最新 tag（`git describe --tags --abbrev=0`）：`v0.4.0`
 - 最新 tag（`git for-each-ref --sort=-creatordate refs/tags` 首位）：`v0.4.0`（creatordate=`2026-12-26 16:06:37 +0800`，tag 对象短哈希=`943f63d`）
 - HEAD 指向的 tag：（无）
@@ -54,7 +54,7 @@
 | `data/events/` | 事件卡带（day_start / salvage / milestone / gallery_visit 分层） | 302 个 .json |
 | `data/artworks/artwork_cards.json` | 收藏名作图鉴卡带唯一真源 | 1 文件 |
 | `assets/artworks/` | 名作图像资产与 `artworks_manifest.json` | 133 个 .webp |
-| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 83 个 test_*.tscn；83 个 .tscn 总计 |
+| `tests/` | 自检/诊断场景（`test_*.tscn` 与诊断场景） | 84 个 test_*.tscn；84 个 .tscn 总计 |
 | `docs/` | 文档与只读导出档案输出目录；被导出预设排除 | 8 个文件（生成前） |
 | `tools/` | 只读导出工具脚本 | 1 个脚本（本工具） |
 
@@ -210,11 +210,11 @@
 | `fortress_steam_workshop_2x2` | 蒸汽工坊<br>短名: 蒸汽工坊 | 2×2 | 废料 56（卡带 cost） | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）, weight=8, full_cell_art=true, structure_back=true<br>traits(标签): ["fortress", "steam_workshop"]<br>规则: build_tab="special"<br>被动(passive_modifiers): pump_efficiency MULT 0.08{scope="ship", target="flood"}<br>说明(description): 满高核心舱室 · 解锁白昼锻造应急道具 · 全船泵效 +8%<br>备注(note): 吊链、铁台与工具墙齐备的满高蒸汽工坊，建成后白昼可锻造夜间应急道具。<br>其他字段: required_hull_tier=3, build_group="fortress", enables_workshop_crafting=true, clears_internal_h_edges=true, tier_texture_paths={"t3_ironclad": "res://assets/sprites/blocks/fortress/fortress_steam_workshop_2x2_t3.png"}<br>来源: data/blocks/fortress/fortress_steam_workshop_2x2.json |
 | `alice_doll_rack_1x2` | 七色傀儡工坊架<br>短名: 工坊架 | 1×2 | 废料 14（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="alice", required_flag="", build_tab="special", category="special"<br>被动(passive_modifiers): repair_seconds MULT -0.2{scope="floor", floor_radius=0, target="hazard"}；leak_inflow_rate MULT -0.15{scope="floor", floor_radius=0, target="flood"}；pump_efficiency MULT 0.1{scope="floor", floor_radius=0, target="flood", condition={"type": "same_floor_trait_count_gte", "trait": "powered_pump", "min": 2}}；scrap_cost_mult MULT -0.15{scope="ship", target="flood"}<br>说明(description): 所在楼层修补耗时 -20% · 破洞进水 -15% · 同层至少装有 2 台抽水泵时泵效 +10%（同层两个分舱各建 1 台，抽水时需通电） · 全船建造废料消耗 -15%（需爱丽丝在船，每船限 1 座）<br>备注(note): 爱丽丝的七色傀儡工坊架：暖胡桃木三层开放式高柜，顶层站着两只金发蓝瞳迷你木偶（一穿粉红结蓝裙、一穿暖红裙配米黄围裙），中层横杆串着红蓝暖金墨绿四色线卷与一枚黄铜小滑轮，垂下几根浅金细丝线，底层是两只带黄铜锁扣的暗红木抽屉与斜靠的黑色皮面锁扣魔导书，底部宽厚木底座水平贴地。1×2 瘦高造型，每船限造 1 座。<br>来源: data/blocks/signature/alice_doll_rack_1x2.json |
 | `chen_cat_paw_bell_1x1` | 猫爪铃铛灯<br>短名: 猫爪铃 | 1×1 | 废料 12（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="chen", required_flag="", build_tab="special", category="special"<br>被动(passive_modifiers): move_speed MULT 0.1{scope="compartment", target="crew"}<br>说明(description): 所在分舱船员移动 +10%（需橙在船，每船限 1 座）<br>备注(note): 橙的猫爪铃铛灯：圆形纸灯作猫头造型，顶立一对尖猫耳，颈间红绳系一枚小铜铃，旁侧竖一支抬起的猫爪木拨杆，箱顶带绿叶纹饰，暖木雕花底座贴地，橙暖灯光，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。<br>来源: data/blocks/signature/chen_cat_paw_bell_1x1.json |
-| `cirno_fumo_icemaker_2x4` | BAKA 制冷器（跨层 Fumo 制冷机组）<br>name: BAKA 制冷器；短名: 制冷器 | 2×4 | 废料 24（卡带 cost）；奉纳玉 2 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=0, slot_layer=floor_solid（BlockDefinition 默认）, span_decks=true, deck_span=2<br>traits(标签): []<br>规则: required_crew_onboard="cirno", required_flag="", exclusive_group="ice_core_specialty", exclusive_lock_mode="permanent_run", build_tab="special", category="special"<br>被动(passive_modifiers): pump_efficiency MULT 0.15{scope="ship", target="flood"}；power_trip_threshold_pct ADD 15{scope="compartment", target="flood"}<br>说明(description): 全船抽水效率 +15% · 所在分舱跳闸阈值 +15 个百分点（需琪露诺在船，每船限 1 座）<br>来源: data/blocks/signature/cirno_fumo_icemaker_2x4.json |
+| `cirno_fumo_icemaker_2x4` | BAKA 制冷器（跨层 Fumo 制冷机组）<br>name: BAKA 制冷器；短名: 制冷器 | 2×4 | 废料 24（卡带 cost）；奉纳玉 2 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=0, slot_layer=floor_solid（BlockDefinition 默认）, span_decks=true, deck_span=2<br>traits(标签): []<br>规则: required_crew_onboard="cirno", required_flag="", exclusive_group="ice_core_specialty", exclusive_lock_mode="permanent_run", build_tab="special", category="special"<br>被动(passive_modifiers): pump_efficiency MULT 0.15{scope="ship", target="flood"}；power_trip_threshold_pct ADD 15{scope="compartment", target="flood"}<br>说明(description): 全船抽水效率 +15% · 所在分舱跳闸阈值 +15 个百分点（需琪露诺在船，每船限 1 座；与凝霜冰柜本局互斥，首次建成即锁定路线）<br>来源: data/blocks/signature/cirno_fumo_icemaker_2x4.json |
 | `daiyousei_lotus_umbrella_1x1` | 雾湖荷叶伞架<br>短名: 荷叶伞 | 1×1 | 废料 12（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="daiyousei", required_flag="", build_tab="special", category="special"<br>被动(passive_modifiers): leak_inflow_rate MULT -0.12{scope="compartment", target="flood"}<br>说明(description): 所在分舱破洞进水 -12%（需大妖精在船，每船限 1 座）<br>备注(note): 大妖精的雾湖荷叶伞架：高挑的巨型荷叶伞，叶面呈青蓝至暖金渐变，浅色叶脉清晰、缀着数颗露珠；细长荷梗由雕花浅木座托起，梗身系黄色丝带蝴蝶结，座旁倚着一枚粉色荷花苞；底座贴地，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。<br>来源: data/blocks/signature/daiyousei_lotus_umbrella_1x1.json |
 | `eternity_larva_butterfly_lamp_1x1` | 常夜蝶翼灯<br>短名: 蝶翼灯 | 1×1 | 废料 12（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="eternity_larva", required_flag="", build_tab="special", category="special"<br>被动(passive_modifiers): leak_inflow_rate MULT -0.12{scope="compartment", target="flood"}<br>说明(description): 所在分舱破洞进水 -12%（需爱塔妮缇·拉尔瓦在船，每船限 1 座）<br>备注(note): 爱塔妮缇·拉尔瓦的常夜蝶翼灯：一对金黄凤蝶大翼（黑脉、淡蓝斑）左右环抱一枚暖光玻璃灯球，深木立柱下承绿叶雕饰小底座贴地，四周点缀微光鳞粉，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。<br>来源: data/blocks/signature/eternity_larva_butterfly_lamp_1x1.json |
 | `flandre_crystal_cabinet_2x2` | 红魔地下室彩晶大壁柜<br>短名: 彩晶大壁柜 | 2×2 | 废料 16（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1.0, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="flandre", required_flag="", build_tab="special", category="special"<br>被动(passive_modifiers): repair_seconds ADD -0.35{scope="compartment", target="hazard"}；leak_inflow_rate MULT -0.12{scope="compartment", target="flood"}<br>说明(description): 所在分舱修补耗时 -0.35s · 破洞进水 -12%（需芙兰朵露在船，每船限 1 座）<br>备注(note): 红魔地下室彩晶大壁柜：单舱暖桧木大立柜，深绯红丝绒满铺背板、绯红镶金门板配金色心形拉手，顶梁垂着七彩菱形水晶吊灯，中层摆着莱瓦汀黑杖、白瓷红茶具与一只打了补丁的泰迪熊。为芙兰朵露专门腾出的 2×2 大舱位——占地方，但抢修与堵漏都极给力，不占抽水泵配额，每船限造 1 座。<br>来源: data/blocks/signature/flandre_crystal_cabinet_2x2.json |
-| `frost_freezer_1x1` | 凝霜冰柜<br>短名: 冰柜 | 1×1 | 废料 7（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1.0, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="cirno", required_flag="", exclusive_group="ice_core_specialty", exclusive_lock_mode="permanent_run", deprecated=true, hide_from_build_bar=true, build_tab="special"<br>被动(passive_modifiers): leak_inflow_rate MULT -0.25{scope="compartment", target="flood"}；pump_efficiency MULT -0.15{scope="compartment", target="flood"}<br>说明(description): 所在分舱进水 -25% · 泵效 -15%（需琪露诺在船，限 1 座）<br>备注(note): 冒着寒气的笨蛋冰柜：冻住破洞减缓进水，但也会冻僵同舱水泵。<br>来源: data/blocks/signature/frost_freezer_1x1.json |
+| `frost_freezer_1x1` | 凝霜冰柜<br>短名: 冰柜 | 1×1 | 废料 7（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="heavy", speed_multiplier=1.0, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="cirno", required_flag="", exclusive_group="ice_core_specialty", exclusive_lock_mode="permanent_run", build_tab="special"<br>被动(passive_modifiers): leak_inflow_rate MULT -0.25{scope="compartment", target="flood"}；pump_efficiency MULT -0.15{scope="compartment", target="flood"}<br>说明(description): 所在分舱进水 -25% · 泵效 -15%（需琪露诺在船，限 1 座；与 BAKA 制冷器本局互斥，首次建成即锁定路线）<br>备注(note): 冒着寒气的笨蛋冰柜：冻住破洞减缓进水，但也会冻僵同舱水泵。<br>来源: data/blocks/signature/frost_freezer_1x1.json |
 | `koakuma_book_trolley_2x1` | 魔馆快跑滚轮书车<br>短名: 滚轮书车 | 2×1 | 废料 14（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="koakuma", required_flag="", build_tab="special", category="special"<br>被动(passive_modifiers): move_speed MULT 0.1{scope="floor", floor_radius=0, target="crew"}；repair_seconds MULT -0.15{scope="floor", floor_radius=0, target="hazard"}；reset_seconds MULT -0.15{scope="floor", floor_radius=0, target="crew"}；scrap_cost_mult MULT -0.12{scope="ship", target="flood"}；scrap_daily_bonus ADD 6{scope="ship", target="flood"}<br>说明(description): 所在楼层移速 +10% · 修补耗时 -15% · 复电耗时 -15% · 全船建造废料消耗 -12% · 日结算额外回收 +6 废料（需小恶魔在船，每船限 1 座）<br>备注(note): 小恶魔的魔馆快跑滚轮书车：暖胡桃木双层滚轮推车，左侧手柄挂一枚暗黑蝙蝠翼黄铜饰牌，上层台面码着两摞朱红缎带交叉捆绑的古旧厚书与一盏暖黄玻璃小油灯、一只插暗红羽毛笔的陶瓷墨水瓶，下层隔板塞着草绳捆好的旧海图卷轴与一把双级木踏凳，两枚包黄铜箍的小木轮正圆平齐贴地。2×1 横向舱位，每船限造 1 座。<br>来源: data/blocks/signature/koakuma_book_trolley_2x1.json |
 | `koishi_rose_hatstand_1x1` | 地底蔷薇帽架柜<br>短名: 帽架柜 | 1×1 | 废料 12（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class="light", speed_multiplier=1.0, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="koishi", required_flag="", build_tab="special", category="special"<br>被动(passive_modifiers): leak_inflow_rate MULT -0.15{scope="compartment", target="flood"}；repair_seconds ADD -0.20{scope="compartment", target="hazard"}<br>说明(description): 所在分舱破洞进水 -15% · 修补耗时 -0.20s（需古明地恋在船，每船限 1 座）<br>备注(note): 地底蔷薇帽架柜：暖桧木柜身衬墨绿与浅粉蔷薇织布，下层抽屉亮黄镶边配紫心拉手，上层稳稳架着黑黄蝴蝶结的「帽子先生」，台面还摆着复古黑电话与紧闭的恋之瞳摆件。古明地恋把帽子和电话都收进了这个柜子——所在分舱进水更慢、修得更快，不占抽水泵配额，每船限造 1 座。<br>来源: data/blocks/signature/koishi_rose_hatstand_1x1.json |
 | `letty_whiterock_frost_lantern_1x1` | 寒霜冰晶灯座<br>短名: 霜灯 | 1×1 | 废料 12（卡带 cost）；奉纳玉 1 | 1 | 无供电/耗电能力（未声明 is_power_source / consumes_power） | 机制: passable=true, blocks_water=false, weight_class=heavy（BlockDefinition 默认）, speed_multiplier=1, slot_layer=floor_solid（BlockDefinition 默认）<br>traits(标签): []<br>规则: required_crew_onboard="letty_whiterock", required_flag="", build_tab="special", category="special"<br>被动(passive_modifiers): leak_inflow_rate MULT -0.12{scope="compartment", target="flood"}<br>说明(description): 所在分舱破洞进水 -12%（需蕾蒂·霍瓦特洛克在船，每船限 1 座）<br>备注(note): 蕾蒂·霍瓦特洛克的寒霜冰晶灯座：六角冰晶灯体透出淡蓝白霜色，灯心藏一簇暖琥珀光，灯盖垂着短冰凌、顶端饰雪花雕件，落霜圆木底座带短脚贴地，零透视正立面平视，1×1 小巧不占舱位，每船限造 1 座。<br>来源: data/blocks/signature/letty_whiterock_frost_lantern_1x1.json |
@@ -384,9 +384,9 @@
 | `gallery_visit/core` | 11 |
 | `dispatch_duo/core` | 183 |
 
-## 8. 测试清单（`tests/test_*.tscn`，83 个）
+## 8. 测试清单（`tests/test_*.tscn`，84 个）
 
-脚本枚举：`tests/test_*.tscn` = 83 个；`tests/*.tscn` 总计 = 83 个；非 `test_` 前缀的诊断场景 = 无。
+脚本枚举：`tests/test_*.tscn` = 84 个；`tests/*.tscn` 总计 = 84 个；非 `test_` 前缀的诊断场景 = 无。
 
 | 测试场景 | 对应脚本（同 basename） | 脚本存在性 |
 | --- | --- | --- |
@@ -430,6 +430,7 @@
 | `tests/test_baton29b_ship_daily_strategy_b_selfcheck.tscn` | `tests/test_baton29b_ship_daily_strategy_b_selfcheck.gd` | 存在 |
 | `tests/test_baton29c_sea_encounters_and_fonts_selfcheck.tscn` | `tests/test_baton29c_sea_encounters_and_fonts_selfcheck.gd` | 存在 |
 | `tests/test_baton2_selfcheck.tscn` | `tests/test_baton2_selfcheck.gd` | 存在 |
+| `tests/test_baton30b_legacy_debt_selfcheck.tscn` | `tests/test_baton30b_legacy_debt_selfcheck.gd` | 存在 |
 | `tests/test_baton3_selfcheck.tscn` | `tests/test_baton3_selfcheck.gd` | 存在 |
 | `tests/test_baton4_selfcheck.tscn` | `tests/test_baton4_selfcheck.gd` | 存在 |
 | `tests/test_baton5_artwork_selfcheck.tscn` | `tests/test_baton5_artwork_selfcheck.gd` | 存在 |
@@ -484,7 +485,7 @@
 | 设施 | 63 | 来源分布 blocks=3, blocks_extra=3, milestone=5, general=7, fortress=10, signature=35 |
 | 事件 | 676 | 302 个 JSON；重复 id 0 条 |
 | 图鉴 | 133 | enabled 133；webp 133；manifest 133 |
-| 测试场景 | 83 | `tests/test_*.tscn` 枚举 |
+| 测试场景 | 84 | `tests/test_*.tscn` 枚举 |
 
 **自动校验：未发现引用缺失、重复定义或数量不一致。**
 

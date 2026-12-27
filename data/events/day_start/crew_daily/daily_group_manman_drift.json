@@ -45,7 +45,7 @@
         {
           "id": "rescue_the_white_mobs",
           "label": "把海里的白色团子全捞上船",
-          "effect_hint": "灵玉 +2",
+          "effect_hint": "奉纳玉 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -58,7 +58,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "把海里的白色团子全捞上船：灵玉 +2"
+                "message": "把海里的白色团子全捞上船：奉纳玉 +2"
               }
             }
           ]

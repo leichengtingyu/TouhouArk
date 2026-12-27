@@ -679,15 +679,16 @@ func _test_b_zero_cost_and_constraints() -> void:
 	_check("B: 注入同伴琪露诺", _inject_companion(&"cirno"))
 	var frost_card = _ctl.definition_for(&"frost_freezer_1x1")
 	var ice_card = _ctl.definition_for(&"cirno_fumo_icemaker_2x4")
-	_check("B: 旧冰箱为隐藏旧卡", frost_card != null and frost_card.hide_from_build_bar and frost_card.exclusive_group == &"ice_core_specialty")
-	_check("B: 未建旧卡时旧卡未被独占锁", not _grid.is_exclusive_locked(frost_card))
+	_check("B: 冰柜已复活为可见专武且与制冷器同组互斥", frost_card != null and not frost_card.hide_from_build_bar and frost_card.exclusive_group == &"ice_core_specialty")
+	_check("B: 未建冰柜时冰柜未被独占锁", not _grid.is_exclusive_locked(frost_card))
 	var frost_id: int = _place(&"frost_freezer_1x1", Vector2i(7, 8))  # 电闸占用? 换 (6,8)
 	if frost_id < 0:
 		frost_id = _place(&"frost_freezer_1x1", Vector2i(6, 8))
-	_check("B: 隐藏旧卡可放置（兼容旧档）", frost_id > 0)
-	_check("B: 旧卡放置后锁组指向旧卡",
-		str(_grid.permanent_run_exclusive_locks.get(&"ice_core_specialty", &"")) == "frost_freezer_1x1")
-	_check("B: 旧卡自身非锁定态", not _grid.is_exclusive_locked(frost_card))
+	_check("B: 复活冰柜可放置", frost_id > 0)
+	_check("B: 冰柜放置后锁组指向冰柜并锁定新制冰机",
+		str(_grid.permanent_run_exclusive_locks.get(&"ice_core_specialty", &"")) == "frost_freezer_1x1"
+		and _grid.is_exclusive_locked(ice_card))
+	_check("B: 冰柜自身非锁定态", not _grid.is_exclusive_locked(frost_card))
 	var frost_occ: GridModel.Occupant = _occ_by_id(frost_id)
 	var frost_origin: Vector2i = frost_occ.origin
 	_enter_move()
@@ -711,7 +712,8 @@ func _test_b_zero_cost_and_constraints() -> void:
 		_ctl.request_undo()
 		_check("B: 旧卡撤销回原位", _occ_by_id(frost_id).origin == frost_origin)
 	_ctl.cancel_tool()
-	# 建新制冰机 → 锁指向新卡，旧卡永久锁不可搬
+	# 模拟切换为独立局测试反向互斥：清空旧锁后再建新制冰机 → 锁指向新卡，冰柜被永久锁不可搬
+	_grid.permanent_run_exclusive_locks.erase("ice_core_specialty")
 	# 两侧各留一列舷窗，原跨层搬移目标仍为内舱。
 	_build_upper_cols([2, 3, 4, 5, 6, 7, 8, 9, 1, 10])
 	# 先让画框/地垫等别挡 4..5：把 (3,8)? 画框占 (3..4)? 画框2 at (3,8) 占 (3..4); 用 (2,8) 可能被占; 逐一尝试

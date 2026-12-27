@@ -9,7 +9,7 @@
       "unique_per_run": false,
       "cooldown_days": 4,
       "title": "彩晶夜航折射灯",
-      "body": "夜色压下来，甲板暗得伸手不见五指。芙兰朵露展开七彩水晶翼，把月光折成一道道低饱和彩斑铺满船板，连角落里的锈钉和木屑都被照得清清楚楚。",
+      "body": "夜色压下来，甲板暗得伸手不见五指。七彩水晶翼展开的刹那，月光被折成一道道低饱和彩斑铺满船板，连角落里的锈钉和木屑都被照得清清楚楚。",
       "illustration_key": "evt_daily_solo_flandre_prism_lamp",
       "speaker_card_id": "flandre",
       "conditions": [
@@ -61,7 +61,7 @@
         },
         {
           "id": "opt_2",
-          "label": "让芙兰收敛余波稳住舱内镜具",
+          "label": "收敛余波稳住舱内镜具",
           "effect_hint": "船体耐久 +2",
           "conditions": [],
           "hide_if_locked": false,
@@ -75,7 +75,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "让芙兰收敛余波稳住舱内镜具：船体耐久 +2"
+                "message": "收敛余波稳住舱内镜具：船体耐久 +2"
               }
             }
           ]

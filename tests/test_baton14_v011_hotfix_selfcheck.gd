@@ -99,10 +99,10 @@ func _test_build_bar_and_legacy_save() -> void:
 
 	var freezer: BlockDefinition = ctl.definition_for(&"frost_freezer_1x1")
 	var icemaker: BlockDefinition = ctl.definition_for(&"cirno_fumo_icemaker_2x4")
-	_check(freezer != null and icemaker != null, "legacy freezer and active BAKA icemaker both stay registered")
-	_check(freezer != null and freezer.hide_from_build_bar, "legacy freezer hidden from build menu")
+	_check(freezer != null and icemaker != null, "revived freezer and BAKA icemaker both stay registered")
+	_check(freezer != null and not freezer.hide_from_build_bar, "revived freezer visible in build menu")
 	_check(icemaker != null and not icemaker.hide_from_build_bar and icemaker.passable, "BAKA icemaker is exposed and passable")
-	_check(hud.get_special_furniture_button(&"frost_freezer_1x1") == null, "legacy freezer absent from build bar")
+	_check(hud.get_special_furniture_button(&"frost_freezer_1x1") != null, "revived freezer present in build bar")
 	_check(hud.get_special_furniture_button(&"cirno_fumo_icemaker_2x4") != null, "BAKA icemaker present in build bar")
 
 	var forms: Dictionary = crew.forms.cards
@@ -115,17 +115,18 @@ func _test_build_bar_and_legacy_save() -> void:
 				var def: BlockDefinition = def_var as BlockDefinition
 				if def.owner_crew_id == card_id and def.build_tab == "special" and not def.hide_from_build_bar:
 					visible_ids.append(def.id)
-		if visible_ids.size() != 1:
+		var expected_count: int = 2 if card_id == &"cirno" else 1
+		if visible_ids.size() != expected_count:
 			duplicate_count += 1
 			printerr("visible evolution card count for ", card_id, ": ", visible_ids)
-	_check(duplicate_count == 0, "all 21 crew expose exactly one visible evolution card")
+	_check(duplicate_count == 0, "all crew expose 1 visible evolution card except cirno dual routes (2)")
 	var cirno_visible: Array[StringName] = []
 	for def_var: Variant in ctl._catalog.values():
 		if def_var is BlockDefinition:
 			var def: BlockDefinition = def_var as BlockDefinition
 			if def.owner_crew_id == &"cirno" and def.build_tab == "special" and not def.hide_from_build_bar:
 				cirno_visible.append(def.id)
-	_check(cirno_visible == [&"cirno_fumo_icemaker_2x4"], "cirno exposes only cirno_fumo_icemaker_2x4")
+	_check(cirno_visible.size() == 2 and cirno_visible.has(&"cirno_fumo_icemaker_2x4") and cirno_visible.has(&"frost_freezer_1x1"), "cirno exposes dual routes: frost_freezer_1x1 and cirno_fumo_icemaker_2x4")
 	var marisa_def: BlockDefinition = ctl.definition_for(&"marisa_broom_rack_1x2")
 	var marisa_old: BlockDefinition = ctl.definition_for(&"marisa_broom_rack_1x1")
 	_check(marisa_def != null and not marisa_def.hide_from_build_bar and marisa_old != null and marisa_old.hide_from_build_bar, "marisa keeps active 1x2 and hides legacy 1x1")
@@ -150,8 +151,8 @@ func _test_build_bar_and_legacy_save() -> void:
 	var snapshot: Dictionary = JSON.parse_string(JSON.stringify(game.export_state()))
 	_check(game.import_state(snapshot), "legacy save fragment with frost_freezer_1x1 parses and imports")
 	_check(grid.get_occupant(legacy_occ) != null and grid.get_occupant(legacy_occ).block_type == &"frost_freezer_1x1", "legacy occupant survives reload")
-	_check(not grid.is_exclusive_locked(icemaker), "legacy exclusive lock no longer blocks active icemaker")
-	_check(not crew.forms.available(crew, &"cirno"), "legacy freezer does not trigger cirno evolution")
+	_check(grid.is_exclusive_locked(icemaker), "freezer exclusive lock blocks alternate icemaker route")
+	_check(crew.forms.available(crew, &"cirno"), "revived freezer triggers cirno evolution")
 	# 清理并恢复空余额，避免影响后续测试场景。
 	econ.get_scrap()
 	game.free()

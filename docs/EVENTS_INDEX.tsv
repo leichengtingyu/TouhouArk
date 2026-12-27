@@ -1,13 +1,13 @@
 id	标题	阶段/类型	触发条件摘要	选项数量	主要效果摘要
 daily_cirno_ice_seal	⑨号“速冻封缝”大作战	day_start/crew_daily	crew_onboard(card_id=cirno)	3	1) 今夜破洞进水速率 -16% · 今夜全船泵效 -12%（冻住水管）；2) 废料 +3；3) 废料 -6 · 船体耐久 +1
 daily_flandre_prism_lamp	底舱里的水晶翼舞厅	day_start/crew_daily	crew_onboard(card_id=flandre)	3	1) 废料 -4 · 今夜破洞进水速率 -12%；2) 废料 +8；3) 今夜跳闸阈值 +10% · 今夜修补耗时 -0.25s
-daily_group_inverted_ball	倒悬舞会	day_start/crew_daily	crew_onboard(card_id=seija) & crew_onboard(card_id=koishi) & crew_onboard(card_id=flandre) & crew_onboard(card_id=koakuma)	4	1) 灵玉 +2；2) 船体耐久 +1；3) 今夜全船修补耗时 -0.20s；4) 废料 -6 · 今夜全船排水效率 +12%
-daily_group_komeiji_sunset_tea	地灵殿的落日茶桌	day_start/crew_daily	crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & crew_onboard(card_id=orin) & crew_onboard(card_id=utsuho) & flag_not_set(flag=komeiji_sunset_tea_seen)	4	1) 灵玉 +2；2) 废料 -6 · 今夜全船修补耗时 -0.20s；3) 今夜破洞进水速率 -12%；4) 灵玉 +3
-daily_group_komeiji_sunset_tea_b	地灵殿的落日茶桌	day_start/crew_daily	crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & crew_onboard(card_id=orin) & crew_onboard(card_id=utsuho) & flag_not_set(flag=komeiji_sunset_tea_seen)	4	1) 灵玉 +2；2) 废料 -6 · 今夜全船修补耗时 -0.20s；3) 今夜破洞进水速率 -12%；4) 灵玉 +3
+daily_group_inverted_ball	倒悬舞会	day_start/crew_daily	crew_onboard(card_id=seija) & crew_onboard(card_id=koishi) & crew_onboard(card_id=flandre) & crew_onboard(card_id=koakuma)	4	1) 奉纳玉 +2；2) 船体耐久 +1；3) 今夜全船修补耗时 -0.20s；4) 废料 -6 · 今夜全船排水效率 +12%
+daily_group_komeiji_sunset_tea	地灵殿的落日茶桌	day_start/crew_daily	crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & crew_onboard(card_id=orin) & crew_onboard(card_id=utsuho) & flag_not_set(flag=komeiji_sunset_tea_seen)	4	1) 奉纳玉 +2；2) 废料 -6 · 今夜全船修补耗时 -0.20s；3) 今夜破洞进水速率 -12%；4) 奉纳玉 +3
+daily_group_komeiji_sunset_tea_b	地灵殿的落日茶桌	day_start/crew_daily	crew_onboard(card_id=satori) & crew_onboard(card_id=koishi) & crew_onboard(card_id=orin) & crew_onboard(card_id=utsuho) & flag_not_set(flag=komeiji_sunset_tea_seen)	4	1) 奉纳玉 +2；2) 废料 -6 · 今夜全船修补耗时 -0.20s；3) 今夜破洞进水速率 -12%；4) 奉纳玉 +3
 daily_group_leak_rescue	一层漏水，两层救场	day_start/crew_daily	crew_onboard(card_id=reimu) & crew_onboard(card_id=marisa) & crew_onboard(card_id=alice) & crew_onboard(card_id=patchouli)	4	1) 今夜破洞进水速率 -15%；2) 废料 +15 · 船体耐久 -1；3) 废料 -6 · 今夜全船修补耗时 -0.20s；4) 船体耐久 +1
-daily_group_manman_drift	自机组的馒馒来	day_start/crew_daily	min_day(day=3)	4	1) 船体耐久 +1；2) 灵玉 +2；3) 废料 +12；4) 废料 -6 · 今夜全船修补耗时 -0.20s
-daily_group_mist_wrong_boat	雾里认错船	day_start/crew_daily	crew_onboard(card_id=reisen) & crew_onboard(card_id=tewi) & crew_onboard(card_id=youmu) & crew_onboard(card_id=cirno)	4	1) 废料 -6 · 今夜破洞进水速率 -12%；2) 船体耐久 +1；3) 废料 +12；4) 灵玉 +3
-daily_group_raise_sail	抢风升帆	day_start/crew_daily	crew_onboard(card_id=murasa) & crew_onboard(card_id=sanae) & crew_onboard(card_id=nitori) & crew_onboard(card_id=meiling)	4	1) 今夜全船排水效率 +12%；2) 灵玉 +2；3) 今夜全船修补耗时 -0.20s；4) 船体耐久 +1
+daily_group_manman_drift	自机组的馒馒来	day_start/crew_daily	min_day(day=3)	4	1) 船体耐久 +1；2) 奉纳玉 +2；3) 废料 +12；4) 废料 -6 · 今夜全船修补耗时 -0.20s
+daily_group_mist_wrong_boat	雾里认错船	day_start/crew_daily	crew_onboard(card_id=reisen) & crew_onboard(card_id=tewi) & crew_onboard(card_id=youmu) & crew_onboard(card_id=cirno)	4	1) 废料 -6 · 今夜破洞进水速率 -12%；2) 船体耐久 +1；3) 废料 +12；4) 奉纳玉 +3
+daily_group_raise_sail	抢风升帆	day_start/crew_daily	crew_onboard(card_id=murasa) & crew_onboard(card_id=sanae) & crew_onboard(card_id=nitori) & crew_onboard(card_id=meiling)	4	1) 今夜全船排水效率 +12%；2) 奉纳玉 +2；3) 今夜全船修补耗时 -0.20s；4) 船体耐久 +1
 daily_group_scarlet_nightpatrol	红魔馆夜巡	day_start/crew_daily	crew_onboard(card_id=remilia) & crew_onboard(card_id=sakuya) & crew_onboard(card_id=meiling) & crew_onboard(card_id=patchouli) & crew_onboard(card_id=koakuma) & crew_onboard(card_id=flandre) & flag_not_set(flag=scarlet_nightpatrol_seen)	4	1) 今夜全船排水效率 +12%；2) 今夜破洞进水速率 -12%；3) 船体耐久 +1；4) 废料 +12 · 船体耐久 -1
 daily_group_scarlet_nightpatrol_b	红魔馆夜巡	day_start/crew_daily	crew_onboard(card_id=remilia) & crew_onboard(card_id=sakuya) & crew_onboard(card_id=meiling) & crew_onboard(card_id=patchouli) & crew_onboard(card_id=koakuma) & crew_onboard(card_id=flandre) & flag_not_set(flag=scarlet_nightpatrol_seen)	4	1) 今夜全船排水效率 +12%；2) 今夜破洞进水速率 -12%；3) 船体耐久 +1；4) 废料 +12 · 船体耐久 -1
 daily_koishi_hat_stowaway	帽子先生的口袋	day_start/crew_daily	crew_onboard(card_id=koishi)	3	1) 废料 +7；2) 奉纳玉 -1 · 废料 +12 · 今夜排水效率 +14%；3) 废料 +8
@@ -75,12 +75,12 @@ daily_satori_koishi_deck	晨甲板上的扶帽与巡检	day_start/crew_daily	cre
 daily_satori_mind_read	室内拖鞋与觉之瞳的读心预警	day_start/crew_daily	crew_onboard(card_id=satori)	3	1) 废料 -5 · 今夜全船跳闸阈值 +12.0%；2) 废料 +4；3) 今夜全船修补耗时 -0.30s · 今夜全船泵效 -8%
 daily_seija_reverse_mod	天邪鬼的“反着接”改装	day_start/crew_daily	crew_onboard(card_id=seija)	3	1) 废料 -6 · 船体耐久 +1；2) 今夜全船跳闸阈值 +18.0% · 今夜全船泵效 -12%；3) 废料 +4
 daily_solo_alice_night_mending	挑灯人偶缝帆夜	day_start/crew_daily	crew_onboard(card_id=alice)	3	1) 废料 -8 · 船体耐久 +2 · 今夜全船修补耗时 -0.20s；2) 废料 +16；3) 今夜破洞进水速率 -12%
-daily_solo_cirno_arithmetic	⑨的算术教室	day_start/crew_daily	crew_onboard(card_id=cirno) & min_day(day=3)	4	1) 今夜全船排水效率 +15%；2) 船体耐久 +1；3) 灵玉 +2；4) 废料 -6 · 今夜全船修补耗时 -0.20s
+daily_solo_cirno_arithmetic	⑨的算术教室	day_start/crew_daily	crew_onboard(card_id=cirno) & min_day(day=3)	4	1) 今夜全船排水效率 +15%；2) 船体耐久 +1；3) 奉纳玉 +2；4) 废料 -6 · 今夜全船修补耗时 -0.20s
 daily_solo_flandre_prism_lamp	彩晶夜航折射灯	day_start/crew_daily	crew_onboard(card_id=flandre)	3	1) 废料 -6 · 今夜全船修补耗时 -0.35s；2) 船体耐久 +2；3) 废料 +16
 daily_solo_koakuma_inventory	摇晃货舱大盘点	day_start/crew_daily	crew_onboard(card_id=koakuma)	3	1) 废料 +18；2) 船体耐久 +2；3) 今夜全船排水效率 +10%
 daily_solo_koishi_fishing	无钩空线海钓	day_start/crew_daily	crew_onboard(card_id=koishi)	3	1) 废料 +18；2) 船体耐久 +1；3) 今夜全船排水效率 +12%
-daily_solo_marisa_goodapple	GOOD APPLE：会发光的苹果	day_start/crew_daily	crew_onboard(card_id=marisa) & min_day(day=3) & flag_not_set(flag=goodapple_seen)	4	1) 灵玉 +2；2) 废料 +14；3) 今夜破洞进水速率 -12%；4) 废料 -6 · 今夜全船修补耗时 -0.20s
-daily_solo_marisa_goodapple_b	GOOD APPLE：会发光的苹果	day_start/crew_daily	crew_onboard(card_id=marisa) & min_day(day=3) & flag_not_set(flag=goodapple_seen)	4	1) 灵玉 +2；2) 废料 +14；3) 今夜破洞进水速率 -12%；4) 废料 -6 · 今夜全船修补耗时 -0.20s
+daily_solo_marisa_goodapple	GOOD APPLE：会发光的苹果	day_start/crew_daily	crew_onboard(card_id=marisa) & min_day(day=3) & flag_not_set(flag=goodapple_seen)	4	1) 奉纳玉 +2；2) 废料 +14；3) 今夜破洞进水速率 -12%；4) 废料 -6 · 今夜全船修补耗时 -0.20s
+daily_solo_marisa_goodapple_b	GOOD APPLE：会发光的苹果	day_start/crew_daily	crew_onboard(card_id=marisa) & min_day(day=3) & flag_not_set(flag=goodapple_seen)	4	1) 奉纳玉 +2；2) 废料 +14；3) 今夜破洞进水速率 -12%；4) 废料 -6 · 今夜全船修补耗时 -0.20s
 daily_solo_marisa_rare_event	极低概率出现的稀有事件	day_start/crew_daily	crew_onboard(card_id=marisa) & min_day(day=3)	4	1) 船体耐久 +1；2) 今夜破洞进水速率 -12%；3) 废料 +16；4) 废料 -8 · 今夜全船排水效率 +15%
 daily_solo_meiling_gate_nap	舱门倚柱打盹	day_start/crew_daily	crew_onboard(card_id=meiling)	3	1) 今夜破洞进水速率 -15%；2) 废料 +16；3) 船体耐久 +1
 daily_solo_okuu_sun_drying	小太阳暴晒晾衣日	day_start/crew_daily	crew_onboard(card_id=utsuho)	3	1) 船体耐久 -1 · 今夜全船排水效率 +25%；2) 废料 +16；3) 船体耐久 +1
@@ -358,7 +358,7 @@ solo_wriggle_firefly_compass	萤火罗盘	day_start/crew_daily_v05	crew_onboard(
 solo_wriggle_timber_beetle_inspection	木料中的虫	day_start/crew_daily_v05	crew_onboard(card_id=wriggle)	3	1) 废料 +8；2) 今夜修补耗时 -0.25 秒；3) 废料 -12；船体 +1
 special_quartet_sunset_tea	落日海面的四小只茶会	day_start/core	crew_onboard(card_id=remilia) & crew_onboard(card_id=flandre) & crew_onboard(card_id=satori) & crew_onboard(card_id=koishi)	2	1) 奉纳玉 +2 · 2 天内修补耗时 -0.40s · 2 天内破洞进水速率 -12%；2) 废料 +14 · 2 天内排水效率 +14%
 enc_cirno_ice_delivery	贴脸突袭的冰砖外卖	salvage/crew_encounters	crew_not_onboard(card_id=cirno)	3	1) 废料 +7；2) 今夜破洞进水速率 -16% · 今夜全船泵效 -10%；3) 船体 -1 · 废料 +13（高收益硬代价）
-enc_duo_cirno_okuu_steamraft	冰火双排漂流记	salvage/crew_encounters	crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=utsuho)	3	1) 废料 -7 · 今夜全船排水效率 +10%；2) 废料 +20 · 船体耐久 -2；3) 废料 -6 · 今夜破洞进水速率 -20%
+enc_duo_cirno_okuu_steamraft	冰火双排漂流记	salvage/crew_encounters	crew_not_onboard(card_id=cirno) & crew_not_onboard(card_id=utsuho)	3	1) [需持有废料 >= 10] 废料 -7 · 今夜全船排水效率 +10%；2) 废料 +20 · 船体耐久 -2；3) 废料 -6 · 今夜破洞进水速率 -20%
 enc_duo_koakuma_orin_catboat	书山独轮双体船	salvage/crew_encounters	crew_not_onboard(card_id=koakuma) & crew_not_onboard(card_id=orin)	3	1) 废料 -10 · 船体耐久 +2 · 奉纳玉 +1；2) 废料 +22 · 船体耐久 -2；3) 废料 -6 · 今夜全船排水效率 +10%
 enc_duo_koishi_flandre	海面上的“拆船与捉迷藏”派对	salvage/crew_encounters	crew_not_onboard(card_id=koishi) & crew_not_onboard(card_id=flandre)	3	1) 废料 +10；2) 船体 -1 · 废料 +16（高收益硬代价）；3) 废料 -5 · 2 天内破洞进水速率 -12% · 2 天内全船修补耗时 -0.25s
 enc_duo_marisa_nitori_sub	漏水潜水钟	salvage/crew_encounters	crew_not_onboard(card_id=marisa) & crew_not_onboard(card_id=nitori)	3	1) 废料 -12 · 奉纳玉 +1 · 今夜全船排水效率 +30%；2) 废料 +22 · 船体耐久 -2；3) 船体耐久 -1 · 今夜全船排水效率 +25%
@@ -416,7 +416,7 @@ salvage_kourindou_blind_box	香霖堂的“绝密防水盲盒”	salvage/core	mi
 salvage_library_waterproof_case	漂流的紫金书匣	salvage/core	无（常驻可抽）	3	1) 废料 +6 · 今夜跳闸阈值 +10% · 今夜修补耗时 -0.25s；2) 废料 +12；3) 废料 +7
 salvage_moriya_sea_branch_flyer	守矢神社“海上分社”加盟传单	salvage/core	min_day(day=4)	3	1) 废料 -6 · 2 天内全船跳闸阈值 +16.0%；2) 2 天内全船跳闸阈值 +14.0% · 废料 +5（需早苗在船）；3) 废料 +11
 salvage_murasa_ladle	“能把舀子借我一下吗？”	salvage/core	crew_not_onboard(card_id=murasa) & min_day(day=2)	3	1) 今夜破洞进水速率 -15% · 废料 +4；2) 奉纳玉 +1 · 今夜破洞进水速率 +15%；3) 废料 +8
-salvage_myouren_bronze_bell	半沉的青铜梵钟	salvage/core	无（常驻可抽）	3	1) 今夜破洞进水速率 -16%；2) 废料 +9；3) 废料 +3 · 今夜排水效率 +12%
+salvage_myouren_bronze_bell	半沉的青铜梵钟	salvage/core	无（常驻可抽）	3	1) [需持有奉纳玉 >= 1] 今夜破洞进水速率 -16%；2) 废料 +9；3) 废料 +3 · 今夜排水效率 +12%
 salvage_orin_burning_cat_cart_wheel	冒着蓝火的漂流「猫车轮」	salvage/core	crew_not_onboard(card_id=orin)	3	1) 废料 +7；2) 废料 -3 · 今夜全船修补耗时 -0.35s；3) 废料 -6 · 船体耐久 +1
 salvage_red_or_blue_gate	“选红门还是蓝门？”的劣质漂流瓶	salvage/core	min_day(day=2)	3	1) 船体 -1 · 废料 +16（高收益硬代价）；2) 2 天内破洞进水速率 -12%；3) 废料 +9
 salvage_red_tub	红澡盆与“破墙启动”！	salvage/core	min_day(day=2)	3	1) 今夜泵效 +12% · 废料 +10；2) 废料 +9；3) [需已记下滤芯联动] 废料 +12 · 奉纳玉 +1

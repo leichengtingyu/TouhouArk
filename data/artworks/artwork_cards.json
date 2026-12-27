@@ -1941,15 +1941,15 @@
     },
     {
       "id": "art_city_hunter",
-      "title": "赏金猎人",
+      "title": "城市猎人",
       "category": "film_tv",
       "image": "res://assets/artworks/art_city_hunter.webp",
-      "epigraph": "写下暗号便有人接手危局，闪身避险与紧急合闸同样干脆利落。",
+      "epigraph": "豪华游轮风波骤起，笑闹间闪身避险、顺手合闸同样干脆利落。",
       "origin_title": "《城市猎人》",
-      "origin_creator": "北条司",
-      "origin_year": "1985年",
-      "origin_country": "日本",
-      "origin_note": "新宿街头硬派与搞笑并存的侦探动作漫画，留言板上的“XYZ”是绝境中最后的委托暗号。",
+      "origin_creator": "王晶 / 成龙（改编自北条司同名漫画）",
+      "origin_year": "1993年",
+      "origin_country": "中国香港",
+      "origin_note": "改编自北条司同名漫画，王晶执导、成龙主演的港产动作喜剧经典；豪华游轮危机与招牌功夫喜剧名场面交织出令人捧腹的绝境突围。",
       "modifiers": [
         {
           "target": "flood",
@@ -2730,7 +2730,7 @@
     },
     {
       "id": "art_hello_mr_tree",
-      "title": "树先生的雾中小院",
+      "title": "树",
       "category": "film_tv",
       "image": "res://assets/artworks/art_hello_mr_tree.webp",
       "epigraph": "一树烟火垂在雾里，恍惚间连漏水的响动也变得遥远而安静。",
@@ -2751,7 +2751,7 @@
     },
     {
       "id": "art_doraemon",
-      "title": "百宝袋里的蓝晴天",
+      "title": "从遥远的地方来",
       "category": "film_tv",
       "image": "res://assets/artworks/art_doraemon.webp",
       "epigraph": "掀开四次元口袋的瞬间，再棘手的破洞也总能掏出恰好合用的道具。",
@@ -2772,7 +2772,7 @@
     },
     {
       "id": "art_the_400_blows",
-      "title": "奔向大海的少年",
+      "title": "妖怪与浪潮",
       "category": "film_tv",
       "image": "res://assets/artworks/art_the_400_blows.webp",
       "epigraph": "一路逃离喧嚣与束缚，直到咸风迎面扑来，才终于看见辽阔的海岸线。",
@@ -2793,7 +2793,7 @@
     },
     {
       "id": "art_saint_seiya_twelve_temples",
-      "title": "十二宫的黄金星焰",
+      "title": "黄金十二宫",
       "category": "film_tv",
       "image": "res://assets/artworks/art_saint_seiya_twelve_temples.webp",
       "epigraph": "纵使夜浪压顶，只要小宇宙尚未熄灭，便能护住整座船舱的光明。",
@@ -2814,7 +2814,7 @@
     },
     {
       "id": "art_merry_christmas_mr_lawrence",
-      "title": "霜夜里的旧礼帽",
+      "title": "圣诞快乐，灵梦小姐",
       "category": "film_tv",
       "image": "res://assets/artworks/art_merry_christmas_mr_lawrence.webp",
       "epigraph": "风雪把立场切得锋利，唯有那一句轻声问候，短暂融化了整片冰冷。",
@@ -2835,7 +2835,7 @@
     },
     {
       "id": "art_castle_in_the_sky",
-      "title": "云海彼端的浮空石",
+      "title": "幻想乡的一角",
       "category": "film_tv",
       "image": "res://assets/artworks/art_castle_in_the_sky.webp",
       "epigraph": "飞行石微微发亮，风浪再猛，方舟也仿佛记起了云层之上的方向。",
@@ -2856,7 +2856,7 @@
     },
     {
       "id": "art_the_truman_show",
-      "title": "海幕尽头的阶梯",
+      "title": "现实的世界",
       "category": "film_tv",
       "image": "res://assets/artworks/art_the_truman_show.webp",
       "epigraph": "撞破蓝天布景的那一刻，潮声重新变得真实而宽广。",
@@ -2877,7 +2877,7 @@
     },
     {
       "id": "art_my_own_swordsman",
-      "title": "同福客栈的灯笼账",
+      "title": "鲵吞客栈",
       "category": "film_tv",
       "image": "res://assets/artworks/art_my_own_swordsman.webp",
       "epigraph": "江湖再大，也比不上掌柜灯下算清的那一笔柴米油盐与笑语欢声。",
@@ -2898,7 +2898,7 @@
     },
     {
       "id": "art_the_legend_of_ji_gong",
-      "title": "破扇轻摇散愁浪",
+      "title": "酒肉穿肠过",
       "category": "film_tv",
       "image": "res://assets/artworks/art_the_legend_of_ji_gong.webp",
       "epigraph": "破蒲扇随手一挥，漏水的麻烦与阴沉的海雾仿佛都轻了几分。",
@@ -2919,7 +2919,7 @@
     },
     {
       "id": "art_slam_dunk",
-      "title": "逆光篮筐下的汗水",
+      "title": "一分钟的和好抵得上一辈子的友谊",
       "category": "film_tv",
       "image": "res://assets/artworks/art_slam_dunk.webp",
       "epigraph": "不到最后一声哨响，谁也不肯松开握紧缆绳与护板的手。",
@@ -2940,7 +2940,7 @@
     },
     {
       "id": "art_phoenix_tezuka",
-      "title": "跨越潮汐的火之翼",
+      "title": "生命",
       "category": "film_tv",
       "image": "res://assets/artworks/art_phoenix_tezuka.webp",
       "epigraph": "羽翼掠过漆黑夜海，每一次坠落与修复都成为重生的序曲。",
@@ -2961,7 +2961,7 @@
     },
     {
       "id": "art_despicable_me",
-      "title": "小小工兵的黄铜扳手",
+      "title": "三妖精的新家",
       "category": "film_tv",
       "image": "res://assets/artworks/art_despicable_me.webp",
       "epigraph": "热闹得有点吵，可这一屋子黄澄澄的小帮手修起船来倒毫不含糊。",
@@ -2982,7 +2982,7 @@
     },
     {
       "id": "art_five_centimeters_per_second",
-      "title": "樱雪飘落的速度",
+      "title": "隔",
       "category": "film_tv",
       "image": "res://assets/artworks/art_five_centimeters_per_second.webp",
       "epigraph": "时间像船外飘散的雪沫，静静拉长了距离，也留下了清透的回忆。",
@@ -3003,7 +3003,7 @@
     },
     {
       "id": "art_breathless",
-      "title": "海风中的跳切镜头",
+      "title": "同行交流",
       "category": "film_tv",
       "image": "res://assets/artworks/art_breathless.webp",
       "epigraph": "节奏忽快忽慢，偏偏在最紧绷的拐角抢出了那一秒喘息。",
@@ -3024,7 +3024,7 @@
     },
     {
       "id": "art_the_shawshank_redemption",
-      "title": "雨夜重生的石锤声",
+      "title": "紫苑的救赎",
       "category": "film_tv",
       "image": "res://assets/artworks/art_the_shawshank_redemption.webp",
       "epigraph": "只要工具还在手里，再漫长的暴雨夜也终究会被凿出天光。",
@@ -3045,7 +3045,7 @@
     },
     {
       "id": "art_kikujiro",
-      "title": "盛夏堤岸的铃铛声",
+      "title": "忘不了的那个夏天",
       "category": "film_tv",
       "image": "res://assets/artworks/art_kikujiro.webp",
       "epigraph": "路边晃动的风铃声一响，再狼狈的远行也多了几分晴朗笑意。",
@@ -3066,7 +3066,7 @@
     },
     {
       "id": "art_the_intouchables",
-      "title": "并肩滑过暗礁的风",
+      "title": "唾手可得",
       "category": "film_tv",
       "image": "res://assets/artworks/art_the_intouchables.webp",
       "epigraph": "性格迥异的两个人搭档掌舵，反倒把沉闷的雨夜过出了轻快节奏。",
@@ -3093,7 +3093,7 @@
     },
     {
       "id": "art_blade_runner",
-      "title": "霓虹雨帘中的霓光",
+      "title": "绝不会忘记",
       "category": "film_tv",
       "image": "res://assets/artworks/art_blade_runner.webp",
       "epigraph": "雨点落在冷青的玻璃上，跳闸的警告灯在雾里忽明忽暗。",
@@ -3114,7 +3114,7 @@
     },
     {
       "id": "art_scent_of_a_woman",
-      "title": "灯火摇曳的探戈步",
+      "title": "一步之遥",
       "category": "film_tv",
       "image": "res://assets/artworks/art_scent_of_a_woman.webp",
       "epigraph": "就算眼前雾气浓重，踩稳节拍就能在颠簸的甲板上优雅转身。",
@@ -3135,7 +3135,7 @@
     },
     {
       "id": "art_arzach",
-      "title": "无声白翼掠过沙海",
+      "title": "翱翔天空",
       "category": "film_tv",
       "image": "res://assets/artworks/art_arzach.webp",
       "epigraph": "不必多言，只凭翼尖切开风浪的方向，便知道前方自有归处。",
@@ -3156,7 +3156,7 @@
     },
     {
       "id": "art_asterix",
-      "title": "高卢人的神奇药锅",
+      "title": "最后一个幻想者的村庄",
       "category": "film_tv",
       "image": "res://assets/artworks/art_asterix.webp",
       "epigraph": "小小营寨偏偏顶住了重重浪墙，大概全靠锅里咕嘟作响的那点劲儿。",
@@ -3183,7 +3183,7 @@
     },
     {
       "id": "art_waterloo_bridge",
-      "title": "薄雾桥畔的旧护身符",
+      "title": "意料之外的重逢与别离",
       "category": "film_tv",
       "image": "res://assets/artworks/art_waterloo_bridge.webp",
       "epigraph": "灯火晕开在湿润的河雾里，一纸旧符安静地压住了夜半惊雷。",
@@ -3204,7 +3204,7 @@
     },
     {
       "id": "art_dragon_ball",
-      "title": "聚齐七颗星光的航程",
+      "title": "经典",
       "category": "film_tv",
       "image": "res://assets/artworks/art_dragon_ball.webp",
       "epigraph": "海图上的标记逐一亮起，攒下的每一块废料都在等那一声愿望达成。",
@@ -3225,7 +3225,7 @@
     },
     {
       "id": "art_angry_birds",
-      "title": "木构防线的弹弓节奏",
+      "title": "愤怒的夜雀",
       "category": "video_game",
       "image": "res://assets/artworks/art_angry_birds.webp",
       "epigraph": "算准落点与木梁受力，就能在巨浪拍下前稳稳挡住第一波撞击。",
@@ -3246,7 +3246,7 @@
     },
     {
       "id": "art_mount_and_blade_warband",
-      "title": "战团甲板上的集结号",
+      "title": "中世纪的乡村教师",
       "category": "video_game",
       "image": "res://assets/artworks/art_mount_and_blade_warband.webp",
       "epigraph": "号角一响，船上的每位同伴都各就各位，护板与水泵齐声运转。",
@@ -3273,7 +3273,7 @@
     },
     {
       "id": "art_nude_descending_a_staircase",
-      "title": "层叠残影的步履韵律",
+      "title": "下楼梯的天邪鬼",
       "category": "classical_art",
       "image": "res://assets/artworks/art_nude_descending_a_staircase.webp",
       "epigraph": "每一级楼梯都拆成连贯的几何剪影，赶路的脚步快得像拉出残影。",
@@ -3294,7 +3294,7 @@
     },
     {
       "id": "art_the_seasons_summer_mucha",
-      "title": "金穗缠绕的盛夏弧光",
+      "title": "四季的花之领主·夏",
       "category": "classical_art",
       "image": "res://assets/artworks/art_the_seasons_summer_mucha.webp",
       "epigraph": "烫金的卷草与日光铺满画框，连潮湿的船舱也多了一分晴暖气息。",
@@ -3315,7 +3315,7 @@
     },
     {
       "id": "art_the_gleaners",
-      "title": "低头拾穗的微光",
+      "title": "秋收",
       "category": "classical_art",
       "image": "res://assets/artworks/art_the_gleaners.webp",
       "epigraph": "哪怕是海浪边散落的碎木与旧钉，拾掇齐整也能垒起安稳的舱壁。",
@@ -3336,7 +3336,7 @@
     },
     {
       "id": "art_the_dream_rousseau",
-      "title": "月下丛林的静谧梦境",
+      "title": "梦",
       "category": "classical_art",
       "image": "res://assets/artworks/art_the_dream_rousseau.webp",
       "epigraph": "奇花异叶在暗夜中轻摇，仿佛替躁动的深海铺上一层安稳梦纱。",
@@ -3357,7 +3357,7 @@
     },
     {
       "id": "art_immortal_in_splashed_ink",
-      "title": "泼墨云水间的笑意",
+      "title": "泼墨鬼王",
       "category": "classical_art",
       "image": "res://assets/artworks/art_immortal_in_splashed_ink.webp",
       "epigraph": "寥寥几笔泼墨，便把船外千层风浪化作微醺时的一抹云烟。",
@@ -3378,7 +3378,7 @@
     },
     {
       "id": "art_broadway_boogie_woogie",
-      "title": "红黄蓝格的跳动律动",
+      "title": "幻想乡的爵士乐",
       "category": "classical_art",
       "image": "res://assets/artworks/art_broadway_boogie_woogie.webp",
       "epigraph": "明快的方格如同甲板上井然有序的电路，每一道电流都踩准拍点。",
@@ -3399,7 +3399,7 @@
     },
     {
       "id": "art_number_31_pollock",
-      "title": "飞溅星轨的狂澜节奏",
+      "title": "第514号",
       "category": "classical_art",
       "image": "res://assets/artworks/art_number_31_pollock.webp",
       "epigraph": "看似纵横交错的墨线，细看却稳稳托住了整张画布的张力与均衡。",
@@ -3426,7 +3426,7 @@
     },
     {
       "id": "art_bacchus_caravaggio",
-      "title": "暗室烛光里的琥珀杯",
+      "title": "酒仙",
       "category": "classical_art",
       "image": "res://assets/artworks/art_bacchus_caravaggio.webp",
       "epigraph": "明暗交界的暖光斜照船舷，举杯之间，白昼积攒的物资又多了几分余量。",

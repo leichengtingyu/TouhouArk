@@ -30,7 +30,7 @@
         {
           "id": "opt_1",
           "label": "付废料购入冷热驱动石",
-          "effect_hint": "废料 -7 · 今夜全船排水效率 +10%",
+          "effect_hint": "[需持有废料 >= 10] 废料 -7 · 今夜全船排水效率 +10%",
           "conditions": [
             {
               "type": "min_scrap",

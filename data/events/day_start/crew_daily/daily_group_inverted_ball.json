@@ -42,7 +42,7 @@
         {
           "id": "applaud_the_upside_down_bow",
           "label": "为正邪的倒立礼鼓掌",
-          "effect_hint": "灵玉 +2",
+          "effect_hint": "奉纳玉 +2",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
@@ -55,7 +55,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "为正邪的倒立礼鼓掌：恶作剧被正儿八经地认可，灵玉 +2"
+                "message": "为正邪的倒立礼鼓掌：恶作剧被正儿八经地认可，奉纳玉 +2"
               }
             }
           ]

@@ -7,8 +7,6 @@
 	"exclusive_lock_mode": "permanent_run",
 	"unlock_quote": "把水冻起来就不会漏啦！……抽水泵也冻住了？",
 	"required_crew_onboard": "cirno",
-	"hide_from_build_bar": true,
-	"deprecated": true,
 	"display_name": "凝霜冰柜",
 	"short_name": "冰柜",
 	"build_tab": "special",
@@ -20,7 +18,7 @@
 	"spirit_jade_cost": 1,
 	"max_per_ship": 1,
 	"required_flag": "",
-	"description": "所在分舱进水 -25% · 泵效 -15%（需琪露诺在船，限 1 座）",
+	"description": "所在分舱进水 -25% · 泵效 -15%（需琪露诺在船，限 1 座；与 BAKA 制冷器本局互斥，首次建成即锁定路线）",
 	"passive_modifiers": [
 		{
 			"scope": "compartment",

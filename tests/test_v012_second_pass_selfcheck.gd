@@ -274,9 +274,10 @@ func _test_2_parallel_left_panels() -> void:
 	_check(dup_ok, "2: 三页签面板条目无重复 (%d 项)" % all_listed.size())
 	_check(set_ok, "2: 三页签分类无遗漏无错归 (期望 energy=%d fortress=%d crew=%d，实际 energy=%d fortress=%d crew=%d)" % [
 		exp_energy.size(), exp_fortress.size(), exp_crew.size(), energy_order.size(), fortress_order.size(), crew_order.size()])
-	var hidden_ok: bool = not energy_order.has(&"frost_freezer_1x1") and not fortress_order.has(&"frost_freezer_1x1") \
-		and not crew_order.has(&"frost_freezer_1x1") and not crew_order.has(&"marisa_broom_rack_1x1")
-	_check(hidden_ok, "2: 隐藏/废弃旧卡不进入任一面板")
+	var hidden_ok: bool = crew_order.has(&"frost_freezer_1x1") and not energy_order.has(&"frost_freezer_1x1") \
+		and not fortress_order.has(&"frost_freezer_1x1") and not crew_order.has(&"marisa_broom_rack_1x1") \
+		and not energy_order.has(&"marisa_broom_rack_1x1") and not fortress_order.has(&"marisa_broom_rack_1x1")
+	_check(hidden_ok, "2: 复活冰柜进入船员面板，废弃旧卡 marisa_broom_rack_1x1 不进入任一面板")
 	# v0.4 通用页签按船体世代（一阶→二阶→三阶）分节，同世代内保持 能源供电→排水与防滑→机关与装饰
 	_check(energy_order.size() > 3 and energy_order[0] == &"donation_box_1x1", "2: 基础配电箱位于通用面板第 1 位")
 	var pump_idx: int = energy_order.find(&"pump_1x1")
