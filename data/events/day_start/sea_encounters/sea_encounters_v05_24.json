@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_enc_satori_luna_silent_sea_mirror",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "静海双镜低语",
+      "body": "露娜收起四周的所有海声，觉静静坐在一面平如镜子的浅浪上托腮沉思，连漂过的鱼影都放轻了摆尾。",
+      "illustration_key": "evt_enc_satori_luna_silent_sea_mirror",
+      "speaker_card_id": "satori",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "satori"}}, {"type": "crew_not_onboard", "params": {"card_id": "luna_child"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "轻取镜面上浮着的旧木塞",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借此刻宁静仔细校稳跳闸阈值",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "趁水镜澄明打捞底下亮晃晃废件",
+          "effect_hint": "废料 +13，今夜跳闸门槛 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_satori_orin_lantern_barge",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "提灯驳船夜渡",
+      "body": "一只挂满碧绿纸灯的小驳船悠悠划过，阿燐在前头拨开漂木，觉安静坐在篷下翻看航志，眼底映着摇曳的鬼火微光。",
+      "illustration_key": "evt_enc_satori_orin_lantern_barge",
+      "speaker_card_id": "satori",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "satori"}}, {"type": "crew_not_onboard", "params": {"card_id": "orin"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收走驳船外侧挂着的旧铁片",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借着纸灯光亮检查一遍舷窗",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料换取她们整理的防漏心得",
+          "effect_hint": "废料 -10，今夜进水速率 -10%，今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.1, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_seija_marisa_inverted_ship",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "倒船竞速风波",
+      "body": "正邪硬把木船颠过来顶着浪花跑，魔理沙反而兴奋地踩在龙骨上高举扫帚欢呼，一时间分不清是谁在追谁的尾巴。",
+      "illustration_key": "evt_enc_seija_marisa_inverted_ship",
+      "speaker_card_id": "seija",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "seija"}}, {"type": "crew_not_onboard", "params": {"card_id": "marisa"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞走船底翻甩出来的小工具",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "反向检查电路竟找出隐患",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顺着荒唐玩法抢捞沉底大件",
+          "effect_hint": "废料 +15，今夜进水速率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 15}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.1, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_seija_star_upside_down_horizon",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "颠倒星海双影",
+      "body": "正邪挥手将浪与云轻轻对调，斯塔倒吊着星盘却依旧稳稳读出星位，两人互相比划着谁的航图才叫“正方向”。",
+      "illustration_key": "evt_enc_seija_star_upside_down_horizon",
+      "speaker_card_id": "seija",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "seija"}}, {"type": "crew_not_onboard", "params": {"card_id": "star_sapphire"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起颠倒间掉下来的铜扣",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "反过来巡查水泵效率反倒更高",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒险照着倒置星图捞取暗货",
+          "effect_hint": "废料 +14，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_star_meteor_horizon",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 30,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "流星海角守望",
+      "body": "斯塔趴在小舟边托着下巴数坠向海平线的流星，每划过一颗就兴奋地在旧海图上点一颗小亮星。",
+      "illustration_key": "evt_enc_star_meteor_horizon",
+      "speaker_card_id": "star_sapphire",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "star_sapphire"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "顺手捞起她抛弃的废木尺",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "依流星方位校直今夜进水阀",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顺流星落点冒险打捞沉铁",
+          "effect_hint": "废料 +13，今夜跳闸门槛 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -8, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

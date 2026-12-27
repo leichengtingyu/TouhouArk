@@ -1,0 +1,345 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_recycled_koishi",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "无人认领的小船",
+      "body": "空船擦过船边，恋忽然从花里探出头来。她说自己忘了要送什么，要不自己挑吧。",
+      "illustration_key": "evt_recycled_koishi_arrival",
+      "speaker_card_id": "koishi",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "koishi"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "take",
+          "label": "拿走空花盆",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 8
+              }
+            }
+          ]
+        },
+        {
+          "id": "learn",
+          "label": "接过修补用的针线",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "trade",
+          "label": "用废料换她的护身玉",
+          "effect_hint": "废料 -20，奉纳玉 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 20
+              }
+            },
+            {
+              "type": "min_hull_tier",
+              "params": {
+                "tier": 2
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -20
+              }
+            },
+            {
+              "type": "add_spirit_jade",
+              "params": {
+                "amount": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sea_recycled_remilia",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 30,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "红月下的赌约",
+      "body": "蕾米莉亚在船头撑开红伞，笑着预言下一道浪会送来一份礼物。代价是得自己去接。",
+      "illustration_key": "evt_recycled_remilia_arrival",
+      "speaker_card_id": "remilia",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "remilia"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "take",
+          "label": "在外侧拾些碎木",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "learn",
+          "label": "请她改变跳闸的命运",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "power_trip_threshold_pct",
+                "op": "ADD",
+                "value": 8,
+                "duration_days": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "trade",
+          "label": "迎浪接住大箱",
+          "effect_hint": "废料 +16，今夜跳闸门槛 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 16
+              }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "power_trip_threshold_pct",
+                "op": "ADD",
+                "value": -10,
+                "duration_days": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sea_recycled_flandre",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "夜空的破口",
+      "body": "芙兰在水面上转了一圈，说她找到了旧船最容易坏的地方。她想知道该把哪一块留下。",
+      "illustration_key": "evt_recycled_flandre_arrival",
+      "speaker_card_id": "flandre",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "flandre"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "take",
+          "label": "留下门环",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 5
+              }
+            }
+          ]
+        },
+        {
+          "id": "learn",
+          "label": "请她拆出水泵零件",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "flood",
+                "stat_key": "pump_efficiency",
+                "op": "ADD",
+                "value": 0.08,
+                "duration_days": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "trade",
+          "label": "花钱请她拆出整根船骨",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 14
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -14
+              }
+            },
+            {
+              "type": "modify_hull",
+              "params": {
+                "delta": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sea_recycled_orin",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "鬼火送货",
+      "body": "阿燐推来一车旧货，鬼火围着车轮打转。她拍了拍车上的箱子，保证这回送的都是能用的东西。",
+      "illustration_key": "evt_recycled_orin_arrival",
+      "speaker_card_id": "orin",
+      "conditions": [
+        {
+          "type": "crew_not_onboard",
+          "params": {
+            "card_id": "orin"
+          }
+        }
+      ],
+      "options": [
+        {
+          "id": "take",
+          "label": "挑几根铁条",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": 6
+              }
+            }
+          ]
+        },
+        {
+          "id": "learn",
+          "label": "换一套修船用具",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": {
+                "target": "hazard",
+                "stat_key": "repair_seconds",
+                "op": "ADD",
+                "value": -0.25,
+                "duration_days": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "trade",
+          "label": "买下防灾箱",
+          "effect_hint": "废料 -11，按预报获得应急道具 1 件",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": {
+                "amount": 11
+              }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": {
+                "amount": -11
+              }
+            },
+            {
+              "type": "add_emergency_item",
+              "params": {
+                "item_id": "forecast_match",
+                "amount": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

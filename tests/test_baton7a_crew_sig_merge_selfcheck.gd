@@ -260,14 +260,14 @@ func _test_arrival_cards() -> void:
 	var registry := EventCardRegistry.new()
 	# 25d 授权同步：合入 25a/25c 后 218 包 / 319 卡 / 301 插图。
 	_check("event registry loads 218 packs / 319 cards with zero errors",
-		registry.load_from_file() and registry.get_loaded_files().size() == 232
-		and registry.get_card_count() == 333 and registry.get_last_load_errors().is_empty())
+		registry.load_from_file() and registry.get_loaded_files().size() == 302
+		and registry.get_card_count() == 676 and registry.get_last_load_errors().is_empty())
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
 	var modal := EventModal.new()
 	add_child(modal)
 	modal.setup()
 	var index: Dictionary = modal.rebuild_illustration_index()
-	_check("illustration index has 315 unique entries", index.size() == 315
+	_check("illustration index has 658 unique entries", index.size() == 658
 		and modal.get_illustration_duplicates().is_empty())
 	for id: String in NEW_IDS:
 		var pack_path := "res://data/events/milestone/crew_unlock/%s.json" % id
@@ -317,7 +317,7 @@ func _test_manifest_and_sprites() -> void:
 	print("[7A.4 art_manifest 163 sprites / 217 illustrations / 35 五态 + 7 专武贴图]")
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
 	_check("manifest sprites count 247 (163 + 70 crew + 14 weapons)", manifest.sprites.size() == 247)
-	_check("manifest event_illustrations count 315 (+14 new arrivals)", manifest.event_illustrations.size() == 315)
+	_check("manifest event_illustrations count 658 (+14 new arrivals)", manifest.event_illustrations.size() == 658)
 	var lib := CrewArtLibrary.new()
 	var loaded: int = lib.load_from_manifest()
 	_check("CrewArtLibrary loads all 163 manifest sprites without duplicate warnings",

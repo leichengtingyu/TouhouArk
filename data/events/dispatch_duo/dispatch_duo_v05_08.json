@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_letty_lily_winter_vs_spring",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "春冬交界",
+      "body": "蕾蒂往前走一步，海面结冰。莉莉白跟上一步，冰缝开花。探路艇沿着花开的线走出了冰区。",
+      "illustration_key": "evt_duo_letty_lily_winter_vs_spring",
+      "speaker_card_id": "letty_whiterock",
+      "dispatch_crew_ids": [
+        "letty_whiterock",
+        "lily_white"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "春冬交界：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "春冬交界：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_luna_patchouli_quiet_reading",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "无声的警报",
+      "body": "露娜替帕秋莉隔开海浪声，好让她读完岸边石碑。最后一行写着，听不见浪声时请立刻离开。",
+      "illustration_key": "evt_duo_luna_patchouli_quiet_reading",
+      "speaker_card_id": "luna_child",
+      "dispatch_crew_ids": [
+        "luna_child",
+        "patchouli"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "无声的警报：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "无声的警报：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lunasa_merlin_tempo_clash",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "谁抢了拍子",
+      "body": "露娜萨坚持慢半拍，梅露兰偏要快半拍。两船交错时，琴和号的声音恰好同时传回了岸上。",
+      "illustration_key": "evt_duo_lunasa_merlin_tempo_clash",
+      "speaker_card_id": "lunasa_prismriver",
+      "dispatch_crew_ids": [
+        "lunasa_prismriver",
+        "merlin_prismriver"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "谁抢了拍子：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "谁抢了拍子：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lyrica_koakuma_sheet_music",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "会逃的曲谱",
+      "body": "小恶魔从漂来的箱里捞出空白纸，莉莉卡一碰琴键，音符便从纸背一个个浮了上来。",
+      "illustration_key": "evt_duo_lyrica_koakuma_sheet_music",
+      "speaker_card_id": "lyrica_prismriver",
+      "dispatch_crew_ids": [
+        "lyrica_prismriver",
+        "koakuma"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "会逃的曲谱：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "会逃的曲谱：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_mystia_reisen_earplug_concert",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "耳塞外的歌声",
+      "body": "探查失事水道时，铃仙给全队发了耳塞。米斯蒂娅只唱了半句，岸边的石像就全转过了头。",
+      "illustration_key": "evt_duo_mystia_reisen_earplug_concert",
+      "speaker_card_id": "mystia",
+      "dispatch_crew_ids": [
+        "mystia",
+        "reisen"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "耳塞外的歌声：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "耳塞外的歌声：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

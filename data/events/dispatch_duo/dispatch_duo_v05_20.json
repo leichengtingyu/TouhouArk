@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_letty_remilia_winter_tea",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "冬日红茶",
+      "body": "蕾米莉亚嫌野外的红茶不够凉，蕾蒂随手一指。杯面结出薄冰，映出头顶盘旋的黑影。",
+      "illustration_key": "evt_duo_letty_remilia_winter_tea",
+      "speaker_card_id": "letty_whiterock",
+      "dispatch_crew_ids": [
+        "letty_whiterock",
+        "remilia"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "冬日红茶：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "冬日红茶：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_luna_seija_upside_coffee",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "倒着喝的苦茶",
+      "body": "正邪把探路艇翻了个面，露娜的苦茶却一滴没洒。两人低头看去，头顶竟是另一片海。",
+      "illustration_key": "evt_duo_luna_seija_upside_coffee",
+      "speaker_card_id": "luna_child",
+      "dispatch_crew_ids": [
+        "luna_child",
+        "seija"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "倒着喝的苦茶：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "倒着喝的苦茶：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_merlin_nitori_brass_megaphone",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "传声试验",
+      "body": "荷取给小号接上铜管，梅露兰只吹了一声。对岸立刻有人举白旗，请她们换条水道试音。",
+      "illustration_key": "evt_duo_merlin_nitori_brass_megaphone",
+      "speaker_card_id": "merlin_prismriver",
+      "dispatch_crew_ids": [
+        "merlin_prismriver",
+        "nitori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "传声试验：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "传声试验：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_mystia_satori_soothing_ballad",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "忘了词的歌",
+      "body": "米斯蒂娅在旧渡口忘了下半段歌词。觉从岸边老人的心里听到了结尾，轻轻替她唱完。",
+      "illustration_key": "evt_duo_mystia_satori_soothing_ballad",
+      "speaker_card_id": "mystia",
+      "dispatch_crew_ids": [
+        "mystia",
+        "satori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "忘了词的歌：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "忘了词的歌：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_rumia_sanae_shadow_puppets",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "影子里的神明",
+      "body": "早苗借露米娅的黑暗在白帆上演起神话。两个人只有四只手，帆上却多出一条蛇的影子。",
+      "illustration_key": "evt_duo_rumia_sanae_shadow_puppets",
+      "speaker_card_id": "rumia",
+      "dispatch_crew_ids": [
+        "rumia",
+        "sanae"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "影子里的神明：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "影子里的神明：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

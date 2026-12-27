@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "ship_star_nitori_compass_tinker",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "罗盘试验",
+      "body": "斯塔辨出远方的动静，荷取调试新罗盘。装置若要常挂在船边，还得经得住摇晃。",
+      "illustration_key": "evt_ship_star_nitori_compass_tinker",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "star_sapphire"}}, {"type": "crew_onboard", "params": {"card_id": "nitori"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好余件",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "检查装置线路",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "备好保险丝",
+          "effect_hint": "废料 -8；铜芯保险丝 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_emergency_item", "params": {"item_id": "copper_fuse", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_star_sakuya_silver_polish",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "银光",
+      "body": "斯塔在咲夜擦过的银器上看见点点亮光。两位顺便检查了舱里的金属扣件。",
+      "illustration_key": "evt_ship_star_sakuya_silver_polish",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "star_sapphire"}}, {"type": "crew_onboard", "params": {"card_id": "sakuya"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收旧扣件",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习快速检查",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修好固定扣",
+          "effect_hint": "废料 -6；今夜跳闸门槛 +16%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 16, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_sunny_koishi_sunbeam_nap",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "日光小睡",
+      "body": "桑尼把一束日光引到休息处，恋也不知何时在那儿坐下。休息时间结束前，两人把靠垫收回原位。",
+      "illustration_key": "evt_ship_sunny_koishi_sunbeam_nap",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "sunny_milk"}}, {"type": "crew_onboard", "params": {"card_id": "koishi"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起闲布",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "安排轮班",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "整修休息台",
+          "effect_hint": "废料 -12；船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_sunny_luna_star_chart_picnic",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 42,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "三妖精的星图",
+      "body": "桑尼、露娜、斯塔在甲板摊开纸图，各自负责一项观察。三只妖精一边吃点心一边商量值班位置。",
+      "illustration_key": "evt_ship_sunny_luna_star_chart_picnic",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "sunny_milk"}}, {"type": "crew_onboard", "params": {"card_id": "luna_child"}}, {"type": "crew_onboard", "params": {"card_id": "star_sapphire"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "整理旧纸",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "校对记录",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固观察台",
+          "effect_hint": "船体等级 T2；废料 -6；今夜修补耗时 -0.5 秒；今夜泵效 +12%",
+          "conditions": [{"type": "min_hull_tier", "params": {"tier": 2}}, {"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_sunny_marisa_mirror_beam",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "明亮的镜片",
+      "body": "桑尼把阳光引到魔理沙的镜片上，亮点沿着木板跳动。试验要在空处进行，还得把余件收好。",
+      "illustration_key": "evt_ship_sunny_marisa_mirror_beam",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "sunny_milk"}}, {"type": "crew_onboard", "params": {"card_id": "marisa"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收旧镜架",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "检查线路",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "备好保险丝",
+          "effect_hint": "废料 -10；铜芯保险丝 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_emergency_item", "params": {"item_id": "copper_fuse", "amount": 1}}]
+        }
+      ]
+    }
+  ]
+}

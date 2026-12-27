@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_chen_orin_dry_barrel_fish",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "怕水的鱼",
+      "body": "橙不肯下水，阿燐就把空桶滚到岸边。一条鱼自己跳了进去，接着又是一条，水下有什么在追它们。",
+      "illustration_key": "evt_duo_chen_orin_dry_barrel_fish",
+      "speaker_card_id": "chen",
+      "dispatch_crew_ids": [
+        "chen",
+        "orin"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "怕水的鱼：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "怕水的鱼：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_daiyousei_cirno_frozen_bucket",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "一桶海底",
+      "body": "琪露诺把取样的水桶冻了个透。大妖精举起冰块对着光看，细沙清清楚楚分了三层。",
+      "illustration_key": "evt_duo_daiyousei_cirno_frozen_bucket",
+      "speaker_card_id": "daiyousei",
+      "dispatch_crew_ids": [
+        "daiyousei",
+        "cirno"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "一桶海底：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "一桶海底：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_larva_koishi_butterfly_chase",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "追谁的蝶",
+      "body": "拉尔瓦追着一只蝶飞过浮岛，恋却一直往回走。等她停下，满岛的蝶都落在她帽子上。",
+      "illustration_key": "evt_duo_larva_koishi_butterfly_chase",
+      "speaker_card_id": "eternity_larva",
+      "dispatch_crew_ids": [
+        "eternity_larva",
+        "koishi"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "追谁的蝶：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "追谁的蝶：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_letty_okuu_snow_sun",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "雪中的火口",
+      "body": "蕾蒂用雪盖住冒烟的石岸，空一脚踩出了热泉。两人沿着雪化得最快的地方找到了泉眼。",
+      "illustration_key": "evt_duo_letty_okuu_snow_sun",
+      "speaker_card_id": "letty_whiterock",
+      "dispatch_crew_ids": [
+        "letty_whiterock",
+        "utsuho"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "雪中的火口：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "雪中的火口：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lily_sanae_spring_blessing",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "迟到的春天",
+      "body": "莉莉白在荒岛上喊了三遍春天来了。早苗刚举起御币，石缝里便钻出一朵小花，她悄悄把手放下。",
+      "illustration_key": "evt_duo_lily_sanae_spring_blessing",
+      "speaker_card_id": "lily_white",
+      "dispatch_crew_ids": [
+        "lily_white",
+        "sanae"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "迟到的春天：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "迟到的春天：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

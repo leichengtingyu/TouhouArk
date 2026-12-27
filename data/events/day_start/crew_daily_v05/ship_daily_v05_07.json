@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "ship_letty_koakuma_book_drying",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "晾干的书",
+      "body": "蕾蒂让舱里降温，小恶魔赶忙把受潮的书摊开。冷气必须避开书柜，才不会结出新的水珠。",
+      "illustration_key": "evt_ship_letty_koakuma_book_drying",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "letty_whiterock"}}, {"type": "crew_onboard", "params": {"card_id": "koakuma"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起废书套",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "疏通水道",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "备好暖炉",
+          "effect_hint": "废料 -10；回暖炭火盆 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_emergency_item", "params": {"item_id": "thaw_brazier", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_letty_murasa_iceberg_lookout",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "冰山观察",
+      "body": "蕾蒂与村纱在船头查看远处的浮冰。她们约好分两班观察，免得近处的冰块被漏过。",
+      "illustration_key": "evt_ship_letty_murasa_iceberg_lookout",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "letty_whiterock"}}, {"type": "crew_onboard", "params": {"card_id": "murasa"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好旧望远架",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "寒潮前练习避冰",
+          "effect_hint": "今夜泵效 +12%",
+          "conditions": [{"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "准备暖炉",
+          "effect_hint": "废料 -12；回暖炭火盆 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "thaw_brazier", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_letty_patchouli_alice_winter_knitting",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "冬夜针线",
+      "body": "蕾蒂、帕秋莉、爱丽丝中的两位在船可织补厚衣，第三位若有空来访也能帮忙。温暖的手套要先送到最常在外值守的人手上。",
+      "illustration_key": "evt_ship_letty_patchouli_alice_winter_knitting",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "min_crew_onboard_from", "params": {"card_ids": ["letty_whiterock", "patchouli", "alice"], "min": 2}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "归拢余线",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "寒潮前安排保暖工作",
+          "effect_hint": "今夜泵效 +12%",
+          "conditions": [{"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "备好暖炉",
+          "effect_hint": "废料 -8；回暖炭火盆 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_emergency_item", "params": {"item_id": "thaw_brazier", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_letty_remilia_iced_wine",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "凉酒",
+      "body": "蕾蒂将酒放凉，蕾米满意地看着杯中清光。冷却得当，食仓也不必忙着搬来搬去。",
+      "illustration_key": "evt_ship_letty_remilia_iced_wine",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "letty_whiterock"}}, {"type": "crew_onboard", "params": {"card_id": "remilia"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好空瓶",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "整理储水槽",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "换好冷藏架",
+          "effect_hint": "废料 -8；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_letty_sanae_snow_frog",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "雪中青蛙",
+      "body": "早苗与蕾蒂在甲板边摆好一只雪做的青蛙。雪很好看，却不能让通道变得太滑。",
+      "illustration_key": "evt_ship_letty_sanae_snow_frog",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "letty_whiterock"}}, {"type": "crew_onboard", "params": {"card_id": "sanae"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起旧木盆",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "寒潮前清理冰面",
+          "effect_hint": "今夜泵效 +12%",
+          "conditions": [{"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "备好暖炉",
+          "effect_hint": "废料 -12；回暖炭火盆 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "thaw_brazier", "amount": 1}}]
+        }
+      ]
+    }
+  ]
+}

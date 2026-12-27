@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_merlin_orin_scrap_jazz",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "废铁的合奏",
+      "body": "阿燐推着一车废铁上岸，梅露兰跟着车轮声吹起号来。车底有块铜板总慢一拍，下面还夹着东西。",
+      "illustration_key": "evt_duo_merlin_orin_scrap_jazz",
+      "speaker_card_id": "merlin_prismriver",
+      "dispatch_crew_ids": [
+        "merlin_prismriver",
+        "orin"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "废铁的合奏：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "废铁的合奏：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_sunny_seija_upside_mirror",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "镜里的出口",
+      "body": "桑尼把光引进石洞，正邪把镜面翻转。出口的亮点落在脚底，她们这才看见地上的暗门。",
+      "illustration_key": "evt_duo_sunny_seija_upside_mirror",
+      "speaker_card_id": "sunny_milk",
+      "dispatch_crew_ids": [
+        "sunny_milk",
+        "seija"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "镜里的出口：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "镜里的出口：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_wriggle_tewi_pitfall_beetles",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "甲虫带路",
+      "body": "帝说林间小路绝对安全，莉格露放下甲虫试路。小家伙绕了七个弯，一次也没踩空。",
+      "illustration_key": "evt_duo_wriggle_tewi_pitfall_beetles",
+      "speaker_card_id": "wriggle",
+      "dispatch_crew_ids": [
+        "wriggle",
+        "tewi"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "甲虫带路：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "甲虫带路：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_chen_sakuya_fish_prep",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "鱼骨头的地图",
+      "body": "橙等着咲夜处理探海捞来的大鱼。鱼肉还没端上来，鱼骨倒先拼出了暗礁的形状。",
+      "illustration_key": "evt_duo_chen_sakuya_fish_prep",
+      "speaker_card_id": "chen",
+      "dispatch_crew_ids": [
+        "chen",
+        "sakuya"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "鱼骨头的地图：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "鱼骨头的地图：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_larva_sanae_pollen_miracle",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "金色的风",
+      "body": "早苗在海边求风，拉尔瓦轻轻扇动翅膀。金粉全落在同一处，那里有个向下吸气的洞口。",
+      "illustration_key": "evt_duo_larva_sanae_pollen_miracle",
+      "speaker_card_id": "eternity_larva",
+      "dispatch_crew_ids": [
+        "eternity_larva",
+        "sanae"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "金色的风：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "金色的风：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

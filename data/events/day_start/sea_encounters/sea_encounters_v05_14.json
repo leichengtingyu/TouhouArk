@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_larva_midsummer_bloom_island",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "盛夏花岛微光",
+      "body": "一片被海潮托起的浮花小岛蒸腾着暖香，爱塔妮缇·拉尔瓦在花丛间振翅打转，金粉洒在浪面上仿佛点亮了一盏盏浮灯。",
+      "illustration_key": "evt_sea_larva_midsummer_bloom_island",
+      "speaker_card_id": "eternity_larva",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "eternity_larva"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收集漂在岛缘的枯枝与旧桶",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "趁微风轻暖加速修补作业",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒着花粉呛咳搬走岛心硬木",
+          "effect_hint": "废料 +13，今夜泵效 -6%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": -0.06, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_letty_drift_ice_floe",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 35,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "孤冰顺潮而行",
+      "body": "厚实的白色浮冰载着蕾蒂缓缓滑过，她静静提醒我们寒流正在船底汇聚，若不提前给水泵留温，今夜怕是要结霜。",
+      "illustration_key": "evt_sea_letty_drift_ice_floe",
+      "speaker_card_id": "letty_whiterock",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "letty_whiterock"}}, {"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾走冰缘裹挟的可用木块",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "依她叮嘱提前擦净外泵水渍",
+          "effect_hint": "今夜泵效 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出料买下她带出的防冻炭火盆",
+          "effect_hint": "废料 -11，回暖炭火盆 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 11}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -11}}, {"type": "add_emergency_item", "params": {"item_id": "thaw_brazier", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_lily_spring_squall_horizon",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "春雷海面报讯",
+      "body": "远处乌云里滚过闷雷，莉莉白却迎着电闪兴奋地高喊“春天来啦！”，风里裹着细密春雨与微弱的静电气息。",
+      "illustration_key": "evt_sea_lily_spring_squall_horizon",
+      "speaker_card_id": "lily_white",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lily_white"}}, {"type": "forecast_has_chip", "params": {"chip_type": "periodic_power_surge"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起阵风卷来的浮板零件",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "趁她报讯提前压低电路负载",
+          "effect_hint": "今夜跳闸门槛 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒雨追收雷云下漂浮的金属箱",
+          "effect_hint": "废料 +15，今夜跳闸门槛 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 15}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -10, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_luna_silent_umbrella_raft",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 30,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "无声伞筏漂游",
+      "body": "露娜撑着雨伞坐在小筏中央，周遭原本咆哮的海浪声奇异地消失了，只剩她安静地晃着脚尖听雨滴敲打木板。",
+      "illustration_key": "evt_sea_luna_silent_umbrella_raft",
+      "speaker_card_id": "luna_child",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "luna_child"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "轻手轻脚收起筏旁漂浮的铜环",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "b",
+          "label": "在无声片刻专注调准排水阀",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "忍受闷耳静场拆下筏底旧铁",
+          "effect_hint": "废料 +12，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 12}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_lunasa_ghost_wreck_violin",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "沉船幽琴独奏",
+      "body": "残破沉船的龙骨露在幽绿灵潮之上，露娜萨独坐船首缓缓运弓，低沉琴音抚平了翻涌的鬼火气泡。",
+      "illustration_key": "evt_sea_lunasa_ghost_wreck_violin",
+      "speaker_card_id": "lunasa_prismriver",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "forecast_has_chip", "params": {"chip_type": "tide_draft_pressure"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "挑出沉船龙骨边松脱的硬木",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "伴着定音旋律减轻底舱压渗",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "花废料请她替我们镇压潮头",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    }
+  ]
+}

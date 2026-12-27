@@ -1,5 +1,5 @@
 extends Node
-## 第 25c 棒专项自检：80 张双人怪诞/夜间探查插图 × 80 张 dispatch_duo 事件卡 × 双人在船加权 × 冻结/字库零漂移。
+## 第 25c 棒专项自检：183 张双人怪诞/夜间探查插图 × 183 张 dispatch_duo 事件卡 × 双人在船加权 × 冻结/字库零漂移。
 
 const DUO_DIR: String = "res://assets/sprites/events/dispatch_duo"
 const FROZEN_SHA: Dictionary = {
@@ -15,10 +15,10 @@ const FROZEN_SHA: Dictionary = {
 	"data/events/salvage/touhou_satori.json": "94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310",
 }
 const FONT_SHA: Dictionary = {
-	"touhouark_kai_medium.ttf": "83373cc83978e0074ebc916c94ca2b8a76840f63cf39d38755c9e1268b5e0d63",
-	"touhouark_serif_regular.otf": "2b85426add557548488b57fcc9c71d4940d05f61bfda971fd992fd6c28c0adf2",
-	"touhouark_serif_semibold.otf": "1337d6948206d6cb655c95c0d5ecc9719418b85edbc332988c0a295951eeeb08",
-	"touhouark_serif_bold.otf": "98a76a383da5e5e98afa4b2b20f78bc270a7a873eb101423b4b62b791b301818",
+	"touhouark_kai_medium.ttf": "a0bcca945b6303c15ebf448499692642ecb8fec92b993eb923662bdd1904e8fc",
+	"touhouark_serif_regular.otf": "8fed10e29a8550ba3911d2037c3378e807531417b2b5c34805dd473cef596d8b",
+	"touhouark_serif_semibold.otf": "85d64139053788600e06e8fb9e6138e42c970c1b0c3440b029835a2d7da7c94e",
+	"touhouark_serif_bold.otf": "35ed48a1bf37bb7c99890e48a51bf03d02f4bc27130eb33b1aaf917f8d55fb29",
 }
 
 var _passed: int = 0
@@ -42,35 +42,30 @@ func _check(label: String, ok: bool) -> void:
 
 
 func _run() -> void:
-	# 1. 80 张 dispatch_duo PNG 全部存在、.import 完整且 ResourceLoader 可加载
-	var dir := DirAccess.open(DUO_DIR)
-	var png_files: Array[String] = []
-	var art_ok := dir != null
-	if dir != null:
-		dir.list_dir_begin()
-		var fn: String = dir.get_next()
-		while fn != "":
-			if not dir.current_is_dir() and fn.ends_with(".png"):
-				png_files.append(fn)
-				var full := DUO_DIR + "/" + fn
-				if not FileAccess.file_exists(full + ".import"):
-					printerr("MISSING IMPORT: ", full)
-					art_ok = false
-				var tex: Texture2D = ResourceLoader.load(full, "Texture2D") as Texture2D if ResourceLoader.exists(full) else null
-				if tex == null:
-					printerr("LOAD FAIL: ", full)
-					art_ok = false
-			fn = dir.get_next()
-		dir.list_dir_end()
-	_check("80 张 dispatch_duo PNG 存在、.import 完整且可加载", art_ok and png_files.size() == 80)
+	var files: Array[String] = []
+	EventModal._collect_image_files_recursive(DUO_DIR, "", files)
+	var art_ok := true
+	var paths := {}
+	for rel in files:
+		var full := DUO_DIR + "/" + rel
+		var key := rel.get_file().get_basename()
+		if rel.get_extension().to_lower() not in ["png", "webp"] or paths.has(key):
+			art_ok = false
+		paths[key] = full
+		if not FileAccess.file_exists(full + ".import") or not (ResourceLoader.load(full) is Texture2D):
+			printerr("Invalid texture: ", full)
+			art_ok = false
+	_check("183 张探查 PNG/WebP 递归加载", art_ok and paths.size() == 183)
+	var roster := CrewCardRegistry.new()
+	_check("船员表加载", roster.load_from_file())
 
 	# 2. art_manifest sprites=163 且 event_illustrations=301
 	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
-	_check("art_manifest.json sprites=247 且 event_illustrations=315",
+	_check("art_manifest.json sprites=247 且 event_illustrations=658",
 		(manifest.get("sprites", {}) as Dictionary).size() == 247
-		and (manifest.get("event_illustrations", {}) as Dictionary).size() == 315)
+		and (manifest.get("event_illustrations", {}) as Dictionary).size() == 658)
 
-	# 3. 80 张双人探查卡全部加载、无重名、不泄漏进 day_start / salvage
+	# 3. 183 张双人探查卡全部加载、无重名、不泄漏进 day_start / salvage
 	var ev_reg := EventCardRegistry.new()
 	ev_reg.load_from_file()
 	var duo_cards: Array[Dictionary] = ev_reg.get_cards_by_pool(&"dispatch_duo")
@@ -78,7 +73,7 @@ func _run() -> void:
 	add_child(modal)
 	modal.setup()
 	var seen_keys := {}
-	var cards_ok := duo_cards.size() == 80 and ev_reg.get_last_load_errors().is_empty()
+	var cards_ok := duo_cards.size() == 183 and ev_reg.get_last_load_errors().is_empty()
 	for card: Dictionary in duo_cards:
 		var ikey := str(card.get("illustration_key", ""))
 		var ipath := modal.get_illustration_path(ikey)
@@ -87,14 +82,19 @@ func _run() -> void:
 			cards_ok = false
 		seen_keys[ikey] = true
 		var dci: Array = card.get("dispatch_crew_ids", []) as Array
-		if dci.size() != 2:
+		if dci.size() < 2 or paths.get(ikey) != ipath:
 			cards_ok = false
+		var members := {}
+		for member in dci:
+			if members.has(member) or roster.get_card(StringName(member)).is_empty():
+				cards_ok = false
+			members[member] = true
 	var leaked_day_start := false
 	for pool_name: StringName in [&"day_start", &"salvage"]:
 		for card: Dictionary in ev_reg.get_cards_by_pool(pool_name):
 			if not (card.get("dispatch_crew_ids", []) as Array).is_empty():
 				leaked_day_start = true
-	_check("80 张双人探查卡全部加载、无重名、插图有效且未泄漏进 day_start/salvage", cards_ok and not leaked_day_start)
+	_check("183 张双人探查卡全部加载、无重名、插图有效且未泄漏进 day_start/salvage", cards_ok and not leaked_day_start)
 	modal.queue_free()
 
 	# 4. 实机沙盒检验：派遣主角命中对应双人卡，且双人同船权重严格高于单人在船
@@ -166,7 +166,7 @@ func _run() -> void:
 				printerr("FONT MISSING: ", fn, " ch=", char(cp))
 				font_ok = false
 				break
-	_check("4 套字库（2772 码点）对全部 80 张双人探查文案 FontFile.has_char 零缺字", font_ok)
+	_check("4 套字库（2839 码点）对全部 183 张双人探查文案 FontFile.has_char 零缺字", font_ok)
 
 	print("BATON25C SUMMARY: passed=%d failed=%d" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)

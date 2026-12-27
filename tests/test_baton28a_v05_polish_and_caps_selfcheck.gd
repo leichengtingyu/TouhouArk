@@ -26,10 +26,10 @@ const FROZEN_SHA: Dictionary = {
 }
 
 const FONT_SHA: Dictionary = {
-	"assets/fonts/touhouark_kai_medium.ttf": "83373cc83978e0074ebc916c94ca2b8a76840f63cf39d38755c9e1268b5e0d63",
-	"assets/fonts/touhouark_serif_bold.otf": "98a76a383da5e5e98afa4b2b20f78bc270a7a873eb101423b4b62b791b301818",
-	"assets/fonts/touhouark_serif_regular.otf": "2b85426add557548488b57fcc9c71d4940d05f61bfda971fd992fd6c28c0adf2",
-	"assets/fonts/touhouark_serif_semibold.otf": "1337d6948206d6cb655c95c0d5ecc9719418b85edbc332988c0a295951eeeb08",
+	"assets/fonts/touhouark_kai_medium.ttf": "a0bcca945b6303c15ebf448499692642ecb8fec92b993eb923662bdd1904e8fc",
+	"assets/fonts/touhouark_serif_bold.otf": "35ed48a1bf37bb7c99890e48a51bf03d02f4bc27130eb33b1aaf917f8d55fb29",
+	"assets/fonts/touhouark_serif_regular.otf": "8fed10e29a8550ba3911d2037c3378e807531417b2b5c34805dd473cef596d8b",
+	"assets/fonts/touhouark_serif_semibold.otf": "85d64139053788600e06e8fb9e6138e42c970c1b0c3440b029835a2d7da7c94e",
 }
 
 var _passed: int = 0
@@ -427,13 +427,13 @@ func _test_redlines() -> void:
 	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
 	var sp_cnt: int = (manifest.get("sprites", {}) as Dictionary).size()
 	var ill_cnt: int = (manifest.get("event_illustrations", {}) as Dictionary).size()
-	_check("R3: art_manifest.json 升级为 sprites=247, event_illustrations=315（实际 %d/%d）" % [sp_cnt, ill_cnt],
-		sp_cnt == 247 and ill_cnt == 315)
+	_check("R3: art_manifest.json 升级为 sprites=247, event_illustrations=658（实际 %d/%d）" % [sp_cnt, ill_cnt],
+		sp_cnt == 247 and ill_cnt == 658)
 
 	var load_res: Dictionary = CardLoader.load_card_entries("res://data/events")
 	var files_cnt: int = (load_res.get("files_loaded", []) as Array).size()
 	var cards_cnt: int = (load_res.get("cards", []) as Array).size()
-	_check("R4: data/events/ 升级为 232 文件 / 333 卡（实际 %d/%d）" % [files_cnt, cards_cnt],
-		files_cnt == 232 and cards_cnt == 333)
+	_check("R4: data/events/ 升级为 302 文件 / 676 卡（实际 %d/%d）" % [files_cnt, cards_cnt],
+		files_cnt == 302 and cards_cnt == 676)
 
 	_check("R5: SaveManager.SCHEMA_VERSION 维持为 1", SaveManagerScript.SCHEMA_VERSION == 1)

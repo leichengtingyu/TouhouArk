@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_lily_meiling_spring_stretch",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "伸手可及",
+      "body": "美铃在断桥前伸展双臂，莉莉白以为她在迎春。直到桥下伸出一只手，她才知道有人等着救。",
+      "illustration_key": "evt_duo_lily_meiling_spring_stretch",
+      "speaker_card_id": "lily_white",
+      "dispatch_crew_ids": [
+        "lily_white",
+        "meiling"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "伸手可及：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "伸手可及：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_luna_alice_quiet_sewing",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "静静补帆",
+      "body": "露娜消去针线声，爱丽丝让人偶在海兽背上补好破帆。最后一针落下，海兽翻了个身。",
+      "illustration_key": "evt_duo_luna_alice_quiet_sewing",
+      "speaker_card_id": "luna_child",
+      "dispatch_crew_ids": [
+        "luna_child",
+        "alice"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "静静补帆：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "静静补帆：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lunasa_murasa_foghorn_duet",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "雾中应答",
+      "body": "村纱吹响雾号，露娜萨用琴声接住尾音。第三声从左边传来，失散的小艇还在移动。",
+      "illustration_key": "evt_duo_lunasa_murasa_foghorn_duet",
+      "speaker_card_id": "lunasa_prismriver",
+      "dispatch_crew_ids": [
+        "lunasa_prismriver",
+        "murasa"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "雾中应答：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "雾中应答：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lyrica_orin_scrap_percussion",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "空箱的音色",
+      "body": "莉莉卡敲过打捞来的铁箱，阿燐只挑最响的搬。最后一只闷声不响，打开却装满了铜钱。",
+      "illustration_key": "evt_duo_lyrica_orin_scrap_percussion",
+      "speaker_card_id": "lyrica_prismriver",
+      "dispatch_crew_ids": [
+        "lyrica_prismriver",
+        "orin"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "空箱的音色：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "空箱的音色：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_mystia_flandre_midnight_song",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "白昼的夜曲",
+      "body": "芙兰想听一支只有夜里才唱的歌。米斯蒂娅刚在洞口唱出第一句，倒挂的蝙蝠便齐齐让开了路。",
+      "illustration_key": "evt_duo_mystia_flandre_midnight_song",
+      "speaker_card_id": "mystia",
+      "dispatch_crew_ids": [
+        "mystia",
+        "flandre"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "白昼的夜曲：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "白昼的夜曲：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

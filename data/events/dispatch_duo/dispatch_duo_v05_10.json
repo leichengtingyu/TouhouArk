@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_letty_patchouli_cool_tea",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "冰茶看潮",
+      "body": "帕秋莉把茶杯放在岸边测潮，蕾蒂替她添了块冰。茶已经凉透，冰却一直往海的方向偏。",
+      "illustration_key": "evt_duo_letty_patchouli_cool_tea",
+      "speaker_card_id": "letty_whiterock",
+      "dispatch_crew_ids": [
+        "letty_whiterock",
+        "patchouli"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "冰茶看潮：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "冰茶看潮：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lily_flandre_flower_crown",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "给石像的花冠",
+      "body": "莉莉白给荒岛石像编了花冠，芙兰小心地压住花环。石像低下头，露出背后的锁孔。",
+      "illustration_key": "evt_duo_lily_flandre_flower_crown",
+      "speaker_card_id": "lily_white",
+      "dispatch_crew_ids": [
+        "lily_white",
+        "flandre"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "给石像的花冠：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "给石像的花冠：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_luna_tewi_pitfall_trip",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "听不见的陷阱",
+      "body": "帝在探路小道上挖好陷阱，露娜顺手消去了脚步声。帝回身找人，自己先踩了进去。",
+      "illustration_key": "evt_duo_luna_tewi_pitfall_trip",
+      "speaker_card_id": "luna_child",
+      "dispatch_crew_ids": [
+        "luna_child",
+        "tewi"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "听不见的陷阱：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "听不见的陷阱：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lunasa_lyrica_secret_duet",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "隔水的二重奏",
+      "body": "露娜萨在岸边拉出前半段，莉莉卡隔水接上后半段。水下那座旧剧场终于打开了门。",
+      "illustration_key": "evt_duo_lunasa_lyrica_secret_duet",
+      "speaker_card_id": "lunasa_prismriver",
+      "dispatch_crew_ids": [
+        "lunasa_prismriver",
+        "lyrica_prismriver"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "隔水的二重奏：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "隔水的二重奏：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_mystia_youmu_sashimi_showdown",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "一刀两吃",
+      "body": "米斯蒂娅要把刚捞的鱼拿去烤，妖梦想先切片看看。刀尖碰到硬物，鱼腹里藏着一粒小珠。",
+      "illustration_key": "evt_duo_mystia_youmu_sashimi_showdown",
+      "speaker_card_id": "mystia",
+      "dispatch_crew_ids": [
+        "mystia",
+        "youmu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "一刀两吃：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "一刀两吃：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

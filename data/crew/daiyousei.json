@@ -45,5 +45,5 @@
     }
   ],
   "playable_captain": true,
-  "sprite_default_facing": "right"
+  "sprite_default_facing": "left"
 }

@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "ship_lunasa_murasa_anchor_shanty",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "起锚歌",
+      "body": "露娜萨拉出沉稳的音，村纱跟着拍子清点锚绳。船务的号子从此有了清楚的节拍。",
+      "illustration_key": "evt_ship_lunasa_murasa_anchor_shanty",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "crew_onboard", "params": {"card_id": "murasa"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起短锚绳",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习起锚",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固锚架",
+          "effect_hint": "废料 -8；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_lunasa_patchouli_lullaby",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "安眠曲",
+      "body": "露娜萨为帕秋莉演奏轻柔的曲子，帕秋莉把书桌旁的值班记录放好。晚上总要有人精神十足。",
+      "illustration_key": "evt_ship_lunasa_patchouli_lullaby",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "crew_onboard", "params": {"card_id": "patchouli"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "整理旧谱",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "安排轮休",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "整修书桌",
+          "effect_hint": "废料 -8；今夜跳闸门槛 +16%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 16, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_lunasa_youmu_blade_tuning",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "刀和琴",
+      "body": "露娜萨与妖梦听着金属的轻响，辨认刀具与琴弦是否松动。手感和耳朵都有用。",
+      "illustration_key": "evt_ship_lunasa_youmu_blade_tuning",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "crew_onboard", "params": {"card_id": "youmu"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收旧金属",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习快速检查",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修好工具架",
+          "effect_hint": "废料 -8；船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_lyrica_nitori_synth_gears",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "齿轮小曲",
+      "body": "莉莉卡和荷取把轮转的声音配成小曲。要让乐声匀称，先得把松动的齿轮找出来。",
+      "illustration_key": "evt_ship_lyrica_nitori_synth_gears",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lyrica_prismriver"}}, {"type": "crew_onboard", "params": {"card_id": "nitori"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "归拢余件",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "检查供电",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "准备保险丝",
+          "effect_hint": "废料 -10；铜芯保险丝 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_emergency_item", "params": {"item_id": "copper_fuse", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "ship_lyrica_seija_upside_down_keys",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "倒置琴键",
+      "body": "正邪把莉莉卡的琴弄出了反常的音阶。两位忙着还原次序，也顺便清点舱内的工具。",
+      "illustration_key": "evt_ship_lyrica_seija_upside_down_keys",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "lyrica_prismriver"}}, {"type": "crew_onboard", "params": {"card_id": "seija"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "整理散件",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "练习快速归位",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "重做固定架",
+          "effect_hint": "废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

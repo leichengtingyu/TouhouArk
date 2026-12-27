@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_group_six_heroines_radial_raft",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "六杰星环浮筏",
+      "body": "浪涌四起的海面上，灵梦、魔理沙、咲夜、妖梦、早苗与铃仙头枕船灯排成圆阵，仰望同一片无垠星空等待下一阵潮风。",
+      "illustration_key": "evt_sea_group_six_heroines_radial_raft",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "sakuya"}}, {"type": "crew_not_onboard", "params": {"card_id": "youmu"}}, {"type": "crew_not_onboard", "params": {"card_id": "sanae"}}, {"type": "crew_not_onboard", "params": {"card_id": "marisa"}}, {"type": "crew_not_onboard", "params": {"card_id": "reimu"}}, {"type": "crew_not_onboard", "params": {"card_id": "reisen"}}, {"type": "voyage_mode", "params": {"mode": "endless"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "默默拾起圆筏外漂着的补件",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "b",
+          "label": "依六人守夜队形整编甲板",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "以满舱废料换六杰齐护船体",
+          "effect_hint": "废料 -16，船体 +1，今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 16}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -16}}, {"type": "modify_hull", "params": {"delta": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_winter_spring_tug",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 37,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "冬春浪线拉锯战",
+      "body": "海面左右骤分成截然不同的两季：蕾蒂与琪露诺挥卷霜雪，莉莉白与拉尔瓦播洒樱花，寒暖空气猛撞出凛冽冷雾。",
+      "illustration_key": "evt_sea_group_winter_spring_tug",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "letty_whiterock"}}, {"type": "crew_not_onboard", "params": {"card_id": "cirno"}}, {"type": "crew_not_onboard", "params": {"card_id": "lily_white"}}, {"type": "crew_not_onboard", "params": {"card_id": "eternity_larva"}}, {"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡取分界浪线上凝结的浮木",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "趁冷风尚未入舱提前加固泵阀",
+          "effect_hint": "今夜泵效 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "备料购置回暖炭火盆以防冻停",
+          "effect_hint": "废料 -11，回暖炭火盆 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 11}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -11}}, {"type": "add_emergency_item", "params": {"item_id": "thaw_brazier", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_flandre_prism_sea",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "七彩棱镜海",
+      "body": "芙兰朵露悬浮在浪尖晃动水晶羽翼，海面随之折射出七道绚丽光带，她好奇地歪头问我们想不想一起玩个游戏。",
+      "illustration_key": "evt_sea_solo_flandre_prism_sea",
+      "speaker_card_id": "flandre",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "flandre"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡起光带边滚过的彩晶碎料",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "请她别碰船体改照亮维修区",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒着震荡风险拾取散落零件",
+          "effect_hint": "废料 +14，今夜进水速率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.1, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_marisa_comet_skim",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "彗星掠海面",
+      "body": "一道耀眼彗尾贴着浪峰呼啸而过，魔理沙压低帽檐在船侧急转，甩出一句“前面沉货归我，碎板算你们的！”",
+      "illustration_key": "evt_sea_solo_marisa_comet_skim",
+      "speaker_card_id": "marisa",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "marisa"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "顺手捞走她溅起来的木板",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借彗尾微光照稳今夜跳闸线",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "加速追上她瓜分高价漂浮货",
+          "effect_hint": "废料 +13，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_patchouli_grimoire_raft",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 30,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "魔导筏静读",
+      "body": "帕秋莉盘坐在浮木筏上翻阅厚卷，海风吹不动她周身的静谧结界，只在水面划出一圈整齐的涟漪。",
+      "illustration_key": "evt_sea_solo_patchouli_grimoire_raft",
+      "speaker_card_id": "patchouli",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "patchouli"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾走筏旁淘汰的装订铜扣",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "b",
+          "label": "照她所念的避水字诀校准水泵",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "花废料请她补写一张稳压符录",
+          "effect_hint": "废料 -10，今夜跳闸门槛 +12%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 12, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

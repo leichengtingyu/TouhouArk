@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_letty_orin_ice_sled",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "冰车下坡",
+      "body": "蕾蒂替阿燐冻出一条运货的冰道。小车走得实在太快，阿燐只好跑到前面亲自当车头。",
+      "illustration_key": "evt_duo_letty_orin_ice_sled",
+      "speaker_card_id": "letty_whiterock",
+      "dispatch_crew_ids": [
+        "letty_whiterock",
+        "orin"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "冰车下坡：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "冰车下坡：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lily_cirno_snowball_petals",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "春天的雪球",
+      "body": "琪露诺朝岸边扔出探路的雪球，莉莉白随后撒出花瓣。花瓣停在空中，前面有一层看不见的墙。",
+      "illustration_key": "evt_duo_lily_cirno_snowball_petals",
+      "speaker_card_id": "lily_white",
+      "dispatch_crew_ids": [
+        "lily_white",
+        "cirno"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "春天的雪球：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "春天的雪球：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_lunasa_reimu_calm_tea",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "茶凉之前",
+      "body": "灵梦在废社前泡了壶茶，露娜萨只拉一支短曲。最后一声落下，供桌上的空杯竟满了。",
+      "illustration_key": "evt_duo_lunasa_reimu_calm_tea",
+      "speaker_card_id": "lunasa_prismriver",
+      "dispatch_crew_ids": [
+        "lunasa_prismriver",
+        "reimu"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "茶凉之前：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "茶凉之前：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_merlin_satori_too_loud_mind",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "心里的小号",
+      "body": "觉请梅露兰在侦察时别出声。她乖乖放下小号，觉却捂住了耳朵，心里也请小声一点。",
+      "illustration_key": "evt_duo_merlin_satori_too_loud_mind",
+      "speaker_card_id": "merlin_prismriver",
+      "dispatch_crew_ids": [
+        "merlin_prismriver",
+        "satori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "心里的小号：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "心里的小号：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_mystia_marisa_mushroom_grill",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "烤蘑菇的烟",
+      "body": "魔理沙坚持新采的蘑菇能吃，米斯蒂娅先切一小片试火。紫烟升起，两人很有默契地盖上了锅。",
+      "illustration_key": "evt_duo_mystia_marisa_mushroom_grill",
+      "speaker_card_id": "mystia",
+      "dispatch_crew_ids": [
+        "mystia",
+        "marisa"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "烤蘑菇的烟：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "烤蘑菇的烟：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_enc_larva_sunbeam_wave",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 30,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "蝶翼迎浪闪光",
+      "body": "高浪如墙卷起，拉尔瓦却扑闪着宽大彩翼冲进逆光水雾，洒下满天闪粉，把凶险的浪头衬成了灿烂的舞台。",
+      "illustration_key": "evt_enc_larva_sunbeam_wave",
+      "speaker_card_id": "eternity_larva",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "eternity_larva"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起浪退后搁浅的小木块",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "趁视野转亮赶紧校好水泵",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顶着浪花抢收水里的铜扣箱",
+          "effect_hint": "废料 +13，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_letty_ice_floe",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "团子蕾蒂冰盘",
+      "body": "圆滚滚的蕾蒂抱着温茶杯窝在一块碟形浮冰上慢慢打转，仿佛海上的白雪团子，见我们驶近便眯眼打了个冷颤。",
+      "illustration_key": "evt_enc_letty_ice_floe",
+      "speaker_card_id": "letty_whiterock",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "letty_whiterock"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞走冰盘边缘卡住的旧船板",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "趁寒潮来前提前清理外泵",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "用废料换她分享暖茶防寒法",
+          "effect_hint": "废料 -10，今夜泵效 +12%，今夜进水速率 -6%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.06, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_lily_larva_petal_island",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "花瓣蝶屿相遇",
+      "body": "两只娇小的春之精与蝶精在飘满落花的浮岛上打滚嬉闹，一圈圈花瓣顺着洋流铺到我们船舷边，香气清甜。",
+      "illustration_key": "evt_enc_lily_larva_petal_island",
+      "speaker_card_id": "lily_white",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lily_white"}}, {"type": "crew_not_onboard", "params": {"card_id": "eternity_larva"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡取花岛漂散的轻质木条",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借好心情提升今夜排水节拍",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒雨靠岛收集沉下的厚木",
+          "effect_hint": "废料 +13，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_lily_sakura_squall",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "樱吹雪雷暴船",
+      "body": "电光与樱瓣在骤雨中漫天狂舞，莉莉白张开双臂在迷你小艇里转圈欢呼，闪电噼啪打在远海激起一柱白烟。",
+      "illustration_key": "evt_enc_lily_sakura_squall",
+      "speaker_card_id": "lily_white",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lily_white"}}, {"type": "forecast_has_chip", "params": {"chip_type": "periodic_power_surge"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起雷雨冲松的木箱碎片",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "提前拉低今夜电闸敏感度",
+          "effect_hint": "今夜跳闸门槛 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出料请她替船头稳住电流",
+          "effect_hint": "废料 -10，今夜跳闸门槛 +12%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 12, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_luna_crescent_skiff",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 30,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "新月弯舟独坐",
+      "body": "一弯月牙形的小木舟安静停泊在星海中，露娜窝在弯钩里抱着膝盖打盹，连周围的海鸥都自觉收住了啼声。",
+      "illustration_key": "evt_enc_luna_crescent_skiff",
+      "speaker_card_id": "luna_child",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "luna_child"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "轻悄悄收走船侧漂着的木塞",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "b",
+          "label": "趁夜色宁静细查一遍电路线",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "多捞几块月影下的旧铁块",
+          "effect_hint": "废料 +12，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 12}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

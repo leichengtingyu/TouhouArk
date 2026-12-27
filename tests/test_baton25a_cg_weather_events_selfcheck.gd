@@ -97,9 +97,9 @@ func _run() -> void:
 
 	# 2. art_manifest 163 精灵硬契约保持不变，event_illustrations = 221
 	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
-	_check("art_manifest.json sprites=247 且 event_illustrations=315",
+	_check("art_manifest.json sprites=247 且 event_illustrations=658",
 		(manifest.get("sprites", {}) as Dictionary).size() == 247
-		and (manifest.get("event_illustrations", {}) as Dictionary).size() == 315)
+		and (manifest.get("event_illustrations", {}) as Dictionary).size() == 658)
 
 	# 3. 冻结文件 SHA 零漂移
 	var sha_ok := true

@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_enc_remilia_okuu_eclipse_sea",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 39,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "日蚀绯曜海",
+      "body": "白昼海面陡然暗如暮色，一轮黑日边缘燃着绯红光环。蕾米莉亚撑伞昂首，阿空张翼举火，仿佛两轮主宰天幕的星辰。",
+      "illustration_key": "evt_enc_remilia_okuu_eclipse_sea",
+      "speaker_card_id": "remilia",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "remilia"}}, {"type": "crew_not_onboard", "params": {"card_id": "utsuho"}}, {"type": "voyage_mode", "params": {"mode": "endless"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起日蚀余晖下露出的金属块",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "趁暗潮平歇全力检修水泵线",
+          "effect_hint": "今夜泵效 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "献上厚重备料换取一颗奉纳玉",
+          "effect_hint": "废料 -24，奉纳玉 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 24}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -24}}, {"type": "add_spirit_jade", "params": {"amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_remilia_sakuya_crimson_barge",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "Q版绯红短舫",
+      "body": "一只涂着深红漆的小画舫轻轻靠拢，蕾米莉亚抱着茶杯命令咲夜把茶点端稳，咲夜微笑着将所有溅水悄然收拢进碗里。",
+      "illustration_key": "evt_enc_remilia_sakuya_crimson_barge",
+      "speaker_card_id": "remilia",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "remilia"}}, {"type": "crew_not_onboard", "params": {"card_id": "sakuya"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收下画舫退下来的铜制杯托",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "效仿咲夜利落的动作提升修补",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "花废料请女仆长顺便补牢船板",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_rumia_fog_buoy",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "迷雾浮标捉迷藏",
+      "body": "厚雾把浮标裹得只剩一点红灯，露米娅晃着胳膊绕灯打转，嘴里念叨着“这样就看不见我啦”，却差点撞上我们的船头。",
+      "illustration_key": "evt_enc_rumia_fog_buoy",
+      "speaker_card_id": "rumia",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "rumia"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起浮标旁漂着的旧木板",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "借红灯定准方向减少今夜进水",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "在浓雾里摸索拖回沉重货袋",
+          "effect_hint": "废料 +14，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_rumia_mystia_wriggle_night_buoy",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "夜雾浮灯三小只",
+      "body": "漆黑海浪上一只圆灯浮标亮得暖融融的，露米娅抱着灯杆，米斯蒂娅唱歌哄浪，莉格露放飞小萤火围成一个亮晶晶的圈。",
+      "illustration_key": "evt_enc_rumia_mystia_wriggle_night_buoy",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "rumia"}}, {"type": "crew_not_onboard", "params": {"card_id": "mystia"}}, {"type": "crew_not_onboard", "params": {"card_id": "wriggle"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡起灯圈外飘来的旧铁环",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "在暖灯下细细校好排水闸口",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒暗浪多拖回一口浮灯补给箱",
+          "effect_hint": "废料 +14，今夜跳闸门槛 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_sakuya_youmu_silver_mist",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "银雾双刃擦舷",
+      "body": "银白水雾中突然闪过飞刀与长剑的寒光，咲夜与妖梦背靠背站在小筏上劈开迎面暗雾，落水声干净得像切开豆腐。",
+      "illustration_key": "evt_enc_sakuya_youmu_silver_mist",
+      "speaker_card_id": "sakuya",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "sakuya"}}, {"type": "crew_not_onboard", "params": {"card_id": "youmu"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起水花溅上船来的碎木",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "依着清亮视野压低今夜修补时耗",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "借着双人护卫趁雾打捞厚铁",
+          "effect_hint": "废料 +15，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 15}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

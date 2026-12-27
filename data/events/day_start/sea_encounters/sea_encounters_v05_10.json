@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_solo_reimu_drifting_torii",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "漂流鸟居影",
+      "body": "一座褪色朱漆鸟居随浪起伏，博丽灵梦倚在横木上托腮发呆，见我们靠拢才懒洋洋地伸出手问要不要添点香火。",
+      "illustration_key": "evt_sea_solo_reimu_drifting_torii",
+      "speaker_card_id": "reimu",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reimu"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡起鸟居基座缠住的旧木",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "添柱淡香换她护住今夜船底",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "重金捐献换取一枚镇浪御守符",
+          "effect_hint": "废料 -13，镇浪御守符 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 13}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -13}}, {"type": "add_emergency_item", "params": {"item_id": "wave_ward_talisman", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_reisen_lunar_mirage",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "月雾海市影",
+      "body": "双层海面像镜子般重叠，铃仙独坐舟头调校红瞳视线，提醒我们前面漂着的货物有一半只是月光折射的虚影。",
+      "illustration_key": "evt_sea_solo_reisen_lunar_mirage",
+      "speaker_card_id": "reisen",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reisen"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "避开虚影稳稳捞起实木",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "依她指引提前排空误判积水",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "付料买下她的防迷药箱",
+          "effect_hint": "废料 -12，今夜泵效 +12%，今夜跳闸门槛 +10%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.12, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_remilia_crimson_parasol",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "绯伞映晚潮",
+      "body": "蕾米莉亚撑着蕾丝阳伞立在红光浪尖，宛如把整个洋馆搬到了海上，她微微扬眉表示允许我们借着她的威严稳过今晚。",
+      "illustration_key": "evt_sea_solo_remilia_crimson_parasol",
+      "speaker_card_id": "remilia",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "remilia"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "接住阳伞边飘落的旧装饰扣",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "借着绯红余威稳住船上人心",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料奉上茶点请她出手护壳",
+          "effect_hint": "废料 -15，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 15}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -15}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_sakuya_frozen_wave",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "凝时冰浪壁",
+      "body": "寒潮骤至，一道将扑上甲板的冰浪竟在半空骤然凝固，咲夜收起怀表从浪壁后走出，顺手掸去袖口银霜。",
+      "illustration_key": "evt_sea_solo_sakuya_frozen_wave",
+      "speaker_card_id": "sakuya",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "sakuya"}}, {"type": "forecast_has_chip", "params": {"chip_type": "cold_deck_slip"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "敲下浪壁旁封存的可用木片",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "趁时停余韵理顺全船排水路",
+          "effect_hint": "今夜泵效 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料请她帮忙封补冷裂船壳",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_sanae_parting_sea",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "劈海祝词风",
+      "body": "狂浪在东风谷早苗面前整齐向两侧分开，露出一线银亮沙底，她兴奋地挥舞御币问我们需不需要顺便借道过去。",
+      "illustration_key": "evt_sea_solo_sanae_parting_sea",
+      "speaker_card_id": "sanae",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "sanae"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起水底暂露的沉船碎铁",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "沿顺风水道调整今夜航速泵效",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "趁海床显露冒险抢捞重物",
+          "effect_hint": "废料 +15，今夜进水速率 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 15}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.1, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

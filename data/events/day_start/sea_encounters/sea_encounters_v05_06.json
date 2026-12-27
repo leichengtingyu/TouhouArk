@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_group_blade_guards_sparring",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 37,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "刀剑拳脚水上阵",
+      "body": "浪脊上寒光连闪，妖梦的楼观剑、咲夜的银飞刀与美铃的掌风交错切磋，连溅起的浪花都被削成整齐的薄幕。",
+      "illustration_key": "evt_sea_group_blade_guards_sparring",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "youmu"}}, {"type": "crew_not_onboard", "params": {"card_id": "sakuya"}}, {"type": "crew_not_onboard", "params": {"card_id": "meiling"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起被斩落水面的旧木楔",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "学习她们俐落的抢修动作",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料请三人出手修补船体裂口",
+          "effect_hint": "废料 -15，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 15}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -15}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_chaos_pranksters_flip",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 36,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "捣蛋三人翻船局",
+      "body": "正邪把木筏一掌掀斜，因幡帝趁势抛出胡萝卜饵，恋则悬浮在半空咯咯直笑。三人凑在一块儿，连浪花都不敢走直线。",
+      "illustration_key": "evt_sea_group_chaos_pranksters_flip",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "seija"}}, {"type": "crew_not_onboard", "params": {"card_id": "tewi"}}, {"type": "crew_not_onboard", "params": {"card_id": "koishi"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "趁筏子晃荡捡走滑落的小件",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "提前绑紧绳索降低今夜进水",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "与她们豪赌翻浪结果赢取厚利",
+          "effect_hint": "废料 +16，今夜跳闸门槛 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 16}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -10, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_incident_resolvers_patrol",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 39,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "异变巡海三人组",
+      "body": "灵梦挥动信号旗压住浪头，魔理沙贴着海面低空掠过，早苗踩着水柱疾驰而来，三人仿佛正在围堵某场看不见的海上异变。",
+      "illustration_key": "evt_sea_group_incident_resolvers_patrol",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "reimu"}}, {"type": "crew_not_onboard", "params": {"card_id": "marisa"}}, {"type": "crew_not_onboard", "params": {"card_id": "sanae"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "接过顺风掷来的补给小袋",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "配合巡海队校稳电闸门槛",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "凑份子换取一枚镇浪御守符",
+          "effect_hint": "废料 -13，镇浪御守符 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 13}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -13}}, {"type": "add_emergency_item", "params": {"item_id": "wave_ward_talisman", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_magicians_floating_library",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 37,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "海上流动大书库",
+      "body": "载满厚重魔导书的木舟擦肩而过，帕秋莉泡茶翻页，爱丽丝派人偶搬运书匣，小恶魔抱着书塔摇摇晃晃，魔理沙正趁机顺走一册。",
+      "illustration_key": "evt_sea_group_magicians_floating_library",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "patchouli"}}, {"type": "crew_not_onboard", "params": {"card_id": "alice"}}, {"type": "crew_not_onboard", "params": {"card_id": "koakuma"}}, {"type": "crew_not_onboard", "params": {"card_id": "marisa"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "替她们挡住坠落的旧木书盒",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "借阅防水阵图以提升排水效率",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "出资购入书库储备的铜芯保险丝",
+          "effect_hint": "废料 -12，铜芯保险丝 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "copper_fuse", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_moon_trio_lunar_serenade",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "月影小夜三重奏",
+      "body": "满月沉在水心，露娜萨低拉琴弦，铃仙轻抚水面生出涟漪，露娜合掌收住杂音，整艘船仿佛驶入一首安静的银色乐章。",
+      "illustration_key": "evt_sea_group_moon_trio_lunar_serenade",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "reisen"}}, {"type": "crew_not_onboard", "params": {"card_id": "luna_child"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起飘来船边的浮木灯架",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "伴着安静旋律减缓今夜漏速",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顺水加码打捞沉眠月影箱",
+          "effect_hint": "废料 +13，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "dispatch_duo_alice_flandre_crystal_sewing",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "水晶的针脚",
+      "body": "爱丽丝试缝潜水人偶的外衣，芙兰伸手就要捏碎水晶。她只好把针递过去，教她先找最容易破的那一点。",
+      "illustration_key": "evt_duo_alice_flandre_crystal_sewing",
+      "speaker_card_id": "alice",
+      "dispatch_crew_ids": [
+        "alice",
+        "flandre"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "水晶的针脚：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "水晶的针脚：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_flandre_sakuya_tea_splash",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "茶水落地以前",
+      "body": "外勤艇撞上暗礁，咲夜停住飞出的茶水。芙兰指着水珠里的倒影笑了，礁石底下还有一艘船。",
+      "illustration_key": "evt_duo_flandre_sakuya_tea_splash",
+      "speaker_card_id": "flandre",
+      "dispatch_crew_ids": [
+        "flandre",
+        "sakuya"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "茶水落地以前：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "茶水落地以前：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_marisa_satori_secret_collection",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "借来的秘密",
+      "body": "搜查旧书船时，魔理沙请觉猜猜她把藏书放在哪儿。觉叹了口气，你倒是先把书从帽子里拿出来呀。",
+      "illustration_key": "evt_duo_marisa_satori_secret_collection",
+      "speaker_card_id": "marisa",
+      "dispatch_crew_ids": [
+        "marisa",
+        "satori"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借来的秘密：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "借来的秘密：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_reimu_utsuho_sun_offering",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "给太阳的赛钱",
+      "body": "灵梦在海上鸟居摆好空箱，空认真地放进一颗小太阳。箱底立刻透了光，下面竟还有一层。",
+      "illustration_key": "evt_duo_reimu_utsuho_sun_offering",
+      "speaker_card_id": "reimu",
+      "dispatch_crew_ids": [
+        "reimu",
+        "utsuho"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "给太阳的赛钱：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "给太阳的赛钱：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dispatch_duo_rin_utsuho_ghost_lantern",
+      "pool": "dispatch_duo",
+      "priority": 0,
+      "weight": 26,
+      "unique_per_run": false,
+      "cooldown_days": 2,
+      "title": "找路的鬼火",
+      "body": "阿燐借来鬼火照沉船，空嫌太暗，一口气照亮整片海。鬼火全躲进了同一扇窗。",
+      "illustration_key": "evt_duo_rin_utsuho_ghost_lantern",
+      "speaker_card_id": "orin",
+      "dispatch_crew_ids": [
+        "orin",
+        "utsuho"
+      ],
+      "conditions": [],
+      "options": [
+        {
+          "id": "record_story",
+          "label": "记下沿途见闻",
+          "effect_hint": "见闻入档",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "找路的鬼火：见闻入档"
+              }
+            }
+          ]
+        },
+        {
+          "id": "wrap_up_story",
+          "label": "收好行装返航",
+          "effect_hint": "结束见闻",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "emit_toast",
+              "params": {
+                "message": "找路的鬼火：结束见闻"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

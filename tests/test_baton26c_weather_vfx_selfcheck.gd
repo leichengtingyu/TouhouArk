@@ -19,10 +19,10 @@ const VFX_PNGS: Array[String] = [
 ]
 
 const FONT_SHA: Dictionary = {
-	"assets/fonts/touhouark_kai_medium.ttf": "83373cc83978e0074ebc916c94ca2b8a76840f63cf39d38755c9e1268b5e0d63",
-	"assets/fonts/touhouark_serif_bold.otf": "98a76a383da5e5e98afa4b2b20f78bc270a7a873eb101423b4b62b791b301818",
-	"assets/fonts/touhouark_serif_regular.otf": "2b85426add557548488b57fcc9c71d4940d05f61bfda971fd992fd6c28c0adf2",
-	"assets/fonts/touhouark_serif_semibold.otf": "1337d6948206d6cb655c95c0d5ecc9719418b85edbc332988c0a295951eeeb08",
+	"assets/fonts/touhouark_kai_medium.ttf": "a0bcca945b6303c15ebf448499692642ecb8fec92b993eb923662bdd1904e8fc",
+	"assets/fonts/touhouark_serif_bold.otf": "35ed48a1bf37bb7c99890e48a51bf03d02f4bc27130eb33b1aaf917f8d55fb29",
+	"assets/fonts/touhouark_serif_regular.otf": "8fed10e29a8550ba3911d2037c3378e807531417b2b5c34805dd473cef596d8b",
+	"assets/fonts/touhouark_serif_semibold.otf": "85d64139053788600e06e8fb9e6138e42c970c1b0c3440b029835a2d7da7c94e",
 }
 
 const FROZEN_SHA: Dictionary = {
@@ -71,7 +71,7 @@ func _test_frozen_manifest_and_schema() -> void:
 		_check(FileAccess.file_exists(p) and FileAccess.get_sha256(p) == str(FONT_SHA[rel]), "font SHA256 unchanged: " + rel)
 	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
 	_check((manifest.get("sprites", {}) as Dictionary).size() == 247, "art_manifest sprites == 247")
-	_check((manifest.get("event_illustrations", {}) as Dictionary).size() == 315, "art_manifest event_illustrations == 315")
+	_check((manifest.get("event_illustrations", {}) as Dictionary).size() == 658, "art_manifest event_illustrations == 658")
 	_check(SaveManager.SCHEMA_VERSION == 1, "SaveManager.SCHEMA_VERSION == 1")
 
 

@@ -95,13 +95,13 @@ func _test_character_facing() -> void:
 		if not ["left", "right"].has(facing):
 			fields_ok = false
 		var inverted: bool = CrewArtLibrary.card_needs_inverted_flip(card)
-		if id == "remilia":
-			_check(facing == "left" and inverted, "remilia declares sprite_default_facing=left -> inverted flip")
+		if id in ["remilia", "daiyousei"]:
+			_check(facing == "left" and inverted, id + " declares sprite_default_facing=left -> inverted flip")
 			left_expected += 1
 		else:
 			_check(facing == "right" and not inverted, "%s keeps normal right-facing flip logic" % id)
-	_check(fields_ok, "all 21 cards carry explicit sprite_default_facing field")
-	_check(left_expected == 1, "exactly one reversed-default character (remilia) in 21 roster")
+	_check(fields_ok, "all 35 cards carry explicit sprite_default_facing field")
+	_check(left_expected == 2, "two reversed defaults in 35 roster")
 
 	# 同伴实测：remilia 右行 flip_h=true（因原始朝左），左行 flip_h=false；nitori 反之。
 	var game: Node = _spawn_game(5101)
@@ -796,7 +796,7 @@ func _test_player_text_and_reimu_copy() -> void:
 	var ev_reg := EventCardRegistry.new()
 	var ev_ok: bool = ev_reg.load_from_file()
 	# 25d 授权同步：合入 25a/25c 后事件卡总数 319。
-	_check(ev_ok and ev_reg.get_card_count() == 333, "333 event cards loaded for text scan (got %d)" % ev_reg.get_card_count())
+	_check(ev_ok and ev_reg.get_card_count() == 676, "676 event cards loaded for text scan (got %d)" % ev_reg.get_card_count())
 	var event_texts := PackedStringArray()
 	var event_cards: Array[Dictionary] = ev_reg.get_all_cards()
 	for card: Dictionary in event_cards:

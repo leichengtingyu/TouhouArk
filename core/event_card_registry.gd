@@ -38,6 +38,7 @@ const COND_FREE_SLOT: String = "has_free_crew_slot"
 const COND_BLOCK_COUNT: String = "min_block_count"
 const COND_CREW_ONBOARD: String = "crew_onboard"
 const COND_CREW_NOT_ONBOARD: String = "crew_not_onboard"
+const COND_MIN_CREW_ONBOARD_FROM: String = "min_crew_onboard_from"
 const COND_FLAG_IS: String = "flag_is"
 const COND_FLAG_NOT_SET: String = "flag_not_set"
 const COND_MIN_MOUNTED_ARTWORKS: String = "min_mounted_artworks"
@@ -69,6 +70,7 @@ const ALLOWED_CONDITION_TYPES: Array[String] = [
 	COND_BLOCK_COUNT,
 	COND_CREW_ONBOARD,
 	COND_CREW_NOT_ONBOARD,
+	COND_MIN_CREW_ONBOARD_FROM,
 	COND_FLAG_IS,
 	COND_FLAG_NOT_SET,
 	COND_MIN_MOUNTED_ARTWORKS,
@@ -345,6 +347,9 @@ static func validate_and_normalize_card(raw: Dictionary) -> Dictionary:
 			gallery_out["stage_variants"] = stage_variants
 		return gallery_out
 
+	if _has_invalid_group_condition(raw.get("conditions", [])):
+		push_warning("EventCardRegistry: %s invalid min_crew_onboard_from" % raw_id)
+		return {}
 	var conditions: Array[Dictionary] = _normalize_conditions(raw_id, raw.get("conditions", []))
 	var options: Array[Dictionary] = _normalize_options(raw_id, raw.get("options", []))
 	if options.size() < MIN_OPTIONS_PER_CARD or options.size() > MAX_OPTIONS_PER_CARD:
@@ -501,6 +506,9 @@ static func _normalize_options(card_id: String, raw_options: Variant, allow_zero
 		if seen_ids.has(opt_id):
 			push_warning("EventCardRegistry: 事件卡 %s 存在重复选项 id '%s'，已跳过" % [card_id, opt_id])
 			continue
+		if _has_invalid_group_condition(dict.get("conditions", [])):
+			push_warning("EventCardRegistry: %s.%s invalid min_crew_onboard_from" % [card_id, opt_id])
+			continue
 		seen_ids[opt_id] = true
 		var opt_conds: Array[Dictionary] = _normalize_conditions("%s.%s" % [card_id, opt_id], dict.get("conditions", []))
 		var opt_effects: Array[Dictionary] = _normalize_effects("%s.%s" % [card_id, opt_id], dict.get("effects", []), allow_zero_scrap)
@@ -597,6 +605,11 @@ static func _normalize_condition_entry(owner_tag: String, entry: Variant) -> Dic
 				push_warning("EventCardRegistry: %s 的 %s 需要非空字符串 card_id" % [owner_tag, cond_type])
 				return {}
 			norm_params = {"card_id": String(member).strip_edges()}
+		COND_MIN_CREW_ONBOARD_FROM:
+			norm_params = normalize_group_condition_params(p)
+			if norm_params.is_empty():
+				push_warning("EventCardRegistry: %s invalid min_crew_onboard_from" % owner_tag)
+				return {}
 		COND_FLAG_IS:
 			var flag_name: String = str(p.get("flag", "")).strip_edges()
 			if flag_name == "":
@@ -836,6 +849,38 @@ static func _is_finite_number(v: Variant) -> bool:
 		return false
 	var f: float = float(v)
 	return not is_nan(f) and not is_inf(f)
+
+
+## Validate once for both registry input and direct condition evaluation.
+static func normalize_group_condition_params(raw: Variant) -> Dictionary:
+	if not (raw is Dictionary):
+		return {}
+	var raw_ids: Variant = raw.get("card_ids")
+	var min_value: Variant = raw.get("min")
+	if not (raw_ids is Array) or raw_ids.is_empty() or not _is_int_value(min_value):
+		return {}
+	var ids: Array[String] = []
+	for item: Variant in raw_ids:
+		if not (item is String):
+			return {}
+		var id: String = item.strip_edges()
+		if id.is_empty() or ids.has(id):
+			return {}
+		ids.append(id)
+	if int(min_value) < 1 or int(min_value) > ids.size():
+		return {}
+	return {"card_ids": ids, "min": int(min_value)}
+
+
+## Invalid group gates must fail closed rather than becoming unconditional cards.
+static func _has_invalid_group_condition(raw: Variant) -> bool:
+	if not (raw is Array):
+		return false
+	for cond: Variant in raw:
+		if cond is Dictionary and str(cond.get("type", "")).strip_edges() == COND_MIN_CREW_ONBOARD_FROM:
+			if normalize_group_condition_params(cond.get("params")).is_empty():
+				return true
+	return false
 
 
 static func _is_int_value(v: Variant) -> bool:

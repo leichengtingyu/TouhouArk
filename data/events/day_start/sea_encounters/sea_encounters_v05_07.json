@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_group_nocturnal_yokai_drift",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "夜行屋台漂流船",
+      "body": "挂满暖黄灯笼的夜市小舟在夜海摇晃，米斯蒂娅架起烤炉，莉格露放飞萤火引路，露米娅在黑雾中追着香气直转圈。",
+      "illustration_key": "evt_sea_group_nocturnal_yokai_drift",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "rumia"}}, {"type": "crew_not_onboard", "params": {"card_id": "mystia"}}, {"type": "crew_not_onboard", "params": {"card_id": "wriggle"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "接下顺风送来的烤签与旧铁",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "借萤火照亮今夜抢修路径",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "赊账多买一袋修船急料",
+          "effect_hint": "废料 -10，今夜修补耗时 -0.5 秒，今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_star_trio_starlight_jam",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "星光即兴合奏舟",
+      "body": "流星雨斜斜划过天幕，魔理沙驾扫帚撒下金星，莉莉卡猛敲琴键，斯塔挥手接住碎光，小舟宛如行驶在银河支流里。",
+      "illustration_key": "evt_sea_group_star_trio_starlight_jam",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "marisa"}}, {"type": "crew_not_onboard", "params": {"card_id": "lyrica_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "star_sapphire"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡走落在甲板的星铁碎屑",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "借星辉标记校好今夜电路",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒险追逐流星尾浪拾取重件",
+          "effect_hint": "废料 +14，今夜跳闸门槛 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_sun_moon_star_sextet",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 40,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "日月星六重奏舰",
+      "body": "灯笼排满整艘乐舰，骚灵三姐妹与三月精竟联手出海：日月星三光轮转，琴号齐鸣，在无尽海平线上奏出前所未闻的大合奏。",
+      "illustration_key": "evt_sea_group_sun_moon_star_sextet",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "lunasa_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "luna_child"}}, {"type": "crew_not_onboard", "params": {"card_id": "merlin_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "sunny_milk"}}, {"type": "crew_not_onboard", "params": {"card_id": "lyrica_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "star_sapphire"}}, {"type": "voyage_mode", "params": {"mode": "endless"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "欣然收下六人赠送的纪念铜件",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "b",
+          "label": "在乐声振奋中校准全部水泵",
+          "effect_hint": "今夜泵效 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "倾囊设下盛宴换取一枚奉纳玉",
+          "effect_hint": "废料 -25，奉纳玉 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 25}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -25}}, {"type": "add_spirit_jade", "params": {"amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_sun_trio_solar_fanfare",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 38,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "烈阳三重奏号角",
+      "body": "正午海浪滚烫耀眼，桑尼折射出万道金光，梅露兰高吹铜号，阿空擎起烈阳核棒，整片水域仿佛骤然迎来第二个白昼。",
+      "illustration_key": "evt_sea_group_sun_trio_solar_fanfare",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "sunny_milk"}}, {"type": "crew_not_onboard", "params": {"card_id": "merlin_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "utsuho"}}, {"type": "voyage_mode", "params": {"mode": "endless"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡起被热浪晒干的浮木板材",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "b",
+          "label": "趁甲板烘干修整电路抗压线",
+          "effect_hint": "今夜跳闸门槛 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 10, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顶着过热险象汲取强光废料",
+          "effect_hint": "废料 +17，今夜跳闸门槛 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 17}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -10, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_group_cat_duo_fishing_frenzy",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 36,
+      "unique_per_run": false,
+      "cooldown_days": 5,
+      "title": "双猫冰鱼大丰收",
+      "body": "橙抱着桅杆死盯着海鱼，阿燐俯身挥网捞鱼，琪露诺蹦起来想冻结鱼群，大妖精则忙着帮小船保持平衡。",
+      "illustration_key": "evt_sea_group_cat_duo_fishing_frenzy",
+      "speaker_card_id": "captain",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "cirno"}}, {"type": "crew_not_onboard", "params": {"card_id": "daiyousei"}}, {"type": "crew_not_onboard", "params": {"card_id": "chen"}}, {"type": "crew_not_onboard", "params": {"card_id": "orin"}}, {"type": "min_hull_tier", "params": {"tier": 2}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "分到一筐鱼箱附带的铁箍",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "趁她们忙乱快速补好舷缝",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "冒着晃船风险抢捞整网重货",
+          "effect_hint": "废料 +14，今夜进水速率 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 14}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": 0.08, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

@@ -77,6 +77,7 @@ var _duo_dispatch_pity_count: int = 0
 var _story_milestone_triggered_today: bool = false
 var _day_start_last_bucket: String = ""
 var _day_start_bucket_streak: int = 0
+var _seen_day_start_ids: Array[String] = []
 var _last_closed_was_story_milestone: bool = false
 
 const DISPATCH_LAYER_ONBOARD: int = 1
@@ -131,6 +132,7 @@ func setup(
 	_story_milestone_triggered_today = false
 	_day_start_last_bucket = ""
 	_day_start_bucket_streak = 0
+	_seen_day_start_ids.clear()
 	_last_closed_was_story_milestone = false
 	_clear_all_timed_modifiers()
 	_connect_bus()
@@ -370,8 +372,12 @@ func _pick_balanced_day_start(day: int, eval_ctx: Dictionary) -> Dictionary:
 		return {}
 	_draw_serial += 1
 	var rng: RandomNumberGenerator = create_domain_rng(_run_seed, day, "event_day_start_bal_%d" % _draw_serial)
+	var roster: CrewSystem = eval_ctx.get("crew", _crew) as CrewSystem
+	var onboard_lookup := func(member_id: StringName) -> bool:
+		return _roster_has_member(roster, member_id)
 	var res: Dictionary = EventPoolBalancer.pick_balanced_day_start(
-		eligible, _day_start_last_bucket, _day_start_bucket_streak, rng
+		eligible, _day_start_last_bucket, _day_start_bucket_streak, rng,
+		EventPoolBalancer.DEFAULT_STREAK_LIMIT, onboard_lookup, _seen_day_start_ids
 	)
 	var picked: Dictionary = res.get("card", {}) as Dictionary
 	if not picked.is_empty():
@@ -575,8 +581,18 @@ func evaluate_condition(cond: Dictionary, context: Dictionary) -> bool:
 				return false
 			var member_id: StringName = StringName(String(member).strip_edges())
 			var roster: CrewSystem = context.get("crew", _crew) as CrewSystem
-			var onboard: bool = roster != null and (roster.get_captain_id() == member_id or roster.get_companion(member_id) != null)
+			var onboard: bool = _roster_has_member(roster, member_id)
 			return onboard if cond_type == EventCardRegistry.COND_CREW_ONBOARD else not onboard
+		EventCardRegistry.COND_MIN_CREW_ONBOARD_FROM:
+			var group := EventCardRegistry.normalize_group_condition_params(params)
+			if group.is_empty():
+				return false
+			var roster: CrewSystem = context.get("crew", _crew) as CrewSystem
+			var onboard_count := 0
+			for member_id: String in group.card_ids:
+				if _roster_has_member(roster, StringName(member_id)):
+					onboard_count += 1
+			return onboard_count >= int(group.min)
 		EventCardRegistry.COND_FLAG_IS:
 			var flag_name: String = str(params.get("flag", "")).strip_edges()
 			if flag_name == "" or not _flags.has(flag_name):
@@ -909,6 +925,8 @@ func _lock_reason(chip: Dictionary, context: Dictionary) -> String:
 			var roster: CrewSystem = context.get("crew", _crew)
 			var card := roster.get_registry().get_card(StringName(p.card_id)) if roster else {}
 			return "需 %s %s" % [card.get("name", "指定同伴"), "在船" if chip.type == EventCardRegistry.COND_CREW_ONBOARD else "不在船"]
+		EventCardRegistry.COND_MIN_CREW_ONBOARD_FROM:
+			return "需指定同伴 %d 人在船" % p.min
 		EventCardRegistry.COND_MIN_DAY:
 			return "需第 %d 天起" % p.day
 		EventCardRegistry.COND_MAX_DAY:
@@ -1029,6 +1047,7 @@ func _open_event(card: Dictionary, day: int, eval_ctx: Dictionary) -> Dictionary
 
 	var card_id: StringName = evaluated.get("id", &"") as StringName
 	var id_str: String = String(card_id)
+	_record_day_start_seen(evaluated)
 	if bool(evaluated.get("unique_per_run", false)) and not _triggered_unique_ids.has(id_str):
 		_triggered_unique_ids.append(id_str)
 	var cd_days: int = int(evaluated.get("cooldown_days", 0))
@@ -1341,6 +1360,7 @@ func export_state() -> Dictionary:
 		"story_milestone_triggered_today": _story_milestone_triggered_today,
 		"day_start_last_bucket": _day_start_last_bucket,
 		"day_start_bucket_streak": _day_start_bucket_streak,
+		"seen_day_start_ids": _seen_day_start_ids.duplicate(),
 	}
 
 
@@ -1371,6 +1391,7 @@ func import_state(data: Dictionary) -> void:
 	_story_milestone_triggered_today = false
 	_day_start_last_bucket = ""
 	_day_start_bucket_streak = 0
+	_seen_day_start_ids.clear()
 	_last_closed_was_story_milestone = false
 
 	if data.is_empty():
@@ -1419,6 +1440,13 @@ func import_state(data: Dictionary) -> void:
 	_story_milestone_triggered_today = bool(data.get("story_milestone_triggered_today", false))
 	_day_start_last_bucket = str(data.get("day_start_last_bucket", "")).strip_edges()
 	_day_start_bucket_streak = maxi(int(data.get("day_start_bucket_streak", 0)), 0)
+	var raw_seen: Variant = data.get("seen_day_start_ids", [])
+	if raw_seen is Array:
+		for item: Variant in raw_seen:
+			if item is String:
+				var seen_id: String = item.strip_edges()
+				if not seen_id.is_empty() and not _seen_day_start_ids.has(seen_id):
+					_seen_day_start_ids.append(seen_id)
 	var raw_dockside: Variant = data.get("dockside_candidate_ids", [])
 	if raw_dockside is Array:
 		for item_d: Variant in (raw_dockside as Array):
@@ -1730,10 +1758,21 @@ func _classify_dispatch_layer(card: Dictionary, companion_id: StringName) -> int
 	return DISPATCH_LAYER_GENERIC
 
 
-func _is_member_onboard(member_id: StringName) -> bool:
-	if _crew == null or member_id == &"":
+static func _roster_has_member(roster: CrewSystem, member_id: StringName) -> bool:
+	if roster == null or member_id == &"":
 		return false
-	return _crew.get_captain_id() == member_id or _crew.get_companion(member_id) != null
+	return roster.get_captain_id() == member_id or roster.get_companion(member_id) != null
+
+
+func _is_member_onboard(member_id: StringName) -> bool:
+	return _roster_has_member(_crew, member_id)
+
+
+func _record_day_start_seen(card: Dictionary) -> void:
+	var id := str(card.get("id", "")).strip_edges()
+	if str(card.get("pool", "")) == EventCardRegistry.POOL_DAY_START and not id.is_empty():
+		if not _seen_day_start_ids.has(id):
+			_seen_day_start_ids.append(id)
 
 
 func _is_speaker_onboard(speaker: String) -> bool:
@@ -1856,6 +1895,7 @@ func trigger_dispatch_story(
 		opened_today.append(card_id)
 	if not dispatch_opened_today.has(card_id):
 		dispatch_opened_today.append(card_id)
+	_record_day_start_seen(chosen)
 	var cd_days: int = int(chosen.get("cooldown_days", 0))
 	if cd_days > 0:
 		_cooldown_until_day[String(card_id)] = maxi(day, _current_day) + cd_days

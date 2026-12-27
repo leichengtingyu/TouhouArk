@@ -7,8 +7,8 @@ extends Node
 ## 4) 全部 47 组羁绊（含新增 20 组）满编可激活，实测 tag_four_seasons / pair_half_phantom_melancholy /
 ##    tag_night / tag_three_fairies 修饰器生效，且满编叠层准确受 data/synergy_caps.json 钳制；
 ## 5) 35 人选人页 1280×720 渲染、全名无截断、紧凑悬停正常；
-## 6) 4 套新子集字库（2772 码点）全仓 JSON + 生产 .gd missing==[]，10 核心冻结文件 LF SHA256 零漂移，
-##    art_manifest.json 精确为 sprites=247 / event_illustrations=315 / guest_portraits=5，SCHEMA_VERSION==1。
+## 6) 4 套新子集字库（2839 码点）全仓 JSON + 生产 .gd missing==[]，10 核心冻结文件 LF SHA256 零漂移，
+##    art_manifest.json 精确为 sprites=247 / event_illustrations=658 / guest_portraits=5，SCHEMA_VERSION==1。
 
 const M2_SANDBOX_SCENE: PackedScene = preload("res://scenes/m2_sandbox.tscn")
 const SaveManagerScript = preload("res://core/save_manager.gd")
@@ -63,10 +63,10 @@ const FOUR_FONTS: Array[String] = [
 	"res://assets/fonts/touhouark_serif_semibold.otf",
 ]
 const FONT_SHA: Dictionary = {
-	"assets/fonts/touhouark_kai_medium.ttf": "83373cc83978e0074ebc916c94ca2b8a76840f63cf39d38755c9e1268b5e0d63",
-	"assets/fonts/touhouark_serif_bold.otf": "98a76a383da5e5e98afa4b2b20f78bc270a7a873eb101423b4b62b791b301818",
-	"assets/fonts/touhouark_serif_regular.otf": "2b85426add557548488b57fcc9c71d4940d05f61bfda971fd992fd6c28c0adf2",
-	"assets/fonts/touhouark_serif_semibold.otf": "1337d6948206d6cb655c95c0d5ecc9719418b85edbc332988c0a295951eeeb08",
+	"assets/fonts/touhouark_kai_medium.ttf": "a0bcca945b6303c15ebf448499692642ecb8fec92b993eb923662bdd1904e8fc",
+	"assets/fonts/touhouark_serif_bold.otf": "35ed48a1bf37bb7c99890e48a51bf03d02f4bc27130eb33b1aaf917f8d55fb29",
+	"assets/fonts/touhouark_serif_regular.otf": "8fed10e29a8550ba3911d2037c3378e807531417b2b5c34805dd473cef596d8b",
+	"assets/fonts/touhouark_serif_semibold.otf": "85d64139053788600e06e8fb9e6138e42c970c1b0c3440b029835a2d7da7c94e",
 }
 const FROZEN_SHA: Dictionary = {
 	"core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
@@ -140,8 +140,8 @@ func _test_35_crew_data_and_dispersion() -> void:
 
 	var ev_reg := EventCardRegistry.new()
 	var ev_ok: bool = ev_reg.load_from_file() and ev_reg.get_last_load_errors().is_empty()
-	_check("D6: 事件注册表 232 文件 / 333 卡零错误加载（actual=%d/%d）" % [ev_reg.get_loaded_files().size(), ev_reg.get_card_count()],
-		ev_ok and ev_reg.get_loaded_files().size() == 232 and ev_reg.get_card_count() == 333)
+	_check("D6: 事件注册表 302 文件 / 676 卡零错误加载（actual=%d/%d）" % [ev_reg.get_loaded_files().size(), ev_reg.get_card_count()],
+		ev_ok and ev_reg.get_loaded_files().size() == 302 and ev_reg.get_card_count() == 676)
 
 	var day_buckets: Dictionary = {}
 	var arrivals_ok := true
@@ -456,8 +456,8 @@ func _test_fonts_and_redlines() -> void:
 	_check("R3: 4 套新子集字库全仓 data/**/*.json + 生产 .gd FontFile.has_char missing==[]", miss_total == 0)
 
 	var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
-	_check("R4: art_manifest.json 精确为 sprites=247, event_illustrations=315, guest_portraits=5",
+	_check("R4: art_manifest.json 精确为 sprites=247, event_illustrations=658, guest_portraits=5",
 		(manifest.get("sprites", {}) as Dictionary).size() == 247
-		and (manifest.get("event_illustrations", {}) as Dictionary).size() == 315
+		and (manifest.get("event_illustrations", {}) as Dictionary).size() == 658
 		and (manifest.get("guest_portraits", {}) as Dictionary).size() == 5)
 	_check("R5: SaveManager.SCHEMA_VERSION 维持为 1", SaveManagerScript.SCHEMA_VERSION == 1)

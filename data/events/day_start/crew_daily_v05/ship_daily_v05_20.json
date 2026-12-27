@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "solo_mystia_galley_yakitori",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "船上烤串",
+      "body": "米斯蒂娅将今日备好的烤串排成一列，香气从厨房一路飘到甲板。忙完午餐还要整理炉边。",
+      "illustration_key": "evt_solo_mystia_galley_yakitori",
+      "speaker_card_id": "mystia",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "mystia"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好空盘",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "prepare",
+          "label": "清理炉旁",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "整修炉台",
+          "effect_hint": "废料 -8；船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 8}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -8}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_rumia_blind_mast_bump",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "黑暗中的桅杆",
+      "body": "露米娅在黑暗里发现桅杆的位置比想象中近。为了不碰伤船上物件，走道旁需要明显的标记。",
+      "illustration_key": "evt_solo_rumia_blind_mast_bump",
+      "speaker_card_id": "rumia",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "rumia"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收起闲木",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "prepare",
+          "label": "检查通道",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修好桅杆护栏",
+          "effect_hint": "废料 -6；今夜修补耗时 -0.5 秒；今夜跳闸门槛 +8%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 6}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -6}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_rumia_lantern_nap",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "灯旁小睡",
+      "body": "露米娅在灯边找了个合适的休息处，黑暗恰好不遮住通道。轮休结束前需要确认夜灯能正常使用。",
+      "illustration_key": "evt_solo_rumia_lantern_nap",
+      "speaker_card_id": "rumia",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "rumia"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "归拢闲布",
+          "effect_hint": "废料 +7",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 7}}]
+        },
+        {
+          "id": "prepare",
+          "label": "检查夜灯",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修好灯架",
+          "effect_hint": "废料 -10；今夜泵效 +16%；今夜修补耗时 -0.25 秒",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.16, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_star_glass_bottle_stars",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "瓶中的星星",
+      "body": "斯塔把玻璃瓶摆在观察台边，看着亮光落在水里。空瓶必须固定在桌上，不能随浪滚动。",
+      "illustration_key": "evt_solo_star_glass_bottle_stars",
+      "speaker_card_id": "star_sapphire",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "star_sapphire"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "收好空瓶",
+          "effect_hint": "废料 +8",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 8}}]
+        },
+        {
+          "id": "prepare",
+          "label": "校对观察记录",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "修整瓶架",
+          "effect_hint": "废料 -4；今夜跳闸门槛 +16%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 4}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -4}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 16, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "solo_star_navigation_chart",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "航海图上的星",
+      "body": "斯塔在图纸上记下远处的动静，几处航线记号需要重画。记录越整齐，值班交接越轻松。",
+      "illustration_key": "evt_solo_star_navigation_chart",
+      "speaker_card_id": "star_sapphire",
+      "conditions": [{"type": "crew_onboard", "params": {"card_id": "star_sapphire"}}],
+      "options": [
+        {
+          "id": "salvage",
+          "label": "回收旧纸",
+          "effect_hint": "废料 +4",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 4}}]
+        },
+        {
+          "id": "prepare",
+          "label": "查对航线记录",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "upgrade",
+          "label": "加固图桌",
+          "effect_hint": "废料 -10；船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    }
+  ]
+}

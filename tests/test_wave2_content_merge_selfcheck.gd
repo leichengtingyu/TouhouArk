@@ -151,7 +151,7 @@ func _events() -> void:
 	var used := {}
 	var ids := {}
 	_check(entries.errors.is_empty() and registry.get_last_load_errors().is_empty()
-		and entries.cards.size() == 27 + 65 + 7 + 125 + 11 + 4 + 80 + 14 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival + 125 Baton 7B + 11 gallery visit + 4 Baton 25a + 80 Baton 25c events, zero loader errors")
+		and entries.cards.size() == 27 + 65 + 7 + 125 + 11 + 4 + 80 + 14 + 11 + 103 + 104 + 125 and registry.get_card_count() == entries.cards.size(), "27 baseline + 65 Wave 2 + 7 Baton 7A crew arrival + 125 Baton 7B + 11 gallery visit + 4 Baton 25a + 80 Baton 25c + 14 arrivals + 11 recycled + 103 dispatch + 104 ship daily + 125 sea encounter events, zero loader errors")
 	for raw: Dictionary in entries.cards:
 		var data := registry.get_card(StringName(raw.id))
 		var key: String = raw.illustration_key
@@ -169,7 +169,7 @@ func _events() -> void:
 			var vtex: Texture2D = load(vpath) as Texture2D if ResourceLoader.exists(vpath, "Texture2D") else null
 			_check(vpath != "" and manifest.event_illustrations.get(vk, "") == vpath and vtex != null and vtex.get_size() == Vector2(800, 450), "variant illustration resolves at 800×450 " + vk)
 		ids[raw.id] = true
-	_check(index.size() == 315 and index.keys().all(func(key: String) -> bool: return used.has(key))
+	_check(index.size() == 658 and index.keys().all(func(key: String) -> bool: return used.has(key))
 		and modal.get_illustration_duplicates().is_empty(), "301 used event illustrations, no orphan or duplicate key")
 	var image_files: Array[String] = []
 	EventModal._collect_image_files_recursive("res://assets/sprites/events", "", image_files)
@@ -185,6 +185,8 @@ func _events() -> void:
 	_check(FileAccess.get_sha256("res://data/events/salvage/touhou_satori.json") ==
 		"94eb647d5455e24e44e99a3048d51730ea281878344a864c0e5e7690bb45d310"
 		and FileAccess.get_sha256("res://assets/sprites/events/special/evt_crew_satori_arrival.png") ==
+		"0dfaed24c27806617cfa6dc63a37d3336e9d646dfd0991ec5596ea234904aa8e"
+		and FileAccess.get_sha256("res://assets/sprites/events/recycled/evt_recycled_satori_arrival.png") ==
 		"bf2eefb053480a2e38690cb01bdebfa27c7df885db1d415af0857251cfa54517", "original Satori event and restored arrival art fingerprints")
 	modal.free()
 

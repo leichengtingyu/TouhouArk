@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_enc_meiling_patchouli_tea_pavilion_raft",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "浮筏茶亭小憩",
+      "body": "一张遮着布篷的方正茶筏悠悠飘过，帕秋莉靠在软垫上看书品茗，美铃在一旁稳稳划桨兼职挡风，活脱脱海上花园。",
+      "illustration_key": "evt_enc_meiling_patchouli_tea_pavilion_raft",
+      "speaker_card_id": "meiling",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "meiling"}}, {"type": "crew_not_onboard", "params": {"card_id": "patchouli"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收下茶筏清理出的旧木匣",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "照她俩的静养法则压低漏速",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "花废料请她们稳固一处船舷",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_merlin_cloud_trumpet",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "云朵小号晨奏",
+      "body": "梅露兰坐在矮胖云团上吹响铜号，金灿灿的音符化作小泡泡飘到海面上啪地炸开，引得鱼群纷纷跃出水皮。",
+      "illustration_key": "evt_enc_merlin_cloud_trumpet",
+      "speaker_card_id": "merlin_prismriver",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "merlin_prismriver"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起鱼群顶上来的小浮木",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "听着嘹亮号角提振修补效率",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顶着震耳回音拆回号台铁件",
+          "effect_hint": "废料 +12，今夜跳闸门槛 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 12}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -8, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_merlin_flandre_starburst_wave",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 33,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "星爆巨浪二重",
+      "body": "梅露兰的小号刚掀翻半道浪头，芙兰朵露的翼晶便在浪尖迸出七彩星花，两个人玩得不亦乐乎，却把我们晃得东倒西歪。",
+      "illustration_key": "evt_enc_merlin_flandre_starburst_wave",
+      "speaker_card_id": "merlin_prismriver",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "merlin_prismriver"}}, {"type": "crew_not_onboard", "params": {"card_id": "flandre"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡起星花炸飞的木板碎料",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "抢在下一浪前压稳配电门槛",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料请她帮忙压稳一处窗框",
+          "effect_hint": "废料 -10，今夜修补耗时 -0.5 秒，今夜进水速率 -6%",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 10}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -10}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.5, "duration_days": 1}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.06, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_murasa_ghost_anchor",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "Q版幽锚浮现",
+      "body": "小小一只村纱蹲在几乎比自己还大的生锈铁锚上，晃悠着水手帽朝我们大喊：想要顺风借道，先交点铜钉来看看！",
+      "illustration_key": "evt_enc_murasa_ghost_anchor",
+      "speaker_card_id": "murasa",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "murasa"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "挑几枚松脱铁钉扔回甲板",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "照她的潮汐歌减轻底舱渗压",
+          "effect_hint": "今夜泵效 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "付料请她把船锚借咱压一晚",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_enc_murasa_nitori_salvage_crane",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "吊臂铁锚拼船",
+      "body": "村纱负责下锚锁货，荷取摇动吱呀作响的便携小吊臂往上拽，结果铁钩刚出水就挂上来一大筐闪亮的黄铜螺母。",
+      "illustration_key": "evt_enc_murasa_nitori_salvage_crane",
+      "speaker_card_id": "murasa",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "murasa"}}, {"type": "crew_not_onboard", "params": {"card_id": "nitori"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "顺手接住掉落在舷边的螺母",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "照着吊臂结构微调排水阀门",
+          "effect_hint": "今夜泵效 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "花废料请两人合修一处渗口",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    }
+  ]
+}

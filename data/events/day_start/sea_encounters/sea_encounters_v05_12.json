@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "sea_solo_koishi_sea_jellyfish",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "水母浮梦舟",
+      "body": "半透明的发光水母绕着船舷游弋，古明地恋趴在不知何处漂来的小木板上与它们对视，忽而一笑便又融进浪花里。",
+      "illustration_key": "evt_sea_solo_koishi_sea_jellyfish",
+      "speaker_card_id": "koishi",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "koishi"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捡起水母托来的闪亮旧零件",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "趁心境放空减少今夜修补失误",
+          "effect_hint": "今夜修补耗时 -0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.25, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "请她以柔波托稳今夜受损船壳",
+          "effect_hint": "废料 -15，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 15}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -15}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_meiling_dawn_taiji",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 31,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "朝霞太极浪",
+      "body": "红美铃踩着两块浮木在朝阳下缓缓打拳，每一掌推出都让涌来的暗涌柔和地顺着船舷滑走。",
+      "illustration_key": "evt_sea_solo_meiling_dawn_taiji",
+      "speaker_card_id": "meiling",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "meiling"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "捞起被太极推到舷边的浮木",
+          "effect_hint": "废料 +5",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 5}}]
+        },
+        {
+          "id": "b",
+          "label": "学着卸力法减少今夜船体渗水",
+          "effect_hint": "今夜进水速率 -8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.08, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "逆着余浪冲刺捡拾远端物资",
+          "effect_hint": "废料 +13，今夜修补耗时 +0.25 秒",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 13}}, {"type": "add_temp_modifier", "params": {"target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": 0.25, "duration_days": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_murasa_phantom_anchor",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 34,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "幽锚镇深潮",
+      "body": "灵潮翻涌的漆黑水面下突然升起一只锈迹斑斑的巨锚，村纱水蜜轻按锚链冷笑：这片暗流的规矩，由船长说了算。",
+      "illustration_key": "evt_sea_solo_murasa_phantom_anchor",
+      "speaker_card_id": "murasa",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "murasa"}}, {"type": "forecast_has_chip", "params": {"chip_type": "tide_draft_pressure"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收走锚链上挂着的老船钉",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "照她报的深潮刻度调低泵损",
+          "effect_hint": "今夜泵效 +10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "pump_efficiency", "op": "ADD", "value": 0.1, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "耗料请她帮忙拽紧底舱龙骨",
+          "effect_hint": "废料 -14，船体 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 14}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -14}}, {"type": "modify_hull", "params": {"delta": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_nitori_kappa_sub",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "河童潜艇初浮",
+      "body": "随着一串气泡炸开，黄色潜望镜破水而出，河城荷取掀开舱盖推了推护目镜，问我们要不要试试最新的防水配件。",
+      "illustration_key": "evt_sea_solo_nitori_kappa_sub",
+      "speaker_card_id": "nitori",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "nitori"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "收下她试机丢出来的黄铜边角",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "借她的扳手把电路门槛抬高",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "付料采购一枚河童铜芯保险丝",
+          "effect_hint": "废料 -12，铜芯保险丝 +1",
+          "conditions": [{"type": "min_scrap", "params": {"amount": 12}}],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": -12}}, {"type": "add_emergency_item", "params": {"item_id": "copper_fuse", "amount": 1}}]
+        }
+      ]
+    },
+    {
+      "id": "sea_solo_okuu_solar_beacon",
+      "pool": "day_start",
+      "priority": 15,
+      "weight": 32,
+      "unique_per_run": false,
+      "cooldown_days": 4,
+      "title": "烈阳礁灯塔",
+      "body": "漆黑积雨云下，灵乌路空双翼张开站在孤礁顶端，右臂聚起一轮小太阳将方圆十里的海浪照得透亮如昼。",
+      "illustration_key": "evt_sea_solo_okuu_solar_beacon",
+      "speaker_card_id": "utsuho",
+      "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "utsuho"}}],
+      "options": [
+        {
+          "id": "a",
+          "label": "拾起被强光引露的礁石残件",
+          "effect_hint": "废料 +6",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 6}}]
+        },
+        {
+          "id": "b",
+          "label": "借暖光照干今夜潮湿的配电箱",
+          "effect_hint": "今夜跳闸门槛 +8%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 8, "duration_days": 1}}]
+        },
+        {
+          "id": "c",
+          "label": "顶着灼热浪涛回收熔蚀废铁",
+          "effect_hint": "废料 +15，今夜跳闸门槛 -10%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [{"type": "add_scrap", "params": {"amount": 15}}, {"type": "add_temp_modifier", "params": {"target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": -10, "duration_days": 1}}]
+        }
+      ]
+    }
+  ]
+}

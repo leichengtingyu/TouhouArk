@@ -1150,7 +1150,7 @@ func _test_d2_revived_day_cards() -> void:
 	ctx["phase"] = GameCycle.Phase.DAY
 	es.on_day_started(20)
 	var seen: Dictionary = {}
-	for _i: int in range(40):
+	for _i: int in range(250):
 		var opened: Dictionary = es.trigger_pool(EventCardRegistry.POOL_DAY_START, ctx)
 		if opened.is_empty():
 			if not es.is_modal_open():

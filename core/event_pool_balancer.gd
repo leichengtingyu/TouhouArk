@@ -24,7 +24,7 @@ static func classify_day_start_bucket(card: Dictionary) -> String:
 			if not (cond_var is Dictionary):
 				continue
 			var ctype: String = str((cond_var as Dictionary).get("type", "")).strip_edges()
-			if ctype == EventCardRegistry.COND_CREW_ONBOARD:
+			if ctype in [EventCardRegistry.COND_CREW_ONBOARD, EventCardRegistry.COND_MIN_CREW_ONBOARD_FROM]:
 				has_onboard = true
 			elif ctype == EventCardRegistry.COND_CREW_NOT_ONBOARD:
 				has_not_onboard = true
@@ -44,7 +44,9 @@ static func pick_balanced_day_start(
 	last_bucket: String,
 	streak: int,
 	rng: RandomNumberGenerator,
-	streak_limit: int = DEFAULT_STREAK_LIMIT
+	streak_limit: int = DEFAULT_STREAK_LIMIT,
+	onboard_lookup: Callable = Callable(),
+	seen_day_start_ids: Array = []
 ) -> Dictionary:
 	if eligible.is_empty():
 		return {"card": {}, "bucket": last_bucket, "streak": streak}
@@ -91,6 +93,14 @@ static func pick_balanced_day_start(
 		chosen_pool = other_pool
 		chosen_bucket = BUCKET_SEA_ENCOUNTER
 
+	# Preserve bucket fairness; only replace the ship-side candidates.
+	if chosen_bucket == BUCKET_SHIP_DAILY and onboard_lookup.is_valid():
+		var premieres: Array[Dictionary] = []
+		for card: Dictionary in chosen_pool:
+			if is_unseen_full_crew_daily(card, onboard_lookup, seen_day_start_ids):
+				premieres.append(card)
+		if not premieres.is_empty():
+			chosen_pool = premieres
 	var picked: Dictionary = _weighted_pick(chosen_pool, rng)
 	var next_streak: int = (streak + 1) if (chosen_bucket == last_bucket and chosen_bucket != "") else 1
 	return {
@@ -98,6 +108,44 @@ static func pick_balanced_day_start(
 		"bucket": chosen_bucket,
 		"streak": next_streak,
 	}
+
+
+## An unseen premiere requires at least three distinct participants, all aboard.
+static func is_unseen_full_crew_daily(card: Dictionary, onboard_lookup: Callable, seen_ids: Array) -> bool:
+	var card_id: String = str(card.get("id", "")).strip_edges()
+	if card_id.is_empty() or seen_ids.has(card_id) or not onboard_lookup.is_valid():
+		return false
+	if classify_day_start_bucket(card) != BUCKET_SHIP_DAILY:
+		return false
+	var members: Dictionary = {}
+	var explicit_members: Dictionary = {}
+	var large_group := false
+	for cond: Variant in card.get("conditions", []):
+		if not (cond is Dictionary):
+			continue
+		var params: Variant = cond.get("params", {})
+		if not (params is Dictionary):
+			continue
+		match str(cond.get("type", "")):
+			EventCardRegistry.COND_CREW_ONBOARD:
+				var id := str(params.get("card_id", "")).strip_edges()
+				if not id.is_empty():
+					members[id] = true
+					explicit_members[id] = true
+			EventCardRegistry.COND_MIN_CREW_ONBOARD_FROM:
+				var normalized := EventCardRegistry.normalize_group_condition_params(params)
+				if normalized.is_empty():
+					return false
+				var ids: Array = normalized.card_ids
+				large_group = large_group or ids.size() >= 3
+				for id: String in ids:
+					members[id] = true
+	if explicit_members.size() < 3 and not large_group:
+		return false
+	for id: String in members:
+		if not bool(onboard_lookup.call(StringName(id))):
+			return false
+	return true
 
 
 ## 计算 2 人 / 3 人 / 4+ 人探查卡其余成员在船比例阶梯倍率：

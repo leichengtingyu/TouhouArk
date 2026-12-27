@@ -913,10 +913,10 @@ func _run_e_group() -> void:
 		var reg: EventCardRegistry = EventCardRegistry.new()
 		_expect(reg.load_from_file() and reg.get_last_load_errors().is_empty(), "全量事件加载 0 错误")
 		# 25d 授权同步：合入 25a/25c 后 319 卡 / 218 包 / 301 插图 / 5 池（含 dispatch_duo）。
-		_expect(reg.get_card_count() == 333 and reg.get_loaded_files().size() == 232, "333 卡 / 232 包")
+		_expect(reg.get_card_count() == 676 and reg.get_loaded_files().size() == 302, "676 卡 / 302 包")
 		_expect(reg.get_cards_by_pool("gallery_visit").size() == 11, "第 4 池 gallery_visit 恰 11 张")
 		var orig_pools_sum: int = reg.get_cards_by_pool("day_start").size() + reg.get_cards_by_pool("salvage").size() + reg.get_cards_by_pool("milestone").size()
-		_expect(orig_pools_sum == 242 and reg.ALLOWED_POOLS.size() == 5, "原三池合计 242（含 25a 四张海况卡与 28B 十四张登船卡），ALLOWED_POOLS 共 5 池")
+		_expect(orig_pools_sum == 482 and reg.ALLOWED_POOLS.size() == 5, "原三池合计 482（含 29A 十一张回收卡、 25a 四张海况卡与 28B 十四张登船卡），ALLOWED_POOLS 共 5 池")
 
 		var loader_res: Dictionary = CardLoader.load_card_entries("res://data/events")
 		var raw_non_gallery: Dictionary = {}
@@ -935,8 +935,8 @@ func _run_e_group() -> void:
 					or (card.get("conditions", []) as Array).size() != (raw2.get("conditions", []) as Array).size() \
 					or str(card.get("body", "")) != str(raw2.get("body", "")):
 				unchanged = false
-		# 28B 授权同步：非 gallery_visit 池合计 322（原三池 242 + dispatch_duo 80）。
-		_expect(raw_non_gallery.size() == 322 and unchanged, "非访客池 322 张卡权重/优先级/正文/条件零变化")
+		# 28B 授权同步：非 gallery_visit 池合计 665（原三池 482 + dispatch_duo 183）。
+		_expect(raw_non_gallery.size() == 665 and unchanged, "非访客池 665 张卡权重/优先级/正文/条件零变化")
 	)
 
 	_run_case("E02", func() -> void:
@@ -1409,7 +1409,7 @@ func _run_r_group() -> void:
 		reg_base.load_from_array(non_g)
 		var reg_full: EventCardRegistry = EventCardRegistry.new()
 		reg_full.load_from_file()
-		_expect(reg_base.get_card_count() == 322 and reg_full.get_card_count() == 333, "基线 322 与实验 333 注册表就绪")
+		_expect(reg_base.get_card_count() == 665 and reg_full.get_card_count() == 676, "基线 665 与实验 676 注册表就绪")
 
 		var diff_cards: int = 0
 		var diff_unlocked: int = 0
@@ -2383,7 +2383,7 @@ func _run_a_group() -> void:
 			for acid: StringName in _registry.get_all_ids():
 				if jtxt.contains(String(acid)):
 					json_art_hits.append("%s:%s" % [jp, String(acid)])
-		_expect(ev_jsons.size() == 232 and json_art_hits.is_empty(), "232 个事件 JSON 零具体画作 ID：%s" % str(json_art_hits.slice(0, 3)))
+		_expect(ev_jsons.size() == 302 and json_art_hits.is_empty(), "302 个事件 JSON 零具体画作 ID：%s" % str(json_art_hits.slice(0, 3)))
 	)
 
 	_run_case("A02", func() -> void:
@@ -2433,7 +2433,7 @@ func _run_a_group() -> void:
 		for fpath: String in ev_files:
 			if not fpath.contains("/gallery_visit/"):
 				non_g_files += 1
-		_expect(ev_files.size() == 232 and non_g_files == 229, "事件包文件总数 232，其中非访客包 229 个")
+		_expect(ev_files.size() == 302 and non_g_files == 299, "事件包文件总数 302，其中非访客包 299 个")
 	)
 
 	_run_case("A04", func() -> void:
@@ -2529,7 +2529,7 @@ func _run_vip23b_group() -> void:
 		var manifest: Dictionary = ConfigLoader.load_dict("res://data/art_manifest.json")
 		var ev_ill: Dictionary = manifest.get("event_illustrations", {}) as Dictionary
 		var gp: Dictionary = manifest.get("guest_portraits", {}) as Dictionary
-		_expect(ev_ill.size() == 315 and gp.size() == 5 and (manifest.get("sprites", {}) as Dictionary).size() == 247, "manifest event_illustrations=315、guest_portraits=5 且 sprites=247")
+		_expect(ev_ill.size() == 658 and gp.size() == 5 and (manifest.get("sprites", {}) as Dictionary).size() == 247, "manifest event_illustrations=658、guest_portraits=5 且 sprites=247")
 
 		var all_v_keys: Array[String] = []
 		var vars_table: Array = _v23_variants()
@@ -2552,7 +2552,7 @@ func _run_vip23b_group() -> void:
 
 		var modal := EventModal.new()
 		var index: Dictionary = modal.rebuild_illustration_index()
-		var idx_ok: bool = index.size() == 315 and modal.get_illustration_duplicates().is_empty()
+		var idx_ok: bool = index.size() == 658 and modal.get_illustration_duplicates().is_empty()
 		for k2: String in all_v_keys:
 			if modal.get_illustration_path(k2) != str(ev_ill.get(k2, "")):
 				idx_ok = false
@@ -2566,7 +2566,7 @@ func _run_vip23b_group() -> void:
 		for dk: Variant in ev_ill.keys():
 			decl_keys.append(str(dk))
 		decl_keys.sort()
-		_expect(ref_keys == decl_keys and ref_keys.size() == 315, "get_all_referenced_illustration_keys 与 315 清单键集合完全相等")
+		_expect(ref_keys == decl_keys and ref_keys.size() == 658, "get_all_referenced_illustration_keys 与 658 清单键集合完全相等")
 	)
 
 	_run_case("V02", func() -> void:

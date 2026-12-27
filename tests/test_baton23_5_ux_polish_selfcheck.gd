@@ -283,11 +283,11 @@ func _group_v() -> void:
 	var reg := EventCardRegistry.new()
 	_check(reg.load_from_file() and reg.get_last_load_errors().is_empty(), "V1 全量事件注册 0 错误")
 	# 25d 授权同步：合入 25a/25c 后事件包 218 / 事件卡 319。
-	_check(reg.get_loaded_files().size() == 232 and reg.get_card_count() == 333, "V1 事件包 232 / 333 卡")
+	_check(reg.get_loaded_files().size() == 302 and reg.get_card_count() == 676, "V1 事件包 302 / 676 卡")
 	_check(reg.get_cards_by_pool("gallery_visit").size() == 11, "V1 访客池仍 11 卡")
 	var non_g_files: Array[String] = []
 	_collect_files("res://data/events", ".json", non_g_files)
-	_check(non_g_files.size() == 232, "V1 磁盘事件 JSON 共 232 个")
+	_check(non_g_files.size() == 302, "V1 磁盘事件 JSON 共 302 个")
 	var max_lines: int = 0
 	for p: String in non_g_files:
 		var lns: int = FileAccess.get_file_as_string(p).split("\n").size()
