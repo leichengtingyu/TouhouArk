@@ -61,7 +61,7 @@
     "res://tests/test_build_selfcheck.tscn",
     "res://tests/test_night_selfcheck.tscn",
     "res://tests/test_formal_save_selfcheck.tscn",
-    "res://tests/test_m3_events_selfcheck.tscn",
+    "res://tests/test_baton29b_ship_daily_strategy_b_selfcheck.tscn",
     "res://tests/test_m4_step3_synergy_roster_selfcheck.tscn",
     "res://tests/test_v011_asset_integrity_selfcheck.tscn",
     "res://tests/test_baton26b_fortress_workshop_selfcheck.tscn",
