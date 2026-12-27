@@ -99,7 +99,7 @@ const EXPECTED_NEW_TITLES: Dictionary = {
 	"art_dances_with_wolves": "双袜与四足",
 	"art_ice_age": "Cirno Times",
 	"art_kung_fu_hustle": "博丽的女房东",
-	"art_city_hunter": "赏金猎人",
+	"art_city_hunter": "城市猎人",
 	"art_modern_times": "流水线",
 	"art_the_godfather": "话事人",
 	"art_ghosts_before_breakfast": "瞧！她先出去了",

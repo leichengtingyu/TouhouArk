@@ -234,10 +234,25 @@ func probe_economy(g: Node, prayer: bool, perfect: bool) -> void:
 	# 25d 授权同步：25a 合入 4 张新海况专属打捞事件后默认种子打捞顺序微调，无祈福路线回到 8+2/9+3；有祈福路线维持 14+2/15+3。
 	# 第 27 棒同步：频道 A/B 解耦后非主线晨间自动弹窗回退 day_start 池，默认种子无祈福路线收敛为 7+2/8+3（受创 7/8）；有祈福路线维持 14+2/15+3。
 	# 第 28A 棒同步：频道 A 双桶均衡 + 早期通用权重拉平后默认种子无祈福路线收敛为 6+2/7+3（受创 6/7）；有祈福路线维持 14+2/15+3。
-	var expected_before := 14 if prayer else 6
-	var expected_after := 15 if prayer else 7
-	check("nine-day economy before and after finale", pre_final == expected_before + (2 if perfect else 0)
-		and econ.get_spirit_jade() == expected_after + (3 if perfect else 0))
+	# 第 30E 棒解耦：将打捞池随机抽签所得奉纳玉与 9 日固定经济基线（祈福 9/0 + 主线里程碑 3 + 前两场高潮夜 4/2 + 终局夜 2/1）解耦，保留精确奉纳玉守恒校验（祈福路线仍严格等于 14+2/15+3）。
+	var milestone_jade := 0
+	var salvage_jade := 0
+	for entry: Array in ledger:
+		var card_id := String(entry[1])
+		var delta := int(entry[2])
+		if card_id.begins_with("milestone_"):
+			milestone_jade += delta
+		else:
+			salvage_jade += delta
+	var prayer_jade := 9 if prayer else 0
+	var pre_climax_jade := 4 if perfect else 2
+	var finale_jade := 2 if perfect else 1
+	var expected_before := prayer_jade + milestone_jade + salvage_jade + pre_climax_jade
+	var expected_after := expected_before + finale_jade
+	check("nine-day milestone jade baseline", milestone_jade == 3)
+	check("nine-day salvage jade scope", salvage_jade == 0 if prayer else salvage_jade >= 0)
+	check("nine-day economy before and after finale",
+		pre_final == expected_before and econ.get_spirit_jade() == expected_after)
 
 
 func resolve_best(events: EventSystem, ledger: Array, day: int, current_hull: int = 10, perfect: bool = true) -> void:

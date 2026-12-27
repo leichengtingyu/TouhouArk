@@ -1575,8 +1575,8 @@ func _test_step3a_ssr_fish_and_meme_synergy() -> void:
 		var cd: Dictionary = c_var as Dictionary
 		if str(cd.get("type", "")) == "min_day":
 			fish_min_day = int((cd.get("params", {}) as Dictionary).get("day", 0))
-	_check("Step3a: salvage_big_fat_fish 权重为 2、unique_per_run=true、min_day=3",
-		int(fish_card.get("weight", 0)) == 2 and bool(fish_card.get("unique_per_run", false)) and fish_min_day == 3)
+	_check("Step3a: salvage_big_fat_fish 权重为 10、unique_per_run=true、min_day=3",
+		int(fish_card.get("weight", 0)) == 10 and bool(fish_card.get("unique_per_run", false)) and fish_min_day == 3)
 
 	# 废料不足时 feed_white_rice 锁定
 	econ.spend_scrap(econ.get_scrap(), ScrapEconomy.REASON_BUILD)
