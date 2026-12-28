@@ -48,6 +48,13 @@ func _ready() -> void:
 	hide()
 
 
+static func _sanitize_display_name(raw: String) -> String:
+	var rx := RegEx.new()
+	if rx.compile("\\s*\\(\\s*\\d+\\s*,\\s*\\d+\\s*\\)\\s*$") != OK:
+		return raw
+	return rx.sub(raw, "", false).strip_edges()
+
+
 func refresh(entries: Array[Dictionary], used: bool) -> void:
 	_used = used
 	if _entries != entries:
@@ -55,7 +62,7 @@ func refresh(entries: Array[Dictionary], used: bool) -> void:
 		choice.clear()
 		var selected := 0
 		for i: int in entries.size():
-			choice.add_item(entries[i].name, entries[i].id)
+			choice.add_item(_sanitize_display_name(str(entries[i].name)), entries[i].id)
 			if entries[i].id == _selected_id:
 				selected = i
 		if not entries.is_empty():

@@ -170,20 +170,29 @@ func present(state: Dictionary, card: Dictionary, anchor: Variant, modal_open: b
 	var cell_size: float = _game._grid.cell_size
 	var direction := -1.0 if state.side == "left" else 1.0
 	var edge_x := hull.position.x if direction < 0.0 else hull.end.x
-	var body_size := Vector2(clampf(hull.size.x * 0.9, cell_size * 4.0, cell_size * 12.0), cell_size * 3.0)
-	var front_size := Vector2(cell_size * 3.4, cell_size * 2.3)
+	var body_tex_size: Vector2 = sea_mid.texture.get_size()
+	var body_aspect: float = body_tex_size.x / maxf(1.0, body_tex_size.y)
+	var body_height: float = clampf(maxf(hull.size.y * 1.35, hull.size.x * 0.42), cell_size * 4.8, cell_size * 7.5)
+	var body_size := Vector2(body_height * body_aspect, body_height)
+	var front_tex_size: Vector2 = front.texture.get_size()
+	var front_aspect: float = front_tex_size.x / maxf(1.0, front_tex_size.y)
+	var front_height: float = clampf(body_height * 0.56, cell_size * 2.8, cell_size * 4.2)
+	var front_size := Vector2(front_height * front_aspect, front_height)
 	var alpha := 1.0
 	if state.phase == SeaMonsterSystem.Phase.RETREAT:
 		alpha = clampf(state.phase_remaining / maxf(0.01, state.durations[3]), 0.0, 1.0)
 	if state.silhouette_only:
 		alpha *= 0.42
-	sea_mid.flip_h = direction < 0.0
-	front.flip_h = direction < 0.0
-	_position_sprite(sea_mid, Vector2(edge_x + direction * body_size.x * 0.29, hull.end.y - body_size.y * 0.42), body_size, hull, alpha)
-	var anchor_y := hull.end.y - cell_size * 0.8
+	var face_inward: bool = direction > 0.0
+	sea_mid.flip_h = face_inward
+	front.flip_h = face_inward
+	var body_center := Vector2(edge_x + direction * body_size.x * 0.30, hull.end.y - body_size.y * 0.44)
+	_position_sprite(sea_mid, body_center, body_size, hull, alpha)
+	var anchor_y := hull.end.y - front_size.y * 0.36
 	if anchor is Vector2i:
-		anchor_y = (anchor.y + 0.5) * cell_size
-	_position_sprite(front, Vector2(edge_x + direction * front_size.x * 0.36, anchor_y), front_size, hull, alpha)
+		anchor_y = clampf((anchor.y + 0.5) * cell_size, hull.position.y + cell_size * 0.4, hull.end.y - front_size.y * 0.25)
+	var front_center := Vector2(edge_x + direction * front_size.x * 0.36, anchor_y)
+	_position_sprite(front, front_center, front_size, hull, alpha)
 	show()
 	sea_mid.show()
 	front.visible = state.phase >= SeaMonsterSystem.Phase.STRIKE and not state.silhouette_only

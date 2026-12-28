@@ -9,7 +9,7 @@
       "unique_per_run": true,
       "cooldown_days": 4,
       "title": "一层漏水，两层救场",
-      "body": "剖开的船身像一本摊开的图册：上层舱里，爱丽丝指挥着人偶一箱箱递下木楔；下层水线处，灵梦踩着齐膝的积水往裂缝里塞御币，魔理莎握着已经上膛的魔炮跃跃欲试，帕秋莉皱着眉在舱壁上展开元素法阵，紫色的光纹一圈圈爬满舱板。",
+      "body": "剖开的船身像一本摊开的图册：上层舱里，爱丽丝指挥着人偶一箱箱递下木楔；下层水线处，灵梦踩着齐膝的积水往裂缝里塞御币，魔理沙握着已经上膛的魔炮跃跃欲试，帕秋莉皱着眉在舱壁上展开元素法阵，紫色的光纹一圈圈爬满舱板。",
       "illustration_key": "evt_group_leak_rescue",
       "speaker_card_id": "reimu",
       "conditions": [
@@ -66,7 +66,7 @@
         },
         {
           "id": "marisa_blasts_the_rotten_plank",
-          "label": "让魔理莎先轰开朽板再补",
+          "label": "让魔理沙先轰开朽板再补",
           "effect_hint": "废料 +15 · 船体耐久 -1",
           "conditions": [],
           "hide_if_locked": false,
@@ -86,7 +86,7 @@
             {
               "type": "emit_toast",
               "params": {
-                "message": "魔理莎一炮轰开朽板：回收旧木料废料 +15，震得船体耐久 -1"
+                "message": "魔理沙一炮轰开朽板：回收旧木料废料 +15，震得船体耐久 -1"
               }
             }
           ]

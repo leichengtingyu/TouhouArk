@@ -155,7 +155,7 @@ sea_enc_marisa_comet_broom	迷你彗星扫帚	day_start/sea_encounters	crew_not_
 sea_enc_meiling_patchouli_tea_pavilion_raft	浮筏茶亭小憩	day_start/sea_encounters	crew_not_onboard(card_id=meiling) & crew_not_onboard(card_id=patchouli)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 -14，船体 +1
 sea_enc_merlin_cloud_trumpet	云朵小号晨奏	day_start/sea_encounters	crew_not_onboard(card_id=merlin_prismriver)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +12，今夜跳闸门槛 -8%
 sea_enc_merlin_flandre_starburst_wave	星爆巨浪二重	day_start/sea_encounters	crew_not_onboard(card_id=merlin_prismriver) & crew_not_onboard(card_id=flandre)	3	1) 废料 +6；2) 今夜跳闸门槛 +8%；3) 废料 -10，今夜修补耗时 -0.5 秒，今夜进水速率 -6%
-sea_enc_murasa_ghost_anchor	Q版幽锚浮现	day_start/sea_encounters	crew_not_onboard(card_id=murasa)	3	1) 废料 +6；2) 今夜泵效 +10%；3) 废料 -14，船体 +1
+sea_enc_murasa_ghost_anchor	袖珍幽锚浮现	day_start/sea_encounters	crew_not_onboard(card_id=murasa)	3	1) 废料 +6；2) 今夜泵效 +10%；3) 废料 -14，船体 +1
 sea_enc_murasa_nitori_salvage_crane	吊臂铁锚拼船	day_start/sea_encounters	crew_not_onboard(card_id=murasa) & crew_not_onboard(card_id=nitori)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 -14，船体 +1
 sea_enc_mystia_lantern_skiff	提灯雀舟轻啼	day_start/sea_encounters	crew_not_onboard(card_id=mystia)	3	1) 废料 +5；2) 今夜修补耗时 -0.25 秒；3) 废料 +13，今夜进水速率 +8%
 sea_enc_mystia_marisa_nitori_night_market_boat	海上夜市三摊主	day_start/sea_encounters	crew_not_onboard(card_id=mystia) & crew_not_onboard(card_id=marisa) & crew_not_onboard(card_id=nitori) & min_hull_tier(tier=2)	3	1) 废料 +7；2) 今夜跳闸门槛 +8%；3) 废料 -11，今夜跳闸门槛 +12%，今夜修补耗时 -0.25 秒
@@ -168,7 +168,7 @@ sea_enc_reimu_sanae_twin_shrine_boats	双社竞渡小舟	day_start/sea_encounter
 sea_enc_reimu_sea_torii	迷你海上鸟居	day_start/sea_encounters	crew_not_onboard(card_id=reimu)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 -15，船体 +1
 sea_enc_reisen_tewi_moon_tide	月兔踏浪采珠	day_start/sea_encounters	crew_not_onboard(card_id=reisen) & crew_not_onboard(card_id=tewi)	3	1) 废料 +5；2) 今夜跳闸门槛 +8%；3) 废料 -10，今夜泵效 +12%，今夜跳闸门槛 +8%
 sea_enc_remilia_okuu_eclipse_sea	日蚀绯曜海	day_start/sea_encounters	crew_not_onboard(card_id=remilia) & crew_not_onboard(card_id=utsuho) & voyage_mode(mode=endless)	3	1) 废料 +7；2) 今夜泵效 +10%；3) 废料 -24，奉纳玉 +1
-sea_enc_remilia_sakuya_crimson_barge	Q版绯红短舫	day_start/sea_encounters	crew_not_onboard(card_id=remilia) & crew_not_onboard(card_id=sakuya)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -14，船体 +1
+sea_enc_remilia_sakuya_crimson_barge	袖珍绯红短舫	day_start/sea_encounters	crew_not_onboard(card_id=remilia) & crew_not_onboard(card_id=sakuya)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 -14，船体 +1
 sea_enc_rumia_fog_buoy	迷雾浮标捉迷藏	day_start/sea_encounters	crew_not_onboard(card_id=rumia)	3	1) 废料 +5；2) 今夜进水速率 -8%；3) 废料 +14，今夜修补耗时 +0.25 秒
 sea_enc_rumia_mystia_wriggle_night_buoy	夜雾浮灯三小只	day_start/sea_encounters	crew_not_onboard(card_id=rumia) & crew_not_onboard(card_id=mystia) & crew_not_onboard(card_id=wriggle)	3	1) 废料 +6；2) 今夜泵效 +8%；3) 废料 +14，今夜跳闸门槛 -8%
 sea_enc_sakuya_youmu_silver_mist	银雾双刃擦舷	day_start/sea_encounters	crew_not_onboard(card_id=sakuya) & crew_not_onboard(card_id=youmu)	3	1) 废料 +6；2) 今夜修补耗时 -0.25 秒；3) 废料 +15，今夜进水速率 +8%

@@ -2332,9 +2332,9 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 		M2DeckOps.ERR_NO_TARGET:
 			return "无可拆除目标"
 		M2DeckOps.ERR_BREAKER_BOX:
-			return "关键设施保护：当前不可拆除"
+			return "需保留至少一座电源"
 		M2DeckOps.ERR_KEY_FACILITY_PROTECTED:
-			return "关键设施保护：当前不可拆除"
+			return "需保留至少一座电源"
 		M2DeckOps.ERR_NOT_INTERIOR:
 			return "只能建在已建成舱室内"
 		M2DeckOps.ERR_OUTER_BOUNDARY:

@@ -355,21 +355,58 @@ func import_state(data: Variant) -> void:
 	refresh_ui()
 
 
+func _prep_location_bucket(occupant: GridModel.Occupant) -> String:
+	var deck_idx: int = _game._grid.deck_index(occupant.origin.y)
+	var deck_label: String = "底层" if deck_idx <= 0 else "上层"
+	var edges: Vector2i = _game._ops.hull_edges()
+	var span: float = maxf(1.0, float(edges.y - edges.x + 1))
+	var rel: float = (float(occupant.origin.x) + float(occupant.size.x) * 0.5 - float(edges.x)) / span
+	var side_label: String = "左" if rel < (1.0 / 3.0) else ("右" if rel > (2.0 / 3.0) else "中")
+	return "%s·%s" % [deck_label, side_label]
+
+
+func _format_prep_name(occupant: GridModel.Occupant, card: BlockDefinition, name_counts: Dictionary, loc_counts: Dictionary, ordinal_map: Dictionary) -> String:
+	var base_name: String = card.display_name
+	if int(name_counts.get(base_name, 0)) <= 1:
+		return base_name
+	var bucket: String = _prep_location_bucket(occupant)
+	var loc_key: String = "%s|%s" % [base_name, bucket]
+	if int(loc_counts.get(loc_key, 0)) <= 1:
+		return "%s（%s）" % [base_name, bucket]
+	return "%s（第%d座）" % [base_name, int(ordinal_map.get(occupant.id, 1))]
+
+
 func refresh_ui() -> void:
 	if _refreshing or _game == null or _game._hud == null or _game.restoring:
 		return
 	_refreshing = true
 	var entries: Array[Dictionary] = []
 	if _game._cycle.phase == GameCycle.Phase.DAY and _game.voyage.run_state == "running" and not _game.is_event_modal_open():
+		var prep_items: Array[Dictionary] = []
+		var name_counts: Dictionary = {}
+		var loc_counts: Dictionary = {}
+		var ordinal_map: Dictionary = {}
 		for occupant: GridModel.Occupant in _game._grid.get_all_occupants():
 			var card: BlockDefinition = _game._grid.block_rules.get(occupant.block_type)
-			if card != null and not card.daily_prep.is_empty():
-				var description: String = "当夜生效"
-				for chip: Dictionary in card.contraption_chips:
-					if chip.trigger == "prepared":
-						description = "备料后生效"
-						break
-				entries.append({"id": occupant.id, "name": "%s (%d,%d)" % [card.display_name, occupant.origin.x, occupant.origin.y], "cost": int(card.daily_prep.scrap_cost), "requires_power": card.daily_prep.get("requires_power", false), "trigger_text": description, "available": can_prepare(occupant.id)})
+			if card == null or card.daily_prep.is_empty():
+				continue
+			prep_items.append({"occupant": occupant, "card": card})
+			var base_name: String = card.display_name
+			var next_idx: int = int(name_counts.get(base_name, 0)) + 1
+			name_counts[base_name] = next_idx
+			ordinal_map[occupant.id] = next_idx
+			var loc_key: String = "%s|%s" % [base_name, _prep_location_bucket(occupant)]
+			loc_counts[loc_key] = int(loc_counts.get(loc_key, 0)) + 1
+		for item: Dictionary in prep_items:
+			var occupant: GridModel.Occupant = item.occupant
+			var card: BlockDefinition = item.card
+			var description: String = "当夜生效"
+			for chip: Dictionary in card.contraption_chips:
+				if chip.trigger == "prepared":
+					description = "备料后生效"
+					break
+			var label: String = _format_prep_name(occupant, card, name_counts, loc_counts, ordinal_map)
+			entries.append({"id": occupant.id, "name": label, "cost": int(card.daily_prep.scrap_cost), "requires_power": card.daily_prep.get("requires_power", false), "trigger_text": description, "available": can_prepare(occupant.id)})
 	if not entries.is_empty() and panel == null:
 		panel = HudOddityPrep.new()
 		_game._hud.add_child(panel)

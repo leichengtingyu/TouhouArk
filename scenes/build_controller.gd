@@ -1795,12 +1795,13 @@ func _removal_info_at(cell: Vector2i, edge: StringName = &"") -> Dictionary:
 	for occ: GridModel.Occupant in _grid.get_occupants_at(cell):
 		var definition: BlockDefinition = _catalog.get(occ.block_type)
 		if definition != null and definition.is_power_source:
-			# 关键设施保护：总电闸/初始配电箱始终受保护；其余电源仅在不是全船最后一座时可拆。
-			if occ.block_type == M2DeckOps.BREAKER_BOX_BLOCK_ID or occ.has_trait(M2DeckOps.BREAKER_BOX_TRAIT):
-				return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.ERR_BREAKER_BOX,
-					"occupant_ids": [occ.id], "refund": 0, "cost": 0, "detail": M2DeckOps.DETAIL_NONE}
+			# 关键设施保护：仅当目标电源是全船最后一座真实电源时阻止拆除；
+			# 只要船上存在至少一座其他 is_power_source == true 的供电设施，即允许正常拆除（含初始电源）。
 			if not _has_other_power_source(occ.id):
-				return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.ERR_KEY_FACILITY_PROTECTED,
+				var protect_reason: StringName = M2DeckOps.ERR_BREAKER_BOX if (
+					occ.block_type == M2DeckOps.BREAKER_BOX_BLOCK_ID or occ.has_trait(M2DeckOps.BREAKER_BOX_TRAIT)
+				) else M2DeckOps.ERR_KEY_FACILITY_PROTECTED
+				return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": protect_reason,
 					"occupant_ids": [occ.id], "refund": 0, "cost": 0, "detail": M2DeckOps.DETAIL_NONE}
 			return {"type": M2DeckOps.REMOVE_FURNITURE, "reason": M2DeckOps.OK,
 				"occupant_ids": [occ.id], "refund": _occupant_refund(occ, occ.block_type), "source": true}

@@ -832,6 +832,18 @@ func remove_partition(seam: Vector2i, notify := true) -> bool:
 	return true
 
 
+func _has_other_power_source(excluding_id: int) -> bool:
+	if _grid == null or _grid.block_rules.is_empty():
+		return false
+	for occ: GridModel.Occupant in _grid.get_all_occupants():
+		if occ.id == excluding_id:
+			continue
+		var card: BlockDefinition = _grid.block_rules.get(occ.block_type)
+		if card != null and card.is_power_source:
+			return true
+	return false
+
+
 func get_removal_info(cell: Vector2i) -> Dictionary:
 	var info: Dictionary = {
 		"type": REMOVE_NONE,
@@ -849,14 +861,14 @@ func get_removal_info(cell: Vector2i) -> Dictionary:
 
 	# 家具优先：这一格压着东西，拆的就是家具（100% 返还）。
 	var occupants: Array[GridModel.Occupant] = _grid.get_occupants_at(cell)
-	# 塞钱箱（总电闸）是开局固定设施：拆掉就再也合不了闸，一律拒绝。
+	# 塞钱箱（总电闸）仅在没有其他真实电源时受保护，防止全船断电软锁。
 	if not occupants.is_empty():
 		# 先摘墙挂，再拆地面。一次操作对应一个实例、一次退款和一个撤销点。
 		var target := occupants.front() as GridModel.Occupant
 		for occupant in occupants:
 			if occupant.slot_layer == GridModel.SLOT_WALL_MOUNT:
 				target = occupant
-		if target.block_type == BREAKER_BOX_BLOCK_ID or target.has_trait(BREAKER_BOX_TRAIT):
+		if (target.block_type == BREAKER_BOX_BLOCK_ID or target.has_trait(BREAKER_BOX_TRAIT)) and not _has_other_power_source(target.id):
 			info["reason"] = ERR_BREAKER_BOX
 			return info
 		info["type"] = REMOVE_FURNITURE
