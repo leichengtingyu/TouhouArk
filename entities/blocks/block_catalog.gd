@@ -39,17 +39,18 @@ static func furniture_data(path: String = DEFAULT_PATH, directory: String = SIGN
 	var extras: Array = data.get("milestone_blocks", [])
 	for device: Dictionary in ConfigLoader.load_dict("res://data/m2_config.json").get("blocks_extra", []):
 		seen[device.id] = true
-	for folder in [general, FORTRESS_DIR, directory]:
+	for folder in [general, FORTRESS_DIR, directory, ContraptionChipRuntime.DATA_PATH]:
 		if folder == FORTRESS_DIR and not DirAccess.dir_exists_absolute(folder):
 			continue
-		for entry: Dictionary in CardLoader.load_card_entries(folder).cards:
+		var entries: Array[Dictionary] = ContraptionChipRuntime.load_oddity_entries(folder) if folder == ContraptionChipRuntime.DATA_PATH else CardLoader.load_card_entries(folder).cards
+		for entry: Dictionary in entries:
 			var id := str(entry.get("id", "")).strip_edges()
 			if id == "" or seen.has(id) or (folder == directory and owner(entry).is_empty()) or _parse(entry) == null:
 				push_error("Invalid or duplicate furniture card in %s: %s" % [folder, id])
 				continue
 			seen[id] = true
 			entry.build_tab = "special"
-			entry.general = (folder == general or folder == FORTRESS_DIR)
+			entry.general = (folder == general or folder == FORTRESS_DIR or folder == ContraptionChipRuntime.DATA_PATH)
 			if folder == FORTRESS_DIR and not entry.has("build_group"):
 				entry.build_group = "fortress"
 			entry.id = id
@@ -169,6 +170,12 @@ static func _parse(entry: Dictionary) -> BlockDefinition:
 		if typeof(n) not in [TYPE_INT, TYPE_FLOAT] or n < 1 or n > MAX_SIZE or int(n) != n:
 			return null
 	definition.size = Vector2i(raw_size.get("x", 1), raw_size.get("y", 1))
+	if entry.has("cell_offsets"):
+		definition.cell_offsets = CellFootprint.parse(entry.cell_offsets, definition.size)
+		if definition.cell_offsets.is_empty():
+			return null
+	if not ContraptionChipRuntime.configure_card(definition, entry):
+		return null
 
 	definition.speed_multiplier = maxf(float(entry.get("speed_multiplier", 1.0)), 0.0)
 	for field: String in ["passable", "blocks_water", "occludes_porthole"]:

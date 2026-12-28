@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_oddity_hina_misfortune_spindryer",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 14,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "speaker_card_id": "",
+      "title": "转个不停的注连绳木筒",
+      "body": "漩涡边缘打着旋飘来一只系满红白纸垂的木筒，边转边把周围的黑雾、水藻与碎冰全甩到一边。捞上甲板一看，连大家鞋子上的湿泥都好像少了一点。",
+      "illustration_key": "evt_salvage_oddity_hina_misfortune_spindryer",
+      "conditions": [
+        { "type": "flag_not_set", "params": { "flag": "bp_hina_misfortune_spindryer" } },
+        { "type": "min_day", "params": { "day": 5 } }
+      ],
+      "options": [
+        {
+          "id": "take_blueprint",
+          "label": "照着旋转轴心画下蓝图",
+          "effect_hint": "解锁特殊设施蓝图「厄神搅拌机」",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "set_flag", "params": { "flag": "bp_hina_misfortune_spindryer", "value": true } },
+            { "type": "emit_toast", "params": { "message": "解锁蓝图：厄神搅拌机" } }
+          ]
+        },
+        {
+          "id": "salvage_parts",
+          "label": "取走筒箍与铜轴承",
+          "effect_hint": "废料 +17",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "add_scrap", "params": { "amount": 17 } },
+            { "type": "emit_toast", "params": { "message": "拆走铜轴承：废料 +17" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "milestone",
+      "priority": 100,
+      "weight": 100,
+      "unique_per_run": true,
+      "cooldown_days": 0,
+      "id": "milestone_day12_sunken_torii",
+      "speaker_card_id": "",
+      "title": "半沉的朱红大鸟居",
+      "body": "船穿过薄雾，前方耸立着一座高达百米、半淹在深蓝巨浪中的巍峨朱红木造大鸟居。巨型注连绳从梁上垂拂，末端几乎触到浪尖——那不是遗迹，而是航程的分界：跨过它，便正式迈入深海无尽航程。",
+      "illustration_key": "evt_milestone_day12_sunken_torii",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": { "day": 12 }
+        }
+      ],
+      "options": [
+        {
+          "id": "offer_at_the_torii",
+          "label": "在巨型鸟居下敬献奉纳，祈求深海庇护",
+          "effect_hint": "[需奉纳玉 >= 3] 2 天内全船进水速率 -20% · 2 天内修补耗时 -0.35s",
+          "conditions": [
+            {
+              "type": "min_spirit_jade",
+              "params": { "amount": 3 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.2, "duration_days": 2 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.35, "duration_days": 2 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "鸟居下祈愿：2 天内深海庇护" }
+            }
+          ]
+        },
+        {
+          "id": "salvage_the_reef_base",
+          "label": "顺着鸟居基座的暗礁，捞走积攒多年的漂流精材",
+          "effect_hint": "废料 +12",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 12 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "基座拾荒：废料 +12" }
+            }
+          ]
+        },
+        {
+          "id": "copy_the_shimenawa",
+          "label": "把鸟居的注连绳抄下来，做成全船护符",
+          "effect_hint": "[需废料 >= 6] 废料 -6 · 2 天内跳闸阈值 +14%",
+          "conditions": [
+            {
+              "type": "min_scrap",
+              "params": { "amount": 6 }
+            }
+          ],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": -6 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 14, "duration_days": 2 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "抄录注连绳：废料 -6，2 天内电力更稳" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

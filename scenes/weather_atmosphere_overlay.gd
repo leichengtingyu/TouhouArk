@@ -157,6 +157,12 @@ func _compute_world_rect() -> Rect2:
 	return Rect2(-pad_x, top_y, float(_grid.width) * cs + pad_x * 2.0, bot_y - top_y)
 
 
+func get_fog_coverage_rect() -> Rect2:
+	var local_to_screen: Transform2D = get_global_transform_with_canvas()
+	var visible_world: Rect2 = (local_to_screen.affine_inverse() * get_viewport_rect()).grow(4.0)
+	return _compute_world_rect().merge(visible_world)
+
+
 func _sync_fog_rect() -> void:
 	_ensure_fog_node()
 	if _fog_rect == null or _lantern_shader_mat == null:
@@ -164,7 +170,7 @@ func _sync_fog_rect() -> void:
 	if not _is_night or _fog_intensity <= 0.001:
 		_fog_rect.visible = false
 		return
-	var r: Rect2 = _compute_world_rect()
+	var r: Rect2 = get_fog_coverage_rect()
 	_fog_rect.position = r.position
 	_fog_rect.size = r.size
 	_fog_rect.visible = true

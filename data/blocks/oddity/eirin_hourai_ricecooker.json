@@ -1,0 +1,50 @@
+{
+	"required_hull_tier": 2,
+	"id": "eirin_hourai_ricecooker",
+	"display_name": "八意电饭煲",
+	"short_name": "电饭煲",
+	"build_tab": "special",
+	"general": true,
+	"required_flag": "bp_eirin_hourai_ricecooker",
+	"max_per_ship": 1,
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "light",
+	"size": [1, 1],
+	"cost": 26,
+	"spirit_jade_cost": 1,
+	"weight": 3,
+	"speed_multiplier": 1.0,
+	"art_key": "09_eirin_hourai_ricecooker",
+	"color": "#586899",
+	"motif": "plaque",
+	"passive_modifiers": [
+		{
+			"scope": "compartment",
+			"target": "crew",
+			"stat_key": "move_speed",
+			"op": "MULT",
+			"value": 0.08
+		}
+	],
+	"daily_prep": {
+		"tag": "hourai_meal",
+		"scrap_cost": 22,
+		"requires_power": false
+	},
+	"counter_tags": ["sea_endurance_counter"],
+	"contraption_chips": [
+		{
+			"id": "meal_repair",
+			"type": "stat_modifier",
+			"trigger": "night_start",
+			"stat_key": "repair_speed",
+			"op": 1,
+			"value": 0.22,
+			"duration_sec": 35.0,
+			"requires_prep": true
+		}
+	],
+	"description": "所在分舱船员移速 +8% · 备料 22 废料：白昼开饭换今夜抢修提速 +22%",
+	"note": "永琳秘方漆木电饭煲，揭盖飘出令人振奋的米香，连半夜摸黑敲木板的手都更有劲了。"
+}

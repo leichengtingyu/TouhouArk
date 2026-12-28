@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_oddity_byakuren_cyber_arcade_revL",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 14,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "speaker_card_id": "",
+      "title": "木鱼摇杆的倒 L 街机",
+      "body": "潮水里竟冒出一台彩灯闪烁的倒 L 形木漆机柜，面板上装着两颗闪闪发亮的木鱼拍键和一根莲花摇杆，屏幕上滚动着“功德连击”字样，通电声嗡嗡震得浪花都跟着打拍子。",
+      "illustration_key": "evt_salvage_oddity_byakuren_cyber_arcade_revL",
+      "conditions": [
+        { "type": "flag_not_set", "params": { "flag": "bp_byakuren_cyber_arcade_revL" } },
+        { "type": "min_day", "params": { "day": 7 } }
+      ],
+      "options": [
+        {
+          "id": "take_blueprint",
+          "label": "记下倒 L 机柜与木鱼电路图",
+          "effect_hint": "解锁特殊设施蓝图「涡轮佛学高速街机」",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "set_flag", "params": { "flag": "bp_byakuren_cyber_arcade_revL", "value": true } },
+            { "type": "emit_toast", "params": { "message": "解锁蓝图：涡轮佛学高速街机" } }
+          ]
+        },
+        {
+          "id": "salvage_parts",
+          "label": "拆走铜线摇杆与机柜厚板",
+          "effect_hint": "废料 +22",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "add_scrap", "params": { "amount": 22 } },
+            { "type": "emit_toast", "params": { "message": "拆走街机铜材：废料 +22" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -39,6 +39,11 @@ class MemCountChron extends RefCounted:
 	func get_visit_count(k: String) -> int:
 		return int(counts.get(k, 0))
 
+# Keep the first ship's loaded textures alive for ResourceLoader. Each ship still
+# builds its own scene, crew, event state, UI and save bindings.
+var _art_refs: Array[RefCounted] = []
+var _crew_cards: CrewCardRegistry
+
 var _passed: int = 0
 var _failed: int = 0
 var _fails: Array[String] = []
@@ -160,12 +165,22 @@ func _load_vip_raw() -> void:
 func _spawn_sandbox(tag: String, seed_value: int = 2350) -> Node:
 	_serial += 1
 	var g: Node = SANDBOX.instantiate()
+	g.crew_registry_override = _crew_cards
 	g.launch_seed = seed_value + _serial
 	g.artwork_gallery_path = _tmp_root.path_join("gal_%s_%d.json" % [tag, _serial])
 	g.guest_chronicle_path = _tmp_root.path_join("gc_%s_%d.json" % [tag, _serial])
 	g.formal_save_path = _tmp_root.path_join("save_%s_%d.json" % [tag, _serial])
 	g.set_auto_day_events_enabled(false)
 	add_child(g)
+	if _art_refs.is_empty():
+		_crew_cards = g._crew.get_registry()
+		_art_refs = [
+			g._crew_art, ResourceLoader.get_cached_ref(GridView.ART_BACKDROP_PATH),
+			g.sea.storm_sky.texture, g.hull.bow_texture, g.hull.stern_texture,
+		]
+		_art_refs.append_array(g.sea.props._pool)
+		_art_refs.append_array(g.sea.landmarks._pool)
+		_art_refs.append_array(g.sea.distant_wonders._pool)
 	g.set_process(false)
 	g._cycle.set_process(false)
 	g._cycle.set_day_timer_enabled(false)
@@ -1083,8 +1098,7 @@ func _group_r() -> void:
 	_check(str(ov_half.get("text", "")).contains("减半") and str(ov_zero.get("text", "")).contains("免损"), "R OVERRIDE 减半/免损特殊展示保留")
 
 	# 遍历全部 99 画作词条实渲：凡描述色为正向，则渲染文本不含红 hex
-	var full_reg := ArtworkCardRegistry.new()
-	full_reg.load_from_file()
+	var full_reg := _art_reg
 	var all_card_render_clean: bool = true
 	var count_cards: int = 0
 	for cid: StringName in full_reg.get_all_ids():

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_oddity_yuyuko_agitator_tub",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 14,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "speaker_card_id": "",
+      "title": "樱花纹大盆的搅水叶片",
+      "body": "几片浮木刚落进一只漂来的粉樱木盆，盆里的叶片便咔嚓嚓转了个欢快，转眼把硬木块绞成了细腻木浆——盆沿还贴着一张写满菜谱的纸条，字迹清秀得让人不敢细想。",
+      "illustration_key": "evt_salvage_oddity_yuyuko_agitator_tub",
+      "conditions": [
+        { "type": "flag_not_set", "params": { "flag": "bp_yuyuko_agitator_tub" } },
+        { "type": "min_day", "params": { "day": 5 } }
+      ],
+      "options": [
+        {
+          "id": "take_blueprint",
+          "label": "记下叶片绞盘结构，收作蓝图",
+          "effect_hint": "解锁特殊设施蓝图「亡灵粉碎机」",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "set_flag", "params": { "flag": "bp_yuyuko_agitator_tub", "value": true } },
+            { "type": "emit_toast", "params": { "message": "解锁蓝图：亡灵粉碎机" } }
+          ]
+        },
+        {
+          "id": "salvage_parts",
+          "label": "捞走搅碎的厚木浆与铜箍",
+          "effect_hint": "废料 +18",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "add_scrap", "params": { "amount": 18 } },
+            { "type": "emit_toast", "params": { "message": "回收木盆铜箍：废料 +18" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

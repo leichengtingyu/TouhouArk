@@ -23,6 +23,7 @@ const GALLERY_QUOTA_RESONANCE_RULE: String = "three_arts"
 const STAT_CAPTAIN_SCALE_MULT: String = "captain_scale_mult"
 
 var _registry: EventCardRegistry = null
+var oddity_adapter: OddityContraptionAdapter = null
 var _economy: ScrapEconomy = null
 var _flood: FloodSystem = null
 var _hazards: HazardManager = null
@@ -48,6 +49,7 @@ var _timed_modifiers: Array[Dictionary] = []
 ## 第 20 棒：当日正常打开过的事件（探查候选显式排除）与派遣见闻保护域（普通抽取额外排除）。
 var opened_today: Array[StringName] = []
 var dispatch_opened_today: Array[StringName] = []
+var _dispatch_deck = preload("res://core/dispatch_story_deck.gd").new()
 ## 派遣见闻待结算奖励（仅 resolve_option 安全通道一次性发放）。
 var _active_dispatch_reward_pending: int = 0
 var _guest_chronicle: Variant = null
@@ -123,6 +125,7 @@ func setup(
 	_modal_open = false
 	opened_today.clear()
 	dispatch_opened_today.clear()
+	_dispatch_deck.restore()
 	_active_dispatch_reward_pending = 0
 	_dockside_day = 0
 	_dockside_candidate_ids.clear()
@@ -399,6 +402,8 @@ func trigger_pool(pool: String, context: Dictionary = {}) -> Dictionary:
 	var chosen: Dictionary = _pick_from_pool(pool, day, eval_ctx, "event_%s" % pool)
 	if chosen.is_empty():
 		return {}
+	if pool == EventCardRegistry.POOL_SALVAGE and oddity_adapter != null and not voyage_frozen:
+		oddity_adapter.stage_salvage(chosen)
 	return _open_event(chosen, day, eval_ctx)
 
 
@@ -439,8 +444,9 @@ func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
 	# 招募失败时整组选项不扣费。
 	for effect: Dictionary in effects:
 		if effect.type == EventCardRegistry.EFF_RECRUIT:
-			if _crew == null or not _crew.can_recruit_companion(StringName(effect.params.card_id)):
+			if _crew == null or not _crew.can_recruit_companion(StringName(effect.params.card_id)) or not preload("res://core/recruitment_pricing.gd").can_pay(target_opt, _economy):
 				return false
+	var flags_before: Dictionary = get_flags() if oddity_adapter != null else {}
 	for eff_idx: int in range(effects.size()):
 		var eff_var: Variant = effects[eff_idx]
 		if eff_var is Dictionary:
@@ -455,6 +461,8 @@ func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
 	_modal_open = false
 	_active_event_id = &""
 	_active_card_snapshot.clear()
+	if oddity_adapter != null:
+		oddity_adapter.on_option_resolved(flags_before, resolved_card)
 
 	EventBus.event_option_resolved.emit(resolved_event_id, option_id, resolved_card)
 	EventBus.event_modal_closed.emit(resolved_event_id, option_id)
@@ -465,6 +473,8 @@ func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
 func close_modal_without_option() -> void:
 	if not _modal_open:
 		return
+	if oddity_adapter != null:
+		oddity_adapter.cancel_salvage()
 	var closed_id: StringName = _active_event_id
 	_last_closed_was_story_milestone = bool(_active_card_snapshot.get("is_story_milestone", false))
 	_modal_open = false
@@ -872,6 +882,9 @@ func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: Strin
 	var pool_cards: Array[Dictionary] = _registry.get_cards_by_pool(pool)
 	var eligible: Array[Dictionary] = []
 	var best_priority: int = -2147483648
+	var oddity_round: bool = pool == EventCardRegistry.POOL_SALVAGE and oddity_adapter != null
+	var guarantee_due: bool = oddity_round and oddity_adapter.guarantee_due()
+	var guarantee_candidates: Array[Dictionary] = []
 	for card: Dictionary in pool_cards:
 		if exclude_recruit and _card_has_recruit_effect(card):
 			continue
@@ -880,6 +893,10 @@ func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: Strin
 		# 普通抽取额外排除派遣见闻保护域（保护未来 cooldown_days == 0 的新卡）；普通事件间保持既有语义。
 		if dispatch_opened_today.has(StringName(str(card.get("id", "")))):
 			continue
+		if oddity_round and oddity_adapter.is_unlocked_oddity(card):
+			continue
+		if guarantee_due:
+			guarantee_candidates.append(card)
 		var p: int = int(card.get("priority", 0))
 		if p > best_priority:
 			best_priority = p
@@ -888,6 +905,10 @@ func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: Strin
 		elif p == best_priority:
 			eligible.append(card)
 
+	if guarantee_due:
+		var guaranteed := oddity_adapter.pick_salvage_guarantee(guarantee_candidates, _run_seed, day)
+		if not guaranteed.is_empty():
+			return guaranteed
 	if eligible.is_empty():
 		return {}
 	if eligible.size() == 1:
@@ -1019,6 +1040,8 @@ func _open_event(card: Dictionary, day: int, eval_ctx: Dictionary) -> Dictionary
 		if not (opt_var is Dictionary):
 			continue
 		var opt: Dictionary = (opt_var as Dictionary).duplicate(true)
+		if _crew != null:
+			preload("res://core/recruitment_pricing.gd").apply(opt, _crew.get_onboard_crew_count())
 		var reasons := PackedStringArray()
 		var internal := false
 		for chip: Dictionary in opt.get("conditions", []):
@@ -1353,6 +1376,8 @@ func export_state() -> Dictionary:
 		"timed_modifiers": _timed_modifiers.duplicate(true),
 		"opened_today": _name_array_to_strings(opened_today),
 		"dispatch_opened_today": _name_array_to_strings(dispatch_opened_today),
+		"dispatch_seen": _dispatch_deck.seen.duplicate(),
+		"dispatch_recent": _dispatch_deck.recent.duplicate(),
 		"dockside_day": _dockside_day,
 		"dockside_candidate_ids": _name_array_to_strings(_dockside_candidate_ids),
 		"dockside_recruited_today": _dockside_recruited_today,
@@ -1382,6 +1407,7 @@ func import_state(data: Dictionary) -> void:
 	_modal_open = false
 	opened_today.clear()
 	dispatch_opened_today.clear()
+	_dispatch_deck.restore(data.get("dispatch_seen", {}), data.get("dispatch_recent", []))
 	_active_dispatch_reward_pending = 0
 	_dockside_day = 0
 	_dockside_candidate_ids.clear()
@@ -1549,6 +1575,11 @@ func get_dispatch_candidates(companion_id: StringName, context: Dictionary = {})
 	if duo_safe.is_empty() and solo_safe.is_empty():
 		return out
 
+	if bool(context.get("dispatch_no_repeat", false)):
+		var selection: Dictionary = _dispatch_deck.select(duo_safe, solo_safe, day, _is_member_onboard)
+		duo_safe = selection["duo"]
+		solo_safe = selection["solo"]
+
 	var tier: int = int(context.get("fit_tier", 0))
 	var force_duo: bool = (not duo_safe.is_empty()) and (_duo_dispatch_pity_count >= pity_threshold)
 
@@ -1650,16 +1681,11 @@ func _decorate_dispatch_candidate(
 
 ## 只读查询：指定同伴今日是否存在至少 1 张合法可用的双人探查卡（供 UI 保底就绪提示判定）。
 func has_duo_dispatch_candidates(companion_id: StringName, context: Dictionary = {}) -> bool:
-	if _registry == null or companion_id == &"":
-		return false
-	var day: int = _resolve_day(context)
-	var eval_ctx: Dictionary = _build_eval_context(day, context)
-	var companion_str: String = String(companion_id)
-	for card: Dictionary in _registry.get_cards_by_pool(EventCardRegistry.POOL_DISPATCH_DUO):
-		var dci: Array = card.get("dispatch_crew_ids", []) as Array
-		if not dci.is_empty() and not dci.has(companion_str):
-			continue
-		if _is_dispatch_safe_card(card, day, eval_ctx):
+	var probe: Dictionary = context.duplicate(true)
+	probe["dispatch_pool_ids"] = [EventCardRegistry.POOL_DISPATCH_DUO, EventCardRegistry.POOL_DAY_START]
+	probe["dispatch_no_repeat"] = true
+	for card: Dictionary in get_dispatch_candidates(companion_id, probe):
+		if str(card.get("dispatch_pool", "")) == EventCardRegistry.POOL_DISPATCH_DUO:
 			return true
 	return false
 
@@ -1819,7 +1845,9 @@ func trigger_dispatch_story(
 	if _modal_open or voyage_frozen or _registry == null:
 		return {"status": "failed", "event_id": &"", "card": {}}
 	var day: int = _resolve_day(context)
-	var candidates: Array[Dictionary] = get_dispatch_candidates(companion_id, context)
+	var draw_context: Dictionary = context.duplicate(true)
+	draw_context["dispatch_no_repeat"] = true
+	var candidates: Array[Dictionary] = get_dispatch_candidates(companion_id, draw_context)
 	if candidates.is_empty():
 		return {"status": "fallback", "event_id": &"", "card": {}}
 	var has_duo_available: bool = false
@@ -1895,6 +1923,7 @@ func trigger_dispatch_story(
 		opened_today.append(card_id)
 	if not dispatch_opened_today.has(card_id):
 		dispatch_opened_today.append(card_id)
+	_dispatch_deck.record(String(card_id), day)
 	_record_day_start_seen(chosen)
 	var cd_days: int = int(chosen.get("cooldown_days", 0))
 	if cd_days > 0:
@@ -2402,7 +2431,14 @@ func get_dockside_status(context: Dictionary = {}) -> Dictionary:
 	var cands: Array[StringName] = ensure_dockside_recruits(day, eval_ctx)
 	var slot_info: Dictionary = _compute_dockside_slot_info(eval_ctx)
 	var cand_strs: Array[String] = _name_array_to_strings(cands)
+	var quotes := PackedStringArray()
+	for cid: StringName in cands:
+		var candidate: Dictionary = _registry.get_card(cid)
+		var price: Vector2i = preload("res://core/recruitment_pricing.gd").card_quote(candidate, _crew.get_onboard_crew_count() if _crew != null else 0)
+		var person: Dictionary = _crew.get_registry().get_card(_get_card_recruit_crew_id(candidate)) if _crew != null else {}
+		quotes.append("%s：废料 %d · 奉纳玉 %d" % [str(person.get("name", "")), price.x, price.y])
 	return {
+		"recruitment_quotes": "\n".join(quotes),
 		"day": day,
 		"candidate_ids": cand_strs,
 		"candidate_count": cand_strs.size(),
@@ -2456,6 +2492,8 @@ func open_dockside_roster(context: Dictionary = {}) -> Dictionary:
 		var hint_parts: PackedStringArray = PackedStringArray()
 		if role_txt != "":
 			hint_parts.append(role_txt)
+		var price: Vector2i = preload("res://core/recruitment_pricing.gd").card_quote(card, roster.get_onboard_crew_count() if roster != null else 0)
+		hint_parts.append("废料 %d · 奉纳玉 %d" % [price.x, price.y])
 		var aff_labels: PackedStringArray = _compute_crew_affinity_labels(target_cid, eval_ctx)
 		if not aff_labels.is_empty():
 			hint_parts.append("可激活羁绊：" + " · ".join(aff_labels))
@@ -2525,6 +2563,8 @@ func open_dockside_candidate(card_id: StringName, context: Dictionary = {}) -> D
 		if not (opt_var is Dictionary):
 			continue
 		var opt: Dictionary = (opt_var as Dictionary).duplicate(true)
+		if _crew != null:
+			preload("res://core/recruitment_pricing.gd").apply(opt, _crew.get_onboard_crew_count())
 		var is_recruit_opt: bool = false
 		for eff_v: Variant in (opt.get("effects", []) as Array):
 			if eff_v is Dictionary and str((eff_v as Dictionary).get("type", "")) == EventCardRegistry.EFF_RECRUIT:
@@ -2614,7 +2654,7 @@ func _resolve_dockside_candidate_option(option_id: StringName, context: Dictiona
 			has_recruit = true
 			if _dockside_recruited_today:
 				return false
-			if _crew == null or not _crew.can_recruit_companion(StringName(effect.params.card_id)):
+			if _crew == null or not _crew.can_recruit_companion(StringName(effect.params.card_id)) or not preload("res://core/recruitment_pricing.gd").can_pay(target_opt, _economy):
 				return false
 
 	var event_id_str: String = String(_active_event_id)

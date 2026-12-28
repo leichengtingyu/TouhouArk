@@ -1,4 +1,4 @@
-TouhouArk v0.2.0（Windows 版）
+TouhouArk v0.6.0（Windows 版）
 ===================================
 
 简介

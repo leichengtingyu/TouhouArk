@@ -790,6 +790,7 @@ func _try_dispatch_inner(crew_id: StringName, station_id: StringName) -> Diction
 				ctx["fit_tier"] = tier
 				ctx["fit_score"] = score
 				ctx["crew_id"] = String(crew_id)
+				ctx["dispatch_no_repeat"] = true
 				ctx["dispatch_reward_text"] = reward_summary
 				ctx["dispatch_buff_id"] = buff_id_str
 				ctx["dispatch_buff_label"] = buff_display

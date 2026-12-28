@@ -191,6 +191,7 @@ var _move_hint_text: String = ""
 var _move_preview_state: int = BuildController.PreviewState.OK
 var _furniture_quote_specs: Dictionary = {}
 var _raw_furniture_entries: Dictionary = {}
+var _additional_furniture_entries: Array[Dictionary] = []
 var _procedural_icons: Dictionary = {}
 var _ukiyoe_resource_icons: Dictionary = {}
 ## 独立 UI 图例贴图缓存（按路径缓存；不写入 _hud_icons，不参与 10 枚 HUD 图标计数）。
@@ -310,9 +311,10 @@ static func get_total_height() -> float:
 	return 56.0
 
 
-func setup(catalog: Dictionary, cycle: GameCycle) -> void:
+func setup(catalog: Dictionary, cycle: GameCycle, additional_entries: Array[Dictionary] = []) -> void:
 	_catalog = catalog
 	_cycle = cycle
+	_additional_furniture_entries = additional_entries.duplicate(true)
 	_load_hud_art()
 
 	_panel = Panel.new()
@@ -582,6 +584,8 @@ func _ensure_raw_furniture_entries() -> void:
 			var eid2: String = str(e2.get("id", "")).strip_edges()
 			if eid2 != "" and not _raw_furniture_entries.has(StringName(eid2)):
 				_raw_furniture_entries[StringName(eid2)] = e2
+	for entry: Dictionary in _additional_furniture_entries:
+		_raw_furniture_entries[StringName(entry.id)] = entry
 
 
 ## 保留组内排序与分组查询。
@@ -2012,6 +2016,8 @@ func _refresh_status() -> void:
 			var profile: Dictionary = _hazard_manager.get_current_pressure_profile()
 			var max_concurrent: int = int(profile.get("effective_max_concurrent", _hazard_manager.get_max_active()))
 			var rate_mult: float = float(profile.get("rate_multiplier", 1.0))
+			if _weather_system != null and _weather_system.endless.rate > 0.0:
+				rate_mult = _weather_system.endless.effective(_hazard_manager)
 			_status_label.text = "危机 %d/%d · 压力 %.2fx" % [active_count, max_concurrent, rate_mult]
 			_status_label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.68))
 		else:
@@ -2328,9 +2334,9 @@ func _reason_text(reason: StringName, detail: StringName = &"") -> String:
 		M2DeckOps.ERR_NO_TARGET:
 			return "无可拆除目标"
 		M2DeckOps.ERR_BREAKER_BOX:
-			return "关键设施保护：当前不可拆除"
+			return "需保留至少一座电源"
 		M2DeckOps.ERR_KEY_FACILITY_PROTECTED:
-			return "关键设施保护：当前不可拆除"
+			return "需保留至少一座电源"
 		M2DeckOps.ERR_NOT_INTERIOR:
 			return "只能建在已建成舱室内"
 		M2DeckOps.ERR_OUTER_BOUNDARY:
@@ -2772,10 +2778,11 @@ func set_dockside_state(
 	has_free_slot: bool = true,
 	recruited_today: bool = false,
 	cols_to_next_slot: int = 0,
-	at_max_slots: bool = false
+	at_max_slots: bool = false,
+	quotes: String = ""
 ) -> void:
 	if _day_actions != null:
-		_day_actions.set_dockside_state(candidate_count, has_free_slot, recruited_today, cols_to_next_slot, at_max_slots)
+		_day_actions.set_dockside_state(candidate_count, has_free_slot, recruited_today, cols_to_next_slot, at_max_slots, quotes)
 
 
 func refresh_day_actions(
@@ -2990,6 +2997,7 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var raw_blocks: Variant = blocks_data.get(list_key, [])
 		if raw_blocks is Array:
 			entries.append_array(raw_blocks as Array)
+	entries.append_array(_additional_furniture_entries)
 	var energy_ids: Array[StringName] = []
 	var crew_ids: Array[StringName] = []
 	for bid_key: Variant in _furniture_quote_specs.keys():
@@ -3932,6 +3940,8 @@ func _refresh_weather_label() -> void:
 				_weather_label.text = voyage_title + " · " + "+".join(names)
 			elif peak_night:
 				_weather_label.text += "【高潮夜·保底奖玉】"
+			if names.size() == 3 and peak_night:
+				_weather_label.text = _weather_label.text.replace("【高潮夜·保底奖玉】", "\n【高潮夜·保底奖玉】")
 			var compound_tip: String = _weather_system.get_compound_tooltip_text()
 			if lookout_hint != "":
 				compound_tip = (compound_tip + "\n" + lookout_hint) if compound_tip != "" else lookout_hint

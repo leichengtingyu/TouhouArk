@@ -5,6 +5,7 @@
 	"short_name": "探照望楼",
 	"build_group": "fortress",
 	"traits": ["fortress"],
+	"counter_tags": ["sea_searchlight"],
 	"passable": true,
 	"blocks_water": false,
 	"weight_class": "light",

@@ -286,7 +286,7 @@ func _test_construction() -> void:
 	main_toggle.pressed.emit()
 	await get_tree().process_frame
 	_check(hud.drawer.expanded and energy.is_visible_in_tree() and fortress.is_visible_in_tree() and crew.is_visible_in_tree(), "expanded drawer shows 3 inner tabs")
-	_check(energy.text == "通用 · 9" and fortress.text == "堡垒 · 10" and crew.text.begins_with("船员 · "), "three inner tab counts")
+	_check(energy.text == "通用 · 19" and fortress.text == "堡垒 · 10" and crew.text.begins_with("船员 · "), "three inner tab counts")
 	fortress.pressed.emit()
 	_check(hud.get_build_tab() == "fortress", "switched to fortress tab")
 	main_toggle.pressed.emit()
@@ -299,7 +299,7 @@ func _test_construction() -> void:
 		var card: BlockDefinition = grid.block_rules[bid]
 		sizes[card.required_hull_tier] += 1
 		_check(grid.is_tier_unlocked(card) == (card.required_hull_tier == 1), "T1 availability " + str(bid))
-	_check(sizes == [0, 5, 9, 5], "tier counts (tearoom moved to T2) " + str(sizes))
+	_check(sizes == [0, 5, 19, 5], "tier counts (tearoom moved to T2, +10 oddity T2) " + str(sizes))
 	_check(grid.block_rules[&"fortress_kotatsu_tearoom_2x2"].required_hull_tier == 2, "kotatsu tearoom required_hull_tier == 2")
 	for bid: StringName in hud.get_crew_panel_entries():
 		_check(grid.block_rules[bid].required_hull_tier == 1, "crew independent " + str(bid))

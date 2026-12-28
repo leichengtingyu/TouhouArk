@@ -112,7 +112,7 @@ func rebuild(grid: GridModel, ops: M2DeckOps, rooms: Array, stack: ModifierStack
 			flotation += card.buoyancy_bonus
 			relief += card.span_stress_reduction
 		_dry_weight += weight
-		var shares := get_occupant_floor_shares(block.origin, block.size, block.row_step, card, weight, ops)
+		var shares := get_occupant_floor_shares(block.origin, block.size, block.row_step, card, weight, ops, block.cell_offsets)
 		for f_key: Variant in shares.keys():
 			var f_num := int(f_key)
 			floor_masses[f_num] = float(floor_masses.get(f_num, 0.0)) + float(shares[f_key])
@@ -234,8 +234,24 @@ func _resolve_floor_number(ops: M2DeckOps, row: int) -> int:
 
 
 ## 计算单个实例设施在各 1 起始楼层的重量分摊份额（跨层浮点均摊，末层补残差保证份额总和严格等于 weight）。
-func get_occupant_floor_shares(occ_origin: Vector2i, occ_size: Vector2i, row_step: int, card: BlockDefinition, weight: float, ops: M2DeckOps) -> Dictionary:
+func get_occupant_floor_shares(occ_origin: Vector2i, occ_size: Vector2i, row_step: int, card: BlockDefinition, weight: float, ops: M2DeckOps, instance_mask: Variant = null) -> Dictionary:
 	var result: Dictionary = {}
+	var mask: Array[Vector2i] = []
+	if instance_mask is Array:
+		mask.assign(instance_mask)
+	elif card != null:
+		mask.assign(card.cell_offsets)
+	if not mask.is_empty():
+		var per_cell := weight / float(mask.size())
+		var assigned := 0.0
+		var cells := CellFootprint.cells(occ_origin, occ_size, row_step, mask)
+		for index: int in cells.size():
+			var cell := cells[index]
+			var share := weight - assigned if index == cells.size() - 1 else per_cell
+			var floor_number := _resolve_floor_number(ops, cell.y)
+			result[floor_number] = float(result.get(floor_number, 0.0)) + share
+			assigned += share
+		return result
 	var is_cross := row_step < 0 or (card != null and card.span_decks)
 	if is_cross and ops != null:
 		var floors: Array[int] = []

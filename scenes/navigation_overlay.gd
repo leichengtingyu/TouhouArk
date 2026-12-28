@@ -478,6 +478,16 @@ func show_settings(return_page: Page = Page.COVER) -> void:
 	display_btn.name = "DisplayModeToggle"
 	_display_mode_button = display_btn
 	_refresh_display_mode(display_btn)
+	var showcase := OptionButton.new()
+	showcase.name = "ArtworkShowcaseMode"
+	showcase.custom_minimum_size.y = 34
+	UkiyoThemePack.apply_wood_button(showcase, 12.0, 4.0)
+	for label: String in ["名作 · 全部展示", "名作 · 仅新收集", "名作 · 不展示"]:
+		showcase.add_item(label)
+	showcase.selected = AudioManager.ARTWORK_SHOWCASE_MODES.find(AudioManager.artwork_showcase_mode)
+	showcase.item_selected.connect(func(index: int) -> void:
+		AudioManager.set_artwork_showcase_mode(AudioManager.ARTWORK_SHOWCASE_MODES[index]))
+	_actions.add_child(showcase)
 	var back := _button("返回航行菜单" if in_run_menu else "返回封面", _leave_settings)
 	back.name = "SettingsBack"
 	sound.grab_focus()

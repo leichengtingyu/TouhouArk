@@ -13,6 +13,7 @@ var _modal_close_events: Array[Dictionary] = []
 var _option_resolved_events: Array[Dictionary] = []
 var _toast_events: Array[Dictionary] = []
 var _artwork_gallery_path: String = ""
+var _full_events: EventCardRegistry
 
 
 func _ready() -> void:
@@ -229,6 +230,8 @@ func _test_layered_directory_loading_and_anti_inflation() -> void:
 	var reg_b: EventCardRegistry = EventCardRegistry.new()
 	_check("多次加载 res://data/events 均成功", reg_a.load_from_file() and reg_b.load_from_file())
 
+	# Share only the read-only catalog. Fixture overrides use their own registries.
+	_full_events = reg_a
 	var files_a: Array[String] = reg_a.get_loaded_files()
 	var files_b: Array[String] = reg_b.get_loaded_files()
 	var ids_a: Array[String] = []
@@ -241,8 +244,9 @@ func _test_layered_directory_loading_and_anti_inflation() -> void:
 		not files_a.is_empty() and files_a == files_b and ids_a == ids_b)
 
 	# 临时目录测试 CardLoader：多文件排序 + 单卡对象格式 + 跨文件重复 ID 拦截
-	var tmp_root: String = "res://.tmp_test_card_loader"
-	_remove_dir_recursive(tmp_root)
+	# Synthetic files belong to the isolated profile. Keep the real project read-only
+	# so its full catalog can run from the same packed shadow as the other tests.
+	var tmp_root := "user://m3_cards_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("%s/pool_a" % tmp_root))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("%s/pool_b" % tmp_root))
 
@@ -509,8 +513,7 @@ func _test_weather_and_crew_trait_conditions() -> void:
 	var weather: WeatherSystem = WeatherSystem.new()
 	weather.setup(flood, hazards, weather_reg, 1001)
 
-	var ev_reg: EventCardRegistry = EventCardRegistry.new()
-	ev_reg.load_from_file()
+	var ev_reg: EventCardRegistry = _full_events
 	var econ: ScrapEconomy = ScrapEconomy.new()
 	econ.setup(cfg, false)
 	var ev_sys: EventSystem = EventSystem.new()
@@ -734,8 +737,7 @@ func _test_milestone_priority_and_daily_cap() -> void:
 	var cfg: Dictionary = ConfigLoader.load_dict("res://data/m2_config.json")
 	var econ: ScrapEconomy = ScrapEconomy.new()
 	econ.setup(cfg, false)
-	var reg: EventCardRegistry = EventCardRegistry.new()
-	reg.load_from_file()
+	var reg: EventCardRegistry = _full_events
 
 	var ev_sys: EventSystem = EventSystem.new()
 	ev_sys.setup(econ, null, null, null, null, null, reg, 5050)
@@ -1407,8 +1409,7 @@ func _test_recursive_illustration_index_and_fallback() -> void:
 	modal.hide_modal()
 
 	# 递归子目录扫描与重名文件告警校验
-	var tmp_sprite_dir: String = "res://.tmp_test_event_sprites"
-	_remove_dir_recursive(tmp_sprite_dir)
+	var tmp_sprite_dir := "user://m3_sprites_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("%s/generic" % tmp_sprite_dir))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("%s/special" % tmp_sprite_dir))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("%s/weather" % tmp_sprite_dir))
@@ -1464,8 +1465,11 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 	modal.bind_crew_registry(crew_reg)
 	var index: Dictionary = modal.rebuild_illustration_index()
 	var valid_layers: Array[String] = ["generic", "weather", "special", "dispatch_duo", "recycled", "ship_daily_v05", "sea_encounters_v05"]
-	var explicit_art := ConfigLoader.get_dict(ConfigLoader.load_dict("res://data/art_manifest.json"), "event_illustrations")
+	var manifest := ConfigLoader.load_dict("res://data/art_manifest.json")
+	var explicit_art := ConfigLoader.get_dict(manifest, "event_illustrations")
 	var all_indexed_art_ok := true
+	# Cache a successful decode by exact path, not hundreds of live textures.
+	var decoded_paths := {}
 	for key: String in index:
 		var path: String = index[key]
 		var layer := path.trim_prefix("res://assets/sprites/events/").get_slice("/", 0)
@@ -1473,6 +1477,8 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 		if (not valid_layers.has(layer) and explicit_art.get(key) != path) or texture == null:
 			printerr("插图分层或加载错误: %s" % path)
 			all_indexed_art_ok = false
+		else:
+			decoded_paths[path] = true
 	_check("658 张插图均来自分层目录或显式登记、可加载且零未声明重名",
 		index.size() == Baseline.count("manifest_event_illustrations") and all_indexed_art_ok and modal.get_illustration_duplicates().is_empty())
 
@@ -1485,8 +1491,8 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 			printerr("缺图: card=%s key=%s path=%s" % [str(card.get("id", "")), ikey, ipath])
 			all_art_ok = false
 			continue
-		var tex: Texture2D = ResourceLoader.load(ipath) as Texture2D
-		if tex == null:
+		if not decoded_paths.has(ipath):
+			printerr("事件卡插图未通过 Texture2D 实载: %s" % ipath)
 			all_art_ok = false
 		if ipath.contains("/generic/"):
 			seen_layers["generic"] = true
@@ -1501,7 +1507,7 @@ func _test_event_catalog_illustrations_and_clean_root() -> void:
 	declared_keys.sort()
 	_check("get_all_referenced_illustration_keys 同时收集主图与差分并与 658 清单键集合一致",
 		ref_keys.size() == Baseline.count("manifest_event_illustrations") and ref_keys == declared_keys and ref_keys == _sorted_strings(ref_keys))
-	var gp_declared: Dictionary = ConfigLoader.get_dict(ConfigLoader.load_dict("res://data/art_manifest.json"), "guest_portraits")
+	var gp_declared: Dictionary = ConfigLoader.get_dict(manifest, "guest_portraits")
 	var gp_ok: bool = gp_declared.size() == Baseline.count("manifest_guest_portraits")
 	for gpk: Variant in gp_declared.keys():
 		var gpp: String = str(gp_declared[gpk])
@@ -1563,8 +1569,7 @@ func _test_step3a_ssr_fish_and_meme_synergy() -> void:
 	hazards.setup(cfg, grid, false, ops.get_window_cells(), ops.get_leak_rows())
 	var econ: ScrapEconomy = ScrapEconomy.new()
 	econ.setup(cfg, false)
-	var reg: EventCardRegistry = EventCardRegistry.new()
-	reg.load_from_file()
+	var reg: EventCardRegistry = _full_events
 	var ev_sys: EventSystem = EventSystem.new()
 	ev_sys.setup(econ, flood, hazards, null, null, ops, reg, 2026)
 
@@ -1885,22 +1890,56 @@ static func _remove_dir_recursive(res_dir: String) -> void:
 func _test_recruit_cards() -> void:
 	var path: String = "res://data/events/milestone/crew_unlock/"
 	var tested: int = 0
+	# Take the catalog, captain and starting balance from a real sandbox once.
+	# Keep mutable recruitment state local to each card. The actor test below
+	# still runs through the complete scene and its EventBus subscriptions.
+	var recruit_game: Node = _spawn_sandbox()
+	var cfg: Dictionary = recruit_game._load_config()
+	var catalog: Dictionary = recruit_game._grid.block_rules
+	var cards: CrewCardRegistry = recruit_game._crew.get_registry()
+	var captain: StringName = recruit_game._crew.get_captain_id()
+	var run_seed: int = recruit_game.run_seed
+	var slot_rules: Dictionary = recruit_game.voyage.config.get("crew_slots", {})
+	recruit_game._economy.add_scrap(100, ScrapEconomy.REASON_EVENT)
+	recruit_game._economy.add_spirit_jade(2)
+	var initial: Dictionary = recruit_game._economy.export_state()
+	var starting_scrap: int = recruit_game._economy.get_scrap()
+	recruit_game.free()
 	for file: String in DirAccess.get_files_at(path):
 		if not file.ends_with(".json"):
 			continue
 		var pack: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path + file))
 		var card: Dictionary = pack.cards[0]
-		var sandbox: Node = _spawn_sandbox()
-		var events: EventSystem = sandbox.get("_event_system")
-		var crew: CrewSystem = sandbox.get("_crew")
-		var grid: GridModel = sandbox.get("_grid")
-		var econ: ScrapEconomy = sandbox.get("_economy")
-		var ops: M2DeckOps = sandbox.get("_ops")
-		# 第 16 棒：6 列开启首同伴槽，保证正式卡付费招募可落地。
+		var grid := GridModel.from_config(cfg)
+		grid.allow_interior_windows = true
+		grid.block_rules = catalog
+		var ops := M2DeckOps.new()
+		ops.setup(grid, cfg, true)
+		ops.build_initial_world(cfg)
+		ops.place_initial_breaker_box(cfg)
+		var flood := FloodSystem.new()
+		flood.setup(grid, ops, cfg.get("flood", {}) as Dictionary)
+		var hazards := HazardManager.new()
+		hazards.setup(cfg, grid, false, ops.get_window_cells(), ops.get_leak_rows())
+		hazards.bind_hull_ops(ops)
+		var econ := ScrapEconomy.new()
+		econ.setup(cfg, true)
+		econ.bind_shared_modifier_stack(flood.get_stat_modifier_stack())
+		hazards.bind_shared_modifier_stack(flood.get_stat_modifier_stack())
+		hazards.bind_economy(econ)
+		var crew := CrewSystem.new()
+		crew.setup(grid, ops, flood, hazards, null, cards, captain, captain, slot_rules)
+		var events := EventSystem.new()
+		events.block_catalog = catalog
+		events.setup(econ, flood, hazards, crew, null, ops, EventCardRegistry.new(), run_seed)
+		crew.forms.events = events
 		ops.apply_expand_deck(0, 3)
 		ops.apply_expand_deck(0, 8)
-		econ.add_scrap(100, ScrapEconomy.REASON_EVENT)
-		econ.add_spirit_jade(2)
+		var restored: bool = econ.import_state(initial)
+		_check("招募前还原初始船员、余额和事件状态 " + file,
+			restored and crew.get_captain_id() == captain and crew.get_companion_count() == 0
+			and econ.get_scrap() == starting_scrap and econ.get_spirit_jade() == 2
+			and not events.is_modal_open() and events.get_opened_today().is_empty())
 		var ctx: Dictionary = {"day": 10, "deck_cells": 30}
 		var member: StringName = StringName(card.speaker_card_id)
 		_check("单卡注册 " + file, events.get_registry().load_from_array(pack.cards))
@@ -1929,7 +1968,11 @@ func _test_recruit_cards() -> void:
 		_check("正式卡结算 " + file, not opened.is_empty() and events.resolve_option(StringName(card.options[0].id), ctx)
 			and crew.has_recruited(member) and econ.get_spirit_jade() == 2 - price)
 		tested += 1
-		sandbox.free()
+		events.dispose()
+		crew.dispose()
+		flood.dispose()
+		hazards.free()
+		econ.free()
 	_check("三十五位访客逐卡实测", tested == Baseline.count("crews"))
 
 	var sandbox: Node = _spawn_sandbox()

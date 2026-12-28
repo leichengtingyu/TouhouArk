@@ -36,8 +36,17 @@ func setup(card: BlockDefinition, box: Rect2, crosses_decks: bool) -> void:
 	glow = card.outline_glow
 	set_process(glow.get("pulse", false))
 	if card.wall_mounted and not card.full_cell_art:
-		box.position += box.size * Vector2(0.13, 0.08)
-		box.size *= Vector2(0.74, 0.38)
+		if texture != null:
+			var tex_size := texture.get_size()
+			if tex_size.x > 0.0 and tex_size.y > 0.0:
+				var max_box := box.size * Vector2(0.88, 0.88)
+				var fit := minf(max_box.x / tex_size.x, max_box.y / tex_size.y)
+				var fitted := tex_size * fit
+				box.position += Vector2((box.size.x - fitted.x) * 0.5, box.size.y * 0.04)
+				box.size = fitted
+		else:
+			box.position += box.size * Vector2(0.13, 0.08)
+			box.size *= Vector2(0.74, 0.38)
 	box.position.x += box.size.x * (1.0 - card.art_width_ratio) * 0.5
 	box.size.x *= card.art_width_ratio
 	if card.structure_back and card.art_width_ratio < 1.0:
@@ -47,7 +56,7 @@ func setup(card: BlockDefinition, box: Rect2, crosses_decks: bool) -> void:
 	set_night_mix(0.0)
 	_stretch_center = crosses_decks and texture != null and not is_equal_approx(
 		texture.get_size().aspect(), box.size.aspect())
-	z_index = Z_LAYER.STRUCTURE_BACK if card.structure_back else Z_LAYER.FURNITURE
+	z_index = Z_LAYER.facility(card)
 	position = box.position
 	extent = box.size
 	if texture and not glow.is_empty():

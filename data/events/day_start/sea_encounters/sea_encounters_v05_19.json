@@ -165,7 +165,7 @@
       "unique_per_run": false,
       "cooldown_days": 4,
       "title": "迷你彗星扫帚",
-      "body": "Q版魔理沙抱着比身子还长的扫帚冲浪而来，帽檐被风吹得翻起，身后拖拽着一串噼啪作响的金黄色星屑泡沫。",
+      "body": "魔理沙抱着比身子还长的扫帚冲浪而来，帽檐被风吹得翻起，身后拖拽着一串噼啪作响的金黄色星屑泡沫。",
       "illustration_key": "evt_enc_marisa_comet_broom",
       "speaker_card_id": "marisa",
       "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "marisa"}}],

@@ -5,6 +5,7 @@
 	"short_name": "铁甲撞角",
 	"build_group": "fortress",
 	"traits": ["fortress"],
+	"counter_tags": ["sea_ram_counter"],
 	"passable": true,
 	"blocks_water": false,
 	"weight_class": "heavy",

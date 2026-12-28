@@ -1,0 +1,95 @@
+{
+  "id": "whale",
+  "display_name": "鸟居背鲸",
+  "enabled": true,
+  "min_day": 5,
+  "weight": 10.0,
+  "voyage_modes": [
+    "standard",
+    "endless"
+  ],
+  "encounter_tags": [
+    "risky",
+    "endless_peak"
+  ],
+  "attack_side": "random",
+  "phase_jitter_sec": 0.0,
+  "phases": {
+    "telegraph": 12.0,
+    "strike": 0.0,
+    "sustained": 8.0,
+    "retreat": 5.0
+  },
+  "actions": [
+    {
+      "id": "torii_warn",
+      "phase": "telegraph",
+      "type": "emit_warning",
+      "message": "鸟居背鲸浮出水面，即将拍舷！同侧撞角可挡。"
+    },
+    {
+      "id": "slap",
+      "phase": "strike",
+      "type": "apply_target_bias",
+      "zone": "bottom_deck",
+      "weight_multiplier": 4.0,
+      "duration_sec": 8.0,
+      "requires_side_candidate": false,
+      "impact": {
+        "type": "slam",
+        "kinds": [
+          "window_breach",
+          "leak"
+        ],
+        "endless_repeat_sec": 4.0,
+        "message": "鲸尾拍舷！快抢修底舱！"
+      }
+    }
+  ],
+  "counter_rules": [
+    {
+      "action_id": "slap",
+      "counter_tags": [
+        "sea_ram_counter"
+      ],
+      "side": "attack",
+      "effect": "block",
+      "banner": "铁甲撞角挡下鲸尾！",
+      "repel_after": 0.0
+    },
+    {
+      "action_id": "slap",
+      "counter_tags": [
+        "sea_side_counter"
+      ],
+      "side": "attack",
+      "prep_tag": "turbo_overclock",
+      "requires_power": true,
+      "effect": "block",
+      "banner": "高速街机弹开鲸尾！",
+      "repel_after": 0.0
+    },
+    {
+      "action_id": "slap",
+      "counter_tags": [
+        "sea_hull_counter"
+      ],
+      "prep_tag": "feast_repair",
+      "effect": "block",
+      "banner": "亡灵粉碎机护住船体！",
+      "repel_after": 0.0
+    }
+  ],
+  "visual_assets": {
+    "body": "res://assets/sprites/sea_monsters/whale/body.png",
+    "front": "res://assets/sprites/sea_monsters/whale/fluke.png",
+    "badge": "res://assets/sprites/sea_monsters/whale/badge.png",
+    "warning": "res://assets/sprites/sea_monsters/whale/warning.webp"
+  },
+  "loot": {
+    "scrap": 18,
+    "counter_scrap": 12,
+    "counter_jade": 1
+  },
+  "motion": "slam"
+}

@@ -172,9 +172,12 @@ func setup(game: Node) -> void:
 	add_child(depths)
 	depths.setup(rules.ecology, true)
 	scenery.z_index = Z_LAYER.SCENERY
-	distant_wonders.z_index = Z_LAYER.SCENERY - 1
-	landmarks.z_index = Z_LAYER.SCENERY
-	depths.z_index = Z_LAYER.SCENERY
+	distant_wonders.z_as_relative = false
+	distant_wonders.z_index = Z_LAYER.SEA_BACK
+	landmarks.z_as_relative = false
+	landmarks.z_index = Z_LAYER.SEA_BACK
+	depths.z_as_relative = false
+	depths.z_index = Z_LAYER.SEA_BACK
 	add_child(props)
 	props.setup(rules.ecology.debris, scenery.surface, preload("res://scenes/sea_props.gd").DIRECTORY, rules.get("props", {}))
 	EventBus.grid_changed.connect(_refresh_mask)

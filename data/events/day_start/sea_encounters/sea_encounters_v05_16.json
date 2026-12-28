@@ -87,7 +87,7 @@
       "unique_per_run": false,
       "cooldown_days": 4,
       "title": "人偶小灯塔",
-      "body": "爱丽丝把几只小人偶叠成袖珍灯塔，小恶魔捧着书本替塔顶添光，Q版的小灯火在夜浪上晃得煞是可爱。",
+      "body": "爱丽丝把几只小人偶叠成袖珍灯塔，小恶魔捧着书本替塔顶添光，小巧的灯火在夜浪上晃得煞是可爱。",
       "illustration_key": "evt_enc_alice_koakuma_doll_lighthouse",
       "speaker_card_id": "alice",
       "conditions": [{"type": "crew_not_onboard", "params": {"card_id": "alice"}}, {"type": "crew_not_onboard", "params": {"card_id": "koakuma"}}],

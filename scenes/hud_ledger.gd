@@ -770,7 +770,11 @@ func _collect_rows() -> Array[Dictionary]:
 	var h_stack: ModifierStack = hazards.get_stat_modifier_stack() if hazards != null else null
 	var spawn_rate_mult: float = h_stack.evaluate(1.0, &"spawn_rate_mult") if h_stack != null else 1.0
 	var profile_rate: float = float(hazards.get_current_pressure_profile().get("rate_multiplier", spawn_rate_mult)) if hazards != null else spawn_rate_mult
-	var detail_15: String = "速率 ×%.4f" % profile_rate
+	var planned_endless := weather != null and hazards != null and weather.endless.rate > 0.0
+	if planned_endless:
+		profile_rate = weather.endless.effective(hazards)
+		spawn_iv = weather.endless.base_interval / profile_rate
+	var detail_15: String = ("计划速率 ×%.4f（含补足尝试）" if planned_endless else "速率 ×%.4f") % profile_rate
 	if _host != null and _host.has_method("is_solo_opening_ramp_active") and bool(_host.call("is_solo_opening_ramp_active")):
 		var raw_diff_rate: float = Difficulty.mult(str((_host.get("voyage") as Object).get("difficulty_id")), "hazard_rate_mult") if _host.get("voyage") != null else 1.0
 		detail_15 += " · 单人起坡（难度原值 ×%.2f）" % raw_diff_rate
@@ -834,8 +838,12 @@ func _collect_rows() -> Array[Dictionary]:
 	# ── 组 5：经济（3 行）──
 	var scrap: int = economy.get_scrap() if economy != null else 0
 	var jade: int = economy.get_spirit_jade() if economy != null else 0
+	var balance_detail := "当前可用资源余额"
+	var monsters := _host.get("sea_monster_adapter") as SeaMonsterAdapter
+	if monsters != null and not monsters.loot_text().is_empty():
+		balance_detail += "\n第 %d 天 · %s" % [monsters.last_loot.day, monsters.loot_text()]
 	rows.append({"group": "经济", "index": 19, "name": "废料 / 奉纳玉", "value": "%d / %d" % [scrap, jade],
-		"detail": "当前可用资源余额"})
+		"detail": balance_detail})
 
 	var raw_gain: float = economy.shared_eval(1.0, &"scrap_gain_mult") if economy != null else 1.0
 	var gain_mult: float = clampf(raw_gain, 0.0, SCRAP_GAIN_MULT_MAX) if is_finite(raw_gain) else 1.0
@@ -957,6 +965,8 @@ func _collect_rows() -> Array[Dictionary]:
 	# ── 组 7：航程（3 行）──
 	var day_num: int = cycle.day_index if cycle != null else 1
 	var pressure: float = voyage.pressure(day_num) if voyage != null else 1.0
+	if weather != null and weather.endless.rate > 0.0:
+		pressure = profile_rate
 	var climax_txt: String = "（高潮夜）" if (voyage != null and voyage.climax(day_num)) else ""
 	rows.append({"group": "航程", "index": 26, "name": "天数 / 压力倍率", "value": "第 %d 天%s · ×%.2f" % [day_num, climax_txt, pressure],
 		"detail": "终局夜与无尽模式压力递增"})

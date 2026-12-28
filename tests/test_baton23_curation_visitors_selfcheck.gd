@@ -51,6 +51,13 @@ class MemChronicle extends RefCounted:
 var _registry: ArtworkCardRegistry = null
 var _rules: Variant = null
 var _raw_event_cards: Dictionary = {}
+# Keep the first ship's loaded textures alive for ResourceLoader. Each ship still
+# builds its own scene, crew, event state, UI and save bindings.
+var _art_refs: Array[RefCounted] = []
+var _crew_cards: CrewCardRegistry
+# E01 loads the official cards. Synthetic and filtered pools stay independent.
+var _full_events := EventCardRegistry.new()
+
 var _passed: int = 0
 var _failed: int = 0
 var _case_ok: bool = true
@@ -401,12 +408,22 @@ func _cleanup_all() -> void:
 func _spawn_sandbox(tag: String, seed_value: int = 2323) -> Node:
 	_serial += 1
 	var g: Node = SANDBOX.instantiate()
+	g.crew_registry_override = _crew_cards
 	g.launch_seed = seed_value
 	g.artwork_gallery_path = _tmp_root.path_join("s_gal_%s_%d.json" % [tag, _serial])
 	g.guest_chronicle_path = _tmp_root.path_join("s_gc_%s_%d.json" % [tag, _serial])
 	g.formal_save_path = _tmp_root.path_join("s_save_%s_%d.json" % [tag, _serial])
 	g.set_auto_day_events_enabled(false)
 	add_child(g)
+	if _art_refs.is_empty():
+		_crew_cards = g._crew.get_registry()
+		_art_refs = [
+			g._crew_art, ResourceLoader.get_cached_ref(GridView.ART_BACKDROP_PATH),
+			g.sea.storm_sky.texture, g.hull.bow_texture, g.hull.stern_texture,
+		]
+		_art_refs.append_array(g.sea.props._pool)
+		_art_refs.append_array(g.sea.landmarks._pool)
+		_art_refs.append_array(g.sea.distant_wonders._pool)
 	g.set_process(false)
 	g.set_physics_process(false)
 	g._cycle.set_process(false)
@@ -911,7 +928,7 @@ func _make_test_gallery_card(id_text: String, conds: Array, opt_effects: Array, 
 
 func _run_e_group() -> void:
 	_run_case("E01", func() -> void:
-		var reg: EventCardRegistry = EventCardRegistry.new()
+		var reg: EventCardRegistry = _full_events
 		_expect(reg.load_from_file() and reg.get_last_load_errors().is_empty(), "全量事件加载 0 错误")
 		# 25d 授权同步：合入 25a/25c 后 319 卡 / 218 包 / 301 插图 / 5 池（含 dispatch_duo）。
 		_expect(reg.get_card_count() == Baseline.count("events_cards") and reg.get_loaded_files().size() == Baseline.count("events_files"), "676 卡 / 302 包")
@@ -1092,8 +1109,7 @@ func _run_e_group() -> void:
 	)
 
 	_run_case("E07", func() -> void:
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var pool: Array = reg.get_cards_by_pool("gallery_visit")
 		var found_ids: Dictionary = {}
 		for c: Dictionary in pool:
@@ -1255,8 +1271,7 @@ func _run_e_group_part2() -> void:
 	)
 
 	_run_case("E09", func() -> void:
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var es: EventSystem = _make_pure_events(reg, 4242)
 		es.on_day_started(5)
 		var ctx: Dictionary = {
@@ -1358,8 +1373,7 @@ func _opt_unlock_signature(card: Dictionary) -> Array[bool]:
 
 func _run_r_group() -> void:
 	_run_case("R01", func() -> void:
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var es: EventSystem = _make_pure_events(reg, 101)
 		var all_closed: bool = true
 		for d: int in range(1, 5):
@@ -1374,8 +1388,7 @@ func _run_r_group() -> void:
 	)
 
 	_run_case("R02", func() -> void:
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var es: EventSystem = _make_pure_events(reg, 102)
 		es.on_day_started(5)
 		var base_ctx: Dictionary = {
@@ -1408,8 +1421,7 @@ func _run_r_group() -> void:
 				non_g.append(raw)
 		var reg_base: EventCardRegistry = EventCardRegistry.new()
 		reg_base.load_from_array(non_g)
-		var reg_full: EventCardRegistry = EventCardRegistry.new()
-		reg_full.load_from_file()
+		var reg_full: EventCardRegistry = _full_events
 		_expect(reg_base.get_card_count() == Baseline.count("non_gallery_cards") and reg_full.get_card_count() == Baseline.count("events_cards"), "基线 665 与实验 676 注册表就绪")
 
 		var diff_cards: int = 0
@@ -1444,8 +1456,7 @@ func _run_r_group() -> void:
 				non_g.append(raw)
 		var reg_base: EventCardRegistry = EventCardRegistry.new()
 		reg_base.load_from_array(non_g)
-		var reg_full: EventCardRegistry = EventCardRegistry.new()
-		reg_full.load_from_file()
+		var reg_full: EventCardRegistry = _full_events
 		var diff_main: int = 0
 		for s: int in range(100):
 			var es_b: EventSystem = _make_pure_events(reg_base, 5000 + s)
@@ -1461,8 +1472,7 @@ func _run_r_group() -> void:
 	)
 
 	_run_case("R05", func() -> void:
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var es_a: EventSystem = _make_pure_events(reg, 777)
 		var es_b: EventSystem = _make_pure_events(reg, 777)
 		es_a.on_day_started(5)
@@ -1494,8 +1504,7 @@ func _g_ctx_for_theme(gallery_snap: Dictionary, day: int) -> Dictionary:
 
 func _run_g_group() -> void:
 	_run_case("G01", func() -> void:
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var es: EventSystem = _make_pure_events(reg, 2024)
 		var g2: Dictionary = {"theme_counts": {"journey": 2}, "mounted_groups": 2, "environment_ids": [], "resonance_ids": [], "grand_threshold": 3}
 		var g3: Dictionary = g2.duplicate(true)
@@ -1578,16 +1587,14 @@ func _run_g_group() -> void:
 			_mount_art(w, (w["placed"] as Dictionary)[["x1", "x2", "x3"][i]], chosen[i])
 		var art: ArtworkSystem = w["art"] as ArtworkSystem
 		var snap: Dictionary = art.get_curation_snapshot()
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var es: EventSystem = _make_pure_events(reg, 33)
 		var st: Dictionary = es.get_gallery_visit_status(_g_ctx_for_theme(snap, 5))
 		_expect(found and (snap.get("resonance_ids", []) as Array).has("three_arts") and int(st.get("limit", 0)) == 3 and bool(st.get("grand_unlocked", false)), "真实快照三艺同展且无主题>=3时仍解锁第 3 位额度")
 	)
 
 	_run_case("G03", func() -> void:
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var es: EventSystem = _make_pure_events(reg, 444)
 		var g_ctx: Dictionary = _g_ctx_for_theme({"theme_counts": {"journey": 2}, "mounted_groups": 2, "grand_threshold": 3}, 5)
 		var opened: Dictionary = es.try_open_gallery_visit(g_ctx)
@@ -1625,8 +1632,7 @@ func _run_g_group() -> void:
 
 	_run_case("G05", func() -> void:
 		# 500 种子纯内存经济模拟（无 UI 监听者、独立 ScrapEconomy 与内存结缘记录）：盛展持续、每次选基础废料最多项
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var econ_cfg: Dictionary = ConfigLoader.load_dict("res://data/m2_config.json")
 		var econ := ScrapEconomy.new()
 		econ.setup(econ_cfg, false)
@@ -1720,8 +1726,7 @@ func _run_g_vip_modifiers_case() -> void:
 		var g: Node = _spawn_sandbox("g06", 6060)
 		var flood: FloodSystem = g._flood
 		var hazards: HazardManager = g._hazards
-		var reg_full: EventCardRegistry = EventCardRegistry.new()
-		reg_full.load_from_file()
+		var reg_full: EventCardRegistry = _full_events
 		var themes: Array[String] = ["journey", "human_stage", "dream", "bonds", "moment"]
 		# 顺序对应 VIP_IDS：kanako(journey) byakuren(human_stage) yukari(dream) yuyuko(bonds) eirin(moment)
 		var guest_keys: Array[String] = ["kanako", "byakuren", "yukari", "yuyuko", "eirin"]
@@ -1863,6 +1868,7 @@ func _run_p_group() -> void:
 	_run_case("P03", func() -> void:
 		# 默认路径在非交互无头沙盒中自动隔离，绝不指向正式 user://guest_chronicle.json
 		var g: Node = SANDBOX.instantiate()
+		g.crew_registry_override = _crew_cards
 		g.artwork_gallery_path = _tmp_root.path_join("p03_gal.json")
 		g.formal_save_path = _tmp_root.path_join("p03_save.json")
 		g.set_auto_day_events_enabled(false)
@@ -2056,8 +2062,7 @@ func _run_u_group() -> void:
 		var g: Node = _spawn_sandbox("u06", 6066)
 		var dialog: EventModal = g._hud.get_event_modal()
 		dialog.set_whitebox_mode(false)
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var draw0: int = g._event_system._draw_serial
 		var cd0: Dictionary = (g._event_system as EventSystem)._cooldown_until_day.duplicate(true)
 		var ill_ok: bool = true
@@ -2479,8 +2484,7 @@ func _run_vip23b_group() -> void:
 		modal.free()
 		_expect(idx_ok, "EventModal 插图索引 301 键零重名且 15 新键全部命中清单路径")
 
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var ref_keys: Array[String] = reg.get_all_referenced_illustration_keys()
 		var decl_keys: Array[String] = []
 		for dk: Variant in ev_ill.keys():
@@ -2510,8 +2514,7 @@ func _run_vip23b_group() -> void:
 		var vars_table: Array = _v23_variants()
 		var themes: Array[String] = _v23_themes()
 		var guest_keys: Array[String] = ["kanako", "byakuren", "yukari", "yuyuko", "eirin"]
-		var full_reg: EventCardRegistry = EventCardRegistry.new()
-		full_reg.load_from_file()
+		var full_reg: EventCardRegistry = _full_events
 
 		var count_vals: Array[int] = [0, 1, 2, 3, 9]
 		var select_ok: bool = true
@@ -2597,8 +2600,7 @@ func _run_vip23b_group() -> void:
 	await _run_vip23b_portrait_case()
 
 	_run_case("V06", func() -> void:
-		var r_norm: EventCardRegistry = EventCardRegistry.new()
-		r_norm.load_from_file()
+		var r_norm: EventCardRegistry = _full_events
 		var some_old: Dictionary = r_norm.get_card(&"gallery_visit_lantern_review")
 		# 上述直接取正式卡已有默认字段；另用合成非访客卡验默认值
 		var syn_old: Dictionary = {
@@ -2696,8 +2698,7 @@ func _run_vip23b_portrait_case() -> void:
 		var g: Node = _spawn_sandbox("v23ui", 2323)
 		var dialog: EventModal = g._hud.get_event_modal()
 		dialog.set_whitebox_mode(false)
-		var reg: EventCardRegistry = EventCardRegistry.new()
-		reg.load_from_file()
+		var reg: EventCardRegistry = _full_events
 		var p_names: Array[String] = _v23_portraits()
 
 		var layout_ok: bool = true

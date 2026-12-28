@@ -9,6 +9,10 @@ var id: StringName = &""
 var display_name: String = ""
 ## 占地尺寸（格）。1×1 / 2×1 / 2×2 等。
 var size: Vector2i = Vector2i(1, 1)
+var cell_offsets: Array[Vector2i] = []
+var contraption_chips: Array[Dictionary] = []
+var daily_prep: Dictionary = {}
+var counter_tags: Array[String] = []
 var clears_internal_h_edges := false
 var structure_back := false
 var full_cell_art := false
@@ -142,6 +146,14 @@ var owner_crew_id: StringName = &""
 
 func occupied_size() -> Vector2i:
 	return size
+
+
+func get_occupied_offsets() -> Array[Vector2i]:
+	return CellFootprint.offsets(occupied_size(), cell_offsets)
+
+
+func get_occupied_cells(origin: Vector2i, row_step: int = 1) -> Array[Vector2i]:
+	return CellFootprint.cells(origin, occupied_size(), row_step, cell_offsets)
 
 
 func allows_zone(zone: String) -> bool:

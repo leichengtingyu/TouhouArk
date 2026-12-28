@@ -1,0 +1,128 @@
+{
+  "id": "lantern",
+  "display_name": "鬼火提灯鮟鱇",
+  "enabled": true,
+  "min_day": 5,
+  "weight": 10.0,
+  "voyage_modes": [
+    "standard",
+    "endless"
+  ],
+  "encounter_tags": [
+    "risky",
+    "endless_peak"
+  ],
+  "attack_side": "random",
+  "phase_jitter_sec": 0.0,
+  "phases": {
+    "telegraph": 8.0,
+    "strike": 0.0,
+    "sustained": 10.0,
+    "retreat": 4.0
+  },
+  "actions": [
+    {
+      "id": "lure",
+      "phase": "telegraph",
+      "type": "emit_warning",
+      "message": "鬼火提灯鮟鱇正以橙灯诱航！探照灯可破诱灯，避雷桅可导流。",
+      "impact": {
+        "type": "lure",
+        "duration_sec": 5.0,
+        "speed_mult": 0.5
+      }
+    },
+    {
+      "id": "shock",
+      "phase": "strike",
+      "type": "apply_flood_modifier",
+      "stat_key": "pump_efficiency",
+      "op": 1,
+      "value": -0.15,
+      "duration_sec": 10.0,
+      "impact": {
+        "type": "power_disrupt",
+        "message": "诱灯放电！检查配电箱！"
+      }
+    }
+  ],
+  "counter_rules": [
+    {
+      "action_id": "lure",
+      "counter_tags": [
+        "sea_searchlight"
+      ],
+      "requires_power": true,
+      "effect": "block",
+      "banner": "探照灯驱散诱灯！"
+    },
+    {
+      "action_id": "lure",
+      "counter_tags": [
+        "sea_lure_counter"
+      ],
+      "prep_tag": "echo_listen",
+      "effect": "block",
+      "banner": "十耳听漏管网识破诱灯！"
+    },
+    {
+      "action_id": "shock",
+      "counter_tags": [
+        "sea_lightning_rod"
+      ],
+      "effect": "block",
+      "banner": "避雷风向桅导流！",
+      "repel_after": 0.0
+    },
+    {
+      "action_id": "shock",
+      "counter_tags": [
+        "sea_discharge_counter"
+      ],
+      "prep_tag": "discharge_coil",
+      "effect": "block",
+      "banner": "皇带鱼导流避雷！",
+      "repel_after": 0.0
+    },
+    {
+      "action_id": "shock",
+      "counter_tags": [
+        "sea_discharge_counter"
+      ],
+      "prep_tag": "quake_ground",
+      "effect": "block",
+      "banner": "大鲶鱼槽导流！",
+      "repel_after": 0.0
+    },
+    {
+      "action_id": "lure",
+      "counter_tags": [
+        "sea_endurance_counter"
+      ],
+      "prep_tag": "hourai_meal",
+      "effect": "block",
+      "banner": "八意电饭煲驱散诱灯！"
+    },
+    {
+      "action_id": "lure",
+      "counter_tags": [
+        "sea_morale_counter"
+      ],
+      "prep_tag": "gap_polish",
+      "effect": "block",
+      "banner": "美容仪驱散诱灯！"
+    }
+  ],
+  "visual_assets": {
+    "body": "res://assets/sprites/sea_monsters/lantern/body.png",
+    "front": "res://assets/sprites/sea_monsters/lantern/lure.png",
+    "badge": "res://assets/sprites/sea_monsters/lantern/badge.png",
+    "warning": "res://assets/sprites/sea_monsters/lantern/warning.webp"
+  },
+  "loot": {
+    "scrap": 18,
+    "counter_scrap": 12,
+    "counter_jade": 1
+  },
+  "motion": "power_disrupt"
+}

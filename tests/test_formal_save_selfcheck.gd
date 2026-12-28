@@ -17,6 +17,8 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	var showcase_mode: String = AudioManager.artwork_showcase_mode
+	AudioManager.set_artwork_showcase_mode("new_only", false)
 	var g := _boot_title()
 	var nav: CanvasLayer = g.session._navigation
 	_check("title freezes before starting", nav.is_title() and not g.can_process())
@@ -75,6 +77,7 @@ func _run() -> void:
 	for path: String in [_path, _debug_path, _artwork_gallery, _artwork_gallery + ".bak", _artwork_gallery + ".tmp"]:
 		if path != "" and FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
+	AudioManager.set_artwork_showcase_mode(showcase_mode, false)
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(int(_failed != 0))
 

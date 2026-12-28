@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_oddity_mokou_fuji_boiler",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 14,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "speaker_card_id": "",
+      "title": "冒烟的火山炭小炉",
+      "body": "浓雾里竟飘来一阵烤红薯般的暖意。一只画着富士红云纹的铁炉正浮在浪沫上滋滋作响，海水扑上去瞬间蒸成白雾，贴在炉边的旧御札连边角都没湿半分。",
+      "illustration_key": "evt_salvage_oddity_mokou_fuji_boiler",
+      "conditions": [
+        { "type": "flag_not_set", "params": { "flag": "bp_mokou_fuji_boiler" } },
+        { "type": "min_day", "params": { "day": 4 } }
+      ],
+      "options": [
+        {
+          "id": "take_blueprint",
+          "label": "把整座炉体结构记成舱内图纸",
+          "effect_hint": "解锁特殊设施蓝图「富士火山熔岩炉」",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "set_flag", "params": { "flag": "bp_mokou_fuji_boiler", "value": true } },
+            { "type": "emit_toast", "params": { "message": "解锁蓝图：富士火山熔岩炉" } }
+          ]
+        },
+        {
+          "id": "salvage_parts",
+          "label": "敲下外层厚铁箍与火砖当建材",
+          "effect_hint": "废料 +15",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "add_scrap", "params": { "amount": 15 } },
+            { "type": "emit_toast", "params": { "message": "拆取火山炉铁材：废料 +15" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

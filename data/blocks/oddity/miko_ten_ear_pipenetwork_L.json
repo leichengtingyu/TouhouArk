@@ -1,0 +1,49 @@
+{
+	"required_hull_tier": 2,
+	"id": "miko_ten_ear_pipenetwork_L",
+	"display_name": "十耳听漏传声管网",
+	"short_name": "听漏管网",
+	"build_tab": "special",
+	"general": true,
+	"required_flag": "bp_miko_ten_ear_pipenetwork_L",
+	"max_per_ship": 1,
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [2, 2],
+	"cell_offsets": [[0, 0], [0, 1], [1, 1]],
+	"cost": 34,
+	"spirit_jade_cost": 1,
+	"weight": 6,
+	"speed_multiplier": 1.0,
+	"art_key": "10_miko_ten_ear_pipenetwork_L",
+	"color": "#a8864a",
+	"motif": "plaque",
+	"passive_modifiers": [
+		{
+			"scope": "floor",
+			"floor_radius": 0,
+			"target": "flood",
+			"stat_key": "leak_inflow_rate",
+			"op": "MULT",
+			"value": -0.15
+		}
+	],
+	"daily_prep": {
+		"tag": "echo_listen",
+		"scrap_cost": 18,
+		"requires_power": false
+	},
+	"counter_tags": ["sea_lure_counter"],
+	"contraption_chips": [
+		{
+			"id": "early_warn",
+			"type": "warning_lead",
+			"trigger": "warning",
+			"seconds": 5.0,
+			"requires_prep": true
+		}
+	],
+	"description": "正 L 三格 · 同层破洞进水 −15% · 备料 18 废料：提前预警 5s 并破除海怪诱灯",
+	"note": "十只黄铜传声喇叭排成正 L 管网，哪里还没裂开就能先听见木纹呻吟，顺带识破海面鬼火。"
+}

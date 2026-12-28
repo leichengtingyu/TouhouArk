@@ -1,0 +1,55 @@
+{
+	"required_hull_tier": 2,
+	"id": "taisui_catfish_generator_L",
+	"display_name": "大鲶鱼地震发电槽",
+	"short_name": "大鲶鱼槽",
+	"build_tab": "special",
+	"general": true,
+	"required_flag": "bp_taisui_catfish_generator_L",
+	"max_per_ship": 1,
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [2, 2],
+	"cell_offsets": [[0, 0], [0, 1], [1, 1]],
+	"cost": 38,
+	"spirit_jade_cost": 1,
+	"weight": 7,
+	"speed_multiplier": 1.0,
+	"art_key": "06_taisui_catfish_generator_L",
+	"color": "#5e6a4a",
+	"motif": "plaque",
+	"is_power_source": true,
+	"power_capacity": 6,
+	"power_range_x": 2,
+	"power_range_y": 1,
+	"power_trip_threshold_bonus_pct": 6.0,
+	"daily_prep": {
+		"tag": "quake_ground",
+		"scrap_cost": 26,
+		"requires_power": false
+	},
+	"counter_tags": ["sea_discharge_counter", "sea_quake_counter"],
+	"contraption_chips": [
+		{
+			"id": "quake_shake",
+			"type": "power_side_effect",
+			"trigger": "power",
+			"effect": "microshake",
+			"strength": 0.12,
+			"chance": 0.35
+		},
+		{
+			"id": "quake_surge",
+			"type": "stat_modifier",
+			"trigger": "night_start",
+			"stat_key": "power_trip_threshold_bonus_pct",
+			"op": 0,
+			"value": 10.0,
+			"duration_sec": 30.0,
+			"requires_prep": true
+		}
+	],
+	"description": "正 L 三格电源 · 左右 2 格上下 1 层 · 供 6 台 · 偶尔微震 · 备料 26 废料：防跳闸 +10% 并反制放电",
+	"note": "右上角空着正好塞水泵的正 L 大槽，养着一条翻身就发电的泥鲶鱼，就是偶尔抖得茶杯乱跳。"
+}

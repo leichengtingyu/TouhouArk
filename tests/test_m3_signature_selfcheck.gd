@@ -89,7 +89,11 @@ func _ready() -> void:
 	crew.get_registry().register_card_override(reg.get_card(&"probe"))
 	check("nested form", crew.forms.load_cards(root + "/forms"))
 	var data := BlockCatalog.furniture_data(BlockCatalog.DEFAULT_PATH, root + "/blocks")
-	var entry: Dictionary = data.milestone_blocks.back()
+	var entry: Dictionary = {}
+	for candidate: Dictionary in data.milestone_blocks:
+		if str(candidate.get("id", "")) == "probe_station":
+			entry = candidate
+			break
 	var def := BlockCatalog._parse(entry)
 	check("nested furniture", def.id == &"probe_station" and def.size == Vector2i.ONE)
 	ctl._catalog[def.id] = def

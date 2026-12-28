@@ -268,7 +268,18 @@ func _test_channel_d_duo_pity_and_tactical_loot() -> void:
 			crew.recruit_companion(cid)
 			target_comp = cid
 			break
-	_check("D0: 招募测试同伴用于双人探查验证（%s）" % String(target_comp), target_comp != &"")
+	var partners := 0
+	for card: Dictionary in es.get_registry().get_cards_by_pool(&"dispatch_duo"):
+		var ids: Array = card.get("dispatch_crew_ids", [])
+		if not ids.has(String(target_comp)):
+			continue
+		for raw_id: Variant in ids:
+			var partner := StringName(str(raw_id))
+			if partner != target_comp and not crew.is_onboard(partner) and crew.recruit_companion(partner):
+				partners += 1
+		if partners >= 2:
+			break
+	_check("D0: 招募测试同伴用于双人探查验证（%s）" % String(target_comp), target_comp != &"" and partners >= 2)
 
 	# 1) 真实混池下 dispatch_duo 不再被 priority=15 淘汰
 	var mix_ctx: Dictionary = g.build_event_context()

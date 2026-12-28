@@ -1,0 +1,50 @@
+{
+	"required_hull_tier": 2,
+	"id": "mokou_fuji_boiler",
+	"display_name": "富士火山熔岩炉",
+	"short_name": "熔岩炉",
+	"build_tab": "special",
+	"general": true,
+	"required_flag": "bp_mokou_fuji_boiler",
+	"max_per_ship": 1,
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [1, 1],
+	"cost": 26,
+	"spirit_jade_cost": 1,
+	"weight": 4,
+	"speed_multiplier": 1.0,
+	"art_key": "02_mokou_fuji_boiler",
+	"color": "#c9532b",
+	"motif": "plaque",
+	"passive_modifiers": [
+		{
+			"scope": "compartment",
+			"target": "flood",
+			"stat_key": "leak_inflow_rate",
+			"op": "MULT",
+			"value": -0.12
+		}
+	],
+	"daily_prep": {
+		"tag": "steam_dry",
+		"scrap_cost": 15,
+		"requires_power": false
+	},
+	"counter_tags": ["sea_steam_counter"],
+	"contraption_chips": [
+		{
+			"id": "evap_boost",
+			"type": "stat_modifier",
+			"trigger": "night_start",
+			"stat_key": "pump_efficiency",
+			"op": 1,
+			"value": 0.18,
+			"duration_sec": 25.0,
+			"requires_prep": true
+		}
+	],
+	"description": "所在分舱破洞进水 −12% · 备料 15 废料：入夜短时全船泵效 +18%",
+	"note": "不死鸟火炭烧得通红的火山小炉，只要往里塞几片木屑，连湿透的舱壁都能烘得直冒白烟。"
+}

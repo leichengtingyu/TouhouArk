@@ -23,6 +23,11 @@ const BRIDGE_PATH := "res://core/artwork_modifier_bridge.gd"
 const FLOOD_PATH := "res://core/flood_system.gd"
 
 var _registry: ArtworkCardRegistry = null
+# Keep the first ship's loaded textures alive for ResourceLoader. Each ship still
+# builds its own scene, crew, event state, UI and save bindings.
+var _art_refs: Array[RefCounted] = []
+var _crew_cards: CrewCardRegistry
+
 var _passed: int = 0
 var _failed: int = 0
 var _case_ok: bool = true
@@ -304,12 +309,22 @@ func _cleanup_tmp() -> void:
 func _spawn_sandbox(tag: String, seed_value: int = 2211, diff: String = "normal") -> Node:
 	_serial += 1
 	var g: Node = SANDBOX.instantiate()
+	g.crew_registry_override = _crew_cards
 	g.launch_seed = seed_value
 	g.launch_difficulty_id = diff
 	g.artwork_gallery_path = _tmp_root.path_join("g_%s_%d.json" % [tag, _serial])
 	g.formal_save_path = _tmp_root.path_join("s_%s_%d.json" % [tag, _serial])
 	g.set_auto_day_events_enabled(false)
 	add_child(g)
+	if _art_refs.is_empty():
+		_crew_cards = g._crew.get_registry()
+		_art_refs = [
+			g._crew_art, ResourceLoader.get_cached_ref(GridView.ART_BACKDROP_PATH),
+			g.sea.storm_sky.texture, g.hull.bow_texture, g.hull.stern_texture,
+		]
+		_art_refs.append_array(g.sea.props._pool)
+		_art_refs.append_array(g.sea.landmarks._pool)
+		_art_refs.append_array(g.sea.distant_wonders._pool)
 	g.set_process(false)
 	g.set_physics_process(false)
 	g._cycle.set_process(false)

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_oddity_taisui_catfish_generator_L",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 14,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "speaker_card_id": "",
+      "title": "震得浪花直跳的大鲶鱼槽",
+      "body": "船底忽然像打雷似的轻轻抖了两下，一只正 L 形的厚重木铜水箱浮出水面。箱里的巨型泥鲶鱼甩尾一拍，黄铜仪表针立刻砰砰冲顶，顺便把角落腾出个正好塞水泵的空位。",
+      "illustration_key": "evt_salvage_oddity_taisui_catfish_generator_L",
+      "conditions": [
+        { "type": "flag_not_set", "params": { "flag": "bp_taisui_catfish_generator_L" } },
+        { "type": "min_day", "params": { "day": 6 } }
+      ],
+      "options": [
+        {
+          "id": "take_blueprint",
+          "label": "连同防震木架一起抄录蓝图",
+          "effect_hint": "解锁特殊设施蓝图「大鲶鱼地震发电槽」",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "set_flag", "params": { "flag": "bp_taisui_catfish_generator_L", "value": true } },
+            { "type": "emit_toast", "params": { "message": "解锁蓝图：大鲶鱼地震发电槽" } }
+          ]
+        },
+        {
+          "id": "salvage_parts",
+          "label": "卸走外侧重型铜条与防震垫",
+          "effect_hint": "废料 +20",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "add_scrap", "params": { "amount": 20 } },
+            { "type": "emit_toast", "params": { "message": "拆下重型铜条：废料 +20" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+{
+  "id": "octopus",
+  "display_name": "注连绳大章鱼",
+  "enabled": true,
+  "min_day": 5,
+  "weight": 10.0,
+  "voyage_modes": [
+    "standard",
+    "endless"
+  ],
+  "encounter_tags": [
+    "risky",
+    "endless_peak"
+  ],
+  "attack_side": "random",
+  "phase_jitter_sec": 0.0,
+  "phases": {
+    "telegraph": 10.0,
+    "strike": 0.0,
+    "sustained": 14.0,
+    "retreat": 4.0
+  },
+  "actions": [
+    {
+      "id": "rope_warn",
+      "phase": "telegraph",
+      "type": "emit_warning",
+      "message": "注连绳大章鱼正勒紧船底！备料可增强排水。"
+    },
+    {
+      "id": "tangle",
+      "phase": "strike",
+      "type": "apply_flood_modifier",
+      "stat_key": "pump_efficiency",
+      "op": 1,
+      "value": -0.4,
+      "duration_sec": 14.0,
+      "ends_on_repair": true,
+      "impact": {
+        "type": "tangle",
+        "kinds": [
+          "leak",
+          "window_threat"
+        ],
+        "message": "紫绳缠底，抢修标记处恢复排水！"
+      }
+    }
+  ],
+  "counter_rules": [
+    {
+      "action_id": "tangle",
+      "counter_tags": [
+        "sea_tangle_counter"
+      ],
+      "prep_tag": "bellows_surge",
+      "effect": "replace",
+      "replacement": {
+        "id": "bellows_boost",
+        "phase": "strike",
+        "type": "apply_flood_modifier",
+        "stat_key": "pump_efficiency",
+        "op": 1,
+        "value": 0.2,
+        "duration_sec": 4.0
+      },
+      "repel_after": 4.0,
+      "banner": "青蛙造氧机弹开紫绳！"
+    },
+    {
+      "action_id": "tangle",
+      "counter_tags": [
+        "sea_status_guard"
+      ],
+      "prep_tag": "spin_ward",
+      "effect": "replace",
+      "replacement": {
+        "id": "bellows_boost",
+        "phase": "strike",
+        "type": "apply_flood_modifier",
+        "stat_key": "pump_efficiency",
+        "op": 1,
+        "value": 0.2,
+        "duration_sec": 4.0
+      },
+      "repel_after": 4.0,
+      "banner": "厄神搅拌机卷走紫绳！"
+    },
+    {
+      "action_id": "tangle",
+      "counter_tags": [
+        "sea_tangle_counter"
+      ],
+      "prep_tag": "turbo_overclock",
+      "requires_power": true,
+      "effect": "replace",
+      "replacement": {
+        "id": "bellows_boost",
+        "phase": "strike",
+        "type": "apply_flood_modifier",
+        "stat_key": "pump_efficiency",
+        "op": 1,
+        "value": 0.2,
+        "duration_sec": 4.0
+      },
+      "repel_after": 4.0,
+      "banner": "高速街机弹开紫绳！"
+    },
+    {
+      "action_id": "tangle",
+      "counter_tags": [
+        "sea_steam_counter"
+      ],
+      "prep_tag": "steam_dry",
+      "effect": "replace",
+      "replacement": {
+        "id": "bellows_boost",
+        "phase": "strike",
+        "type": "apply_flood_modifier",
+        "stat_key": "pump_efficiency",
+        "op": 1,
+        "value": 0.2,
+        "duration_sec": 4.0
+      },
+      "repel_after": 4.0,
+      "banner": "熔岩炉烧断紫绳！"
+    }
+  ],
+  "visual_assets": {
+    "body": "res://assets/sprites/sea_monsters/octopus/body.png",
+    "front": "res://assets/sprites/sea_monsters/octopus/arm.png",
+    "badge": "res://assets/sprites/sea_monsters/octopus/badge.png",
+    "warning": "res://assets/sprites/sea_monsters/octopus/warning.webp"
+  },
+  "loot": {
+    "scrap": 18,
+    "counter_scrap": 12,
+    "counter_jade": 1
+  },
+  "motion": "tangle"
+}

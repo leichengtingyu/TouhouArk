@@ -83,7 +83,6 @@ var _wonder_layer: Control
 var _wonder_card: PanelContainer
 var _wonder_title: Label
 var _wonder_detail: ArtworkDetailView
-var _wonder_hint: Label
 
 # —— FRAME ——
 var _frame_layer: Control
@@ -159,53 +158,14 @@ func _build_ui() -> void:
 
 
 func _build_wonder_layer() -> void:
-	_wonder_layer = Control.new()
-	_wonder_layer.name = "WonderLayer"
-	_wonder_layer.mouse_filter = Control.MOUSE_FILTER_STOP
-	_wonder_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var wonder = preload("res://scenes/artwork_wonder_modal.gd").new()
+	add_child(wonder)
+	wonder.build(close_top, _make_flat_style(Color(0.10, 0.075, 0.045, 0.97), GOLD_BORDER_COLOR, 3, 16))
+	_wonder_layer = wonder
 	_wonder_layer.gui_input.connect(_on_wonder_layer_gui_input)
-	add_child(_wonder_layer)
-
-	var center: CenterContainer = CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_wonder_layer.add_child(center)
-
-	_wonder_card = PanelContainer.new()
-	_wonder_card.name = "WonderCard"
-	_wonder_card.custom_minimum_size = Vector2(960, 644)
-	_wonder_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_wonder_card.add_theme_stylebox_override("panel",
-		_make_flat_style(Color(0.035, 0.06, 0.105, 0.62), GOLD_BORDER_COLOR, 2, 22))
-	center.add_child(_wonder_card)
-
-	var box: VBoxContainer = VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override("separation", 8)
-	_wonder_card.add_child(box)
-
-	_wonder_title = Label.new()
-	_wonder_title.name = "WonderHeading"
-	_wonder_title.text = WONDER_HEADING_TEXT
-	_wonder_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_wonder_title.theme_type_variation = &"HeadingLabel"
-	_wonder_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_wonder_title)
-
-	_wonder_detail = ArtworkDetailView.new()
-	_wonder_detail.name = "WonderDetail"
-	_wonder_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_wonder_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_wonder_detail.custom_minimum_size = Vector2(0, 480)
-	box.add_child(_wonder_detail)
-
-	_wonder_hint = Label.new()
-	_wonder_hint.name = "WonderHint"
-	_wonder_hint.text = WONDER_HINT_TEXT
-	_wonder_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_wonder_hint.theme_type_variation = &"CaptionLabel"
-	_wonder_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_wonder_hint)
+	_wonder_card = wonder.card
+	_wonder_title = wonder.title
+	_wonder_detail = wonder.detail
 
 
 func _build_frame_layer() -> void:
@@ -490,7 +450,7 @@ func _input(event: InputEvent) -> void:
 		var vp: Viewport = get_viewport()
 		if vp != null:
 			vp.set_input_as_handled()
-		if key_event.pressed and not key_event.echo and key_event.keycode == KEY_ESCAPE:
+		if key_event.pressed and not key_event.echo and (key_event.keycode == KEY_ESCAPE or (_mode == Mode.WONDER and key_event.keycode == KEY_SPACE)):
 			close_top()
 
 
@@ -636,7 +596,7 @@ func _reset_views_before_open() -> void:
 
 # ———————————————————————— 打开入口 ————————————————————————
 
-func open_wonder(artwork_id: StringName) -> bool:
+func open_wonder(artwork_id: StringName, first_global: bool = true) -> bool:
 	if _registry == null:
 		return false
 	var card: Dictionary = _registry.get_card(artwork_id)
@@ -647,6 +607,8 @@ func open_wonder(artwork_id: StringName) -> bool:
 	_wonder_artwork_id = artwork_id
 	if _wonder_title != null:
 		_wonder_title.text = COMPLETION_HEADING_TEXT if _registry.is_hidden_completion_reward(artwork_id) else WONDER_HEADING_TEXT
+	(_wonder_layer.get("badge") as Label).text = "新收录" if first_global else "典藏再临"
+	(_wonder_layer.get("attribution") as Label).text = "%s · %s" % [str(card.get("origin_creator", "")), str(card.get("origin_title", ""))]
 	_wonder_serial += 1
 	_wonder_sfx_played = false
 	_wonder_sfx_play_result = false

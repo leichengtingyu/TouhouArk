@@ -257,6 +257,7 @@ func _test_tactical_buttons_and_daytime_emergency_items() -> void:
 	# 触发双人探查并检查 2 个战术按钮区分前缀
 	crew.unlock_all_slots()
 	crew.recruit_companion(&"alice")
+	_check("C1b: onboard dispatch partner is available", crew.recruit_companion(&"cirno") or crew.is_onboard(&"cirno"))
 	es.set_duo_dispatch_pity_count(1)
 	g._weather.override_forecast(&"thunderstorm")
 	var inv: Dictionary = dispatch.try_dispatch(&"alice", CrewDispatchSystem.STATION_INVESTIGATION)
