@@ -209,6 +209,8 @@ var _highlight_layer: Node2D = null
 var _highlight_rects: Array[ColorRect] = []
 var _preview: ColorRect = null
 var _preview_border: ReferenceRect = null
+var _preview_mask_layer: Node2D = null
+var _preview_mask_cells: Array[Vector2i] = []
 var _preview_ghost: TextureRect = null
 var _preview_ghost_card: BlockDefinition = null
 var _preview_ghost_cell: Vector2i = Vector2i(-1, -1)
@@ -710,7 +712,8 @@ func set_preview(
 	state: int,
 	access_warning: bool = false,
 	blocking_cells: Array = [],
-	unreachable_cells: Array = []
+	unreachable_cells: Array = [],
+	footprint_cells: Array = []
 ) -> void:
 	if _preview == null or _grid == null:
 		return
@@ -740,12 +743,16 @@ func set_preview(
 			_preview.color = PREVIEW_BAD
 			border_color = PREVIEW_BORDER_BAD
 	if _preview_border != null:
-		_preview_border.visible = true
+		_preview_border.visible = footprint_cells.is_empty()
 		_preview_border.size = _preview.size
 		_preview_border.border_color = border_color
 	if _preview_ghost != null:
 		_preview_ghost.size = _preview.size
 	_preview.visible = true
+	_preview_mask_cells = _to_cell_array(footprint_cells)
+	_preview.self_modulate.a = 1.0 if _preview_mask_cells.is_empty() else 0.0
+	_preview_mask_layer.visible = not _preview_mask_cells.is_empty()
+	_preview_mask_layer.queue_redraw()
 	_preview_warn_rect = Rect2(_preview.position, _preview.size)
 	_preview_access_warning = access_warning and state != PREVIEW_STATE_BAD
 	_preview_blocking_cells = _to_cell_array(blocking_cells)
@@ -761,6 +768,18 @@ func _to_cell_array(raw: Array) -> Array[Vector2i]:
 		if item is Vector2i:
 			cells.append(item as Vector2i)
 	return cells
+
+
+func get_preview_footprint_cells() -> Array[Vector2i]:
+	return _preview_mask_cells.duplicate()
+
+
+func _draw_preview_mask() -> void:
+	for cell: Vector2i in _preview_mask_cells:
+		var rect := Rect2(Vector2(cell) * _grid.cell_size - _preview.position, Vector2.ONE * _grid.cell_size)
+		rect = rect.intersection(Rect2(Vector2.ZERO, _preview.size))
+		_preview_mask_layer.draw_rect(rect, _preview.color)
+		_preview_mask_layer.draw_rect(rect.grow(-1.0), _preview_border.border_color, false, 2.0)
 
 
 ## 当前预览的封路图形预警模式（自检用）：none / blocking / no_scrap_blocking。
@@ -803,8 +822,14 @@ func _on_draw_preview_access_warning() -> void:
 	var cell_size: float = float(_grid.cell_size)
 	# 1) 可放但会封路：合法底色上叠加琥珀黄斜纹 + 右上角 ! 角标（红色/红叉仅保留给非法放置）。
 	if _preview_state == PREVIEW_STATE_OK:
-		_draw_preview_hatch(_preview_warn_layer, _preview_warn_rect, PREVIEW_WARN_STRIPE, PREVIEW_WARN_STRIPE_SPACING, PREVIEW_WARN_STRIPE_WIDTH)
-		_draw_preview_warn_badge(_preview_warn_layer, _preview_warn_rect)
+		if _preview_mask_cells.is_empty():
+			_draw_preview_hatch(_preview_warn_layer, _preview_warn_rect, PREVIEW_WARN_STRIPE, PREVIEW_WARN_STRIPE_SPACING, PREVIEW_WARN_STRIPE_WIDTH)
+			_draw_preview_warn_badge(_preview_warn_layer, _preview_warn_rect)
+		else:
+			for cell: Vector2i in _preview_mask_cells:
+				var rect := Rect2(Vector2(cell) * cell_size, Vector2.ONE * cell_size).intersection(_preview_warn_rect)
+				_draw_preview_hatch(_preview_warn_layer, rect, PREVIEW_WARN_STRIPE, PREVIEW_WARN_STRIPE_SPACING, PREVIEW_WARN_STRIPE_WIDTH)
+			_draw_preview_warn_badge(_preview_warn_layer, Rect2(Vector2(_preview_mask_cells[0]) * cell_size, Vector2.ONE * cell_size))
 	# 2) 将失去可达性的格子：淡橙色虚线边框；列表为空但 warning 为真时标注关键阻断占格。
 	var affected: Array[Vector2i] = _preview_unreachable_cells
 	if affected.is_empty():
@@ -901,6 +926,9 @@ func get_preview_color() -> Color:
 func hide_preview() -> void:
 	if _preview != null:
 		_preview.visible = false
+	_preview_mask_cells.clear()
+	if _preview_mask_layer != null:
+		_preview_mask_layer.visible = false
 	if _preview_ghost != null:
 		_preview_ghost.visible = false
 		_preview_ghost.texture = null
@@ -1073,6 +1101,9 @@ func set_edge_preview(foot: Vector2i, vertical: bool, state: int, removing: bool
 	pos_px.y = clampf(pos_px.y, min_px.y, maxf(min_px.y, max_px.y - size_px.y))
 	_preview.position = pos_px
 	_preview.size = size_px
+	_preview.self_modulate.a = 1.0
+	_preview_mask_cells.clear()
+	_preview_mask_layer.visible = false
 	_preview_state = state
 	_preview_access_warning = false
 	_preview_blocking_cells.clear()
@@ -1264,6 +1295,10 @@ func _build_preview() -> void:
 	_preview.z_index = 0
 	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_highlight_layer.add_child(_preview)
+	_preview_mask_layer = Node2D.new()
+	_preview_mask_layer.visible = false
+	_preview_mask_layer.draw.connect(_draw_preview_mask)
+	_preview.add_child(_preview_mask_layer)
 
 	_preview_ghost = TextureRect.new()
 	_preview_ghost.name = "PreviewGhost"

@@ -58,6 +58,7 @@ class Occupant:
 	var block_type: StringName = &""
 	var origin: Vector2i = Vector2i.ZERO
 	var size: Vector2i = Vector2i(1, 1)
+	var cell_offsets: Array[Vector2i] = []
 	var row_step := 1 # 旧卡逐行向下，贯通家具按实际甲板行距向上。
 	var passable := true
 	var blocking: bool:
@@ -74,6 +75,12 @@ class Occupant:
 	## 是否带有某个词条。
 	func has_trait(trait_name: String) -> bool:
 		return traits.has(trait_name)
+
+	func get_occupied_cells() -> Array[Vector2i]:
+		return CellFootprint.cells(origin, size, row_step, cell_offsets)
+
+	func get_space_cells() -> Array[Vector2i]:
+		return CellFootprint.space_cells(origin, size, row_step, cell_offsets)
 
 
 const ROWS_PER_DECK := 2
@@ -404,9 +411,22 @@ func is_inset_window(cell: Vector2i) -> bool:
 
 ## 校验一块 size 大小的占位能否放在 origin，返回 REASON_* 常量。
 func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID,
-		row_step := 1, ignore_id := NO_OCCUPANT, ignore_cell_type := false) -> StringName:
+		row_step := 1, ignore_id := NO_OCCUPANT, ignore_cell_type := false, cell_offsets: Array[Vector2i] = []) -> StringName:
 	if size.x < 1 or size.y < 1 or row_step == 0:
 		return REASON_INVALID_SIZE
+	if not cell_offsets.is_empty():
+		if row_step != 1 or CellFootprint.parse(cell_offsets, size).is_empty():
+			return REASON_INVALID_SIZE
+		for pos: Vector2i in CellFootprint.cells(origin, size, row_step, cell_offsets):
+			if not is_in_bounds(pos):
+				return REASON_OUT_OF_BOUNDS
+			if is_inset_window(pos):
+				return &"porthole"
+			if _has_conflicting_slot(pos, slot_layer, false, ignore_id):
+				return REASON_OCCUPIED
+			if not ignore_cell_type and not _is_placeable_type(get_cell_type(pos)):
+				return REASON_BLOCKED_CELL
+		return REASON_OK
 	# 先整体判越界，避免异常大的 size 把循环拖成长跑。
 	if origin.x < 0 or origin.y < -top_extent:
 		return REASON_OUT_OF_BOUNDS
@@ -426,8 +446,8 @@ func check_placement(origin: Vector2i, size: Vector2i, slot_layer: StringName = 
 	return REASON_OK
 
 
-func can_place(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID) -> bool:
-	return check_placement(origin, size, slot_layer) == REASON_OK
+func can_place(origin: Vector2i, size: Vector2i, slot_layer: StringName = SLOT_FLOOR_SOLID, cell_offsets: Array[Vector2i] = []) -> bool:
+	return check_placement(origin, size, slot_layer, 1, NO_OCCUPANT, false, cell_offsets) == REASON_OK
 
 
 ## 这一格上是否已经有与 slot_layer 互斥的占位。
@@ -458,11 +478,14 @@ func place_occupant(
 	slot_layer: StringName = SLOT_FLOOR_SOLID,
 	traits: Array[String] = [],
 	row_step := 1,
-	ignore_cell_type := false
+	ignore_cell_type := false,
+	cell_offsets: Array[Vector2i] = []
 ) -> int:
-	if not is_tier_unlocked(block_rules.get(block_type)):
+	var card: BlockDefinition = block_rules.get(block_type)
+	if not is_tier_unlocked(card):
 		return NO_OCCUPANT
-	if check_placement(origin, size, slot_layer, row_step, NO_OCCUPANT, ignore_cell_type) != REASON_OK:
+	var mask := card.cell_offsets if card != null and cell_offsets.is_empty() else cell_offsets
+	if check_placement(origin, size, slot_layer, row_step, NO_OCCUPANT, ignore_cell_type, mask) != REASON_OK:
 		return NO_OCCUPANT
 
 	var occupant: Occupant = Occupant.new()
@@ -471,6 +494,8 @@ func place_occupant(
 	occupant.block_type = block_type
 	occupant.origin = origin
 	occupant.size = size
+	if not mask.is_empty():
+		occupant.cell_offsets = CellFootprint.parse(mask, size)
 	occupant.row_step = row_step
 	occupant.blocking = blocking
 	occupant.speed_multiplier = maxf(speed_multiplier, 0.0)
@@ -485,7 +510,7 @@ func place_occupant(
 func relayout_occupant(occupant: Occupant, origin: Vector2i, row_step: int, ignore_cell_type := false) -> bool:
 	if occupant == null or get_occupant(occupant.id) != occupant:
 		return false
-	if check_placement(origin, occupant.size, occupant.slot_layer, row_step, occupant.id, ignore_cell_type) != REASON_OK:
+	if check_placement(origin, occupant.size, occupant.slot_layer, row_step, occupant.id, ignore_cell_type, occupant.cell_offsets) != REASON_OK:
 		return false
 	_unindex_occupant(occupant)
 	occupant.origin = origin
@@ -506,27 +531,25 @@ func remove_occupant(occupant_id: int) -> bool:
 
 
 func _unindex_occupant(occupant: Occupant) -> void:
-	for dy: int in range(occupant.size.y):
-		for dx: int in range(occupant.size.x):
-			var pos: Vector2i = occupant.origin + Vector2i(dx, dy * occupant.row_step)
-			if not is_in_bounds(pos):
-				continue
-			var slots: Dictionary = _slot_occupants.get(pos, {})
-			if int(slots.get(occupant.slot_layer, NO_OCCUPANT)) == occupant.id:
-				slots.erase(occupant.slot_layer)
-			# 重建这一格的主占位（任意槽位的第一个）。
-			var primary: int = NO_OCCUPANT
-			for key: Variant in slots:
-				primary = int(slots[key])
-				break
-			if primary == NO_OCCUPANT:
-				_cell_occupants.erase(pos)
-			else:
-				_cell_occupants[pos] = primary
-			if slots.is_empty():
-				_slot_occupants.erase(pos)
-			else:
-				_slot_occupants[pos] = slots
+	for pos: Vector2i in occupant.get_occupied_cells():
+		if not is_in_bounds(pos):
+			continue
+		var slots: Dictionary = _slot_occupants.get(pos, {})
+		if int(slots.get(occupant.slot_layer, NO_OCCUPANT)) == occupant.id:
+			slots.erase(occupant.slot_layer)
+		# 重建这一格的主占位（任意槽位的第一个）。
+		var primary: int = NO_OCCUPANT
+		for key: Variant in slots:
+			primary = int(slots[key])
+			break
+		if primary == NO_OCCUPANT:
+			_cell_occupants.erase(pos)
+		else:
+			_cell_occupants[pos] = primary
+		if slots.is_empty():
+			_slot_occupants.erase(pos)
+		else:
+			_slot_occupants[pos] = slots
 
 
 ## 这一格上的占格 id；越界或空格返回 NO_OCCUPANT。
@@ -699,6 +722,8 @@ func serialize() -> Dictionary:
 			"traits": occupant.traits.duplicate(),
 			"paid_scrap": occupant.paid_scrap,
 		})
+		if not occupant.cell_offsets.is_empty():
+			occupant_list.back()["cell_offsets"] = occupant.cell_offsets.map(func(p: Vector2i) -> Array: return [p.x, p.y])
 
 	return {
 		"width": width,
@@ -774,6 +799,17 @@ func deserialize(data: Dictionary) -> bool:
 	if typeof(raw_types) != TYPE_ARRAY or (raw_types as Array).size() != expected:
 		push_error("GridModel: deserialize 的 cell_types 长度与尺寸不符")
 		return false
+	for entry: Variant in data.get("occupants", []) if data.get("occupants", []) is Array else []:
+		if entry is Dictionary and entry.has("cell_offsets"):
+			var saved_size: Variant = entry.get("size")
+			if not saved_size is Array or saved_size.size() != 2 or entry.get("row_step", 1) != 1:
+				return false
+			if not (saved_size[0] is int or saved_size[0] is float) or not (saved_size[1] is int or saved_size[1] is float):
+				return false
+			if not is_finite(float(saved_size[0])) or not is_finite(float(saved_size[1])) or saved_size[0] != floor(saved_size[0]) or saved_size[1] != floor(saved_size[1]) or saved_size[0] < 1 or saved_size[1] < 1 or saved_size[0] > MAX_DIMENSION or saved_size[1] > MAX_DIMENSION:
+				return false
+			if CellFootprint.parse(entry.cell_offsets, Vector2i(saved_size[0], saved_size[1])).is_empty():
+				return false
 
 	width = new_width
 	height = new_height
@@ -867,6 +903,8 @@ func _restore_occupant(entry: Dictionary) -> void:
 	if typeof(raw_size) == TYPE_ARRAY and (raw_size as Array).size() >= 2:
 		occupant.size = Vector2i(int((raw_size as Array)[0]), int((raw_size as Array)[1]))
 	occupant.row_step = int(entry.get("row_step", 1))
+	if entry.has("cell_offsets"):
+		occupant.cell_offsets = CellFootprint.parse(entry.cell_offsets, occupant.size)
 	var card: BlockDefinition = block_rules.get(occupant.block_type)
 	occupant.passable = bool(entry.get("passable", card.passable if card != null else not bool(entry.get("blocking", false))))
 	occupant.speed_multiplier = card.speed_multiplier if card != null and not entry.has("passable") else maxf(float(entry.get("speed_multiplier", 1.0)), 0.0)
@@ -886,16 +924,14 @@ func _restore_occupant(entry: Dictionary) -> void:
 
 
 func _index_occupant(occupant: Occupant) -> void:
-	for dy: int in range(occupant.size.y):
-		for dx: int in range(occupant.size.x):
-			var pos: Vector2i = occupant.origin + Vector2i(dx, dy * occupant.row_step)
-			if not is_in_bounds(pos):
-				continue
-			var slots: Dictionary = _slot_occupants.get(pos, {})
-			slots[occupant.slot_layer] = occupant.id
-			_slot_occupants[pos] = slots
-			if not _cell_occupants.has(pos):
-				_cell_occupants[pos] = occupant.id
+	for pos: Vector2i in occupant.get_occupied_cells():
+		if not is_in_bounds(pos):
+			continue
+		var slots: Dictionary = _slot_occupants.get(pos, {})
+		slots[occupant.slot_layer] = occupant.id
+		_slot_occupants[pos] = slots
+		if not _cell_occupants.has(pos):
+			_cell_occupants[pos] = occupant.id
 
 
 ## 返回当前所有占格实例的只读列表（供撤销还原后同步视觉实例）。

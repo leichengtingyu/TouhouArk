@@ -225,6 +225,12 @@ static func _valid_grid_optional_fields(grid: Dictionary) -> bool:
 			var paid: Variant = entry["paid_scrap"]
 			if not _integer_number(paid) or int(paid) < -1:
 				return false
+		if entry.has("cell_offsets"):
+			var size: Variant = entry.get("size")
+			if not size is Array or size.size() != 2 or not _integer_number(size[0]) or not _integer_number(size[1]) or size[0] <= 0 or size[1] <= 0 or size[0] > GridModel.MAX_DIMENSION or size[1] > GridModel.MAX_DIMENSION:
+				return false
+			if entry.get("row_step", 1) != 1 or CellFootprint.parse(entry.cell_offsets, Vector2i(int(size[0]), int(size[1]))).is_empty():
+				return false
 	if grid.has("structure_paid"):
 		var raw_paid: Variant = grid["structure_paid"]
 		if not raw_paid is Dictionary:

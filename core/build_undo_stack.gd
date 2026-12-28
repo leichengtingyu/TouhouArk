@@ -251,7 +251,7 @@ func _undo_move_entry(entry: Dictionary) -> bool:
 	if reason == GridModel.REASON_OK:
 		reason = FurnitureSpace.check(_grid, _ops, from_origin, card, occ.id)
 	if reason == GridModel.REASON_OK:
-		reason = _grid.check_placement(from_origin, occ.size, occ.slot_layer, from_row_step, occ.id)
+		reason = _grid.check_placement(from_origin, occ.size, occ.slot_layer, from_row_step, occ.id, false, occ.cell_offsets)
 	if reason != GridModel.REASON_OK:
 		return _reject_move_undo("原位置已被占用或不再合法，无法撤销搬移，请先清理原位")
 	if _flood != null:

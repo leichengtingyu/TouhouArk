@@ -253,6 +253,8 @@ func get_refund_deck_rate() -> float:
 
 
 func furniture_step(card: BlockDefinition) -> int:
+	if not card.cell_offsets.is_empty():
+		return 1
 	if card.size.y > 1 and (card.allows_zone("roof") or card.allows_zone("cantilever")):
 		return -1
 	return -1 if card.size.y > GridModel.ROWS_PER_DECK else 1
@@ -438,10 +440,10 @@ func check_floor_toggle(foot: Vector2i) -> StringName:
 			if _has_trait_occupant_at(foot + offset, TRAIT_NO_PLATFORM_OVERLAP):
 				return ERR_NO_PLATFORM_OVERLAP
 	for item in _grid.get_occupants_at(foot):
-		var box := FurnitureSpace.bounds(item.origin, item.size, item.row_step)
-		if closing and box.end.y > foot.y + 1:
+		var crosses := item.get_space_cells().has(foot + Vector2i.DOWN)
+		if closing and crosses:
 			return &"crossing_floor"
-		if not closing and item.slot_layer != GridModel.SLOT_WALL_MOUNT and box.end.y == foot.y + 1:
+		if not closing and item.slot_layer != GridModel.SLOT_WALL_MOUNT and not crosses:
 			return &"move_furniture"
 	return OK
 
@@ -458,15 +460,21 @@ func toggle_floor(foot: Vector2i, notify := true) -> bool:
 
 func clear_internal_edges(item: GridModel.Occupant, notify := true) -> void:
 	var changed := false
-	var box := FurnitureSpace.bounds(item.origin, item.size, item.row_step)
-	for x in range(box.position.x, box.end.x):
-		for y in range(box.position.y, box.end.y - 1):
-			var foot := Vector2i(x, y)
-			if _grid.has_h_edge(foot) and not _grid.open_floors.has(foot):
-				changed = true
-				_grid.open_floors[foot] = true
+	for foot: Vector2i in get_clearable_furniture_edges(item):
+		changed = true
+		_grid.open_floors[foot] = true
 	if notify and changed:
 		compartments_changed.emit()
+
+
+func get_clearable_furniture_edges(item: GridModel.Occupant) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var space := item.get_space_cells()
+	for foot: Vector2i in space:
+		if space.has(foot + Vector2i.DOWN) and _grid.has_h_edge(foot) and not _grid.open_floors.has(foot):
+			result.append(foot)
+	result.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
+	return result
 
 
 ## 连通性按完整舱段判断，允许侧向悬挑，不依赖可拆的楼板或梯子。
@@ -738,19 +746,17 @@ func check_furniture_trait_overlap(cell: Vector2i, card: BlockDefinition, ignore
 	if not forbid_ladder and not forbid_platform:
 		return OK
 	var box: Rect2i = FurnitureSpace.bounds(cell, card.occupied_size(), furniture_step(card))
-	var bottom: int = box.end.y - 1
-	for y: int in range(box.position.y, box.end.y):
-		for x: int in range(box.position.x, box.end.x):
-			var p: Vector2i = Vector2i(x, y)
-			if forbid_ladder and _is_ladder_overlapping(p) and not _is_ignored_move_cell(p, ignore_occupant_id):
-				return ERR_NO_LADDER_OVERLAP
-			if forbid_platform and (_grid.is_platform(p) or _grid.is_platform(p + Vector2i.UP)) \
-					and not _is_ignored_move_cell(p, ignore_occupant_id) \
-					and not _is_ignored_move_cell(p + Vector2i.UP, ignore_occupant_id):
-				return ERR_NO_PLATFORM_OVERLAP
+	var space := CellFootprint.space_cells(cell, card.occupied_size(), furniture_step(card), card.cell_offsets)
+	for p: Vector2i in space:
+		if forbid_ladder and _is_ladder_overlapping(p) and not _is_ignored_move_cell(p, ignore_occupant_id):
+			return ERR_NO_LADDER_OVERLAP
+		if forbid_platform and (_grid.is_platform(p) or _grid.is_platform(p + Vector2i.UP)) \
+				and not _is_ignored_move_cell(p, ignore_occupant_id) \
+				and not _is_ignored_move_cell(p + Vector2i.UP, ignore_occupant_id):
+			return ERR_NO_PLATFORM_OVERLAP
 	if forbid_platform:
-		for x: int in range(box.position.x, box.end.x):
-			if not has_floor_below(Vector2i(x, bottom)):
+		for p: Vector2i in space:
+			if p.y == box.end.y - 1 and not has_floor_below(p):
 				return ERR_NO_PLATFORM_OVERLAP
 	return OK
 

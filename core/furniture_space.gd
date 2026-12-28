@@ -76,18 +76,21 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 	if ignore_id == GridModel.NO_OCCUPANT and not grid.is_tier_unlocked(card):
 		return &"tier_locked"
 	if ops == null:
-		return grid.check_placement(cell, card.size, card.slot_layer, 1, ignore_id)
+		return grid.check_placement(cell, card.size, card.slot_layer, 1, ignore_id, false, card.cell_offsets)
 	var step := ops.furniture_step(card)
 	var size := card.occupied_size()
 	var box := bounds(cell, size, step)
 	var bottom := box.end.y - 1
+	var space := CellFootprint.space_cells(cell, size, step, card.cell_offsets)
+	var occupied := {}
+	for p: Vector2i in space:
+		occupied[p] = true
 	# —— 外部摆放域：露天顶甲板 / 舷侧外挂槽 / 和风悬造挑台 ——
-	for y in range(box.position.y, box.end.y):
-		for x in range(box.position.x, box.end.x):
-			if grid.is_inset_window(Vector2i(x, y)):
-				return &"porthole"
-			if ops.is_cantilever_bridge(Vector2i(x, y)):
-				return &"cantilever_bridge"
+	for p: Vector2i in space:
+		if grid.is_inset_window(p):
+			return &"porthole"
+		if ops.is_cantilever_bridge(p):
+			return &"cantilever_bridge"
 	var exterior_zone: String = _exterior_zone_at(grid, ops, cell, bottom)
 	if exterior_zone != "":
 		if not card.allows_zone(exterior_zone):
@@ -105,10 +108,14 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 			and ops.cantilever_support_mode(Vector2i(cell.x, bottom)) == "cable"
 		for dx: int in range(size.x):
 			var base := Vector2i(cell.x + dx, bottom)
+			if not occupied.has(base):
+				continue
 			if _exterior_zone_at(grid, ops, base, bottom) != exterior_zone:
 				return &"wrong_zone"
 			for dy: int in range(1, size.y):
 				var sky := base + Vector2i.UP * dy
+				if not occupied.has(sky):
+					continue
 				if not grid.is_in_bounds(sky):
 					return GridModel.REASON_OUT_OF_BOUNDS
 				if not allow_cable_ceiling:
@@ -117,7 +124,7 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 				for other: GridModel.Occupant in grid.get_occupants_at(sky):
 					if other.id != ignore_id:
 						return GridModel.REASON_OCCUPIED
-		var exterior_reason := grid.check_placement(cell, size, card.slot_layer, step, ignore_id, true)
+		var exterior_reason := grid.check_placement(cell, size, card.slot_layer, step, ignore_id, true, card.cell_offsets)
 		return &"shared_deck" if step < 0 and exterior_reason == GridModel.REASON_OCCUPIED else exterior_reason
 	if not card.allows_zone("indoor"):
 		return &"wrong_zone"
@@ -132,6 +139,8 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 			return &"outer_edge"
 	if card.open_sky_only:
 		for x in range(cell.x, box.end.x):
+			if not space.any(func(p: Vector2i) -> bool: return p.x == x):
+				continue
 			for y in range(-grid.top_extent, box.position.y):
 				var p := Vector2i(x, y)
 				# 头顶本层的背景行与外推舷窗不算屋盖。
@@ -143,6 +152,10 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 		if not card.traits.has(M2DeckOps.TRAIT_NO_FLOOR_SUPPORT_REQUIRED):
 			for x in range(cell.x, box.end.x):
 				var support := Vector2i(x, bottom)
+				if not occupied.has(support):
+					continue
+				if size == Vector2i.ONE and _has_mask_support(grid, support, ignore_id):
+					continue
 				if grid.is_platform(support):
 					if card.allows_platform_pass:
 						continue
@@ -153,41 +166,48 @@ static func check(grid: GridModel, ops: M2DeckOps, cell: Vector2i, card: BlockDe
 					return M2DeckOps.ERR_WRONG_ROW
 				if not ops.has_floor_below(support):
 					return &"flat_support" if size.x == 2 else M2DeckOps.ERR_NO_SUPPORT
-	for y in range(box.position.y, box.end.y):
-		for x in range(box.position.x, box.end.x):
-			var p := Vector2i(x, y)
-			if not ops.is_built_column_at(p):
-				return &"two_decks" if step < 0 else GridModel.REASON_BLOCKED_CELL
-			if x > cell.x and grid.bulkheads.has(grid.floor_cell(p)):
-				return &"spans_wall"
-			if y < bottom and grid.is_platform(p) and not card.allows_platform_pass:
-				return &"crossing_platform"
-			if grid.ladders.has(p) and (not card.passable or size.y > 1):
-				return M2DeckOps.ERR_LADDER_WELL
-	var strict_overlap := _strict_furniture_overlap(grid, box, card, ignore_id)
+	for p: Vector2i in space:
+		if not ops.is_built_column_at(p):
+			return &"two_decks" if step < 0 else GridModel.REASON_BLOCKED_CELL
+		if occupied.has(p + Vector2i.LEFT) and grid.bulkheads.has(grid.floor_cell(p)):
+			return &"spans_wall"
+		if p.y < bottom and grid.is_platform(p) and not card.allows_platform_pass:
+			return &"crossing_platform"
+		if grid.ladders.has(p) and (not card.passable or size.y > 1):
+			return M2DeckOps.ERR_LADDER_WELL
+	var strict_overlap := _strict_furniture_overlap(grid, space, card, ignore_id)
 	if not strict_overlap.is_empty():
 		return strict_overlap
-	var reason := grid.check_placement(cell, size, card.slot_layer, step, ignore_id)
+	var reason := grid.check_placement(cell, size, card.slot_layer, step, ignore_id, false, card.cell_offsets)
 	return &"shared_deck" if step < 0 and reason == GridModel.REASON_OCCUPIED else reason
 
 
 ## 严格独占（no_furniture_overlap）防叠格：
 ## 带词条的家具不得与任何其他家具（地面/地垫/壁挂等所有槽位）同格；
 ## 反向同样成立：其他家具也不得叠放到已带该词条的家具所占格内。
-static func _strict_furniture_overlap(grid: GridModel, box: Rect2i, card: BlockDefinition,
+static func _strict_furniture_overlap(grid: GridModel, space: Array[Vector2i], card: BlockDefinition,
 		ignore_id: int) -> StringName:
 	var strict_new: bool = card.traits.has(M2DeckOps.TRAIT_NO_FURNITURE_OVERLAP)
-	for y in range(box.position.y, box.end.y):
-		for x in range(box.position.x, box.end.x):
-			for occupant: GridModel.Occupant in grid.get_occupants_at(Vector2i(x, y)):
-				if occupant == null or occupant.id == ignore_id:
-					continue
-				if strict_new or occupant.has_trait(M2DeckOps.TRAIT_NO_FURNITURE_OVERLAP):
-					return GridModel.REASON_OCCUPIED
-				var occ_card: BlockDefinition = grid.block_rules.get(occupant.block_type) as BlockDefinition
-				if occ_card != null and occ_card.traits.has(M2DeckOps.TRAIT_NO_FURNITURE_OVERLAP):
-					return GridModel.REASON_OCCUPIED
+	for p: Vector2i in space:
+		for occupant: GridModel.Occupant in grid.get_occupants_at(p):
+			if occupant == null or occupant.id == ignore_id:
+				continue
+			if strict_new or occupant.has_trait(M2DeckOps.TRAIT_NO_FURNITURE_OVERLAP):
+				return GridModel.REASON_OCCUPIED
+			var occ_card: BlockDefinition = grid.block_rules.get(occupant.block_type) as BlockDefinition
+			if occ_card != null and occ_card.traits.has(M2DeckOps.TRAIT_NO_FURNITURE_OVERLAP):
+				return GridModel.REASON_OCCUPIED
 	return &""
+
+
+## A one-cell device may rest in a recess above a solid occupied mask cell.
+## The recess itself remains independently indexed and selectable.
+static func _has_mask_support(grid: GridModel, cell: Vector2i, ignore_id: int) -> bool:
+	for occupant: GridModel.Occupant in grid.get_occupants_at(cell + Vector2i.DOWN):
+		if occupant.id != ignore_id and not occupant.cell_offsets.is_empty() and occupant.slot_layer == GridModel.SLOT_FLOOR_SOLID:
+			if bounds(occupant.origin, occupant.size, occupant.row_step).has_point(cell) and not occupant.get_occupied_cells().has(cell):
+				return true
+	return false
 
 
 static func _exterior_zone_at(grid: GridModel, ops: M2DeckOps, cell: Vector2i, bottom: int) -> String:

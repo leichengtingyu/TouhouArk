@@ -768,7 +768,8 @@ func _update_preview_at_cell(cell: Vector2i, picked_edge: StringName = &"") -> v
 			int(preview["state"]),
 			not String(preview.get("access_warning", "")).is_empty(),
 			preview.get("access_blocking_cells", []),
-			preview.get("access_unreachable_cells", [])
+			preview.get("access_unreachable_cells", []),
+			preview.get("footprint_cells", [])
 		)
 		if _mode == BuildMode.FURNITURE:
 			var ghost_card: BlockDefinition = _current_definition()
@@ -830,6 +831,7 @@ func get_preview_state(cell: Vector2i, picked_edge: StringName = &"") -> Diction
 		"affordable": true,
 		"origin": shape["origin"],
 		"size": shape["size"],
+		"footprint_cells": shape.get("footprint_cells", []),
 		"power_warning": "",
 		"stability_warning": "",
 		"gallery_warning": "",
@@ -940,8 +942,8 @@ func get_stability_preview_warning(cell: Vector2i) -> String:
 			return ""
 		var weight_m := physics.get_block_weight(_move_card, occ_m.block_type)
 		var fm_m := physics.get_floor_masses()
-		var src_sh := physics.get_occupant_floor_shares(occ_m.origin, occ_m.size, occ_m.row_step, _move_card, weight_m, _ops)
-		var dst_sh := physics.get_occupant_floor_shares(dest, occ_m.size, occ_m.row_step, _move_card, weight_m, _ops)
+		var src_sh := physics.get_occupant_floor_shares(occ_m.origin, occ_m.size, occ_m.row_step, _move_card, weight_m, _ops, occ_m.cell_offsets)
+		var dst_sh := physics.get_occupant_floor_shares(dest, occ_m.size, occ_m.row_step, _move_card, weight_m, _ops, occ_m.cell_offsets)
 		for k: Variant in src_sh.keys():
 			var fn := int(k)
 			fm_m[fn] = maxf(0.0, float(fm_m.get(fn, 0.0)) - float(src_sh[k]))
@@ -1015,7 +1017,7 @@ func get_stability_preview_warning(cell: Vector2i) -> String:
 					return ""
 				var card: BlockDefinition = _catalog.get(occ.block_type)
 				var weight_r := physics.get_block_weight(card, occ.block_type)
-				var shares_r := physics.get_occupant_floor_shares(occ.origin, occ.size, occ.row_step, card, weight_r, _ops)
+				var shares_r := physics.get_occupant_floor_shares(occ.origin, occ.size, occ.row_step, card, weight_r, _ops, occ.cell_offsets)
 				var fm_r := physics.get_floor_masses()
 				for k: Variant in shares_r.keys():
 					var fn := int(k)
@@ -1250,13 +1252,10 @@ func get_access_preview_info(cell: Vector2i, _picked_edge: StringName = &"") -> 
 	if _ops != null:
 		origin = FurnitureSpace.placement_origin(_ops, cell, definition)
 		step = _ops.furniture_step(definition)
-	var size: Vector2i = definition.occupied_size()
 	var blocked: Dictionary = {}
-	for dy: int in range(size.y):
-		for dx: int in range(size.x):
-			var probe: Vector2i = origin + Vector2i(dx, dy * step)
-			if _grid.is_in_bounds(probe):
-				blocked[probe] = true
+	for probe: Vector2i in definition.get_occupied_cells(origin, step):
+		if _grid.is_in_bounds(probe):
+			blocked[probe] = true
 	return HullReach.get_blocking_access_preview(_grid, _ops, blocked)
 
 
@@ -1269,11 +1268,14 @@ func get_access_preview_warning(cell: Vector2i, picked_edge: StringName = &"") -
 func _preview_shape(cell: Vector2i, picked_edge: StringName = &"") -> Dictionary:
 	var origin: Vector2i = cell
 	var size: Vector2i = Vector2i(1, 1)
+	var footprint: Array[Vector2i] = []
 	match _mode:
 		BuildMode.FURNITURE:
 			var definition: BlockDefinition = _current_definition()
 			if definition != null:
 				size = definition.size
+				if not definition.cell_offsets.is_empty():
+					footprint = definition.get_occupied_cells(FurnitureSpace.placement_origin(_ops, cell, definition))
 				if _ops != null:
 					var anchor := FurnitureSpace.placement_origin(_ops, cell, definition)
 					var box := FurnitureSpace.visual_bounds(anchor, definition.occupied_size(), _ops.furniture_step(definition))
@@ -1283,6 +1285,8 @@ func _preview_shape(cell: Vector2i, picked_edge: StringName = &"") -> Dictionary
 			var ids: Array = _removal_info_at(cell, picked_edge).get("occupant_ids", [])
 			if not ids.is_empty():
 				var occ := _grid.get_occupant(ids[0])
+				if not occ.cell_offsets.is_empty():
+					footprint = occ.get_occupied_cells()
 				var box := FurnitureSpace.visual_bounds(occ.origin, occ.size, occ.row_step)
 				origin = box.position
 				size = box.size
@@ -1308,7 +1312,7 @@ func _preview_shape(cell: Vector2i, picked_edge: StringName = &"") -> Dictionary
 					var pick_box: Rect2i = FurnitureSpace.visual_bounds(pick_occ.origin, pick_occ.size, pick_occ.row_step)
 					origin = pick_box.position
 					size = pick_box.size
-	return {"origin": origin, "size": size}
+	return {"origin": origin, "size": size, "footprint_cells": footprint}
 
 
 ## 统一建造报价：委托 ScrapEconomy.quote_build_cost（读取共享 scrap_cost_mult，正数最低 1）。
@@ -1526,7 +1530,8 @@ func place_at(cell: Vector2i) -> bool:
 		definition.slot_layer,
 		definition.traits,
 		_ops.furniture_step(definition) if _ops != null else 1,
-		_is_exterior_placement(definition, cell)
+		_is_exterior_placement(definition, cell),
+		definition.cell_offsets
 	)
 	if occupant_id == GridModel.NO_OCCUPANT:
 		# 只有真的扣过钱才回滚：没有扣款就没有退款，绝不凭空加废料/奉纳玉。
@@ -1844,7 +1849,7 @@ func _cross_deck_removal_target(cell: Vector2i) -> GridModel.Occupant:
 		var foot := Vector2i(cell.x, deck.floor_row)
 		for occ: GridModel.Occupant in _grid.get_occupants_at(foot):
 			var card: BlockDefinition = _catalog.get(occ.block_type)
-			if occ.row_step < 0 and card != null \
+			if occ.cell_offsets.is_empty() and occ.row_step < 0 and card != null \
 					and FurnitureSpace.visual_bounds(occ.origin, occ.size, occ.row_step).has_point(cell):
 				return occ
 	return null
@@ -2569,14 +2574,15 @@ func _has_interactable_stance(origin: Vector2i, occ: GridModel.Occupant) -> bool
 	if _grid == null or _ops == null:
 		return false
 	var ignore_id: int = occ.id if occ != null else GridModel.NO_OCCUPANT
-	var box: Rect2i = FurnitureSpace.bounds(origin, occ.size, occ.row_step) if occ != null else Rect2i(origin, Vector2i.ONE)
+	var space: Array[Vector2i] = [origin]
+	if occ != null:
+		space = CellFootprint.space_cells(origin, occ.size, occ.row_step, occ.cell_offsets)
 	var stands: Array[Vector2i] = []
-	for y: int in range(box.position.y, box.end.y):
-		for x: int in range(box.position.x, box.end.x):
-			for stand: Vector2i in CrewNavigator.get_interaction_stand_cells(
-					_grid, _ops, Vector2i(x, y), FloodSystem.REACH_RADIUS, {}, ignore_id):
-				if not stands.has(stand):
-					stands.append(stand)
+	for p: Vector2i in space:
+		for stand: Vector2i in CrewNavigator.get_interaction_stand_cells(
+				_grid, _ops, p, FloodSystem.REACH_RADIUS, {}, ignore_id):
+			if not stands.has(stand):
+				stands.append(stand)
 	if stands.is_empty():
 		return false
 	var anchor: Vector2i = HullReach.default_access_anchor(_grid, _ops)
@@ -2688,16 +2694,7 @@ func _commit_move(dest_origin: Vector2i) -> bool:
 
 ## clears_internal_h_edges 家具在新位置实际会新开的楼板开口集合（与 clear_internal_edges 的扫描范围逐格一致）。
 func _collect_clearable_floor_cells(occ: GridModel.Occupant) -> Array:
-	var out: Array = []
-	if _grid == null or occ == null:
-		return out
-	var box: Rect2i = FurnitureSpace.bounds(occ.origin, occ.size, occ.row_step)
-	for x: int in range(box.position.x, box.end.x):
-		for y: int in range(box.position.y, box.end.y - 1):
-			var foot: Vector2i = Vector2i(x, y)
-			if _grid.has_h_edge(foot) and not _grid.open_floors.has(foot):
-				out.append(foot)
-	return out
+	return _ops.get_clearable_furniture_edges(occ) if _ops != null and occ != null else []
 
 
 ## 源格轻量轮廓提示用：搬移目标的视觉占格。
@@ -2705,12 +2702,9 @@ func _move_source_cells() -> Array[Vector2i]:
 	var cells: Array[Vector2i] = []
 	if _move_occupant_ref == null or _grid == null:
 		return cells
-	var box: Rect2i = FurnitureSpace.visual_bounds(_move_occupant_ref.origin, _move_occupant_ref.size, _move_occupant_ref.row_step)
-	for y: int in range(box.position.y, box.end.y):
-		for x: int in range(box.position.x, box.end.x):
-			var c: Vector2i = Vector2i(x, y)
-			if _grid.is_in_bounds(c):
-				cells.append(c)
+	for c: Vector2i in _move_occupant_ref.get_space_cells():
+		if _grid.is_in_bounds(c):
+			cells.append(c)
 	return cells
 
 
@@ -2730,7 +2724,7 @@ func _update_move_preview_at_cell(cell: Vector2i) -> void:
 		_refresh_move_pick_candidates(cell)
 		var preview: Dictionary = _get_move_preview_state(cell)
 		if int(preview["state"]) == PreviewState.OK:
-			_view.set_preview(preview["origin"], preview["size"], PreviewState.OK, false, [], [])
+			_view.set_preview(preview["origin"], preview["size"], PreviewState.OK, false, [], [], preview.get("footprint_cells", []))
 		else:
 			_view.hide_preview()
 		_emit_preview(int(preview["state"]), cell, StringName(preview["reason"]), M2DeckOps.DETAIL_NONE)
@@ -2740,9 +2734,9 @@ func _update_move_preview_at_cell(cell: Vector2i) -> void:
 	if _move_state == MoveState.MOVE_PLACE and _move_occupant_ref != null:
 		var preview: Dictionary = _get_move_preview_state(cell)
 		if int(preview["state"]) == PreviewState.OK:
-			_view.set_preview(preview["origin"], preview["size"], PreviewState.OK, false, [], [])
+			_view.set_preview(preview["origin"], preview["size"], PreviewState.OK, false, [], [], preview.get("footprint_cells", []))
 		else:
-			_view.set_preview(preview["origin"], preview["size"], PreviewState.BAD, false, [], [])
+			_view.set_preview(preview["origin"], preview["size"], PreviewState.BAD, false, [], [], preview.get("footprint_cells", []))
 		_view.set_preview_ghost(_move_card, _move_destination_origin(cell))
 		_view.set_highlight_cells(_move_source_cells())
 		_emit_preview(int(preview["state"]), cell, StringName(preview["reason"]), M2DeckOps.DETAIL_NONE)
@@ -2794,6 +2788,8 @@ func _get_move_preview_state(cell: Vector2i) -> Dictionary:
 		var pick_box: Rect2i = FurnitureSpace.visual_bounds(pick_occ.origin, pick_occ.size, pick_occ.row_step)
 		result["origin"] = pick_box.position
 		result["size"] = pick_box.size
+		if not pick_occ.cell_offsets.is_empty():
+			result["footprint_cells"] = pick_occ.get_occupied_cells()
 		result["state"] = PreviewState.OK
 		result["reason"] = OK
 		result["occupant_id"] = pick_occ.id
@@ -2804,6 +2800,8 @@ func _get_move_preview_state(cell: Vector2i) -> Dictionary:
 		var move_box: Rect2i = FurnitureSpace.visual_bounds(dest, _move_occupant_ref.size, _move_occupant_ref.row_step)
 		result["origin"] = move_box.position
 		result["size"] = move_box.size
+		if not _move_occupant_ref.cell_offsets.is_empty():
+			result["footprint_cells"] = CellFootprint.cells(dest, _move_occupant_ref.size, _move_occupant_ref.row_step, _move_occupant_ref.cell_offsets)
 		result["dest_origin"] = dest
 		var reason: StringName = _check_move_destination(dest, _move_occupant_ref, _move_card)
 		result["reason"] = reason

@@ -34,8 +34,9 @@ def audit_options():
     return keys
 
 
-def matrix(full):
-    return [(s, d, n) for n in SEEDS[:3 if full else 1] for d in LEVELS
+def matrix(full, seeds=None):
+    selected = seeds if seeds is not None else SEEDS[:3 if full else 1]
+    return [(s, d, n) for n in selected for d in LEVELS
             for s in STYLES if d != "lunatic" or (s != STYLES[2] and n != SEEDS[2])]
 
 
@@ -163,7 +164,7 @@ def launch(binary, project, profile, args):
             timeout()
 
 
-def run(mode, root, files, source):
+def run(mode, root, files, source, seeds=None):
     binary = gate.godot_path()
     project, boot, entries = gate.shadow(root, files, source)
     status, log = gate.execute(binary, boot, root / "probe", ["--script", "res://prepare.gd"], 60)
@@ -206,7 +207,7 @@ def run(mode, root, files, source):
 
     with ThreadPoolExecutor(4) as pool:
         if mode in ("smoke", "auto"):
-            jobs = [(s, "normal", SEEDS[0]) for s in STYLES]
+            jobs = [(s, "normal", seeds[0] if seeds else SEEDS[0]) for s in STYLES]
             attempts = list(pool.map(one, enumerate(jobs*2)))
             for (a, _), (b, _) in zip(attempts[:3], attempts[3:]):
                 if a["truncated"] or b["truncated"]:
@@ -225,7 +226,7 @@ def run(mode, root, files, source):
         if mode != "smoke":
             begin = time.monotonic()
             rows = []
-            for row, _ in pool.map(one, enumerate(matrix(mode == "full"), 10)):
+            for row, _ in pool.map(one, enumerate(matrix(mode == "full", seeds), 10)):
                 print("DIAG_V05\t" + json.dumps(row, separators=(",", ":"), ensure_ascii=False), flush=True)
                 rows.append(row)
             print("matrix_sec=%.2f" % (time.monotonic()-begin))
@@ -234,6 +235,25 @@ def run(mode, root, files, source):
     aggregate(rows, "ALL")
     aggregate([r for r in rows if not r["injected"]], "NATURAL")
     print("mode=%s n=%d script_errors=0 truncated=%d" % (mode,len(rows),sum(r["truncated"] for r in rows)))
+    return rows
+
+
+def merge_batches(paths, seeds=None):
+    rows = []
+    for path in paths:
+        batch = json.loads(path.read_text(encoding="utf-8"))
+        gate.require(isinstance(batch, list), f"not a batch array: {path}")
+        rows.extend(batch)
+    keys = [(row["style"], row["difficulty"], row["seed"]) for row in rows]
+    expected = matrix(True, seeds)
+    gate.require(len(keys) == len(set(keys)), "duplicate voyage in batch files")
+    gate.require(set(keys) == set(expected), f"matrix mismatch: missing {set(expected)-set(keys)}, extra {set(keys)-set(expected)}")
+    order = {key: index for index, key in enumerate(expected)}
+    rows.sort(key=lambda row: order[(row["style"], row["difficulty"], row["seed"])])
+    aggregate(rows, "ALL")
+    aggregate([r for r in rows if not r["injected"]], "NATURAL")
+    print("mode=merge n=%d script_errors=0 truncated=%d" % (len(rows), sum(r["truncated"] for r in rows)))
+    return rows
 
 
 def main():
@@ -241,7 +261,12 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     for name in ("auto", "smoke", "core", "full"):
         modes.add_argument("--"+name, dest="mode", action="store_const", const=name)
+    parser.add_argument("--seeds", type=int, nargs="+", choices=SEEDS)
+    parser.add_argument("--save-json", type=Path)
+    modes.add_argument("--merge-json", type=Path, nargs="+")
     args = parser.parse_args()
+    if args.seeds and len(set(args.seeds)) != len(args.seeds):
+        parser.error("--seeds must be distinct")
     start = time.monotonic()
     receipt = {}
     _, files, source = gate.static(receipt)
@@ -249,9 +274,14 @@ def main():
     before, pids = gate.userdata_metadata(), gate.processes()
     root = None
     try:
-        with tempfile.TemporaryDirectory(prefix="touhouark_v05_") as tmp:
-            root = Path(tmp).resolve()
-            run(args.mode or "auto", root, files, source)
+        if args.merge_json:
+            rows = merge_batches(args.merge_json, args.seeds)
+        else:
+            with tempfile.TemporaryDirectory(prefix="touhouark_v05_") as tmp:
+                root = Path(tmp).resolve()
+                rows = run(args.mode or "auto", root, files, source, args.seeds)
+        if args.save_json:
+            args.save_json.write_bytes(json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     finally:
         same = gate.userdata_metadata() == before
         left = gate.processes()-pids

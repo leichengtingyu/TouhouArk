@@ -52,6 +52,7 @@ var _base_color: Color = Color.WHITE
 var _base_text: String = ""
 var _is_powered_device: bool = false
 var _powered: bool = true
+var _mask_tiles: Array[ColorRect] = []
 
 
 ## 按占格记录与方块定义搭建视觉节点。
@@ -88,6 +89,18 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 	_rect.size = rect_size
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_rect)
+	if not occupant.cell_offsets.is_empty():
+		_rect.self_modulate.a = 0.0
+		for offset: Vector2i in occupant.cell_offsets:
+			var tile := ColorRect.new()
+			tile.position = Vector2(offset) * cell_size + Vector2.ONE * INSET - _rect.position
+			tile.size = Vector2.ONE * (cell_size - 2 * INSET)
+			tile.color = definition.color
+			tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_rect.add_child(tile)
+			_mask_tiles.append(tile)
+		rect_position = Vector2(occupant.cell_offsets[0]) * cell_size + Vector2.ONE * INSET
+		rect_size = Vector2.ONE * (cell_size - 2 * INSET)
 
 	_label = Label.new()
 	_label.z_index = _rect.z_index
@@ -118,7 +131,11 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 		ornament = preload("res://entities/blocks/furniture_ornament.gd").new()
 		add_child(ornament)
 		ornament.setup(definition, Rect2(top, pixel_size), occupant.row_step < 0)
-		rebind_occupant(occupant)
+		if not occupant.cell_offsets.is_empty() and ornament.texture == null and not _is_portal:
+			ornament.free()
+			ornament = null
+		else:
+			rebind_occupant(occupant)
 	else:
 		_setup_art_sprite(pixel_size, definition.owner_crew_id != &"")
 	if _art_sprite != null or ornament != null:
@@ -408,3 +425,5 @@ func set_powered(powered: bool) -> void:
 	else:
 		_rect.color = Color(0.33, 0.13, 0.13, 1.0)
 		_label.text = "%s\n断电" % _base_text
+	for tile: ColorRect in _mask_tiles:
+		tile.color = _rect.color
