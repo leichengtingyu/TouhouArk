@@ -39,18 +39,20 @@ func _ready() -> void:
 func _simulate() -> void:
 	var args := OS.get_cmdline_user_args()
 	var root := OS.get_environment("APPDATA").replace("\\","/").to_lower()
-	if args.size() != 3 or not root.contains("/touhouark_v05_") or not OS.get_user_data_dir().replace("\\","/").to_lower().begins_with(root + "/"):
+	if args.size() < 3 or not root.contains("/touhouark_v05_") or not OS.get_user_data_dir().replace("\\","/").to_lower().begins_with(root + "/"):
 		get_tree().quit(2)
 		return
 	deadline = Time.get_ticks_msec() + 120000
 	style = int(args[0].substr(1,1))
 	var run := int(args[2])
-	team = TEAMS[(run + ["normal","easy","hard"].find(args[1])) % TEAMS.size()]
+	var replay := args.has("fortress_replay")
+	var opening := "normal" if replay else args[1]
+	team = TEAMS[(run + ["normal","easy","hard"].find(opening)) % TEAMS.size()]
 	out.merge({"style":args[0], "difficulty":args[1], "seed":run})
 	seed(run)
 	g = SCENE.instantiate()
 	g.launch_seed = run
-	g.launch_difficulty_id = args[1]
+	g.launch_difficulty_id = opening
 	g.artwork_gallery_path = "user://diag_art_gallery.json"
 	g.guest_chronicle_path = "user://diag_guest_chronicle.json"
 	g.formal_save_path = "user://diag_save.json"
@@ -67,20 +69,42 @@ func _simulate() -> void:
 	ctl = g._controller
 	events = g._event_system
 	rules = ConfigLoader.load_dict("res://data/synergy_caps.json").caps
+	var resume := args.has("resume")
+	var start_day := 1
+	if resume:
+		var profile := OS.get_environment("APPDATA")
+		var source := profile.get_base_dir().path_join("checkpoint_" + profile.get_file())
+		var checkpoint: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(source))
+		if checkpoint.is_empty() or not g.import_state(checkpoint.state):
+			get_tree().quit(3)
+			return
+		seen = checkpoint.get("seen", [])
+		start_day = maxi(int(checkpoint.get("next_day", 10)), 1)
+		out.won = bool(checkpoint.get("won", start_day > 10))
+		out["resumed_from_day"] = start_day
 	out.initial = [e.get_scrap(), e.get_spirit_jade()]
 	EventBus.scrap_changed.connect(_cash.bind(0))
 	EventBus.spirit_jade_changed.connect(_cash.bind(1))
 	EventBus.breaker_tripped.connect(_trip)
-	if style == 3:
+	if style == 3 and not resume:
 		c.unlock_all_slots()
 		out.injected.append("slots+roster+3_pity_drops")
 		for i in 3:
 			g._artworks.add_salvage_pity(5)
 			g._artworks.resolve_salvage(1)
-	for d in range(1,16):
+	if replay:
+		out.injected.append("normal_opening")
+	var last_day := 10 if args.has("through_nine") else 15
+	for token in args:
+		if token.begins_with("end_day="):
+			last_day = maxi(int(token.substr(8)), start_day)
+	for d in range(start_day,last_day + 1):
 		day = d
 		if d > 1:
 			if g.voyage.run_state == "victory":
+				if replay:
+					g.apply_difficulty(args[1])
+					g._cycle.night_duration *= Difficulty.mult(args[1], "night_duration_mult")
 				g.continue_endless()
 			else:
 				g._cycle.force_next_phase()
@@ -92,6 +116,8 @@ func _simulate() -> void:
 		_snapshot(before)
 		if g.voyage.run_state == "victory":
 			out.won = true
+		if night.complete and g.voyage.run_state != "game_over":
+			out.checkpoint = {"state":g.export_state(), "seen":seen, "next_day":day + 1, "won":out.won}
 		if out.truncated or g.voyage.run_state == "game_over":
 			break
 	out.survived = g.voyage.survived_days
@@ -407,6 +433,14 @@ func _night() -> void:
 		"crew":c.get_onboard_crew_count(),"tier":_tier(),"weather":g._weather.get_forecast_card_ids(),
 		"synergies":[], "caps":[], "timing":[0,0,0,0,0]}
 	g._cycle.force_next_phase()
+	night["active_weather"] = g._weather.get_active_card_ids()
+	var spawn0: int = int(h.get_spawn_diagnostics().get("spawned", 0))
+	night.pressure = h.get_current_pressure_profile().rate_multiplier
+	night.cap = h.get_max_active()
+	night.interval = h.get_spawn_interval() / h.get_compound_spawn_rate_mult()
+	if g._weather.endless.rate > 0:
+		night.pressure = g._weather.endless.effective(h)
+		night.interval = g._weather.endless.base_interval / night.pressure
 	for badge in c.synergies.badges:
 		if badge.active:
 			night.synergies.append(badge.id)
@@ -440,6 +474,8 @@ func _night() -> void:
 			g._finish("game_over","capsized")
 			break
 		g._weather.tick(DT)
+		g.oddity_adapter.tick_night(DT)
+		g.sea_monster_adapter.tick_night(DT)
 		g._cycle.advance(DT)
 		t = Time.get_ticks_usec()
 		h.advance(DT)
@@ -455,6 +491,7 @@ func _night() -> void:
 		night.steps += 1
 		night.min_hp = mini(night.min_hp,h.get_hull())
 		_sample()
+	night["spawned"] = int(h.get_spawn_diagnostics().get("spawned", 0)) - spawn0
 	print("CLOCK ",OS.get_process_id()," ",day," end")
 	key_e = InputEventKey.new()
 	key_e.keycode = KEY_E

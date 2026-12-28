@@ -17,6 +17,12 @@
     "spawn_rate_mult": 1.4
   },
   "endgame_pressure": {"spawn_rate_mult": 1.20, "extra_max_concurrent": 1},
+  "endless_nights": {
+    "easy":    {"compound": 0.12, "triple": 0.0},
+    "normal":  {"compound": 0.30, "triple": 0.0,  "rate": 4.05, "daily": 0.25, "inflow": 0.12, "leak_step": 0.035, "leak_max": 0.45, "slots": 0},
+    "hard":    {"compound": 0.50, "triple": 0.0,  "rate": 5.40, "daily": 0.38, "inflow": 0.16, "leak_step": 0.05, "leak_max": 0.70, "slots": 1},
+    "lunatic": {"compound": 0.80, "triple": 0.25, "rate": 5.85, "daily": 0.58, "inflow": 0.20, "leak_step": 0.07, "leak_max": 1.00, "slots": 2}
+  },
   "endless_scaling": {"step_mult": 0.08, "climax_mult": 1.2, "max_mult": 1.8},
   "climax_rewards": {"survive_spirit_jade": 1, "no_damage_bonus_spirit_jade": 1}
 }

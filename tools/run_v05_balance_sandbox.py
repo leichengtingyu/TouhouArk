@@ -127,7 +127,7 @@ def main_thread(pid):
 
 
 def launch(binary, project, profile, args):
-    profile.mkdir()
+    profile.mkdir(exist_ok=True)
     env = dict(os.environ, APPDATA=str(profile), LOCALAPPDATA=str(profile),
                XDG_DATA_HOME=str(profile), XDG_CONFIG_HOME=str(profile), XDG_CACHE_HOME=str(profile))
     cmd = [str(binary), "--headless", "--log-file", str(profile / "test.log"), *args]
@@ -164,7 +164,7 @@ def launch(binary, project, profile, args):
             timeout()
 
 
-def run(mode, root, files, source, seeds=None):
+def run(mode, root, files, source, seeds=None, selection=None):
     binary = gate.godot_path()
     project, boot, entries = gate.shadow(root, files, source)
     status, log = gate.execute(binary, boot, root / "probe", ["--script", "res://prepare.gd"], 60)
@@ -180,29 +180,97 @@ def run(mode, root, files, source, seeds=None):
         serial, (s, d, n) = job
         profile = root / str(serial)
         t = time.monotonic()
-        args = ["--quit-after", "2", "--path", str(project), "--main-pack",
-                str(project / "shadow.pck"), SCENE, "--", s, d, str(n)]
-        status, log, cpu = launch(binary, project, profile, args)
-        wall = time.monotonic()-t
-        lines = [line for line in log.splitlines() if line.startswith("DIAG_V05\t")]
-        if status or "ERROR:" in log or len(lines) != 1:
-            print(log[:1400], flush=True)
-            raise RuntimeError(f"{job} status={status} errors={log.count('SCRIPT ERROR')}\n{log[:2800]}\n{log[-600:]}")
-        row = json.loads(lines[0].split("\t", 1)[1])
-        gate.require((row["style"], row["difficulty"], row["seed"]) == (s, d, n), "wrong voyage")
-        for i in range(2):
-            delta = sum(v[i]+v[i+2] for v in row["flows"].values())
-            gate.require(row["initial"][i]+delta == row["final"][i], "balance mismatch")
-        gate.require(row["truncated"] or row["death"] or row["survived"] == 15, "incomplete voyage")
-        for sample in row["days"]:
-            stamps = cpu.get(sample["day"], {})
-            if "start" in stamps and "end" in stamps:
-                sample["cpu_ms"] = stamps["end"]-stamps["start"]
+        base_args = ["--quit-after", "2", "--path", str(project), "--main-pack",
+                     str(project / "shadow.pck"), SCENE, "--", s, d, str(n)]
+        if selection and selection.through_nine:
+            base_args.append("through_nine")
+        if selection and selection.end_day:
+            base_args.append(f"end_day={selection.end_day}")
+        ckpt_file = root / f"checkpoint_{serial}"
+        initial_resume = False
+        if selection and selection.fortress_replay:
+            base_args.append("fortress_replay")
+            if selection.from_nine:
+                batch = json.loads(selection.from_nine.read_text(encoding="utf8"))
+                match = next(x for x in batch if x["style"] == s and x["seed"] == n and x["difficulty"] == "normal")
+                gate.require(match["survived"] == 9 and match["won"], "need completed D9")
+                ckpt_file.write_text(json.dumps(match["checkpoint"]), encoding="ascii")
+                initial_resume = True
+        segmented = bool(selection and selection.segmented)
+        target_surv = 9 if selection and selection.through_nine else (selection.end_day if selection and selection.end_day else 15)
+        merged_days = {}
+        merged_flows = {}
+        merged_counts = {}
+        merged_events = {}
+        seg_count = 0
+        prev_next = 0
+        wall = 0.0
+        while True:
+            args = list(base_args)
+            if initial_resume or seg_count > 0:
+                args.append("resume")
+            seg_t = time.monotonic()
+            status, log, cpu = launch(binary, project, profile, args)
+            wall += time.monotonic() - seg_t
+            lines = [line for line in log.splitlines() if line.startswith("DIAG_V05\t")]
+            if status or "ERROR:" in log or len(lines) != 1:
+                print(log[:1400], flush=True)
+                raise RuntimeError(f"{job} status={status} errors={log.count('SCRIPT ERROR')}\n{log[:2800]}\n{log[-600:]}")
+            seg_row = json.loads(lines[0].split("\t", 1)[1])
+            gate.require((seg_row["style"], seg_row["difficulty"], seg_row["seed"]) == (s, d, n), "wrong voyage")
+            for i in range(2):
+                delta = sum(v[i]+v[i+2] for v in seg_row["flows"].values())
+                gate.require(seg_row["initial"][i]+delta == seg_row["final"][i], "balance mismatch")
+            gate.require(seg_row["truncated"] or seg_row["death"] or seg_row["survived"] >= target_surv,
+                         f"incomplete segment {seg_row['survived']}/{target_surv}")
+            for sample in seg_row["days"]:
+                stamps = cpu.get(sample["day"], {})
+                if "start" in stamps and "end" in stamps:
+                    sample["cpu_ms"] = stamps["end"]-stamps["start"]
+                if not segmented or sample["complete"]:
+                    merged_days[sample["day"]] = sample
+            for k, v in seg_row["flows"].items():
+                merged_flows[k] = [a+b for a, b in zip(merged_flows.get(k, [0, 0, 0, 0]), v)]
+            for k, v in seg_row["counts"].items():
+                merged_counts[k] = merged_counts.get(k, 0) + v
+            for k, v in seg_row["events"].items():
+                merged_events[k] = merged_events.get(k, 0) + v
+            row = seg_row
+            seg_count += 1
+            gate.require(row["truncated"] or row["death"] or row["survived"] == target_surv or not segmented,
+                         "unexpected partial target")
+            if not segmented:
+                break
+            done = bool(row["death"]) or row["survived"] >= target_surv
+            ckpt = row.get("checkpoint") or {}
+            next_day = int(ckpt.get("next_day", 0))
+            if done or next_day <= prev_next or seg_count >= 10:
+                break
+            prev_next = next_day
+            ckpt_file.write_text(json.dumps(ckpt), encoding="ascii")
+        if segmented:
+            row["days"] = [merged_days[k] for k in sorted(merged_days)]
+            row["flows"] = merged_flows
+            row["counts"] = merged_counts
+            row["events"] = merged_events
+            row["truncated"] = not (bool(row["death"]) or row["survived"] >= target_surv)
+            if row["death"]:
+                row["outcome"] = "game_over"
+            elif row["truncated"]:
+                row["outcome"] = "truncated"
+            elif row["survived"] == target_surv and target_surv > 9:
+                row["outcome"] = f"survived_{target_surv}"
+            elif row["won"]:
+                row["outcome"] = "victory"
+            else:
+                row["outcome"] = "running"
+        row["segments"] = seg_count
+        gate.require(row["truncated"] or row["death"] or row["survived"] == target_surv, "incomplete voyage")
         row["counts"]["fish"] = row["events"].get("salvage_big_fat_fish", 0)
         row["high"] = [x for x in row["choices"] if tuple(x[2:4]) in high]
         row["ms_per_night"] = perf(row["days"])
         print(serial, s, d, n, round(wall, 2), row["survived"], row["death"], row["final"],
-              "truncated", row["truncated"], "SCRIPT ERROR", log.count("SCRIPT ERROR"), flush=True)
+              "truncated", row["truncated"], "segments", seg_count, flush=True)
         return row, wall
 
     with ThreadPoolExecutor(4) as pool:
@@ -226,7 +294,11 @@ def run(mode, root, files, source, seeds=None):
         if mode != "smoke":
             begin = time.monotonic()
             rows = []
-            for row, _ in pool.map(one, enumerate(matrix(mode == "full", seeds), 10)):
+            jobs = matrix(mode == "full", seeds)
+            if selection:
+                jobs = [(s,d,n) for s,d,n in jobs if s in selection.styles and d in selection.levels]
+                gate.require(jobs, "empty selection")
+            for row, _ in pool.map(one, enumerate(jobs, 10)):
                 print("DIAG_V05\t" + json.dumps(row, separators=(",", ":"), ensure_ascii=False), flush=True)
                 rows.append(row)
             print("matrix_sec=%.2f" % (time.monotonic()-begin))
@@ -264,7 +336,26 @@ def main():
     parser.add_argument("--seeds", type=int, nargs="+", choices=SEEDS)
     parser.add_argument("--save-json", type=Path)
     modes.add_argument("--merge-json", type=Path, nargs="+")
+    parser.add_argument("--styles", nargs="+", choices=STYLES, default=STYLES)
+    parser.add_argument("--levels", nargs="+", choices=LEVELS, default=LEVELS)
+    diagnostic = parser.add_mutually_exclusive_group()
+    diagnostic.add_argument("--through-nine", action="store_true")
+    diagnostic.add_argument("--fortress-replay", action="store_true", help="S2 normal opening, requested difficulty after D9")
+    parser.add_argument("--from-nine", type=Path, help="normal S2 --through-nine batch JSON")
+    parser.add_argument("--segmented", action="store_true",
+                        help="resume from last completed-night checkpoint across 120s soft-deadline segments")
+    parser.add_argument("--end-day", type=int, help="last inclusive night day to simulate (default 15)")
     args = parser.parse_args()
+    if args.end_day is not None and (args.end_day < 10 or args.end_day > 20):
+        parser.error("--end-day must be in 10..20")
+    if (args.segmented or args.end_day) and args.mode not in ("full", "core"):
+        parser.error("--segmented and --end-day require --full or --core")
+    if args.from_nine and not args.fortress_replay:
+        parser.error("--from-nine requires --fortress-replay")
+    if args.fortress_replay and args.styles != [STYLES[1]]:
+        parser.error("fortress replay requires --styles S2_fortress")
+    if (args.through_nine or args.fortress_replay or args.styles != STYLES or args.levels != LEVELS) and args.mode not in ("full","core"):
+        parser.error("select --full or --core for a filtered batch")
     if args.seeds and len(set(args.seeds)) != len(args.seeds):
         parser.error("--seeds must be distinct")
     start = time.monotonic()
@@ -279,7 +370,7 @@ def main():
         else:
             with tempfile.TemporaryDirectory(prefix="touhouark_v05_") as tmp:
                 root = Path(tmp).resolve()
-                rows = run(args.mode or "auto", root, files, source, args.seeds)
+                rows = run(args.mode or "auto", root, files, source, args.seeds, args)
         if args.save_json:
             args.save_json.write_bytes(json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     finally:

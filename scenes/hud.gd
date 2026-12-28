@@ -2016,6 +2016,8 @@ func _refresh_status() -> void:
 			var profile: Dictionary = _hazard_manager.get_current_pressure_profile()
 			var max_concurrent: int = int(profile.get("effective_max_concurrent", _hazard_manager.get_max_active()))
 			var rate_mult: float = float(profile.get("rate_multiplier", 1.0))
+			if _weather_system != null and _weather_system.endless.rate > 0.0:
+				rate_mult = _weather_system.endless.effective(_hazard_manager)
 			_status_label.text = "危机 %d/%d · 压力 %.2fx" % [active_count, max_concurrent, rate_mult]
 			_status_label.add_theme_color_override("font_color", Color(0.98, 0.88, 0.68))
 		else:
@@ -3938,6 +3940,8 @@ func _refresh_weather_label() -> void:
 				_weather_label.text = voyage_title + " · " + "+".join(names)
 			elif peak_night:
 				_weather_label.text += "【高潮夜·保底奖玉】"
+			if names.size() == 3 and peak_night:
+				_weather_label.text = _weather_label.text.replace("【高潮夜·保底奖玉】", "\n【高潮夜·保底奖玉】")
 			var compound_tip: String = _weather_system.get_compound_tooltip_text()
 			if lookout_hint != "":
 				compound_tip = (compound_tip + "\n" + lookout_hint) if compound_tip != "" else lookout_hint

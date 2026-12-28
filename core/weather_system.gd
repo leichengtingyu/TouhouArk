@@ -3,6 +3,12 @@ extends RefCounted
 ## 夜间灾害天气卡带主板（零具体天气/角色硬编码、零视觉节点依赖、零裸随机数）。
 ## 支持单卡兼容模式与数据驱动无尽复合模式，结构化空间预警只走只读克隆预测。
 
+const Endless := preload("res://core/endless_seas.gd")
+var endless := Endless.new()
+var _third_rng := RandomNumberGenerator.new()
+var _forecast_third_id: StringName = &""
+var _active_third_id: StringName = &""
+
 const SNAPSHOT_VERSION: int = 1
 const TIME_EPSILON: float = 0.00001
 const DEFAULT_RUN_SEED: int = 20261211
@@ -68,7 +74,9 @@ func setup(
 	_forecast_card_id = &""
 	_active_card_id = &""
 	_forecast_secondary_id = &""
+	_forecast_third_id = &""
 	_active_secondary_id = &""
+	_active_third_id = &""
 	_forced_compound_pair = false
 	_is_active = false
 	_chip_runtimes.clear()
@@ -87,6 +95,7 @@ func setup(
 	_warning_log.clear()
 	_impact_log.clear()
 	_weather_rng = create_domain_rng(_run_seed, _current_day, "weather_night")
+	_third_rng = create_domain_rng(_run_seed, _current_day, "weather_third_night")
 	_compound_rng = create_domain_rng(_run_seed, _current_day, "weather_compound_night")
 	return true
 
@@ -95,6 +104,7 @@ func dispose() -> void:
 	deactivate_night()
 	_forecast_card_id = &""
 	_forecast_secondary_id = &""
+	_forecast_third_id = &""
 	_flood = null
 	_hazards = null
 
@@ -212,6 +222,8 @@ func get_active_secondary_id() -> StringName:
 func get_active_secondary_ids() -> Array[StringName]:
 	if _active_secondary_id == &"":
 		return []
+	if _active_third_id != &"":
+		return [_active_secondary_id, _active_third_id]
 	return [_active_secondary_id]
 
 
@@ -325,6 +337,8 @@ func get_forecast_card_ids() -> Array[StringName]:
 		out.append(_forecast_card_id)
 	if _forecast_secondary_id != &"" and not out.has(_forecast_secondary_id):
 		out.append(_forecast_secondary_id)
+	if _forecast_third_id != &"":
+		out.append(_forecast_third_id)
 	return out
 
 
@@ -336,6 +350,8 @@ func get_active_card_ids() -> Array[StringName]:
 		out.append(_active_card_id)
 	if _active_secondary_id != &"" and not out.has(_active_secondary_id):
 		out.append(_active_secondary_id)
+	if _active_third_id != &"":
+		out.append(_active_third_id)
 	return out
 
 
@@ -353,8 +369,8 @@ func get_effective_card(id: StringName) -> Dictionary:
 	var raw := _registry.get_card(id)
 	if raw.is_empty():
 		return {}
-	var use_compound := (is_compound_active() and id in [_active_card_id, _active_secondary_id]) \
-		or (not _is_active and is_compound_forecast() and id in [_forecast_card_id, _forecast_secondary_id])
+	var use_compound := (is_compound_active() and id in get_active_card_ids()) \
+		or (not _is_active and is_compound_forecast() and id in get_forecast_card_ids())
 	return _effective_card(raw, use_compound)
 
 
@@ -372,9 +388,21 @@ func get_forecast_display_names() -> Array[String]:
 	return out
 
 
+func _tier(day: int) -> Dictionary:
+	return Endless.profile(_voyage_mode, day, _target_day, _difficulty_id)
+
+
+func _valid_third(id: StringName, a: StringName, b: StringName) -> bool:
+	if id == &"" or b == &"" or Endless.triple_chance(_tier(_current_day), _current_day) <= 0.0:
+		return false
+	return Endless.compatible(_registry.get_card(id), [_registry.get_card(a), _registry.get_card(b)])
+
+
 func is_compound_eligible_day(day: int) -> bool:
 	if _registry == null or not _is_compound_day_basic(day):
 		return false
+	if not _tier(day).is_empty():
+		return true
 	var policy := _compound_policy()
 	var last_day := _last_compound_history_day_before(day)
 	if last_day >= 0 and day - last_day <= int(policy.get("cooldown_days", 2)):
@@ -383,6 +411,9 @@ func is_compound_eligible_day(day: int) -> bool:
 
 
 func compound_probability_for_day(day: int) -> float:
+	var tier := _tier(day)
+	if not tier.is_empty():
+		return tier.compound
 	if _is_standard_finale_compound_day(day):
 		return clampf(float(_compound_policy().get("standard_finale_chance", 0.0)), 0.0, 1.0)
 	if _voyage_mode != "endless":
@@ -405,6 +436,8 @@ func _compound_policy() -> Dictionary:
 
 
 func _is_compound_day_basic(day: int) -> bool:
+	if not _tier(day).is_empty():
+		return true
 	if _is_standard_finale_compound_day(day):
 		return float(_compound_policy().get("standard_finale_chance", 0.0)) > 0.0
 	var policy := _compound_policy()
@@ -465,7 +498,7 @@ func _pair_on_repeat_cooldown(a: StringName, b: StringName, day: int) -> bool:
 		var hd := int(h.get("day", -1))
 		if hd == day:
 			continue
-		if str(h.get("pair", "")) == key:
+		if str(h.get("pair", "")) == key or h.get("pairs", []).has(key):
 			return day - hd <= cd
 	return false
 
@@ -474,6 +507,7 @@ func draw_forecast(day: int) -> Dictionary:
 	_current_day = maxi(day, 1)
 	_forecast_card_id = &""
 	_forecast_secondary_id = &""
+	_forecast_third_id = &""
 	_forced_compound_pair = false
 	if _registry == null:
 		EventBus.weather_forecast_changed.emit(&"", {})
@@ -524,10 +558,27 @@ func draw_forecast(day: int) -> Dictionary:
 				break
 
 	_forecast_card_id = selected.get("id", &"") as StringName
-	_draw_secondary_forecast()
+	var tier := _tier(_current_day)
+	if tier.is_empty():
+		_draw_secondary_forecast()
+	else:
+		var roll := create_domain_rng(_run_seed, _current_day, "weather_compound_roll").randf_range(0.0, 1.0)
+		if roll < tier.compound:
+			var count := 3 if roll < Endless.triple_chance(tier, _current_day) else 2
+			var rng := create_domain_rng(_run_seed, _current_day, "weather_endless_group")
+			var group := Endless.draw(eligible, [], count, rng, _card_effective_weight, _pair_on_repeat_cooldown.bind(_current_day))
+			if group.is_empty() and count == 3:
+				group = Endless.draw(eligible, [], 2, rng, _card_effective_weight, _pair_on_repeat_cooldown.bind(_current_day))
+			if group.size() >= 2:
+				selected = group[0]
+				_forecast_card_id = selected.id
+				_forecast_secondary_id = group[1].id
+				if group.size() == 3:
+					_forecast_third_id = group[2].id
 	_record_forecast_history_once()
 	var copy: Dictionary = selected.duplicate(true)
 	copy["secondary_card_id"] = String(_forecast_secondary_id)
+	copy["third_card_id"] = String(_forecast_third_id)
 	EventBus.weather_forecast_changed.emit(_forecast_card_id, copy)
 	return _forecast_card_dict()
 
@@ -579,6 +630,9 @@ func _record_forecast_history_once() -> void:
 		"pair": _pair_key(_forecast_card_id, _forecast_secondary_id),
 		"serial": _compound_serial,
 	})
+	if _forecast_third_id != &"":
+		_compound_history.back()["pairs"] = [_pair_key(_forecast_card_id, _forecast_third_id),
+			_pair_key(_forecast_secondary_id, _forecast_third_id)]
 	_compound_serial += 1
 
 
@@ -594,6 +648,7 @@ func override_forecast(id: StringName) -> void:
 	elif _registry != null and _registry.has_card(id):
 		_forecast_card_id = id
 		_forecast_secondary_id = &""
+		_forecast_third_id = &""
 		_forced_compound_pair = false
 		_remove_today_compound_history()
 		EventBus.weather_forecast_changed.emit(id, _registry.get_card(id))
@@ -608,6 +663,7 @@ func override_forecast_pair(primary_id: StringName, secondary_id: StringName) ->
 		return false
 	_forecast_card_id = primary_id
 	_forecast_secondary_id = secondary_id
+	_forecast_third_id = &""
 	_forced_compound_pair = true
 	_record_forecast_history_once()
 	var copy := pa.duplicate(true)
@@ -684,6 +740,7 @@ func activate_night(day: int = -1) -> bool:
 		_is_active = false
 		_active_card_id = &""
 		_active_secondary_id = &""
+		_active_third_id = &""
 		EventBus.weather_state_changed.emit(false, &"", {})
 		return false
 
@@ -692,18 +749,23 @@ func activate_night(day: int = -1) -> bool:
 		_is_active = false
 		_active_card_id = &""
 		_active_secondary_id = &""
+		_active_third_id = &""
 		EventBus.weather_state_changed.emit(false, &"", {})
 		return false
 
 	_active_card_id = _forecast_card_id
 	_active_secondary_id = &""
+	_active_third_id = &""
 	if _forecast_secondary_id != &"" and _forecast_secondary_id != _active_card_id \
 			and (_is_compound_day_basic(_current_day) or _forced_compound_pair) and _registry.has_card(_forecast_secondary_id):
 		var sec_c := _registry.get_card(_forecast_secondary_id)
 		if WeatherCardRegistry.are_compound_pair_compatible(primary_card, sec_c):
 			_active_secondary_id = _forecast_secondary_id
+	if _valid_third(_forecast_third_id, _active_card_id, _active_secondary_id):
+		_active_third_id = _forecast_third_id
 	_is_active = true
 	_weather_rng = create_domain_rng(_run_seed, _current_day, "weather_night")
+	_third_rng = create_domain_rng(_run_seed, _current_day, "weather_third_night")
 	_compound_rng = create_domain_rng(_run_seed, _current_day, "weather_compound_night")
 	_active_elapsed_sec = 0.0
 	_last_impact_by_card.clear()
@@ -727,12 +789,10 @@ func activate_night(day: int = -1) -> bool:
 			_activate_chip(_active_card_id, chip_index, chip_var as Dictionary, true, "primary", not is_compound_active())
 
 	if is_compound_active():
-		var secondary_eff := _effective_card(_registry.get_card(_active_secondary_id), true)
-		var schips: Array = secondary_eff.get("chips", []) as Array
-		for sidx: int in range(schips.size()):
-			var sv: Variant = schips[sidx]
-			if sv is Dictionary:
-				_activate_chip(_active_secondary_id, sidx, sv as Dictionary, true, "secondary", false)
+		for cid: StringName in get_active_secondary_ids():
+			var schips: Array = _effective_card(_registry.get_card(cid), true).chips
+			for sidx in schips.size():
+				_activate_chip(cid, sidx, schips[sidx], true, _role(cid), false)
 		_refresh_all_predictions()
 
 	if _flood != null:
@@ -740,6 +800,7 @@ func activate_night(day: int = -1) -> bool:
 	if _hazards != null and _hazards.has_method("set_compound_spawn_rate_mult"):
 		_hazards.call("set_compound_spawn_rate_mult", 1.15 if is_compound_active() else 1.0)
 
+	endless.start(_tier(_current_day), _current_day, is_peak_night(_current_day), _hazards, _flood)
 	EventBus.weather_state_changed.emit(true, _active_card_id, primary_eff.duplicate(true))
 	return true
 
@@ -782,6 +843,7 @@ func deactivate_night() -> void:
 	_is_active = false
 	_active_card_id = &""
 	_active_secondary_id = &""
+	_active_third_id = &""
 	_last_impact_by_card.clear()
 	if was_active:
 		EventBus.weather_state_changed.emit(false, &"", {})
@@ -879,6 +941,8 @@ func _activate_chip(
 
 
 func tick(sim_dt: float) -> void:
+	if _is_active and sim_dt > 0.0:
+		endless.tick(sim_dt, _hazards)
 	if not _is_active or sim_dt <= 0.0 or _chip_runtimes.is_empty():
 		return
 	_active_elapsed_sec += sim_dt
@@ -957,7 +1021,15 @@ func _compound_structural_lead() -> float:
 	return maxf(COMPOUND_STRUCTURAL_LEAD_SEC, float(_compound_policy().get("warning_lead_sec", COMPOUND_STRUCTURAL_LEAD_SEC)))
 
 
+func _role(cid: StringName) -> String:
+	if cid == _active_card_id:
+		return "primary"
+	return "tertiary" if cid == _active_third_id else "secondary"
+
+
 func _role_rng(role: String) -> RandomNumberGenerator:
+	if role == "tertiary":
+		return _third_rng
 	return _weather_rng if role != "secondary" else _compound_rng
 
 
@@ -1210,6 +1282,7 @@ func _predict_runtime_cells(rt: Dictionary) -> Array[Vector2i]:
 
 
 func _clear_applied_effects() -> void:
+	endless.clear(_hazards, _flood)
 	if _flood != null:
 		for src_id: StringName in _applied_flood_sources:
 			_flood.remove_stat_modifiers_by_source(src_id)
@@ -1556,7 +1629,11 @@ func export_state() -> Dictionary:
 		"rng_state": _weather_rng.state,
 		"chip_runtimes": _export_runtimes(true),
 		"forecast_secondary_id": String(_forecast_secondary_id),
+		"forecast_third_id": String(_forecast_third_id),
 		"active_secondary_id": String(_active_secondary_id),
+		"active_third_id": String(_active_third_id),
+		"third_rng_state": str(_third_rng.state),
+		"endless_credit": endless.credit,
 		"compound_rng_state": str(_compound_rng.state),
 		"voyage_mode": _voyage_mode,
 		"target_day": _target_day,
@@ -1580,7 +1657,7 @@ func _reconcile_runtimes_after_import() -> void:
 	var allowed_keys: Dictionary = {}
 	for card: Dictionary in get_active_effective_cards():
 		var cid: String = str(card.get("id", ""))
-		var role := "primary" if StringName(cid) == _active_card_id else "secondary"
+		var role := _role(StringName(cid))
 		var chips: Array = card.get("chips", [])
 		for ci: int in range(chips.size()):
 			var ch: Dictionary = chips[ci]
@@ -1595,6 +1672,7 @@ func _reconcile_runtimes_after_import() -> void:
 			rt["card_id"] = String(_active_card_id)
 		var rk := "%s|%d|%s" % [str(rt.get("card_id", "")), int(rt.get("index", -1)), str(rt.get("type", ""))]
 		if allowed_keys.has(rk):
+			rt.role = _role(StringName(rt.card_id))
 			kept.append(rt)
 	_chip_runtimes = kept
 	for exp: Dictionary in expected:
@@ -1615,7 +1693,9 @@ func import_state(data: Dictionary) -> void:
 	_clear_applied_effects()
 	_chip_runtimes.clear()
 	_forecast_secondary_id = &""
+	_forecast_third_id = &""
 	_active_secondary_id = &""
+	_active_third_id = &""
 	_forced_compound_pair = false
 	if _flood != null:
 		_flood.set_weather_power_trip_cap_pct(0.0)
@@ -1645,7 +1725,10 @@ func import_state(data: Dictionary) -> void:
 	_weather_rng = create_domain_rng(_run_seed, _current_day, "weather_night")
 	if data.has("rng_state"):
 		_weather_rng.state = int(data.get("rng_state", _weather_rng.state))
+	_third_rng = create_domain_rng(_run_seed, _current_day, "weather_third_night")
 	_compound_rng = create_domain_rng(_run_seed, _current_day, "weather_compound_night")
+	if data.has("third_rng_state"):
+		_third_rng.state = int(str(data.third_rng_state))
 	if data.has("compound_rng_state"):
 		_compound_rng.state = int(str(data.get("compound_rng_state")))
 
@@ -1694,12 +1777,21 @@ func import_state(data: Dictionary) -> void:
 			_active_secondary_id = cand_sec
 	_is_active = _is_active and primary_ok
 	_forecast_secondary_id = &""
+	_forecast_third_id = &""
 	if sec_forecast != "" and _registry.has_card(StringName(sec_forecast)) and _is_compound_day_basic(_current_day):
 		var fsec := StringName(sec_forecast)
 		if _forecast_card_id != &"" and fsec != _forecast_card_id and _registry.has_card(_forecast_card_id) \
 				and WeatherCardRegistry.are_compound_pair_compatible(_registry.get_card(_forecast_card_id), _registry.get_card(fsec)):
 			_forecast_secondary_id = fsec
 
+	var third := StringName(str(data.get("forecast_third_id", "")))
+	if _valid_third(third, _forecast_card_id, _forecast_secondary_id):
+		_forecast_third_id = third
+	third = StringName(str(data.get("active_third_id", "")))
+	if _is_active and _valid_third(third, _active_card_id, _active_secondary_id):
+		_active_third_id = third
+	if _hazards != null:
+		_hazards.set_compound_spawn_rate_mult(1.15 if is_compound_active() else 1.0)
 	if _is_active:
 		var cards := get_active_effective_cards()
 		_sync_power_trip_cap()
@@ -1708,27 +1800,34 @@ func import_state(data: Dictionary) -> void:
 			_activate_shared_roof_rain()
 		for card: Dictionary in cards:
 			var cid: StringName = card.get("id", &"")
-			var role := "primary" if cid == _active_card_id else "secondary"
+			var role := _role(cid)
 			var chips: Array = card.get("chips", [])
 			for ci: int in range(chips.size()):
 				var ch: Dictionary = chips[ci]
 				if str(ch.get("type", "")) == WeatherCardRegistry.CHIP_EXPOSED_ROOF_INFLOW and comp_now:
 					continue
 				_activate_chip(cid, ci, ch, false, role, true)
+		endless.start(_tier(_current_day), _current_day, is_peak_night(_current_day), _hazards, _flood)
+		endless.credit = clampf(float(data.get("endless_credit", 0.0)), 0.0, 1.0)
+		if _flood != null:
+			_flood.set_weather_deck_chill(get_cold_deck_slip_config())
 		_reconcile_runtimes_after_import()
 		EventBus.weather_state_changed.emit(true, _active_card_id, get_active_card())
 	else:
 		_is_active = false
 		_active_card_id = &""
 		_active_secondary_id = &""
+		_active_third_id = &""
 		_chip_runtimes.clear()
 		EventBus.weather_state_changed.emit(false, &"", {})
 
 	if _forecast_card_id != &"" and _registry.has_card(_forecast_card_id):
 		var fc := _registry.get_card(_forecast_card_id)
+		fc["third_card_id"] = String(_forecast_third_id)
 		fc["secondary_card_id"] = String(_forecast_secondary_id)
 		EventBus.weather_forecast_changed.emit(_forecast_card_id, fc)
 	else:
 		_forecast_card_id = &""
 		_forecast_secondary_id = &""
+		_forecast_third_id = &""
 		EventBus.weather_forecast_changed.emit(&"", {})
