@@ -134,7 +134,7 @@ func _night(g: Node) -> Dictionary:
 
 
 func _run() -> void:
-	check(ProjectSettings.get_setting("application/config/version") == "0.5.0", "version")
+	check(ProjectSettings.get_setting("application/config/version") == "0.6.0", "version")
 	var g := _fixture()
 	_path_checks(g)
 	var first := _night(g)

@@ -8,8 +8,113 @@ func _run() -> void:
 	_whale(true)
 	_pressure()
 	_shock()
+	_render_order()
 	print("RESULT: %d passed, %d failed" % [_passed, _failed])
 	get_tree().quit(0 if _failed == 0 else 1)
+
+
+func _eff_z(item: CanvasItem) -> int:
+	if item == null:
+		return 0
+	if not item.z_as_relative:
+		return item.z_index
+	var p := item.get_parent()
+	while p != null and not (p is CanvasItem):
+		p = p.get_parent()
+	return item.z_index + (_eff_z(p) if p != null else 0)
+
+
+func _tree_order(root: Node) -> Dictionary:
+	var order := {}
+	var stack: Array[Node] = [root]
+	var idx := 0
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		order[n.get_instance_id()] = idx
+		idx += 1
+		for i in range(n.get_child_count() - 1, -1, -1):
+			stack.append(n.get_child(i))
+	return order
+
+
+func _sea_layer_issues(g: Node, v: SeaMonsterView) -> Array[String]:
+	var issues: Array[String] = []
+	var sea: Node = g.sea
+	var mid := v.sea_mid
+	var front := v.front
+	if not (mid.z_index == 1 and not mid.z_as_relative and _eff_z(mid) == 1):
+		issues.append("sea_mid not absolute z=1")
+	if not (front.z_index == 13 and not front.z_as_relative and _eff_z(front) == 13):
+		issues.append("front not absolute z=13")
+	var bgs: Array = [
+		[sea.back, "sky_far_sea"], [sea.storm_sky, "storm_sky"],
+		[sea.distant_wonders, "distant_wonders"], [sea.landmarks, "ink_landmarks"],
+		[sea.depths, "underwater_ecology"], [sea.props, "sea_props"]]
+	var order := _tree_order(g)
+	for pair: Array in bgs:
+		var item: CanvasItem = pair[0]
+		if not (_eff_z(item) < _eff_z(mid)):
+			issues.append("bg not below sea_mid: " + str(pair[1]))
+		if _eff_z(item) == _eff_z(mid) and int(order[item.get_instance_id()]) >= int(order[mid.get_instance_id()]):
+			issues.append("bg tie order after sea_mid: " + str(pair[1]))
+	var sky_chain := [sea.back, sea.storm_sky, sea.distant_wonders, sea.landmarks]
+	for i in range(sky_chain.size() - 1):
+		var a: CanvasItem = sky_chain[i]
+		var b: CanvasItem = sky_chain[i + 1]
+		var za := _eff_z(a)
+		var zb := _eff_z(b)
+		var earlier: bool = za < zb or (za == zb and int(order[a.get_instance_id()]) < int(order[b.get_instance_id()]))
+		if not earlier:
+			issues.append("sky/wonders/ink landmark chain broken at " + str(i))
+	var hull_z := _eff_z(g.hull)
+	if not (hull_z >= Z_LAYER.HULL_BACK and hull_z > _eff_z(mid)):
+		issues.append("hull not above sea_mid")
+	if not (_eff_z(front) > hull_z and _eff_z(front) < Z_LAYER.LEAK_DECAL and Z_LAYER.LEAK_DECAL == 14 \
+			and Z_LAYER.CREW == 15 and Z_LAYER.CREW < Z_LAYER.SEA_FRONT):
+		issues.append("limb/decal/crew/frontwave chain")
+	for wave_item: CanvasItem in [sea.front, sea.props._front]:
+		if not (_eff_z(wave_item) == Z_LAYER.SEA_FRONT and _eff_z(wave_item) > hull_z and _eff_z(wave_item) > _eff_z(front)):
+			issues.append("front wave not in front")
+	return issues
+
+
+func _render_order() -> void:
+	var g := _spawn(37037)
+	g.sea.sync_state()
+	var v := SeaMonsterView.new()
+	v.setup(g)
+	var reg: SeaMonsterCardRegistry = g.sea_monster_adapter.system.registry
+	_check(g.sea.landmarks._pool.size() == 3 and g.sea.distant_wonders._pool.size() == 2, "far landmark textures loaded")
+	_check(g.sea.landmarks.visible_landmarks().size() > 0, "ink landmarks visible slots")
+	var day_issues := _sea_layer_issues(g, v)
+	_check(day_issues.is_empty(), "day landmark < sea_mid < hull < limb < decal < crew < wave: " + str(day_issues))
+	var combo_ok := true
+	for side in ["left", "right"]:
+		for sil in [false, true]:
+			for id in ["lantern", "octopus", "whale"]:
+				var card := reg.get_card(id)
+				if str(card.get("id", "")) != id:
+					combo_ok = false
+				var state := {"phase":SeaMonsterSystem.Phase.SUSTAINED,"elapsed":12.0,"phase_remaining":6.0,
+					"durations":[10,0,10,4],"side":side,"silhouette_only":sil}
+				v.present(state, card, null, false)
+				if not v.visible or not v.sea_mid.visible or not _sea_layer_issues(g, v).is_empty():
+					combo_ok = false
+	_check(combo_ok, "3 monsters left/right regular+silhouette draw order")
+	g._cycle.day_index = 12
+	g._cycle.phase = GameCycle.Phase.NIGHT
+	g._weather.set_voyage_context("endless", 9, 3, "lunatic")
+	g._weather.draw_forecast(12)
+	_check(g._weather.override_forecast_pair(&"rogue_wave", &"thunderstorm"), "night compound pair forced")
+	_check(g._weather.activate_night(12) and g._weather.is_compound_active(), "night compound active")
+	g.sea.sync_state()
+	var night_issues := _sea_layer_issues(g, v)
+	_check(night_issues.is_empty(), "night compound crimson sky + landmarks below sea_mid: " + str(night_issues))
+	_check(g.sea.storm_sky.visible and _eff_z(g.sea.storm_sky) < _eff_z(v.sea_mid), "storm sky visible and below sea_mid")
+	g._weather.deactivate_night()
+	g._cycle.phase = GameCycle.Phase.DAY
+	v.dispose()
+	g.free()
 
 
 func _water_and_rules() -> void:

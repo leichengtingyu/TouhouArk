@@ -219,6 +219,7 @@ func _test_fix3b_sea_monster_view_widths() -> void:
 				var state := {
 					"side": side,
 					"phase": SeaMonsterSystem.Phase.SUSTAINED,
+					"elapsed": 12.0,
 					"phase_remaining": 5.0,
 					"durations": [8.0, 0.0, 10.0, 4.0],
 					"silhouette_only": false,
