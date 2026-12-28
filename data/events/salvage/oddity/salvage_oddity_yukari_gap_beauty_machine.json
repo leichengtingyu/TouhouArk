@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_oddity_yukari_gap_beauty_machine",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 14,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "speaker_card_id": "",
+      "title": "紫光隙间里的铜镜面罩",
+      "body": "浪面上突然裂开一道优雅的紫色细缝，吐出一台挂着缎带蝴蝶结的铜镜机器。机器背面刻着一行小字：“熬夜修船伤气色，照一照，把疲惫都塞进隙间里。”",
+      "illustration_key": "evt_salvage_oddity_yukari_gap_beauty_machine",
+      "conditions": [
+        { "type": "flag_not_set", "params": { "flag": "bp_yukari_gap_beauty_machine" } },
+        { "type": "min_day", "params": { "day": 5 } }
+      ],
+      "options": [
+        {
+          "id": "take_blueprint",
+          "label": "照着铜镜纹路记下整机图纸",
+          "effect_hint": "解锁特殊设施蓝图「八云美颜美容仪」",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "set_flag", "params": { "flag": "bp_yukari_gap_beauty_machine", "value": true } },
+            { "type": "emit_toast", "params": { "message": "解锁蓝图：八云美颜美容仪" } }
+          ]
+        },
+        {
+          "id": "salvage_parts",
+          "label": "收下缝里滑落的小玉与碎铜片",
+          "effect_hint": "奉纳玉 +1 · 废料 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "add_spirit_jade", "params": { "amount": 1 } },
+            { "type": "add_scrap", "params": { "amount": 14 } },
+            { "type": "emit_toast", "params": { "message": "拾得紫缝遗物：奉纳玉 +1，废料 +14" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_oddity_iku_oarfish_generator",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 14,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "speaker_card_id": "",
+      "title": "漂浮铜槽里的皇带鱼",
+      "body": "浪尖托着一只缠满铜线的漆木长槽，里头盘着条闪着青白电弧的银色皇带鱼，长须每抖一下，船头的旧风灯就齐刷刷亮三分。渔网还没收紧，甲板上的水珠已经被电得直冒细烟。",
+      "illustration_key": "evt_salvage_oddity_iku_oarfish_generator",
+      "conditions": [
+        { "type": "flag_not_set", "params": { "flag": "bp_iku_oarfish_generator" } },
+        { "type": "min_day", "params": { "day": 4 } }
+      ],
+      "options": [
+        {
+          "id": "take_blueprint",
+          "label": "连鱼带槽抄下接线图，收入蓝图",
+          "effect_hint": "解锁特殊设施蓝图「皇带鱼发电机」",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "set_flag", "params": { "flag": "bp_iku_oarfish_generator", "value": true } },
+            { "type": "emit_toast", "params": { "message": "解锁蓝图：皇带鱼发电机" } }
+          ]
+        },
+        {
+          "id": "salvage_parts",
+          "label": "只拆下铜框线圈，把皇带鱼放归大海",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "add_scrap", "params": { "amount": 16 } },
+            { "type": "emit_toast", "params": { "message": "拆下铜线圈放生皇带鱼：废料 +16" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

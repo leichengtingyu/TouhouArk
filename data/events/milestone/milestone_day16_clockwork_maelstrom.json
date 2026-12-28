@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "milestone",
+      "priority": 100,
+      "weight": 100,
+      "unique_per_run": true,
+      "cooldown_days": 0,
+      "id": "milestone_day16_clockwork_maelstrom",
+      "speaker_card_id": "",
+      "title": "咬合旋转的水下齿轮漩涡",
+      "body": "深海中竟浮现出一座缓缓咬合旋转的巨大水下黄铜齿轮漩涡，卷起漫天雪白的浮世绘浪花。古代精密机械的残骸被甩上海面，叮叮当当地敲打着甲板——那是某个更古老文明留下的、仍在运转的机器。",
+      "illustration_key": "evt_milestone_day16_clockwork_maelstrom",
+      "conditions": [
+        {
+          "type": "min_day",
+          "params": { "day": 16 }
+        }
+      ],
+      "options": [
+        {
+          "id": "salvage_the_copper",
+          "label": "趁齿轮减速的间隙，大胆捞取精密铜构件",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_scrap",
+              "params": { "amount": 16 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "漩涡捞铜：废料 +16" }
+            }
+          ]
+        },
+        {
+          "id": "ride_the_rim",
+          "label": "借漩涡外围的顺流快速滑行，甩开后方风暴",
+          "effect_hint": "今夜全船进水速率 -22% · 今夜修补耗时 -0.30s",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.22, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.3, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "借势滑行：今夜进水减缓，抢修更快" }
+            }
+          ]
+        },
+        {
+          "id": "log_the_rhythm",
+          "label": "把漩涡的齿轮节律记进航海日志",
+          "effect_hint": "奉纳玉 +2 · 2 天内排水效率 +16%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": 2 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "MULT", "value": 0.16, "duration_days": 2 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "记录节律：奉纳玉 +2，2 天内排水更利" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

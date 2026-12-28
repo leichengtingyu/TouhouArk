@@ -5,25 +5,25 @@
     "synergies": 47,
     "crew_pair": 24,
     "tag": 23,
-    "events_files": 302,
-    "non_gallery_files": 299,
-    "events_cards": 676,
-    "non_gallery_cards": 665,
+    "events_files": 317,
+    "non_gallery_files": 314,
+    "events_cards": 691,
+    "non_gallery_cards": 680,
     "day_start": 358,
     "dispatch_duo": 183,
     "gallery_visit": 11,
-    "milestone": 38,
-    "salvage": 86,
+    "milestone": 42,
+    "salvage": 97,
     "artworks": 133,
     "base_artworks": 130,
     "classical_art": 50,
     "film_tv": 47,
     "video_game": 33,
-    "manifest_sprites": 247,
-    "manifest_event_illustrations": 658,
+    "manifest_sprites": 257,
+    "manifest_event_illustrations": 673,
     "manifest_guest_portraits": 5,
     "save_schema_version": 1,
-    "need_hints": 50
+    "need_hints": 54
   },
   "frozen_files": {
     "core/flood_system.gd": "290c23ad8d56bd46c868f5c757db3922c178138a83bfdd1a3b8eda1bc1b647ec",
@@ -39,20 +39,20 @@
   },
   "fonts": {
     "assets/fonts/touhouark_kai_medium.ttf": {
-      "sha256": "18e70552ee223c411df8a5499d8fcd4ff2aa3d55be118d20f4a6ed32504ecae1",
-      "cmap": 2848
+      "sha256": "504d13795ae09c29aee9747734c2bd911316cff4b2c2897466ddcf82aabc616b",
+      "cmap": 2870
     },
     "assets/fonts/touhouark_serif_bold.otf": {
-      "sha256": "bded7a0192ad65f6e6abf6edbaca2f84f4090610974552b2d80dcd239be5adde",
-      "cmap": 2848
+      "sha256": "da0e966e0b666ebeba42413069e61b2be0a18c08616e38c37fc39d1eba5c6021",
+      "cmap": 2870
     },
     "assets/fonts/touhouark_serif_regular.otf": {
-      "sha256": "ed3a9b0547cf4e68ce22959c5750349ad7e38aa72d82ffce2c230b073b923fda",
-      "cmap": 2848
+      "sha256": "62c065f7c0a141090d844ccee18b2a6dc8194d653441cd9f00e5856c376b817d",
+      "cmap": 2870
     },
     "assets/fonts/touhouark_serif_semibold.otf": {
-      "sha256": "3fe03b3ca2ce232ce18ba1402813e49949fd2b6670bb8100d64e75f90e7c5c2b",
-      "cmap": 2848
+      "sha256": "8b7bcfd8f39b1a66f73ce191fdcae420064e76ea94018698a9f880a9aa26a4c3",
+      "cmap": 2870
     }
   },
   "fast_suite": [

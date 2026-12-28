@@ -51,7 +51,8 @@ func _spawn(with_cards: bool) -> Node:
 
 func _baseline() -> Array:
 	var g := _spawn(false)
-	check(g.oddity_adapter == null and not g.export_state().has("oddity_contraptions"), "no cartridges means no adapter or save key")
+	check(not OddityContraptionAdapter.has_cards({}), "empty catalog disables adapter")
+	check(g.oddity_adapter != null and g.export_state().has("oddity_contraptions"), "formal oddity cartridges activate adapter")
 	var output: Array = []
 	for day: int in range(4, 8):
 		var context: Dictionary = g.build_event_context()

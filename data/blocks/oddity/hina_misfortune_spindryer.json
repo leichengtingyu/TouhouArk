@@ -1,0 +1,58 @@
+{
+	"required_hull_tier": 2,
+	"id": "hina_misfortune_spindryer",
+	"display_name": "厄神搅拌机",
+	"short_name": "搅拌机",
+	"build_tab": "special",
+	"general": true,
+	"required_flag": "bp_hina_misfortune_spindryer",
+	"max_per_ship": 1,
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [1, 1],
+	"cost": 26,
+	"spirit_jade_cost": 1,
+	"weight": 3,
+	"speed_multiplier": 1.0,
+	"art_key": "08_hina_misfortune_spindryer",
+	"color": "#4f8c7a",
+	"motif": "plaque",
+	"passive_modifiers": [
+		{
+			"scope": "compartment",
+			"target": "flood",
+			"stat_key": "power_trip_threshold_pct",
+			"op": "ADD",
+			"value": 12.0
+		}
+	],
+	"daily_prep": {
+		"tag": "spin_ward",
+		"scrap_cost": 18,
+		"requires_power": false
+	},
+	"counter_tags": ["sea_tangle_counter", "sea_status_guard"],
+	"contraption_chips": [
+		{
+			"id": "guard_frost",
+			"type": "status_guard",
+			"trigger": "status",
+			"status_tag": "frost",
+			"mode": "shorten",
+			"duration_sec": 4.0,
+			"requires_prep": true
+		},
+		{
+			"id": "guard_algae",
+			"type": "status_guard",
+			"trigger": "status",
+			"status_tag": "algae",
+			"mode": "shorten",
+			"duration_sec": 4.0,
+			"requires_prep": true
+		}
+	],
+	"description": "所在分舱跳闸阈值 +12% · 备料 18 废料：缩短结霜/缠藻至 4s 并缩短海怪缠底",
+	"note": "绑着红白注连绳的旋转木筒，把全舱的厄运与水藻一块儿甩成泡沫，连带电力都安稳了许多。"
+}

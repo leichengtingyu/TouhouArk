@@ -1,0 +1,50 @@
+{
+	"required_hull_tier": 2,
+	"id": "suwako_frog_bellows",
+	"display_name": "青蛙造氧机",
+	"short_name": "造氧机",
+	"build_tab": "special",
+	"general": true,
+	"required_flag": "bp_suwako_frog_bellows",
+	"max_per_ship": 1,
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [1, 1],
+	"cost": 26,
+	"spirit_jade_cost": 1,
+	"weight": 3,
+	"speed_multiplier": 1.0,
+	"art_key": "03_suwako_frog_bellows",
+	"color": "#5f8c56",
+	"motif": "plaque",
+	"passive_modifiers": [
+		{
+			"scope": "compartment",
+			"target": "flood",
+			"stat_key": "pump_efficiency",
+			"op": "MULT",
+			"value": 0.15
+		}
+	],
+	"daily_prep": {
+		"tag": "bellows_surge",
+		"scrap_cost": 18,
+		"requires_power": false
+	},
+	"counter_tags": ["sea_tangle_counter"],
+	"contraption_chips": [
+		{
+			"id": "bellows_pump",
+			"type": "stat_modifier",
+			"trigger": "night_start",
+			"stat_key": "pump_efficiency",
+			"op": 1,
+			"value": 0.20,
+			"duration_sec": 24.0,
+			"requires_prep": true
+		}
+	],
+	"description": "所在分舱泵效 +15% · 备料 18 废料：入夜强力泵效 +20% 并反制海怪缠底",
+	"note": "鼓腮帮子的木雕大青蛙风箱，虽然并不造氧，但猛吹一阵风就能帮抽水泵吐出一大口海水。"
+}

@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "pool": "salvage",
+      "priority": 5,
+      "weight": 12,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "id": "weather_abyss_phantom_compass",
+      "speaker_card_id": "",
+      "title": "暗流里的黄铜古罗盘",
+      "body": "幽深的海面泛起青紫色浮世绘荧光浪纹。一只黄铜古罗盘悬浮在半空，滴溜溜地转，隔着舷窗发出柔和金光，针尖固执地指着某处暗流缝隙——像是在替这片深海指出哪里还有东西可捡。",
+      "illustration_key": "evt_weather_abyss_phantom_compass",
+      "conditions": [
+        {
+          "type": "forecast_has_chip",
+          "params": { "chip_type": "hazard_target_bias" }
+        },
+        {
+          "type": "min_day",
+          "params": { "day": 6 }
+        }
+      ],
+      "options": [
+        {
+          "id": "follow_the_compass",
+          "label": "跟随古罗盘指引绕开暗礁，顺路拾荒",
+          "effect_hint": "奉纳玉 +2",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": 2 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "罗盘引路：奉纳玉 +2" }
+            }
+          ]
+        },
+        {
+          "id": "chart_the_currents",
+          "label": "把罗盘记录的暗流规律画进海图",
+          "effect_hint": "今夜跳闸阈值 +12% · 今夜修补耗时 -0.30s · 今夜排水效率 +12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "power_trip_threshold_pct", "op": "ADD", "value": 12, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "hazard", "stat_key": "repair_seconds", "op": "ADD", "value": -0.3, "duration_days": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "pump_efficiency", "op": "MULT", "value": 0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "暗流入图：今夜全船综合增益" }
+            }
+          ]
+        },
+        {
+          "id": "hang_it_at_the_window",
+          "label": "让罗盘悬在舷窗外，替全船指路",
+          "effect_hint": "奉纳玉 +1 · 今夜全船进水速率 -12%",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            {
+              "type": "add_spirit_jade",
+              "params": { "amount": 1 }
+            },
+            {
+              "type": "add_temp_modifier",
+              "params": { "target": "flood", "stat_key": "leak_inflow_rate", "op": "MULT", "value": -0.12, "duration_days": 1 }
+            },
+            {
+              "type": "emit_toast",
+              "params": { "message": "罗盘引航：奉纳玉 +1，今夜进水减缓" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

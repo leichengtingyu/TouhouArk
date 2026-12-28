@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_oddity_eirin_hourai_ricecooker",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 14,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "speaker_card_id": "",
+      "title": "飘着米香的漆木电饭煲",
+      "body": "海雾深处悠悠飘出一只青漆镶铜的大饭锅，盖缝里嘶嘶冒着白气，香气直往人鼻子里钻。锅底还压着一张工整药方——仔细一瞧，其实是“焖饭火候与提神配比表”。",
+      "illustration_key": "evt_salvage_oddity_eirin_hourai_ricecooker",
+      "conditions": [
+        { "type": "flag_not_set", "params": { "flag": "bp_eirin_hourai_ricecooker" } },
+        { "type": "min_day", "params": { "day": 6 } }
+      ],
+      "options": [
+        {
+          "id": "take_blueprint",
+          "label": "连同焖饭温控草图一并收入蓝图",
+          "effect_hint": "解锁特殊设施蓝图「八意电饭煲」",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "set_flag", "params": { "flag": "bp_eirin_hourai_ricecooker", "value": true } },
+            { "type": "emit_toast", "params": { "message": "解锁蓝图：八意电饭煲" } }
+          ]
+        },
+        {
+          "id": "salvage_parts",
+          "label": "收走锅盖配玉与备用内胆废料",
+          "effect_hint": "奉纳玉 +1 · 废料 +14",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "add_spirit_jade", "params": { "amount": 1 } },
+            { "type": "add_scrap", "params": { "amount": 14 } },
+            { "type": "emit_toast", "params": { "message": "收下饭锅配件：奉纳玉 +1，废料 +14" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

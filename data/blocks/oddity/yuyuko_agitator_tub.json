@@ -1,0 +1,57 @@
+{
+	"required_hull_tier": 2,
+	"id": "yuyuko_agitator_tub",
+	"display_name": "亡灵粉碎机",
+	"short_name": "粉碎机",
+	"build_tab": "special",
+	"general": true,
+	"required_flag": "bp_yuyuko_agitator_tub",
+	"max_per_ship": 1,
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [1, 1],
+	"cost": 28,
+	"spirit_jade_cost": 1,
+	"weight": 4,
+	"speed_multiplier": 1.0,
+	"art_key": "04_yuyuko_agitator_tub",
+	"color": "#a8708d",
+	"motif": "plaque",
+	"passive_modifiers": [
+		{
+			"scope": "compartment",
+			"target": "flood",
+			"stat_key": "leak_inflow_rate",
+			"op": "MULT",
+			"value": -0.08
+		}
+	],
+	"daily_prep": {
+		"tag": "feast_repair",
+		"scrap_cost": 28,
+		"requires_power": false
+	},
+	"counter_tags": ["sea_hull_counter"],
+	"contraption_chips": [
+		{
+			"id": "hull_mend",
+			"type": "repair_hull",
+			"trigger": "prepared",
+			"amount": 1,
+			"requires_prep": true
+		},
+		{
+			"id": "drain_feast",
+			"type": "stat_modifier",
+			"trigger": "prepared",
+			"stat_key": "pump_efficiency",
+			"op": 1,
+			"value": 0.12,
+			"duration_sec": 25.0,
+			"requires_prep": true
+		}
+	],
+	"description": "所在分舱破洞进水 −8% · 备料 28 废料：白昼船体 +1 并获短时排水 +12%",
+	"note": "樱花纹大木盆里转着两副幽灵叶片，把多余废料搅碎成补船木浆，顺便还能当宵夜搅匀。"
+}

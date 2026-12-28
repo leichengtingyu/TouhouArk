@@ -180,8 +180,20 @@ func on_night_start() -> void:
 	_last_power = {}
 	_last_hazards = {}
 	_last_status = {}
+	var prep_info: Dictionary = runtime.export_state().get("prep", {})
+	var prep_tag: String = str(prep_info.get("tag", "")) if not prep_info.is_empty() and not bool(prep_info.get("used", true)) else ""
+	var reserve_prep: bool = not prep_tag.is_empty() and _game.sea_monster_adapter != null and _game.sea_monster_adapter.has_active_prep_counter(prep_tag)
+	if reserve_prep:
+		var masked := runtime.export_state()
+		masked.prep.used = true
+		runtime.import_state(masked)
 	_trigger("night_start")
 	_trigger("warning")
+	if reserve_prep:
+		var unmasked := runtime.export_state()
+		if not unmasked.prep.is_empty():
+			unmasked.prep.used = false
+		runtime.import_state(unmasked)
 	tick_night(0.0)
 	refresh_ui()
 

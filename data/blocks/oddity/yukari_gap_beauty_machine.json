@@ -1,0 +1,50 @@
+{
+	"required_hull_tier": 2,
+	"id": "yukari_gap_beauty_machine",
+	"display_name": "八云美颜美容仪",
+	"short_name": "美容仪",
+	"build_tab": "special",
+	"general": true,
+	"required_flag": "bp_yukari_gap_beauty_machine",
+	"max_per_ship": 1,
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "light",
+	"size": [1, 1],
+	"cost": 28,
+	"spirit_jade_cost": 1,
+	"weight": 3,
+	"speed_multiplier": 1.0,
+	"art_key": "05_yukari_gap_beauty_machine",
+	"color": "#7b4e8f",
+	"motif": "plaque",
+	"passive_modifiers": [
+		{
+			"scope": "compartment",
+			"target": "flood",
+			"stat_key": "power_trip_threshold_pct",
+			"op": "ADD",
+			"value": 8.0
+		}
+	],
+	"daily_prep": {
+		"tag": "gap_polish",
+		"scrap_cost": 22,
+		"requires_power": false
+	},
+	"counter_tags": ["sea_morale_counter"],
+	"contraption_chips": [
+		{
+			"id": "polish_repair",
+			"type": "stat_modifier",
+			"trigger": "night_start",
+			"stat_key": "repair_speed",
+			"op": 1,
+			"value": 0.25,
+			"duration_sec": 30.0,
+			"requires_prep": true
+		}
+	],
+	"description": "所在分舱跳闸阈值 +8% · 备料 22 废料：今夜全船抢修提速 +25%",
+	"note": "紫光隙间环绕的铜镜面罩机，照完据说皱纹都藏进境界面里了，大伙干活都利索三分。"
+}

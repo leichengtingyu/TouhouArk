@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "salvage_oddity_suwako_frog_bellows",
+      "pool": "salvage",
+      "priority": 0,
+      "weight": 14,
+      "unique_per_run": false,
+      "cooldown_days": 3,
+      "speaker_card_id": "",
+      "title": "鼓腮帮子的木蛙风箱",
+      "body": "海面咕嘟咕嘟冒出一串大水泡，一只漆着翠绿青蛙图案的巨型木风箱弹上浪头，张嘴就朝甲板吹出带着水汽的猛风，顺手把船舷挂着的海藻全吹飞了。",
+      "illustration_key": "evt_salvage_oddity_suwako_frog_bellows",
+      "conditions": [
+        { "type": "flag_not_set", "params": { "flag": "bp_suwako_frog_bellows" } },
+        { "type": "min_day", "params": { "day": 4 } }
+      ],
+      "options": [
+        {
+          "id": "take_blueprint",
+          "label": "抄下风箱阀门与竹管图纸",
+          "effect_hint": "解锁特殊设施蓝图「青蛙造氧机」",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "set_flag", "params": { "flag": "bp_suwako_frog_bellows", "value": true } },
+            { "type": "emit_toast", "params": { "message": "解锁蓝图：青蛙造氧机" } }
+          ]
+        },
+        {
+          "id": "salvage_parts",
+          "label": "拆走铜皮风嘴与好木料",
+          "effect_hint": "废料 +16",
+          "conditions": [],
+          "hide_if_locked": false,
+          "effects": [
+            { "type": "add_scrap", "params": { "amount": 16 } },
+            { "type": "emit_toast", "params": { "message": "拆下木蛙铜风嘴：废料 +16" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

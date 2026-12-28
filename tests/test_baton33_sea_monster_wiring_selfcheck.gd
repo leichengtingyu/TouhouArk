@@ -86,8 +86,12 @@ func _baseline(injected: bool) -> Dictionary:
 	seed(33123)
 	var g := _spawn()
 	var adapter: SeaMonsterAdapter = g.sea_monster_adapter
+	check(adapter.system.enabled, "main scene sea monster switch enabled by default")
+	adapter.set_enabled(false)
 	if injected:
 		adapter.system.registry.load_from_array(_cards())
+	else:
+		adapter.system.registry.clear()
 	check(not adapter.system.enabled and adapter.view == null, "default disabled no view")
 	_day_two(g)
 	var route: Dictionary = g._route.export_state()

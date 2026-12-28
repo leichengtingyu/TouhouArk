@@ -1,0 +1,55 @@
+{
+	"required_hull_tier": 2,
+	"id": "byakuren_cyber_arcade_revL",
+	"display_name": "涡轮佛学高速街机",
+	"short_name": "高速街机",
+	"build_tab": "special",
+	"general": true,
+	"required_flag": "bp_byakuren_cyber_arcade_revL",
+	"max_per_ship": 1,
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [2, 2],
+	"cell_offsets": [[1, 0], [0, 1], [1, 1]],
+	"cost": 40,
+	"spirit_jade_cost": 1,
+	"weight": 7,
+	"speed_multiplier": 1.0,
+	"art_key": "11_byakuren_cyber_arcade_revL",
+	"color": "#6b4f8c",
+	"motif": "plaque",
+	"consumes_power": true,
+	"power_draw": 2,
+	"passive_modifiers": [
+		{
+			"scope": "floor",
+			"floor_radius": 0,
+			"target": "hazard",
+			"stat_key": "repair_seconds",
+			"op": "MULT",
+			"value": -0.12
+		}
+	],
+	"daily_prep": {
+		"tag": "turbo_overclock",
+		"scrap_cost": 30,
+		"requires_power": true
+	},
+	"counter_tags": ["sea_tangle_counter", "sea_side_counter"],
+	"contraption_chips": [
+		{
+			"id": "arcade_overclock",
+			"type": "stat_modifier",
+			"trigger": "night_start",
+			"stat_key": "repair_speed",
+			"op": 1,
+			"value": 0.35,
+			"duration_sec": 30.0,
+			"requires_power": true,
+			"requires_prep": true
+		}
+	],
+	"description": "倒 L 三格 · 耗电 2 · 同层抢修耗时 −12% · 备料 30 废料（需通电）：今夜抢修超频 +35% 并反制缠绕/侧拍",
+	"note": "左上角留空的倒 L 佛学街机，投币敲击木鱼键即可提升手速，通电超频时还能把侧浪震回去。"
+}

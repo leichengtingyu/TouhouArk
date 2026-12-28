@@ -1,6 +1,7 @@
 {
 	"required_hull_tier": 2,
 	"id": "lightning_vane_mast_1x1",
+	"counter_tags": ["sea_lightning_rod"],
 	"passable": true,
 	"blocks_water": false,
 	"weight_class": "light",

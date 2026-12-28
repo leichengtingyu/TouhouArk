@@ -447,6 +447,10 @@
     "evt_group_raise_sail": "res://assets/sprites/events/evt_group_raise_sail.png",
     "evt_group_scarlet_nightpatrol": "res://assets/sprites/events/evt_group_scarlet_nightpatrol.png",
     "evt_group_scarlet_nightpatrol_b": "res://assets/sprites/events/evt_group_scarlet_nightpatrol_b.png",
+    "evt_milestone_day12_sunken_torii": "res://assets/sprites/events/evt_milestone_day12_sunken_torii.webp",
+    "evt_milestone_day16_clockwork_maelstrom": "res://assets/sprites/events/evt_milestone_day16_clockwork_maelstrom.webp",
+    "evt_milestone_day20_blood_moon_tide": "res://assets/sprites/events/evt_milestone_day20_blood_moon_tide.webp",
+    "evt_milestone_day25_gensokyo_dawn": "res://assets/sprites/events/evt_milestone_day25_gensokyo_dawn.webp",
     "evt_milestone_day2_voyage": "res://assets/sprites/events/special/evt_milestone_day2_voyage.png",
     "evt_milestone_day5_stormbelt": "res://assets/sprites/events/special/evt_milestone_day5_stormbelt.png",
     "evt_milestone_day9_abyss": "res://assets/sprites/events/special/evt_milestone_day9_abyss.png",
@@ -474,6 +478,16 @@
     "evt_salvage_kappa_scrap_barge": "res://assets/sprites/events/evt_salvage_kappa_scrap_barge.png",
     "evt_salvage_library_waterproof_case": "res://assets/sprites/events/evt_salvage_library_waterproof_case.png",
     "evt_salvage_myouren_bronze_bell": "res://assets/sprites/events/evt_salvage_myouren_bronze_bell.png",
+    "evt_salvage_oddity_byakuren_cyber_arcade_revL": "res://assets/sprites/events/oddity/evt_salvage_oddity_byakuren_cyber_arcade_revL.webp",
+    "evt_salvage_oddity_eirin_hourai_ricecooker": "res://assets/sprites/events/oddity/evt_salvage_oddity_eirin_hourai_ricecooker.webp",
+    "evt_salvage_oddity_hina_misfortune_spindryer": "res://assets/sprites/events/oddity/evt_salvage_oddity_hina_misfortune_spindryer.webp",
+    "evt_salvage_oddity_iku_oarfish_generator": "res://assets/sprites/events/oddity/evt_salvage_oddity_iku_oarfish_generator.webp",
+    "evt_salvage_oddity_miko_ten_ear_pipenetwork_L": "res://assets/sprites/events/oddity/evt_salvage_oddity_miko_ten_ear_pipenetwork_L.webp",
+    "evt_salvage_oddity_mokou_fuji_boiler": "res://assets/sprites/events/oddity/evt_salvage_oddity_mokou_fuji_boiler.webp",
+    "evt_salvage_oddity_suwako_frog_bellows": "res://assets/sprites/events/oddity/evt_salvage_oddity_suwako_frog_bellows.webp",
+    "evt_salvage_oddity_taisui_catfish_generator_L": "res://assets/sprites/events/oddity/evt_salvage_oddity_taisui_catfish_generator_L.webp",
+    "evt_salvage_oddity_yukari_gap_beauty_machine": "res://assets/sprites/events/oddity/evt_salvage_oddity_yukari_gap_beauty_machine.webp",
+    "evt_salvage_oddity_yuyuko_agitator_tub": "res://assets/sprites/events/oddity/evt_salvage_oddity_yuyuko_agitator_tub.webp",
     "evt_salvage_scarlet_wine_cask": "res://assets/sprites/events/evt_salvage_scarlet_wine_cask.png",
     "evt_salvage_yukari_gap_parcel": "res://assets/sprites/events/evt_salvage_yukari_gap_parcel.png",
     "evt_sea_aesthetic_daiyousei_cirno_larva_ice_blossom": "res://assets/sprites/events/sea_encounters_v05/evt_sea_aesthetic_daiyousei_cirno_larva_ice_blossom.webp",
@@ -702,6 +716,7 @@
     "evt_visit_yuyuko1": "res://assets/sprites/events/gallery_visit/evt_visit_yuyuko1.png",
     "evt_visit_yuyuko2": "res://assets/sprites/events/gallery_visit/evt_visit_yuyuko2.png",
     "evt_visit_yuyuko3": "res://assets/sprites/events/gallery_visit/evt_visit_yuyuko3.png",
+    "evt_weather_abyss_phantom_compass": "res://assets/sprites/events/evt_weather_abyss_phantom_compass.webp",
     "evt_weather_blizzard_ice_bridge": "res://assets/sprites/events/evt_weather_blizzard_ice_bridge.png",
     "evt_weather_calm_mirror_sea": "res://assets/sprites/events/evt_weather_calm_mirror_sea.png",
     "evt_weather_reef_mist": "res://assets/sprites/events/weather/evt_weather_reef_mist.png",
@@ -3922,6 +3937,136 @@
       "grid_span": [
         1,
         1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "01_iku_oarfish_generator": {
+      "texture": "res://assets/sprites/blocks/oddity/01_iku_oarfish_generator.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "02_mokou_fuji_boiler": {
+      "texture": "res://assets/sprites/blocks/oddity/02_mokou_fuji_boiler.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "03_suwako_frog_bellows": {
+      "texture": "res://assets/sprites/blocks/oddity/03_suwako_frog_bellows.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "04_yuyuko_agitator_tub": {
+      "texture": "res://assets/sprites/blocks/oddity/04_yuyuko_agitator_tub.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "05_yukari_gap_beauty_machine": {
+      "texture": "res://assets/sprites/blocks/oddity/05_yukari_gap_beauty_machine.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "06_taisui_catfish_generator_L": {
+      "texture": "res://assets/sprites/blocks/oddity/06_taisui_catfish_generator_L.png",
+      "grid_span": [
+        2,
+        2
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "08_hina_misfortune_spindryer": {
+      "texture": "res://assets/sprites/blocks/oddity/08_hina_misfortune_spindryer.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "09_eirin_hourai_ricecooker": {
+      "texture": "res://assets/sprites/blocks/oddity/09_eirin_hourai_ricecooker.png",
+      "grid_span": [
+        1,
+        1
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "10_miko_ten_ear_pipenetwork_L": {
+      "texture": "res://assets/sprites/blocks/oddity/10_miko_ten_ear_pipenetwork_L.png",
+      "grid_span": [
+        2,
+        2
+      ],
+      "scale": [
+        0.5,
+        0.5
+      ],
+      "anchor": "bottom_center",
+      "z_index": 0
+    },
+    "11_byakuren_cyber_arcade_revL": {
+      "texture": "res://assets/sprites/blocks/oddity/11_byakuren_cyber_arcade_revL.png",
+      "grid_span": [
+        2,
+        2
       ],
       "scale": [
         0.5,

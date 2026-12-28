@@ -351,6 +351,7 @@ func _ready() -> void:
 	_event_system.block_catalog = catalog
 	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, run_seed)
 	sea_monster_adapter.setup(self)
+	sea_monster_adapter.set_enabled(true)
 	_controller.crew = _crew
 	_controller.player = _player
 	_crew.forms.events = _event_system
@@ -940,14 +941,14 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 			_hud.refresh_crew_strip()
 	_sync_sea_fog_visual()
 	_refresh_highlight()
+	if new_phase == GameCycle.Phase.NIGHT:
+		sea_monster_adapter.on_night_start()
 	if oddity_adapter != null:
 		match new_phase:
 			GameCycle.Phase.DAY: oddity_adapter.on_day_start(_cycle.day_index)
 			GameCycle.Phase.NIGHT: oddity_adapter.on_night_start()
 			GameCycle.Phase.SUMMARY: oddity_adapter.on_night_end()
-	if new_phase == GameCycle.Phase.NIGHT:
-		sea_monster_adapter.on_night_start()
-	else:
+	if new_phase != GameCycle.Phase.NIGHT:
 		sea_monster_adapter.on_night_end()
 
 

@@ -1,0 +1,46 @@
+{
+	"required_hull_tier": 2,
+	"id": "iku_oarfish_generator",
+	"display_name": "皇带鱼发电机",
+	"short_name": "皇带鱼",
+	"build_tab": "special",
+	"general": true,
+	"required_flag": "bp_iku_oarfish_generator",
+	"max_per_ship": 1,
+	"passable": true,
+	"blocks_water": false,
+	"weight_class": "heavy",
+	"size": [1, 1],
+	"cost": 30,
+	"spirit_jade_cost": 1,
+	"weight": 4,
+	"speed_multiplier": 0.8,
+	"art_key": "01_iku_oarfish_generator",
+	"color": "#5d7fa8",
+	"motif": "plaque",
+	"is_power_source": true,
+	"power_capacity": 4,
+	"power_range_x": 1,
+	"power_range_y": 0,
+	"power_trip_threshold_bonus_pct": 8.0,
+	"daily_prep": {
+		"tag": "discharge_coil",
+		"scrap_cost": 18,
+		"requires_power": false
+	},
+	"counter_tags": ["sea_discharge_counter"],
+	"contraption_chips": [
+		{
+			"id": "trip_guard",
+			"type": "stat_modifier",
+			"trigger": "night_start",
+			"stat_key": "power_trip_threshold_bonus_pct",
+			"op": 0,
+			"value": 8.0,
+			"duration_sec": 30.0,
+			"requires_prep": true
+		}
+	],
+	"description": "电源 · 左右 1 格 · 供 4 台 · 踩踏减速 ×0.8 · 备料 18 废料：今夜防跳闸 +8% 并反制海怪放电",
+	"note": "长须垂电的深海皇带鱼被装进铜框发电槽，虽让人踩在湿线上发麻，却能稳稳扛住半舱电器。"
+}

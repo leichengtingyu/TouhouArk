@@ -84,6 +84,19 @@ func _layout() -> Array[Dictionary]:
 		OddityContraptionAdapter.side_layout(_game._grid, _game._ops))
 
 
+func has_active_prep_counter(prep_tag: String) -> bool:
+	if not system.enabled or prep_tag.is_empty():
+		return false
+	var encounter: Dictionary = system.export_state().get("encounter", {})
+	if encounter.is_empty():
+		return false
+	var card: Dictionary = system.registry.get_card(str(encounter.get("card_id", "")))
+	for rule: Dictionary in card.get("counter_rules", []):
+		if str(rule.get("prep_tag", "")) == prep_tag:
+			return true
+	return false
+
+
 func on_night_start() -> void:
 	if not system.enabled or system.registry.get_all_ids().is_empty():
 		return

@@ -320,9 +320,9 @@ def build_facilities():
     initial_seen |= {str(x.get("id", "")) for x in blocks_data.get("milestone_blocks", [])}
     initial_seen |= {str(x.get("id", "")) for x in m2.get("blocks_extra", [])}
 
-    # 与 BlockCatalog.furniture_data 一致，先通用，再堡垒，再专武。
+    # 与 BlockCatalog.furniture_data 一致，先通用，再堡垒，再专武，再恶搞打捞机关。
     group_counts = {}
-    for group in ("general", "fortress"):
+    for group in ("general", "fortress", "oddity"):
         entries, files, group_errors = load_card_entries(DATA / "blocks" / group)
         group_counts[group] = len(files)
         errors.extend(f"[{group}] {err}" for err in group_errors)
@@ -874,6 +874,7 @@ def main():
     data_evo_count = count_files(DATA / "crew_evolutions", "*.json")
     data_syn_count = count_files(DATA / "synergies", "*.json")
     data_block_files = count_files(DATA / "blocks", "*.json", recursive=True)
+    data_sea_monster_files = count_files(DATA / "sea_monsters", "*.json")
     event_json_count = len(event_files)
     tests_tscn = sorted((ROOT / "tests").glob("test_*.tscn"), key=lambda p: p.name.lower())
     tests_all_tscn = sorted((ROOT / "tests").glob("*.tscn"), key=lambda p: p.name.lower())
@@ -892,7 +893,8 @@ def main():
         [B("data/crew/"), "角色卡（一角一卡）", f"{data_crew_count} 文件"],
         [B("data/crew_evolutions/"), "专属设施进化卡", f"{data_evo_count} 文件"],
         [B("data/synergies/"), "羁绊卡（crew_pair / tag）", f"{data_syn_count} 文件"],
-        [B("data/blocks/"), "设施/结构卡带目录（general / fortress / signature / edges）", f"{data_block_files} 个 .json（general {facility_source_files['general']} / fortress {facility_source_files['fortress']} / signature {facility_source_files['signature']} / edges {count_files(DATA / 'blocks' / 'edges', '*.json')}）"],
+        [B("data/blocks/"), "设施/结构卡带目录（general / fortress / oddity / signature / edges）", f"{data_block_files} 个 .json（general {facility_source_files['general']} / fortress {facility_source_files['fortress']} / oddity {facility_source_files['oddity']} / signature {facility_source_files['signature']} / edges {count_files(DATA / 'blocks' / 'edges', '*.json')}）"],
+        [B("data/sea_monsters/"), "海怪卡带目录（独立注册表加载）", f"{data_sea_monster_files} 个 .json"],
         [B("data/events/"), "事件卡带（day_start / salvage / milestone / gallery_visit 分层）", f"{event_json_count} 个 .json"],
         [B("data/artworks/artwork_cards.json"), "收藏名作图鉴卡带唯一真源", "1 文件"],
         [B("assets/artworks/"), f"名作图像资产与 {B('artworks_manifest.json')}", f"{len(webp_files)} 个 .webp"],
@@ -1047,7 +1049,7 @@ def main():
     L.append(f"装配口径（镜像 {B('entities/blocks/block_catalog.gd')} 与 {B('scenes/m2_sandbox.gd')}）：")
     L.append(f"1. {B('data/blocks_data.json#blocks')}（{len([f for f in facilities if f['kind'] == 'blocks'])} 项；应用 {B('data/m2_config.json#blocks')} 的显示名/槽位层/原子词条等覆盖）；")
     L.append(f"2. {B('data/m2_config.json#blocks_extra')}；")
-    L.append(f"3. {B('data/blocks_data.json#milestone_blocks')} + {B('data/blocks/general/*.json')} + {B('data/blocks/fortress/*.json')} + {B('data/blocks/signature/*.json')}（由 {B('BlockCatalog.furniture_data()')} 经 {B('CardLoader')} 按相对路径字典序扫描；general 和 fortress 全部收录并置 {B('build_tab=special')}，signature 仅收录声明归属船员的卡并置 {B('build_tab=special')}）。")
+    L.append(f"3. {B('data/blocks_data.json#milestone_blocks')} + {B('data/blocks/general/*.json')} + {B('data/blocks/fortress/*.json')} + {B('data/blocks/signature/*.json')} + {B('data/blocks/oddity/*.json')}（由 {B('BlockCatalog.furniture_data()')} 经 {B('CardLoader')} 按相对路径字典序扫描；general、fortress、oddity 全部收录并置 {B('build_tab=special')}，signature 仅收录声明归属船员的卡并置 {B('build_tab=special')}）。")
     L.append("")
     src_counts = {}
     for f in facilities:
