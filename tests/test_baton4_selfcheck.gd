@@ -7,6 +7,11 @@ const PONTOON := &"outrigger_pontoon_1x1"
 const CRATE := &"crate_1x1"
 const SANDBOX_SCRIPT := preload("res://scenes/m2_sandbox.gd")
 
+# Keep the first ship's loaded textures alive for ResourceLoader. Each ship still
+# builds its own scene, crew, event state, UI and save bindings.
+var _art_refs: Array[RefCounted] = []
+var _crew_cards: CrewCardRegistry
+
 var passed := 0
 var failed := 0
 var game: Node = null
@@ -57,17 +62,28 @@ func _spawn_game(difficulty_id: String = "", seed_override: Variant = null) -> N
 		game.free()
 		game = null
 	game = GAME.instantiate()
+	game.crew_registry_override = _crew_cards
 	if difficulty_id != "":
 		game.launch_difficulty_id = difficulty_id
 	if seed_override != null:
 		game.launch_seed = seed_override
 	add_child(game)
+	if _art_refs.is_empty():
+		_crew_cards = game._crew.get_registry()
+		_art_refs = [
+			game._crew_art, ResourceLoader.get_cached_ref(GridView.ART_BACKDROP_PATH),
+			game.sea.storm_sky.texture, game.hull.bow_texture, game.hull.stern_texture,
+		]
+		_art_refs.append_array(game.sea.props._pool)
+		_art_refs.append_array(game.sea.landmarks._pool)
+		_art_refs.append_array(game.sea.distant_wonders._pool)
 	return game
 
 
 ## 独立测试实例（不占用/不释放主 game 槽位，用于多实例对照断言后手动 free）。
 func _new_game(captain_id: StringName = &"", seed_override: int = 1234) -> Node:
 	var inst: Node = GAME.instantiate()
+	inst.crew_registry_override = _crew_cards
 	inst.launch_seed = seed_override
 	if captain_id != &"":
 		inst.launch_captain_id = captain_id
@@ -188,6 +204,7 @@ func _test_difficulty_config_and_runtime() -> void:
 	launched.free()
 	# 开局界面的四档难度选择器默认 Normal，并可将选择交给启动链路。
 	var title_game: Node = GAME.instantiate()
+	title_game.crew_registry_override = _crew_cards
 	title_game.show_navigation = true
 	add_child(title_game)
 	var nav = title_game.session._navigation
@@ -206,6 +223,7 @@ func _test_difficulty_config_and_runtime() -> void:
 	var confirm_save := SAVE.new(confirm_path)
 	_check(confirm_save.write(saved_state) == OK, "confirmation fixture formal save writes")
 	var title_confirm: Node = GAME.instantiate()
+	title_confirm.crew_registry_override = _crew_cards
 	title_confirm.show_navigation = true
 	title_confirm.formal_save_path = confirm_path
 	add_child(title_confirm)
@@ -267,6 +285,7 @@ func _test_solo_opening_ramp_marisa_and_captain_reset() -> void:
 		"solo opening scales are config-driven with zero hardcoded day table")
 
 	var g1: Node = GAME.instantiate()
+	g1.crew_registry_override = _crew_cards
 	g1.launch_seed = 81201
 	g1.launch_captain_id = &"sanae"
 	g1.launch_difficulty_id = "lunatic"
@@ -309,6 +328,7 @@ func _test_solo_opening_ramp_marisa_and_captain_reset() -> void:
 		"returning to 0 companions re-applies D1 solo ramp")
 
 	var g2: Node = GAME.instantiate()
+	g2.crew_registry_override = _crew_cards
 	g2.launch_seed = 81202
 	g2.launch_captain_id = &"cirno"
 	g2.launch_difficulty_id = "lunatic"
@@ -340,6 +360,7 @@ func _test_solo_opening_ramp_marisa_and_captain_reset() -> void:
 
 	for diff_id: String in ["normal", "easy"]:
 		var gn: Node = GAME.instantiate()
+		gn.crew_registry_override = _crew_cards
 		gn.launch_seed = 81300 + diff_id.length()
 		gn.launch_difficulty_id = diff_id
 		gn.set_process(false)
@@ -375,6 +396,7 @@ func _test_solo_opening_ramp_marisa_and_captain_reset() -> void:
 	for idx: int in range(cap_ids.size()):
 		var cid: StringName = cap_ids[idx]
 		var gcap: Node = GAME.instantiate()
+		gcap.crew_registry_override = _crew_cards
 		gcap.launch_seed = 81500 + idx
 		gcap.launch_captain_id = cid
 		gcap.launch_difficulty_id = "lunatic"
@@ -429,6 +451,7 @@ func _test_solo_opening_ramp_marisa_and_captain_reset() -> void:
 		gcap.free()
 
 	var gai: Node = GAME.instantiate()
+	gai.crew_registry_override = _crew_cards
 	gai.launch_seed = 81600
 	gai.launch_captain_id = &"reimu"
 	gai.set_process(false)

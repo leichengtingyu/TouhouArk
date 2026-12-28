@@ -8,6 +8,10 @@ const TEST_ID := &"test_captain_drifter"
 const REIMU_EVENT := &"milestone_recruit_reimu"
 const VIEWPORT_SIZE := Vector2i(768, 640)
 
+# Keep the first ship's loaded textures alive for ResourceLoader. Each ship still
+# builds its own scene, crew, event state, UI and save bindings.
+var _art_refs: Array[RefCounted] = []
+
 var _passed := 0
 var _failed := 0
 var _path := OS.get_temp_dir().path_join("touhouark-m4-1-%d-%d.json" % [OS.get_process_id(), Time.get_ticks_usec()])
@@ -24,6 +28,13 @@ func _run() -> void:
 	var cards := registry.get_playable_captain_cards()
 	_check("all thirty-five official cards are playable", registry.get_card_count() == Baseline.count("crews") and cards.size() == Baseline.count("crews"))
 	var baseline := _boot(registry, DEFAULT_ID)
+	_art_refs = [
+		baseline._crew_art, ResourceLoader.get_cached_ref(GridView.ART_BACKDROP_PATH),
+		baseline.sea.storm_sky.texture, baseline.hull.bow_texture, baseline.hull.stern_texture,
+	]
+	_art_refs.append_array(baseline.sea.props._pool)
+	_art_refs.append_array(baseline.sea.landmarks._pool)
+	_art_refs.append_array(baseline.sea.distant_wonders._pool)
 	var ship: Dictionary = baseline._grid.serialize()
 	var scrap: int = baseline._economy.get_scrap()
 	var jade: int = baseline._economy.get_spirit_jade()

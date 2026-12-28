@@ -193,6 +193,7 @@ var _night_contributions: Dictionary = {}
 var total_bail_vol_run: float = 0.0
 var _day_patrol_serial: int = 0
 var _assignment_maps: Dictionary = {}
+var _nav := CrewNavigator.StepCache.new()
 var _assignment_active := false
 var _bail_candidates: Dictionary = {}
 var _command_sys = null
@@ -269,6 +270,8 @@ func dispose() -> void:
 		CrewTraits.clear_stat_aura(comp.trait_runtime, _flood)
 	if EventBus.phase_changed.is_connected(_on_phase_changed):
 		EventBus.phase_changed.disconnect(_on_phase_changed)
+	if EventBus.furniture_crushed.is_connected(_on_nav_crushed):
+		EventBus.furniture_crushed.disconnect(_on_nav_crushed)
 	if EventBus.grid_changed.is_connected(_on_grid_changed):
 		EventBus.grid_changed.disconnect(_on_grid_changed)
 	if EventBus.crew_stance_cycle_requested.is_connected(_on_stance_cycle_requested):
@@ -286,6 +289,8 @@ func dispose() -> void:
 func _connect_bus() -> void:
 	if not EventBus.phase_changed.is_connected(_on_phase_changed):
 		EventBus.phase_changed.connect(_on_phase_changed)
+	if not EventBus.furniture_crushed.is_connected(_on_nav_crushed):
+		EventBus.furniture_crushed.connect(_on_nav_crushed)
 	if not EventBus.grid_changed.is_connected(_on_grid_changed):
 		EventBus.grid_changed.connect(_on_grid_changed)
 	if not EventBus.crew_stance_cycle_requested.is_connected(_on_stance_cycle_requested):
@@ -1169,7 +1174,14 @@ func _sync_all_pump_auras() -> void:
 # —— 夜间调度与逐帧执行 ——
 
 ## 推进所有同伴的决策重评、网格插值移动、词条芯片与协同作业。测试可直接调用驱动时间。
+func _invalidate_navigation() -> void:
+	_nav.invalidate()
+	_assignment_maps.clear()
+
+
 func advance(delta: float) -> void:
+	# Direct edits without a signal cannot survive a simulation step.
+	_invalidate_navigation()
 	if _grid == null or _ops == null or delta <= 0.0:
 		return
 	if _player != null:
@@ -1467,12 +1479,13 @@ func _assign_tasks_fallback(
 
 
 func _assign_tasks(portal_routes_changed := false) -> void:
-	_assignment_maps.clear()
+	_invalidate_navigation()
 	_assignment_active = true
 	_command_retarget_pending = false
 	if _phase == GameCycle.Phase.NIGHT and _command_sys != null and _command_sys.is_active():
 		_command_sys.assign_tasks(portal_routes_changed)
 		_assignment_maps.clear()
+		_nav.stands.clear()
 		_assignment_active = false
 		return
 	var auto_bail_threshold: float = 0.001 if _phase == GameCycle.Phase.DAY else AUTO_BAIL_THRESHOLD
@@ -1544,6 +1557,7 @@ func _assign_tasks(portal_routes_changed := false) -> void:
 		if not assigned:
 			_assign_standby(comp, claimed_standby, portal_routes_changed)
 	_assignment_maps.clear()
+	_nav.stands.clear()
 	_assignment_active = false
 
 
@@ -1551,13 +1565,27 @@ func _assignment_path(from: Vector2i, targets: Array[Vector2i], edges: Dictionar
 		local_maps: Variant = null) -> Array[Vector2i]:
 	if local_maps != null:
 		return CrewNavigator.cached_distance_map(local_maps, _grid, _ops, from, edges).path_to_any(targets)
-	if not _assignment_active:
+	if not _assignment_active or _companions.size() <= 1:
 		return CrewNavigator.find_path_to_any(_grid, _ops, from, targets, edges)
-	return CrewNavigator.cached_distance_map(_assignment_maps, _grid, _ops, from, edges).path_to_any(targets)
+	return CrewNavigator.cached_distance_map(_assignment_maps, _grid, _ops, from, edges, _nav).path_to_any(targets)
 
 
 func _portal_edges(comp: CompanionState) -> Dictionary:
 	return portals.navigation_edges() if portals != null and comp.portal_cooldown <= 0.0 else {}
+
+
+func _stands(kind: StringName, target: Variant, collect: Callable) -> Array[Vector2i]:
+	if _assignment_active:
+		return _nav.candidates(kind, target, collect)
+	return collect.call()
+
+
+func _device_stands(cell: Vector2i) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for st: Vector2i in CrewNavigator.get_interaction_stand_cells(_grid, _ops, cell, FloodSystem.REACH_RADIUS):
+		if _flood.is_in_breaker_range(st, cell):
+			result.append(st)
+	return result
 
 
 func _try_assign_hazard(
@@ -1598,15 +1626,15 @@ func _try_assign_hazard(
 		if i >= HAZARD_PATH_SHORTLIST and best_hazard != null:
 			break
 		var hazard := candidates[i]
-		var stand_cells := HullReach.get_repair_stand_cells(
+		var stand_cells := _stands(&"repair", hazard.get_cell(), HullReach.get_repair_stand_cells.bind(
 			_grid, _ops, hazard.get_cell(), HazardManager.REACH_RADIUS
-		)
+		))
 		if stand_cells.is_empty():
 			continue
 		var path := _assignment_path(comp.cell, stand_cells, edges)
 		if path.is_empty():
 			continue
-		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges)
+		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges, _nav if _assignment_active else null)
 		if cost < best_cost:
 			best_cost = cost
 			best_hazard = hazard
@@ -1641,13 +1669,13 @@ func _try_assign_breaker(comp: CompanionState, claimed_breakers: Dictionary, avo
 			continue
 		if not _is_cell_visible_to(comp, breaker_cell, vision):
 			continue
-		var stand_cells: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(
+		var stand_cells: Array[Vector2i] = _stands(&"breaker", breaker_cell, CrewNavigator.get_interaction_stand_cells.bind(
 			_grid, _ops, breaker_cell, FloodSystem.REACH_RADIUS
-		)
+		))
 		var path := _assignment_path(comp.cell, stand_cells, edges)
 		if path.is_empty():
 			continue
-		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges)
+		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges, _nav if _assignment_active else null)
 		if cost < best_cost:
 			best_cost = cost
 			best_breaker = breaker_cell
@@ -1678,19 +1706,13 @@ func _try_assign_pump_clear(comp: CompanionState, claimed_pumps: Dictionary) -> 
 			continue
 		if not _is_cell_visible_to(comp, pump_cell, vision):
 			continue
-		var raw_stands: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(
-			_grid, _ops, pump_cell, FloodSystem.REACH_RADIUS
-		)
-		var stand_cells: Array[Vector2i] = []
-		for st: Vector2i in raw_stands:
-			if _flood.is_in_breaker_range(st, pump_cell):
-				stand_cells.append(st)
+		var stand_cells := _stands(&"device", pump_cell, _device_stands.bind(pump_cell))
 		if stand_cells.is_empty():
 			continue
 		var path := _assignment_path(comp.cell, stand_cells, edges)
 		if path.is_empty():
 			continue
-		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges)
+		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges, _nav if _assignment_active else null)
 		if cost < best_cost:
 			best_cost = cost
 			best_cell = pump_cell
@@ -1728,13 +1750,13 @@ func _try_assign_bail(
 			continue
 		if not _is_compartment_visible_to(comp, compartment, vision):
 			continue
-		var stand_cells: Array[Vector2i] = _collect_compartment_stand_cells(compartment)
+		var stand_cells: Array[Vector2i] = _stands(&"bail", compartment, _collect_compartment_stand_cells.bind(compartment))
 		if stand_cells.is_empty():
 			continue
 		var path := _assignment_path(comp.cell, stand_cells, edges)
 		if path.is_empty():
 			continue
-		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges)
+		var cost := CrewNavigator.path_cost(_grid, _ops, path, edges, _nav if _assignment_active else null)
 		var is_unclaimed: bool = not claimed_compartments.has(compartment.id)
 		var net_rate: float = _flood.get_compartment_passive_net_rate(compartment.id)
 		var better: bool = false
@@ -1901,7 +1923,7 @@ func _advance_companion_move(comp: CompanionState, delta: float) -> void:
 		if comp.path.is_empty() or remaining <= CrewTraits.TIME_EPSILON:
 			break
 		var next_cell: Vector2i = comp.path[0]
-		var walking: bool = CrewNavigator.get_neighbors(_grid, _ops, comp.cell).has(next_cell)
+		var walking: bool = (_nav.neighbors(_grid, _ops, comp.cell) if _crew_in_advance_batch else CrewNavigator.get_neighbors(_grid, _ops, comp.cell)).has(next_cell)
 		if portals != null:
 			var edge := portals.partner_at(comp.cell) == next_cell
 			if edge and comp.portal_cooldown <= 0.0 and (not walking or float(portals.navigation_edges()[comp.cell].cost) < 1.0):
@@ -2041,7 +2063,7 @@ func _pick_standby_cell(from_cell: Vector2i, claimed_standby: Dictionary, edges:
 	var anchor: Vector2i = _get_anchor_cell()
 	if anchor.x < 0:
 		return from_cell if CrewNavigator.can_stand(_grid, _ops, from_cell) else Vector2i(-1, -1)
-	var candidates: Array[Vector2i] = CrewNavigator.get_interaction_stand_cells(_grid, _ops, anchor, 2)
+	var candidates: Array[Vector2i] = _stands(&"standby", anchor, CrewNavigator.get_interaction_stand_cells.bind(_grid, _ops, anchor, 2)).duplicate()
 	candidates.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		if claimed_standby.has(a) != claimed_standby.has(b):
 			return not claimed_standby.has(a)
@@ -2211,7 +2233,12 @@ func _on_phase_changed(new_phase: int, _previous_phase: int) -> void:
 	set_phase(new_phase)
 
 
+func _on_nav_crushed(_id: int, _cell: Vector2i) -> void:
+	_invalidate_navigation()
+
+
 func _on_grid_changed() -> void:
+	_invalidate_navigation()
 	_retarget_timer = 0.0
 	refresh_forms()
 	relocate_displaced_companions()
@@ -2230,6 +2257,7 @@ func _on_power_or_topology_changed() -> void:
 
 
 func _on_compartment_topology_changed(_count: int) -> void:
+	_invalidate_navigation()
 	refresh_synergies()
 	if _player != null:
 		_player.sync_crew_auras()

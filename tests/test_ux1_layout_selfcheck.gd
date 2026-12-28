@@ -1,5 +1,7 @@
 extends Node
 
+const Baseline = preload("res://tests/baseline_helper.gd")
+
 var passed := 0
 var failed := 0
 
@@ -127,6 +129,14 @@ func _run() -> void:
 	for form: Dictionary in crew.forms.cards.values():
 		var def: BlockDefinition = hud._catalog[StringName(form.required_block_id)]
 		check(not def.unlock_quote.is_empty(), def.display_name)
+	# Freeze unrelated ship updates for the catalog sweep only. Keep EventModal's
+	# real open/close signals, artwork and both layout frames for every card.
+	var previous_mode := game.process_mode
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	EventBus.event_modal_opened.disconnect(game._on_event_modal_opened)
+	EventBus.event_modal_closed.disconnect(game._on_event_modal_closed)
+	EventBus.event_modal_closed.disconnect(hud._on_event_state_updated_closed)
+	var measured := 0
 	for entry: Dictionary in events.get_registry().get_all_cards():
 		var is_visitor: bool = str(entry.get("pool", "")) == EventCardRegistry.POOL_GALLERY_VISIT
 		if is_visitor:
@@ -136,12 +146,19 @@ func _run() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		check(dialog.visible and bounds.encloses(dialog._dialog_panel.get_global_rect()), str(entry.id))
+		if dialog._current_card_data.get("id") == entry.id and dialog._dialog_panel.get_global_rect().has_area():
+			measured += 1
 		if is_visitor:
 			if str(entry.get("speaker_portrait_key", "")) != "":
 				check(dialog.get_speaker_portrait_texture() != null and not dialog.is_illustration_placeholder_visible(), "visitor portrait loaded " + str(entry.id))
 			dialog.hide_modal()
 		else:
 			events.close_modal_without_option()
+	EventBus.event_modal_opened.connect(game._on_event_modal_opened)
+	EventBus.event_modal_closed.connect(game._on_event_modal_closed)
+	EventBus.event_modal_closed.connect(hud._on_event_state_updated_closed)
+	game.process_mode = previous_mode
+	check(measured == Baseline.count("events_cards") + 1, "measured every event and ux_fixture " + str(measured))
 	game.voyage_ui.show_result(game)
 	await get_tree().process_frame
 	await get_tree().process_frame

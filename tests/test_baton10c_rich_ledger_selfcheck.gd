@@ -127,6 +127,13 @@ func _test_event_body_untouched() -> void:
 	check(body_node != null and body_node.get_class() == "Label" and not (body_node is RichTextLabel), "EventBodyLabel stays plain Label (excluded from BBCode)")
 	var events: EventSystem = game._event_system
 	var all_cards: Array = events.get_registry().get_all_cards()
+	# Keep the real EventSystem -> EventModal path, including option visibility,
+	# speaker tags and art. No options are resolved in this synchronous pass.
+	# Avoid refreshing the rest of the ship and the build drawer on every close.
+	EventBus.event_modal_opened.disconnect(game._on_event_modal_opened)
+	EventBus.event_modal_closed.disconnect(game._on_event_modal_closed)
+	EventBus.event_modal_closed.disconnect(game._hud._on_event_state_updated_closed)
+	var displayed_cards: int = 0
 	var checked_bodies: int = 0
 	var recruit_suffix_count: int = 0
 	for entry: Dictionary in all_cards:
@@ -136,6 +143,8 @@ func _test_event_body_untouched() -> void:
 			dialog.show_card(entry)
 		else:
 			events.trigger_card(entry.id, {})
+		if dialog.visible and dialog._current_card_data.get("id") == entry.id:
+			displayed_cards += 1
 		var actual_text: String = dialog._body_label.text
 		var body_ok: bool = actual_text == expected_body
 		if not body_ok and actual_text.begins_with(expected_body + "\n"):
@@ -151,6 +160,10 @@ func _test_event_body_untouched() -> void:
 			dialog.hide_modal()
 		else:
 			events.close_modal_without_option()
+	EventBus.event_modal_opened.connect(game._on_event_modal_opened)
+	EventBus.event_modal_closed.connect(game._on_event_modal_closed)
+	EventBus.event_modal_closed.connect(game._hud._on_event_state_updated_closed)
+	check(displayed_cards == all_cards.size(), "each body came from the requested visible card", "displayed=%d" % displayed_cards)
 	check(checked_bodies == all_cards.size() and all_cards.size() == Baseline.count("events_cards"), "all 676 event bodies untouched by BBCode", "checked=%d total=%d recruit_suffix=%d" % [checked_bodies, all_cards.size(), recruit_suffix_count])
 	game.free()
 

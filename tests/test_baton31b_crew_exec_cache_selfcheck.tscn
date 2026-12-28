@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tests/test_baton31b_crew_exec_cache_selfcheck.gd" id="1_script"]
+
+[node name="TestBaton31bCrewExecCache" type="Node"]
+script = ExtResource("1_script")

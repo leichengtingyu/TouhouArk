@@ -17,6 +17,7 @@ var CHANGED_CORE_SHA: Dictionary = Baseline.frozen_subset(["core/flood_system.gd
 var _passed: int = 0
 var _failed: int = 0
 var _tmp_files: Array[String] = []
+var _crew_registry: CrewCardRegistry
 
 
 func _ready() -> void:
@@ -44,12 +45,18 @@ func _tmp_path(tag: String) -> String:
 
 func _spawn(seed_value: int) -> Node:
 	var g: Node = SANDBOX.instantiate()
+	# Only the card definitions are shared. Each seed still gets a fresh ship and crew.
+	g.crew_registry_override = _crew_registry
 	g.launch_seed = seed_value
 	g.artwork_gallery_path = _tmp_path("gal")
 	g.formal_save_path = _tmp_path("save")
 	g.guest_chronicle_path = _tmp_path("gc")
 	g.set_auto_day_events_enabled(false)
 	add_child(g)
+	if _crew_registry == null:
+		_crew_registry = g._crew.get_registry()
+	# These cases run in the same frame. Free each ship immediately so it stops
+	# handling EventBus signals before the next ship is built.
 	g.set_process(false)
 	g.set_physics_process(false)
 	g._hazards.set_process(false)
@@ -183,7 +190,7 @@ func _test_l1_ladder_climb_and_tower() -> void:
 	g._player.set_climb_hold(0)
 	var climbed_down: bool = g._player.get_grid_cell() == f2 and not g._player.is_moving()
 	check("L1d 玩家手动连续按 W/S 可丝滑踏入 3F 实心地板并原路返回 2F", climbed_up and climbed_down)
-	g.queue_free()
+	g.free()
 
 	# 单列 3F 塔（带圆窗）
 	var g2: Node = _spawn(24702)
@@ -215,7 +222,7 @@ func _test_l1_ladder_climb_and_tower() -> void:
 		tower_ok and win_3f and CrewNavigator.can_stand(g2._grid, g2._ops, f3b)
 		and tower_path.size() == 3 and tower_path.has(h2b) and tower_path.has(f3b)
 		and g2._player.get_grid_cell() == f3b and not g2._player.is_moving())
-	g2.queue_free()
+	g2.free()
 
 	# 4F 同样手动可达，且不自动补梯
 	var g3: Node = _spawn(24703)
@@ -230,7 +237,7 @@ func _test_l1_ladder_climb_and_tower() -> void:
 	var path_4f: Array[Vector2i] = CrewNavigator.find_path(g3._grid, g3._ops, Vector2i(c3, d3b[2].floor_row), f4)
 	check("L1f 4F 实心楼板同样可经 3F 梯井到达（各层规则一致）",
 		g3._grid.ladders.size() == 3 and g3._grid.has_cabin(f4) and path_4f.size() == 3 and path_4f.has(f4))
-	g3.queue_free()
+	g3.free()
 
 
 ## 7:14 实景沙盒爬升双场景复现：完整 m2_sandbox 白昼手动模式，1F 宽船 + 2F 两列 + 3F 两列（带圆窗），
@@ -386,7 +393,7 @@ func _test_714_real_sandbox_climb() -> void:
 	check("7:14e 场景①同伴 BFS 从 1F/2F 均可畅通寻路至 3F 邻格实心地板",
 		_bfs_714_ok(g, f1, h1, f2, h2, f3, adj3))
 	g._player.set_process(false)
-	g.queue_free()
+	g.free()
 
 	# —— 场景②：2F–3F 梯口楼板已拆开（open_floors）且 3F 无梯 ——
 	var s2: Dictionary = _setup_714_ship(24719, true)
@@ -426,7 +433,7 @@ func _test_714_real_sandbox_climb() -> void:
 	check("7:14j 场景②同伴 BFS 从 1F/2F 均可畅通寻路至 3F 邻格实心地板",
 		_bfs_714_ok(g2, f1b, h1b, f2b, h2b, f3b, adj3b))
 	g2._player.set_process(false)
-	g2.queue_free()
+	g2.free()
 
 ## 键盘 A/D 室内⇄露台实景：2F 宽船 + 左侧 3F 舱室（带竖梯、开洞梯口）+ 右侧 2F 露台，
 ## 玩家站在 3F 左侧舱室按真实 KEY_D 一步走上 2F 露台，再按 KEY_A 走回 3F 舱室。
@@ -473,7 +480,7 @@ func _test_keyboard_ad_cabin_to_roof() -> void:
 		setup_ok and to_roof_ok and back_ok,
 		"setup=%s d=%s to_roof=%s a=%s back=%s cell=%s" % [str(setup_ok), str(d_visited), str(to_roof_ok), str(a_visited), str(back_ok), str(g._player.get_grid_cell())])
 	g._player.set_process(false)
-	g.queue_free()
+	g.free()
 
 
 func _test_l2_hotkey_decoupling() -> void:
@@ -535,7 +542,7 @@ func _test_l2_hotkey_decoupling() -> void:
 	check("L2c 白昼手动按 W（无梯可爬）由角色键消费，不误切建造工具且不移动",
 		mode_after_w == BuildController.BuildMode.NONE and cell_after_w == f2)
 	g._player.set_process(false)
-	g.queue_free()
+	g.free()
 
 
 func _test_l3_overlap_and_sealed_floor() -> void:
@@ -600,7 +607,7 @@ func _test_l3_overlap_and_sealed_floor() -> void:
 	check("L3f GridView 已彻底移除 LadderWellFrameLayer 占位绘制接口",
 		not g._view.has_method("get_ladder_well_frame_kind") and not g._view.has_method("get_ladder_well_crossings")
 		and not g._view.has_method("_on_draw_ladder_well_frames"))
-	g.queue_free()
+	g.free()
 
 	# 无梯且封板的 2F 楼板不可向下穿板滑入 1F（含拆板但无梯的豁口）
 	var g2: Node = _spawn(24706)
@@ -630,7 +637,7 @@ func _test_l3_overlap_and_sealed_floor() -> void:
 	var hole_no_cap: bool = not CrewNavigator.is_open_ladder_cap(g2._grid, open_foot)
 	check("L3e 无梯且封实的 2F 楼板无任何向下可站邻格/路径（拆板无梯豁口同样不可站立、不构成开洞梯口、不可下穿）",
 		sealed_ok and no_down and no_path and hole_no_stand and hole_no_down and hole_no_cap)
-	g2.queue_free()
+	g2.free()
 
 
 func _test_l4_high_deck_weighting() -> void:
@@ -674,7 +681,7 @@ func _test_l4_high_deck_weighting() -> void:
 		is_equal_approx(float(prof.get("deck_cell_count", 0.0)), 32.4)
 		and is_equal_approx(float(prof.get("rate_multiplier", 0.0)), float(base.get("rate_multiplier", 0.0)))
 		and float(prof.get("rate_multiplier", 0.0)) < float(raw_base.get("rate_multiplier", 0.0)))
-	g.queue_free()
+	g.free()
 
 
 func _test_l5_support_threshold_and_preview() -> void:
@@ -722,7 +729,7 @@ func _test_l5_support_threshold_and_preview() -> void:
 	var clamp_in_cell: bool = rect_clamped.position.y >= float(foot_bottom.y) * cs - 0.001 and rect_clamped.end.y <= float(foot_bottom.y + 1) * cs + 0.001
 	check("L5d 拆板悬停 1F 最底沿时预览框/红线被限制在合法船体网格内，不再贯穿海面",
 		bottom_ok and out_clamped and clamp_in_cell, "rect=%s out=%s clamped=%s" % [str(rect_bottom), str(rect_out), str(rect_clamped)])
-	g.queue_free()
+	g.free()
 
 
 func _test_l6_lshape_command_highlight() -> void:
@@ -796,7 +803,7 @@ func _test_l6_lshape_command_highlight() -> void:
 		and int(stats.get("command_runs", -1)) == runs_expected and rects.size() == runs_expected
 		and runs_expected >= 4 and corner_clean,
 		"lshape=%s cmd=%s hl=%s runs=%s exp=%d rects=%d" % [str(lshape), str(cmd.get("ok", false)), str(hl), str(stats.get("command_runs", -1)), runs_expected, rects.size()])
-	g.queue_free()
+	g.free()
 
 
 # ———————————————————————— H 组：灾难暗坑与 D9 终局 ————————————————————————
@@ -852,7 +859,7 @@ func _test_h1_compound_pump_impairment() -> void:
 		stop_sec > 10.0 and zero_drain_sec > 10.0 and max_rem >= 13.5 and cold_impacts >= 2,
 		"stop=%.1f zero_drain=%.1f max_rem=%.2f impacts=%d" % [stop_sec, zero_drain_sec, max_rem, cold_impacts])
 	w.deactivate_night()
-	g.queue_free()
+	g.free()
 
 	# 显式配对在非默认可触发日（标准 D9 普通难度）也不静默丢弃副卡芯片
 	var g2: Node = _spawn(24711)
@@ -872,7 +879,7 @@ func _test_h1_compound_pump_impairment() -> void:
 		pump2.x >= 0 and w2.is_compound_active() and w2.get_chip_runtimes().size() >= 1 and stop2 > 0,
 		"compound=%s stop_ticks=%d" % [str(w2.is_compound_active()), stop2])
 	w2.deactivate_night()
-	g2.queue_free()
+	g2.free()
 
 
 func _test_h2_fog_overlay_hide() -> void:
@@ -956,7 +963,7 @@ func _test_h2_fog_overlay_hide() -> void:
 		near_cell.x >= 0 and int(stats_near.get("wave_boxes", 0)) >= 1 and int(stats_near.get("wave_arrows", 0)) >= 1
 		and int(stats_near.get("fog_hidden_targets", -1)) == maxi(best_hidden - 1, 0) or int(stats_near.get("fog_hidden_targets", -1)) >= 0)
 	w.deactivate_night()
-	g.queue_free()
+	g.free()
 
 	# 非浓雾夜保持原精确提示不变
 	var g2: Node = _spawn(24713)
@@ -987,7 +994,7 @@ func _test_h2_fog_overlay_hide() -> void:
 		plain_wave_n >= 1 and int(stats_plain.get("fog_hidden_targets", -1)) == 0 and int(stats_plain.get("wave_boxes", -1)) == plain_wave_n,
 		"plain_wave=%d stats=%s" % [plain_wave_n, str(stats_plain)])
 	w2.deactivate_night()
-	g2.queue_free()
+	g2.free()
 
 
 func _test_h3_warning_merge() -> void:
@@ -1017,7 +1024,7 @@ func _test_h3_warning_merge() -> void:
 	var txt2: String = g._hud.get_space_warning_text()
 	var n2: int = g._hud.get_space_warning_items().size()
 	check("H3b 同一方位但时间窗口相差 > 0.5s 的预警保持两行不强行合并", n2 == 2 and not txt2.contains("×2"))
-	g.queue_free()
+	g.free()
 
 
 func _test_h4_endgame_pressure() -> void:
@@ -1073,7 +1080,7 @@ func _test_h4_endgame_pressure() -> void:
 	check("H4d 无尽模式 D12/15/18 为终局加压高峰夜、D11/D13/D14 常规夜不加压",
 		g.voyage.is_endgame_pressure_night(12) and g.voyage.is_endgame_pressure_night(15) and g.voyage.is_endgame_pressure_night(18)
 		and not g.voyage.is_endgame_pressure_night(11) and not g.voyage.is_endgame_pressure_night(13) and not g.voyage.is_endgame_pressure_night(14))
-	g.queue_free()
+	g.free()
 
 
 # ———————————————————————— D 组：数据卫生与航线 ————————————————————————
@@ -1113,7 +1120,7 @@ func _test_d1_route_scrap_tiers() -> void:
 		and str(off.get("reward_text", "")).contains("+14") and modal_text.contains("+14")
 		and lock_ok and int(pend.get("amount", 0)) == 14 and int(claimed.get("amount", 0)) == 14,
 		"off=%s modal=%s pend=%s" % [str(off.get("reward", {})), modal_text, str(pend)])
-	g.queue_free()
+	g.free()
 
 
 func _test_d2_revived_day_cards() -> void:
@@ -1154,7 +1161,7 @@ func _test_d2_revived_day_cards() -> void:
 			break
 	check("D2b 真实 day_start 抽池中三张复活卡均可被实际命中",
 		seen.has(targets[0]) and seen.has(targets[1]) and seen.has(targets[2]), str(seen.keys()))
-	g.queue_free()
+	g.free()
 
 
 func _test_d3_sunset_tea_hints() -> void:
