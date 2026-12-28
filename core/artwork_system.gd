@@ -167,7 +167,8 @@ func resolve_salvage(day_index: int) -> Dictionary:
 	_miss_streak = 0
 	var first_global: bool = true
 	if _gallery != null:
-		first_global = _gallery.unlock(String(artwork_id))
+		first_global = not _gallery.is_unlocked(String(artwork_id))
+		_gallery.unlock(String(artwork_id))
 		_gallery.evaluate_completion_reward(_registry)
 		if _gallery.is_dirty():
 			_gallery.save_store()

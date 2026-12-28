@@ -87,6 +87,22 @@ func captain_form_prefix() -> String:
 	return str(_captain_card.get("form_art_key", ""))
 
 
+## 指令与抢修任务优先于诱灯。
+var _lured_member: StringName = &""
+var _lure_speed := 1.0
+
+
+func set_lure(member: StringName = &"", speed_mult: float = 1.0) -> void:
+	_lured_member = member
+	_lure_speed = clampf(speed_mult, 0.1, 1.0)
+
+
+func lure_multiplier(member: CompanionState) -> float:
+	if member.card_id == _lured_member and member.task_kind in [ACTION_IDLE, ACTION_BAIL] and member.command_task_kind == &"":
+		return _lure_speed
+	return 1.0
+
+
 ## 单个在编同伴的纯逻辑运行态。
 class CompanionState:
 	extends RefCounted
@@ -2018,7 +2034,7 @@ func _compute_move_speed(comp: CompanionState, next_cell: Vector2i) -> float:
 	var speed := BASE_MOVE_SPEED * comp.get_move_speed_mult() * tile_mult * wading_mult * phobia_mult
 	if _phase == GameCycle.Phase.DAY and comp.task_kind == ACTION_IDLE and not comp.path.is_empty():
 		speed *= DAY_PATROL_SPEED_MULT
-	return CrewTraits.move_speed(comp.cell, _flood, speed, BASE_MOVE_SPEED)
+	return CrewTraits.move_speed(comp.cell, _flood, speed, BASE_MOVE_SPEED) * lure_multiplier(comp)
 
 
 func _collect_compartment_stand_cells(compartment: FloodSystem.Compartment) -> Array[Vector2i]:

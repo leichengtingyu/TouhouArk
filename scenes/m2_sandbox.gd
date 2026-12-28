@@ -906,6 +906,7 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 			)
 		if previous_phase == GameCycle.Phase.NIGHT:
 			_apply_route_dawn_reward()
+			sea_monster_adapter.claim_dawn()
 			_evaluate_hazard_night_jade_reward()
 			feedback.report()
 		_refresh_day_actions_ui()
@@ -1450,6 +1451,8 @@ func _sync_modal_pause_state() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _artwork_presentations.is_empty():
+		_schedule_artwork_presentation()
 	_refresh_world_hover_block_state()
 	_sync_bgm_slot()
 	if voyage.run_state != "running":
@@ -1729,7 +1732,8 @@ func _refresh_day_actions_ui() -> void:
 				bool(ds.get("has_free_slot", true)),
 				bool(ds.get("recruited_today", false)),
 				int(ds.get("cols_to_next_slot", 0)),
-				bool(ds.get("at_max_slots", false))
+				bool(ds.get("at_max_slots", false)),
+				str(ds.get("recruitment_quotes", ""))
 			)
 		else:
 			_hud.set_dockside_state(0)
@@ -2192,7 +2196,11 @@ func _on_artwork_gallery_requested() -> void:
 func _on_artwork_acquired(artwork_id: StringName, first_global: bool) -> void:
 	if restoring:
 		return
-	_artwork_presentations.append({"id": artwork_id, "kind": "wonder" if first_global else "toast"})
+	var show_wonder: bool = preload("res://scenes/artwork_wonder_modal.gd").should_show(AudioManager.artwork_showcase_mode, first_global)
+	_artwork_presentations.append({"id": artwork_id, "kind": "wonder" if show_wonder else "toast", "first_global": first_global})
+	for reward_id: StringName in _art_gallery.consume_pending_completion_rewards():
+		var show_reward: bool = preload("res://scenes/artwork_wonder_modal.gd").should_show(AudioManager.artwork_showcase_mode, true)
+		_artwork_presentations.append({"id": reward_id, "kind": "wonder" if show_reward else "toast", "first_global": true})
 	_schedule_artwork_presentation()
 
 
@@ -2218,7 +2226,10 @@ func _can_present_wonder() -> bool:
 		return false
 	if _artwork_modal == null or _artwork_modal.is_open():
 		return false
-	if blueprints.visible or (_event_system != null and _event_system.is_modal_open()):
+	if blueprints.visible or (_event_system != null and _event_system.is_modal_open()) \
+			or _is_guide_open() or _is_crew_dispatch_open() or _is_route_modal_open() or _guest_handoff_lock \
+			or (hull_upgrade_modal != null and hull_upgrade_modal.is_open()) \
+			or (workshop_modal != null and workshop_modal.is_open()):
 		return false
 	return true
 
@@ -2234,7 +2245,10 @@ func _schedule_artwork_presentation() -> void:
 		var title: String = str(card.get("title", ""))
 		if title == "":
 			title = str(toast_entry.get("id", ""))
-		_hud.show_artwork_toast("打捞到名作《%s》，可在白昼挂入舱内装饰框" % title)
+		if _art_registry.is_hidden_completion_reward(StringName(str(toast_entry.get("id", "")))):
+			_hud.show_artwork_toast("名作《%s》已收入画廊" % title)
+		else:
+			_hud.show_artwork_toast("打捞到名作《%s》，可在白昼挂入舱内装饰框" % title)
 	if _artwork_presentations.is_empty():
 		if _presentation_transition:
 			_presentation_transition = false
@@ -2263,7 +2277,7 @@ func _deferred_present_wonder() -> void:
 	var entry: Dictionary = _artwork_presentations.pop_front()
 	var art_id: StringName = StringName(str(entry.get("id", "")))
 	_presentation_transition = false
-	if not _artwork_modal.open_wonder(art_id):
+	if not _artwork_modal.open_wonder(art_id, bool(entry.get("first_global", true))):
 		_sync_modal_pause_state()
 		_schedule_artwork_presentation()
 		return

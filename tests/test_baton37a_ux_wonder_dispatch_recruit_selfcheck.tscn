@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_baton37a_ux_wonder_dispatch_recruit_selfcheck.gd" id="1"]
+
+[node name="Baton37aSelfcheck" type="Node"]
+script = ExtResource("1")

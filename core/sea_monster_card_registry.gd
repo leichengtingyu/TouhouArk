@@ -186,6 +186,12 @@ static func _schema_error(raw: Dictionary) -> String:
 		return "attack_side"
 	if not raw.get("actions") is Array or not raw.get("counter_rules") is Array:
 		return "actions / counter_rules"
+	if raw.has("loot"):
+		if not raw.loot is Dictionary:
+			return "loot"
+		for key in ["scrap", "counter_scrap", "counter_jade"]:
+			if not nonnegative(raw.loot.get(key)) or raw.loot[key] != floor(raw.loot[key]):
+				return "loot." + key
 	var action_ids: Array[String] = []
 	for action: Variant in raw.actions:
 		if not action is Dictionary or not text_value(action.get("id")) or not PHASES.has(action.get("phase")):
@@ -207,6 +213,23 @@ static func _schema_error(raw: Dictionary) -> String:
 static func valid_action(action: Dictionary) -> bool:
 	if not action.get("requires_side_candidate", false) is bool or not action.get("ends_on_repair", false) is bool:
 		return false
+	if action.has("impact"):
+		var hit: Variant = action.impact
+		if not hit is Dictionary or not nonnegative(hit.get("endless_repeat_sec", 0.0)):
+			return false
+		if hit.has("message") and not text_value(hit.message):
+			return false
+		match hit.get("type"):
+			"lure":
+				if not _positive_duration(hit) or not nonnegative(hit.get("speed_mult")) or hit.speed_mult > 1:
+					return false
+			"slam", "tangle":
+				if not string_array(hit.get("kinds")) or hit.kinds.is_empty():
+					return false
+			"power_disrupt":
+				pass
+			_:
+				return false
 	match action.get("type"):
 		"emit_warning":
 			return text_value(action.get("message")) and not action.has("duration_sec")
@@ -234,6 +257,8 @@ static func _positive_duration(action: Dictionary) -> bool:
 
 
 static func _valid_rule(rule: Dictionary) -> bool:
+	if not nonnegative(rule.get("repel_after", 0.0)) or (rule.has("banner") and not text_value(rule.banner)):
+		return false
 	var tags: Variant = rule.get("counter_tags", [])
 	var traits: Variant = rule.get("traits", [])
 	if not string_array(tags) or not string_array(traits) or (tags.is_empty() and traits.is_empty()):

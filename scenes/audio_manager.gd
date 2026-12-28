@@ -14,6 +14,8 @@ var players := {}
 var last_play := {}
 var level := 3
 var bgm_volume_percent: int = DEFAULT_BGM_VOLUME_PERCENT
+const ARTWORK_SHOWCASE_MODES := ["all", "new_only", "off"]
+var artwork_showcase_mode: String = "all"
 var fullscreen := false
 var settings_path: String = SETTINGS_PATH
 var _windowed_size: Vector2i = DEFAULT_WINDOWED_SIZE
@@ -112,6 +114,12 @@ func get_saved_windowed_size() -> Vector2i:
 	return _windowed_size
 
 
+func set_artwork_showcase_mode(mode: String, persist: bool = true) -> void:
+	artwork_showcase_mode = mode if ARTWORK_SHOWCASE_MODES.has(mode) else "all"
+	if persist:
+		save_settings()
+
+
 func save_settings(path: String = "") -> int:
 	var target: String = path if not path.is_empty() else settings_path
 	if target.is_empty():
@@ -120,6 +128,7 @@ func save_settings(path: String = "") -> int:
 	cfg.set_value("audio", "level", level)
 	cfg.set_value("audio", "bgm_volume", bgm_volume_percent)
 	cfg.set_value("display", "fullscreen", fullscreen)
+	cfg.set_value("display", "artwork_showcase_mode", artwork_showcase_mode)
 	cfg.set_value("display", "windowed_width", _windowed_size.x)
 	cfg.set_value("display", "windowed_height", _windowed_size.y)
 	return cfg.save(target)
@@ -136,6 +145,7 @@ func load_settings(path: String = "", apply_display: bool = true) -> int:
 	level = clampi(int(cfg.get_value("audio", "level", level)), 0, 4)
 	bgm_volume_percent = clampi(int(cfg.get_value("audio", "bgm_volume", bgm_volume_percent)), 0, 100)
 	fullscreen = bool(cfg.get_value("display", "fullscreen", false))
+	set_artwork_showcase_mode(str(cfg.get_value("display", "artwork_showcase_mode", "all")), false)
 	var w: int = int(cfg.get_value("display", "windowed_width", DEFAULT_WINDOWED_SIZE.x))
 	var h: int = int(cfg.get_value("display", "windowed_height", DEFAULT_WINDOWED_SIZE.y))
 	if w > 0 and h > 0:

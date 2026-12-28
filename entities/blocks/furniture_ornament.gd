@@ -56,7 +56,7 @@ func setup(card: BlockDefinition, box: Rect2, crosses_decks: bool) -> void:
 	set_night_mix(0.0)
 	_stretch_center = crosses_decks and texture != null and not is_equal_approx(
 		texture.get_size().aspect(), box.size.aspect())
-	z_index = Z_LAYER.STRUCTURE_BACK if card.structure_back else Z_LAYER.FURNITURE
+	z_index = Z_LAYER.facility(card)
 	position = box.position
 	extent = box.size
 	if texture and not glow.is_empty():

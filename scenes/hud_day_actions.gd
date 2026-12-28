@@ -39,6 +39,7 @@ var _dockside_has_free_slot: bool = true
 var _dockside_recruited_today: bool = false
 var _dockside_cols_to_next: int = 0
 var _dockside_at_max_slots: bool = false
+var _dockside_quotes: String = ""
 var _visitor_reception_available: bool = false
 var _route_available: bool = false
 var _route_locked: bool = false
@@ -306,6 +307,8 @@ func _apply_state(update_root_visibility: bool = true) -> void:
 			_dockside_button.text = "舷边候船 (%d)" % _dockside_candidate_count
 			_dockside_button.tooltip_text = "今日有 %d 位同伴在舷边候船，点击查看名录并择一招募（不消耗 AP）" % _dockside_candidate_count
 			UkiyoThemePack.apply_cinnabar_button(_dockside_button, 12.0, 4.0)
+		if not _dockside_quotes.is_empty():
+			_dockside_button.tooltip_text += "\n" + _dockside_quotes
 		_ensure_children_ignore_mouse(_dockside_button)
 	var min_sz: Vector2 = get_combined_minimum_size()
 	offset_right = -8.0
@@ -352,13 +355,15 @@ func set_dockside_state(
 	has_free_slot: bool = true,
 	recruited_today: bool = false,
 	cols_to_next_slot: int = 0,
-	at_max_slots: bool = false
+	at_max_slots: bool = false,
+	quotes: String = ""
 ) -> void:
 	_dockside_candidate_count = maxi(candidate_count, 0)
 	_dockside_has_free_slot = has_free_slot
 	_dockside_recruited_today = recruited_today
 	_dockside_cols_to_next = maxi(cols_to_next_slot, 0)
 	_dockside_at_max_slots = at_max_slots
+	_dockside_quotes = quotes
 	_apply_state(false)
 
 

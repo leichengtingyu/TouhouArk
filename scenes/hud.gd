@@ -2776,10 +2776,11 @@ func set_dockside_state(
 	has_free_slot: bool = true,
 	recruited_today: bool = false,
 	cols_to_next_slot: int = 0,
-	at_max_slots: bool = false
+	at_max_slots: bool = false,
+	quotes: String = ""
 ) -> void:
 	if _day_actions != null:
-		_day_actions.set_dockside_state(candidate_count, has_free_slot, recruited_today, cols_to_next_slot, at_max_slots)
+		_day_actions.set_dockside_state(candidate_count, has_free_slot, recruited_today, cols_to_next_slot, at_max_slots, quotes)
 
 
 func refresh_day_actions(

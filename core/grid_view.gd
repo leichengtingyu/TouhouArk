@@ -3508,7 +3508,8 @@ func _place_block_sprite(sprite: Sprite2D, key: String, occupant: GridModel.Occu
 	)
 	_place_art_sprite(sprite, key, _rect_anchor_point(anchor, rect))
 	# 地板家具本体统一压在 FURNITURE 层(10)，保证与家具共格的破洞叠加贴图(LEAK_DECAL 14)始终在其上方。
-	sprite.z_index = Z_LAYER.FURNITURE
+	var definition: BlockDefinition = _grid.block_rules.get(occupant.block_type)
+	sprite.z_index = Z_LAYER.facility(definition) if definition != null else Z_LAYER.FURNITURE
 
 
 ## 隐藏 / 显示某个视觉节点里的白盒部件（色块 + 短标签），节点本身保留。

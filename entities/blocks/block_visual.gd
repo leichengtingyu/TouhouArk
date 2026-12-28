@@ -83,7 +83,7 @@ func setup(occupant: GridModel.Occupant, definition: BlockDefinition, cell_size:
 			rect_position = Vector2(INSET, INSET + full_size.y - rect_size.y)
 
 	_rect = ColorRect.new()
-	_rect.z_index = Z_LAYER.STRUCTURE_BACK if definition.structure_back else FURNITURE_ART_Z
+	_rect.z_index = Z_LAYER.facility(definition)
 	_rect.color = definition.color
 	_rect.position = top + rect_position
 	_rect.size = rect_size
@@ -275,7 +275,7 @@ func _setup_art_sprite(pixel_size: Vector2, signature: bool) -> void:
 			var fit_scale: float = minf(pixel_size.x / tex_size.x, pixel_size.y / tex_size.y)
 			art_scale = Vector2(fit_scale, fit_scale)
 	_art_sprite.scale = art_scale
-	_art_sprite.z_index = FURNITURE_ART_Z
+	_art_sprite.z_index = Z_LAYER.facility(_definition)
 	var art_size: Vector2 = tex.get_size() * art_scale
 	var anchor: String = lib.get_anchor(_art_key)
 	_art_sprite.position = _anchor_pivot(anchor, pixel_size) - _anchor_offset(anchor, art_size)

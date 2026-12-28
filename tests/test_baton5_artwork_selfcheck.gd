@@ -1811,7 +1811,10 @@ func _test_frontend_wonder_and_origins() -> void:
 		and (game.get("_artwork_pause_snapshot") as Dictionary).is_empty(),
 		"B13 Esc 跳过奇观：关闭模态、清空暂停快照、白昼 sim_dt 恢复")
 	# —— B14 非首获 Toast ——
+	var previous_showcase_mode: String = AudioManager.artwork_showcase_mode
+	AudioManager.set_artwork_showcase_mode("new_only", false)
 	art.acquired.emit(TITANIC_ID, false)
+	AudioManager.set_artwork_showcase_mode(previous_showcase_mode, false)
 	_check(hud.is_artwork_toast_visible() \
 		and hud.get_artwork_toast_text() == "打捞到名作《%s》，可在白昼挂入舱内装饰框" % str(reg.get_card(TITANIC_ID).get("title", "")) \
 		and not modal.is_open() and not bool(game.call("is_event_modal_open")),

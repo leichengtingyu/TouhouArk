@@ -5,7 +5,7 @@ const SaveManagerScript = preload("res://core/save_manager.gd")
 
 const MONSTER_SPECS := {
 	"lantern": {"limb": "lure.png", "telegraph": 8.0, "sustained": 10.0, "retreat": 4.0},
-	"octopus": {"limb": "arm.png", "telegraph": 10.0, "sustained": 10.0, "retreat": 4.0},
+	"octopus": {"limb": "arm.png", "telegraph": 10.0, "sustained": 14.0, "retreat": 4.0},
 	"whale": {"limb": "fluke.png", "telegraph": 12.0, "sustained": 8.0, "retreat": 5.0},
 }
 

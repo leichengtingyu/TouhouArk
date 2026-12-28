@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/test_baton37b_sea_monster_plan_a_selfcheck.gd" id="1"]
+
+[node name="TestBaton37B" type="Node"]
+script = ExtResource("1")

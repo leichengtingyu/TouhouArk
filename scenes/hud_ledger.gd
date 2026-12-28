@@ -834,8 +834,12 @@ func _collect_rows() -> Array[Dictionary]:
 	# ── 组 5：经济（3 行）──
 	var scrap: int = economy.get_scrap() if economy != null else 0
 	var jade: int = economy.get_spirit_jade() if economy != null else 0
+	var balance_detail := "当前可用资源余额"
+	var monsters := _host.get("sea_monster_adapter") as SeaMonsterAdapter
+	if monsters != null and not monsters.loot_text().is_empty():
+		balance_detail += "\n第 %d 天 · %s" % [monsters.last_loot.day, monsters.loot_text()]
 	rows.append({"group": "经济", "index": 19, "name": "废料 / 奉纳玉", "value": "%d / %d" % [scrap, jade],
-		"detail": "当前可用资源余额"})
+		"detail": balance_detail})
 
 	var raw_gain: float = economy.shared_eval(1.0, &"scrap_gain_mult") if economy != null else 1.0
 	var gain_mult: float = clampf(raw_gain, 0.0, SCRAP_GAIN_MULT_MAX) if is_finite(raw_gain) else 1.0

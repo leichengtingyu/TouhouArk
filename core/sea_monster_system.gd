@@ -87,6 +87,7 @@ func on_night_start(context: Dictionary, layout: Array = []) -> Array[Dictionary
 		"night_remaining": float(duration), "side": side,
 		"silhouette_only": context.get("compound_active", false) == true,
 		"layout": _normalize_layout(layout), "candidate_sides": _strings(context.get("candidate_sides", [])),
+		"endless": context.get("voyage_mode") == "endless", "elapsed": 0.0,
 		"preparation_used": false, "active": {},
 	}
 	_enter_phase(commands)
@@ -126,6 +127,10 @@ func tick(delta: float, paused: bool = false, compound_active: bool = false, anc
 		var step := minf(remaining, minf(_night.phase_remaining, _night.night_remaining))
 		for source: String in _night.active.keys():
 			step = minf(step, _night.active[source].duration_sec)
+		var repeat_at := float(_night.get("repeat_at", -1.0))
+		if not _night.silhouette_only and repeat_at >= 0.0 and get_phase() == Phase.SUSTAINED:
+			step = minf(step, maxf(0.0, _night.phase_remaining - repeat_at))
+		_night.elapsed = float(_night.get("elapsed", 0.0)) + step
 		remaining -= step
 		_night.phase_remaining -= step
 		_night.night_remaining -= step
@@ -142,6 +147,12 @@ func tick(delta: float, paused: bool = false, compound_active: bool = false, anc
 				_night.phase += 1
 				_night.phase_remaining = _night.durations[_night.phase - 1]
 				_enter_phase(commands)
+		elif get_phase() == Phase.SUSTAINED and _night.phase_remaining <= repeat_at and not _night.silhouette_only:
+			for action: Dictionary in _card.actions:
+				if action.id == _night.get("repeat_id") and action.has("impact"):
+					commands.append({"type": "repeat_impact", "side": _night.side, "impact": action.impact})
+			_night.erase("repeat_at")
+			_night.erase("repeat_id")
 		elif remaining <= 0.0:
 			break
 	return commands
@@ -150,6 +161,8 @@ func tick(delta: float, paused: bool = false, compound_active: bool = false, anc
 func _enter_phase(commands: Array[Dictionary]) -> void:
 	if get_phase() == Phase.RETREAT:
 		_clear_active(commands)
+	if get_phase() == Phase.SUSTAINED and _night.has("repel_after"):
+		_night.phase_remaining = minf(_night.phase_remaining, _night.repel_after)
 	if _night.silhouette_only:
 		return
 	var phase: String = SeaMonsterCardRegistry.PHASES[_night.phase - 1]
@@ -171,6 +184,11 @@ func _enter_phase(commands: Array[Dictionary]) -> void:
 			if resolved.duration_sec <= 0.0:
 				continue
 			_night.active[resolved.source_id] = resolved.duplicate(true)
+		var impact: Dictionary = resolved.get("impact", {})
+		var delay := float(impact.get("endless_repeat_sec", 0.0))
+		if _night.get("endless", false) and delay > 0 and delay < _night.durations[2]:
+			_night.repeat_at = _night.durations[2] - delay
+			_night.repeat_id = action.id
 		commands.append(resolved)
 
 
@@ -180,7 +198,7 @@ func _counter_action(action: Dictionary, commands: Array[Dictionary]) -> Diction
 	for rule: Dictionary in _card.counter_rules:
 		if rule.action_id == action.id and rule.get("prep_tag", "") == "":
 			if not _matching_facility(rule).is_empty():
-				return _apply_rule(action, rule)
+				return _counter_result(action, rule, commands)
 	if not _night.preparation_used:
 		for rule: Dictionary in _card.counter_rules:
 			var prep: String = rule.get("prep_tag", "")
@@ -191,7 +209,7 @@ func _counter_action(action: Dictionary, commands: Array[Dictionary]) -> Diction
 				continue
 			_night.preparation_used = true
 			commands.append({"type": "consume_preparation", "prep_tag": prep, "instance_key": facility.instance_key, "day": _night.day})
-			return _apply_rule(action, rule)
+			return _counter_result(action, rule, commands)
 	return action.duplicate(true)
 
 
@@ -212,6 +230,16 @@ func _matching_facility(rule: Dictionary) -> Dictionary:
 		if prep.is_empty() or facility.prepared_chips.has(prep):
 			return facility
 	return {}
+
+
+func _counter_result(action: Dictionary, rule: Dictionary, commands: Array[Dictionary]) -> Dictionary:
+	if rule.has("banner"):
+		_night.counter_time = _night.elapsed
+		_night.banner = rule.banner
+		commands.append({"type": "counter", "message": rule.banner})
+	if rule.has("repel_after"):
+		_night.repel_after = float(rule.repel_after)
+	return _apply_rule(action, rule)
 
 
 static func _apply_rule(action: Dictionary, rule: Dictionary) -> Dictionary:
@@ -340,6 +368,11 @@ static func _append_cleanup(source: Variant, commands: Array[Dictionary]) -> voi
 
 func _valid_saved_night(saved: Dictionary) -> bool:
 	if not saved.has_all(["day", "encounter_seed", "card_id", "phase", "phase_remaining", "durations", "night_remaining", "side", "silhouette_only", "layout", "candidate_sides", "preparation_used", "active"]):
+		return false
+	for key in ["elapsed", "repeat_at", "counter_time", "repel_after"]:
+		if not SeaMonsterCardRegistry.nonnegative(saved.get(key, 0.0)):
+			return false
+	if saved.has("counter_time") and not SeaMonsterCardRegistry.text_value(saved.get("banner")):
 		return false
 	if saved.day != _last_day or not saved.encounter_seed is String or not saved.encounter_seed.is_valid_int() or not saved.card_id is String:
 		return false
