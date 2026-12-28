@@ -96,6 +96,10 @@ static func _ascii_json(source: String) -> String:
 static func _valid_day_state(state: Dictionary, meta: Dictionary) -> bool:
 	if state.get("version") != 1 or not state.has_all(["run_seed", "report", "surged", "start_hull", "next_weather", "paused"]):
 		return false
+	if state.has(OddityContraptionAdapter.SAVE_KEY) and not state[OddityContraptionAdapter.SAVE_KEY] is Dictionary:
+		return false
+	if state.has(SeaMonsterAdapter.SAVE_KEY) and not state[SeaMonsterAdapter.SAVE_KEY] is Dictionary:
+		return false
 	if not valid_exclusive_locks(state.get("permanent_run_exclusive_locks", {})):
 		return false
 	for key: String in ["voyage", "ship", "cycle", "crew", "weather", "events", "actions", "hazards", "player"]:

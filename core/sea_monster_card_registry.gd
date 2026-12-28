@@ -199,7 +199,7 @@ static func _schema_error(raw: Dictionary) -> String:
 	if not raw.get("visual_assets") is Dictionary:
 		return "visual_assets"
 	for key: Variant in raw.visual_assets:
-		if not text_value(key) or not text_value(raw.visual_assets[key]):
+		if not text_value(key) or not raw.visual_assets[key] is String:
 			return "visual_assets entry"
 	return ""
 

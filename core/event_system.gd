@@ -23,6 +23,7 @@ const GALLERY_QUOTA_RESONANCE_RULE: String = "three_arts"
 const STAT_CAPTAIN_SCALE_MULT: String = "captain_scale_mult"
 
 var _registry: EventCardRegistry = null
+var oddity_adapter: OddityContraptionAdapter = null
 var _economy: ScrapEconomy = null
 var _flood: FloodSystem = null
 var _hazards: HazardManager = null
@@ -399,6 +400,8 @@ func trigger_pool(pool: String, context: Dictionary = {}) -> Dictionary:
 	var chosen: Dictionary = _pick_from_pool(pool, day, eval_ctx, "event_%s" % pool)
 	if chosen.is_empty():
 		return {}
+	if pool == EventCardRegistry.POOL_SALVAGE and oddity_adapter != null and not voyage_frozen:
+		oddity_adapter.stage_salvage(chosen)
 	return _open_event(chosen, day, eval_ctx)
 
 
@@ -441,6 +444,7 @@ func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
 		if effect.type == EventCardRegistry.EFF_RECRUIT:
 			if _crew == null or not _crew.can_recruit_companion(StringName(effect.params.card_id)):
 				return false
+	var flags_before: Dictionary = get_flags() if oddity_adapter != null else {}
 	for eff_idx: int in range(effects.size()):
 		var eff_var: Variant = effects[eff_idx]
 		if eff_var is Dictionary:
@@ -455,6 +459,8 @@ func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
 	_modal_open = false
 	_active_event_id = &""
 	_active_card_snapshot.clear()
+	if oddity_adapter != null:
+		oddity_adapter.on_option_resolved(flags_before, resolved_card)
 
 	EventBus.event_option_resolved.emit(resolved_event_id, option_id, resolved_card)
 	EventBus.event_modal_closed.emit(resolved_event_id, option_id)
@@ -465,6 +471,8 @@ func resolve_option(option_id: StringName, context: Dictionary = {}) -> bool:
 func close_modal_without_option() -> void:
 	if not _modal_open:
 		return
+	if oddity_adapter != null:
+		oddity_adapter.cancel_salvage()
 	var closed_id: StringName = _active_event_id
 	_last_closed_was_story_milestone = bool(_active_card_snapshot.get("is_story_milestone", false))
 	_modal_open = false
@@ -872,6 +880,9 @@ func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: Strin
 	var pool_cards: Array[Dictionary] = _registry.get_cards_by_pool(pool)
 	var eligible: Array[Dictionary] = []
 	var best_priority: int = -2147483648
+	var oddity_round: bool = pool == EventCardRegistry.POOL_SALVAGE and oddity_adapter != null
+	var guarantee_due: bool = oddity_round and oddity_adapter.guarantee_due()
+	var guarantee_candidates: Array[Dictionary] = []
 	for card: Dictionary in pool_cards:
 		if exclude_recruit and _card_has_recruit_effect(card):
 			continue
@@ -880,6 +891,10 @@ func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: Strin
 		# 普通抽取额外排除派遣见闻保护域（保护未来 cooldown_days == 0 的新卡）；普通事件间保持既有语义。
 		if dispatch_opened_today.has(StringName(str(card.get("id", "")))):
 			continue
+		if oddity_round and oddity_adapter.is_unlocked_oddity(card):
+			continue
+		if guarantee_due:
+			guarantee_candidates.append(card)
 		var p: int = int(card.get("priority", 0))
 		if p > best_priority:
 			best_priority = p
@@ -888,6 +903,10 @@ func _pick_from_pool(pool: String, day: int, eval_ctx: Dictionary, domain: Strin
 		elif p == best_priority:
 			eligible.append(card)
 
+	if guarantee_due:
+		var guaranteed := oddity_adapter.pick_salvage_guarantee(guarantee_candidates, _run_seed, day)
+		if not guaranteed.is_empty():
+			return guaranteed
 	if eligible.is_empty():
 		return {}
 	if eligible.size() == 1:

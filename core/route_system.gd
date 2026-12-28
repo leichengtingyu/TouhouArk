@@ -147,7 +147,7 @@ static func _normalize_card(raw: Dictionary) -> Dictionary:
 		return {}
 	if not _is_finite_number(amount_v) or float(amount_v) < 1.0 or float(amount_v) != floorf(float(amount_v)):
 		return {}
-	return {
+	var card := {
 		"id": cid,
 		"name": cname,
 		"subtitle": str(raw.get("subtitle", "")).strip_edges(),
@@ -155,6 +155,9 @@ static func _normalize_card(raw: Dictionary) -> Dictionary:
 		"weight": float(weight_v),
 		"reward": {"type": reward_type, "amount": int(amount_v)},
 	}
+	if raw.has("sea_monster_tags"):
+		card["sea_monster_tags"] = raw.sea_monster_tags.duplicate() if SeaMonsterCardRegistry.string_array(raw.sea_monster_tags) else []
+	return card
 
 
 func get_cards() -> Array[Dictionary]:
@@ -301,6 +304,13 @@ func get_offer_route_card() -> Dictionary:
 	if _offer.is_empty():
 		return {}
 	return get_card(str(_offer.get("route_card_id", "")))
+
+
+## Optional encounter whitelist. Existing routes keep their quote and RNG.
+## When the feature is enabled, unmarked routes can allow the generic risky tag.
+func get_sea_monster_tags() -> Array:
+	var card := get_offer_route_card()
+	return card.get("sea_monster_tags", ["risky"]).duplicate() if not card.is_empty() else []
 
 
 func get_offer_weather_card(weather: WeatherSystem) -> Dictionary:

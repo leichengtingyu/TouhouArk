@@ -34,6 +34,19 @@ func get_phase() -> Phase:
 	return int(_night.get("phase", Phase.IDLE)) as Phase
 
 
+## Other daytime chips may consume the same paid marker during the night.
+## Keep this narrow ledger field current without resampling the layout.
+func refresh_prepared_chips(layout: Array) -> void:
+	if not enabled or _night.is_empty():
+		return
+	var markers := {}
+	for item: Dictionary in layout:
+		markers[str(item.get("instance_key", ""))] = _strings(item.get("prepared_chips", []))
+	for facility: Dictionary in _night.layout:
+		if not facility.instance_key.is_empty():
+			facility.prepared_chips = markers.get(facility.instance_key, []).duplicate()
+
+
 
 func on_night_start(context: Dictionary, layout: Array = []) -> Array[Dictionary]:
 	var commands: Array[Dictionary] = []

@@ -14,6 +14,7 @@ var confirm := Button.new()
 var _panel: PanelContainer = null
 var _pending: Array[StringName] = []
 var _queue: Array[StringName] = []
+var _active_facility_id: StringName = &""
 var _hud: SandboxHud
 
 
@@ -110,6 +111,15 @@ func recruited(owner: StringName, waiting: bool) -> void:
 		flush()
 
 
+func enqueue_facility_ids(ids: Array) -> void:
+	if not enabled:
+		return
+	for value: Variant in ids:
+		var id := StringName(str(value))
+		if id != &"" and id != _active_facility_id and not _queue.has(id) and _hud._catalog.has(id):
+			_queue.append(id)
+
+
 func flush() -> void:
 	for owner: StringName in _pending:
 		for id: StringName in _hud._special_furniture_meta:
@@ -123,13 +133,17 @@ func flush() -> void:
 
 func _advance() -> void:
 	if _queue.is_empty():
+		_active_facility_id = &""
 		hide()
 	else:
 		var id: StringName = _queue.pop_front()
-		var card := _hud.get_special_furniture_button(id)
-		title.text = "新蓝图解锁  ·  " + str(_hud._special_furniture_meta[id].title)
-		picture.texture = card.icon
-		details.set_semantic_text(card.tooltip_text, &"dark")
+		_active_facility_id = id
+		var button := _hud.get_special_furniture_button(id)
+		var definition: BlockDefinition = _hud._catalog.get(id)
+		var meta: Dictionary = _hud._special_furniture_meta.get(id, {})
+		title.text = "新蓝图解锁  ·  " + str(meta.get("title", definition.display_name if definition != null else id))
+		picture.texture = button.icon if button != null else _hud._resolve_block_icon(definition, id, 48)
+		details.set_semantic_text(button.tooltip_text if button != null else (definition.build_tooltip_text() if definition != null else ""), &"dark")
 		show()
 	changed.emit()
 

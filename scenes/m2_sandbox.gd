@@ -41,6 +41,9 @@ var _route = null
 var _route_modal = null
 ## M3 Step 2a 通用声明式事件引擎主板（纯逻辑，不进场景树）。
 var _event_system: EventSystem = null
+var oddity_adapter: OddityContraptionAdapter = null
+var sea_monster_adapter := SeaMonsterAdapter.new()
+var additional_block_cards: Array[Dictionary] = []
 ## 实机默认开启「结算 -> 白昼」自动事件弹窗（2a-hotfix：此前默认 false 导致实机 Day 2/3 弹窗完全不触发）。
 ## 作为主场景挂在 SceneTree 根部时默认启用；被旧版自检脚本作为子节点挂载时默认关闭，避免阻塞未适配弹窗的旧测试。
 var _auto_day_events_enabled: bool = true
@@ -139,6 +142,7 @@ func _ready() -> void:
 	var config: Dictionary = _load_config()
 	var block_overrides: Dictionary = config.get("blocks", {}) as Dictionary
 	var block_extras: Array = (config.get("blocks_extra", []) as Array).duplicate(true)
+	block_extras.append_array(additional_block_cards)
 	var raw_blocks_data: Dictionary = BlockCatalog.furniture_data()
 	var milestone_blocks: Variant = raw_blocks_data.get("milestone_blocks", [])
 	if milestone_blocks is Array:
@@ -276,6 +280,8 @@ func _ready() -> void:
 	add_child(_controller)
 	_controller.setup(_grid, _view, catalog)
 	_controller.setup_m2(_ops, _economy)
+	for entry: Dictionary in additional_block_cards:
+		_controller.register_block_meta(entry)
 	_controller.set_phase(_cycle.phase)
 	# 白昼默认无工具态：左键用于角色点击寻路；选中/切换建造工具后才优先建造。
 	var default_tool_id: StringName = _controller.get_selected_id()
@@ -286,7 +292,7 @@ func _ready() -> void:
 	_hud = SandboxHud.new()
 	_hud.name = "Hud"
 	add_child(_hud)
-	_hud.setup(catalog, _cycle)
+	_hud.setup(catalog, _cycle, additional_block_cards)
 	_hud.bind_economy(_economy)
 	_hud.enable_m2(config)
 	_hud.set_selected_block(_controller.get_selected_id())
@@ -344,6 +350,7 @@ func _ready() -> void:
 	_event_system = EventSystem.new()
 	_event_system.block_catalog = catalog
 	_event_system.setup(_economy, _flood, _hazards, _crew, _weather, _ops, null, run_seed)
+	sea_monster_adapter.setup(self)
 	_controller.crew = _crew
 	_controller.player = _player
 	_crew.forms.events = _event_system
@@ -367,6 +374,10 @@ func _ready() -> void:
 	weather_vfx_layer.setup(_grid, _ops, _weather, _cycle)
 	_controller.bind_event_system(_event_system)
 	_hud.bind_event_system(_event_system)
+	if OddityContraptionAdapter.has_cards(catalog):
+		oddity_adapter = OddityContraptionAdapter.new()
+		oddity_adapter.setup(self)
+		_event_system.oddity_adapter = oddity_adapter
 	# 第 20 棒：白昼船员派遣系统（配置驱动；不消耗 AP，独立于行动点逻辑）。
 	_dispatch = CrewDispatchSystem.new()
 	_dispatch.can_act_provider = Callable(self, "_can_crew_dispatch_now")
@@ -929,6 +940,15 @@ func _on_phase_changed(new_phase: int, previous_phase: int) -> void:
 			_hud.refresh_crew_strip()
 	_sync_sea_fog_visual()
 	_refresh_highlight()
+	if oddity_adapter != null:
+		match new_phase:
+			GameCycle.Phase.DAY: oddity_adapter.on_day_start(_cycle.day_index)
+			GameCycle.Phase.NIGHT: oddity_adapter.on_night_start()
+			GameCycle.Phase.SUMMARY: oddity_adapter.on_night_end()
+	if new_phase == GameCycle.Phase.NIGHT:
+		sea_monster_adapter.on_night_start()
+	else:
+		sea_monster_adapter.on_night_end()
 
 
 ## 黎明泡水损伤：唯一提交一次黎明泡水伤害事务（走统一受击管线 modify_hull）。
@@ -1258,6 +1278,8 @@ func _on_event_modal_opened(_event_id: StringName, _card_data: Dictionary) -> vo
 	if _salvage_context_event_id != &"" and _event_id != _salvage_context_event_id:
 		_clear_salvage_context()
 	_sync_modal_pause_state()
+	if oddity_adapter != null:
+		oddity_adapter.refresh_ui()
 
 
 # —— 第 20 棒：白昼船员派遣 ——
@@ -1321,6 +1343,8 @@ func _on_event_modal_closed(_event_id: StringName, _option_id: StringName) -> vo
 		return
 	_crew.refresh_forms()
 	blueprints.flush()
+	if oddity_adapter != null:
+		oddity_adapter.refresh_ui()
 	_flush_hull_upgrade_modal_if_idle()
 	_sync_modal_pause_state()
 	_refresh_day_actions_ui()
@@ -1419,6 +1443,9 @@ func _sync_modal_pause_state() -> void:
 		_camera.set_process_unhandled_input(not modal_open)
 	_refresh_day_actions_ui()
 	_refresh_world_hover_block_state()
+	sea_monster_adapter.refresh_modal()
+	if oddity_adapter != null:
+		oddity_adapter.refresh_ui()
 
 
 func _process(delta: float) -> void:
@@ -1447,6 +1474,9 @@ func _process(delta: float) -> void:
 		_update_warning()
 	if _weather != null and _cycle != null and _cycle.phase == GameCycle.Phase.NIGHT:
 		_weather.tick(sim_dt)
+		if oddity_adapter != null:
+			oddity_adapter.tick_night(sim_dt)
+		sea_monster_adapter.tick_night(sim_dt)
 	if _crew != null:
 		_sync_companion_actors()
 
@@ -1645,6 +1675,8 @@ func trigger_day_start_event() -> Dictionary:
 
 func trigger_salvage_event() -> Dictionary:
 	if voyage.run_state != "running" or _event_system == null:
+		return {}
+	if oddity_adapter != null and is_event_modal_open():
 		return {}
 	var card: Dictionary = _event_system.trigger_pool(EventCardRegistry.POOL_SALVAGE, build_event_context())
 	if not card.is_empty():
@@ -1984,6 +2016,9 @@ func _sync_bgm_slot() -> void:
 
 
 func _exit_tree() -> void:
+	sea_monster_adapter.dispose()
+	if oddity_adapter != null:
+		oddity_adapter.dispose()
 	if is_instance_valid(BgmManager):
 		BgmManager.stop_all()
 	_clear_salvage_context()
@@ -2095,6 +2130,8 @@ func _on_grid_changed() -> void:
 		evaluate_hull_tier_progression(true)
 		if _cycle != null and _cycle.phase == GameCycle.Phase.DAY:
 			_refresh_day_actions_ui()
+	if oddity_adapter != null:
+		oddity_adapter.refresh_ui()
 
 
 func _on_undo_completed(_label: String) -> void:
@@ -2166,6 +2203,8 @@ func _on_artwork_modal_closed() -> void:
 
 
 func _on_blueprints_changed() -> void:
+	if oddity_adapter != null:
+		oddity_adapter.refresh_ui()
 	if blueprints != null and not blueprints.visible:
 		_flush_hull_upgrade_modal_if_idle()
 	_sync_modal_pause_state()
@@ -2375,6 +2414,8 @@ func build_route_modal_view() -> Dictionary:
 		view["weather_name"] = str(wcard.get("name", ""))
 		view["weather_short_tag"] = str(wcard.get("short_tag", ""))
 		view["weather_description"] = str(wcard.get("description", ""))
+		if sea_monster_adapter.can_preview_risky():
+			view["route_subtitle"] += " · 海怪预警"
 	return view
 
 
@@ -2492,7 +2533,7 @@ func export_state() -> Dictionary:
 	weather.run_seed = str(weather.run_seed)
 	events.run_seed = str(events.run_seed)
 	weather.rng_state = str(weather.rng_state)
-	return {"version": 1, "run_seed": str(run_seed), "difficulty_id": voyage.difficulty_id,
+	var state := {"version": 1, "run_seed": str(run_seed), "difficulty_id": voyage.difficulty_id,
 		"voyage": voyage.export_state(), "ship": _undo_stack.capture_snapshot("debug"), "cycle": _cycle.serialize(),
 		"permanent_run_exclusive_locks": _grid.permanent_run_exclusive_locks.duplicate(),
 		"report": _hud.export_report(), "crew": _crew.export_state(), "weather": weather, "events": events,
@@ -2506,6 +2547,11 @@ func export_state() -> Dictionary:
 		"artworks": _artworks.export_state() if _artworks != null else {},
 		"hull_tier_state": _view.hull_tiers.export_state() if _view != null and _view.hull_tiers != null else {},
 		"emergency_items_state": emergency_items.export_state() if emergency_items != null else {}}
+	if oddity_adapter != null:
+		state[OddityContraptionAdapter.SAVE_KEY] = oddity_adapter.export_state()
+	if sea_monster_adapter.should_export():
+		state[SeaMonsterAdapter.SAVE_KEY] = sea_monster_adapter.export_state()
+	return state
 
 
 func import_state(data: Dictionary) -> bool:
@@ -2649,6 +2695,9 @@ func import_state(data: Dictionary) -> bool:
 		_water_fx.sync_now()
 	_refresh_highlight()
 	restoring = false
+	if oddity_adapter != null:
+		oddity_adapter.import_state(data.get(OddityContraptionAdapter.SAVE_KEY, {}))
+	sea_monster_adapter.import_state(data.get(SeaMonsterAdapter.SAVE_KEY, {}))
 	_refresh_gallery_visit_indicators()
 	voyage.last_hull = _hazards.get_hull()
 	if voyage.run_state != "running":
@@ -2731,6 +2780,10 @@ func _finish(state: String, reason: String) -> void:
 
 
 func _set_frozen(frozen: bool) -> void:
+	if frozen:
+		sea_monster_adapter.on_night_end()
+	if frozen and oddity_adapter != null:
+		oddity_adapter.clear_sources()
 	_hazards.voyage_frozen = frozen
 	_flood.voyage_frozen = frozen
 	_event_system.voyage_frozen = frozen

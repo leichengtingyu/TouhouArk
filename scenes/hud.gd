@@ -191,6 +191,7 @@ var _move_hint_text: String = ""
 var _move_preview_state: int = BuildController.PreviewState.OK
 var _furniture_quote_specs: Dictionary = {}
 var _raw_furniture_entries: Dictionary = {}
+var _additional_furniture_entries: Array[Dictionary] = []
 var _procedural_icons: Dictionary = {}
 var _ukiyoe_resource_icons: Dictionary = {}
 ## 独立 UI 图例贴图缓存（按路径缓存；不写入 _hud_icons，不参与 10 枚 HUD 图标计数）。
@@ -310,9 +311,10 @@ static func get_total_height() -> float:
 	return 56.0
 
 
-func setup(catalog: Dictionary, cycle: GameCycle) -> void:
+func setup(catalog: Dictionary, cycle: GameCycle, additional_entries: Array[Dictionary] = []) -> void:
 	_catalog = catalog
 	_cycle = cycle
+	_additional_furniture_entries = additional_entries.duplicate(true)
 	_load_hud_art()
 
 	_panel = Panel.new()
@@ -582,6 +584,8 @@ func _ensure_raw_furniture_entries() -> void:
 			var eid2: String = str(e2.get("id", "")).strip_edges()
 			if eid2 != "" and not _raw_furniture_entries.has(StringName(eid2)):
 				_raw_furniture_entries[StringName(eid2)] = e2
+	for entry: Dictionary in _additional_furniture_entries:
+		_raw_furniture_entries[StringName(entry.id)] = entry
 
 
 ## 保留组内排序与分组查询。
@@ -2990,6 +2994,7 @@ func _build_special_furniture_row(furniture_costs: Dictionary) -> void:
 		var raw_blocks: Variant = blocks_data.get(list_key, [])
 		if raw_blocks is Array:
 			entries.append_array(raw_blocks as Array)
+	entries.append_array(_additional_furniture_entries)
 	var energy_ids: Array[StringName] = []
 	var crew_ids: Array[StringName] = []
 	for bid_key: Variant in _furniture_quote_specs.keys():
