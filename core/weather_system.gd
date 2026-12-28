@@ -43,6 +43,7 @@ var _forced_compound_pair: bool = false
 var _voyage_mode: String = "standard"
 var _target_day: int = 9
 var _difficulty_id: String = ""
+var _difficulty_explicitly_empty: bool = false
 var _voyage_context_explicit: bool = false
 var _compound_history: Array[Dictionary] = []
 var _compound_serial: int = 0
@@ -182,10 +183,15 @@ func is_peak_night(day: int) -> bool:
 	return day > 0 and day % _day_interval == 0
 
 
-func set_voyage_context(voyage_mode: String, target_day: int, interval_days: int = -1, difficulty_id: String = "") -> void:
+func set_voyage_context(voyage_mode: String, target_day: int, interval_days: int = -1, difficulty_id: String = "", host_sync: bool = false) -> void:
 	_voyage_mode = voyage_mode if voyage_mode == "endless" else "standard"
 	_target_day = maxi(target_day, 1)
-	_difficulty_id = difficulty_id.strip_edges()
+	var clean_diff := difficulty_id.strip_edges()
+	if not host_sync:
+		_difficulty_explicitly_empty = clean_diff.is_empty()
+		_difficulty_id = clean_diff
+	elif not _difficulty_explicitly_empty:
+		_difficulty_id = clean_diff
 	_voyage_context_explicit = true
 	if interval_days > 0:
 		_day_interval = interval_days
@@ -197,6 +203,7 @@ func get_voyage_mode() -> String:
 
 func set_difficulty_id(difficulty_id: String) -> void:
 	_difficulty_id = difficulty_id.strip_edges()
+	_difficulty_explicitly_empty = _difficulty_id.is_empty()
 
 
 func get_difficulty_id() -> String:

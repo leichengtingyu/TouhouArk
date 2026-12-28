@@ -30,14 +30,13 @@
         },
         {
           "id": "salvage_parts",
-          "label": "收下缝里滑落的小玉与碎铜片",
-          "effect_hint": "奉纳玉 +1 · 废料 +14",
+          "label": "收下缝里滑落的碎铜片",
+          "effect_hint": "废料 +14",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
-            { "type": "add_spirit_jade", "params": { "amount": 1 } },
             { "type": "add_scrap", "params": { "amount": 14 } },
-            { "type": "emit_toast", "params": { "message": "拾得紫缝遗物：奉纳玉 +1，废料 +14" } }
+            { "type": "emit_toast", "params": { "message": "拾得紫缝遗物：废料 +14" } }
           ]
         }
       ]

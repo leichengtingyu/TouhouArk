@@ -30,14 +30,13 @@
         },
         {
           "id": "salvage_parts",
-          "label": "收走锅盖配玉与备用内胆废料",
-          "effect_hint": "奉纳玉 +1 · 废料 +14",
+          "label": "收走锅盖铜件与备用内胆废料",
+          "effect_hint": "废料 +14",
           "conditions": [],
           "hide_if_locked": false,
           "effects": [
-            { "type": "add_spirit_jade", "params": { "amount": 1 } },
             { "type": "add_scrap", "params": { "amount": 14 } },
-            { "type": "emit_toast", "params": { "message": "收下饭锅配件：奉纳玉 +1，废料 +14" } }
+            { "type": "emit_toast", "params": { "message": "收下饭锅配件：废料 +14" } }
           ]
         }
       ]

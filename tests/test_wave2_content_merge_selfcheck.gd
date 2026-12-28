@@ -526,7 +526,8 @@ func _audit_world_furniture(oid: int, id: StringName, texture: Texture2D, signat
 	var drawn_texture: Texture2D = art.texture
 	var extent: Vector2 = art.extent if visual.ornament != null else drawn_texture.get_size() * art.scale
 	_check(visual.block_id == id and art.is_visible_in_tree() and visual.is_art_shown() and extent.x > 0 and extent.y > 0
-		and art.z_index == (Z_LAYER.STRUCTURE_BACK if ctl.definition_for(id).structure_back else Z_LAYER.FURNITURE) and art.z_index < CompanionActor.BODY_Z_INDEX
+		and art.z_index == Z_LAYER.facility(ctl.definition_for(id)) and art.z_index >= Z_LAYER.STRUCTURE_BACK and art.z_index <= Z_LAYER.PORTAL
+		and art.z_index < Z_LAYER.LEAK_DECAL and art.z_index < CompanionActor.BODY_Z_INDEX
 		and art.z_index < game.sea.front.z_index, "visible world visual in the furniture layer " + str(id))
 	_check(drawn_texture == texture and (texture != null if signature else visual.ornament != null)
 		and not game._view._art_block_sprites.has(oid) and not visual._rect.visible

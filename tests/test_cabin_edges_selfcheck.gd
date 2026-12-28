@@ -179,7 +179,7 @@ func _test_furniture(cards: Dictionary) -> void:
 		var art := portal.ornament
 		art._process(0.5)
 		_check("半秒到达呼吸峰值", is_equal_approx(sin(art.phase), 1.0))
-		_check("隙间与所在格重合", art.z_index == 10 and art.position + portal.position == Vector2(384, 512) and art.extent == Vector2(64, 64))
+		_check("隙间与所在格重合", art.z_index == Z_LAYER.PORTAL and Z_LAYER.PORTAL == 13 and art.position + portal.position == Vector2(384, 512) and art.extent == Vector2(64, 64))
 		_check("紫色呼吸轮廓", not art.contours.is_empty() and art.is_processing() and art.glow.width == 2.5 and art.glow.color == "#C44BFF")
 	else:
 		_check("隙间放置", false)
